@@ -23,11 +23,15 @@ import {
 } from '../shapes/registerRuntimeShape';
 import {coreOntology} from '../ontologies/linked-core';
 import {xsd} from '../ontologies/xsd';
+import {shapeGroups} from '../shapes/shapeGroups';
 
 const {linkedShape} = linkedPackage('display-metadata-test');
 const ns = (local: string) => ({id: `https://example.org/dm/${local}`});
 
-@linkedShape
+const groups = shapeGroups({basics: {label: 'Basics', order: 1}});
+const BASICS = 'https://linked.cm/shape/display-metadata-test/Article/group/basics';
+
+@linkedShape({groups})
 class Article extends Shape {
   static targetClass = ns('Article');
 
@@ -37,7 +41,7 @@ class Article extends Shape {
     required: true,
     displayRank: 1,
     order: 10,
-    group: 'https://example.org/display/basics',
+    group: groups.basics,
   })
   get title(): string {
     return '';
@@ -90,7 +94,7 @@ describe('display metadata — decorator to shape', () => {
     // copied in createPropertyShape, so a declared sh:order never reached the shape
     // and every renderer silently fell back to array position.
     expect(propByLabel('title').order).toBe(10);
-    expect(propByLabel('title').group).toEqual({id: 'https://example.org/display/basics'});
+    expect(propByLabel('title').group).toEqual({id: BASICS});
   });
 
   test('the terms live in the core ontology namespace, not an app code vocab', () => {
@@ -110,8 +114,9 @@ describe('display metadata — over the wire', () => {
       wire.propertyShapes.find((p: {label: string}) => p.label === label);
     expect(byLabel('title').displayRank).toBe(1);
     expect(byLabel('title').order).toBe(10);
-    expect(byLabel('title').group).toEqual({id: 'https://example.org/display/basics'});
+    expect(byLabel('title').group).toEqual({id: BASICS});
     expect(byLabel('internalNote').displayHidden).toBe(true);
+    expect(wire.groups).toEqual([{id: BASICS, label: 'Basics', order: 1}]);
   });
 
   test('ranking a shape by declared rank puts the ranked properties first', () => {

@@ -132,7 +132,9 @@
   sh:property <https://linked.cm/shape/core/NodeShape/extends> ;
   sh:property <https://linked.cm/shape/core/NodeShape/generated> ;
   sh:property <https://linked.cm/shape/core/NodeShape/generatedShapes> ;
+  sh:property <https://linked.cm/shape/core/NodeShape/groups> ;
   sh:property <https://linked.cm/shape/core/NodeShape/ignoredProperties> ;
+  sh:property <https://linked.cm/shape/core/NodeShape/ignoredPropertyList> ;
   sh:property <https://linked.cm/shape/core/NodeShape/message> ;
   sh:property <https://linked.cm/shape/core/NodeShape/name> ;
   sh:property <https://linked.cm/shape/core/NodeShape/notShape> ;
@@ -218,12 +220,29 @@
   sh:path core:generatedShape ;
   core:contains "true"^^xsd:boolean .
 
+<https://linked.cm/shape/core/NodeShape/groups>
+  a sh:PropertyShape ;
+  rdfs:label "groups" ;
+  sh:node <https://linked.cm/shape/core/PropertyGroup> ;
+  sh:nodeKind sh:IRI ;
+  sh:path core:propertyGroup ;
+  core:contains "true"^^xsd:boolean .
+
 <https://linked.cm/shape/core/NodeShape/ignoredProperties>
   a sh:PropertyShape ;
   rdfs:label "ignoredProperties" ;
   sh:node <https://linked.cm/shape/core/Shape> ;
   sh:nodeKind sh:IRI ;
-  sh:path sh:ignoredProperties .
+  sh:path ( sh:ignoredProperties [ sh:zeroOrMorePath rdf:rest ] rdf:first ) .
+
+<https://linked.cm/shape/core/NodeShape/ignoredPropertyList>
+  a sh:PropertyShape ;
+  rdfs:label "ignoredPropertyList" ;
+  sh:maxCount "1"^^xsd:integer ;
+  sh:node <https://linked.cm/shape/core/List> ;
+  sh:nodeKind sh:IRI ;
+  sh:path sh:ignoredProperties ;
+  core:contains "true"^^xsd:boolean .
 
 <https://linked.cm/shape/core/NodeShape/message>
   a sh:PropertyShape ;
@@ -448,6 +467,7 @@
   a sh:NodeShape ;
   rdfs:comment "Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)" ;
   sh:property <https://linked.cm/shape/core/PropertyGroup/description> ;
+  sh:property <https://linked.cm/shape/core/PropertyGroup/displayHidden> ;
   sh:property <https://linked.cm/shape/core/PropertyGroup/order> ;
   sh:targetClass sh:PropertyGroup .
 
@@ -457,6 +477,14 @@
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path rdfs:comment .
+
+<https://linked.cm/shape/core/PropertyGroup/displayHidden>
+  a sh:PropertyShape ;
+  rdfs:label "displayHidden" ;
+  sh:datatype xsd:boolean ;
+  sh:maxCount "1"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path core:displayHidden .
 
 <https://linked.cm/shape/core/PropertyGroup/order>
   a sh:PropertyShape ;
@@ -726,7 +754,7 @@
 <https://linked.cm/shape/core/PropertyShape/order>
   a sh:PropertyShape ;
   rdfs:label "order" ;
-  sh:datatype xsd:integer ;
+  sh:datatype xsd:decimal ;
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path sh:order .

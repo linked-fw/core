@@ -10,6 +10,7 @@ import {linkedPackage} from '../utils/Package';
 import {Shape} from '../shapes/Shape';
 import {literalProperty, NodeShape, PropertyShape} from '../shapes/SHACL';
 import {PropertyGroup} from '../shapes/PropertyGroup';
+import {shapeGroups} from '../shapes/shapeGroups';
 import {SparqlDataset} from '../sparql/SparqlDataset';
 import type {SparqlQueryResults} from '../sparql/resultMapping';
 import {syncShape} from '../shapes/syncShapes';
@@ -23,12 +24,13 @@ import '../shapes/index';
 
 const {linkedShape} = linkedPackage('metamodel-terms-test');
 const X = 'https://example.org/terms#';
-const GROUP = `${X}basics`;
+const GROUP = `https://linked.cm/shape/metamodel-terms-test/Termed/group/basics`;
+const groups = shapeGroups({basics: {label: 'Basics', order: 1}});
 
-@linkedShape({sharedTargetClass: true})
+@linkedShape({sharedTargetClass: true, groups})
 class Termed extends Shape {
   static targetClass = {id: `${X}Termed`};
-  @literalProperty({path: {id: `${X}title`}, maxCount: 1, group: GROUP, order: 1})
+  @literalProperty({path: {id: `${X}title`}, maxCount: 1, group: groups.basics, order: 1})
   get title(): string {
     return null;
   }
@@ -141,6 +143,7 @@ describe('the metamodel declares them', () => {
     expect(PropertyGroup.targetClass).toEqual(shacl.PropertyGroup);
     expect(PropertyGroup.shape.propertyShapes.map((p) => p.label).sort()).toEqual([
       'description',
+      'displayHidden',
       'order',
     ]);
     expect(builtInShapeIris()).toContain(PropertyGroup.shape.id);
