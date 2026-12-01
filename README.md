@@ -703,6 +703,41 @@ typed link.
 reaches is deleted with its owner, whether or not its shape is `dependent`. It is still accepted,
 and shape sync still persists it (`core:dependent`).
 
+### Ordered lists (`list: true`)
+
+A property declared with `list: true` holds one `rdf:List`, and its accessor reads and writes the
+list's **members**, in order: an IRI member as `{id}`, a literal as its string, number or boolean.
+
+```typescript
+@linkedShape
+export class Recipe extends Shape {
+  static targetClass = ex.Recipe;
+
+  @linkedProperty({path: ex.steps, list: true})
+  get steps(): (string | {id: string})[] {
+    return null;
+  }
+}
+
+await Recipe.create({steps: ['Preheat', 'Mix', {id: 'https://example.org/step/bake'}]}).withId(r);
+const {steps} = await Recipe.select((r) => [r.steps]).for(r); // ['Preheat', 'Mix', {id: …}]
+await Recipe.update({steps: ['Mix', 'Preheat']}).for(r); // replaces the list
+```
+
+- A **select** reads every cell of the list and returns the members in list order, whether the
+  cells are blank nodes (as Turtle's `( … )` writes them) or IRIs. A cell without `rdf:first` is
+  skipped and a cyclic list is read up to the cycle, each with a warning. No list reads as `[]`.
+- A **create** or **update** with an array writes the list: cell `i` is minted at
+  `{subject}/{accessor}/{i}` and the last one ends in `rdf:nil` (an empty array writes `rdf:nil`).
+  An update replaces the old cells. The list is written on a subject with an id (not by
+  `forAll()`/`where`), as an array of literals and `{id}` references.
+- The cells are owned by the subject, like a `contains` value: deleting the subject deletes them;
+  the members are kept. A list property states no `shape`, `class`, `datatype`, `contains` or
+  `maxCount` (it is one list of core's `List` cells).
+
+SHACL's own lists are declared this way: `PropertyShape.in` (`sh:in`) and
+`NodeShape.ignoredProperties` (`sh:ignoredProperties`).
+
 ### Blank-node values (`nodeKind`)
 
 Every node core writes is IRI-named unless the **property** that holds it says otherwise. A

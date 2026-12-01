@@ -63,7 +63,8 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   if (typeof ps.displayRank === 'number') d.displayRank = ps.displayRank;
   if (ps.displayHidden !== undefined) d.displayHidden = ps.displayHidden;
   if (ps.class) d.class = ps.class;
-  if (ps.in) d.in = rdfList(ps.in, {base: `${psIri}/in`});
+  // A list property: written as its members, in cells minted at `${psIri}/in/{i}`.
+  if (ps.in) d.in = ps.in;
   if (ps.equalsConstraint) d.equalsConstraint = ps.equalsConstraint;
   if (ps.disjoint) d.disjoint = ps.disjoint;
   if (ps.lessThan) d.lessThan = ps.lessThan;
@@ -122,12 +123,10 @@ export function buildNodeShapeData(
   if (nodeShape.dependent) d.dependent = true;
   if (nodeShape.sharedTargetClass) d.sharedTargetClass = true;
   if (nodeShape.closed !== undefined) d.closed = nodeShape.closed;
-  // sh:ignoredProperties is an rdf:List (SHACL requires one), with IRI cells under the shape's IRI.
+  // sh:ignoredProperties is a list property: an rdf:List (SHACL requires one) of the properties,
+  // with IRI cells at `${shapeIri}/ignoredProperties/{i}`.
   if (nodeShape.ignoredProperties && nodeShape.ignoredProperties.length) {
-    d.ignoredPropertyList = rdfList(
-      nodeShape.ignoredProperties.map(({id}) => ({id})),
-      {base: `${shapeIri}/ignoredProperties`},
-    );
+    d.ignoredProperties = nodeShape.ignoredProperties.map(({id}) => ({id}));
   }
   if (nodeShape.name) d.name = nodeShape.name;
   if (nodeShape.targetSubjectsOf && nodeShape.targetSubjectsOf.length) {
@@ -178,7 +177,7 @@ export function buildNodeShapeData(
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export const SHAPE_HASH_VERSION = 4;
+export const SHAPE_HASH_VERSION = 5;
 
 /**
  * A canonical string for create-pipeline data: equal for equal data, independent of object key

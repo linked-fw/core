@@ -134,7 +134,6 @@
   sh:property <https://linked.cm/shape/core/NodeShape/generatedShapes> ;
   sh:property <https://linked.cm/shape/core/NodeShape/groups> ;
   sh:property <https://linked.cm/shape/core/NodeShape/ignoredProperties> ;
-  sh:property <https://linked.cm/shape/core/NodeShape/ignoredPropertyList> ;
   sh:property <https://linked.cm/shape/core/NodeShape/message> ;
   sh:property <https://linked.cm/shape/core/NodeShape/name> ;
   sh:property <https://linked.cm/shape/core/NodeShape/notShape> ;
@@ -231,13 +230,6 @@
 <https://linked.cm/shape/core/NodeShape/ignoredProperties>
   a sh:PropertyShape ;
   rdfs:label "ignoredProperties" ;
-  sh:node <https://linked.cm/shape/core/Shape> ;
-  sh:nodeKind sh:IRI ;
-  sh:path ( sh:ignoredProperties [ sh:zeroOrMorePath rdf:rest ] rdf:first ) .
-
-<https://linked.cm/shape/core/NodeShape/ignoredPropertyList>
-  a sh:PropertyShape ;
-  rdfs:label "ignoredPropertyList" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node <https://linked.cm/shape/core/List> ;
   sh:nodeKind sh:IRI ;

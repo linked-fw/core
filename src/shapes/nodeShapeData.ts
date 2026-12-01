@@ -58,6 +58,11 @@ export interface PropertyShapeData {
   valueShape?: NodeReferenceValue;
   /** Composition marker: the value(s) of this property are owned by the subject. */
   contains?: boolean;
+  /**
+   * The value is an ordered `rdf:List` (`list: true`), read and written as its members. Its
+   * cells are core's `List` shape (`valueShape`), owned (`contains`), one list (`maxCount 1`).
+   */
+  list?: boolean;
   /** `sh:flags` — the regular-expression flags of `sh:pattern`. */
   flags?: string;
   /** `sh:languageIn` — the language tags a literal value may carry. */

@@ -6,4 +6,4 @@ Property groups declared on a shape. `const groups = shapeGroups({basics: {label
 
 Breaking for the few who used it: `group:` on a property no longer takes an IRI or node reference, only a declared group.
 
-`sh:ignoredProperties` is written as an `rdf:List` (IRI cells under the shape), as SHACL requires; the metamodel writes it as `ignoredPropertyList` and reads its members back as `ignoredProperties`. `sh:order` of a property shape is written as `xsd:decimal`, as SHACL has it. `SHAPE_HASH_VERSION` is 4, so the next sync rewrites every stored shape once.
+`sh:order` of a property shape is written as `xsd:decimal`, as SHACL has it. `SHAPE_HASH_VERSION` is 5, so the next sync rewrites every stored shape once.
