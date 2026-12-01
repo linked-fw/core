@@ -236,15 +236,26 @@ export type ToQueryBuilderObject<
         ? ToQueryPrimitive<T, Source, Property>
         : // : QueryBuilderObject<T,Source,Property>;
           T extends Array<infer AT>
-          ? AT extends Date | string | number
-            ? QueryPrimitiveSet<ToQueryPrimitive<AT, Source, Property>>
-            : AT extends boolean
-              ? QueryPrimitive<boolean>
-              : AT[]
+          ? // An array with node references among its members (a list property's, `list: true`)
+            // is read as the members themselves, `{id}`s and literals alike.
+            [Extract<Exclude<AT, Shape>, NodeReferenceValue>] extends [never]
+            ? ArrayQueryBuilderObject<AT, Source, Property>
+            : QueryPrimitiveSet<QueryPrimitive<AT, Source, Property>>
           : //added support for get/set methods that return NodeReferenceValue, treating them as plain Shapes
             T extends NodeReferenceValue
             ? QShape<Shape, Source, Property>
             : QueryBuilderObject<T, Source, Property>;
+
+/** The query value of an array of literals (the members of a plain multi-valued property). */
+type ArrayQueryBuilderObject<
+  AT,
+  Source,
+  Property extends string | number | symbol,
+> = AT extends Date | string | number
+  ? QueryPrimitiveSet<ToQueryPrimitive<AT, Source, Property>>
+  : AT extends boolean
+    ? QueryPrimitive<boolean>
+    : AT[];
 
 /**
  * A single-valued literal on a query path, with the expression methods its value type has

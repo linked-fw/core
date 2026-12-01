@@ -61,7 +61,8 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   if (typeof ps.displayRank === 'number') d.displayRank = ps.displayRank;
   if (ps.displayHidden !== undefined) d.displayHidden = ps.displayHidden;
   if (ps.class) d.class = ps.class;
-  if (ps.in) d.in = rdfList(ps.in, {base: `${psIri}/in`});
+  // A list property: written as its members, in cells minted at `${psIri}/in/{i}`.
+  if (ps.in) d.in = ps.in;
   if (ps.equalsConstraint) d.equalsConstraint = ps.equalsConstraint;
   if (ps.disjoint) d.disjoint = ps.disjoint;
   if (ps.lessThan) d.lessThan = ps.lessThan;
@@ -159,7 +160,7 @@ export function buildNodeShapeData(
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export const SHAPE_HASH_VERSION = 3;
+export const SHAPE_HASH_VERSION = 4;
 
 /**
  * A canonical string for create-pipeline data: equal for equal data, independent of object key

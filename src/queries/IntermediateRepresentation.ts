@@ -258,6 +258,11 @@ export type IRPropertyExpression = {
   property: string;
   pathExpr?: import('../paths/PropertyPathExpr.js').PathExpr;
   maxCount?: number;
+  /**
+   * The property is a list (`list: true`): its value is an `rdf:List`, and a projection of it
+   * reads the members in list order. Set on a projected path, as `maxCount`.
+   */
+  list?: true;
 };
 
 export type IRContextPropertyExpression = {

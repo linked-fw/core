@@ -43,7 +43,7 @@ import type {
   SparqlFilter,
   SparqlGraphTriples,
 } from './SparqlAlgebra.js';
-import {type SparqlCompileOptions, assertSafeIri, generateEntityUri} from './sparqlUtils.js';
+import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars} from './sparqlUtils.js';
 import {referringGraphsForShape, sortGraphSet, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
   selectPlanToSparql,
@@ -55,6 +55,7 @@ import {rdf} from '../ontologies/rdf.js';
 import {shacl} from '../ontologies/shacl.js';
 import {xsd} from '../ontologies/xsd.js';
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
+import {listFieldValue} from '../queries/listValues.js';
 import {
   attachCatalog,
   catalogOf,
@@ -290,6 +291,38 @@ function joinNodes(
 ): SparqlAlgebraNode {
   if (!left) return right;
   return {type: 'join', left, right};
+}
+
+/**
+ * The triples of projected list properties (`list: true`), whose OPTIONAL block also reads the
+ * list's cells (see {@link propertyBlock}). Marked where the triple is made, from the projected
+ * path's `list` flag.
+ */
+const listHeadTriples = new WeakSet<SparqlTriple>();
+
+/** `rdf:rest*`: from a list node to each of its cells (itself included), and `rdf:nil`. */
+const REST_STAR: SparqlTerm = {
+  kind: 'path',
+  value: pathExprToSparql({zeroOrMore: {id: rdf.rest.id}}),
+  uris: [rdf.rest.id],
+};
+
+/**
+ * The OPTIONAL block of a property triple. For a list property, the block also reads every cell
+ * of the list with its `rdf:first` and `rdf:rest` (each OPTIONAL, so a malformed cell is still
+ * seen), bound to {@link listCellVars} of the head variable; the result mapper puts the members
+ * in order from them. Blank-node and IRI cells are read alike.
+ */
+function propertyBlock(triple: SparqlTriple): SparqlAlgebraNode {
+  const head: SparqlAlgebraNode = {type: 'bgp', triples: [triple]};
+  if (!listHeadTriples.has(triple) || triple.object.kind !== 'variable') return head;
+  const headVar = varTerm(triple.object.name);
+  const vars = listCellVars(triple.object.name);
+  const cell = varTerm(vars.cell);
+  let cells: SparqlAlgebraNode = {type: 'bgp', triples: [tripleOf(headVar, REST_STAR, cell)]};
+  cells = wrapOptional(cells, {type: 'bgp', triples: [tripleOf(cell, iriTerm(rdf.first.id), varTerm(vars.first))]});
+  cells = wrapOptional(cells, {type: 'bgp', triples: [tripleOf(cell, iriTerm(rdf.rest.id), varTerm(vars.rest))]});
+  return wrapOptional(head, cells);
 }
 
 function bindingKey(alias: string, property: string): string {
@@ -1055,7 +1088,7 @@ export function selectToAlgebra(
     // produced a ?childVar. This keeps the flat-row projection unchanged.
     let childBlock: SparqlAlgebraNode = subSelect;
     for (const propTriple of subSelectChildPropertyTriplesByAlias.get(pattern.to) ?? []) {
-      childBlock = wrapOptional(childBlock, {type: 'bgp', triples: [propTriple]});
+      childBlock = wrapOptional(childBlock, propertyBlock(propTriple));
     }
     // OPTIONAL so a parent with an empty (or fully-windowed-out) child set is
     // still returned — the sub-SELECT yields no ?a1 binding, but the parent row
@@ -1109,7 +1142,7 @@ export function selectToAlgebra(
     }
     let subtree: SparqlAlgebraNode = {type: 'bgp', triples: [buildTraverseTriple(pattern)]};
     for (const propTriple of nestedOptionalPropertyTriplesByAlias.get(alias) ?? []) {
-      subtree = wrapOptional(subtree, {type: 'bgp', triples: [propTriple]});
+      subtree = wrapOptional(subtree, propertyBlock(propTriple));
     }
     for (const childAlias of childOptionalAliasesByParent.get(alias) ?? []) {
       subtree = wrapOptional(subtree, buildOptionalTraversalSubtree(childAlias));
@@ -1123,12 +1156,12 @@ export function selectToAlgebra(
     let blockInner: SparqlAlgebraNode = {type: 'bgp', triples: [block.traverseTriple]};
     // Wrap each filter property triple in its own nested OPTIONAL
     for (const propTriple of filterPropertyTriplesMap.get(i) || []) {
-      blockInner = wrapOptional(blockInner, {type: 'bgp', triples: [propTriple]});
+      blockInner = wrapOptional(blockInner, propertyBlock(propTriple));
     }
     // Projected property triples on the filtered alias that aren't part of the
     // filter (e.g. `.where(name=...).select(pp => [pp.hobby])`)
     for (const propTriple of filteredChildPropertyTriplesByAlias.get(block.toAlias) ?? []) {
-      blockInner = wrapOptional(blockInner, {type: 'bgp', triples: [propTriple]});
+      blockInner = wrapOptional(blockInner, propertyBlock(propTriple));
     }
     // Optional child traversal subtrees (nested sub-selects below the filtered
     // alias) — kept inside the block so an empty filter match leaves them unbound
@@ -1156,10 +1189,7 @@ export function selectToAlgebra(
 
   // Wrap each optional property triple in its own OPTIONAL (LeftJoin)
   for (const propTriple of topLevelOptionalPropertyTriples) {
-    algebra = wrapOptional(algebra, {
-      type: 'bgp',
-      triples: [propTriple],
-    });
+    algebra = wrapOptional(algebra, propertyBlock(propTriple));
   }
 
   // 5. Where clause → Filter wrapping (or HAVING if aggregate-containing)
@@ -1263,6 +1293,11 @@ export function selectToAlgebra(
         // Two fields over one path (`{a: p.hobby, b: p.hobby}`) read one variable: project it once.
         if (grouped && projection.some((p) => p.kind === 'variable' && p.name === varName)) continue;
         projection.push({kind: 'variable', name: varName});
+        // A list property's cells, which the result mapper orders the members by.
+        if (item.expression.kind === 'property_expr' && item.expression.list) {
+          const vars = listCellVars(varName);
+          for (const name of [vars.cell, vars.first, vars.rest]) projection.push({kind: 'variable', name});
+        }
       } else if (!varName) {
         // Non-variable expression (binary_expr, function_expr, etc.)
         // → project as (expr AS ?alias)
@@ -1473,7 +1508,8 @@ function readsMultiValuedPath(expr: IRExpression, anyMaxCount = false): boolean 
   const reads = (e: IRExpression) => readsMultiValuedPath(e, anyMaxCount);
   switch (expr.kind) {
     case 'property_expr': {
-      if (anyMaxCount) return true;
+      // A list is one value, but its members are read one row per cell.
+      if (anyMaxCount || expr.list) return true;
       // A projected path carries its maxCount; an order or where path is looked up.
       const maxCount = expr.maxCount ?? findPropertyShapeById(expr.property)?.maxCount;
       return !(typeof maxCount === 'number' && maxCount <= 1);
@@ -1915,6 +1951,7 @@ function processExpressionForProperties(
         const triples = requiredPropertyKeys.has(bindingKey(expr.sourceAlias, expr.property))
           ? requiredPropertyTriples
           : optionalPropertyTriples;
+        if (expr.list) listHeadTriples.add(triple);
         triples.push(triple);
       }
       break;
@@ -2739,8 +2776,13 @@ function generateNodeDataTriples(
   }
 
   // Field triples
-  for (const field of data.fields) {
-    const propertyTerm = resolvePropertyPredicateTerm(field.property);
+  for (const listedField of data.fields) {
+    const propertyTerm = resolvePropertyPredicateTerm(listedField.property);
+    // A list property writes its cells (a nested create of the first one).
+    const field = {
+      property: listedField.property,
+      value: listFieldValue(listedField, subjectTerm.kind === 'iri' ? subjectTerm.value : undefined),
+    };
 
     // Skip undefined/null values in create
     if (field.value === undefined || field.value === null) {
@@ -3167,8 +3209,14 @@ function processUpdateFields(
   }> = [];
   const cascadeOptionals: SparqlAlgebraNode[] = [];
 
-  for (const field of data.fields) {
-    const propertyTerm = resolvePropertyPredicateTerm(field.property);
+  for (const listedField of data.fields) {
+    const propertyTerm = resolvePropertyPredicateTerm(listedField.property);
+    // A list property replaces its cells: a nested create of the first one (or rdf:nil), and the
+    // old cells go as the owned value they are.
+    const field = {
+      property: listedField.property,
+      value: listFieldValue(listedField, subjectTerm.kind === 'iri' ? subjectTerm.value : undefined),
+    };
     const suffix = propertySuffix(field.property);
     const fieldShape = findPropertyShapeById(field.property);
     // Ownership is the property's own: a `contains` property with a value shape and a simple

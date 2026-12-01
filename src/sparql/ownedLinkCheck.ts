@@ -114,7 +114,8 @@ function ownedRuleFor(
 }
 
 function buildRule(ps: PropertyShapeData | undefined, fallbackShape: string): OwnedRule | null {
-  if (!ps?.contains || !ps.valueShape || !getSimplePathId(ps.path)) return null;
+  // A list property's members are not its owned value: its cells are, minted by the write.
+  if (!ps?.contains || ps.list || !ps.valueShape || !getSimplePathId(ps.path)) return null;
   const expectedClass = getTargetClassId(ps.valueShape.id);
   if (!expectedClass) return null;
   const accepted = new Set<string>([expectedClass]);

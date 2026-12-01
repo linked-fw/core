@@ -59,7 +59,8 @@ export type SparqlBinding = Record<
 >;
 
 import {xsd} from '../ontologies/xsd.js';
-import {sanitizeVarName} from './sparqlUtils.js';
+import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
+import {rdf} from '../ontologies/rdf.js';
 
 // ---------------------------------------------------------------------------
 // XSD constants (derived from ontology module)
@@ -471,6 +472,59 @@ function isMultiValueField(field: FieldDescriptor): boolean {
   return typeof field.maxCount !== 'number' || field.maxCount > 1;
 }
 
+/** Whether a field reads a list property (`list: true`), as its members in order. */
+function isListField(field: FieldDescriptor): boolean {
+  return field.expression.kind === 'property_expr' && !!field.expression.list;
+}
+
+/** A list member: an IRI as `{id}`, a literal coerced as any other value. */
+function memberValue(term: SparqlBinding[string]): ResultFieldValue {
+  return term.type === 'uri' ? ({id: term.value} as ResultRow) : coerceValue(term);
+}
+
+/**
+ * The members of a list field, in list order, from the cells its bindings read
+ * (`listCellVars`): the walk starts at the list node and follows each cell's `rdf:rest` to
+ * `rdf:nil`. Blank-node cells are walked by their labels, which are stable within one result.
+ * A cell without `rdf:first` is skipped, and a cycle or a cell that was not read ends the walk,
+ * each with a warning. Without a list the field is an empty array.
+ */
+function listMembers(field: FieldDescriptor, bindings: SparqlBinding[]): ResultFieldValue[] {
+  const vars = listCellVars(field.sparqlVar);
+  let head: string | undefined;
+  const cells = new Map<string, {first?: SparqlBinding[string]; rest?: string}>();
+  for (const binding of bindings) {
+    const headTerm = binding[field.sparqlVar];
+    if (!headTerm) continue;
+    // One list per subject: another list node (a second copy of the subject) is not mixed in.
+    if (head === undefined) head = headTerm.value;
+    else if (headTerm.value !== head) continue;
+    const cell = binding[vars.cell];
+    if (!cell) continue;
+    const entry = cells.get(cell.value) ?? {};
+    if (binding[vars.first] && !entry.first) entry.first = binding[vars.first];
+    if (binding[vars.rest] && !entry.rest) entry.rest = binding[vars.rest].value;
+    cells.set(cell.value, entry);
+  }
+  const members: ResultFieldValue[] = [];
+  const visited = new Set<string>();
+  for (let cursor = head; cursor !== undefined && cursor !== rdf.nil.id; ) {
+    const cell = cells.get(cursor);
+    if (!cell || visited.has(cursor)) {
+      console.warn(
+        `[linked] The list of "${field.key}" ${cell ? 'is cyclic' : `has a cell that could not be read (${cursor})`}: ` +
+          'it is read up to there.',
+      );
+      break;
+    }
+    visited.add(cursor);
+    if (cell.first) members.push(memberValue(cell.first));
+    else console.warn(`[linked] A cell of the list of "${field.key}" has no rdf:first (${cursor}): it is skipped.`);
+    cursor = cell.rest;
+  }
+  return members;
+}
+
 /**
  * Extracts a single field value from a SPARQL binding.
  * URI bindings are wrapped as entity references ({id: ...}), regardless of
@@ -499,8 +553,14 @@ function populateFlatFields(
   fields: FieldDescriptor[],
   groupBindings: SparqlBinding[],
 ): void {
-  const multiValueFields = fields.filter(isMultiValueField);
-  const singleValueFields = fields.filter((f) => !isMultiValueField(f));
+  const listFields = fields.filter(isListField);
+  const multiValueFields = fields.filter((f) => !isListField(f) && isMultiValueField(f));
+  const singleValueFields = fields.filter((f) => !isListField(f) && !isMultiValueField(f));
+
+  // List fields: the members, in list order
+  for (const field of listFields) {
+    row[field.key] = listMembers(field, groupBindings) as ResultFieldValue;
+  }
 
   // Single-value fields: take first binding
   for (const field of singleValueFields) {

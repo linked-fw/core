@@ -319,6 +319,26 @@ export interface PropertyShapeConfig {
    * Values of the configured property path are sorted by the values of this property path.
    */
   sortBy?: PropertyPathInputList;
+  /**
+   * The value is an ordered `rdf:List`, and the accessor reads and writes its members as an
+   * array, in list order: an IRI member as `{id}`, a literal as its string, number or boolean.
+   *
+   * - A select returns the members in list order (blank-node and IRI cells alike; a cell
+   *   without `rdf:first` is skipped and a cyclic list stops, each with a warning).
+   * - A create or update with an array writes the list, replacing the old one. Its cells are IRIs
+   *   minted under the subject: `{subject}/{accessor}/0`, `{subject}/{accessor}/1`, …, ending in
+   *   `rdf:nil`; an empty array writes `rdf:nil`.
+   * - The cells are owned by the subject (as `contains`): deleting the subject deletes them, the
+   *   members themselves are kept.
+   *
+   * A list property holds one list (`sh:maxCount 1`) of members that are literals or `{id}`
+   * references, so it takes no `shape`, `class`, `datatype`, `contains` or `maxCount`.
+   *
+   * @example
+   * \@linkedProperty({path: ex.steps, list: true})
+   * get steps(): string[] { return null; }
+   */
+  list?: boolean;
 }
 
 const EXPLICIT_NODE_KIND_SYMBOL = Symbol('explicitNodeKind');
@@ -414,8 +434,8 @@ export class NodeShape extends Shape {
     return null;
   }
 
-  /** `sh:ignoredProperties`. */
-  get ignoredProperties(): ShapeSet<Shape> {
+  /** `sh:ignoredProperties` — an `rdf:List` of the properties, read and written as its members. */
+  get ignoredProperties(): NodeReferenceValue[] {
     return null;
   }
 
@@ -549,8 +569,8 @@ export class PropertyShape extends Shape {
     return null;
   }
 
-  /** `sh:in` — an `rdf:List` of allowed values. */
-  get in(): List {
+  /** `sh:in` — an `rdf:List` of the allowed values, read and written as its members in order. */
+  get in(): (NodeReferenceValue | string | number | boolean)[] {
     return null;
   }
 
@@ -856,6 +876,30 @@ const checkDeferredValueShape = (override: PropertyShapeData) => {
   }
 };
 
+/**
+ * A `list: true` property: one owned `rdf:List` whose cells are core's `List` shape. Its value
+ * shape and ownership are the list's, so the config may not state them.
+ */
+function declareListProperty(
+  config: LiteralPropertyShapeConfig | ObjectPropertyShapeConfig,
+  propertyKey: string,
+  propertyShape: PropertyShapeData,
+): void {
+  const stated = (['shape', 'class', 'datatype', 'contains', 'maxCount'] as const).filter(
+    (key) => (config as LiteralPropertyShapeConfig & ObjectPropertyShapeConfig)[key] !== undefined,
+  );
+  if (stated.length) {
+    throw new Error(
+      `The list property "${propertyKey}" cannot also declare ${stated.map((k) => `\`${k}\``).join(', ')}: ` +
+        `its value is one rdf:List it owns, and its members are literals or {id} references.`,
+    );
+  }
+  propertyShape.list = true;
+  propertyShape.maxCount = 1;
+  propertyShape.contains = true;
+  propertyShape.valueShape = {id: getNodeShapeUri('@_linked/core', 'List')};
+}
+
 export function createPropertyShape<
   Config extends LiteralPropertyShapeConfig | ObjectPropertyShapeConfig,
 >(
@@ -957,6 +1001,9 @@ export function createPropertyShape<
   }
   if (config.sortBy) {
     propertyShape.sortBy = normalizePropertyPath(config.sortBy);
+  }
+  if (config.list) {
+    declareListProperty(config, propertyKey, propertyShape);
   }
   // Arrangement + display metadata. `order` and `group` were declared on the config
   // but never copied onto the property shape, so a declared `sh:order` was silently

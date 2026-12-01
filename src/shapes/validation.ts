@@ -1017,6 +1017,9 @@ function validateProperty(
   // Ruled out first: reading `.add` off a resolved context proxy would throw.
   if (isDeferredValue(value)) return [];
 
+  // A list property holds one list, given as the array of its members.
+  if (ps.list) return listViolations(value, propCtx);
+
   // A set modification adds to and removes from what the store already holds,
   // so the resulting *count* is unknowable here — but each added value is as
   // checkable as any other, and skipping them let mistyped literals through the
@@ -1029,6 +1032,35 @@ function validateProperty(
   }
 
   return runChecks(PROPERTY_CONSTRAINTS, toValues(value), propCtx, walk);
+}
+
+/**
+ * A list property's value (`list: true`): an array of members, each a literal or an `{id}`
+ * reference. The array is the one list, so `maxCount` and the value shape do not apply to it.
+ */
+function listViolations(value: unknown, propCtx: PropertyContext): ValidationResult[] {
+  const label = labelOf(propCtx.propertyShape);
+  if (!Array.isArray(value)) {
+    return [
+      violation(
+        propCtx,
+        shacl.NodeConstraintComponent,
+        `Property '${label}' is a list: give it the array of its members, in order.`,
+      ),
+    ];
+  }
+  return value
+    .filter(
+      (member) =>
+        !(['string', 'number', 'boolean'].includes(typeof member) || member instanceof Date || isNodeReference(member)),
+    )
+    .map((member) =>
+      violation(
+        propCtx,
+        shacl.NodeKindConstraintComponent,
+        `A member of the list '${label}' must be a literal or an {id} reference, got ${JSON.stringify(member)}.`,
+      ),
+    );
 }
 
 /** A property's value(s) as an array — a single value becomes a one-element one. */
