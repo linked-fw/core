@@ -1,0 +1,281 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * List properties (`list: true`): the value is an rdf:List, read and written as its members in
+ * order. Declaration, the select's cell walk and its result mapping (IRI and blank cells, a
+ * cycle, a cell without rdf:first), the cells a create / update writes, validation, and the
+ * in-memory store. The live round trip is in sparql-fuseki-shape-sync.test.ts.
+ */
+import {afterEach, beforeEach, describe, expect, jest, test} from '@jest/globals';
+import {linkedPackage} from '../utils/Package';
+import {Shape} from '../shapes/Shape';
+import type {ShapeSet} from '../collections/ShapeSet';
+import {linkedProperty, literalProperty, objectProperty, getNodeShapeUri, NodeShape, PropertyShape} from '../shapes/SHACL';
+import {getPropertyShape} from '../shapes/SHACL';
+import {List} from '../shapes/List';
+import {lower} from '../queries/lower';
+import {createToSparql, selectToSparql, updateToSparql, updateWhereToSparql} from '../sparql/irToAlgebra';
+import {mapSparqlSelectResult, type SparqlBinding} from '../sparql/resultMapping';
+import {listCellVars} from '../sparql/sparqlUtils';
+import {InMemoryDataset} from '../memory/InMemoryDataset';
+import type {
+  IRCreateMutation,
+  IRSelectQuery,
+  IRUpdateMutation,
+  IRUpdateWhereMutation,
+} from '../queries/IntermediateRepresentation';
+import {rdf} from '../ontologies/rdf';
+import type {NodeReferenceValue} from '../utils/NodeReference';
+
+const {linkedShape} = linkedPackage('list-properties-test');
+const X = 'https://example.org/list#';
+const ex = (name: string) => ({id: `${X}${name}`});
+
+@linkedShape
+class Recipe extends Shape {
+  static targetClass = ex('Recipe');
+
+  @linkedProperty({path: ex('steps'), list: true})
+  get steps(): (string | number | boolean | {id: string})[] {
+    return null;
+  }
+
+  @literalProperty({path: ex('title'), maxCount: 1})
+  get title(): string {
+    return null;
+  }
+
+  @objectProperty({path: ex('variants'), shape: Recipe})
+  get variants(): ShapeSet<Recipe> {
+    return null;
+  }
+}
+
+const R1 = `${X}r1`;
+const RDF_NIL = rdf.nil.id;
+
+describe('declaring a list property', () => {
+  test('list: true is one owned rdf:List of List cells', () => {
+    const ps = getPropertyShape(Recipe.shape, 'steps', false);
+    expect(ps.list).toBe(true);
+    expect(ps.maxCount).toBe(1);
+    expect(ps.contains).toBe(true);
+    expect(ps.valueShape).toEqual({id: List.shape.id});
+    expect(getNodeShapeUri('@_linked/core', 'List')).toBe(List.shape.id);
+  });
+
+  test('a list property states no shape, class, datatype, contains or maxCount', () => {
+    expect(() => {
+      @linkedShape
+      class BadList extends Shape {
+        static targetClass = ex('BadList');
+        @objectProperty({path: ex('items'), list: true, shape: Recipe, maxCount: 3})
+        get items(): unknown[] {
+          return null;
+        }
+      }
+      return BadList;
+    }).toThrow(/list property "items" cannot also declare `shape`, `maxCount`/);
+  });
+
+  test('a select types a list as its members', async () => {
+    // Compile-time: the members, IRIs as {id} and literals as they are.
+    const typed = async () => {
+      const ps = await PropertyShape.select((p) => [p.in]).for(`${X}ps`);
+      const members: (NodeReferenceValue | string | number | boolean)[] = ps!.in;
+      const shape = await NodeShape.select((s) => [s.ignoredProperties]).for(`${X}s`);
+      const ignored: NodeReferenceValue[] = shape!.ignoredProperties;
+      return [members, ignored];
+    };
+    expect(typeof typed).toBe('function');
+  });
+
+  test('sh:in and sh:ignoredProperties are list properties', () => {
+    expect(getPropertyShape(PropertyShape.shape, 'in', false).list).toBe(true);
+    expect(getPropertyShape(NodeShape.shape, 'ignoredProperties', false).list).toBe(true);
+  });
+});
+
+describe('select of a list property', () => {
+  const selectIR = () => lower(Recipe.select((r) => [r.steps]).for(R1)) as IRSelectQuery;
+
+  test('reads every cell of the list with its rdf:first and rdf:rest', () => {
+    const sparql = selectToSparql(selectIR());
+    const head = 'a0_steps';
+    const vars = listCellVars(head);
+    expect(sparql).toContain(`?${head} rdf:rest* ?${vars.cell}`);
+    expect(sparql).toContain(`?${vars.cell} rdf:first ?${vars.first}`);
+    expect(sparql).toContain(`?${vars.cell} rdf:rest ?${vars.rest}`);
+    for (const v of [head, vars.cell, vars.first, vars.rest]) expect(sparql).toMatch(new RegExp(`SELECT[^{]*\\?${v}\\b`));
+  });
+
+  describe('result mapping', () => {
+    let warn: ReturnType<typeof jest.spyOn>;
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => warn.mockRestore());
+
+    const iri = (value: string) => ({type: 'uri' as const, value});
+    const blank = (value: string) => ({type: 'bnode' as const, value});
+    const lit = (value: string, datatype?: string) => ({type: 'literal' as const, value, ...(datatype ? {datatype} : {})});
+    const XSD = 'http://www.w3.org/2001/XMLSchema#';
+    type Term = SparqlBinding[string];
+    /** One binding per cell: the head, the cell, its first and rest. */
+    const rows = (head: Term, cells: [Term, Term | undefined, Term | undefined][]): SparqlBinding[] => {
+      const v = listCellVars('a0_steps');
+      return cells.map(([cell, first, rest]) => ({
+        a0: iri(R1),
+        a0_steps: head,
+        [v.cell]: cell,
+        ...(first ? {[v.first]: first} : {}),
+        ...(rest ? {[v.rest]: rest} : {}),
+      }));
+    };
+    const map = (bindings: SparqlBinding[]) =>
+      mapSparqlSelectResult({head: {vars: []}, results: {bindings}}, selectIR()) as unknown as {steps: unknown[]};
+
+    test('puts IRI cells in list order, whatever order the rows come in, with typed literals', () => {
+      const c = (i: number) => iri(`${R1}/steps/${i}`);
+      const result = map(
+        rows(c(0), [
+          [c(2), iri(`${X}m`), iri(RDF_NIL)],
+          [c(0), lit('a'), c(1)],
+          [iri(RDF_NIL), undefined, undefined],
+          [c(1), lit('2', `${XSD}integer`), c(2)],
+        ]),
+      );
+      expect(result.steps).toEqual(['a', 2, {id: `${X}m`}]);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    test('walks blank-node cells by their labels', () => {
+      const result = map(
+        rows(blank('b0'), [
+          [blank('b1'), lit('true', `${XSD}boolean`), iri(RDF_NIL)],
+          [blank('b0'), lit('x'), blank('b1')],
+        ]),
+      );
+      expect(result.steps).toEqual(['x', true]);
+    });
+
+    test('rdf:nil is the empty list, and a subject without a list has none', () => {
+      expect(map(rows(iri(RDF_NIL), [[iri(RDF_NIL), undefined, undefined]])).steps).toEqual([]);
+      expect(map([{a0: iri(R1)}]).steps).toEqual([]);
+    });
+
+    test('a cell without rdf:first is skipped, with a warning', () => {
+      const result = map(
+        rows(blank('b0'), [
+          [blank('b0'), undefined, blank('b1')],
+          [blank('b1'), lit('y'), iri(RDF_NIL)],
+        ]),
+      );
+      expect(result.steps).toEqual(['y']);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/has no rdf:first/));
+    });
+
+    test('a cyclic list is read up to the cycle, with a warning', () => {
+      const result = map(
+        rows(blank('b0'), [
+          [blank('b0'), lit('p'), blank('b1')],
+          [blank('b1'), lit('q'), blank('b0')],
+        ]),
+      );
+      expect(result.steps).toEqual(['p', 'q']);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/is cyclic/));
+    });
+
+    test('a nested list field is mapped per nested entity', () => {
+      const ir = lower(Recipe.select((r) => [r.variants.select((v) => [v.steps])]).for(R1)) as IRSelectQuery;
+      const sparql = selectToSparql(ir);
+      const head = /\?(a1_steps)\b/.exec(sparql)?.[1];
+      expect(head).toBe('a1_steps');
+      const v = listCellVars('a1_steps');
+      const variant = (id: string, cells: [string, string, string][]) =>
+        cells.map(([cell, first, rest]) => ({
+          a0: iri(R1),
+          a1: iri(id),
+          a1_steps: iri(`${id}/steps/0`),
+          [v.cell]: iri(cell),
+          [v.first]: lit(first),
+          [v.rest]: iri(rest),
+        }));
+      const result = mapSparqlSelectResult(
+        {
+          head: {vars: []},
+          results: {
+            bindings: [
+              ...variant(`${X}v1`, [[`${X}v1/steps/1`, 'second', RDF_NIL], [`${X}v1/steps/0`, 'first', `${X}v1/steps/1`]]),
+              ...variant(`${X}v2`, [[`${X}v2/steps/0`, 'only', RDF_NIL]]),
+            ],
+          },
+        },
+        ir,
+      ) as unknown as {variants: {id: string; steps: unknown[]}[]};
+      expect(result.variants).toEqual([
+        {id: `${X}v1`, steps: ['first', 'second']},
+        {id: `${X}v2`, steps: ['only']},
+      ]);
+    });
+  });
+});
+
+describe('writing a list property', () => {
+  const cell = (i: number) => `<${R1}/steps/${i}>`;
+
+  test('a create writes the cells under the subject, in order, ending in rdf:nil', () => {
+    const ir = lower((Recipe.create({steps: ['a', 2, true, ex('m')]} as never) as any).withId(R1)) as unknown as IRCreateMutation;
+    const sparql = createToSparql(ir);
+    expect(sparql).toContain(`<${R1}> <${X}steps> ${cell(0)}`);
+    expect(sparql).toContain(`${cell(0)} rdf:first "a" .`);
+    expect(sparql).toContain(`${cell(0)} rdf:rest ${cell(1)} .`);
+    expect(sparql).toContain(`${cell(1)} rdf:first "2"^^xsd:integer .`);
+    expect(sparql).toContain(`${cell(2)} rdf:first "true"^^xsd:boolean .`);
+    expect(sparql).toContain(`${cell(3)} rdf:first <${X}m> .`);
+    expect(sparql).toContain(`${cell(3)} rdf:rest rdf:nil .`);
+    // the create's result is the members it was given
+    expect(ir.data.fields.find((f) => f.property.endsWith('/steps'))?.value).toEqual(['a', 2, true, ex('m')]);
+  });
+
+  test('an empty array writes rdf:nil', () => {
+    const ir = lower((Recipe.create({steps: []} as never) as any).withId(R1)) as unknown as IRCreateMutation;
+    expect(createToSparql(ir)).toContain(`<${R1}> <${X}steps> rdf:nil .`);
+  });
+
+  test('an update replaces the old cells: they go as the owned value, the new ones are inserted', () => {
+    const ir = lower(Recipe.update({steps: ['z']} as never).for(R1)) as IRUpdateMutation;
+    const sparql = updateToSparql(ir);
+    const [del, insertAndWhere] = sparql.split(/\bINSERT\b/);
+    const [insert, where] = insertAndWhere.split(/\bWHERE\b/);
+    // the old list and its cells (the owned rdf:rest+ walk) are deleted
+    expect(del).toContain(`<${R1}> <${X}steps> ?old_steps`);
+    expect(where).toContain('?old_steps rdf:rest+ ?uc0_r');
+    expect(insert).toContain(`${cell(0)} rdf:first "z" .`);
+    expect(insert).toContain(`${cell(0)} rdf:rest rdf:nil .`);
+  });
+
+  test('a list is written as an array of literals and {id}s on a subject with an id', () => {
+    expect(() => lower(Recipe.create({steps: 'a'} as never))).toThrow(/is a list: give it the array of its members/);
+    expect(() => lower(Recipe.create({steps: [{title: 'x'}]} as never))).toThrow(
+      /must be a literal or an \{id\} reference/,
+    );
+    const where = lower(Recipe.update({steps: ['a']} as never).forAll()) as IRUpdateWhereMutation;
+    expect(() => updateWhereToSparql(where)).toThrow(/can only be written on a subject with an id/);
+  });
+});
+
+describe('a list property in the in-memory store', () => {
+  test('is written as cells, read back in order, and replaced', async () => {
+    const store = new InMemoryDataset();
+    await Recipe.create({steps: ['a', ex('m'), 3]} as never).withId(R1).exec(store);
+    const read = async () => ((await Recipe.select((r) => [r.steps]).for(R1).exec(store)) as {steps: unknown[]}).steps;
+    expect(await read()).toEqual(['a', ex('m'), 3]);
+    await Recipe.update({steps: [false, 'b']} as never).for(R1).exec(store);
+    expect(await read()).toEqual([false, 'b']);
+    await Recipe.update({steps: []} as never).for(R1).exec(store);
+    expect(await read()).toEqual([]);
+  });
+});

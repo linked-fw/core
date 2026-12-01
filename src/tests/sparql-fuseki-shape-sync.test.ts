@@ -39,9 +39,9 @@ import type {SparqlQueryResults} from '../sparql/resultMapping';
 import {getAllShapeClasses} from '../utils/ShapeClass';
 import {syncShapes, syncShape, type SyncShapesOptions} from '../shapes/syncShapes';
 import {singleOwnerShapeIri} from '../shapes/singleOwnerConstraint';
-import {rdfList} from '../shapes/List';
 import {UpdateBuilder} from '../queries/UpdateBuilder';
 import {xsd} from '../ontologies/xsd';
+import {graphs} from '../ontologies/graphs';
 
 const {linkedShape} = linkedPackage('shapesync-e2e');
 const ex = (n: string) => ({id: `https://example.org/e2e#${n}`});
@@ -181,7 +181,10 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     ).toBe(true);
     // node-level closed + ignoredProperties
     expect(await has(`<${P()}> <${SH}closed> true`)).toBe(true);
-    expect(await has(`<${P()}> <${SH}ignoredProperties> <${ex('extra').id}>`)).toBe(true);
+    // sh:ignoredProperties is an rdf:List, with IRI cells under the shape
+    expect(
+      await has(`<${P()}> <${SH}ignoredProperties> <${P()}/ignoredProperties/0> . <${P()}/ignoredProperties/0> <${RDF}first> <${ex('extra').id}> ; <${RDF}rest> <${RDF}nil>`),
+    ).toBe(true);
     // both shapes present
     expect(await has(`<${G()}> <${RDF}type> <${SH}NodeShape>`)).toBe(true);
   }, LIVE_FUSEKI_TIMEOUT);
@@ -252,28 +255,52 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     expect(await has(`<${ex('Active').id}> <${RDF}type> <${ex('StatusValue').id}>`)).toBe(true);
   }, LIVE_FUSEKI_TIMEOUT);
 
-  test('Phase C: update() of a contains property cascade-cleans the old list subtree', async () => {
+  test('Phase C: a list property is written as its members, replaced on update, and read back in order', async () => {
     const psIri = 'https://example.org/e2e#upd/prop';
+    const inOf = async () =>
+      ((await PropertyShape.select((p) => [p.in]).for(psIri).from(graphs.default)) as unknown as {in: unknown[]}).in;
 
-    // create a property shape whose sh:in is an rdf:List of 3 IRI members
-    await (
-      (PropertyShape.create({
-        in: rdfList([ex('m1'), ex('m2'), ex('m3')], {base: `${psIri}/inA`}),
-      } as any).withId(psIri) as any)
-    ).exec();
+    // create a property shape whose sh:in has 3 IRI members: cells at {psIri}/in/{i}
+    await ((PropertyShape.create({in: [ex('m1'), ex('m2'), ex('m3')]} as any).withId(psIri) as any)).exec();
     expect(await count(`<${psIri}> <${SH}in>/<${RDF}rest>*/<${RDF}first> ?v`)).toBe(3);
+    expect(await has(`<${psIri}> <${SH}in> <${psIri}/in/0> . <${psIri}/in/2> <${RDF}first> <${ex('m3').id}>`)).toBe(true);
+    expect(await inOf()).toEqual([ex('m1'), ex('m2'), ex('m3')]);
 
-    // update sh:in to a single member (new list base so old spine must be cascade-deleted)
-    await (
-      UpdateBuilder.from(PropertyShape)
-        .for(psIri)
-        .set({in: rdfList([ex('m1')], {base: `${psIri}/inB`})} as any) as any
-    ).exec();
+    // update to members in another order, literals included: the old cells are replaced
+    await (UpdateBuilder.from(PropertyShape).for(psIri).set({in: ['b', ex('m3'), 2, true]} as any) as any).exec();
+    expect(await inOf()).toEqual(['b', ex('m3'), 2, true]);
+    expect(await count(`<${psIri}> <${SH}in>/<${RDF}rest>*/<${RDF}first> ?v`)).toBe(4);
+    expect(await has(`?cell <${RDF}first> <${ex('m1').id}>`)).toBe(false);
 
-    // only the new member is reachable, and the old cells (m2/m3) are gone entirely
-    expect(await count(`<${psIri}> <${SH}in>/<${RDF}rest>*/<${RDF}first> ?v`)).toBe(1);
-    expect(await has(`?cell <${RDF}first> <${ex('m2').id}>`)).toBe(false);
-    expect(await has(`?cell <${RDF}first> <${ex('m3').id}>`)).toBe(false);
+    // shrink it to one member: the cells past it are gone
+    await (UpdateBuilder.from(PropertyShape).for(psIri).set({in: [ex('m1')]} as any) as any).exec();
+    expect(await inOf()).toEqual([ex('m1')]);
+    expect(await has(`<${psIri}/in/1> ?p ?o`)).toBe(false);
+
+    // an empty list is rdf:nil
+    await (UpdateBuilder.from(PropertyShape).for(psIri).set({in: []} as any) as any).exec();
+    expect(await has(`<${psIri}> <${SH}in> <${RDF}nil>`)).toBe(true);
+    expect(await inOf()).toEqual([]);
+    expect(await has(`<${psIri}/in/0> ?p ?o`)).toBe(false);
+  }, LIVE_FUSEKI_TIMEOUT);
+
+  test('Phase D: a list with blank-node cells (SHACL as Turtle writes it) reads back in order', async () => {
+    const psIri = 'https://example.org/e2e#blank/prop';
+    await executeSparqlUpdate(
+      `INSERT DATA { <${psIri}> a <${SH}PropertyShape> ; <${SH}in> ( "x" <${ex('m2').id}> 3 ) . }`,
+    );
+    const row = (await PropertyShape.select((p) => [p.in, p.label]).for(psIri).from(graphs.default)) as unknown as {in: unknown[]};
+    expect(row.in).toEqual(['x', ex('m2'), 3]);
+    // and as a nested field: the shape's own property shapes, each with its sh:in
+    const shapes = (await NodeShape.select((s) => [s.properties.select((p) => [p.in])]).for(P()).from(graphs.default)) as unknown as {
+      properties: {id: string; in: unknown[]}[];
+    };
+    const status = shapes.properties.find((p) => p.id === `${P()}/status`);
+    expect(status?.in).toEqual([ex('Active')]); // shrunk in Phase B
+    const ignored = (await NodeShape.select((s) => [s.ignoredProperties]).for(P()).from(graphs.default)) as unknown as {
+      ignoredProperties: unknown[];
+    };
+    expect(ignored.ignoredProperties).toEqual([ex('extra')]);
   }, LIVE_FUSEKI_TIMEOUT);
 });
 

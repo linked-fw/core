@@ -42,6 +42,7 @@ import {catalogOf, getAllNodeShapes, getTargetClassId, withShapeCatalog} from '.
 import {inProduction} from '../utils/inProduction.js';
 import {generateEntityUri} from '../sparql/sparqlUtils.js';
 import {mintNestedIds} from '../sparql/irToAlgebra.js';
+import {listFieldValue} from '../queries/listValues.js';
 import {mapSparqlCreateResult, mapSparqlUpdateResult} from '../sparql/resultMapping.js';
 
 /** A value of a property: a node, or a literal. */
@@ -293,7 +294,12 @@ export class InMemoryDataset implements IDataset {
       if (!expr || expr.kind !== 'property_expr' || expr.sourceAlias !== ir.root.alias || expr.pathExpr) {
         throw new InMemoryQueryRefusal('a field that is not one of the subject\'s own properties');
       }
-      return {key: localName(entry.key), predicate: this.predicate(expr.property), single: expr.maxCount === 1};
+      return {
+        key: localName(entry.key),
+        predicate: this.predicate(expr.property),
+        single: expr.maxCount === 1,
+        list: !!expr.list,
+      };
     });
     let ids = this.match(data, ir);
     if (ir.offset) ids = ids.slice(ir.offset);
@@ -303,11 +309,51 @@ export class InMemoryDataset implements IDataset {
       const props = data.get(id);
       for (const field of fields) {
         const values = (props?.get(field.predicate) ?? []).map(toResult);
+        if (field.list) {
+          const head = props?.get(field.predicate)?.[0];
+          row[field.key] = (head ? this.listMembers(data, head, field.key) : []) as ResultFieldValue;
+          continue;
+        }
         row[field.key] = field.single ? (values[0] ?? null) : (values as ResultFieldValue);
       }
       return row;
     });
     return ir.singleResult ? (rows[0] ?? null) : rows;
+  }
+
+  /**
+   * The members of a list (`list: true`) in order, walked from its node along `rdf:rest`. A cell
+   * without `rdf:first` is skipped and a cycle ends the walk, each with a warning, as a SPARQL
+   * store reads them.
+   */
+  private listMembers(data: Data, head: Value, key: string): ResultFieldValue[] {
+    const members: ResultFieldValue[] = [];
+    const visited = new Set<string>();
+    for (let cell = head; isNode(cell) && cell.id !== rdf.nil.id; ) {
+      if (visited.has(cell.id)) {
+        console.warn(`[linked] The list of "${key}" is cyclic: it is read up to there.`);
+        break;
+      }
+      visited.add(cell.id);
+      const props = data.get(cell.id);
+      const first = props?.get(rdf.first.id)?.[0];
+      if (first === undefined) console.warn(`[linked] A cell of the list of "${key}" has no rdf:first (${cell.id}): it is skipped.`);
+      else members.push(toResult(first));
+      const rest = props?.get(rdf.rest.id)?.[0];
+      if (rest === undefined) break;
+      cell = rest;
+    }
+    return members;
+  }
+
+  /** The cells of the list at `head` (an owned list a write replaces). */
+  private listCells(data: Data, head: Value | undefined): string[] {
+    const cells: string[] = [];
+    for (let cell = head; cell && isNode(cell) && cell.id !== rdf.nil.id && !cells.includes(cell.id); ) {
+      cells.push(cell.id);
+      cell = data.get(cell.id)?.get(rdf.rest.id)?.[0];
+    }
+    return cells;
   }
 
   /** The value of an expression for one subject (`alias` names the subject). */
@@ -425,7 +471,11 @@ export class InMemoryDataset implements IDataset {
     }
     for (const field of node.fields) {
       const predicate = this.predicate(field.property);
-      const value = field.value;
+      // A list property writes its cells, replacing the old ones.
+      const value = listFieldValue(field, id);
+      if (value !== field.value || (value == null && findPropertyShapeById(field.property)?.list)) {
+        for (const cell of this.listCells(data, props.get(predicate)?.[0])) data.delete(cell);
+      }
       if (isSetModification(value)) {
         const current = props.get(predicate) ?? [];
         const removed = (value.remove ?? []).map((r) => ({id: r.id}));

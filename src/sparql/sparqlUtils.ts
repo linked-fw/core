@@ -95,6 +95,15 @@ export function sanitizeVarName(name: string): string {
 }
 
 /**
+ * The variables a select binds to read a list property (`list: true`) whose list node is bound
+ * to `headVar`: each cell reached by `rdf:rest*`, and that cell's `rdf:first` and `rdf:rest`.
+ * The result mapper walks them from the head to put the members in order.
+ */
+export function listCellVars(headVar: string): {cell: string; first: string; rest: string} {
+  return {cell: `${headVar}__cell`, first: `${headVar}__first`, rest: `${headVar}__rest`};
+}
+
+/**
  * Assert that a function or aggregate name is a known SPARQL 1.1 builtin before
  * it is emitted verbatim into query text. Throws on anything else (e.g. an
  * attacker-supplied S-expr head), which is the SPARQL-injection guard for the

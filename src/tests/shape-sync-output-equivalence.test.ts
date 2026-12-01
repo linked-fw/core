@@ -209,6 +209,9 @@ const SHAPE_HASH_LEDGER: ReadonlyArray<{version: number; goldenDigest: string}> 
   {version: 2, goldenDigest: '745c0583dff0d2a757431a8ab45eb3fc84db0375c5ef9b41b9370147a9a887d0'},
   // Shapes as declared: the root Shape's `label` and `type` are no longer copied under the shape.
   {version: 3, goldenDigest: 'f378a93237c5680c3f5bd5f2ed2983bca5067910426552aacf04cc58bb7a5939'},
+  // sh:ignoredProperties is a list property, written as an rdf:List; this fixture has none, so its
+  // golden is unchanged.
+  {version: 4, goldenDigest: 'f378a93237c5680c3f5bd5f2ed2983bca5067910426552aacf04cc58bb7a5939'},
 ];
 
 const insertDataOf = (updates: string[]) => {
