@@ -117,7 +117,9 @@ describe('syncShapeGraphs', () => {
         contentHash: shapeGraphHash(pkgTurtle()),
       },
     ]);
-    expect(pkgTurtle()).toContain(`<${SguSub.shape.id}>\n  a sh:NodeShape ;\n  sh:targetClass <${X}Sub> ;\n  core:isExtending <${SguThing.shape.id}> .`);
+    expect(pkgTurtle()).toContain(`@prefix : <https://linked.cm/shape/shape-graphs-unit/> .`);
+    expect(pkgTurtle()).toContain(`:SguSub\n  a sh:NodeShape ;\n  sh:targetClass <${X}Sub> ;\n  core:isExtending :SguThing .`);
+    expect(pkgTurtle()).toContain(`sh:property :SguThing.image ;`);
   });
 
   test('an unchanged package writes nothing; a changed one is replaced whole; force rewrites', async () => {
@@ -153,7 +155,7 @@ describe('syncShapeGraphs', () => {
   test("the app graph holds the generated single-owner shapes of every package's shapes", async () => {
     const all = packagesWithShapes().flatMap((name) => packageShapes(name));
     const text = singleOwnerShapesTurtle(all)!;
-    expect(text).toContain(`${SguThing.shape.id}/image.singleOwner`);
+    expect(text).toContain(`${SguThing.shape.id}.image.singleOwner`);
     const result = await syncShapeGraphs(ds, {...only, appShapes: {graph: APP, package: '@acme/demo'}});
     expect(result.appGraph).toBe('written');
     expect(ds.graphQueries[1]).toEqual({

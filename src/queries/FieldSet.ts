@@ -1,5 +1,5 @@
 import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
-import {getUniquePropertyShapes, getQueryPropertyShape} from '../shapes/nodeShapeData.js';
+import {getUniquePropertyShapes, getQueryPropertyShape, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import type {Shape, ShapeConstructor} from '../shapes/Shape.js';
 import {PropertyPath, walkPropertyPath} from './PropertyPath.js';
 import {
@@ -20,7 +20,7 @@ import {
   filteredSegmentShape,
   type WherePathJSON,
 } from './QueryBuilderSerialization.js';
-import {labelOfId, pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
+import {pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
 import {topLevelDetails, unresolvedShapeError, unresolvedValueShapeError} from '../utils/unresolvedShape.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 
@@ -639,7 +639,7 @@ export class FieldSet<R = any, Source = any> {
     if (typeof entry.innerOffset === 'number') opts.offset = entry.innerOffset;
     if (entry.innerOrderBy && entry.innerOrderBy.length > 0) {
       opts.orderBy = entry.innerOrderBy.map((o) => ({
-        [labelOfId(o.propertyShapeId)]: o.direction,
+        [propertyLabelOf(o.propertyShapeId)]: o.direction,
       }));
     }
     const hasOpts = Object.keys(opts).length > 0;

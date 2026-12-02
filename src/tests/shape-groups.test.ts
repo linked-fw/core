@@ -178,14 +178,14 @@ describe('what is written', () => {
       `<${PROVENANCE}> shacl:order "2.5"^^xsd:decimal .`,
       `<${PROVENANCE}> rdfs:comment "Where it came from" .`,
       `<${PROVENANCE}> core:displayHidden "true"^^xsd:boolean .`,
-      `<${A}/title> shacl:group <${BASICS}> .`,
-      `<${A}/source> shacl:group <${PROVENANCE}> .`,
-      `<${A}/source> shacl:order "2"^^xsd:decimal .`,
+      `<${A}.title> shacl:group <${BASICS}> .`,
+      `<${A}.source> shacl:group <${PROVENANCE}> .`,
+      `<${A}.source> shacl:order "2"^^xsd:decimal .`,
     ]) {
       expect(insert).toContain(triple);
     }
     expect(insert).not.toContain(`<${BASICS}> core:displayHidden`);
-    expect(insert).not.toContain(`<${A}/note> shacl:group`);
+    expect(insert).not.toContain(`<${A}.note> shacl:group`);
   });
 
   test('shapes Turtle: the same, with IRI subjects only', () => {
@@ -198,7 +198,7 @@ describe('what is written', () => {
         `  sh:order "2.5"^^xsd:decimal ;\n  core:displayHidden "true"^^xsd:boolean .`,
     );
     expect(ttl).toContain(`  core:propertyGroup <${BASICS}> ;\n  core:propertyGroup <${PROVENANCE}> .`);
-    expect(ttl).toContain(`<${A}/title>\n  a sh:PropertyShape ;\n  rdfs:label "title" ;\n  sh:datatype xsd:string ;\n  sh:group <${BASICS}> ;`);
+    expect(ttl).toContain(`<${A}.title>\n  a sh:PropertyShape ;\n  rdfs:label "title" ;\n  sh:datatype xsd:string ;\n  sh:group <${BASICS}> ;`);
     // sh:order of a property shape is a decimal too, as SHACL has it.
     expect(ttl).toContain(`  sh:order "1"^^xsd:decimal ;\n  sh:path <${X}title> .`);
     expect(ttl).not.toMatch(/\[\s*a sh:PropertyGroup/);
@@ -206,11 +206,11 @@ describe('what is written', () => {
 
   test('sh:ignoredProperties is an rdf:List with IRI cells under the shape', () => {
     const ttl = shapesToTurtle([Article]);
-    expect(ttl).toContain(`  sh:ignoredProperties <${A}/ignoredProperties/0> ;`);
+    expect(ttl).toContain(`  sh:ignoredProperties <${A}.ignoredProperties.0> ;`);
     expect(ttl).toContain(
-      `<${A}/ignoredProperties/0>\n  a rdf:List ;\n  rdf:first <${X}extra> ;\n  rdf:rest <${A}/ignoredProperties/1> .`,
+      `<${A}.ignoredProperties.0>\n  a rdf:List ;\n  rdf:first <${X}extra> ;\n  rdf:rest <${A}.ignoredProperties.1> .`,
     );
-    expect(ttl).toContain(`<${A}/ignoredProperties/1>\n  a rdf:List ;\n  rdf:first <${X}other> ;\n  rdf:rest rdf:nil .`);
+    expect(ttl).toContain(`<${A}.ignoredProperties.1>\n  a rdf:List ;\n  rdf:first <${X}other> ;\n  rdf:rest rdf:nil .`);
     expect(ttl).not.toContain(`sh:ignoredProperties <${X}extra>`);
   });
 

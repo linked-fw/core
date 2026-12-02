@@ -7,6 +7,7 @@ import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {RegistryCache} from '../utils/registryCache.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import {getAllNodeShapes, getSuperShapes} from '../utils/ShapeClass.js';
+import {childIri} from '../utils/childIri.js';
 
 /**
  * Plain-object SHACL metadata — the QResult-like shape of a `sh:PropertyShape`.
@@ -314,6 +315,17 @@ export function findPropertyShapeById(propertyId: string): PropertyShapeData | u
   return undefined;
 }
 
+/**
+ * The label (accessor) of a property id: the registered property shape's own label. An id no
+ * registered shape declares (a plain predicate IRI) answers with its local name, the part after
+ * its last `/` or `#`.
+ */
+export function propertyLabelOf(propertyId: string): string {
+  const label = findPropertyShapeById(propertyId)?.label;
+  if (label) return label;
+  return propertyId.slice(Math.max(propertyId.lastIndexOf('/'), propertyId.lastIndexOf('#')) + 1);
+}
+
 /** Property shapes across the inheritance chain, deduped by label (most specific wins). */
 export function getUniquePropertyShapes(
   nodeShape: NodeShapeData,
@@ -363,7 +375,7 @@ export function getPropertyShape(
 export const NODE_TYPE_LABEL = '$type';
 
 /** The IRI of the property shape behind `$type()`, under core's root `Shape`. */
-export const NODE_TYPE_PROPERTY_ID = `${ROOT_SHAPE_IRI}/${NODE_TYPE_LABEL}`;
+export const NODE_TYPE_PROPERTY_ID = childIri(ROOT_SHAPE_IRI, NODE_TYPE_LABEL);
 
 // Derived from the root `Shape`'s registration, so cached on the same terms as every
 // registry-derived lookup (a re-registered root, or a reset registry, gets a fresh copy).

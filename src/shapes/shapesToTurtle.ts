@@ -23,7 +23,7 @@
  * @module @_linked/core/shapes/shapesToTurtle
  */
 import type {Shape} from './Shape.js';
-import {NodeShape} from './SHACL.js';
+import {getNodeShapeUri, NodeShape} from './SHACL.js';
 import type {NodeShapeData} from './nodeShapeData.js';
 import {buildNodeShapeData} from './syncShapes.js';
 import {buildSingleOwnerConstraints} from './singleOwnerConstraint.js';
@@ -59,6 +59,12 @@ export interface ShapesToTurtleOptions {
    * are part of the bytes, and so of the graph's content hash.
    */
   prefixes?: Record<string, string>;
+  /**
+   * The namespace bound to the empty prefix, `@prefix : <…> .`: the shapes under it print as
+   * `:Archive`, their property shapes as `:Archive.title`. {@link packageShapesTurtle} binds the
+   * package's own shape namespace.
+   */
+  ownNamespace?: string;
 }
 
 type ShapeInput = typeof Shape | NodeShapeData;
@@ -87,12 +93,17 @@ function createTriples(iri: string, data: Record<string, unknown>): SparqlTriple
   }));
 }
 
-/** The fixed block plus `extra`, refusing a rebinding of a fixed name or a bad name/namespace. */
-function prefixTable(extra: Record<string, string> = {}): Array<[string, string]> {
+const ABSOLUTE_IRI = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|^`\\]*$/;
+
+/**
+ * The fixed block plus `extra` and the empty prefix for `ownNamespace`, refusing a rebinding of a
+ * fixed name or a bad name/namespace.
+ */
+function prefixTable(options: ShapesToTurtleOptions): Array<[string, string]> {
   const table = new Map(Object.entries(SHAPES_TURTLE_PREFIXES));
-  for (const [name, namespace] of Object.entries(extra)) {
+  for (const [name, namespace] of Object.entries(options.prefixes ?? {})) {
     if (!PREFIX_NAME.test(name)) throw new Error(`shapesToTurtle: "${name}" is not a valid prefix name.`);
-    if (typeof namespace !== 'string' || !/^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|^`\\]*$/.test(namespace)) {
+    if (typeof namespace !== 'string' || !ABSOLUTE_IRI.test(namespace)) {
       throw new Error(`shapesToTurtle: the namespace of prefix "${name}" is not an absolute IRI.`);
     }
     const fixed = table.get(name);
@@ -100,6 +111,12 @@ function prefixTable(extra: Record<string, string> = {}): Array<[string, string]
       throw new Error(`shapesToTurtle: the prefix "${name}" is fixed to <${fixed}>.`);
     }
     table.set(name, namespace);
+  }
+  if (options.ownNamespace !== undefined) {
+    if (!ABSOLUTE_IRI.test(options.ownNamespace)) {
+      throw new Error(`shapesToTurtle: the own namespace <${options.ownNamespace}> is not an absolute IRI.`);
+    }
+    table.set('', options.ownNamespace);
   }
   return [...table].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
@@ -265,7 +282,7 @@ function writeTurtle(triples: SparqlTriple[], prefixes: Array<[string, string]>)
  * Same shapes and same `prefixes` → same bytes, in any process.
  */
 export function shapesToTurtle(shapes: ShapeInput[], options: ShapesToTurtleOptions = {}): string {
-  const prefixes = prefixTable(options.prefixes);
+  const prefixes = prefixTable(options);
   const triples: SparqlTriple[] = [];
   for (const shape of shapes.map(nodeShapeOf)) {
     triples.push(...createTriples(shape.id, buildNodeShapeData(shape, shape.id, {generated: false})));
@@ -293,7 +310,7 @@ export function singleOwnerShapesTurtle(
       triples.push(...createTriples(iri, data));
     }
   }
-  return triples.length ? writeTurtle(triples, prefixTable(options.prefixes)) : undefined;
+  return triples.length ? writeTurtle(triples, prefixTable(options)) : undefined;
 }
 
 /** The npm scope of core's shapes: of these, only the built-ins are a package shape. */
@@ -334,13 +351,17 @@ export function packagesWithShapes(): string[] {
 
 /**
  * A package's `shapes.ttl`: {@link shapesToTurtle} of {@link packageShapes}, or `undefined` when
- * the package registers no shapes. `linked build` writes it to `lib/esm/data/shapes.ttl`, and the
- * shape graph sync generates it when a package has no such file, so both give the same bytes.
+ * the package registers no shapes. The package's shape namespace is the empty prefix, so its
+ * shapes print as `:Archive`, `:Archive.title`; other packages' shapes stay full IRIs. `linked
+ * build` writes it to `lib/esm/data/shapes.ttl`, and the shape graph sync generates it when a
+ * package has no such file, so both give the same bytes.
  */
 export function packageShapesTurtle(
   packageName: string,
   options: ShapesToTurtleOptions = {},
 ): string | undefined {
   const shapes = packageShapes(packageName);
-  return shapes.length ? shapesToTurtle(shapes, options) : undefined;
+  return shapes.length
+    ? shapesToTurtle(shapes, {...options, ownNamespace: getNodeShapeUri(packageName, '')})
+    : undefined;
 }

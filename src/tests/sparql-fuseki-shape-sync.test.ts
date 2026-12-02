@@ -174,22 +174,22 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     // property shape with constraints
     expect(
       await has(
-        `<${P()}> <${SH}property> <${P()}/name> . <${P()}/name> <${SH}minCount> 1 ; <${SH}datatype> <${xsd.string.id}>`,
+        `<${P()}> <${SH}property> <${P()}.name> . <${P()}.name> <${SH}minCount> 1 ; <${SH}datatype> <${xsd.string.id}>`,
       ),
     ).toBe(true);
     // sh:in serialized as an rdf:List with both IRI members
     expect(
-      await count(`<${P()}/status> <${SH}in>/<${RDF}rest>*/<${RDF}first> ?v`),
+      await count(`<${P()}.status> <${SH}in>/<${RDF}rest>*/<${RDF}first> ?v`),
     ).toBe(2);
     // sequence path serialized as rdf:List under sh:path
     expect(
-      await has(`<${P()}/region> <${SH}path>/<${RDF}first> <${ex('worksAt').id}>`),
+      await has(`<${P()}.region> <${SH}path>/<${RDF}first> <${ex('worksAt').id}>`),
     ).toBe(true);
     // node-level closed + ignoredProperties
     expect(await has(`<${P()}> <${SH}closed> true`)).toBe(true);
     // sh:ignoredProperties is an rdf:List, as SHACL requires, with IRI cells under the shape
     expect(
-      await has(`<${P()}> <${SH}ignoredProperties> <${P()}/ignoredProperties/0> . <${P()}/ignoredProperties/1> <${RDF}first> <${ex('other').id}> ; <${RDF}rest> <${RDF}nil>`),
+      await has(`<${P()}> <${SH}ignoredProperties> <${P()}.ignoredProperties.0> . <${P()}.ignoredProperties.1> <${RDF}first> <${ex('other').id}> ; <${RDF}rest> <${RDF}nil>`),
     ).toBe(true);
     expect(
       await count(`<${P()}> <${SH}ignoredProperties>/<${RDF}rest>*/<${RDF}first> ?v`),
@@ -278,32 +278,32 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     // A default sync does not treat "no longer registered" as "deleted" — the shape survives.
     await runSync();
     expect(await has(`<${G()}> <${RDF}type> <${SH}NodeShape>`)).toBe(true);
-    expect(await count(`<${G()}/tmp> ?p ?o`)).toBeGreaterThan(0);
+    expect(await count(`<${G()}.tmp> ?p ?o`)).toBeGreaterThan(0);
 
     await runSync({orphanScope: 'all'}); // Phase B — explicit prune
 
     // updates persisted
-    expect(await has(`<${P()}/name> <${SH}maxCount> 3`)).toBe(true);
-    expect(await has(`<${P()}> <${SH}property> <${P()}/nickname>`)).toBe(true);
+    expect(await has(`<${P()}.name> <${SH}maxCount> 3`)).toBe(true);
+    expect(await has(`<${P()}> <${SH}property> <${P()}.nickname>`)).toBe(true);
 
     // removed property → its property shape is gone (cascade)
-    expect(await has(`<${P()}> <${SH}property> <${P()}/age>`)).toBe(false);
-    expect(await count(`<${P()}/age> ?p ?o`)).toBe(0);
+    expect(await has(`<${P()}> <${SH}property> <${P()}.age>`)).toBe(false);
+    expect(await count(`<${P()}.age> ?p ?o`)).toBe(0);
 
     // path swap: now an inverse PathNode, no leftover simple sh:path predicate
     expect(
-      await has(`<${P()}/manager> <${SH}path>/<${SH}inversePath> <${ex('reports').id}>`),
+      await has(`<${P()}.manager> <${SH}path>/<${SH}inversePath> <${ex('reports').id}>`),
     ).toBe(true);
-    expect(await has(`<${P()}/manager> <${SH}path> <${ex('manager').id}>`)).toBe(false);
+    expect(await has(`<${P()}.manager> <${SH}path> <${ex('manager').id}>`)).toBe(false);
 
     // shrunk list now has exactly 1 member, no dangling old cells reachable
     expect(
-      await count(`<${P()}/status> <${SH}in>/<${RDF}rest>*/<${RDF}first> ?v`),
+      await count(`<${P()}.status> <${SH}in>/<${RDF}rest>*/<${RDF}first> ?v`),
     ).toBe(1);
 
     // orphan shape removed entirely (node + its property shapes)
     expect(await has(`<${G()}> <${RDF}type> <${SH}NodeShape>`)).toBe(false);
-    expect(await count(`<${G()}/tmp> ?p ?o`)).toBe(0);
+    expect(await count(`<${G()}.tmp> ?p ?o`)).toBe(0);
 
     // the replaced and removed paths left no blank structure behind
     expect(await orphanBlankNodes()).toBe(0);
@@ -318,10 +318,10 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     const inOf = async () =>
       ((await PropertyShape.select((p) => [p.in]).for(psIri).from(graphs.default)) as unknown as {in: unknown[]}).in;
 
-    // create a property shape whose sh:in has 3 IRI members: cells at {psIri}/in/{i}
+    // create a property shape whose sh:in has 3 IRI members: cells at {psIri}.in.{i}
     await ((PropertyShape.create({in: [ex('m1'), ex('m2'), ex('m3')]} as any).withId(psIri) as any)).exec();
     expect(await count(`<${psIri}> <${SH}in>/<${RDF}rest>*/<${RDF}first> ?v`)).toBe(3);
-    expect(await has(`<${psIri}> <${SH}in> <${psIri}/in/0> . <${psIri}/in/2> <${RDF}first> <${ex('m3').id}>`)).toBe(true);
+    expect(await has(`<${psIri}> <${SH}in> <${psIri}.in.0> . <${psIri}.in.2> <${RDF}first> <${ex('m3').id}>`)).toBe(true);
     expect(await inOf()).toEqual([ex('m1'), ex('m2'), ex('m3')]);
 
     // update to members in another order, literals included: the old cells are replaced
@@ -333,13 +333,13 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     // shrink it to one member: the cells past it are gone
     await (UpdateBuilder.from(PropertyShape).for(psIri).set({in: [ex('m1')]} as any) as any).exec();
     expect(await inOf()).toEqual([ex('m1')]);
-    expect(await has(`<${psIri}/in/1> ?p ?o`)).toBe(false);
+    expect(await has(`<${psIri}.in.1> ?p ?o`)).toBe(false);
 
     // an empty list is rdf:nil
     await (UpdateBuilder.from(PropertyShape).for(psIri).set({in: []} as any) as any).exec();
     expect(await has(`<${psIri}> <${SH}in> <${RDF}nil>`)).toBe(true);
     expect(await inOf()).toEqual([]);
-    expect(await has(`<${psIri}/in/0> ?p ?o`)).toBe(false);
+    expect(await has(`<${psIri}.in.0> ?p ?o`)).toBe(false);
   }, LIVE_FUSEKI_TIMEOUT);
 
   test('Phase D: a list with blank-node cells (SHACL as Turtle writes it) reads back in order', async () => {
@@ -353,7 +353,7 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     const shapes = (await NodeShape.select((s) => [s.properties.select((p) => [p.in])]).for(P()).from(graphs.default)) as unknown as {
       properties: {id: string; in: unknown[]}[];
     };
-    const status = shapes.properties.find((p) => p.id === `${P()}/status`);
+    const status = shapes.properties.find((p) => p.id === `${P()}.status`);
     expect(status?.in).toEqual([ex('Active')]); // shrunk in Phase B
     const ignored = (await NodeShape.select((s) => [s.ignoredProperties]).for(P()).from(graphs.default)) as unknown as {
       ignoredProperties: unknown[];
@@ -363,7 +363,7 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
 });
 
 describeFuseki('single-owner constraint e2e (Fuseki)', () => {
-  const genOf = (shapeIri: string, label: string) => singleOwnerShapeIri(`${shapeIri}/${label}`);
+  const genOf = (shapeIri: string, label: string) => singleOwnerShapeIri(`${shapeIri}.${label}`);
   const IMAGE = () => genOf(E2EProject.shape.id, 'image');
   const ATTACHMENTS = () => genOf(E2EProject.shape.id, 'attachments');
   const genTriples = (gen: string) =>
@@ -371,7 +371,7 @@ describeFuseki('single-owner constraint e2e (Fuseki)', () => {
   const generatedUnder = (shapeIri: string) =>
     count(
       `?g <${RDF}type> <${SH}NodeShape> ; <${CORE}generated> true . ` +
-        `FILTER(STRSTARTS(STR(?g), "${shapeIri}/"))`,
+        `FILTER(STRSTARTS(STR(?g), "${shapeIri}."))`,
     );
 
   test('one generated single-owner shape per contains property is persisted', async () => {
@@ -383,14 +383,14 @@ describeFuseki('single-owner constraint e2e (Fuseki)', () => {
       expect(
         await has(
           `<${gen}> <${RDF}type> <${SH}NodeShape> ; <${CORE}generated> true ; ` +
-            `<${SH}targetObjectsOf> <${predicate}> ; <${SH}property> <${gen}/owners> . ` +
-            `<${gen}/owners> <${RDF}type> <${SH}PropertyShape> ; <${SH}qualifiedMaxCount> 1 ; ` +
+            `<${SH}targetObjectsOf> <${predicate}> ; <${SH}property> <${gen}.owners> . ` +
+            `<${gen}.owners> <${RDF}type> <${SH}PropertyShape> ; <${SH}qualifiedMaxCount> 1 ; ` +
             `<${SH}path> ?inv . ?inv <${SH}inversePath> <${predicate}> . FILTER(isBlank(?inv))`,
         ),
       ).toBe(true);
       // SHACL §2.3.1.3: the inverse path node is the subject of exactly one triple.
-      expect(await count(`<${gen}/owners> <${SH}path> ?inv . ?inv ?p ?o`)).toBe(1);
-      expect(await count(`?s ?p ?o . FILTER(STRSTARTS(STR(?s), "${gen}/owners/"))`)).toBe(0);
+      expect(await count(`<${gen}.owners> <${SH}path> ?inv . ?inv ?p ?o`)).toBe(1);
+      expect(await count(`?s ?p ?o . FILTER(STRSTARTS(STR(?s), "${gen}.owners."))`)).toBe(0);
       expect(await count(`<${gen}> <${SH}targetObjectsOf> ?p`)).toBe(1);
       expect(await has(`<${gen}> <${SH}targetClass> ?c`)).toBe(false);
       expect(await has(`?x <${SH}alternativePath> ?l . FILTER(STRSTARTS(STR(?x), "${gen}"))`)).toBe(false);
@@ -458,7 +458,7 @@ describeFuseki('single-owner constraint e2e (Fuseki)', () => {
 
     await DeleteBuilder.from(NodeShape, {id: E2EProject.shape.id}).exec();
 
-    // Zero triples under each generated shape: the shape, `…/owners` and `…/owners/inv`.
+    // Zero triples under each generated shape: the shape, `….owners` and `….owners.inv`.
     expect(await genTriples(IMAGE())).toBe(0);
     expect(await genTriples(ATTACHMENTS())).toBe(0);
     expect(await count(`?s ?p ?o . FILTER(STRSTARTS(STR(?s), "${E2EProject.shape.id}"))`)).toBe(0);
@@ -527,7 +527,7 @@ describeFuseki('single-owner constraint e2e (Fuseki)', () => {
     const changed = await syncShapes();
     expect(changed).toHaveLength(1);
     await Promise.all(changed.map((run) => run()));
-    expect(await has(`<${E2EImage.shape.id}/contentUrl> <${SH}maxCount> 2`)).toBe(true);
+    expect(await has(`<${E2EImage.shape.id}.contentUrl> <${SH}maxCount> 2`)).toBe(true);
     expect(await syncShapes()).toEqual([]);
     expect(await orphanBlankNodes()).toBe(0);
   }, LIVE_FUSEKI_TIMEOUT);
@@ -553,7 +553,7 @@ describeFuseki('single-owner constraint e2e (Fuseki)', () => {
     expect(report).toContain('QualifiedMaxCountConstraintComponent');
     expect(report).toMatch(new RegExp(`sh:focusNode\\s+<${IMG.replace(/[.#]/g, '\\$&')}>`));
     expect(report).toMatch(/sh:resultPath\s+\[\s*sh:inversePath\s+<https:\/\/schema\.org\/image>/);
-    expect(report).toContain(`<${IMAGE()}/owners>`);
+    expect(report).toContain(`<${IMAGE()}.owners>`);
   }, LIVE_FUSEKI_TIMEOUT);
 
   test('Jena SHACL: one owner conforms', async () => {
@@ -578,7 +578,7 @@ describeFuseki('single-owner constraint e2e (Fuseki)', () => {
 
   test('the qualified owner shape is blank, names the declaring class only, and a re-sync leaves no blank node behind', async () => {
     await runSync();
-    const owners = `<${IMAGE()}/owners>`;
+    const owners = `<${IMAGE()}.owners>`;
     expect(await has(`${owners} <${SH}qualifiedMaxCount> 1`)).toBe(true);
     expect(await has(`${owners} <${SH}maxCount> ?m`)).toBe(false);
     expect(

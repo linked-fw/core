@@ -168,7 +168,7 @@ describeFuseki('shape graphs on the inferring store', () => {
       expect(await count(`GRAPH <${G}> { <${SgEmployee.shape.id}> <${SH}property> ?p }`)).toBe(1);
       // The default graph no longer holds the old shape, nor its property shapes.
       expect(await count(`<${SgPerson.shape.id}> ?p ?o`)).toBe(0);
-      expect(await count(`<${SgPerson.shape.id}/name> ?p ?o`)).toBe(0);
+      expect(await count(`<${SgPerson.shape.id}.name> ?p ?o`)).toBe(0);
       // Readers find the shapes through graphs.allShapes.
       const rows = (await (QueryBuilder.from(NodeShape).select(['extends']).from(graphs.allShapes) as unknown as {
         exec: (ds: unknown) => Promise<Array<{id: string; extends?: unknown}>>;
@@ -208,7 +208,7 @@ describeFuseki('shape graphs on the inferring store', () => {
       // The stale shape's description is gone: its triples, its property shapes and the blank
       // node of its inverse path.
       expect(await count(`<${SgPerson.shape.id}> ?p ?o`)).toBe(0);
-      expect(await count(`<${SgPerson.shape.id}/name> ?p ?o`)).toBe(0);
+      expect(await count(`<${SgPerson.shape.id}.name> ?p ?o`)).toBe(0);
       expect(await count(`?b ?p ?o FILTER(isBlank(?b))`)).toBe(0);
       // The links the staying shape holds to it are kept.
       expect(await count(`<${STAY}> <${CORE}isExtending> <${SgPerson.shape.id}>`)).toBe(1);
@@ -239,7 +239,7 @@ describeFuseki('shape graphs on the inferring store', () => {
       ]);
       // The stale shape and its property shapes are gone; the staying shape's link is kept.
       expect(await count(`<${SgPerson.shape.id}> ?p ?o`)).toBe(0);
-      expect(await count(`<${SgPerson.shape.id}/name> ?p ?o`)).toBe(0);
+      expect(await count(`<${SgPerson.shape.id}.name> ?p ?o`)).toBe(0);
       expect(await count(`<${STAY}> <${CORE}isExtending> <${SgPerson.shape.id}>`)).toBe(1);
       expect(await count(`GRAPH <${G}> { <${SgEmployee.shape.id}> <${CORE}isExtending> <${SgPerson.shape.id}> }`)).toBe(1);
     },
@@ -262,13 +262,13 @@ describeFuseki('shape graphs on the inferring store', () => {
 
       // The shapes as the shape graph holds them: Employee names no `name` property of its own.
       const shapes = shapesToTurtle([SgPerson, SgEmployee]);
-      expect(shapes).not.toContain(`${SgEmployee.shape.id}/name`);
+      expect(shapes).not.toContain(`${SgEmployee.shape.id}.name`);
       const report = await validateWithJenaShacl(shapes, data);
       expect(report).toMatch(/sh:conforms\s+false/);
       expect(report).toContain('MinCountConstraintComponent');
       expect(report).toContain(`<${X}e1>`);
       expect(report).not.toContain(`<${X}e2>`);
-      expect(report).toContain(`${SgPerson.shape.id}/name`);
+      expect(report).toContain(`${SgPerson.shape.id}.name`);
     },
     LIVE_FUSEKI_TIMEOUT,
   );
@@ -283,7 +283,7 @@ describeFuseki('shape graphs on the inferring store', () => {
       await ShapesGraph.create({id: G, package: `${PKG}-cbd`})
         .withContent({mediaType: 'text/turtle', text: shapesToTurtle([SgPerson, SgEmployee])})
         .exec(store);
-      const children = `${SgPerson.shape.id}/children`;
+      const children = `${SgPerson.shape.id}.children`;
       expect(await count(`GRAPH <${G}> { <${children}> <${SH}path> [ <${SH}inversePath> <${X}parent> ] }`)).toBe(1);
       const blanksBefore = await count(`GRAPH <${G}> { ?s ?p ?b FILTER(isBlank(?b)) }`);
 

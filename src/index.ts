@@ -45,6 +45,7 @@ export type {GraphTarget, GraphTargets, GraphTargetOptions} from './utils/graphT
 // Conventions that make a second copy of a framework module harmless.
 export {sharedState, sharedStateKey} from './utils/sharedState.js';
 export {brandLinkedError, brandLinkedClass, isLinkedError, isLinkedInstance, linkedErrorBrand} from './utils/linkedError.js';
+export {childIri, childLocalNameOf, parentIriOf} from './utils/childIri.js';
 // New dynamic query building API (Phase 2)
 export {SelectBuilder, QueryBuilder} from './queries/QueryBuilder.js';
 export {lower} from './queries/lower.js';
@@ -186,6 +187,7 @@ export {
   nodeTypePropertyShape,
   NODE_TYPE_LABEL,
   NODE_TYPE_PROPERTY_ID,
+  propertyLabelOf,
 } from './shapes/nodeShapeData.js';
 
 // Live queries — see documentation/live-queries.md

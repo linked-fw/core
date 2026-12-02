@@ -13,7 +13,7 @@ const captureMutationIR = (runner: () => Promise<unknown>) =>
   captureQuery(runner) as Promise<IRCreateMutation | IRUpdateMutation | IRDeleteMutation>;
 
 const fieldBySuffix = (fields: IRFieldUpdate[], suffix: string) =>
-  fields.find((field) => field.property.endsWith(`/${suffix}`));
+  fields.find((field) => field.property.endsWith(`.${suffix}`));
 
 const assertSetModification = (
   value: unknown,
@@ -37,11 +37,11 @@ describe('mutation IR parity (Phase 4)', () => {
         "data": {
           "fields": [
             {
-              "property": "https://linked.cm/shape/core/Person/name",
+              "property": "https://linked.cm/shape/core/Person.name",
               "value": "Test Create",
             },
             {
-              "property": "https://linked.cm/shape/core/Person/friends",
+              "property": "https://linked.cm/shape/core/Person.friends",
               "value": [
                 {
                   "id": "linked://tmp/entities/p2",
@@ -49,7 +49,7 @@ describe('mutation IR parity (Phase 4)', () => {
                 {
                   "fields": [
                     {
-                      "property": "https://linked.cm/shape/core/Person/name",
+                      "property": "https://linked.cm/shape/core/Person.name",
                       "value": "New Friend",
                     },
                   ],
