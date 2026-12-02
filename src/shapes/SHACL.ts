@@ -11,6 +11,7 @@ import type {ReadGraphsInput} from '../queries/readGraphs.js';
 import {DSL_JSON_COMBINATOR_NAMES, warnOnReservedPropertyLabel} from '../queries/reservedQueryNames.js';
 import {getShapeClass, getSuperShapes} from '../utils/ShapeClass.js';
 import {sharedState} from '../utils/sharedState.js';
+import {childIri} from '../utils/childIri.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import type {ShapeSet} from '../collections/ShapeSet.js';
 import type {List} from './List.class.js';
@@ -326,7 +327,7 @@ export interface PropertyShapeConfig {
    * - A select returns the members in list order (blank-node and IRI cells alike; a cell
    *   without `rdf:first` is skipped and a cyclic list stops, each with a warning).
    * - A create or update with an array writes the list, replacing the old one. Its cells are IRIs
-   *   minted under the subject: `{subject}/{accessor}/0`, `{subject}/{accessor}/1`, …, ending in
+   *   minted under the subject: `{subject}.{accessor}.0`, `{subject}.{accessor}.1`, …, ending in
    *   `rdf:nil`; an empty array writes `rdf:nil`.
    * - The cells are owned by the subject (as `contains`): deleting the subject deletes them, the
    *   members themselves are kept.
@@ -788,7 +789,7 @@ export function registerPropertyShape(
     Object.assign(existing, propertyShape);
     return existing;
   }
-  propertyShape.id = `${shape.id}/${propertyShape.label}`;
+  propertyShape.id = childIri(shape.id, propertyShape.label);
   addPropertyShapeData(shape, propertyShape);
   return propertyShape;
 }

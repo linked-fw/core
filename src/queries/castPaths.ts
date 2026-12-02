@@ -10,7 +10,8 @@
  * conditions and sort keys alike.
  */
 import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
-import {findPropertyShapeById, getQueryPropertyShape} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, getQueryPropertyShape, propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {parentIriOf} from '../utils/childIri.js';
 import {PropertyPath, walkPropertyPath} from './PropertyPath.js';
 import {getActiveShapeCatalog, getAllNodeShapes, getAllShapeClasses, getNodeShape, getShapeClass} from '../utils/ShapeClass.js';
 
@@ -20,14 +21,14 @@ function shapeById(id: string): NodeShapeData | undefined {
   return getShapeClass(id)?.shape ?? getNodeShape(id);
 }
 
-export function labelOfId(id: string): string {
-  const i = id.lastIndexOf('/');
-  return i >= 0 ? id.slice(i + 1) : id;
+/** The name of a shape IRI: its last path segment. */
+function shapeNameOf(id: string): string {
+  return id.slice(id.lastIndexOf('/') + 1);
 }
 
 /** The label a cast to `shape` is written with. */
 export function castLabelOf(shape: NodeShapeData): string {
-  return shape.label ?? labelOfId(shape.id);
+  return shape.label ?? shapeNameOf(shape.id);
 }
 
 /** The shape a cast label names. An unknown label is refused, never read as the current shape. */
@@ -35,7 +36,7 @@ export function shapeByCastLabel(label: string, path: string): NodeShapeData {
   // Inside a catalog every shape is data (core's built-ins aside), so scan its shapes;
   // the global registry keeps scanning authored classes.
   const matches = (shape?: NodeShapeData): shape is NodeShapeData =>
-    !!shape && (shape.label === label || labelOfId(shape.id) === label);
+    !!shape && (shape.label === label || shapeNameOf(shape.id) === label);
   if (getActiveShapeCatalog() !== undefined) {
     for (const shape of getAllNodeShapes().values()) if (matches(shape)) return shape;
   } else {
@@ -56,13 +57,13 @@ export function pathToStringWithCasts(rootShape: NodeShapeData, segments: readon
   const parts: string[] = [];
   let current: NodeShapeData | undefined = rootShape;
   for (const seg of segments) {
-    const label = labelOfId(seg.id);
+    const label = seg.label;
     const natural = current ? getQueryPropertyShape(current, label) : undefined;
     if (!natural || natural.id !== seg.id) {
       // A cast narrowed the context to the segment's owner shape.
-      const ownerId = seg.id.slice(0, seg.id.lastIndexOf('/'));
+      const ownerId = parentIriOf(seg.id);
       const owner = shapeById(ownerId);
-      parts.push(`as(${owner ? castLabelOf(owner) : labelOfId(ownerId)})`);
+      parts.push(`as(${owner ? castLabelOf(owner) : shapeNameOf(ownerId)})`);
       current = owner ?? current;
     }
     parts.push(label);
@@ -75,7 +76,7 @@ export function pathToStringWithCasts(rootShape: NodeShapeData, segments: readon
 /** {@link pathToStringWithCasts} over property-shape IRIs (a condition's path refs). */
 export function segmentIdsToStringWithCasts(rootShape: NodeShapeData, segmentIds: readonly string[]): string {
   const segments = segmentIds.map((id) => findPropertyShapeById(id));
-  if (segments.some((s) => !s)) return segmentIds.map(labelOfId).join('.');
+  if (segments.some((s) => !s)) return segmentIds.map(propertyLabelOf).join('.');
   return pathToStringWithCasts(rootShape, segments as PropertyShapeData[]);
 }
 

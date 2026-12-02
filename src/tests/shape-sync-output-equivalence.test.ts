@@ -105,29 +105,29 @@ class Capture extends SparqlDataset {
 const GOLDEN_SYNC_OUTPUT = `INSERT DATA {
   <https://linked.cm/shape/sync-fixture/Fixture> rdf:type shacl:NodeShape .
   <https://linked.cm/shape/sync-fixture/Fixture> shacl:targetClass <https://example.org/fx#Fixture> .
-  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/name> .
-  <https://linked.cm/shape/sync-fixture/Fixture/name> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/name> shacl:path <https://example.org/fx#name> .
-  <https://linked.cm/shape/sync-fixture/Fixture/name> rdfs:label "name" .
-  <https://linked.cm/shape/sync-fixture/Fixture/name> shacl:nodeKind shacl:Literal .
-  <https://linked.cm/shape/sync-fixture/Fixture/name> shacl:maxCount "1"^^xsd:integer .
-  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/image> .
-  <https://linked.cm/shape/sync-fixture/Fixture/image> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/image> shacl:path <https://example.org/fx#image> .
-  <https://linked.cm/shape/sync-fixture/Fixture/image> rdfs:label "image" .
-  <https://linked.cm/shape/sync-fixture/Fixture/image> shacl:nodeKind shacl:IRI .
-  <https://linked.cm/shape/sync-fixture/Fixture/image> shacl:maxCount "1"^^xsd:integer .
-  <https://linked.cm/shape/sync-fixture/Fixture/image> shacl:node <https://linked.cm/shape/sync-fixture/Img> .
-  <https://linked.cm/shape/sync-fixture/Fixture/image> core:contains "true"^^xsd:boolean .
-  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/children> .
-  <https://linked.cm/shape/sync-fixture/Fixture/children> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/children> shacl:path _:b0 .
+  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.name> .
+  <https://linked.cm/shape/sync-fixture/Fixture.name> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.name> shacl:path <https://example.org/fx#name> .
+  <https://linked.cm/shape/sync-fixture/Fixture.name> rdfs:label "name" .
+  <https://linked.cm/shape/sync-fixture/Fixture.name> shacl:nodeKind shacl:Literal .
+  <https://linked.cm/shape/sync-fixture/Fixture.name> shacl:maxCount "1"^^xsd:integer .
+  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.image> .
+  <https://linked.cm/shape/sync-fixture/Fixture.image> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.image> shacl:path <https://example.org/fx#image> .
+  <https://linked.cm/shape/sync-fixture/Fixture.image> rdfs:label "image" .
+  <https://linked.cm/shape/sync-fixture/Fixture.image> shacl:nodeKind shacl:IRI .
+  <https://linked.cm/shape/sync-fixture/Fixture.image> shacl:maxCount "1"^^xsd:integer .
+  <https://linked.cm/shape/sync-fixture/Fixture.image> shacl:node <https://linked.cm/shape/sync-fixture/Img> .
+  <https://linked.cm/shape/sync-fixture/Fixture.image> core:contains "true"^^xsd:boolean .
+  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.children> .
+  <https://linked.cm/shape/sync-fixture/Fixture.children> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.children> shacl:path _:b0 .
   _:b0 shacl:inversePath <https://example.org/fx#parent> .
-  <https://linked.cm/shape/sync-fixture/Fixture/children> rdfs:label "children" .
-  <https://linked.cm/shape/sync-fixture/Fixture/children> shacl:nodeKind shacl:IRI .
-  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/alts> .
-  <https://linked.cm/shape/sync-fixture/Fixture/alts> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/alts> shacl:path _:b1 .
+  <https://linked.cm/shape/sync-fixture/Fixture.children> rdfs:label "children" .
+  <https://linked.cm/shape/sync-fixture/Fixture.children> shacl:nodeKind shacl:IRI .
+  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.alts> .
+  <https://linked.cm/shape/sync-fixture/Fixture.alts> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.alts> shacl:path _:b1 .
   _:b1 shacl:alternativePath _:b2 .
   _:b2 rdf:first <https://example.org/fx#a> .
   _:b2 rdf:rest _:b3 .
@@ -137,11 +137,11 @@ const GOLDEN_SYNC_OUTPUT = `INSERT DATA {
   _:b5 rdf:first _:b6 .
   _:b6 shacl:inversePath <https://example.org/fx#c> .
   _:b5 rdf:rest rdf:nil .
-  <https://linked.cm/shape/sync-fixture/Fixture/alts> rdfs:label "alts" .
-  <https://linked.cm/shape/sync-fixture/Fixture/alts> shacl:nodeKind shacl:IRI .
-  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/seq> .
-  <https://linked.cm/shape/sync-fixture/Fixture/seq> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/seq> shacl:path _:b7 .
+  <https://linked.cm/shape/sync-fixture/Fixture.alts> rdfs:label "alts" .
+  <https://linked.cm/shape/sync-fixture/Fixture.alts> shacl:nodeKind shacl:IRI .
+  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.seq> .
+  <https://linked.cm/shape/sync-fixture/Fixture.seq> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.seq> shacl:path _:b7 .
   _:b7 rdf:first <https://example.org/fx#worksAt> .
   _:b7 rdf:rest _:b8 .
   _:b8 rdf:first _:b9 .
@@ -149,51 +149,51 @@ const GOLDEN_SYNC_OUTPUT = `INSERT DATA {
   _:b8 rdf:rest _:b10 .
   _:b10 rdf:first <https://example.org/fx#d> .
   _:b10 rdf:rest rdf:nil .
-  <https://linked.cm/shape/sync-fixture/Fixture/seq> rdfs:label "seq" .
-  <https://linked.cm/shape/sync-fixture/Fixture/seq> shacl:nodeKind shacl:IRI .
-  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/oom> .
-  <https://linked.cm/shape/sync-fixture/Fixture/oom> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/oom> shacl:path _:b11 .
+  <https://linked.cm/shape/sync-fixture/Fixture.seq> rdfs:label "seq" .
+  <https://linked.cm/shape/sync-fixture/Fixture.seq> shacl:nodeKind shacl:IRI .
+  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.oom> .
+  <https://linked.cm/shape/sync-fixture/Fixture.oom> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.oom> shacl:path _:b11 .
   _:b11 shacl:oneOrMorePath <https://example.org/fx#knows> .
-  <https://linked.cm/shape/sync-fixture/Fixture/oom> rdfs:label "oom" .
-  <https://linked.cm/shape/sync-fixture/Fixture/oom> shacl:nodeKind shacl:IRI .
-  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/zoo> .
-  <https://linked.cm/shape/sync-fixture/Fixture/zoo> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/zoo> shacl:path _:b12 .
+  <https://linked.cm/shape/sync-fixture/Fixture.oom> rdfs:label "oom" .
+  <https://linked.cm/shape/sync-fixture/Fixture.oom> shacl:nodeKind shacl:IRI .
+  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.zoo> .
+  <https://linked.cm/shape/sync-fixture/Fixture.zoo> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.zoo> shacl:path _:b12 .
   _:b12 shacl:zeroOrOnePath _:b13 .
   _:b13 rdf:first <https://example.org/fx#e> .
   _:b13 rdf:rest _:b14 .
   _:b14 rdf:first <https://example.org/fx#f> .
   _:b14 rdf:rest rdf:nil .
-  <https://linked.cm/shape/sync-fixture/Fixture/zoo> rdfs:label "zoo" .
-  <https://linked.cm/shape/sync-fixture/Fixture/zoo> shacl:nodeKind shacl:IRI .
-  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/status> .
-  <https://linked.cm/shape/sync-fixture/Fixture/status> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/status> shacl:path <https://example.org/fx#status> .
-  <https://linked.cm/shape/sync-fixture/Fixture/status> rdfs:label "status" .
-  <https://linked.cm/shape/sync-fixture/Fixture/status> shacl:nodeKind shacl:Literal .
-  <https://linked.cm/shape/sync-fixture/Fixture/status> shacl:in <https://linked.cm/shape/sync-fixture/Fixture/status/in/0> .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/0> rdf:type rdf:List .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/0> rdf:first "open" .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/0> rdf:rest <https://linked.cm/shape/sync-fixture/Fixture/status/in/1> .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/1> rdf:type rdf:List .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/1> rdf:first "closed" .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/1> rdf:rest <https://linked.cm/shape/sync-fixture/Fixture/status/in/2> .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/2> rdf:type rdf:List .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/2> rdf:first <https://example.org/fx#Other> .
-  <https://linked.cm/shape/sync-fixture/Fixture/status/in/2> rdf:rest rdf:nil .
-  <https://linked.cm/shape/sync-fixture/Fixture> core:generatedShape <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner> .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner> rdf:type shacl:NodeShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner> core:generated "true"^^xsd:boolean .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner> shacl:targetObjectsOf <https://example.org/fx#image> .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner> shacl:property <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner/owners> .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner/owners> rdf:type shacl:PropertyShape .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner/owners> rdfs:label "owners" .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner/owners> shacl:path _:b15 .
+  <https://linked.cm/shape/sync-fixture/Fixture.zoo> rdfs:label "zoo" .
+  <https://linked.cm/shape/sync-fixture/Fixture.zoo> shacl:nodeKind shacl:IRI .
+  <https://linked.cm/shape/sync-fixture/Fixture> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.status> .
+  <https://linked.cm/shape/sync-fixture/Fixture.status> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.status> shacl:path <https://example.org/fx#status> .
+  <https://linked.cm/shape/sync-fixture/Fixture.status> rdfs:label "status" .
+  <https://linked.cm/shape/sync-fixture/Fixture.status> shacl:nodeKind shacl:Literal .
+  <https://linked.cm/shape/sync-fixture/Fixture.status> shacl:in <https://linked.cm/shape/sync-fixture/Fixture.status.in.0> .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.0> rdf:type rdf:List .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.0> rdf:first "open" .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.0> rdf:rest <https://linked.cm/shape/sync-fixture/Fixture.status.in.1> .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.1> rdf:type rdf:List .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.1> rdf:first "closed" .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.1> rdf:rest <https://linked.cm/shape/sync-fixture/Fixture.status.in.2> .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.2> rdf:type rdf:List .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.2> rdf:first <https://example.org/fx#Other> .
+  <https://linked.cm/shape/sync-fixture/Fixture.status.in.2> rdf:rest rdf:nil .
+  <https://linked.cm/shape/sync-fixture/Fixture> core:generatedShape <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner> .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner> rdf:type shacl:NodeShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner> core:generated "true"^^xsd:boolean .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner> shacl:targetObjectsOf <https://example.org/fx#image> .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner> shacl:property <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner.owners> .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner.owners> rdf:type shacl:PropertyShape .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner.owners> rdfs:label "owners" .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner.owners> shacl:path _:b15 .
   _:b15 shacl:inversePath <https://example.org/fx#image> .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner/owners> shacl:qualifiedValueShape _:b16 .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner.owners> shacl:qualifiedValueShape _:b16 .
   _:b16 shacl:class <https://example.org/fx#Fixture> .
-  <https://linked.cm/shape/sync-fixture/Fixture/image.singleOwner/owners> shacl:qualifiedMaxCount "1"^^xsd:integer .
+  <https://linked.cm/shape/sync-fixture/Fixture.image.singleOwner.owners> shacl:qualifiedMaxCount "1"^^xsd:integer .
 }`;
 
 /**
@@ -212,6 +212,9 @@ const SHAPE_HASH_LEDGER: ReadonlyArray<{version: number; goldenDigest: string}> 
   // sh:ignoredProperties is a list property, written as an rdf:List; this fixture has none, so its
   // golden is unchanged.
   {version: 4, goldenDigest: 'f378a93237c5680c3f5bd5f2ed2983bca5067910426552aacf04cc58bb7a5939'},
+  // Child IRIs with `.`: property shapes at `{shape}.{accessor}`, list cells at `{ps}.in.{i}`,
+  // single-owner shapes at `{shape}.{accessor}.singleOwner` and their `….owners`.
+  {version: 5, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
 ];
 
 const insertDataOf = (updates: string[]) => {

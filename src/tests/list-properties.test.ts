@@ -138,7 +138,7 @@ describe('select of a list property', () => {
       mapSparqlSelectResult({head: {vars: []}, results: {bindings}}, selectIR()) as unknown as {steps: unknown[]};
 
     test('puts IRI cells in list order, whatever order the rows come in, with typed literals', () => {
-      const c = (i: number) => iri(`${R1}/steps/${i}`);
+      const c = (i: number) => iri(`${R1}.steps.${i}`);
       const result = map(
         rows(c(0), [
           [c(2), iri(`${X}m`), iri(RDF_NIL)],
@@ -198,7 +198,7 @@ describe('select of a list property', () => {
         cells.map(([cell, first, rest]) => ({
           a0: iri(R1),
           a1: iri(id),
-          a1_steps: iri(`${id}/steps/0`),
+          a1_steps: iri(`${id}.steps.0`),
           [v.cell]: iri(cell),
           [v.first]: lit(first),
           [v.rest]: iri(rest),
@@ -208,8 +208,8 @@ describe('select of a list property', () => {
           head: {vars: []},
           results: {
             bindings: [
-              ...variant(`${X}v1`, [[`${X}v1/steps/1`, 'second', RDF_NIL], [`${X}v1/steps/0`, 'first', `${X}v1/steps/1`]]),
-              ...variant(`${X}v2`, [[`${X}v2/steps/0`, 'only', RDF_NIL]]),
+              ...variant(`${X}v1`, [[`${X}v1.steps.1`, 'second', RDF_NIL], [`${X}v1.steps.0`, 'first', `${X}v1.steps.1`]]),
+              ...variant(`${X}v2`, [[`${X}v2.steps.0`, 'only', RDF_NIL]]),
             ],
           },
         },
@@ -224,7 +224,7 @@ describe('select of a list property', () => {
 });
 
 describe('writing a list property', () => {
-  const cell = (i: number) => `<${R1}/steps/${i}>`;
+  const cell = (i: number) => `<${R1}.steps.${i}>`;
 
   test('a create writes the cells under the subject, in order, ending in rdf:nil', () => {
     const ir = lower((Recipe.create({steps: ['a', 2, true, ex('m')]} as never) as any).withId(R1)) as unknown as IRCreateMutation;
@@ -237,7 +237,7 @@ describe('writing a list property', () => {
     expect(sparql).toContain(`${cell(3)} rdf:first <${X}m> .`);
     expect(sparql).toContain(`${cell(3)} rdf:rest rdf:nil .`);
     // the create's result is the members it was given
-    expect(ir.data.fields.find((f) => f.property.endsWith('/steps'))?.value).toEqual(['a', 2, true, ex('m')]);
+    expect(ir.data.fields.find((f) => f.property.endsWith('.steps'))?.value).toEqual(['a', 2, true, ex('m')]);
   });
 
   test('an empty array writes rdf:nil', () => {

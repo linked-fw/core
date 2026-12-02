@@ -220,7 +220,7 @@ describe('nested creates minted from the property sh:nodeKind', () => {
     ) as unknown as IRCreateMutation;
     mintNestedIds(ir, {dataRoot: 'https://acme.example/data'});
     const ids = Object.fromEntries(
-      ir.data.fields.map((f) => [f.property.slice(f.property.lastIndexOf('/') + 1), (f.value as {id?: string}).id]),
+      ir.data.fields.map((f) => [f.property.slice(f.property.lastIndexOf('.') + 1), (f.value as {id?: string}).id]),
     );
     expect(Object.keys(ids).sort()).toEqual(['blankOnly', 'blankOrLiteral', 'iri', 'iriOrLiteral', 'unset']);
     expect(ids.blankOnly).toBeUndefined();

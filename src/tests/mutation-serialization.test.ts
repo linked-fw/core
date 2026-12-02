@@ -292,7 +292,7 @@ describe('mutation DSL-JSON round-trip (iteration 1)', () => {
       JSON.parse(JSON.stringify(queryFactories.updateBirthDate().toJSON())),
     );
     const birthDate = ir.data.fields.find((f: any) =>
-      f.property.endsWith('/birthDate'),
+      f.property.endsWith('.birthDate'),
     )?.value;
     expect(birthDate).toBeInstanceOf(Date);
     expect((birthDate as Date).toISOString()).toBe('2020-01-01T00:00:00.000Z');

@@ -466,6 +466,22 @@ Prefix.load({schema: 'https://schema.org/', ex: 'https://example.org/ns/'});
 
 Linked uses Shape classes to generate SHACL metadata. Paths, target classes, and node kinds are expressed as `NodeReferenceValue` objects: `{id: string}`.
 
+### Child IRIs
+
+Core mints the IRI of a node that belongs to another with one rule, `{parent}.{local}`
+(`childIri`, with `parentIriOf` and `childLocalNameOf` to read one back):
+
+| Node | IRI |
+|---|---|
+| property shape | `{shape}.{accessor}` — `https://example.org/shape/my-pkg/Archive.title` |
+| list cell | `{subject}.{accessor}.{i}` — `….Archive.title.in.0`, `https://example.org/data/a1.tags.0` |
+| `sh:and` / `sh:xone` / `sh:languageIn` cell | `{shape}.and.{i}`, `{shape}.xone.{i}`, `{property shape}.languageIn.{i}` |
+| generated single-owner shape | `{property shape}.singleOwner`, its property shape `….singleOwner.owners` |
+
+A package's `shapes.ttl` binds the package's shape namespace to the empty prefix, so its shapes
+print as prefixed names: `:Archive`, `:Archive.title`, `:Archive.title.in.0`. Other packages'
+shapes stay full IRIs.
+
 ```typescript
 import {Shape} from '@_linked/core';
 import {ShapeSet} from '@_linked/core/collections/ShapeSet';
@@ -646,12 +662,12 @@ the store's inference), so a plain reference through the same predicate from ano
 allowed. For `Thing.image`:
 
 ```turtle
-<…/shape/my-pkg/Thing/image.singleOwner> a sh:NodeShape ;
+<…/shape/my-pkg/Thing.image.singleOwner> a sh:NodeShape ;
     core:generated true ;
     sh:targetObjectsOf schema:image ;
-    sh:property <…/Thing/image.singleOwner/owners> .
+    sh:property <…/Thing.image.singleOwner.owners> .
 
-<…/Thing/image.singleOwner/owners> a sh:PropertyShape ;
+<…/Thing.image.singleOwner.owners> a sh:PropertyShape ;
     rdfs:label "owners" ;
     sh:path [ sh:inversePath schema:image ] ;
     sh:qualifiedValueShape [ sh:class schema:Thing ] ;
@@ -681,7 +697,7 @@ step are written as `<IRI>`. A path read as data (`fromWire`,
 step that is neither throws `InvalidPropertyPathError`, naming the step and its property shape.
 
 The declaring shape owns its generated shapes through `core:generatedShape`, a `contains` edge:
-`<…/Thing> core:generatedShape <…/Thing/image.singleOwner>`. Syncing a shape is still two
+`<…/Thing> core:generatedShape <…/Thing.image.singleOwner>`. Syncing a shape is still two
 requests: deleting the shape deletes the generated shapes with it (their own triples, property
 shapes and their blank path and qualified-shape nodes, never the predicate IRI), and the create writes the current ones nested in
 the same request. A removed or renamed accessor therefore loses its constraint, a pruned shape
@@ -728,7 +744,7 @@ await Recipe.update({steps: ['Mix', 'Preheat']}).for(r); // replaces the list
   cells are blank nodes (as Turtle's `( … )` writes them) or IRIs. A cell without `rdf:first` is
   skipped and a cyclic list is read up to the cycle, each with a warning. No list reads as `[]`.
 - A **create** or **update** with an array writes the list: cell `i` is minted at
-  `{subject}/{accessor}/{i}` and the last one ends in `rdf:nil` (an empty array writes `rdf:nil`).
+  `{subject}.{accessor}.{i}` and the last one ends in `rdf:nil` (an empty array writes `rdf:nil`).
   An update replaces the old cells. The list is written on a subject with an id (not by
   `forAll()`/`where`), as an array of literals and `{id}` references.
 - The cells are owned by the subject, like a `contains` value: deleting the subject deletes them;

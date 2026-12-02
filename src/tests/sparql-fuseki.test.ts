@@ -1787,7 +1787,7 @@ describeFuseki('Fuseki mutations — UPSERT', () => {
       // The field carries the shape-scoped property IRI; lowering resolves it to the
       // declared `sh:path`, which is what the readbacks below query for.
       fields: Object.entries(fields).map(([prop, value]) => ({
-        property: `${P}/${prop}`,
+        property: `${P}.${prop}`,
         value,
       })),
     },

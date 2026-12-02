@@ -89,7 +89,7 @@ describe('IR golden — count', () => {
       left: {
         kind: 'property_expr',
         sourceAlias: 'a0',
-        property: `${Person.shape.id}/name`,
+        property: `${Person.shape.id}.name`,
       },
       right: {kind: 'literal_expr', value: 'Semmy'},
     });
