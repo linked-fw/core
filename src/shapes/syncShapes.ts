@@ -79,6 +79,7 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   // sh:pattern is serialized as its regex source string.
   if (ps.pattern) d.pattern = ps.pattern.source;
   if (ps.hasValueConstraint !== undefined) d.hasValue = ps.hasValueConstraint;
+  if (ps.defaultValue !== undefined) d.defaultValue = ps.defaultValue;
   if (ps.valueShape) d.valueShape = ps.valueShape;
   if (ps.contains) d.contains = true;
   if (ps.flags) d.flags = ps.flags;
