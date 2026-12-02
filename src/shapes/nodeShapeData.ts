@@ -294,13 +294,15 @@ export function findPropertyShapeById(propertyId: string): PropertyShapeData | u
 
 /**
  * The label (accessor) of a property id: the registered property shape's own label. An id no
- * registered shape declares (a plain predicate IRI) answers with its local name, the part after
- * its last `/` or `#`.
+ * registered shape in scope declares answers with the last name in its last path segment (after
+ * its last `/` or `#`, then after its last `.`): `…/Archive.title` → `title`, `…/schema/name` →
+ * `name`.
  */
 export function propertyLabelOf(propertyId: string): string {
   const label = findPropertyShapeById(propertyId)?.label;
   if (label) return label;
-  return propertyId.slice(Math.max(propertyId.lastIndexOf('/'), propertyId.lastIndexOf('#')) + 1);
+  const segment = propertyId.slice(Math.max(propertyId.lastIndexOf('/'), propertyId.lastIndexOf('#')) + 1);
+  return segment.slice(segment.lastIndexOf('.') + 1);
 }
 
 /** Property shapes across the inheritance chain, deduped by label (most specific wins). */
