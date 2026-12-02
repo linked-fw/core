@@ -304,6 +304,11 @@ export interface PropertyShapeConfig {
   /** Omit this property from generic rendering (`core:displayHidden`). */
   displayHidden?: boolean;
   /**
+   * `sh:deactivated` — the property shape is switched off: it stays declared (an accessor, a
+   * form field), but a validator checks none of its constraints.
+   */
+  deactivated?: boolean;
+  /**
    * should correlate to the given datatype or class
    */
   defaultValue?: unknown;
@@ -1015,6 +1020,7 @@ export function createPropertyShape<
   if (config.displayRank !== undefined) propertyShape.displayRank = config.displayRank;
   if (config.displayHidden !== undefined)
     propertyShape.displayHidden = config.displayHidden;
+  if (config.deactivated !== undefined) propertyShape.deactivated = config.deactivated;
 
   propertyShape.nodeKind = normalizeNodeKind(config.nodeKind, defaultNodeKind);
   (propertyShape as unknown as ExplicitFlags)[EXPLICIT_NODE_KIND_SYMBOL] =
