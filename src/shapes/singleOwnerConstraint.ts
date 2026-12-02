@@ -7,6 +7,7 @@ import {getPropertyShapes, type NodeShapeData, type PropertyShapeData} from './n
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
 import {serializePathToNodeData} from './serializePathToNodeData.js';
 import {NodeShape} from './SHACL.js';
+import {childIri} from '../utils/childIri.js';
 
 /**
  * The single-owner SHACL constraints generated from `contains` properties.
@@ -18,11 +19,11 @@ import {NodeShape} from './SHACL.js';
  * an instance of the declaring class* (subclass instances included).
  *
  * ```turtle
- * <…/Thing/image.singleOwner> a sh:NodeShape ;
+ * <…/Thing.image.singleOwner> a sh:NodeShape ;
  *     core:generated true ;
  *     sh:targetObjectsOf schema:image ;
- *     sh:property <…/Thing/image.singleOwner/owners> .
- * <…/Thing/image.singleOwner/owners> a sh:PropertyShape ;
+ *     sh:property <…/Thing.image.singleOwner.owners> .
+ * <…/Thing.image.singleOwner.owners> a sh:PropertyShape ;
  *     sh:path [ sh:inversePath schema:image ] ;
  *     sh:qualifiedValueShape [ sh:class schema:Thing ] ;
  *     sh:qualifiedMaxCount 1 .
@@ -43,15 +44,15 @@ import {NodeShape} from './SHACL.js';
  * in-memory shape registry.
  */
 
-/** Suffix that turns a property shape's IRI into its generated single-owner shape's IRI. */
-const SINGLE_OWNER_SUFFIX = '.singleOwner';
+/** The local name of a property shape's generated single-owner shape, under the property shape. */
+const SINGLE_OWNER = 'singleOwner';
 
 /**
  * The deterministic IRI of the generated single-owner NodeShape of one property shape:
- * `${propertyShapeIri}.singleOwner`, e.g. `…/shape/my-pkg/Thing/image.singleOwner`.
+ * `${propertyShapeIri}.singleOwner`, e.g. `…/shape/my-pkg/Thing.image.singleOwner`.
  */
 export function singleOwnerShapeIri(propertyShapeIri: string): string {
-  return `${propertyShapeIri}${SINGLE_OWNER_SUFFIX}`;
+  return childIri(propertyShapeIri, SINGLE_OWNER);
 }
 
 /**
@@ -77,7 +78,7 @@ const warnedWithoutTargetClass = new Set<string>();
 /**
  * Create-pipeline data for the generated single-owner NodeShapes of `nodeShape`, one per
  * {@link singleOwnerProperties} entry. Each is stored at
- * {@link singleOwnerShapeIri}`(${shapeIri}/${label})`: the property shape's IRI exactly as shape
+ * {@link singleOwnerShapeIri}`(${shapeIri}.${label})`: the property shape's IRI exactly as shape
  * sync writes it (`buildPropertyShapeData`). Empty, with one warning per shape, when the shape
  * has `contains` properties but no `targetClass`.
  */
@@ -102,8 +103,8 @@ export function buildSingleOwnerConstraints(
     // Always set: `singleOwnerProperties` keeps simple paths only. The guard narrows the type.
     const predicate = getSimplePathId(ps.path);
     if (!predicate) return [];
-    const iri = singleOwnerShapeIri(`${shapeIri}/${ps.label}`);
-    const psIri = `${iri}/owners`;
+    const iri = singleOwnerShapeIri(childIri(shapeIri, ps.label));
+    const psIri = childIri(iri, 'owners');
     return [{
       iri,
       data: {

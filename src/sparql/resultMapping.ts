@@ -61,6 +61,7 @@ export type SparqlBinding = Record<
 import {xsd} from '../ontologies/xsd.js';
 import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
 import {rdf} from '../ontologies/rdf.js';
+import {propertyLabelOf} from '../shapes/nodeShapeData.js';
 
 // ---------------------------------------------------------------------------
 // XSD constants (derived from ontology module)
@@ -87,16 +88,6 @@ const NUMERIC_DATATYPES = new Set([
 // Helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Extracts the local name (last segment) from a full URI.
- * E.g. "https://linked.cm/shape/core/Person/name" → "name"
- */
-function localName(uri: string): string {
-  const hashIdx = uri.lastIndexOf('#');
-  if (hashIdx >= 0) return uri.substring(hashIdx + 1);
-  const slashIdx = uri.lastIndexOf('/');
-  return slashIdx >= 0 ? uri.substring(slashIdx + 1) : uri;
-}
 
 const traverseKey = (alias: string, property: string): string => `${alias}::${property}`;
 
@@ -131,7 +122,7 @@ function collectTraverseVars(patterns: readonly IRGraphPattern[], out = new Map<
  * for a given projection expression.
  *
  * Convention (aligned with irToAlgebra variable naming):
- * - `property_expr(sourceAlias, property)` → `{sourceAlias}_{localName(property)}`
+ * - `property_expr(sourceAlias, property)` → `{sourceAlias}_{propertyLabelOf(property)}`
  * - `alias_expr(alias)` → `{alias}`
  * - `aggregate_expr` → uses the projection alias directly
  * - Anything else → falls back to the projection alias
@@ -155,7 +146,7 @@ function sparqlVarName(
       // The lookup then yielded undefined, the value became null, and the CMS drew the column
       // with an empty cell and no error anywhere. Single-word names were unaffected, which is
       // what made it look like missing data rather than a naming mismatch.
-      return sanitizeVarName(`${expression.sourceAlias}_${localName(expression.property)}`);
+      return sanitizeVarName(`${expression.sourceAlias}_${propertyLabelOf(expression.property)}`);
     }
     case 'alias_expr':
       return expression.alias;
@@ -271,7 +262,7 @@ function insertIntoTree(
   let group = root.nestedGroups.find((g) => g.traverseAlias === target.alias);
   if (!group) {
     group = {
-      key: localName(target.property),
+      key: propertyLabelOf(target.property),
       traverseAlias: target.alias,
       flatFields: [],
       nestedGroups: [],
@@ -320,7 +311,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
     // In that case, use the resultMap alias directly as the SPARQL variable name
     // and treat the expression as an aggregate (single-value, root-level).
     if (!projItem) {
-      const resultKey = localName(entry.key);
+      const resultKey = propertyLabelOf(entry.key);
       const field: FieldDescriptor = {
         key: resultKey,
         sparqlVar: entry.alias,
@@ -333,7 +324,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
 
     const expression = projItem.expression;
     const sparqlVar = sparqlVarName(expression, entry.alias, traverseVars);
-    const resultKey = localName(entry.key);
+    const resultKey = propertyLabelOf(entry.key);
 
     // Determine which entity this field belongs to
     let sourceAlias: string;
@@ -453,7 +444,7 @@ function mapGroupedRows(bindings: SparqlBinding[], query: IRSelectQuery): Result
     // No projection item under the alias: an aggregate or expression renamed to avoid a
     // traversal variable, read under its new name.
     const sparqlVar = item ? sparqlVarName(item.expression, entry.alias, traverseVars) : entry.alias;
-    return {key: localName(entry.key), sparqlVar};
+    return {key: propertyLabelOf(entry.key), sparqlVar};
   });
   return bindings.map((binding) => {
     const row: Record<string, ResultFieldValue> = {};
@@ -813,7 +804,7 @@ export function mapSparqlCreateResult(
  */
 function populateRowFromNodeData(row: ResultRow, data: IRNodeData): void {
   for (const field of data.fields) {
-    const key = localName(field.property);
+    const key = propertyLabelOf(field.property);
     row[key] = fieldValueToResult(field.value);
   }
 }
@@ -945,7 +936,7 @@ export function mapSparqlUpdateResult(
   const result: UpdateResult = {id: query.id};
 
   for (const field of query.data.fields) {
-    const key = localName(field.property);
+    const key = propertyLabelOf(field.property);
     result[key] = fieldValueToResult(field.value);
   }
 

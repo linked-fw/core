@@ -9,6 +9,7 @@
 import '../utils/Package.js';
 import {List} from './List.class.js';
 import {rdf} from '../ontologies/rdf.js';
+import {childIri} from '../utils/childIri.js';
 
 export {List};
 
@@ -21,7 +22,7 @@ export type RdfListNodeData =
 
 /**
  * Build the nested `List` node-data chain for an ordered `rdf:List`, terminating at `rdf:nil`.
- * Pass `opts.base` to mint deterministic cell ids (`{base}/0`, `{base}/1`, …); otherwise the
+ * Pass `opts.base` to mint deterministic cell ids (`{base}.0`, `{base}.1`, …); otherwise the
  * create pipeline mints ids. The empty list serializes to `rdf:nil`.
  *
  * @example Playlist.create({ tracks: rdfList([t1, t2, t3]) })
@@ -41,7 +42,7 @@ export function rdfList<T>(
       rest: build(i + 1),
     };
     if (base !== undefined) {
-      cell.__id = `${base}/${i}`;
+      cell.__id = childIri(base, i);
     }
     return cell;
   };

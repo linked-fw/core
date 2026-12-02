@@ -35,7 +35,7 @@ import {txIdOf} from '../queries/transactionQuery.js';
 import {readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
 import {graphs} from '../ontologies/graphs.js';
 import {rdf} from '../ontologies/rdf.js';
-import {findPropertyShapeById, getPropertyShapes} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, getPropertyShapes, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
 import {subClassesOf} from '../ontology/classHierarchy.js';
 import {catalogOf, getAllNodeShapes, getTargetClassId, withShapeCatalog} from '../utils/ShapeClass.js';
@@ -94,13 +94,6 @@ const sameValue = (a: Value, b: Value): boolean => {
     return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
   }
   return a === b;
-};
-
-const localName = (iri: string): string => {
-  const hash = iri.lastIndexOf('#');
-  if (hash >= 0) return iri.substring(hash + 1);
-  const slash = iri.lastIndexOf('/');
-  return slash >= 0 ? iri.substring(slash + 1) : iri;
 };
 
 const copyData = (data: Data): Data =>
@@ -295,7 +288,7 @@ export class InMemoryDataset implements IDataset {
         throw new InMemoryQueryRefusal('a field that is not one of the subject\'s own properties');
       }
       return {
-        key: localName(entry.key),
+        key: propertyLabelOf(entry.key),
         predicate: this.predicate(expr.property),
         single: expr.maxCount === 1,
         list: !!expr.list,

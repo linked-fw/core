@@ -193,12 +193,12 @@ For each **own** `contains` property with a simple path of a shape with a `targe
 sync persists one generated NodeShape (`src/shapes/singleOwnerConstraint.ts`):
 
 ```turtle
-<…/Thing> core:generatedShape <…/Thing/image.singleOwner> .
-<…/Thing/image.singleOwner> a sh:NodeShape ;
+<…/Thing> core:generatedShape <…/Thing.image.singleOwner> .
+<…/Thing.image.singleOwner> a sh:NodeShape ;
     core:generated true ;
     sh:targetObjectsOf schema:image ;
-    sh:property <…/Thing/image.singleOwner/owners> .
-<…/Thing/image.singleOwner/owners> a sh:PropertyShape ;
+    sh:property <…/Thing.image.singleOwner.owners> .
+<…/Thing.image.singleOwner.owners> a sh:PropertyShape ;
     rdfs:label "owners" ;
     sh:path [ sh:inversePath schema:image ] ;
     sh:qualifiedValueShape [ sh:class schema:Thing ] ;

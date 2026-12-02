@@ -614,7 +614,7 @@ and `type` every shape inherits). SHACL applies a super-shape to a sub-shape's i
   create pipeline writes for a `NodeShape`. Blank nodes only for complex `sh:path` values (SHACL
   requires them; sequence and alternative lists are blank-celled), each the object of exactly one
   triple and written inline on its owner's line (`[ sh:inversePath ex:p ]`, `( ex:a ex:b )`);
-  `sh:in`, `sh:languageIn`, `sh:and` and `sh:xone` lists have IRI cells (`{IRI}/in/0`, `{IRI}/and/0`).
+  `sh:in`, `sh:languageIn`, `sh:and` and `sh:xone` lists have IRI cells (`{IRI}.in.0`, `{IRI}.and.0`).
   Same shapes and prefixes, same bytes.
 - `packageShapes(pkg)`, `packageShapesTurtle(pkg)`: a package's registered shapes (for
   `@_linked/core`, its built-ins) and their Turtle. `linked build` writes it to

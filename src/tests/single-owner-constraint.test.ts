@@ -144,12 +144,12 @@ function installMock(existingIds: string[]) {
   });
 }
 
-const genOf = (cls: typeof Shape, label: string) => singleOwnerShapeIri(`${iriOf(cls)}/${label}`);
+const genOf = (cls: typeof Shape, label: string) => singleOwnerShapeIri(`${iriOf(cls)}.${label}`);
 
 describe('single-owner constraint data', () => {
   test('IRI', () => {
-    expect(singleOwnerShapeIri('https://linked.cm/shape/my-pkg/Thing/image')).toBe(
-      'https://linked.cm/shape/my-pkg/Thing/image.singleOwner',
+    expect(singleOwnerShapeIri('https://linked.cm/shape/my-pkg/Thing.image')).toBe(
+      'https://linked.cm/shape/my-pkg/Thing.image.singleOwner',
     );
   });
 
@@ -184,7 +184,7 @@ describe('single-owner constraint data', () => {
     expect(data.targetClass).toBeUndefined();
     expect(data.properties).toHaveLength(1);
     const ps = data.properties[0];
-    expect(ps.__id).toBe(`${image.iri}/owners`);
+    expect(ps.__id).toBe(`${image.iri}.owners`);
     expect(ps.label).toBe('owners');
     // Qualified: only subjects of the owner classes count; a plain reference does not.
     expect(ps.maxCount).toBeUndefined();
@@ -280,11 +280,11 @@ describe('single-owner constraint sync', () => {
       expect(create).toMatch(new RegExp(`<${esc(iriOf(Project))}> ${EDGE} <${esc(gen)}>`));
       expect(create).toMatch(new RegExp(`<${esc(gen)}> (?:shacl:targetObjectsOf|<${esc(SH)}targetObjectsOf>)`));
       expect(create).toMatch(
-        new RegExp(`<${esc(gen)}/owners> (?:shacl:path|<${esc(SH)}path>) (_:b\\d+) \\.`),
+        new RegExp(`<${esc(gen)}.owners> (?:shacl:path|<${esc(SH)}path>) (_:b\\d+) \\.`),
       );
-      const blank = create.match(new RegExp(`<${esc(gen)}/owners> (?:shacl:path|<${esc(SH)}path>) (_:b\\d+) \\.`))![1];
+      const blank = create.match(new RegExp(`<${esc(gen)}.owners> (?:shacl:path|<${esc(SH)}path>) (_:b\\d+) \\.`))![1];
       expect(create).toContain(`${blank} shacl:inversePath`);
-      expect(create).not.toContain(`${gen}/owners/inv`);
+      expect(create).not.toContain(`${gen}.owners.inv`);
     }
     // A shape without contains: the same two requests, no generated shape.
     const plain = new RecordingSparqlDataset();
@@ -318,7 +318,7 @@ describe('single-owner constraint sync', () => {
 describe('single-owner IRI collision', () => {
   test('a registered shape at a generated IRI throws', async () => {
     installMock([]);
-    @linkedShape({name: 'Workspace/image.singleOwner'})
+    @linkedShape({name: 'Workspace.image.singleOwner'})
     class Colliding extends Shape {
       static targetClass = ex('Colliding');
     }

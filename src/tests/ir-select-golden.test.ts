@@ -552,7 +552,7 @@ describe("select canonical IR golden fixtures", () => {
             "expression": {
               "kind": "property_expr",
               "maxCount": 1,
-              "property": "https://linked.cm/shape/core/Person/name",
+              "property": "https://linked.cm/shape/core/Person.name",
               "sourceAlias": "a0",
             },
           },
@@ -560,7 +560,7 @@ describe("select canonical IR golden fixtures", () => {
         "resultMap": [
           {
             "alias": "a1",
-            "key": "https://linked.cm/shape/core/Person/name",
+            "key": "https://linked.cm/shape/core/Person.name",
           },
         ],
         "root": {
@@ -584,13 +584,13 @@ describe("select canonical IR golden fixtures", () => {
           {
             "from": "a0",
             "kind": "traverse",
-            "property": "https://linked.cm/shape/core/Person/friends",
+            "property": "https://linked.cm/shape/core/Person.friends",
             "to": "a1",
           },
           {
             "from": "a1",
             "kind": "traverse",
-            "property": "https://linked.cm/shape/core/Person/friends",
+            "property": "https://linked.cm/shape/core/Person.friends",
             "to": "a2",
           },
         ],
@@ -600,7 +600,7 @@ describe("select canonical IR golden fixtures", () => {
             "expression": {
               "kind": "property_expr",
               "maxCount": 1,
-              "property": "https://linked.cm/shape/core/Person/name",
+              "property": "https://linked.cm/shape/core/Person.name",
               "sourceAlias": "a2",
             },
           },
@@ -608,7 +608,7 @@ describe("select canonical IR golden fixtures", () => {
         "resultMap": [
           {
             "alias": "a1",
-            "key": "https://linked.cm/shape/core/Person/name",
+            "key": "https://linked.cm/shape/core/Person.name",
           },
         ],
         "root": {
@@ -637,7 +637,7 @@ describe("select canonical IR golden fixtures", () => {
             "from": "a0",
             "kind": "traverse",
             "maxCount": 1,
-            "property": "https://linked.cm/shape/core/Person/bestFriend",
+            "property": "https://linked.cm/shape/core/Person.bestFriend",
             "to": "a1",
           },
         ],
@@ -647,7 +647,7 @@ describe("select canonical IR golden fixtures", () => {
             "expression": {
               "kind": "property_expr",
               "maxCount": 1,
-              "property": "https://linked.cm/shape/core/Person/name",
+              "property": "https://linked.cm/shape/core/Person.name",
               "sourceAlias": "a1",
             },
           },
@@ -655,7 +655,7 @@ describe("select canonical IR golden fixtures", () => {
         "resultMap": [
           {
             "alias": "a1",
-            "key": "https://linked.cm/shape/core/Person/name",
+            "key": "https://linked.cm/shape/core/Person.name",
           },
         ],
         "root": {
@@ -688,7 +688,7 @@ describe("select canonical IR golden fixtures", () => {
             "kind": "binary_expr",
             "left": {
               "kind": "property_expr",
-              "property": "https://linked.cm/shape/core/Person/name",
+              "property": "https://linked.cm/shape/core/Person.name",
               "sourceAlias": "a1",
             },
             "operator": "=",
@@ -701,7 +701,7 @@ describe("select canonical IR golden fixtures", () => {
           "pattern": {
             "from": "a0",
             "kind": "traverse",
-            "property": "https://linked.cm/shape/core/Person/friends",
+            "property": "https://linked.cm/shape/core/Person.friends",
             "to": "a1",
           },
         },
@@ -765,12 +765,12 @@ describe("IR pipeline behavior", () => {
     expect(ir.projection.length).toBeGreaterThanOrEqual(3);
     expect(
       ir.patterns.some(
-        (p) => p.kind === "traverse" && p.property.endsWith("/pluralTestProp")
+        (p) => p.kind === "traverse" && p.property.endsWith(".pluralTestProp")
       )
     ).toBe(true);
     expect(
       ir.patterns.some(
-        (p) => p.kind === "traverse" && p.property.endsWith("/friends")
+        (p) => p.kind === "traverse" && p.property.endsWith(".friends")
       )
     ).toBe(true);
 
@@ -788,11 +788,11 @@ describe("IR pipeline behavior", () => {
         } => item.expression.kind === "property_expr"
       )
       .map((item) => item.expression.property);
-    expect(projectedProperties.some((prop) => prop.endsWith("/hobby"))).toBe(
+    expect(projectedProperties.some((prop) => prop.endsWith(".hobby"))).toBe(
       true
     );
     expect(
-      projectedProperties.filter((prop) => prop.endsWith("/name")).length
+      projectedProperties.filter((prop) => prop.endsWith(".name")).length
     ).toBeGreaterThanOrEqual(2);
   });
 
@@ -832,7 +832,7 @@ describe("IR pipeline behavior", () => {
     if (projection.expression.kind !== 'property_expr') {
       throw new Error('Expected the nested field to produce a property projection');
     }
-    const propertyLabel = projection.expression.property.split('/').pop();
+    const propertyLabel = projection.expression.property.split('.').pop();
     const sparqlVariable = `${projection.expression.sourceAlias}_${propertyLabel}`;
     const sparqlResult: SparqlJsonResults = {
       head: {vars: [ir.root.alias, traversal.to, sparqlVariable]},
@@ -893,7 +893,7 @@ describe("IR pipeline behavior", () => {
     // Should have a traverse pattern for bestFriend
     expect(
       ir.patterns.some(
-        (p) => p.kind === "traverse" && p.property.endsWith("/bestFriend")
+        (p) => p.kind === "traverse" && p.property.endsWith(".bestFriend")
       )
     ).toBe(true);
   });

@@ -69,7 +69,7 @@ Object.assign(getPropertyShape(shape, 'title')!, {
 });
 
 const S = `<https://linked.cm/shape/metamodel-terms-test/Termed>`;
-const P = `<https://linked.cm/shape/metamodel-terms-test/Termed/title>`;
+const P = `<https://linked.cm/shape/metamodel-terms-test/Termed.title>`;
 
 describe('shape sync writes the new terms', () => {
   test('node shape, property shape, group and sharedTargetClass', async () => {
@@ -92,14 +92,14 @@ describe('shape sync writes the new terms', () => {
       `${P} shacl:message "Needs a title" .`,
       `${P} shacl:severity shacl:Info .`,
       `${P} shacl:property <${X}nested> .`,
-      `${P} shacl:languageIn <https://linked.cm/shape/metamodel-terms-test/Termed/title/languageIn/0> .`,
+      `${P} shacl:languageIn <https://linked.cm/shape/metamodel-terms-test/Termed.title.languageIn.0> .`,
     ]) {
       expect(insert).toContain(triple);
     }
     // sh:and / sh:xone are rdf:Lists of the member shapes, with IRI cells under the shape.
-    expect(insert).toContain(`${S} shacl:and <https://linked.cm/shape/metamodel-terms-test/Termed/and/0> .`);
-    expect(insert).toContain(`<https://linked.cm/shape/metamodel-terms-test/Termed/and/0> rdf:first <https://example.org/terms#A> .`);
-    expect(insert).toContain(`${S} shacl:xone <https://linked.cm/shape/metamodel-terms-test/Termed/xone/0> .`);
+    expect(insert).toContain(`${S} shacl:and <https://linked.cm/shape/metamodel-terms-test/Termed.and.0> .`);
+    expect(insert).toContain(`<https://linked.cm/shape/metamodel-terms-test/Termed.and.0> rdf:first <https://example.org/terms#A> .`);
+    expect(insert).toContain(`${S} shacl:xone <https://linked.cm/shape/metamodel-terms-test/Termed.xone.0> .`);
     expect(insert).not.toMatch(/_:b\d+ rdf:first/);
   });
 });
@@ -151,7 +151,7 @@ describe('a data-only shape keeps them across the wire', () => {
   test('toWire / fromWire / registerRuntimeShape', () => {
     const copy = JSON.parse(JSON.stringify(toWire(shape)));
     copy.id = `${X}shape/DataTermed`;
-    copy.propertyShapes.forEach((p: {id: string; label: string}) => (p.id = `${copy.id}/${p.label}`));
+    copy.propertyShapes.forEach((p: {id: string; label: string}) => (p.id = `${copy.id}.${p.label}`));
     expect(registerRuntimeShape(copy)).toBe(true);
     const registered = getNodeShape(copy.id)!;
     expect(registered).toMatchObject({

@@ -35,7 +35,7 @@ describe('the meta-model reads its own sh:equals', () => {
       (PropertyShape as any).select((ps: any) => [ps.equalsConstraint]),
     );
     // The DSL resolves the label to the meta-model's property shape...
-    expect(JSON.stringify(ir)).toContain('/PropertyShape/equalsConstraint');
+    expect(JSON.stringify(ir)).toContain('/PropertyShape.equalsConstraint');
     // ...whose path is still sh:equals — only the label moved.
     const ps = (PropertyShape.shape?.propertyShapes ?? []).find(
       (p) => p.label === 'equalsConstraint',

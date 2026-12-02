@@ -99,7 +99,7 @@ describe('shape catalogs and graph routes', () => {
     const json = JSON.parse(JSON.stringify(TermShape.select((t) => t.title).toJSON()));
     const catalog = ShapeCatalog.from([
       {id: TermShape.shape.id, label: 'TermShape', targetClass: {id: `${EX}Term`}, propertyShapes: [
-        {id: `${TermShape.shape.id}/title`, label: 'title', path: {id: `${EX}title`}, maxCount: 1},
+        {id: `${TermShape.shape.id}.title`, label: 'title', path: {id: `${EX}title`}, maxCount: 1},
       ]},
     ] as never);
     const ir = withShapeCatalog(catalog, () => lower(SelectBuilder.fromJSON(json)));

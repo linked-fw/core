@@ -45,10 +45,10 @@ describe('List / PathNode / rdfList', () => {
   });
 
   test('rdfList deterministic ids when base given', () => {
-    const sparql = sparqlFor(['a', 'b'], {base: 'https://example.org/h/in'});
-    expect(sparql).toContain('<https://example.org/h/in/0>');
-    expect(sparql).toContain('<https://example.org/h/in/1>');
-    expect(sparql).toContain('<https://example.org/h/in/0> rdf:rest <https://example.org/h/in/1>');
+    const sparql = sparqlFor(['a', 'b'], {base: 'https://example.org/h.in'});
+    expect(sparql).toContain('<https://example.org/h.in.0>');
+    expect(sparql).toContain('<https://example.org/h.in.1>');
+    expect(sparql).toContain('<https://example.org/h.in.0> rdf:rest <https://example.org/h.in.1>');
   });
 
   test('rdfList IRIs serialize as IRI terms, not literals', () => {
