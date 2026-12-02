@@ -52,7 +52,7 @@ const generated = {id: 'https://linked.cm/ont/core/generated'};
 const generatedShape = {id: 'https://linked.cm/ont/core/generatedShape'};
 
 // Ownership edge from a NodeShape to the property groups (`sh:PropertyGroup`) it declares
-// (`@linkedShape({groups})`), each at `{shape IRI}/group/{key}`. It is `contains`, so deleting the
+// (`@linkedShape({groups})`), each at `{shape IRI}.{key}`. It is `contains`, so deleting the
 // shape deletes them; its property shapes name them through `sh:group`.
 const propertyGroup = {id: 'https://linked.cm/ont/core/propertyGroup'};
 

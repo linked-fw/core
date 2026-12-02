@@ -178,7 +178,7 @@ export function buildNodeShapeData(
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export const SHAPE_HASH_VERSION = 6;
+export const SHAPE_HASH_VERSION = 7;
 
 /**
  * A canonical string for create-pipeline data: equal for equal data, independent of object key

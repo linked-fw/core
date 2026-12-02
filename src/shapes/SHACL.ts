@@ -16,7 +16,7 @@ import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import type {ShapeSet} from '../collections/ShapeSet.js';
 import type {List} from './List.class.js';
 import type {PropertyGroup} from './PropertyGroup.class.js';
-import {resolvePropertyGroup, type ShapeGroup} from './shapeGroups.js';
+import {assertNoGroupNamedAsProperty, resolvePropertyGroup, type ShapeGroup} from './shapeGroups.js';
 import {normalizePropertyPath, type PropertyPathDecoratorInput} from '../paths/normalizePropertyPath.js';
 import {
   createPropertyShapeData,
@@ -799,6 +799,7 @@ export function registerPropertyShape(
     Object.assign(existing, propertyShape);
     return existing;
   }
+  assertNoGroupNamedAsProperty(shape, [propertyShape.label]);
   propertyShape.id = childIri(shape.id, propertyShape.label);
   addPropertyShapeData(shape, propertyShape);
   return propertyShape;

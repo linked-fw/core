@@ -20,16 +20,18 @@
  * }
  * ```
  *
- * Each group gets a minted IRI under its shape's IRI, `{shape IRI}/group/{key}`, and shape sync
+ * Each group gets a minted IRI under its shape's IRI, `{shape IRI}.{key}`, and shape sync
  * writes it as a `sh:PropertyGroup` (`rdfs:label`, `sh:order`, `rdfs:comment`,
  * `core:displayHidden`) the shape owns through `core:propertyGroup`; a property names it as its
  * `sh:group`. A misspelled key is a type error, and a group the property's shape does not declare
- * is refused when the shape registers and again when it is written.
+ * is refused when the shape registers and again when it is written. A group key may not be an
+ * accessor of the same shape: the property shape is minted at `{shape IRI}.{accessor}` too.
  *
  * @module @_linked/core/shapes/shapeGroups
  */
 import type {NodeShapeData, PropertyGroupData} from './nodeShapeData.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
+import {childIri} from '../utils/childIri.js';
 
 /** One group as a shape declares it. */
 export interface ShapeGroupConfig {
@@ -92,7 +94,25 @@ export function shapeGroups<const T extends Record<string, ShapeGroupConfig>>(gr
 
 /** The IRI of the group `key` of the shape `shapeIri`. */
 export function shapeGroupIri(shapeIri: string, key: string): string {
-  return `${shapeIri}/group/${key}`;
+  return childIri(shapeIri, key);
+}
+
+/**
+ * Throw when a group of `nodeShape` has the name of one of the property `labels`: the group and
+ * the property shape would share the IRI `{shape IRI}.{name}`.
+ *
+ * @internal Exported for core's shape registration and writers only — not part of the public API.
+ */
+export function assertNoGroupNamedAsProperty(nodeShape: NodeShapeData, labels: Iterable<string>): void {
+  const groupIds = new Set((nodeShape.groups ?? []).map((g) => g.id));
+  for (const label of labels) {
+    if (groupIds.has(shapeGroupIri(nodeShape.id, label))) {
+      throw new Error(
+        `Shape ${nodeShape.id} has both a group and a property named "${label}". Rename the group: ` +
+          `a group key may not be an accessor of its shape.`,
+      );
+    }
+  }
 }
 
 /** The declared group objects of each registered shape, to check a property's group by identity. */
@@ -165,6 +185,7 @@ export function assertDeclaredGroups(
   nodeShape: NodeShapeData,
   properties: ReadonlyArray<{label: string; group?: NodeReferenceValue}>,
 ): void {
+  assertNoGroupNamedAsProperty(nodeShape, properties.map((p) => p.label));
   const declared = new Set((nodeShape.groups ?? []).map((g) => g.id));
   for (const property of properties) {
     if (property.group && !declared.has(property.group.id)) {
