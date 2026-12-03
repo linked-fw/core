@@ -84,6 +84,23 @@ export interface PropertyShapeData {
 }
 
 /**
+ * Plain-object SHACL metadata of a `sh:PropertyGroup` a node shape declares: a labelled, ordered
+ * section its property shapes join through `sh:group`. Its IRI is minted under the shape's IRI
+ * (`{shape IRI}/group/{key}`, see `shapeGroups.ts`).
+ */
+export interface PropertyGroupData {
+  id: string;
+  /** `rdfs:label` — the section's heading. */
+  label: string;
+  /** `sh:order` — the group's position among the shape's groups (`xsd:decimal`). */
+  order: number;
+  /** `rdfs:comment` — what the group holds. */
+  description?: string;
+  /** `core:displayHidden` — a group, but no section: a renderer shows no heading or frame. */
+  displayHidden?: boolean;
+}
+
+/**
  * Plain-object SHACL metadata — the QResult-like shape of a `sh:NodeShape`.
  */
 export interface NodeShapeData {
@@ -127,6 +144,12 @@ export interface NodeShapeData {
    * on such a shape when it is read back from a store. The shape check skips it.
    */
   generated?: boolean;
+  /**
+   * The property groups the shape declares (`@linkedShape({groups})`), each written as a
+   * `sh:PropertyGroup` the shape owns through `core:propertyGroup`. A property shape of this
+   * shape may name only one of these as its `sh:group`.
+   */
+  groups?: PropertyGroupData[];
   propertyShapes: PropertyShapeData[];
 }
 

@@ -803,6 +803,49 @@ Not supported yet, and refused with an error rather than written wrongly:
 
 A select returns a blank value as its store label (Fuseki: `b0`), valid only within that result.
 
+### Property groups (`sh:PropertyGroup`)
+
+A shape declares the sections of its form with `shapeGroups()`; a property names one of them.
+A misspelled key is a type error, and a group the property's shape does not declare (another
+shape's, or none) is refused when the shape registers.
+
+```typescript
+import {shapeGroups} from '@_linked/core';
+
+const groups = shapeGroups({
+  basics: {label: 'Basics', order: 1},
+  provenance: {label: 'Provenance', order: 2, description: 'Where it came from', displayHidden: true},
+});
+
+@linkedShape({groups})
+export class Article extends Shape {
+  static targetClass = ex.Article;
+
+  @literalProperty({path: ex.title, maxCount: 1, group: groups.basics, order: 1})
+  get title(): string {
+    return null;
+  }
+}
+```
+
+Each group is written at an IRI under its shape's IRI, owned by the shape (`core:propertyGroup`):
+
+```turtle
+<https://linked.cm/shape/my-package/Article>
+  core:propertyGroup <https://linked.cm/shape/my-package/Article/group/basics> , <https://linked.cm/shape/my-package/Article/group/provenance> .
+<https://linked.cm/shape/my-package/Article/group/basics>
+  a sh:PropertyGroup ; rdfs:label "Basics" ; sh:order "1"^^xsd:decimal .
+<https://linked.cm/shape/my-package/Article/group/provenance>
+  a sh:PropertyGroup ; rdfs:label "Provenance" ; rdfs:comment "Where it came from" ;
+  sh:order "2"^^xsd:decimal ; core:displayHidden true .
+<https://linked.cm/shape/my-package/Article/title>
+  sh:group <https://linked.cm/shape/my-package/Article/group/basics> ; sh:order "1"^^xsd:decimal .
+```
+
+`core:displayHidden true` on a group keeps its properties together but asks a renderer to show no
+section for it (no heading or frame). `Article.shape.groups` holds the groups; a select reads them
+as `NodeShape.groups` (`label`, `order`, `description`, `displayHidden`).
+
 ## Queries: Create, Select, Update, Delete
 
 Queries are expressed with the same Shape classes and compile to a query object that a store executes.

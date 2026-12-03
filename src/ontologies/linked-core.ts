@@ -51,6 +51,11 @@ const generated = {id: 'https://linked.cm/ont/core/generated'};
 // shape deletes them, and sync writes them nested in the shape's own create.
 const generatedShape = {id: 'https://linked.cm/ont/core/generatedShape'};
 
+// Ownership edge from a NodeShape to the property groups (`sh:PropertyGroup`) it declares
+// (`@linkedShape({groups})`), each at `{shape IRI}/group/{key}`. It is `contains`, so deleting the
+// shape deletes them; its property shapes name them through `sh:group`.
+const propertyGroup = {id: 'https://linked.cm/ont/core/propertyGroup'};
+
 // Content hash of everything shape sync writes for a NodeShape (the shape, its property shapes,
 // lists, paths and generated shapes), stored on the NodeShape. A sync skips a shape whose stored
 // hash equals the hash of what it would write.
@@ -119,6 +124,7 @@ export const coreOntology = {
   displayHidden,
   generated,
   generatedShape,
+  propertyGroup,
   shapeHash,
   sharedTargetClass,
   OntologySync,

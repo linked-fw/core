@@ -41,19 +41,25 @@ import {syncShapes, syncShape, type SyncShapesOptions} from '../shapes/syncShape
 import {singleOwnerShapeIri} from '../shapes/singleOwnerConstraint';
 import {UpdateBuilder} from '../queries/UpdateBuilder';
 import {xsd} from '../ontologies/xsd';
+import {shapeGroups} from '../shapes/shapeGroups';
 import {graphs} from '../ontologies/graphs';
 
 const {linkedShape} = linkedPackage('shapesync-e2e');
 const ex = (n: string) => ({id: `https://example.org/e2e#${n}`});
 
-@linkedShape({closed: true, ignoredProperties: [ex('extra')]})
+const personGroups = shapeGroups({
+  basics: {label: 'Basics', order: 1},
+  details: {label: 'Details', order: 2, displayHidden: true},
+});
+
+@linkedShape({closed: true, ignoredProperties: [ex('extra'), ex('other')], groups: personGroups})
 class E2EPerson extends Shape {
   static targetClass = ex('Person');
-  @literalProperty({path: ex('name'), minCount: 1, maxCount: 1, datatype: xsd.string})
+  @literalProperty({path: ex('name'), minCount: 1, maxCount: 1, datatype: xsd.string, group: personGroups.basics})
   get name(): string {
     return '';
   }
-  @literalProperty({path: ex('age'), maxCount: 1, datatype: xsd.integer})
+  @literalProperty({path: ex('age'), maxCount: 1, datatype: xsd.integer, group: personGroups.details})
   get age(): number {
     return 0;
   }
@@ -181,12 +187,64 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     ).toBe(true);
     // node-level closed + ignoredProperties
     expect(await has(`<${P()}> <${SH}closed> true`)).toBe(true);
-    // sh:ignoredProperties is an rdf:List, with IRI cells under the shape
+    // sh:ignoredProperties is an rdf:List, as SHACL requires, with IRI cells under the shape
     expect(
-      await has(`<${P()}> <${SH}ignoredProperties> <${P()}.ignoredProperties.0> . <${P()}.ignoredProperties.0> <${RDF}first> <${ex('extra').id}> ; <${RDF}rest> <${RDF}nil>`),
+      await has(`<${P()}> <${SH}ignoredProperties> <${P()}.ignoredProperties.0> . <${P()}.ignoredProperties.1> <${RDF}first> <${ex('other').id}> ; <${RDF}rest> <${RDF}nil>`),
     ).toBe(true);
+    expect(
+      await count(`<${P()}> <${SH}ignoredProperties>/<${RDF}rest>*/<${RDF}first> ?v`),
+    ).toBe(2);
+    expect(await has(`<${P()}> <${SH}ignoredProperties> <${ex('extra').id}>`)).toBe(false);
+    // the declared property groups, owned by the shape, named by its property shapes
+    expect(
+      await has(
+        `<${P()}> <${CORE}propertyGroup> <${P()}/group/basics> . ` +
+          `<${P()}/group/basics> a <${SH}PropertyGroup> ; <${SH}order> 1.0 . ` +
+          `<${P()}/name> <${SH}group> <${P()}/group/basics>`,
+      ),
+    ).toBe(true);
+    expect(await has(`<${P()}/group/details> <${CORE}displayHidden> true`)).toBe(true);
     // both shapes present
     expect(await has(`<${G()}> <${RDF}type> <${SH}NodeShape>`)).toBe(true);
+  }, LIVE_FUSEKI_TIMEOUT);
+
+  test('the metamodel reads the groups and the ignored properties back', async () => {
+    const rows = (await NodeShape.select((s) => [
+      s.ignoredProperties,
+      s.groups.select((g) => [g.label, g.order, g.displayHidden]),
+      s.properties.select((p) => [p.label, p.group, p.order]),
+    ])
+      .for(P())
+      .from(graphs.default)
+      .exec()) as unknown as Array<Record<string, any>> | Record<string, any>;
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    const ids = (v: unknown) => ([] as any[]).concat(v ?? []).map((x) => x.id).sort();
+    expect(row.ignoredProperties).toEqual([ex('extra'), ex('other')]); // in list order
+    const groups = ([] as any[]).concat(row.groups).sort((a, b) => a.order - b.order);
+    expect(groups.map((g) => [g.id, g.label, g.order, g.displayHidden ?? null])).toEqual([
+      [`${P()}/group/basics`, 'Basics', 1, null],
+      [`${P()}/group/details`, 'Details', 2, true],
+    ]);
+    const name = ([] as any[]).concat(row.properties).find((p) => p.label === 'name');
+    expect(name.group).toEqual({id: `${P()}/group/basics`});
+  }, LIVE_FUSEKI_TIMEOUT);
+
+  test('a changed group is rewritten in place; a dropped one is deleted with its triples', async () => {
+    const shape = E2EPerson.shape;
+    const before = shape.groups!.map((g) => ({...g}));
+    try {
+      shape.groups = [{...before[0], label: 'Essentials', order: 3}];
+      getPropertyShape(shape, 'age', false).group = undefined;
+      await syncShape(E2EPerson)();
+      expect(await count(`<${P()}/group/basics> <http://www.w3.org/2000/01/rdf-schema#label> ?l`)).toBe(1);
+      expect(await has(`<${P()}/group/basics> <http://www.w3.org/2000/01/rdf-schema#label> "Essentials"`)).toBe(true);
+      expect(await count(`<${P()}/group/details> ?p ?o`)).toBe(0);
+      expect(await count(`?s ?p <${P()}/group/details>`)).toBe(0);
+    } finally {
+      shape.groups = before;
+      getPropertyShape(shape, 'age', false).group = {id: `${P()}/group/details`};
+      await syncShape(E2EPerson)();
+    }
   }, LIVE_FUSEKI_TIMEOUT);
 
   test('Phase B: mutate code shapes, re-sync — updates persist & old subtrees cleaned', async () => {
@@ -300,7 +358,7 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     const ignored = (await NodeShape.select((s) => [s.ignoredProperties]).for(P()).from(graphs.default)) as unknown as {
       ignoredProperties: unknown[];
     };
-    expect(ignored.ignoredProperties).toEqual([ex('extra')]);
+    expect(ignored.ignoredProperties).toEqual([ex('extra'), ex('other')]);
   }, LIVE_FUSEKI_TIMEOUT);
 });
 
