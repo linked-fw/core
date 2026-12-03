@@ -832,14 +832,14 @@ Each group is written at an IRI under its shape's IRI, owned by the shape (`core
 
 ```turtle
 <https://linked.cm/shape/my-package/Article>
-  core:propertyGroup <https://linked.cm/shape/my-package/Article/group/basics> , <https://linked.cm/shape/my-package/Article/group/provenance> .
-<https://linked.cm/shape/my-package/Article/group/basics>
+  core:propertyGroup <https://linked.cm/shape/my-package/Article.basics> , <https://linked.cm/shape/my-package/Article.provenance> .
+<https://linked.cm/shape/my-package/Article.basics>
   a sh:PropertyGroup ; rdfs:label "Basics" ; sh:order "1"^^xsd:decimal .
-<https://linked.cm/shape/my-package/Article/group/provenance>
+<https://linked.cm/shape/my-package/Article.provenance>
   a sh:PropertyGroup ; rdfs:label "Provenance" ; rdfs:comment "Where it came from" ;
   sh:order "2"^^xsd:decimal ; core:displayHidden true .
-<https://linked.cm/shape/my-package/Article/title>
-  sh:group <https://linked.cm/shape/my-package/Article/group/basics> ; sh:order "1"^^xsd:decimal .
+<https://linked.cm/shape/my-package/Article.title>
+  sh:group <https://linked.cm/shape/my-package/Article.basics> ; sh:order "1"^^xsd:decimal .
 ```
 
 `core:displayHidden true` on a group keeps its properties together but asks a renderer to show no

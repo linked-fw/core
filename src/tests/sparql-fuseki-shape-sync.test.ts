@@ -198,12 +198,12 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     // the declared property groups, owned by the shape, named by its property shapes
     expect(
       await has(
-        `<${P()}> <${CORE}propertyGroup> <${P()}/group/basics> . ` +
-          `<${P()}/group/basics> a <${SH}PropertyGroup> ; <${SH}order> 1.0 . ` +
-          `<${P()}/name> <${SH}group> <${P()}/group/basics>`,
+        `<${P()}> <${CORE}propertyGroup> <${P()}.basics> . ` +
+          `<${P()}.basics> a <${SH}PropertyGroup> ; <${SH}order> 1.0 . ` +
+          `<${P()}.name> <${SH}group> <${P()}.basics>`,
       ),
     ).toBe(true);
-    expect(await has(`<${P()}/group/details> <${CORE}displayHidden> true`)).toBe(true);
+    expect(await has(`<${P()}.details> <${CORE}displayHidden> true`)).toBe(true);
     // both shapes present
     expect(await has(`<${G()}> <${RDF}type> <${SH}NodeShape>`)).toBe(true);
   }, LIVE_FUSEKI_TIMEOUT);
@@ -222,11 +222,11 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
     expect(row.ignoredProperties).toEqual([ex('extra'), ex('other')]); // in list order
     const groups = ([] as any[]).concat(row.groups).sort((a, b) => a.order - b.order);
     expect(groups.map((g) => [g.id, g.label, g.order, g.displayHidden ?? null])).toEqual([
-      [`${P()}/group/basics`, 'Basics', 1, null],
-      [`${P()}/group/details`, 'Details', 2, true],
+      [`${P()}.basics`, 'Basics', 1, null],
+      [`${P()}.details`, 'Details', 2, true],
     ]);
     const name = ([] as any[]).concat(row.properties).find((p) => p.label === 'name');
-    expect(name.group).toEqual({id: `${P()}/group/basics`});
+    expect(name.group).toEqual({id: `${P()}.basics`});
   }, LIVE_FUSEKI_TIMEOUT);
 
   test('a changed group is rewritten in place; a dropped one is deleted with its triples', async () => {
@@ -236,13 +236,13 @@ describeFuseki('shape sync e2e (Fuseki)', () => {
       shape.groups = [{...before[0], label: 'Essentials', order: 3}];
       getPropertyShape(shape, 'age', false).group = undefined;
       await syncShape(E2EPerson)();
-      expect(await count(`<${P()}/group/basics> <http://www.w3.org/2000/01/rdf-schema#label> ?l`)).toBe(1);
-      expect(await has(`<${P()}/group/basics> <http://www.w3.org/2000/01/rdf-schema#label> "Essentials"`)).toBe(true);
-      expect(await count(`<${P()}/group/details> ?p ?o`)).toBe(0);
-      expect(await count(`?s ?p <${P()}/group/details>`)).toBe(0);
+      expect(await count(`<${P()}.basics> <http://www.w3.org/2000/01/rdf-schema#label> ?l`)).toBe(1);
+      expect(await has(`<${P()}.basics> <http://www.w3.org/2000/01/rdf-schema#label> "Essentials"`)).toBe(true);
+      expect(await count(`<${P()}.details> ?p ?o`)).toBe(0);
+      expect(await count(`?s ?p <${P()}.details>`)).toBe(0);
     } finally {
       shape.groups = before;
-      getPropertyShape(shape, 'age', false).group = {id: `${P()}/group/details`};
+      getPropertyShape(shape, 'age', false).group = {id: `${P()}.details`};
       await syncShape(E2EPerson)();
     }
   }, LIVE_FUSEKI_TIMEOUT);

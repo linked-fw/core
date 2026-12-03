@@ -225,7 +225,7 @@ export type ShapeConfig = {
    * The shape's property groups (`sh:PropertyGroup`): the sections of its form. Declare them
    * with `const groups = shapeGroups({basics: {label: 'Basics', order: 1}})`, pass them here,
    * and name one on a property as `group: groups.basics`. Each is written with an IRI minted
-   * under the shape's IRI (`{shape IRI}/group/{key}`).
+   * under the shape's IRI (`{shape IRI}.{key}`).
    */
   groups?: ShapeGroups;
   /**

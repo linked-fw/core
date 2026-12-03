@@ -24,7 +24,7 @@ import '../shapes/index';
 
 const {linkedShape} = linkedPackage('metamodel-terms-test');
 const X = 'https://example.org/terms#';
-const GROUP = `https://linked.cm/shape/metamodel-terms-test/Termed/group/basics`;
+const GROUP = `https://linked.cm/shape/metamodel-terms-test/Termed.basics`;
 const groups = shapeGroups({basics: {label: 'Basics', order: 1}});
 
 @linkedShape({sharedTargetClass: true, groups})

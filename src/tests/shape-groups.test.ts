@@ -63,8 +63,8 @@ class Capture extends SparqlDataset {
 }
 
 const A = `${S}Article`;
-const BASICS = `${A}/group/basics`;
-const PROVENANCE = `${A}/group/provenance`;
+const BASICS = `${A}.basics`;
+const PROVENANCE = `${A}.provenance`;
 
 describe('shapeGroups', () => {
   test('returns each group with its key, frozen', () => {
@@ -151,15 +151,43 @@ describe('a group the shape does not declare is refused', () => {
     const data: NodeShapeData = {
       id: `${X}shape/DataOnly`,
       targetClass: {id: `${X}DataOnly`},
-      groups: [{id: `${X}shape/DataOnly/group/a`, label: 'A', order: 1}],
+      groups: [{id: `${X}shape/DataOnly.a`, label: 'A', order: 1}],
       propertyShapes: [
-        {id: `${X}shape/DataOnly/title`, label: 'title', path: {id: `${X}title`}, group: {id: `${X}elsewhere`}},
+        {id: `${X}shape/DataOnly.title`, label: 'title', path: {id: `${X}title`}, group: {id: `${X}elsewhere`}},
       ],
     };
     expect(() => buildNodeShapeData(data, data.id)).toThrow(
       `The property "title" of shape ${X}shape/DataOnly names the group <${X}elsewhere>, which the shape does not declare in its groups.`,
     );
     expect(() => shapesToTurtle([data])).toThrow(/does not declare in its groups/);
+  });
+
+  test('when declared: a group named as an accessor of the same shape', () => {
+    const clash = shapeGroups({title: {label: 'Title', order: 1}});
+    expect(() => {
+      @linkedShape({groups: clash})
+      class Clashing extends Shape {
+        static targetClass = {id: `${X}Clashing`};
+        @literalProperty({path: {id: `${X}title`}})
+        get title(): string {
+          return null;
+        }
+      }
+      return Clashing;
+    }).toThrow(/has both a group and a property named "title"\. Rename the group/);
+  });
+
+  test('when written: a data-only shape with a group named as one of its properties', () => {
+    const data: NodeShapeData = {
+      id: `${X}shape/DataClash`,
+      targetClass: {id: `${X}DataClash`},
+      groups: [{id: `${X}shape/DataClash.title`, label: 'Title', order: 1}],
+      propertyShapes: [{id: `${X}shape/DataClash.title`, label: 'title', path: {id: `${X}title`}}],
+    };
+    expect(() => buildNodeShapeData(data, data.id)).toThrow(
+      `Shape ${X}shape/DataClash has both a group and a property named "title". Rename the group: ` +
+        `a group key may not be an accessor of its shape.`,
+    );
   });
 });
 

@@ -29,7 +29,7 @@ const {linkedShape} = linkedPackage('display-metadata-test');
 const ns = (local: string) => ({id: `https://example.org/dm/${local}`});
 
 const groups = shapeGroups({basics: {label: 'Basics', order: 1}});
-const BASICS = 'https://linked.cm/shape/display-metadata-test/Article/group/basics';
+const BASICS = 'https://linked.cm/shape/display-metadata-test/Article.basics';
 
 @linkedShape({groups})
 class Article extends Shape {

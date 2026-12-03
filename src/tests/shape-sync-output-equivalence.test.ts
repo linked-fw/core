@@ -218,6 +218,8 @@ const SHAPE_HASH_LEDGER: ReadonlyArray<{version: number; goldenDigest: string}> 
   // Child IRIs with `.`: property shapes at `{shape}.{accessor}`, list cells at `{ps}.in.{i}`,
   // single-owner shapes at `{shape}.{accessor}.singleOwner` and their `….owners`.
   {version: 6, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
+  // Property groups at `{shape}.{key}`; this fixture has none, so its golden is unchanged.
+  {version: 7, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
 ];
 
 const insertDataOf = (updates: string[]) => {

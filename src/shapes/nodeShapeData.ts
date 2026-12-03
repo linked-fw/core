@@ -86,7 +86,7 @@ export interface PropertyShapeData {
 /**
  * Plain-object SHACL metadata of a `sh:PropertyGroup` a node shape declares: a labelled, ordered
  * section its property shapes join through `sh:group`. Its IRI is minted under the shape's IRI
- * (`{shape IRI}/group/{key}`, see `shapeGroups.ts`).
+ * (`{shape IRI}.{key}`, see `shapeGroups.ts`).
  */
 export interface PropertyGroupData {
   id: string;
