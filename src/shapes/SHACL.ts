@@ -660,8 +660,8 @@ export class PropertyShape extends Shape {
     return null;
   }
 
-  /** `sh:languageIn` — an `rdf:List` of language tags. */
-  get languageIn(): List {
+  /** `sh:languageIn` — an `rdf:List` of language tags, read and written as its members in order. */
+  get languageIn(): string[] {
     return null;
   }
 
@@ -1003,6 +1003,8 @@ export function createPropertyShape<
     if (lit.minLength !== undefined) propertyShape.minLength = lit.minLength;
     if (lit.maxLength !== undefined) propertyShape.maxLength = lit.maxLength;
     if (lit.pattern !== undefined) propertyShape.pattern = lit.pattern;
+    if (lit.languageIn !== undefined) propertyShape.languageIn = [...lit.languageIn];
+    if (lit.uniqueLang !== undefined) propertyShape.uniqueLang = lit.uniqueLang;
   }
   if (config.hasValue !== undefined) {
     const v = config.hasValue;
