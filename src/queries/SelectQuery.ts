@@ -50,6 +50,31 @@ const INTEROP_PASSTHROUGH_KEYS = new Set<string>([
 ]);
 
 /**
+ * The query methods a list property (`list: true`) refuses: it is read as a whole, as its members
+ * in order, so it offers no operation over its members (nor any other undecorated key, such as
+ * `.min()` or `.size()`). Tests of the list node itself (`isDefined()`, `isIri()`, …) and the
+ * head cell's own properties (`.first`) are allowed.
+ */
+const LIST_REFUSED_METHODS = new Set<string>([
+  'equals',
+  'oneOf',
+  'notOneOf',
+  'countDistinct',
+  'select',
+  'selectAll',
+  'where',
+  'as',
+  'preloadFor',
+]);
+
+/** Why a query cannot use the method `key` on the list property `property`. */
+const listOperationError = (property: PropertyShapeData, key: string): Error =>
+  new Error(
+    `The list property "${property.label}" is read as a whole (its members, in order): a query ` +
+      `cannot use .${key}() on it. Select the list, and work with its members in the result.`,
+  );
+
+/**
  * The closed, read-only select query a dataset receives (implemented by
  * `SelectBuilder`). It exposes the wire form (`toJSON`), the routing key
  * (`shape`), and the read-only lowering hook (`toRawInput`) — but none of the
@@ -236,11 +261,11 @@ export type ToQueryBuilderObject<
         ? ToQueryPrimitive<T, Source, Property>
         : // : QueryBuilderObject<T,Source,Property>;
           T extends Array<infer AT>
-          ? // An array with node references among its members (a list property's, `list: true`)
-            // is read as the members themselves, `{id}`s and literals alike.
+          ? // An array with node references among its members is a list property's (`list: true`):
+            // read as a whole, as its members, `{id}`s and literals alike.
             [Extract<Exclude<AT, Shape>, NodeReferenceValue>] extends [never]
             ? ArrayQueryBuilderObject<AT, Source, Property>
-            : QueryPrimitiveSet<QueryPrimitive<AT, Source, Property>>
+            : QueryList<AT, Source, Property>
           : //added support for get/set methods that return NodeReferenceValue, treating them as plain Shapes
             T extends NodeReferenceValue
             ? QShape<Shape, Source, Property>
@@ -251,11 +276,24 @@ type ArrayQueryBuilderObject<
   AT,
   Source,
   Property extends string | number | symbol,
-> = AT extends Date | string | number
-  ? QueryPrimitiveSet<ToQueryPrimitive<AT, Source, Property>>
-  : AT extends boolean
-    ? QueryPrimitive<boolean>
+> = [AT] extends [boolean]
+  ? QueryPrimitiveSet<ToQueryPrimitive<boolean, Source, Property>>
+  : AT extends Date | string | number | boolean
+    ? QueryPrimitiveSet<ToQueryPrimitive<AT, Source, Property>>
     : AT[];
+
+declare const LIST_MEMBERS: unique symbol;
+
+/**
+ * The query value of a list property (`list: true`) whose members include node references. A
+ * list is read as a whole, as its members in order: it can be selected, and offers no operations
+ * on its members (no `.min()`, `.size()`, `.where()` or `.equals()`).
+ */
+export type QueryList<Member, Source = any, Property extends string | number | symbol = any> = QueryBuilderObject<
+  Member[],
+  Source,
+  Property
+> & {readonly [LIST_MEMBERS]: Member};
 
 /**
  * A single-valued literal on a query path, with the expression methods its value type has
@@ -360,6 +398,8 @@ export type GetQueryObjectResultType<
   //note: count needs to be above primitive
   QV extends SetSize<infer Source>
     ? SetSizeToQueryResult<Source, HasName>
+    : QV extends QueryList<infer Member, infer Source, infer Property>
+    ? CreateQResult<Source, Member[], Property, {}, HasName>
     : QV extends QueryPrimitive<infer Primitive, infer Source, infer Property>
       ? CreateQResult<
           Source,
@@ -1345,6 +1385,23 @@ export class QueryShape<
     let originalShape = queryShape.originalValue;
     queryShape.proxy = new Proxy(queryShape, {
       get(target, key, receiver) {
+        // A list property (`list: true`) is read as a whole: nothing reaches into its cells or
+        // members. A refused method is still a function (the query machinery tests for some by
+        // their type) and throws when called.
+        const list = typeof key === 'string' && queryShape.property?.list ? queryShape.property : undefined;
+        if (list && LIST_REFUSED_METHODS.has(key as string)) {
+          return () => {
+            throw listOperationError(list, key as string);
+          };
+        }
+        if (
+          list &&
+          !(key in queryShape) &&
+          !INTEROP_PASSTHROUGH_KEYS.has(key as string) &&
+          !getPropertyShapeByLabel(originalShape.constructor as typeof Shape, key as string)
+        ) {
+          throw listOperationError(list, key as string);
+        }
         //if the key is a string
         if (typeof key === 'string') {
           //if this is a get method that is implemented by the QueryShape, then use that
