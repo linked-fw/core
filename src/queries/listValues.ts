@@ -6,6 +6,7 @@
 import type {IRFieldUpdate, IRFieldValue, IRNodeData} from './IntermediateRepresentation.js';
 import {findPropertyShapeById, getPropertyShapes, type PropertyShapeData} from '../shapes/nodeShapeData.js';
 import {getNodeShape} from '../utils/ShapeClass.js';
+import {childIri} from '../utils/childIri.js';
 import {rdf} from '../ontologies/rdf.js';
 import {shacl} from '../ontologies/shacl.js';
 
@@ -34,7 +35,7 @@ export function listMemberProblem(ps: PropertyShapeData, member: unknown): strin
 
 /**
  * The value a field writes. For a list property (`list: true`) given an array of members, that is
- * the chain of its `List` cells: cell `i` is minted at `{subject}/{label}/{i}`, holds member `i`
+ * the chain of its `List` cells: cell `i` is minted at `{subject}.{label}.{i}`, holds member `i`
  * as `rdf:first` and the next cell as `rdf:rest`, and the last cell's `rdf:rest` is `rdf:nil`. An
  * empty array is `rdf:nil` itself. Any other field's value, and an unset list, is returned as is.
  *
@@ -69,12 +70,12 @@ export function listFieldValue(field: IRFieldUpdate, subjectId: string | undefin
   if (!cellShape || !first || !rest) {
     throw new Error(`The list property ${describe(ps)} has no List shape to write its cells with.`);
   }
-  const base = `${subjectId}/${ps.label}`;
+  const base = childIri(subjectId, ps.label);
   let tail: IRFieldValue = {id: rdf.nil.id};
   for (let i = members.length - 1; i >= 0; i--) {
     tail = {
       shape: cellShape.id,
-      id: `${base}/${i}`,
+      id: childIri(base, i),
       fields: [
         {property: first.id, value: members[i]},
         {property: rest.id, value: tail},

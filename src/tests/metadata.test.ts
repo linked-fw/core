@@ -56,7 +56,7 @@ describe('Package & Shape Metadata Registration', () => {
 
     expect(propertyShape).toBeDefined();
     expect(propertyShape.label).toBe('name');
-    expect(propertyShape.id).toBe(`${nodeShapeId}/name`);
+    expect(propertyShape.id).toBe(`${nodeShapeId}.name`);
     expect(propertyShape.path).toEqual(prop('name'));
     expect(propertyShape.nodeKind).toEqual(shacl.Literal);
     expect(propertyShape.parentNodeShape).toBe(MetaPerson.shape);

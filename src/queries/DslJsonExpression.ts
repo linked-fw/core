@@ -31,7 +31,7 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {WherePath} from './SelectQuery.js';
 import type {PropertyPath} from './PropertyPath.js';
 import {castLabelOf, segmentIdsToStringWithCasts, walkPathWithCasts, walkRelationWithCast} from './castPaths.js';
-import {findPropertyShapeById, ROOT_SHAPE_IRI} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, propertyLabelOf, ROOT_SHAPE_IRI} from '../shapes/nodeShapeData.js';
 import {resolveRelationShape} from '../shapes/relationShape.js';
 import {getNodeShape, getQueryShapeClass} from '../utils/ShapeClass.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
@@ -93,15 +93,9 @@ const COMBINATORS = new Set(['and', 'or', 'not']);
 // Path helpers
 // ---------------------------------------------------------------------------
 
-/** PropertyShapeData id = `{shapeId}/{label}` (SHACL.ts), so the label is the last segment. */
-function labelOf(segmentIri: string): string {
-  const i = segmentIri.lastIndexOf('/');
-  return i >= 0 ? segmentIri.slice(i + 1) : segmentIri;
-}
-
 /** Property-shape IRIs → a dotted label path. */
 export function segmentsToPath(segmentIds: readonly string[]): string {
-  return segmentIds.map(labelOf).join('.');
+  return segmentIds.map(propertyLabelOf).join('.');
 }
 
 /** A dotted label path (casts allowed: `pets.as(Dog).guardDogLevel`) → its property-shape IRIs. */
@@ -144,10 +138,10 @@ export function encodeValueExpr(
       if (ir.contextName !== undefined) return {'@ctx': ir.contextName};
       return {'@id': ir.value as string};
     case 'context_property_expr':
-      return {'@ctx': ir.contextName as string, '@path': labelOf(ir.property)};
+      return {'@ctx': ir.contextName as string, '@path': propertyLabelOf(ir.property)};
     case 'property_expr': {
       const segs = refs.get(ir.sourceAlias);
-      return {'@path': segs ? pathOfSegments(segs, shape) : labelOf(ir.property)};
+      return {'@path': segs ? pathOfSegments(segs, shape) : propertyLabelOf(ir.property)};
     }
     case 'alias_expr': {
       const segs = refs.get(ir.alias);
@@ -384,7 +378,7 @@ function pathKeyOf(ir: IRExpression, refs: PropertyRefMap, shape: NodeShapeData)
 function pathKeyOfOperand(ir: IRExpression, refs: PropertyRefMap, shape: NodeShapeData): string | null {
   if (ir.kind === 'property_expr') {
     const segs = refs.get(ir.sourceAlias);
-    return segs ? pathOfSegments(segs, shape) : labelOf(ir.property);
+    return segs ? pathOfSegments(segs, shape) : propertyLabelOf(ir.property);
   }
   if (ir.kind === 'alias_expr') {
     const segs = refs.get(ir.alias);

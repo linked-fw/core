@@ -14,6 +14,7 @@ import {Shape} from './Shape.js';
 import {DeleteBuilder} from '../queries/DeleteBuilder.js';
 import type {IDataset} from '../interfaces/IDataset.js';
 import {rdfList} from './List.js';
+import {childIri} from '../utils/childIri.js';
 import {serializePathToNodeData} from './serializePathToNodeData.js';
 import {buildSingleOwnerConstraints} from './singleOwnerConstraint.js';
 import {QueryBuilder} from '../queries/QueryBuilder.js';
@@ -33,7 +34,7 @@ const FRAMEWORK_PACKAGE = '@_linked/core';
  * @internal Exported for tests only — not part of the public API.
  */
 export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string): Record<string, unknown> {
-  const psIri = `${shapeIri}/${ps.label}`;
+  const psIri = childIri(shapeIri, ps.label);
   const d: Record<string, unknown> = {
     __id: psIri,
     path: serializePathToNodeData(ps.path),
@@ -61,7 +62,7 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   if (typeof ps.displayRank === 'number') d.displayRank = ps.displayRank;
   if (ps.displayHidden !== undefined) d.displayHidden = ps.displayHidden;
   if (ps.class) d.class = ps.class;
-  // A list property: written as its members, in cells minted at `${psIri}/in/{i}`.
+  // A list property: written as its members, in cells minted at `${psIri}.in.{i}`.
   if (ps.in) d.in = ps.in;
   if (ps.equalsConstraint) d.equalsConstraint = ps.equalsConstraint;
   if (ps.disjoint) d.disjoint = ps.disjoint;
@@ -76,10 +77,11 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   // sh:pattern is serialized as its regex source string.
   if (ps.pattern) d.pattern = ps.pattern.source;
   if (ps.hasValueConstraint !== undefined) d.hasValue = ps.hasValueConstraint;
+  if (ps.defaultValue !== undefined) d.defaultValue = ps.defaultValue;
   if (ps.valueShape) d.valueShape = ps.valueShape;
   if (ps.contains) d.contains = true;
   if (ps.flags) d.flags = ps.flags;
-  if (ps.languageIn) d.languageIn = rdfList(ps.languageIn, {base: `${psIri}/languageIn`});
+  if (ps.languageIn) d.languageIn = rdfList(ps.languageIn, {base: childIri(psIri, 'languageIn')});
   if (ps.uniqueLang !== undefined) d.uniqueLang = ps.uniqueLang;
   if (typeof ps.qualifiedMinCount === 'number') d.qualifiedMinCount = ps.qualifiedMinCount;
   if (ps.deactivated !== undefined) d.deactivated = ps.deactivated;
@@ -93,7 +95,7 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
  * The create-pipeline data object for a NodeShape and its own property shapes, as declared: an
  * inherited property shape is not copied (a reader follows `core:isExtending`; SHACL applies the
  * super-shape through its target class). `sh:and`/`sh:xone` are `rdf:List`s with IRI cells
- * (`{shape IRI}/and/0`, …), so the only blank nodes a shape is written with are its complex paths.
+ * (`{shape IRI}.and.0`, …), so the only blank nodes a shape is written with are its complex paths.
  *
  * With `generated: false` the single-owner constraints the shape's `contains` properties generate
  * are left out (a package's shape graph holds the shapes as declared; the generated ones depend on
@@ -125,10 +127,10 @@ export function buildNodeShapeData(
   if (nodeShape.severity) d.severity = nodeShape.severity;
   // sh:and / sh:xone are rdf:Lists of shapes, with IRI cells under the shape's IRI.
   if (nodeShape.andShapes && nodeShape.andShapes.length) {
-    d.andShapes = rdfList(nodeShape.andShapes.map(({id}) => ({id})), {base: `${shapeIri}/and`});
+    d.andShapes = rdfList(nodeShape.andShapes.map(({id}) => ({id})), {base: childIri(shapeIri, 'and')});
   }
   if (nodeShape.xoneShapes && nodeShape.xoneShapes.length) {
-    d.xoneShapes = rdfList(nodeShape.xoneShapes.map(({id}) => ({id})), {base: `${shapeIri}/xone`});
+    d.xoneShapes = rdfList(nodeShape.xoneShapes.map(({id}) => ({id})), {base: childIri(shapeIri, 'xone')});
   }
   if (nodeShape.notShape) d.notShape = nodeShape.notShape;
   // As declared: the shape's own property shapes (its overrides included), deduped by label.
@@ -160,7 +162,7 @@ export function buildNodeShapeData(
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export const SHAPE_HASH_VERSION = 4;
+export const SHAPE_HASH_VERSION = 5;
 
 /**
  * The labels of the shape-graph list properties (`list: true` on NodeShape and PropertyShape:
@@ -269,7 +271,7 @@ export async function readStoredHashes(iris: string[], ds?: IDataset): Promise<M
  * NodeShape so a later sync can skip the shape while it is unchanged.
  *
  * The single-owner constraints generated from the shape's own `contains` properties
- * (`${iri}/${label}.singleOwner`, see `singleOwnerConstraint.ts`) are owned by the shape through
+ * (`${iri}.${label}.singleOwner`, see `singleOwnerConstraint.ts`) are owned by the shape through
  * `core:generatedShape` (a `contains` property with value shape NodeShape). The delete removes
  * them and their property shapes through the owned walk, and their blank path and qualified-shape
  * nodes through the blank-node cascade; the create writes the current ones nested, in the same request

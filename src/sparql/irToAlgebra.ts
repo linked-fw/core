@@ -20,7 +20,7 @@ import type {
 } from '../queries/IntermediateRepresentation.js';
 import {RegistryCache} from '../utils/registryCache.js';
 import {ontologyHierarchyVersion, subClassesOf, superClassesOf} from '../ontology/classHierarchy.js';
-import {findPropertyShapeById, getPropertyShapes} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, getPropertyShapes, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import type {NodeShapeData, PropertyShapeData} from '../shapes/nodeShapeData.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {pathExprToSparql, collectPathUris} from '../paths/pathExprToSparql.js';
@@ -244,13 +244,6 @@ function buildPredicateTerm(spec: {pathExpr?: PathExpr; property: string}): Spar
     : resolvePropertyPredicateTerm(spec.property);
 }
 
-/** Produce variable name suffix from the last segment of a property URI. */
-function propertySuffix(propertyUri: string): string {
-  const hashIdx = propertyUri.lastIndexOf('#');
-  if (hashIdx >= 0) return propertyUri.substring(hashIdx + 1);
-  const slashIdx = propertyUri.lastIndexOf('/');
-  return slashIdx >= 0 ? propertyUri.substring(slashIdx + 1) : propertyUri;
-}
 
 /**
  * Sanitize a string so it's valid in a SPARQL variable name.
@@ -593,7 +586,7 @@ class VariableRegistry {
   getOrCreate(alias: string, property: string): string {
     const existing = this.get(alias, property);
     if (existing) return existing;
-    const suffix = propertySuffix(property);
+    const suffix = propertyLabelOf(property);
     let varName = `${sanitizeVarName(alias)}_${suffix}`;
     // Deduplicate: if varName is already used by a different (alias, property),
     // append a counter to ensure unique SPARQL variable names
@@ -3249,7 +3242,7 @@ function processUpdateFields(
       property: listedField.property,
       value: listFieldValue(listedField, subjectTerm.kind === 'iri' ? subjectTerm.value : undefined),
     };
-    const suffix = propertySuffix(field.property);
+    const suffix = propertyLabelOf(field.property);
     const fieldShape = findPropertyShapeById(field.property);
     // Ownership is the property's own: a `contains` property with a value shape and a simple
     // path (an IRI predicate term). A plain property on a predicate another shape declares

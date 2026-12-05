@@ -90,7 +90,7 @@ describe('$type() lowering', () => {
     expect(sparql).toContain('?a0_type');
     expect(sparql).toContain('?a0__type');
     expect(ir.resultMap?.map((e) => e.key)).toEqual(
-      expect.arrayContaining([`${NodeShape.shape.id}/type`, 'https://linked.cm/shape/core/Shape/$type']),
+      expect.arrayContaining([`${NodeShape.shape.id}.type`, 'https://linked.cm/shape/core/Shape.$type']),
     );
   });
 
@@ -163,7 +163,7 @@ describe('$type() lowering', () => {
 
   test('$type() resolves rdf:type on every shape, never a property of the shape', () => {
     const ir = irOf(Person.select((p) => p.$type()));
-    expect(JSON.stringify(ir)).toContain('https://linked.cm/shape/core/Shape/$type');
+    expect(JSON.stringify(ir)).toContain('https://linked.cm/shape/core/Shape.$type');
   });
 });
 
@@ -239,7 +239,7 @@ describe('$type() names and types', () => {
     for (const label of ['$type', '$graph']) {
       expect(() =>
         registerPropertyShape(NodeShape.shape, {
-          id: `${NodeShape.shape.id}/${label}`,
+          id: `${NodeShape.shape.id}.${label}`,
           label,
           path: {id: `https://example.org/props/${label.slice(1)}`},
         } as never),

@@ -94,27 +94,27 @@ const EXPECTED = `@prefix core: <https://linked.cm/ont/core/> .
 
 <${S}Fixture>
   a sh:NodeShape ;
-  sh:property <${S}Fixture/alts> ;
-  sh:property <${S}Fixture/children> ;
-  sh:property <${S}Fixture/image> ;
-  sh:property <${S}Fixture/name> ;
-  sh:property <${S}Fixture/seq> ;
-  sh:property <${S}Fixture/status> ;
+  sh:property <${S}Fixture.alts> ;
+  sh:property <${S}Fixture.children> ;
+  sh:property <${S}Fixture.image> ;
+  sh:property <${S}Fixture.name> ;
+  sh:property <${S}Fixture.seq> ;
+  sh:property <${S}Fixture.status> ;
   sh:targetClass fx:Fixture .
 
-<${S}Fixture/alts>
+<${S}Fixture.alts>
   a sh:PropertyShape ;
   rdfs:label "alts" ;
   sh:nodeKind sh:IRI ;
   sh:path [ sh:alternativePath ( fx:a [ sh:zeroOrMorePath fx:b ] [ sh:inversePath fx:c ] ) ] .
 
-<${S}Fixture/children>
+<${S}Fixture.children>
   a sh:PropertyShape ;
   rdfs:label "children" ;
   sh:nodeKind sh:IRI ;
   sh:path [ sh:inversePath fx:parent ] .
 
-<${S}Fixture/image>
+<${S}Fixture.image>
   a sh:PropertyShape ;
   rdfs:label "image" ;
   sh:maxCount "1"^^xsd:integer ;
@@ -123,37 +123,37 @@ const EXPECTED = `@prefix core: <https://linked.cm/ont/core/> .
   sh:path fx:image ;
   core:contains "true"^^xsd:boolean .
 
-<${S}Fixture/name>
+<${S}Fixture.name>
   a sh:PropertyShape ;
   rdfs:label "name" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path fx:name .
 
-<${S}Fixture/seq>
+<${S}Fixture.seq>
   a sh:PropertyShape ;
   rdfs:label "seq" ;
   sh:nodeKind sh:IRI ;
   sh:path ( fx:worksAt [ sh:inversePath fx:locatedIn ] fx:d ) .
 
-<${S}Fixture/status>
+<${S}Fixture.status>
   a sh:PropertyShape ;
   rdfs:label "status" ;
-  sh:in <${S}Fixture/status/in/0> ;
+  sh:in <${S}Fixture.status.in.0> ;
   sh:nodeKind sh:Literal ;
   sh:path fx:status .
 
-<${S}Fixture/status/in/0>
+<${S}Fixture.status.in.0>
   a rdf:List ;
   rdf:first "open" ;
-  rdf:rest <${S}Fixture/status/in/1> .
+  rdf:rest <${S}Fixture.status.in.1> .
 
-<${S}Fixture/status/in/1>
+<${S}Fixture.status.in.1>
   a rdf:List ;
   rdf:first "closed" ;
-  rdf:rest <${S}Fixture/status/in/2> .
+  rdf:rest <${S}Fixture.status.in.2> .
 
-<${S}Fixture/status/in/2>
+<${S}Fixture.status.in.2>
   a rdf:List ;
   rdf:first fx:Other ;
   rdf:rest rdf:nil .
@@ -164,11 +164,11 @@ const EXPECTED = `@prefix core: <https://linked.cm/ont/core/> .
 
 <${S}Sub>
   a sh:NodeShape ;
-  sh:property <${S}Sub/extra> ;
+  sh:property <${S}Sub.extra> ;
   sh:targetClass fx:Sub ;
   core:isExtending <${S}Fixture> .
 
-<${S}Sub/extra>
+<${S}Sub.extra>
   a sh:PropertyShape ;
   rdfs:label "extra" ;
   sh:description "a \\"quoted\\"\\nline" ;
@@ -278,9 +278,9 @@ describe('shapesToTurtle', () => {
       propertyShapes: [],
     };
     const text = shapesToTurtle([shape]);
-    expect(text).toContain(`sh:and <${S}Both/and/0>`);
-    expect(text).toContain(`<${S}Both/and/1>\n  a rdf:List ;\n  rdf:first <${S}Img> ;\n  rdf:rest rdf:nil .`);
-    expect(text).toContain(`sh:xone <${S}Both/xone/0>`);
+    expect(text).toContain(`sh:and <${S}Both.and.0>`);
+    expect(text).toContain(`<${S}Both.and.1>\n  a rdf:List ;\n  rdf:first <${S}Img> ;\n  rdf:rest rdf:nil .`);
+    expect(text).toContain(`sh:xone <${S}Both.xone.0>`);
     expect((await parseTurtle(text)).some((q) => q.subject.termType === 'BlankNode')).toBe(false);
   });
 
@@ -307,7 +307,7 @@ describe('shapesToTurtle', () => {
 describe('singleOwnerShapesTurtle', () => {
   test('writes the generated single-owner shapes with their owners’ links', async () => {
     const text = singleOwnerShapesTurtle([Fixture, Sub, Img])!;
-    expect(text).toContain(`<${S}Fixture>\n  core:generatedShape <${S}Fixture/image.singleOwner> .`);
+    expect(text).toContain(`<${S}Fixture>\n  core:generatedShape <${S}Fixture.image.singleOwner> .`);
     expect(text).toContain('sh:qualifiedValueShape [ sh:class <https://example.org/fx#Fixture> ]');
     // A sub-shape inherits the property but generates no constraint of its own.
     expect(text).not.toContain(`${S}Sub/`);

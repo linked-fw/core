@@ -44,7 +44,7 @@ describe('property label round trip', () => {
       propertyShape('memberships', 'https://www.w3.org/ns/org#hasMembership'),
       SHAPE_IRI,
     );
-    expect(d.__id).toBe(`${SHAPE_IRI}/memberships`);
+    expect(d.__id).toBe(`${SHAPE_IRI}.memberships`);
   });
 
   test('labelIsNotName — rdfs:label and sh:name are different fields', () => {

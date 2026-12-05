@@ -90,7 +90,7 @@ function makeStore(seed: Record<string, string | undefined> = {}) {
       const ir = lower(q) as any;
       const id = ir?.data?.id;
       const hashField = (ir?.data?.fields ?? []).find((f: any) =>
-        String(f.property).endsWith('/shapeHash'),
+        String(f.property).endsWith('.shapeHash'),
       );
       shapes.set(id, hashField?.value);
       calls.push({kind: 'create', id});
@@ -210,7 +210,7 @@ describe('syncShapes skips unchanged shapes (core:shapeHash)', () => {
 
   test('a generated single-owner shape in the store is not mistaken for an orphan or a code shape', async () => {
     await run(await syncShapes(s.store));
-    const generated = `${HProject.shape.id}/image.singleOwner`;
+    const generated = `${HProject.shape.id}.image.singleOwner`;
     s.shapes.set(generated, undefined);
     s.reset();
     expect(await syncShapes(s.store, {orphanScope: 'all'})).toEqual([]);

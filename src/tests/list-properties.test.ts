@@ -145,7 +145,7 @@ describe('select of a list property', () => {
       mapSparqlSelectResult({head: {vars: []}, results: {bindings}}, selectIR()) as unknown as {steps: unknown[]};
 
     test('puts IRI cells in list order, whatever order the rows come in, with typed literals', () => {
-      const c = (i: number) => iri(`${R1}/steps/${i}`);
+      const c = (i: number) => iri(`${R1}.steps.${i}`);
       const result = map(
         rows(c(0), [
           [c(2), iri(`${X}m`), iri(RDF_NIL)],
@@ -205,7 +205,7 @@ describe('select of a list property', () => {
         cells.map(([cell, first, rest]) => ({
           a0: iri(R1),
           a1: iri(id),
-          a1_steps: iri(`${id}/steps/0`),
+          a1_steps: iri(`${id}.steps.0`),
           [v.cell]: iri(cell),
           [v.first]: lit(first),
           [v.rest]: iri(rest),
@@ -215,8 +215,8 @@ describe('select of a list property', () => {
           head: {vars: []},
           results: {
             bindings: [
-              ...variant(`${X}v1`, [[`${X}v1/steps/1`, 'second', RDF_NIL], [`${X}v1/steps/0`, 'first', `${X}v1/steps/1`]]),
-              ...variant(`${X}v2`, [[`${X}v2/steps/0`, 'only', RDF_NIL]]),
+              ...variant(`${X}v1`, [[`${X}v1.steps.1`, 'second', RDF_NIL], [`${X}v1.steps.0`, 'first', `${X}v1.steps.1`]]),
+              ...variant(`${X}v2`, [[`${X}v2.steps.0`, 'only', RDF_NIL]]),
             ],
           },
         },
@@ -231,7 +231,7 @@ describe('select of a list property', () => {
 });
 
 describe('writing a list property', () => {
-  const cell = (i: number) => `<${R1}/steps/${i}>`;
+  const cell = (i: number) => `<${R1}.steps.${i}>`;
 
   test('a create writes the cells under the subject, in order, ending in rdf:nil', () => {
     const ir = lower((Recipe.create({steps: ['a', 2, true, ex('m')]} as never) as any).withId(R1)) as unknown as IRCreateMutation;
@@ -244,7 +244,7 @@ describe('writing a list property', () => {
     expect(sparql).toContain(`${cell(3)} rdf:first <${X}m> .`);
     expect(sparql).toContain(`${cell(3)} rdf:rest rdf:nil .`);
     // the create's result is the members it was given
-    expect(ir.data.fields.find((f) => f.property.endsWith('/steps'))?.value).toEqual(['a', 2, true, ex('m')]);
+    expect(ir.data.fields.find((f) => f.property.endsWith('.steps'))?.value).toEqual(['a', 2, true, ex('m')]);
   });
 
   test('an empty array writes rdf:nil', () => {
@@ -331,7 +331,7 @@ describe('a list declared with @literalProperty or @objectProperty', () => {
   });
 
   test('a create writes literal cells, an update replaces them', () => {
-    const cell = (i: number) => `<${B1}/tags/${i}>`;
+    const cell = (i: number) => `<${B1}.tags.${i}>`;
     const create = createToSparql(
       lower((Book.create({tags: ['sci-fi', 'classic', 'sci-fi']} as never) as any).withId(B1)) as unknown as IRCreateMutation,
     );
@@ -446,7 +446,7 @@ describe('overriding a list property', () => {
     const create = createToSparql(
       lower((TaggedSub.create({labels: ['a']} as never) as any).withId(`${X}t1`)) as unknown as IRCreateMutation,
     );
-    expect(create).toContain(`<${X}t1/labels/0> rdf:first "a" .`);
+    expect(create).toContain(`<${X}t1.labels.0> rdf:first "a" .`);
   });
 
   test('an override that states what a list cannot have, changes its members kind, or makes a list is refused', () => {
@@ -555,7 +555,7 @@ describe('live-query dependencies of a list', () => {
     expect(deps.hidden).toContain(rdf.first.id);
     expect(deps.hidden).toContain(rdf.rest.id);
     // an update of a cell writes what the select read
-    const effects = mutationEffects(List.update({first: 'changed'} as never).for(`${R1}/steps/0`));
+    const effects = mutationEffects(List.update({first: 'changed'} as never).for(`${R1}.steps.0`));
     expect(effects.props).toContain(rdf.first.id);
   });
 
@@ -564,7 +564,7 @@ describe('live-query dependencies of a list', () => {
     expect(effects.props).toContain(`${X}steps`);
     expect(effects.props).toContain(rdf.first.id);
     expect(effects.props).toContain(rdf.rest.id);
-    expect(effects.ids).toContain(`${R1}/steps/0`);
+    expect(effects.ids).toContain(`${R1}.steps.0`);
     // emptying a list removes cells too
     const emptied = mutationEffects(Recipe.update({steps: []} as never).for(R1));
     expect(emptied.props).toContain(rdf.first.id);
