@@ -4,7 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 import {getAllShapeClasses, getShapeClass} from '../utils/ShapeClass.js';
-import {NodeShape} from './SHACL.js';
+import {NodeShape, PropertyShape} from './SHACL.js';
 import {
   getPropertyShapes,
   type NodeShapeData,
@@ -164,17 +164,31 @@ export function buildNodeShapeData(
 export const SHAPE_HASH_VERSION = 5;
 
 /**
- * A canonical string for create-pipeline data: equal for equal data, independent of object key
- * order and of the order of array values.
- *
- * Arrays are sorted because in create data an array is always a multi-valued property (a set of
- * RDF values: `properties`, `generatedShapes`, `targetObjectsOf`, …). Ordered `rdf:List`s
- * (`sh:in`, sequence and alternative paths, `sh:or`) are nested `first`/`rest` objects, so their
- * order is kept by the structure. A shape class value (`shape: List`) is written as its NodeShape
- * IRI. Values without ids (blank nodes once written) are compared by structure, so no blank-node
- * label is ever part of the input.
+ * The labels of the shape-graph list properties (`list: true` on NodeShape and PropertyShape:
+ * `in`, `ignoredProperties`), whose array values are ordered.
  */
-function canonicalize(value: unknown): string {
+let listLabels: ReadonlySet<string> | undefined;
+const shapeListLabels = (): ReadonlySet<string> =>
+  (listLabels ??= new Set(
+    [NodeShape, PropertyShape]
+      .flatMap((shape) => getPropertyShapes(shape.shape, true))
+      .filter((ps) => ps.list)
+      .map((ps) => ps.label),
+  ));
+
+/**
+ * A canonical string for create-pipeline data: equal for equal data, independent of object key
+ * order and of the order of set values.
+ *
+ * An array is a multi-valued property (a set of RDF values: `properties`, `generatedShapes`,
+ * `targetObjectsOf`, …) and is sorted, except the value of a list property (`in`,
+ * `ignoredProperties`), whose order is kept (`ordered`). Other ordered `rdf:List`s (sequence and
+ * alternative paths, `sh:or`) are nested `first`/`rest` objects, so their order is kept by the
+ * structure. A shape class value (`shape: List`) is written as its NodeShape IRI. Values without
+ * ids (blank nodes once written) are compared by structure, so no blank-node label is ever part
+ * of the input.
+ */
+function canonicalize(value: unknown, ordered = false): string {
   if (value === null || value === undefined) return 'null';
   switch (typeof value) {
     case 'string':
@@ -191,7 +205,8 @@ function canonicalize(value: unknown): string {
     }
   }
   if (Array.isArray(value)) {
-    return `[${value.map(canonicalize).sort().join(',')}]`;
+    const items = value.map((item) => canonicalize(item));
+    return ordered ? `(${items.join(',')})` : `[${items.sort().join(',')}]`;
   }
   if (value instanceof Date) return `d:${value.toISOString()}`;
   if (value instanceof RegExp) return `r:${JSON.stringify(value.source)}/${value.flags}`;
@@ -199,7 +214,8 @@ function canonicalize(value: unknown): string {
   const keys = Object.keys(record)
     .filter((k) => record[k] !== undefined)
     .sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalize(record[k])}`).join(',')}}`;
+  const lists = shapeListLabels();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalize(record[k], lists.has(k))}`).join(',')}}`;
 }
 
 /**
@@ -210,7 +226,7 @@ function canonicalize(value: unknown): string {
  * sub-shapes, so registering a new sub-shape changes the hash of the declaring shape).
  *
  * Deterministic across processes, runtimes and Node versions: no blank-node labels, no object key
- * order, no array order (see {@link canonicalize}).
+ * order, no order of set values (see {@link canonicalize}); a list's members keep their order.
  *
  * @internal Exported for tests only — not part of the public API.
  */
