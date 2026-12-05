@@ -993,11 +993,12 @@ createPropertyShape(
   PropertyShape,
 );
 
-// PropertyShape.in → an rdf:List of the allowed values, read and written as its members
+// PropertyShape.in → an rdf:List of the allowed values (literals or IRIs), read and written as
+// its members
 createPropertyShape(
   {path: shacl.in, list: true},
   'in',
-  shacl.IRI,
+  null,
   PropertyShape,
 );
 
@@ -1252,7 +1253,7 @@ createPropertyShape({path: shacl.flags, datatype: xsd.string, maxCount: 1}, 'fla
 createPropertyShape(
   {path: shacl.languageIn, list: true},
   'languageIn',
-  shacl.IRI,
+  shacl.Literal,
   PropertyShape,
 );
 createPropertyShape(
