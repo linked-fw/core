@@ -407,3 +407,76 @@ describe('what a list accessor offers in a query', () => {
     expect(done).toEqual([true, false, true]);
   });
 });
+
+describe('overriding a list property', () => {
+  @linkedShape
+  class TaggedBase extends Shape {
+    static targetClass = ex('TaggedBase');
+    @literalProperty({path: ex('labels'), list: true})
+    get labels(): string[] {
+      return null;
+    }
+    @literalProperty({path: ex('notes')})
+    get notes(): string[] {
+      return null;
+    }
+  }
+
+  test('an override without list: true is still the list', () => {
+    @linkedShape
+    class TaggedSub extends TaggedBase {
+      static targetClass = ex('TaggedSub');
+      @literalProperty({path: ex('labels'), minCount: 1})
+      get labels(): string[] {
+        return null;
+      }
+    }
+    const ps = getPropertyShape(TaggedSub.shape, 'labels', false);
+    expect(ps.list).toBe(true);
+    expect(ps.listMemberKind?.id).toBe(shacl.Literal.id);
+    expect(ps.nodeKind).toBeUndefined();
+    expect(ps.minCount).toBe(1);
+    const sparql = selectToSparql(lower(TaggedSub.select((t) => [t.labels]).for(`${X}t1`)) as IRSelectQuery);
+    expect(sparql).toContain(`?a0_labels rdf:rest* ?${listCellVars('a0_labels').cell}`);
+    const create = createToSparql(
+      lower((TaggedSub.create({labels: ['a']} as never) as any).withId(`${X}t1`)) as unknown as IRCreateMutation,
+    );
+    expect(create).toContain(`<${X}t1/labels/0> rdf:first "a" .`);
+  });
+
+  test('an override that states what a list cannot have, changes its members kind, or makes a list is refused', () => {
+    expect(() => {
+      @linkedShape
+      class TypedLabels extends TaggedBase {
+        static targetClass = ex('TypedLabels');
+        @literalProperty({path: ex('labels'), datatype: ex('code')})
+        get labels(): string[] {
+          return null;
+        }
+      }
+      return TypedLabels;
+    }).toThrow(/Invalid override for TypedLabels\.labels: the inherited property is a list .* `datatype`/);
+    expect(() => {
+      @linkedShape
+      class LinkLabels extends TaggedBase {
+        static targetClass = ex('LinkLabels');
+        @objectProperty({path: ex('labels')})
+        get labels(): string[] {
+          return null;
+        }
+      }
+      return LinkLabels;
+    }).toThrow(/Invalid override for LinkLabels\.labels: the list's members cannot change kind/);
+    expect(() => {
+      @linkedShape
+      class ListNotes extends TaggedBase {
+        static targetClass = ex('ListNotes');
+        @literalProperty({path: ex('notes'), list: true})
+        get notes(): string[] {
+          return null;
+        }
+      }
+      return ListNotes;
+    }).toThrow(/Invalid override for ListNotes\.notes: a property that is not a list cannot become one/);
+  });
+});
