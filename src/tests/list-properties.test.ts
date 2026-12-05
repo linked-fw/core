@@ -362,3 +362,48 @@ describe('a list declared with @literalProperty or @objectProperty', () => {
     expect((await read()).tags).toEqual(['classic']);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Review fixes: what a list accessor offers in a query, overrides, the sync hash, routed and
+// filtered reads, grouping, and live-query dependencies.
+// ---------------------------------------------------------------------------
+
+describe('what a list accessor offers in a query', () => {
+  test('a list of node references has no set operations, and a literal list refuses them at runtime', () => {
+    // Compile-time: an array with {id} members is a list, read as a whole.
+    const typed = () => {
+      // @ts-expect-error a list is read as a whole: no min() over its members
+      PropertyShape.select((p) => [p.in.min()]);
+      // @ts-expect-error a list is read as a whole: no size()
+      PropertyShape.select((p) => [p.in.size()]);
+      // @ts-expect-error a list is read as a whole: no equals()
+      PropertyShape.select((p) => p.in.equals('a'));
+    };
+    expect(typeof typed).toBe('function');
+    // A literal list's type cannot be told from a multi-valued literal's: the runtime says why.
+    expect(() => lower(Book.select((b) => [b.tags.min()]).for(B1))).toThrow(
+      /The list property "tags" is read as a whole \(its members, in order\): a query cannot use \.min\(\) on it/,
+    );
+    expect(() => lower(Book.select((b) => [b.tags.size()]).for(B1))).toThrow(/cannot use \.size\(\) on it/);
+    expect(() => lower(Book.select((b) => [b.tags]).where((b) => b.tags.equals('x')).for(B1))).toThrow(
+      /cannot use \.equals\(\) on it/,
+    );
+  });
+
+  test('a boolean list selects as an array of booleans', async () => {
+    @linkedShape
+    class Checklist extends Shape {
+      static targetClass = ex('Checklist');
+      @literalProperty({path: ex('done'), list: true})
+      get done(): boolean[] {
+        return null;
+      }
+    }
+    const store = new InMemoryDataset();
+    await Checklist.create({done: [true, false, true]}).withId(`${X}c1`).exec(store);
+    const row = await Checklist.select((c) => [c.done]).for(`${X}c1`).exec(store);
+    // Compile-time: an array, as the result mapping returns.
+    const done: boolean[] = row!.done;
+    expect(done).toEqual([true, false, true]);
+  });
+});
