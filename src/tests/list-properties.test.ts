@@ -30,6 +30,11 @@ import type {
 import {rdf} from '../ontologies/rdf';
 import {shacl} from '../ontologies/shacl';
 import type {NodeReferenceValue} from '../utils/NodeReference';
+import type {IDataset} from '../interfaces/IDataset';
+import {Expr} from '../expressions/Expr';
+import {shapeSyncHash} from '../shapes/syncShapes';
+import {graphRoutingFor, setShapeGraphs} from '../utils/graphRouting';
+import {mutationEffects, queryDependencies} from '../queries/queryDependencies';
 
 const {linkedShape} = linkedPackage('list-properties-test');
 const X = 'https://example.org/list#';
@@ -360,5 +365,209 @@ describe('a list declared with @literalProperty or @objectProperty', () => {
     expect(await read()).toMatchObject({tags: ['sci-fi', 'classic', 'sci-fi'], authors: [ex('a2'), ex('a1')]});
     await Book.update({tags: ['classic']} as never).for(B1).exec(store);
     expect((await read()).tags).toEqual(['classic']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Review fixes: what a list accessor offers in a query, overrides, the sync hash, routed and
+// filtered reads, grouping, and live-query dependencies.
+// ---------------------------------------------------------------------------
+
+describe('what a list accessor offers in a query', () => {
+  test('a list of node references has no set operations, and a literal list refuses them at runtime', () => {
+    // Compile-time: an array with {id} members is a list, read as a whole.
+    const typed = () => {
+      // @ts-expect-error a list is read as a whole: no min() over its members
+      PropertyShape.select((p) => [p.in.min()]);
+      // @ts-expect-error a list is read as a whole: no size()
+      PropertyShape.select((p) => [p.in.size()]);
+      // @ts-expect-error a list is read as a whole: no equals()
+      PropertyShape.select((p) => p.in.equals('a'));
+    };
+    expect(typeof typed).toBe('function');
+    // A literal list's type cannot be told from a multi-valued literal's: the runtime says why.
+    expect(() => lower(Book.select((b) => [b.tags.min()]).for(B1))).toThrow(
+      /The list property "tags" is read as a whole \(its members, in order\): a query cannot use \.min\(\) on it/,
+    );
+    expect(() => lower(Book.select((b) => [b.tags.size()]).for(B1))).toThrow(/cannot use \.size\(\) on it/);
+    expect(() => lower(Book.select((b) => [b.tags]).where((b) => b.tags.equals('x')).for(B1))).toThrow(
+      /cannot use \.equals\(\) on it/,
+    );
+  });
+
+  test('a boolean list selects as an array of booleans', async () => {
+    @linkedShape
+    class Checklist extends Shape {
+      static targetClass = ex('Checklist');
+      @literalProperty({path: ex('done'), list: true})
+      get done(): boolean[] {
+        return null;
+      }
+    }
+    const store = new InMemoryDataset();
+    await Checklist.create({done: [true, false, true]}).withId(`${X}c1`).exec(store);
+    const row = await Checklist.select((c) => [c.done]).for(`${X}c1`).exec(store);
+    // Compile-time: an array, as the result mapping returns.
+    const done: boolean[] = row!.done;
+    expect(done).toEqual([true, false, true]);
+  });
+});
+
+describe('overriding a list property', () => {
+  @linkedShape
+  class TaggedBase extends Shape {
+    static targetClass = ex('TaggedBase');
+    @literalProperty({path: ex('labels'), list: true})
+    get labels(): string[] {
+      return null;
+    }
+    @literalProperty({path: ex('notes')})
+    get notes(): string[] {
+      return null;
+    }
+  }
+
+  test('an override without list: true is still the list', () => {
+    @linkedShape
+    class TaggedSub extends TaggedBase {
+      static targetClass = ex('TaggedSub');
+      @literalProperty({path: ex('labels'), minCount: 1})
+      get labels(): string[] {
+        return null;
+      }
+    }
+    const ps = getPropertyShape(TaggedSub.shape, 'labels', false);
+    expect(ps.list).toBe(true);
+    expect(ps.listMemberKind?.id).toBe(shacl.Literal.id);
+    expect(ps.nodeKind).toBeUndefined();
+    expect(ps.minCount).toBe(1);
+    const sparql = selectToSparql(lower(TaggedSub.select((t) => [t.labels]).for(`${X}t1`)) as IRSelectQuery);
+    expect(sparql).toContain(`?a0_labels rdf:rest* ?${listCellVars('a0_labels').cell}`);
+    const create = createToSparql(
+      lower((TaggedSub.create({labels: ['a']} as never) as any).withId(`${X}t1`)) as unknown as IRCreateMutation,
+    );
+    expect(create).toContain(`<${X}t1.labels.0> rdf:first "a" .`);
+  });
+
+  test('an override that states what a list cannot have, changes its members kind, or makes a list is refused', () => {
+    expect(() => {
+      @linkedShape
+      class TypedLabels extends TaggedBase {
+        static targetClass = ex('TypedLabels');
+        @literalProperty({path: ex('labels'), datatype: ex('code')})
+        get labels(): string[] {
+          return null;
+        }
+      }
+      return TypedLabels;
+    }).toThrow(/Invalid override for TypedLabels\.labels: the inherited property is a list .* `datatype`/);
+    expect(() => {
+      @linkedShape
+      class LinkLabels extends TaggedBase {
+        static targetClass = ex('LinkLabels');
+        @objectProperty({path: ex('labels')})
+        get labels(): string[] {
+          return null;
+        }
+      }
+      return LinkLabels;
+    }).toThrow(/Invalid override for LinkLabels\.labels: the list's members cannot change kind/);
+    expect(() => {
+      @linkedShape
+      class ListNotes extends TaggedBase {
+        static targetClass = ex('ListNotes');
+        @literalProperty({path: ex('notes'), list: true})
+        get notes(): string[] {
+          return null;
+        }
+      }
+      return ListNotes;
+    }).toThrow(/Invalid override for ListNotes\.notes: a property that is not a list cannot become one/);
+  });
+});
+
+describe('the shape sync hash of a list', () => {
+  test('keeps the order of list values, and ignores the order of set values', () => {
+    const iri = `${X}HashShape`;
+    const prop = (values: unknown[]) => ({id: `${iri}/p`, path: ex('p'), in: values});
+    const hash = (data: Record<string, unknown>) => shapeSyncHash(data, iri);
+    expect(hash({properties: [prop(['a', 'b'])]})).not.toBe(hash({properties: [prop(['b', 'a'])]}));
+    expect(hash({ignoredProperties: [ex('a'), ex('b')]})).not.toBe(hash({ignoredProperties: [ex('b'), ex('a')]}));
+    const other = {id: `${iri}/q`, path: ex('q')};
+    expect(hash({properties: [prop(['a']), other]})).toBe(hash({properties: [other, prop(['a'])]}));
+  });
+});
+
+describe('reading a list in a routed or filtered select', () => {
+  test('a routed read reads the cells in the owner graphs', () => {
+    const G = 'https://example.org/data/graph/recipes';
+    const ds = {} as unknown as IDataset;
+    setShapeGraphs(ds, {[Recipe.shape.id]: G});
+    const sparql = selectToSparql(lower(Recipe.select((r) => [r.steps])) as IRSelectQuery, {routing: graphRoutingFor(ds)});
+    const vars = listCellVars('a0_steps');
+    expect(sparql).not.toContain('FROM NAMED');
+    expect(sparql).toMatch(new RegExp(`GRAPH <${G}> \\{[^}]*\\?${vars.cell} rdf:first \\?${vars.first}`));
+    // one GRAPH around the whole pattern: the cells are read where the recipe is
+    expect(sparql.match(/GRAPH </g)).toHaveLength(1);
+    expect(sparql).toContain(`?${vars.cell} rdf:rest ?${vars.rest}`);
+  });
+
+  test('a list whose head a top-level filter requires still reads its cells', () => {
+    const sparql = selectToSparql(
+      lower(Recipe.select((r) => [r.steps]).where((r) => (r.steps as unknown as {isIri(): never}).isIri())) as IRSelectQuery,
+    );
+    const vars = listCellVars('a0_steps');
+    expect(sparql).toContain(`?a0_steps rdf:rest* ?${vars.cell}`);
+    expect(sparql).toContain(`?${vars.cell} rdf:first ?${vars.first}`);
+  });
+
+  test('a list whose head an inline filter reads still reads its cells', () => {
+    const sparql = selectToSparql(
+      lower(
+        Recipe.select((r) => [
+          r.variants.where((v) => (v.steps as unknown as {isDefined(): never}).isDefined()).select((v) => [v.steps]),
+        ]),
+      ) as IRSelectQuery,
+    );
+    const vars = listCellVars('a1_steps');
+    expect(sparql).toContain(`?a1_steps rdf:rest* ?${vars.cell}`);
+    expect(sparql).toContain(`?${vars.cell} rdf:first ?${vars.first}`);
+  });
+});
+
+describe('grouping by a list', () => {
+  test('a list field is refused as a group key', () => {
+    expect(() =>
+      selectToSparql(
+        lower(
+          (Recipe.select((r) => ({steps: r.steps, n: Expr.count()})) as unknown as {groupBy(k: string): never}).groupBy(
+            'steps',
+          ),
+        ) as IRSelectQuery,
+      ),
+    ).toThrow(/groupBy: the field "steps" is a list property and cannot be a group key/);
+  });
+});
+
+describe('live-query dependencies of a list', () => {
+  test('a select of a list depends on the cells it reads', () => {
+    const deps = queryDependencies(Recipe.select((r) => [r.steps]).for(R1));
+    expect(deps.hidden).toContain(rdf.first.id);
+    expect(deps.hidden).toContain(rdf.rest.id);
+    // an update of a cell writes what the select read
+    const effects = mutationEffects(List.update({first: 'changed'} as never).for(`${R1}.steps.0`));
+    expect(effects.props).toContain(rdf.first.id);
+  });
+
+  test('a list replacement reports the cells it writes', () => {
+    const effects = mutationEffects(Recipe.update({steps: ['z']} as never).for(R1));
+    expect(effects.props).toContain(`${X}steps`);
+    expect(effects.props).toContain(rdf.first.id);
+    expect(effects.props).toContain(rdf.rest.id);
+    expect(effects.ids).toContain(`${R1}.steps.0`);
+    // emptying a list removes cells too
+    const emptied = mutationEffects(Recipe.update({steps: []} as never).for(R1));
+    expect(emptied.props).toContain(rdf.first.id);
+    expect(emptied.props).toContain(rdf.rest.id);
   });
 });

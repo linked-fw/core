@@ -52,6 +52,8 @@ import {
   type NodeShapeData,
 } from '../shapes/nodeShapeData.js';
 import {LinkedStorage} from '../utils/LinkedStorage.js';
+import {listFieldValue} from './listValues.js';
+import {rdf} from '../ontologies/rdf.js';
 import {graphRoutingFor, referringGraphsForShape, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
   getAllNodeShapes,
@@ -117,6 +119,9 @@ export type MutationEffects = {
 // ---------------------------------------------------------------------------
 // Predicate resolution
 // ---------------------------------------------------------------------------
+
+/** The predicates of a list's cells (`list: true`): read by a select of it, written by a write of it. */
+const LIST_CELL_PREDICATES = [rdf.first.id, rdf.rest.id];
 
 /**
  * The predicate IRI(s) a property-shape id reads or writes.
@@ -298,6 +303,8 @@ class DependencyCollector {
     switch (expr.kind) {
       case 'property_expr':
         addAll(this.deps.narrow, this.propertyExprPredicates(expr));
+        // A list (`list: true`) is read through its cells, whose ids the result does not show.
+        if (expr.list) addAll(this.deps.hidden, LIST_CELL_PREDICATES);
         return;
       case 'alias_expr':
         addAll(this.deps.narrow, this.chain(expr.alias));
@@ -480,8 +487,11 @@ class EffectCollector {
   readonly ids = new Set<string>();
   readonly membership = new Set<string>();
 
-  /** Every field at every depth writes its predicate; nested nodes may be created. */
-  walkNodeData(data: IRNodeData, nested: boolean): void {
+  /**
+   * Every field at every depth writes its predicate; nested nodes may be created. `subjectId` is
+   * the id of a top-level node that `data` does not carry (an update's or upsert's target).
+   */
+  walkNodeData(data: IRNodeData, nested: boolean, subjectId = data.id): void {
     if (nested) {
       this.membership.add(data.shape);
       if (data.id) this.ids.add(data.id);
@@ -490,6 +500,13 @@ class EffectCollector {
     }
     for (const field of data.fields) {
       addAll(this.props, predicatesOf(field.property));
+      if (findPropertyShapeById(field.property)?.list && field.value !== undefined) {
+        // A list write replaces the cells: the old ones go (rdf:first / rdf:rest, also for an
+        // empty list) and the new ones, minted under the subject, are created.
+        addAll(this.props, LIST_CELL_PREDICATES);
+        this.walkValue(Array.isArray(field.value) && subjectId ? listFieldValue(field, subjectId) : field.value);
+        continue;
+      }
       this.walkValue(field.value);
     }
   }
@@ -634,7 +651,7 @@ export function mutationEffects(
     case 'upsert': {
       if (ir.kind === 'upsert') collector.membership.add(ir.shape);
       collector.ids.add(ir.id);
-      collector.walkNodeData(ir.data, false);
+      collector.walkNodeData(ir.data, false, ir.id);
       collector.walkResult(result);
       return {
         op: ir.kind,

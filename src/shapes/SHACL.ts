@@ -794,6 +794,8 @@ export function registerPropertyShape(
   const inherited = getPropertyShapeData(shape, propertyShape.label, true);
   const existing = getPropertyShapeData(shape, propertyShape.label, false);
   if (!existing && inherited) {
+    const listProblem = listOverrideProblem(inherited, propertyShape);
+    if (listProblem) throwOverrideError(shape, propertyShape, listProblem);
     inheritOmittedConstraints(inherited, propertyShape);
     validateOverrideTightening(shape, inherited, propertyShape);
   } else if (!existing) {
@@ -820,6 +822,17 @@ export function registerPropertyShape(
  */
 const inheritOmittedConstraints = (inherited: PropertyShapeData, override: PropertyShapeData) => {
   const flags = override as unknown as ExplicitFlags;
+  if (inherited.list) {
+    // An override of a list is the list: without `list: true` its decorator's kind (the node kind
+    // it defaulted to) is its members'. `@linkedProperty` keeps the inherited members' kind.
+    if (!override.list) {
+      override.list = true;
+      if (override.nodeKind) override.listMemberKind = override.nodeKind;
+    }
+    if (!override.listMemberKind && inherited.listMemberKind) {
+      override.listMemberKind = inherited.listMemberKind;
+    }
+  }
   if (!flags[EXPLICIT_MIN_COUNT_SYMBOL]) {
     override.minCount = inherited.minCount;
   }
@@ -842,6 +855,31 @@ const inheritOmittedConstraints = (inherited: PropertyShapeData, override: Prope
   if (!override.contains && !flags[EXPLICIT_NO_CONTAINS_SYMBOL] && inherited.contains) {
     override.contains = true;
   }
+};
+
+/**
+ * Why `override` cannot redeclare `inherited` as far as lists go, or undefined. A property that is
+ * not a list cannot become one, and an override of a list (with or without `list: true`) states
+ * none of what a list property cannot (see {@link declareListProperty}).
+ */
+const listOverrideProblem = (inherited: PropertyShapeData, override: PropertyShapeData): string | undefined => {
+  if (!inherited.list) {
+    return override.list ? 'a property that is not a list cannot become one (`list: true`).' : undefined;
+  }
+  if (override.list) return undefined;
+  const flags = override as unknown as ExplicitFlags;
+  const stated = [
+    flags[EXPLICIT_VALUE_SHAPE_SYMBOL] && 'shape',
+    override.class && 'class',
+    override.datatype && 'datatype',
+    flags[EXPLICIT_NODE_KIND_SYMBOL] && 'nodeKind',
+    (override.contains || flags[EXPLICIT_NO_CONTAINS_SYMBOL]) && 'contains',
+    flags[EXPLICIT_MAX_COUNT_SYMBOL] && 'maxCount',
+  ].filter((key): key is string => !!key);
+  return stated.length
+    ? `the inherited property is a list (one rdf:List it owns), so an override cannot declare ` +
+        `${stated.map((k) => `\`${k}\``).join(', ')}.`
+    : undefined;
 };
 
 /**

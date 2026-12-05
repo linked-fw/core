@@ -34,6 +34,7 @@ export type OverrideField =
   | 'datatype'
   | 'valueShape'
   | 'contains'
+  | 'list'
   | 'path';
 
 export interface OverrideWidening {
@@ -88,7 +89,7 @@ export function valueShapeNarrows(
 }
 
 /**
- * Every way `override` widens `base`, in a fixed order. `fields` limits the comparison (all seven
+ * Every way `override` widens `base`, in a fixed order. `fields` limits the comparison (all eight
  * by default). The class (`sh:class`) is not compared here: deciding whether one class is
  * narrower than another needs the class hierarchy, so the shape check compares it.
  */
@@ -156,6 +157,20 @@ export function overrideWidenings(
       field: 'contains',
       reason: `contains cannot be dropped (the inherited property owns its values).`,
     });
+  }
+  if (wants('list')) {
+    if (base.list && !override.list) {
+      out.push({field: 'list', reason: 'a list property stays a list (its value is one rdf:List).'});
+    } else if (!base.list && override.list) {
+      out.push({field: 'list', reason: 'a property that is not a list cannot become one (`list: true`).'});
+    } else if (base.listMemberKind?.id && override.listMemberKind?.id !== base.listMemberKind.id) {
+      out.push({
+        field: 'list',
+        reason:
+          `the list's members cannot change kind ` +
+          `(${base.listMemberKind.id} -> ${override.listMemberKind?.id ?? 'any'}).`,
+      });
+    }
   }
   if (wants('path')) {
     const baseKey = pathKey(base);
@@ -235,7 +250,7 @@ export function samePathReason(other: PropertyShapeData): string {
 
 /**
  * Compare every own property of a shape known only as data against the property it overrides,
- * all seven cases, and warn. Data-only shapes are registered from store data at runtime and are
+ * all eight cases, and warn. Data-only shapes are registered from store data at runtime and are
  * never refused.
  */
 export function warnDataOnlyOverrides(shape: NodeShapeData, ancestors: NodeShapeData[]): void {
