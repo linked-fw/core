@@ -304,6 +304,46 @@ describe('shapesToTurtle', () => {
   });
 });
 
+const {linkedShape: linkedPatternShape} = linkedPackage('ttl-pattern-fixture');
+
+@linkedPatternShape
+class Slugged extends Shape {
+  static targetClass = {id: `${X}Slugged`};
+
+  @literalProperty({path: {id: `${X}slug`}, maxCount: 1, pattern: /^[a-z]+$/i})
+  get slug(): string {
+    return null;
+  }
+
+  @literalProperty({path: {id: `${X}code`}, maxCount: 1, pattern: /^[A-Z]+$/})
+  get code(): string {
+    return null;
+  }
+}
+
+describe('a literal property pattern', () => {
+  const turtle = shapesToTurtle([Slugged], {prefixes: {fx: X}});
+
+  const SP = 'https://linked.cm/shape/ttl-pattern-fixture/';
+  const block = (name: string) => turtle.split('\n\n').find((b) => b.startsWith(`<${SP}Slugged.${name}>`))!;
+
+  test('is written as sh:pattern (its source) with its flags as sh:flags', () => {
+    expect(block('slug')).toContain('  sh:pattern "^[a-z]+$"');
+    expect(block('slug')).toContain('  sh:flags "i" ;');
+  });
+
+  test('without flags writes no sh:flags', () => {
+    expect(block('code')).toContain('  sh:pattern "^[A-Z]+$" .');
+    expect(block('code')).not.toContain('sh:flags');
+  });
+
+  test('the property shape keeps pattern and flags', () => {
+    const ps = Slugged.shape.propertyShapes.find((p) => p.label === 'slug')!;
+    expect(ps.pattern!.source).toBe('^[a-z]+$');
+    expect(ps.flags).toBe('i');
+  });
+});
+
 describe('singleOwnerShapesTurtle', () => {
   test('writes the generated single-owner shapes with their owners’ links', async () => {
     const text = singleOwnerShapesTurtle([Fixture, Sub, Img])!;

@@ -1009,7 +1009,11 @@ export function createPropertyShape<
     if (lit.maxExclusive !== undefined) propertyShape.maxExclusive = lit.maxExclusive;
     if (lit.minLength !== undefined) propertyShape.minLength = lit.minLength;
     if (lit.maxLength !== undefined) propertyShape.maxLength = lit.maxLength;
-    if (lit.pattern !== undefined) propertyShape.pattern = lit.pattern;
+    if (lit.pattern !== undefined) {
+      propertyShape.pattern = lit.pattern;
+      // `sh:pattern` is the RegExp's source; its flags are `sh:flags`.
+      if (lit.pattern.flags) propertyShape.flags = lit.pattern.flags;
+    }
     if (lit.languageIn !== undefined) propertyShape.languageIn = [...lit.languageIn];
     if (lit.uniqueLang !== undefined) propertyShape.uniqueLang = lit.uniqueLang;
   }
