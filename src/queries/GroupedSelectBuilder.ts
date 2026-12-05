@@ -203,6 +203,12 @@ export function assertGroupable(
       if (entry.expressionNode) {
         throw new Error(`groupBy: the field "${name}" is a computed expression; group keys are paths.`);
       }
+      if (entry.path.terminal?.list) {
+        throw new Error(
+          `groupBy: the field "${name}" is a list property and cannot be a group key: a list is read ` +
+            'as a whole (its members, in order), and groups are not formed by lists.',
+        );
+      }
     } else if (aggregate && readsOutsideAggregates(entry.expressionNode?.ir)) {
       throw new Error(
         `groupBy: the field "${name}" combines an aggregate with a member's own value; a group has ` +
