@@ -130,7 +130,7 @@ describe('a group the shape does not declare is refused', () => {
         }
       }
       return Borrower;
-    }).toThrow(/names the group "basics", which its shape does not declare/);
+    }).toThrow(/names the group "basics", which neither its shape nor a super-shape declares/);
   });
 
   test('at registration: a shape that declares no groups', () => {
@@ -144,7 +144,7 @@ describe('a group the shape does not declare is refused', () => {
         }
       }
       return NoGroups;
-    }).toThrow(/names the group "basics", which its shape does not declare/);
+    }).toThrow(/names the group "basics", which neither its shape nor a super-shape declares/);
   });
 
   test('when written: a data-only shape whose property names an undeclared group', () => {
@@ -157,9 +157,9 @@ describe('a group the shape does not declare is refused', () => {
       ],
     };
     expect(() => buildNodeShapeData(data, data.id)).toThrow(
-      `The property "title" of shape ${X}shape/DataOnly names the group <${X}elsewhere>, which the shape does not declare in its groups.`,
+      `The property "title" of shape ${X}shape/DataOnly names the group <${X}elsewhere>, which neither the shape nor a super-shape declares in its groups.`,
     );
-    expect(() => shapesToTurtle([data])).toThrow(/does not declare in its groups/);
+    expect(() => shapesToTurtle([data])).toThrow(/nor a super-shape declares in its groups/);
   });
 
   test('when declared: a group named as an accessor of the same shape', () => {
@@ -250,5 +250,33 @@ describe('what is written', () => {
         s.properties.select((p) => [p.group, p.order]),
       ]).toJSON(),
     ).not.toThrow();
+  });
+});
+
+describe('groups and sub-shapes', () => {
+  test('an override keeps its inherited group, and a sub-shape uses its ancestors groups', () => {
+    @linkedShape
+    class Feature extends Article {
+      static targetClass = {id: `${X}Feature`};
+      // an override that restates only its cardinality stays in its group
+      @literalProperty({path: {id: `${X}source`}, maxCount: 1, minCount: 1})
+      get source(): string {
+        return null;
+      }
+      // a new property of the sub-shape joins a group the super-shape declares
+      @literalProperty({path: {id: `${X}byline`}, maxCount: 1, group: groups.basics})
+      get byline(): string {
+        return null;
+      }
+    }
+    expect(getPropertyShape(Feature.shape, 'source', false).group).toEqual({id: shapeGroupIri(Article.shape.id, 'provenance')});
+    expect(getPropertyShape(Feature.shape, 'byline', false).group).toEqual({id: shapeGroupIri(Article.shape.id, 'basics')});
+    // the sub-shape is written with its properties naming the super-shape's groups, which it does not own
+    const data = buildNodeShapeData(Feature.shape, Feature.shape.id) as {groups?: unknown[]; properties: {group?: unknown}[]};
+    expect(data.groups).toBeUndefined();
+    expect(data.properties.map((p) => p.group)).toEqual(
+      expect.arrayContaining([{id: shapeGroupIri(Article.shape.id, 'basics')}, {id: shapeGroupIri(Article.shape.id, 'provenance')}]),
+    );
+    expect(shapesToTurtle([Feature])).toContain(`sh:group <${shapeGroupIri(Article.shape.id, 'basics')}>`);
   });
 });
