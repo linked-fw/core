@@ -333,11 +333,13 @@ export interface PropertyShapeConfig {
    *   members themselves are kept.
    *
    * A list property holds one list (`sh:maxCount 1`) of members that are literals or `{id}`
-   * references, so it takes no `shape`, `class`, `datatype`, `contains` or `maxCount`.
+   * references, so it takes no `shape`, `class`, `datatype`, `nodeKind`, `contains` or
+   * `maxCount`. The decorator states the members' kind: `@literalProperty` takes literals only,
+   * `@objectProperty` `{id}` references only, `@linkedProperty` either.
    *
    * @example
-   * \@linkedProperty({path: ex.steps, list: true})
-   * get steps(): string[] { return null; }
+   * \@literalProperty({path: ex.tags, list: true})
+   * get tags(): string[] { return null; }
    */
   list?: boolean;
 }
@@ -879,14 +881,18 @@ const checkDeferredValueShape = (override: PropertyShapeData) => {
 
 /**
  * A `list: true` property: one owned `rdf:List` whose cells are core's `List` shape. Its value
- * shape and ownership are the list's, so the config may not state them.
+ * shape, ownership and node kind are the list's (the list node is a cell or `rdf:nil`), so the
+ * config may not state them. The decorator's kind applies to the members instead:
+ * `@literalProperty` takes literal members, `@objectProperty` `{id}` references, and
+ * `@linkedProperty` either.
  */
 function declareListProperty(
   config: LiteralPropertyShapeConfig | ObjectPropertyShapeConfig,
   propertyKey: string,
   propertyShape: PropertyShapeData,
+  memberKind: NodeReferenceValue | null,
 ): void {
-  const stated = (['shape', 'class', 'datatype', 'contains', 'maxCount'] as const).filter(
+  const stated = (['shape', 'class', 'datatype', 'nodeKind', 'contains', 'maxCount'] as const).filter(
     (key) => (config as LiteralPropertyShapeConfig & ObjectPropertyShapeConfig)[key] !== undefined,
   );
   if (stated.length) {
@@ -896,6 +902,7 @@ function declareListProperty(
     );
   }
   propertyShape.list = true;
+  if (memberKind) propertyShape.listMemberKind = memberKind;
   propertyShape.maxCount = 1;
   propertyShape.contains = true;
   propertyShape.valueShape = {id: getNodeShapeUri('@_linked/core', 'List')};
@@ -1004,7 +1011,7 @@ export function createPropertyShape<
     propertyShape.sortBy = normalizePropertyPath(config.sortBy);
   }
   if (config.list) {
-    declareListProperty(config, propertyKey, propertyShape);
+    declareListProperty(config, propertyKey, propertyShape, defaultNodeKind);
   }
   // Arrangement + display metadata. `order` and `group` were declared on the config
   // but never copied onto the property shape, so a declared `sh:order` was silently
@@ -1016,7 +1023,8 @@ export function createPropertyShape<
   if (config.displayHidden !== undefined)
     propertyShape.displayHidden = config.displayHidden;
 
-  propertyShape.nodeKind = normalizeNodeKind(config.nodeKind, defaultNodeKind);
+  // A list's node kind is left unset: the decorator's kind is its members' (`listMemberKind`).
+  if (!config.list) propertyShape.nodeKind = normalizeNodeKind(config.nodeKind, defaultNodeKind);
   (propertyShape as unknown as ExplicitFlags)[EXPLICIT_NODE_KIND_SYMBOL] =
     config.nodeKind !== undefined;
 
