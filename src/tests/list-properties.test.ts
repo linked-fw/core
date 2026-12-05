@@ -30,7 +30,9 @@ import type {
 import {rdf} from '../ontologies/rdf';
 import {shacl} from '../ontologies/shacl';
 import type {NodeReferenceValue} from '../utils/NodeReference';
+import type {IDataset} from '../interfaces/IDataset';
 import {shapeSyncHash} from '../shapes/syncShapes';
+import {graphRoutingFor, setShapeGraphs} from '../utils/graphRouting';
 
 const {linkedShape} = linkedPackage('list-properties-test');
 const X = 'https://example.org/list#';
@@ -491,5 +493,42 @@ describe('the shape sync hash of a list', () => {
     expect(hash({ignoredProperties: [ex('a'), ex('b')]})).not.toBe(hash({ignoredProperties: [ex('b'), ex('a')]}));
     const other = {id: `${iri}/q`, path: ex('q')};
     expect(hash({properties: [prop(['a']), other]})).toBe(hash({properties: [other, prop(['a'])]}));
+  });
+});
+
+describe('reading a list in a routed or filtered select', () => {
+  test('a routed read reads the cells in the owner graphs', () => {
+    const G = 'https://example.org/data/graph/recipes';
+    const ds = {} as unknown as IDataset;
+    setShapeGraphs(ds, {[Recipe.shape.id]: G});
+    const sparql = selectToSparql(lower(Recipe.select((r) => [r.steps])) as IRSelectQuery, {routing: graphRoutingFor(ds)});
+    const vars = listCellVars('a0_steps');
+    expect(sparql).not.toContain('FROM NAMED');
+    expect(sparql).toMatch(new RegExp(`GRAPH <${G}> \\{[^}]*\\?${vars.cell} rdf:first \\?${vars.first}`));
+    // one GRAPH around the whole pattern: the cells are read where the recipe is
+    expect(sparql.match(/GRAPH </g)).toHaveLength(1);
+    expect(sparql).toContain(`?${vars.cell} rdf:rest ?${vars.rest}`);
+  });
+
+  test('a list whose head a top-level filter requires still reads its cells', () => {
+    const sparql = selectToSparql(
+      lower(Recipe.select((r) => [r.steps]).where((r) => (r.steps as unknown as {isIri(): never}).isIri())) as IRSelectQuery,
+    );
+    const vars = listCellVars('a0_steps');
+    expect(sparql).toContain(`?a0_steps rdf:rest* ?${vars.cell}`);
+    expect(sparql).toContain(`?${vars.cell} rdf:first ?${vars.first}`);
+  });
+
+  test('a list whose head an inline filter reads still reads its cells', () => {
+    const sparql = selectToSparql(
+      lower(
+        Recipe.select((r) => [
+          r.variants.where((v) => (v.steps as unknown as {isDefined(): never}).isDefined()).select((v) => [v.steps]),
+        ]),
+      ) as IRSelectQuery,
+    );
+    const vars = listCellVars('a1_steps');
+    expect(sparql).toContain(`?a1_steps rdf:rest* ?${vars.cell}`);
+    expect(sparql).toContain(`?${vars.cell} rdf:first ?${vars.first}`);
   });
 });
