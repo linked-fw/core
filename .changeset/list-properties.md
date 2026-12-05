@@ -9,4 +9,8 @@ List properties: `list: true` declares a property whose value is an ordered `rdf
 - The in-memory store reads and writes list properties too.
 - The decorator states the members' kind: `@literalProperty({path, list: true})` holds literals (tags, language tags), `@objectProperty({path, list: true})` `{id}` references, `@linkedProperty` either; a member of the wrong kind is refused at validation. A list property states no `nodeKind` (nor `datatype`, `shape`, `class`, `contains` or `maxCount`): its list node, a cell or `rdf:nil`, has no `sh:nodeKind`.
 - Breaking: `PropertyShape.in` and `NodeShape.ignoredProperties` are list properties. `in` selects as its members instead of the list's first cell, and is written as an array (`{in: ['a', 'b']}`), not with `rdfList(...)`. `ignoredProperties` is written as an `rdf:List` (cells at `{shape IRI}/ignoredProperties/{i}`) instead of one triple per property, and selects as its members in order.
-- A select types an array of node references (`{id}[]`, alone or mixed with literals) as those members.
+- A select types an array of node references (`{id}[]`, alone or mixed with literals) as those members. A list is read as a whole: a query offers no operations over its members or cells (`.min()`, `.size()`, `.where()`, `.equals()`); its type has none for a list with `{id}` members, and a literal list refuses them when the query is built, saying why.
+- A select types a `boolean[]` property as an array of booleans (it was typed as a single boolean).
+- A sub-shape that redeclares a list property without `list: true` keeps it a list; an override that declares what a list cannot have (`shape`, `class`, `datatype`, `nodeKind`, `contains`, `maxCount`), changes its members' kind, or makes a non-list property a list is refused.
+- `groupBy` refuses a list field as a group key.
+- Live queries: a select of a list depends on its cells' `rdf:first` and `rdf:rest`, and a list write reports them among the predicates it writes.
