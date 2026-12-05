@@ -13,3 +13,5 @@ get slug(): string { return null; }
 sh:pattern "^[a-z]+$" ;
 sh:flags "i" ;
 ```
+
+Only the flags SHACL defines are written (`s`, `m`, `i`): `g`, `y`, `d`, `u` and `v` are left out, as a SHACL engine refuses a flag it does not know. A shape read back as data (`fromWire`) applies its `sh:flags` to the pattern it validates with.

@@ -12,6 +12,7 @@ import {DSL_JSON_COMBINATOR_NAMES, warnOnReservedPropertyLabel} from '../queries
 import {getShapeClass, getSuperShapes} from '../utils/ShapeClass.js';
 import {sharedState} from '../utils/sharedState.js';
 import {childIri} from '../utils/childIri.js';
+import {shaclPatternFlags} from './patternFlags.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import type {ShapeSet} from '../collections/ShapeSet.js';
 import type {List} from './List.class.js';
@@ -1056,8 +1057,9 @@ export function createPropertyShape<
     if (lit.maxLength !== undefined) propertyShape.maxLength = lit.maxLength;
     if (lit.pattern !== undefined) {
       propertyShape.pattern = lit.pattern;
-      // `sh:pattern` is the RegExp's source; its flags are `sh:flags`.
-      if (lit.pattern.flags) propertyShape.flags = lit.pattern.flags;
+      // `sh:pattern` is the RegExp's source; its flags are `sh:flags`, those SHACL defines.
+      const flags = shaclPatternFlags(lit.pattern.flags);
+      if (flags) propertyShape.flags = flags;
     }
     if (lit.languageIn !== undefined) propertyShape.languageIn = [...lit.languageIn];
     if (lit.uniqueLang !== undefined) propertyShape.uniqueLang = lit.uniqueLang;
