@@ -19,6 +19,7 @@ import {lower} from '../queries/lower';
 import {createToSparql, selectToSparql, updateToSparql, updateWhereToSparql} from '../sparql/irToAlgebra';
 import {mapSparqlSelectResult, type SparqlBinding} from '../sparql/resultMapping';
 import {listCellVars} from '../sparql/sparqlUtils';
+import {listFieldValue} from '../queries/listValues';
 import {InMemoryDataset} from '../memory/InMemoryDataset';
 import type {
   IRCreateMutation,
@@ -27,6 +28,7 @@ import type {
   IRUpdateWhereMutation,
 } from '../queries/IntermediateRepresentation';
 import {rdf} from '../ontologies/rdf';
+import {shacl} from '../ontologies/shacl';
 import type {NodeReferenceValue} from '../utils/NodeReference';
 
 const {linkedShape} = linkedPackage('list-properties-test');
@@ -277,5 +279,86 @@ describe('a list property in the in-memory store', () => {
     expect(await read()).toEqual([false, 'b']);
     await Recipe.update({steps: []} as never).for(R1).exec(store);
     expect(await read()).toEqual([]);
+  });
+});
+
+@linkedShape
+class Book extends Shape {
+  static targetClass = ex('Book');
+
+  @literalProperty({path: ex('tags'), list: true})
+  get tags(): string[] {
+    return null;
+  }
+
+  @objectProperty({path: ex('authors'), list: true})
+  get authors(): NodeReferenceValue[] {
+    return null;
+  }
+}
+
+const B1 = `${X}b1`;
+
+describe('a list declared with @literalProperty or @objectProperty', () => {
+  test('the decorator states the members kind; the list node has none', () => {
+    const tags = getPropertyShape(Book.shape, 'tags', false);
+    expect(tags.list).toBe(true);
+    expect(tags.nodeKind).toBeUndefined();
+    expect(tags.listMemberKind?.id).toBe(shacl.Literal.id);
+    const authors = getPropertyShape(Book.shape, 'authors', false);
+    expect(authors.nodeKind).toBeUndefined();
+    expect(authors.listMemberKind?.id).toBe(shacl.IRI.id);
+    expect(getPropertyShape(Recipe.shape, 'steps', false).listMemberKind).toBeUndefined();
+  });
+
+  test('a list states no datatype or nodeKind', () => {
+    expect(() => {
+      @linkedShape
+      class BadLiteralList extends Shape {
+        static targetClass = ex('BadLiteralList');
+        @literalProperty({path: ex('codes'), list: true, datatype: ex('code'), nodeKind: shacl.Literal})
+        get codes(): string[] {
+          return null;
+        }
+      }
+      return BadLiteralList;
+    }).toThrow(/list property "codes" cannot also declare `datatype`, `nodeKind`/);
+  });
+
+  test('a create writes literal cells, an update replaces them', () => {
+    const cell = (i: number) => `<${B1}.tags.${i}>`;
+    const create = createToSparql(
+      lower((Book.create({tags: ['sci-fi', 'classic', 'sci-fi']} as never) as any).withId(B1)) as unknown as IRCreateMutation,
+    );
+    expect(create).toContain(`<${B1}> <${X}tags> ${cell(0)}`);
+    expect(create).toContain(`${cell(0)} rdf:first "sci-fi" .`);
+    expect(create).toContain(`${cell(2)} rdf:first "sci-fi" .`);
+    expect(create).toContain(`${cell(2)} rdf:rest rdf:nil .`);
+    const update = updateToSparql(lower(Book.update({tags: ['classic']} as never).for(B1)) as IRUpdateMutation);
+    expect(update).toContain(`<${B1}> <${X}tags> ?old_tags`);
+    expect(update).toContain(`${cell(0)} rdf:first "classic" .`);
+  });
+
+  test('a member of the wrong kind is refused, by the write and by validation', () => {
+    expect(() => lower((Book.create({tags: [ex('x')]} as never) as any).withId(B1))).toThrow(
+      /list 'tags' must be a literal, got/,
+    );
+    expect(() => lower((Book.create({authors: ['x']} as never) as any).withId(B1))).toThrow(
+      /list 'authors' must be an \{id\} reference, got/,
+    );
+    const tags = getPropertyShape(Book.shape, 'tags', false);
+    expect(() => listFieldValue({property: tags.id, value: ['a', ex('x')]}, B1)).toThrow(
+      /list property "tags" .* must be a literal, got/,
+    );
+  });
+
+  test('round trip in the in-memory store', async () => {
+    const store = new InMemoryDataset();
+    await Book.create({tags: ['sci-fi', 'classic', 'sci-fi'], authors: [ex('a2'), ex('a1')]} as never).withId(B1).exec(store);
+    const read = async () =>
+      (await Book.select((b) => [b.tags, b.authors]).for(B1).exec(store)) as {tags: unknown[]; authors: unknown[]};
+    expect(await read()).toMatchObject({tags: ['sci-fi', 'classic', 'sci-fi'], authors: [ex('a2'), ex('a1')]});
+    await Book.update({tags: ['classic']} as never).for(B1).exec(store);
+    expect((await read()).tags).toEqual(['classic']);
   });
 });
