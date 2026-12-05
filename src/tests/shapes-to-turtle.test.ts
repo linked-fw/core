@@ -26,6 +26,7 @@ import {
   SHAPES_TURTLE_PREFIXES,
 } from '../shapes/shapesToTurtle';
 import {buildNodeShapeData} from '../shapes/syncShapes';
+import {fromWire, toWire} from '../shapes/nodeShapeWire';
 import {lower, type LowerableCreate} from '../queries/lower';
 import {createToAlgebra} from '../sparql/irToAlgebra';
 import {builtInShapeIris} from '../utils/ShapeCatalog';
@@ -319,6 +320,11 @@ class Slugged extends Shape {
   get code(): string {
     return null;
   }
+
+  @literalProperty({path: {id: `${X}tag`}, maxCount: 1, pattern: /^[a-z]+$/giu})
+  get tag(): string {
+    return null;
+  }
 }
 
 describe('a literal property pattern', () => {
@@ -335,6 +341,20 @@ describe('a literal property pattern', () => {
   test('without flags writes no sh:flags', () => {
     expect(block('code')).toContain('  sh:pattern "^[A-Z]+$" .');
     expect(block('code')).not.toContain('sh:flags');
+  });
+
+  test('only the flags SHACL defines (s, m, i) are written: g, y, u, d and v have no sh:flags meaning', () => {
+    expect(block('tag')).toContain('  sh:flags "i" ;');
+    const tag = Slugged.shape.propertyShapes.find((p) => p.label === 'tag')!;
+    expect(tag.flags).toBe('i');
+  });
+
+  test('a shape read back as data validates with its sh:flags', () => {
+    const wire = JSON.parse(JSON.stringify(toWire(Slugged.shape)));
+    // A shape read from a store carries sh:flags as `flags`, without the wire's patternFlags.
+    for (const p of wire.propertyShapes) delete p.patternFlags;
+    const slug = fromWire(wire).propertyShapes.find((p) => p.label === 'slug')!;
+    expect(slug.pattern!.flags).toBe('i');
   });
 
   test('the property shape keeps pattern and flags', () => {
