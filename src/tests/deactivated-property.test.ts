@@ -73,3 +73,42 @@ describe('deactivated property shapes', () => {
     expect(validate(Book, {status: ['a', 'b']}).conforms).toBe(false);
   });
 });
+
+describe('overriding a deactivated or active property', () => {
+  test('an override that does not restate deactivated keeps it', () => {
+    @linkedShape
+    class Novel extends Book {
+      static targetClass = {id: `${X}Novel`};
+      @literalProperty({path: {id: `${X}title`}, maxCount: 1})
+      get title(): string {
+        return null;
+      }
+    }
+    expect(getPropertyShape(Novel.shape, 'title', false).deactivated).toBe(true);
+    expect(validate(Novel, {title: 'ab'}).conforms).toBe(true);
+  });
+
+  test('an override cannot deactivate an inherited active property, and may reactivate one', () => {
+    expect(() => {
+      @linkedShape
+      class Anonymous extends Book {
+        static targetClass = {id: `${X}Anonymous`};
+        @objectProperty({path: {id: `${X}author`}, deactivated: true})
+        get author(): unknown {
+          return null;
+        }
+      }
+      return Anonymous;
+    }).toThrow(/Invalid override for Anonymous\.author: an inherited active property cannot be deactivated/);
+    @linkedShape
+    class Checked extends Book {
+      static targetClass = {id: `${X}Checked`};
+      @literalProperty({path: {id: `${X}title`}, maxCount: 1, deactivated: false})
+      get title(): string {
+        return null;
+      }
+    }
+    expect(getPropertyShape(Checked.shape, 'title', false).deactivated).toBe(false);
+    expect(validate(Checked, {}, {mode: 'complete'}).conforms).toBe(false);
+  });
+});

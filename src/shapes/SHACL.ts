@@ -815,9 +815,9 @@ export function registerPropertyShape(
 }
 
 /**
- * An override inherits every constraint it does not restate: the cardinality and node kind, and
- * the datatype, class, value shape and `contains`. An override that restates only its cardinality
- * must not widen the rest. A constraint of the other kind blocks the inheritance (an override
+ * An override inherits every constraint it does not restate: the cardinality and node kind, the
+ * datatype, class, value shape and `contains`, and `deactivated`. An override that restates only
+ * its cardinality must not widen the rest. A constraint of the other kind blocks the inheritance (an override
  * naming a `class` does not inherit a `datatype`), so the override's own declaration decides.
  */
 const inheritOmittedConstraints = (inherited: PropertyShapeData, override: PropertyShapeData) => {
@@ -854,6 +854,10 @@ const inheritOmittedConstraints = (inherited: PropertyShapeData, override: Prope
   }
   if (!override.contains && !flags[EXPLICIT_NO_CONTAINS_SYMBOL] && inherited.contains) {
     override.contains = true;
+  }
+  // A deactivated property stays deactivated unless the override says otherwise.
+  if (override.deactivated === undefined && inherited.deactivated !== undefined) {
+    override.deactivated = inherited.deactivated;
   }
 };
 
