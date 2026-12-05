@@ -446,7 +446,7 @@ describe('overriding a list property', () => {
     const create = createToSparql(
       lower((TaggedSub.create({labels: ['a']} as never) as any).withId(`${X}t1`)) as unknown as IRCreateMutation,
     );
-    expect(create).toContain(`<${X}t1/labels/0> rdf:first "a" .`);
+    expect(create).toContain(`<${X}t1.labels.0> rdf:first "a" .`);
   });
 
   test('an override that states what a list cannot have, changes its members kind, or makes a list is refused', () => {
@@ -555,7 +555,7 @@ describe('live-query dependencies of a list', () => {
     expect(deps.hidden).toContain(rdf.first.id);
     expect(deps.hidden).toContain(rdf.rest.id);
     // an update of a cell writes what the select read
-    const effects = mutationEffects(List.update({first: 'changed'} as never).for(`${R1}/steps/0`));
+    const effects = mutationEffects(List.update({first: 'changed'} as never).for(`${R1}.steps.0`));
     expect(effects.props).toContain(rdf.first.id);
   });
 
@@ -564,7 +564,7 @@ describe('live-query dependencies of a list', () => {
     expect(effects.props).toContain(`${X}steps`);
     expect(effects.props).toContain(rdf.first.id);
     expect(effects.props).toContain(rdf.rest.id);
-    expect(effects.ids).toContain(`${R1}/steps/0`);
+    expect(effects.ids).toContain(`${R1}.steps.0`);
     // emptying a list removes cells too
     const emptied = mutationEffects(Recipe.update({steps: []} as never).for(R1));
     expect(emptied.props).toContain(rdf.first.id);
