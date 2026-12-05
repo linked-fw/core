@@ -8,6 +8,7 @@ A property decorator takes `deactivated: true` (`sh:deactivated`): the property 
 @linkedShape
 class Book extends Shape {
   static targetClass = ex.Book;
+  @literalProperty({path: ex.title, minCount: 1, maxCount: 1}) get title(): string { return null; }
   @literalProperty({path: ex.isbn, minCount: 1, maxCount: 1, pattern: /^\d{13}$/, deactivated: true})
   get isbn(): string { return null; }
   @literalProperty({path: ex.status, maxCount: 1, defaultValue: 'draft'})
@@ -17,7 +18,8 @@ class Book extends Shape {
 shapesToTurtle([Book]);
 // :Book.isbn   … sh:deactivated "true"^^xsd:boolean ; sh:minCount 1 ; sh:pattern "^\\d{13}$" .
 // :Book.status … sh:defaultValue "draft" .
-validate(Book, {isbn: '12-34'}, {mode: 'complete'}).conforms; // true: no minCount or pattern result for isbn
+validate(Book, {title: 'Dune', isbn: '12-34'}, {mode: 'complete'}).conforms; // true: no pattern result for isbn
+validate(Book, {title: 'Dune'}, {mode: 'complete'}).conforms;                // true: no minCount result for isbn
 ```
 
 - `validate` checks none of a deactivated property's constraints (no `minCount`, `maxCount`, datatype, length, pattern, range or `sh:in` results for it), and its values are not reported as undeclared.
