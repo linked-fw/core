@@ -3,7 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
-import {getAllShapeClasses, getShapeClass} from '../utils/ShapeClass.js';
+import {getAllShapeClasses, getShapeClass, getSuperShapes} from '../utils/ShapeClass.js';
 import {NodeShape, PropertyShape} from './SHACL.js';
 import {
   getPropertyShapes,
@@ -148,9 +148,9 @@ export function buildNodeShapeData(
   // As declared: the shape's own property shapes (its overrides included), deduped by label.
   const seen = new Set<string>();
   const own = getPropertyShapes(nodeShape).filter((ps) => !seen.has(ps.label) && (seen.add(ps.label), true));
-  // A property may only name a group its shape declares; the groups are written nested, owned
-  // through core:propertyGroup, at their minted IRIs.
-  assertDeclaredGroups(nodeShape, own);
+  // A property may only name a group its shape or a super-shape declares; the shape's own groups
+  // are written nested, owned through core:propertyGroup, at their minted IRIs.
+  assertDeclaredGroups(nodeShape, own, getSuperShapes(nodeShape));
   if (nodeShape.groups && nodeShape.groups.length) {
     d.groups = nodeShape.groups.map(buildPropertyGroupData);
   }

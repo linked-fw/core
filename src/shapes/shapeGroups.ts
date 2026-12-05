@@ -157,6 +157,7 @@ export function resolvePropertyGroup(
   nodeShape: NodeShapeData,
   group: ShapeGroup,
   propertyKey: string,
+  ancestors: readonly NodeShapeData[] = [],
 ): NodeReferenceValue {
   if (!group || typeof group !== 'object' || typeof group.key !== 'string') {
     throw new Error(
@@ -164,14 +165,16 @@ export function resolvePropertyGroup(
         `shapeGroups({...}): pass group: groups.<key>, with the groups its shape declares.`,
     );
   }
-  if (!declaredGroups.get(nodeShape)?.has(group)) {
+  // The shape's own group, or one a super-shape declares (an inherited section of the form).
+  const declaring = [nodeShape, ...ancestors].find((shape) => declaredGroups.get(shape)?.has(group));
+  if (!declaring) {
     throw new Error(
       `The property "${propertyKey}" of shape ${nodeShape.id} names the group "${group.key}", ` +
-        `which its shape does not declare. Declare the shape's groups with ` +
+        `which neither its shape nor a super-shape declares. Declare the shape's groups with ` +
         `const groups = shapeGroups({...}), pass @linkedShape({groups}), and use one of them.`,
     );
   }
-  return {id: shapeGroupIri(nodeShape.id, group.key)};
+  return {id: shapeGroupIri(declaring.id, group.key)};
 }
 
 /**
@@ -184,14 +187,15 @@ export function resolvePropertyGroup(
 export function assertDeclaredGroups(
   nodeShape: NodeShapeData,
   properties: ReadonlyArray<{label: string; group?: NodeReferenceValue}>,
+  ancestors: readonly NodeShapeData[] = [],
 ): void {
   assertNoGroupNamedAsProperty(nodeShape, properties.map((p) => p.label));
-  const declared = new Set((nodeShape.groups ?? []).map((g) => g.id));
+  const declared = new Set([nodeShape, ...ancestors].flatMap((shape) => (shape.groups ?? []).map((g) => g.id)));
   for (const property of properties) {
     if (property.group && !declared.has(property.group.id)) {
       throw new Error(
         `The property "${property.label}" of shape ${nodeShape.id} names the group ` +
-          `<${property.group.id}>, which the shape does not declare in its groups.`,
+          `<${property.group.id}>, which neither the shape nor a super-shape declares in its groups.`,
       );
     }
   }
