@@ -35,6 +35,7 @@ export type OverrideField =
   | 'valueShape'
   | 'contains'
   | 'list'
+  | 'deactivated'
   | 'path';
 
 export interface OverrideWidening {
@@ -89,7 +90,7 @@ export function valueShapeNarrows(
 }
 
 /**
- * Every way `override` widens `base`, in a fixed order. `fields` limits the comparison (all eight
+ * Every way `override` widens `base`, in a fixed order. `fields` limits the comparison (all nine
  * by default). The class (`sh:class`) is not compared here: deciding whether one class is
  * narrower than another needs the class hierarchy, so the shape check compares it.
  */
@@ -172,6 +173,12 @@ export function overrideWidenings(
       });
     }
   }
+  if (wants('deactivated') && !base.deactivated && override.deactivated) {
+    out.push({
+      field: 'deactivated',
+      reason: 'an inherited active property cannot be deactivated (its constraints still apply to the sub-shape).',
+    });
+  }
   if (wants('path')) {
     const baseKey = pathKey(base);
     const overrideKey = pathKey(override);
@@ -250,7 +257,7 @@ export function samePathReason(other: PropertyShapeData): string {
 
 /**
  * Compare every own property of a shape known only as data against the property it overrides,
- * all eight cases, and warn. Data-only shapes are registered from store data at runtime and are
+ * all nine cases, and warn. Data-only shapes are registered from store data at runtime and are
  * never refused.
  */
 export function warnDataOnlyOverrides(shape: NodeShapeData, ancestors: NodeShapeData[]): void {

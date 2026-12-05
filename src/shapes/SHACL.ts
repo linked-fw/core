@@ -815,10 +815,11 @@ export function registerPropertyShape(
 }
 
 /**
- * An override inherits every constraint it does not restate: the cardinality and node kind, and
- * the datatype, class, value shape and `contains`. An override that restates only its cardinality
- * must not widen the rest. A constraint of the other kind blocks the inheritance (an override
- * naming a `class` does not inherit a `datatype`), so the override's own declaration decides.
+ * An override inherits every constraint it does not restate: the cardinality and node kind, the
+ * datatype, class, value shape and `contains`, its `group` and `deactivated`. An override that
+ * restates only its cardinality must not widen the rest. A constraint of the other kind blocks the
+ * inheritance (an override naming a `class` does not inherit a `datatype`), so the override's own
+ * declaration decides.
  */
 const inheritOmittedConstraints = (inherited: PropertyShapeData, override: PropertyShapeData) => {
   const flags = override as unknown as ExplicitFlags;
@@ -854,6 +855,12 @@ const inheritOmittedConstraints = (inherited: PropertyShapeData, override: Prope
   }
   if (!override.contains && !flags[EXPLICIT_NO_CONTAINS_SYMBOL] && inherited.contains) {
     override.contains = true;
+  }
+  // An override stays in the inherited property's group unless it names one.
+  if (!override.group && inherited.group) override.group = inherited.group;
+  // A deactivated property stays deactivated unless the override says otherwise.
+  if (override.deactivated === undefined && inherited.deactivated !== undefined) {
+    override.deactivated = inherited.deactivated;
   }
 };
 
@@ -1093,7 +1100,7 @@ export function createPropertyShape<
     onShapeSetup(shapeClass, (shape: NodeShapeData) => {
       // The group is the shape's own: resolved (and checked) once the shape registered its groups.
       if (config.group !== undefined) {
-        propertyShape.group = resolvePropertyGroup(shape, config.group, propertyKey);
+        propertyShape.group = resolvePropertyGroup(shape, config.group, propertyKey, getSuperShapes(shape));
       }
       connectValueShape(config, propertyKey, propertyShape);
       registerPropertyShape(shape, propertyShape);
