@@ -4,8 +4,25 @@
 
 List properties: `list: true` declares a property whose value is an ordered `rdf:List`, read and written as its members.
 
+```ts
+@linkedShape
+class Book extends Shape {
+  static targetClass = ex.Book;
+  @linkedProperty({path: ex.tags, list: true})
+  get tags(): string[] { return null; }
+}
+
+await Book.create({tags: ['sci-fi', 'classic', 'sci-fi']}).withId(book1);
+// writes <book1> ex:tags <book1/tags/0> .
+//        <book1/tags/0> rdf:first "sci-fi" ; rdf:rest <book1/tags/1> .  … <book1/tags/2> rdf:rest rdf:nil .
+await Book.select((b) => [b.tags]).for(book1);
+// {id: '…/book1', tags: ['sci-fi', 'classic', 'sci-fi']}   (list order, duplicates kept)
+```
+
 - A select returns the members in list order (IRIs as `{id}`, literals typed), reading blank-node and IRI cells alike; a cell without `rdf:first` is skipped and a cyclic list stops, each with a warning.
 - A create or update with an array writes the list, with cells minted at `{subject}/{accessor}/{i}` and ending in `rdf:nil`; an update replaces the old cells, which the subject owns.
 - The in-memory store reads and writes list properties too.
 - Breaking: `PropertyShape.in` and `NodeShape.ignoredProperties` are list properties. `in` selects as its members instead of the list's first cell, and is written as an array (`{in: ['a', 'b']}`), not with `rdfList(...)`. `ignoredProperties` is written as an `rdf:List` (cells at `{shape IRI}/ignoredProperties/{i}`) instead of one triple per property, and selects as its members in order.
 - A select types an array of node references (`{id}[]`, alone or mixed with literals) as those members.
+
+Migration: write `in` as a plain array (`{in: rdfList(['a', 'b'])}` → `{in: ['a', 'b']}`), and read a selected `in` / `ignoredProperties` as the array of its members, not as the `{id}` of the first cell.
