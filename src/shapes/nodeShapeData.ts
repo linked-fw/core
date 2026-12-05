@@ -64,6 +64,11 @@ export interface PropertyShapeData {
    * cells are core's `List` shape (`valueShape`), owned (`contains`), one list (`maxCount 1`).
    */
   list?: boolean;
+  /**
+   * The kind of a list property's members: `sh:Literal` (declared with `@literalProperty`) or
+   * `sh:IRI` (`@objectProperty`); unset, a member may be either.
+   */
+  listMemberKind?: NodeReferenceValue;
   /** `sh:flags` — the regular-expression flags of `sh:pattern`. */
   flags?: string;
   /** `sh:languageIn` — the language tags a literal value may carry. */

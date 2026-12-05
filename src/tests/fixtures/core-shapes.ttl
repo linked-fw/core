@@ -233,7 +233,6 @@
   rdfs:label "ignoredProperties" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node :List ;
-  sh:nodeKind sh:IRI ;
   sh:path sh:ignoredProperties ;
   core:contains "true"^^xsd:boolean .
 
@@ -634,7 +633,6 @@
   rdfs:label "in" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node :List ;
-  sh:nodeKind sh:IRI ;
   sh:path sh:in ;
   core:contains "true"^^xsd:boolean .
 
@@ -643,7 +641,6 @@
   rdfs:label "languageIn" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node :List ;
-  sh:nodeKind sh:IRI ;
   sh:path sh:languageIn ;
   core:contains "true"^^xsd:boolean .
 
