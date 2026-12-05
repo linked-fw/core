@@ -87,6 +87,9 @@ export const lowerSelectionPathExpression = (
         if (typeof step.maxCount === 'number') {
           (expr as import('./IntermediateRepresentation.js').IRPropertyExpression).maxCount = step.maxCount;
         }
+        if (step.list) {
+          (expr as import('./IntermediateRepresentation.js').IRPropertyExpression).list = true;
+        }
         return expr;
       }
 

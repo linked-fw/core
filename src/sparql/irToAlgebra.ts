@@ -43,7 +43,7 @@ import type {
   SparqlFilter,
   SparqlGraphTriples,
 } from './SparqlAlgebra.js';
-import {type SparqlCompileOptions, assertSafeIri, generateEntityUri} from './sparqlUtils.js';
+import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars} from './sparqlUtils.js';
 import {referringGraphsForShape, sortGraphSet, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
   selectPlanToSparql,
@@ -55,6 +55,7 @@ import {rdf} from '../ontologies/rdf.js';
 import {shacl} from '../ontologies/shacl.js';
 import {xsd} from '../ontologies/xsd.js';
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
+import {listFieldValue} from '../queries/listValues.js';
 import {
   attachCatalog,
   catalogOf,
@@ -292,6 +293,44 @@ function joinNodes(
   return {type: 'join', left, right};
 }
 
+/** `rdf:rest*`: from a list node to each of its cells (itself included), and `rdf:nil`. */
+const REST_STAR: SparqlTerm = {
+  kind: 'path',
+  value: pathExprToSparql({zeroOrMore: {id: rdf.rest.id}}),
+  uris: [rdf.rest.id],
+};
+
+/**
+ * The cells of the list bound to `headVar` (a projected list property, `list: true`): every
+ * cell with its `rdf:first` and `rdf:rest` (each OPTIONAL, so a malformed cell is still seen),
+ * bound to {@link listCellVars} of the head variable; the result mapper puts the members in order
+ * from them. Blank-node and IRI cells are read alike. It is joined only where the head is bound.
+ */
+function listCellsBlock(headVar: string): SparqlAlgebraNode {
+  const vars = listCellVars(headVar);
+  const cell = varTerm(vars.cell);
+  let cells: SparqlAlgebraNode = {type: 'bgp', triples: [tripleOf(varTerm(headVar), REST_STAR, cell)]};
+  cells = wrapOptional(cells, {type: 'bgp', triples: [tripleOf(cell, iriTerm(rdf.first.id), varTerm(vars.first))]});
+  cells = wrapOptional(cells, {type: 'bgp', triples: [tripleOf(cell, iriTerm(rdf.rest.id), varTerm(vars.rest))]});
+  return cells;
+}
+
+/** The head variable of a property triple that binds a projected list, or undefined. */
+function listHead(triple: SparqlTriple, registry: VariableRegistry): string | undefined {
+  return triple.object.kind === 'variable' && registry.isList(triple.object.name) ? triple.object.name : undefined;
+}
+
+/**
+ * The OPTIONAL block of a property triple. For a projected list property, the block also reads
+ * the list's cells ({@link listCellsBlock}), whichever part of the query made the triple (the
+ * projection, or an inline filter that reads the same path).
+ */
+function propertyBlock(triple: SparqlTriple, registry: VariableRegistry): SparqlAlgebraNode {
+  const head: SparqlAlgebraNode = {type: 'bgp', triples: [triple]};
+  const headVar = listHead(triple, registry);
+  return headVar ? wrapOptional(head, listCellsBlock(headVar)) : head;
+}
+
 function bindingKey(alias: string, property: string): string {
   return `${alias}::${property}`;
 }
@@ -517,6 +556,7 @@ class VariableRegistry {
   private map = new Map<string, string>();
   private usedVarNames = new Set<string>();
   private readonly entries: {alias: string; property: string; variable: string}[] = [];
+  private readonly lists = new Set<string>();
 
   /** Every (alias, property) → variable binding, in the order they were made. */
   bindings(): readonly {alias: string; property: string; variable: string}[] {
@@ -539,6 +579,15 @@ class VariableRegistry {
     this.map.set(this.key(alias, property), variable);
     this.usedVarNames.add(variable);
     this.entries.push({alias, property, variable});
+  }
+
+  /** Mark `variable` as the head of a projected list property, whose cells the select reads. */
+  markList(variable: string): void {
+    this.lists.add(variable);
+  }
+
+  isList(variable: string): boolean {
+    return this.lists.has(variable);
   }
 
   getOrCreate(alias: string, property: string): string {
@@ -613,9 +662,10 @@ function routedGraphsOfShape(shapeId: string, routing: ShapeGraphRouting): reado
  * variable bound through an object property reads the set of that property's value shape (so a
  * traversal's target, a filter's linked node and a nested select all read where their shape is
  * routed), except through a `contains` property: an owned node lives in its owner's graph, so it
- * reads its owner's set. A subject of unknown shape (an object property without a value shape) may be anywhere
- * the routing writes. `undefined` when every subject of known shape reads only the default graph:
- * the query is then compiled exactly as without routing.
+ * reads its owner's set (and so do the cells of a projected list). A subject of unknown shape
+ * (an object property without a value shape) may be anywhere the routing writes. `undefined` when
+ * every subject of known shape reads only the default graph: the query is then compiled exactly
+ * as without routing.
  */
 function routedReadScope(
   rootAlias: string,
@@ -637,6 +687,10 @@ function routedReadScope(
     } else if (ps?.valueShape?.id) {
       bySubject.set(variable, routedGraphsOfShape(ps.valueShape.id, routing));
     }
+  }
+  // A projected list's cells are owned by its subject, as its head is: read in the same graphs.
+  for (const [variable, set] of [...bySubject]) {
+    if (registry.isList(variable)) bySubject.set(listCellVars(variable).cell, set);
   }
   const otherSubjects = routing.allGraphs();
   const onlyDefault = (set: readonly string[]) => set.length === 1 && set[0] === graphs.default;
@@ -999,6 +1053,12 @@ export function selectToAlgebra(
   };
 
   let algebra: SparqlAlgebraNode = requiredBgp;
+  // A projected list whose head the where clause requires: the head is always bound, so its
+  // cells are read next to the required pattern.
+  for (const triple of requiredPropertyTriples) {
+    const headVar = listHead(triple, registry);
+    if (headVar) algebra = wrapOptional(algebra, listCellsBlock(headVar));
+  }
 
   // 5a. Nested-select inner LIMIT/OFFSET → sub-SELECT (single-subject only).
   //     Wrap each root→child paginated traversal in a sub-SELECT that inlines
@@ -1055,7 +1115,7 @@ export function selectToAlgebra(
     // produced a ?childVar. This keeps the flat-row projection unchanged.
     let childBlock: SparqlAlgebraNode = subSelect;
     for (const propTriple of subSelectChildPropertyTriplesByAlias.get(pattern.to) ?? []) {
-      childBlock = wrapOptional(childBlock, {type: 'bgp', triples: [propTriple]});
+      childBlock = wrapOptional(childBlock, propertyBlock(propTriple, registry));
     }
     // OPTIONAL so a parent with an empty (or fully-windowed-out) child set is
     // still returned — the sub-SELECT yields no ?a1 binding, but the parent row
@@ -1109,7 +1169,7 @@ export function selectToAlgebra(
     }
     let subtree: SparqlAlgebraNode = {type: 'bgp', triples: [buildTraverseTriple(pattern)]};
     for (const propTriple of nestedOptionalPropertyTriplesByAlias.get(alias) ?? []) {
-      subtree = wrapOptional(subtree, {type: 'bgp', triples: [propTriple]});
+      subtree = wrapOptional(subtree, propertyBlock(propTriple, registry));
     }
     for (const childAlias of childOptionalAliasesByParent.get(alias) ?? []) {
       subtree = wrapOptional(subtree, buildOptionalTraversalSubtree(childAlias));
@@ -1123,12 +1183,12 @@ export function selectToAlgebra(
     let blockInner: SparqlAlgebraNode = {type: 'bgp', triples: [block.traverseTriple]};
     // Wrap each filter property triple in its own nested OPTIONAL
     for (const propTriple of filterPropertyTriplesMap.get(i) || []) {
-      blockInner = wrapOptional(blockInner, {type: 'bgp', triples: [propTriple]});
+      blockInner = wrapOptional(blockInner, propertyBlock(propTriple, registry));
     }
     // Projected property triples on the filtered alias that aren't part of the
     // filter (e.g. `.where(name=...).select(pp => [pp.hobby])`)
     for (const propTriple of filteredChildPropertyTriplesByAlias.get(block.toAlias) ?? []) {
-      blockInner = wrapOptional(blockInner, {type: 'bgp', triples: [propTriple]});
+      blockInner = wrapOptional(blockInner, propertyBlock(propTriple, registry));
     }
     // Optional child traversal subtrees (nested sub-selects below the filtered
     // alias) — kept inside the block so an empty filter match leaves them unbound
@@ -1156,10 +1216,7 @@ export function selectToAlgebra(
 
   // Wrap each optional property triple in its own OPTIONAL (LeftJoin)
   for (const propTriple of topLevelOptionalPropertyTriples) {
-    algebra = wrapOptional(algebra, {
-      type: 'bgp',
-      triples: [propTriple],
-    });
+    algebra = wrapOptional(algebra, propertyBlock(propTriple, registry));
   }
 
   // 5. Where clause → Filter wrapping (or HAVING if aggregate-containing)
@@ -1263,6 +1320,11 @@ export function selectToAlgebra(
         // Two fields over one path (`{a: p.hobby, b: p.hobby}`) read one variable: project it once.
         if (grouped && projection.some((p) => p.kind === 'variable' && p.name === varName)) continue;
         projection.push({kind: 'variable', name: varName});
+        // A list property's cells, which the result mapper orders the members by.
+        if (item.expression.kind === 'property_expr' && item.expression.list) {
+          const vars = listCellVars(varName);
+          for (const name of [vars.cell, vars.first, vars.rest]) projection.push({kind: 'variable', name});
+        }
       } else if (!varName) {
         // Non-variable expression (binary_expr, function_expr, etc.)
         // → project as (expr AS ?alias)
@@ -1304,6 +1366,9 @@ export function selectToAlgebra(
   if (grouped) {
     hasAggregates = true;
     groupBy = query.groupBy!.map((key) => {
+      if (key.kind === 'property_expr' && key.list) {
+        throw new Error('selectToAlgebra: a group key cannot be a list property (`list: true`): a list is read as a whole.');
+      }
       const name = resolveExpressionVariable(key, registry);
       if (!name) {
         throw new Error('selectToAlgebra: a group key must be a path (a variable), not a computed expression.');
@@ -1473,7 +1538,8 @@ function readsMultiValuedPath(expr: IRExpression, anyMaxCount = false): boolean 
   const reads = (e: IRExpression) => readsMultiValuedPath(e, anyMaxCount);
   switch (expr.kind) {
     case 'property_expr': {
-      if (anyMaxCount) return true;
+      // A list is one value, but its members are read one row per cell.
+      if (anyMaxCount || expr.list) return true;
       // A projected path carries its maxCount; an order or where path is looked up.
       const maxCount = expr.maxCount ?? findPropertyShapeById(expr.property)?.maxCount;
       return !(typeof maxCount === 'number' && maxCount <= 1);
@@ -1917,6 +1983,9 @@ function processExpressionForProperties(
           : optionalPropertyTriples;
         triples.push(triple);
       }
+      // A projected list reads its cells too, also when another part of the query (a filter)
+      // made the triple of its head.
+      if (expr.list) registry.markList(registry.get(expr.sourceAlias, expr.property)!);
       break;
     }
     case 'binary_expr':
@@ -2739,8 +2808,13 @@ function generateNodeDataTriples(
   }
 
   // Field triples
-  for (const field of data.fields) {
-    const propertyTerm = resolvePropertyPredicateTerm(field.property);
+  for (const listedField of data.fields) {
+    const propertyTerm = resolvePropertyPredicateTerm(listedField.property);
+    // A list property writes its cells (a nested create of the first one).
+    const field = {
+      property: listedField.property,
+      value: listFieldValue(listedField, subjectTerm.kind === 'iri' ? subjectTerm.value : undefined),
+    };
 
     // Skip undefined/null values in create
     if (field.value === undefined || field.value === null) {
@@ -3167,8 +3241,14 @@ function processUpdateFields(
   }> = [];
   const cascadeOptionals: SparqlAlgebraNode[] = [];
 
-  for (const field of data.fields) {
-    const propertyTerm = resolvePropertyPredicateTerm(field.property);
+  for (const listedField of data.fields) {
+    const propertyTerm = resolvePropertyPredicateTerm(listedField.property);
+    // A list property replaces its cells: a nested create of the first one (or rdf:nil), and the
+    // old cells go as the owned value they are.
+    const field = {
+      property: listedField.property,
+      value: listFieldValue(listedField, subjectTerm.kind === 'iri' ? subjectTerm.value : undefined),
+    };
     const suffix = propertySuffix(field.property);
     const fieldShape = findPropertyShapeById(field.property);
     // Ownership is the property's own: a `contains` property with a value shape and a simple

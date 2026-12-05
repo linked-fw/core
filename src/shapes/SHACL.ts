@@ -319,6 +319,28 @@ export interface PropertyShapeConfig {
    * Values of the configured property path are sorted by the values of this property path.
    */
   sortBy?: PropertyPathInputList;
+  /**
+   * The value is an ordered `rdf:List`, and the accessor reads and writes its members as an
+   * array, in list order: an IRI member as `{id}`, a literal as its string, number or boolean.
+   *
+   * - A select returns the members in list order (blank-node and IRI cells alike; a cell
+   *   without `rdf:first` is skipped and a cyclic list stops, each with a warning).
+   * - A create or update with an array writes the list, replacing the old one. Its cells are IRIs
+   *   minted under the subject: `{subject}/{accessor}/0`, `{subject}/{accessor}/1`, …, ending in
+   *   `rdf:nil`; an empty array writes `rdf:nil`.
+   * - The cells are owned by the subject (as `contains`): deleting the subject deletes them, the
+   *   members themselves are kept.
+   *
+   * A list property holds one list (`sh:maxCount 1`) of members that are literals or `{id}`
+   * references, so it takes no `shape`, `class`, `datatype`, `nodeKind`, `contains` or
+   * `maxCount`. The decorator states the members' kind: `@literalProperty` takes literals only,
+   * `@objectProperty` `{id}` references only, `@linkedProperty` either.
+   *
+   * @example
+   * \@literalProperty({path: ex.tags, list: true})
+   * get tags(): string[] { return null; }
+   */
+  list?: boolean;
 }
 
 const EXPLICIT_NODE_KIND_SYMBOL = Symbol('explicitNodeKind');
@@ -414,8 +436,8 @@ export class NodeShape extends Shape {
     return null;
   }
 
-  /** `sh:ignoredProperties`. */
-  get ignoredProperties(): ShapeSet<Shape> {
+  /** `sh:ignoredProperties` — an `rdf:List` of the properties, read and written as its members. */
+  get ignoredProperties(): NodeReferenceValue[] {
     return null;
   }
 
@@ -549,8 +571,8 @@ export class PropertyShape extends Shape {
     return null;
   }
 
-  /** `sh:in` — an `rdf:List` of allowed values. */
-  get in(): List {
+  /** `sh:in` — an `rdf:List` of the allowed values, read and written as its members in order. */
+  get in(): (NodeReferenceValue | string | number | boolean)[] {
     return null;
   }
 
@@ -756,6 +778,8 @@ export function registerPropertyShape(
   const inherited = getPropertyShapeData(shape, propertyShape.label, true);
   const existing = getPropertyShapeData(shape, propertyShape.label, false);
   if (!existing && inherited) {
+    const listProblem = listOverrideProblem(inherited, propertyShape);
+    if (listProblem) throwOverrideError(shape, propertyShape, listProblem);
     inheritOmittedConstraints(inherited, propertyShape);
     validateOverrideTightening(shape, inherited, propertyShape);
   } else if (!existing) {
@@ -781,6 +805,17 @@ export function registerPropertyShape(
  */
 const inheritOmittedConstraints = (inherited: PropertyShapeData, override: PropertyShapeData) => {
   const flags = override as unknown as ExplicitFlags;
+  if (inherited.list) {
+    // An override of a list is the list: without `list: true` its decorator's kind (the node kind
+    // it defaulted to) is its members'. `@linkedProperty` keeps the inherited members' kind.
+    if (!override.list) {
+      override.list = true;
+      if (override.nodeKind) override.listMemberKind = override.nodeKind;
+    }
+    if (!override.listMemberKind && inherited.listMemberKind) {
+      override.listMemberKind = inherited.listMemberKind;
+    }
+  }
   if (!flags[EXPLICIT_MIN_COUNT_SYMBOL]) {
     override.minCount = inherited.minCount;
   }
@@ -803,6 +838,31 @@ const inheritOmittedConstraints = (inherited: PropertyShapeData, override: Prope
   if (!override.contains && !flags[EXPLICIT_NO_CONTAINS_SYMBOL] && inherited.contains) {
     override.contains = true;
   }
+};
+
+/**
+ * Why `override` cannot redeclare `inherited` as far as lists go, or undefined. A property that is
+ * not a list cannot become one, and an override of a list (with or without `list: true`) states
+ * none of what a list property cannot (see {@link declareListProperty}).
+ */
+const listOverrideProblem = (inherited: PropertyShapeData, override: PropertyShapeData): string | undefined => {
+  if (!inherited.list) {
+    return override.list ? 'a property that is not a list cannot become one (`list: true`).' : undefined;
+  }
+  if (override.list) return undefined;
+  const flags = override as unknown as ExplicitFlags;
+  const stated = [
+    flags[EXPLICIT_VALUE_SHAPE_SYMBOL] && 'shape',
+    override.class && 'class',
+    override.datatype && 'datatype',
+    flags[EXPLICIT_NODE_KIND_SYMBOL] && 'nodeKind',
+    (override.contains || flags[EXPLICIT_NO_CONTAINS_SYMBOL]) && 'contains',
+    flags[EXPLICIT_MAX_COUNT_SYMBOL] && 'maxCount',
+  ].filter((key): key is string => !!key);
+  return stated.length
+    ? `the inherited property is a list (one rdf:List it owns), so an override cannot declare ` +
+        `${stated.map((k) => `\`${k}\``).join(', ')}.`
+    : undefined;
 };
 
 /**
@@ -855,6 +915,35 @@ const checkDeferredValueShape = (override: PropertyShapeData) => {
     throwOverrideError(deferred.shape, override, widening.reason);
   }
 };
+
+/**
+ * A `list: true` property: one owned `rdf:List` whose cells are core's `List` shape. Its value
+ * shape, ownership and node kind are the list's (the list node is a cell or `rdf:nil`), so the
+ * config may not state them. The decorator's kind applies to the members instead:
+ * `@literalProperty` takes literal members, `@objectProperty` `{id}` references, and
+ * `@linkedProperty` either.
+ */
+function declareListProperty(
+  config: LiteralPropertyShapeConfig | ObjectPropertyShapeConfig,
+  propertyKey: string,
+  propertyShape: PropertyShapeData,
+  memberKind: NodeReferenceValue | null,
+): void {
+  const stated = (['shape', 'class', 'datatype', 'nodeKind', 'contains', 'maxCount'] as const).filter(
+    (key) => (config as LiteralPropertyShapeConfig & ObjectPropertyShapeConfig)[key] !== undefined,
+  );
+  if (stated.length) {
+    throw new Error(
+      `The list property "${propertyKey}" cannot also declare ${stated.map((k) => `\`${k}\``).join(', ')}: ` +
+        `its value is one rdf:List it owns, and its members are literals or {id} references.`,
+    );
+  }
+  propertyShape.list = true;
+  if (memberKind) propertyShape.listMemberKind = memberKind;
+  propertyShape.maxCount = 1;
+  propertyShape.contains = true;
+  propertyShape.valueShape = {id: getNodeShapeUri('@_linked/core', 'List')};
+}
 
 export function createPropertyShape<
   Config extends LiteralPropertyShapeConfig | ObjectPropertyShapeConfig,
@@ -958,6 +1047,9 @@ export function createPropertyShape<
   if (config.sortBy) {
     propertyShape.sortBy = normalizePropertyPath(config.sortBy);
   }
+  if (config.list) {
+    declareListProperty(config, propertyKey, propertyShape, defaultNodeKind);
+  }
   // Arrangement + display metadata. `order` and `group` were declared on the config
   // but never copied onto the property shape, so a declared `sh:order` was silently
   // dropped and every renderer fell back to array position. Carried now, alongside
@@ -968,7 +1060,8 @@ export function createPropertyShape<
   if (config.displayHidden !== undefined)
     propertyShape.displayHidden = config.displayHidden;
 
-  propertyShape.nodeKind = normalizeNodeKind(config.nodeKind, defaultNodeKind);
+  // A list's node kind is left unset: the decorator's kind is its members' (`listMemberKind`).
+  if (!config.list) propertyShape.nodeKind = normalizeNodeKind(config.nodeKind, defaultNodeKind);
   (propertyShape as unknown as ExplicitFlags)[EXPLICIT_NODE_KIND_SYMBOL] =
     config.nodeKind !== undefined;
 

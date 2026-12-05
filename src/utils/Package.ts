@@ -776,9 +776,10 @@ corePackage.linkedShape({
   // Owned by its NodeShape through the `contains` sh:property edge: deleting the NodeShape
   // deletes it.
 })(PropertyShape);
-// List is registered here, by value, because PropertyShape.in below uses it as its value
-// shape. Naming it by string instead would leave it unregistered for anyone who loads the
-// SHACL metamodel without importing shapes/List (backlog 045).
+// List is registered here, by value, because every list property (`list: true`, as
+// PropertyShape.in below) names it as its value shape. Naming it by string alone would leave it
+// unregistered for anyone who loads the SHACL metamodel without importing shapes/List
+// (backlog 045).
 corePackage.linkedShape({
   name: 'List',
 })(List);
@@ -979,11 +980,12 @@ createPropertyShape(
   PropertyShape,
 );
 
-// PropertyShape.in → an rdf:List (owned)
+// PropertyShape.in → an rdf:List of the allowed values (literals or IRIs), read and written as
+// its members
 createPropertyShape(
-  {path: shacl.in, shape: List, maxCount: 1, contains: true},
+  {path: shacl.in, list: true},
   'in',
-  shacl.IRI,
+  null,
   PropertyShape,
 );
 
@@ -1081,8 +1083,9 @@ createPropertyShape(
   shacl.Literal,
   NodeShape,
 );
+// sh:ignoredProperties is an rdf:List (SHACL requires one) of the property IRIs.
 createPropertyShape(
-  {path: shacl.ignoredProperties, shape: Shape},
+  {path: shacl.ignoredProperties, list: true},
   'ignoredProperties',
   shacl.IRI,
   NodeShape,

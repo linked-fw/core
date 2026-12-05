@@ -221,9 +221,10 @@
 <https://linked.cm/shape/core/NodeShape/ignoredProperties>
   a sh:PropertyShape ;
   rdfs:label "ignoredProperties" ;
-  sh:node <https://linked.cm/shape/core/Shape> ;
-  sh:nodeKind sh:IRI ;
-  sh:path sh:ignoredProperties .
+  sh:maxCount "1"^^xsd:integer ;
+  sh:node <https://linked.cm/shape/core/List> ;
+  sh:path sh:ignoredProperties ;
+  core:contains "true"^^xsd:boolean .
 
 <https://linked.cm/shape/core/NodeShape/message>
   a sh:PropertyShape ;
@@ -613,7 +614,6 @@
   rdfs:label "in" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node <https://linked.cm/shape/core/List> ;
-  sh:nodeKind sh:IRI ;
   sh:path sh:in ;
   core:contains "true"^^xsd:boolean .
 

@@ -52,6 +52,8 @@ export type DesugaredPropertyStep = {
   pathExpr?: PathExpr;
   where?: DesugaredWhere;
   maxCount?: number;
+  /** The property is a list (`list: true`), read as its members in order. */
+  list?: true;
 };
 
 export type DesugaredCountStep = {
@@ -183,6 +185,7 @@ const segmentsToSteps = (segments: PropertyShapeData[]): DesugaredPropertyStep[]
     if (typeof seg.maxCount === 'number') {
       step.maxCount = seg.maxCount;
     }
+    if (seg.list) step.list = true;
     return step;
   });
 
@@ -238,6 +241,7 @@ const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
     if (typeof segment.maxCount === 'number') {
       step.maxCount = segment.maxCount;
     }
+    if (segment.list) step.list = true;
     if (entry.scopedFilter && i === filterIndex) {
       step.where = toWhere(entry.scopedFilter);
     }
