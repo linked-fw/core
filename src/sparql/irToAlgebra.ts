@@ -1366,6 +1366,9 @@ export function selectToAlgebra(
   if (grouped) {
     hasAggregates = true;
     groupBy = query.groupBy!.map((key) => {
+      if (key.kind === 'property_expr' && key.list) {
+        throw new Error('selectToAlgebra: a group key cannot be a list property (`list: true`): a list is read as a whole.');
+      }
       const name = resolveExpressionVariable(key, registry);
       if (!name) {
         throw new Error('selectToAlgebra: a group key must be a path (a variable), not a computed expression.');
