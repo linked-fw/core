@@ -142,7 +142,7 @@ core:dependent
 
 core:displayHidden
     a owl:DatatypeProperty ;
-    rdfs:comment "Removes a property from generic rendering without changing its cardinality or meaning."@en ;
+    rdfs:comment "Removes a property from generic rendering without changing its cardinality or meaning. On a property group: the properties stay grouped, but the group is shown as no section (no heading or frame)."@en ;
     rdfs:label "display hidden"@en .
 
 core:displayRank
@@ -192,6 +192,13 @@ core:ontologyHash
     a owl:DatatypeProperty ;
     rdfs:comment "The combined content hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph."@en ;
     rdfs:label "ontology hash"@en .
+
+core:propertyGroup
+    a owl:ObjectProperty ;
+    rdfs:comment "Links a node shape to a property group (sh:PropertyGroup) it declares and owns; its property shapes name the group through sh:group."@en ;
+    rdfs:domain sh:NodeShape ;
+    rdfs:label "property group"@en ;
+    rdfs:range sh:PropertyGroup .
 
 core:package
     a owl:DatatypeProperty ;

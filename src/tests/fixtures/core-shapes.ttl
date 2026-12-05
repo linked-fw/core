@@ -133,6 +133,7 @@
   sh:property :NodeShape.extends ;
   sh:property :NodeShape.generated ;
   sh:property :NodeShape.generatedShapes ;
+  sh:property :NodeShape.groups ;
   sh:property :NodeShape.ignoredProperties ;
   sh:property :NodeShape.message ;
   sh:property :NodeShape.name ;
@@ -217,6 +218,14 @@
   sh:node :NodeShape ;
   sh:nodeKind sh:IRI ;
   sh:path core:generatedShape ;
+  core:contains "true"^^xsd:boolean .
+
+:NodeShape.groups
+  a sh:PropertyShape ;
+  rdfs:label "groups" ;
+  sh:node :PropertyGroup ;
+  sh:nodeKind sh:IRI ;
+  sh:path core:propertyGroup ;
   core:contains "true"^^xsd:boolean .
 
 :NodeShape.ignoredProperties
@@ -450,6 +459,7 @@
   a sh:NodeShape ;
   rdfs:comment "Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)" ;
   sh:property :PropertyGroup.description ;
+  sh:property :PropertyGroup.displayHidden ;
   sh:property :PropertyGroup.order ;
   sh:targetClass sh:PropertyGroup .
 
@@ -459,6 +469,14 @@
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path rdfs:comment .
+
+:PropertyGroup.displayHidden
+  a sh:PropertyShape ;
+  rdfs:label "displayHidden" ;
+  sh:datatype xsd:boolean ;
+  sh:maxCount "1"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path core:displayHidden .
 
 :PropertyGroup.order
   a sh:PropertyShape ;
@@ -727,7 +745,7 @@
 :PropertyShape.order
   a sh:PropertyShape ;
   rdfs:label "order" ;
-  sh:datatype xsd:integer ;
+  sh:datatype xsd:decimal ;
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path sh:order .
