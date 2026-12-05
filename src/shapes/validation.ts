@@ -34,6 +34,9 @@
  * `sh:in`. Each is one entry in {@link CARDINALITY_CONSTRAINTS} or
  * {@link VALUE_CONSTRAINTS}, so adding another is one function and one test.
  *
+ * A deactivated property shape (`sh:deactivated true`) is checked for none of these: its values
+ * are accepted as they are.
+ *
  * Not covered: `sh:languageIn` / `sh:uniqueLang` (skipped at serialization time
  * too, so there is no metadata to check against) and `sh:hasValue`.
  */
@@ -949,6 +952,7 @@ function validateNode(
   // Presence of required properties — only decidable for a complete description.
   if (ctx.mode === 'complete') {
     for (const ps of propertyShapes) {
+      if (ps.deactivated) continue;
       if (typeof ps.minCount !== 'number' || ps.minCount <= 0) continue;
       if (ps.label in obj) continue;
       results.push(
@@ -999,6 +1003,10 @@ function validateProperty(
   walk: WalkContext,
 ): ValidationResult[] {
   const ps = propCtx.propertyShape;
+
+  // A deactivated property shape (`sh:deactivated true`) is declared, so its values are no
+  // undeclared ones, but none of its constraints is checked.
+  if (ps.deactivated) return [];
 
   // `null` clears the property — the same as providing zero values, so clearing
   // a required one is a cardinality violation (both spellings behave alike).

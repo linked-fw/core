@@ -304,6 +304,11 @@ export interface PropertyShapeConfig {
   /** Omit this property from generic rendering (`core:displayHidden`). */
   displayHidden?: boolean;
   /**
+   * `sh:deactivated` — the property shape is switched off: it stays declared (an accessor, a
+   * form field), but a validator checks none of its constraints.
+   */
+  deactivated?: boolean;
+  /**
    * should correlate to the given datatype or class
    */
   defaultValue?: unknown;
@@ -799,9 +804,9 @@ export function registerPropertyShape(
 }
 
 /**
- * An override inherits every constraint it does not restate: the cardinality and node kind, and
- * the datatype, class, value shape and `contains`. An override that restates only its cardinality
- * must not widen the rest. A constraint of the other kind blocks the inheritance (an override
+ * An override inherits every constraint it does not restate: the cardinality and node kind, the
+ * datatype, class, value shape and `contains`, and `deactivated`. An override that restates only
+ * its cardinality must not widen the rest. A constraint of the other kind blocks the inheritance (an override
  * naming a `class` does not inherit a `datatype`), so the override's own declaration decides.
  */
 const inheritOmittedConstraints = (inherited: PropertyShapeData, override: PropertyShapeData) => {
@@ -838,6 +843,10 @@ const inheritOmittedConstraints = (inherited: PropertyShapeData, override: Prope
   }
   if (!override.contains && !flags[EXPLICIT_NO_CONTAINS_SYMBOL] && inherited.contains) {
     override.contains = true;
+  }
+  // A deactivated property stays deactivated unless the override says otherwise.
+  if (override.deactivated === undefined && inherited.deactivated !== undefined) {
+    override.deactivated = inherited.deactivated;
   }
 };
 
@@ -1060,6 +1069,7 @@ export function createPropertyShape<
   if (config.displayRank !== undefined) propertyShape.displayRank = config.displayRank;
   if (config.displayHidden !== undefined)
     propertyShape.displayHidden = config.displayHidden;
+  if (config.deactivated !== undefined) propertyShape.deactivated = config.deactivated;
 
   // A list's node kind is left unset: the decorator's kind is its members' (`listMemberKind`).
   if (!config.list) propertyShape.nodeKind = normalizeNodeKind(config.nodeKind, defaultNodeKind);
