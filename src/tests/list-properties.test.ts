@@ -34,6 +34,7 @@ import type {IDataset} from '../interfaces/IDataset';
 import {Expr} from '../expressions/Expr';
 import {shapeSyncHash} from '../shapes/syncShapes';
 import {graphRoutingFor, setShapeGraphs} from '../utils/graphRouting';
+import {mutationEffects, queryDependencies} from '../queries/queryDependencies';
 
 const {linkedShape} = linkedPackage('list-properties-test');
 const X = 'https://example.org/list#';
@@ -545,5 +546,28 @@ describe('grouping by a list', () => {
         ) as IRSelectQuery,
       ),
     ).toThrow(/groupBy: the field "steps" is a list property and cannot be a group key/);
+  });
+});
+
+describe('live-query dependencies of a list', () => {
+  test('a select of a list depends on the cells it reads', () => {
+    const deps = queryDependencies(Recipe.select((r) => [r.steps]).for(R1));
+    expect(deps.hidden).toContain(rdf.first.id);
+    expect(deps.hidden).toContain(rdf.rest.id);
+    // an update of a cell writes what the select read
+    const effects = mutationEffects(List.update({first: 'changed'} as never).for(`${R1}/steps/0`));
+    expect(effects.props).toContain(rdf.first.id);
+  });
+
+  test('a list replacement reports the cells it writes', () => {
+    const effects = mutationEffects(Recipe.update({steps: ['z']} as never).for(R1));
+    expect(effects.props).toContain(`${X}steps`);
+    expect(effects.props).toContain(rdf.first.id);
+    expect(effects.props).toContain(rdf.rest.id);
+    expect(effects.ids).toContain(`${R1}/steps/0`);
+    // emptying a list removes cells too
+    const emptied = mutationEffects(Recipe.update({steps: []} as never).for(R1));
+    expect(emptied.props).toContain(rdf.first.id);
+    expect(emptied.props).toContain(rdf.rest.id);
   });
 });
