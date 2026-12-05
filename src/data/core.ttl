@@ -21,52 +21,52 @@ core:
 core:AssetPackage
     a owl:Class ;
     rdfs:comment "A package that holds assets (files such as images, documents and data an app uses), with no ontology of its own."@en ;
-    rdfs:label "asset package"@en ;
+    rdfs:label "Asset package"@en ;
     rdfs:subClassOf core:Package .
 
 core:Component
     a owl:Class ;
     rdfs:comment "A linked component a package exports from its components index: a piece of UI code with a linked query, indexed by its export name, start shape and query."@en ;
-    rdfs:label "component"@en .
+    rdfs:label "Component"@en .
 
 core:ComponentsGraph
     a owl:Class ;
     rdfs:comment "A named graph holding one package's component index (the components.ttl its build writes) at one version or branch."@en ;
-    rdfs:label "components graph"@en ;
+    rdfs:label "Components graph"@en ;
     rdfs:subClassOf sd:NamedGraph .
 
 core:DraftGraph
     a owl:Class ;
     rdfs:comment "A named graph of drafts a dataset owns, under its data root; it never feeds the class hierarchy."@en ;
-    rdfs:label "draft graph"@en ;
+    rdfs:label "Draft graph"@en ;
     rdfs:subClassOf sd:NamedGraph .
 
 core:OntologyGraph
     a owl:Class ;
     rdfs:comment "A named graph holding one package's whole ontology data, at {package IRI}/graph/ontology; it feeds the class hierarchy."@en ;
-    rdfs:label "ontology graph"@en ;
+    rdfs:label "Ontology graph"@en ;
     rdfs:subClassOf sd:NamedGraph .
 
 core:OntologyPackage
     a owl:Class ;
     rdfs:comment "A package that holds an ontology (its Turtle data and term module), and may carry shapes for its own terms."@en ;
-    rdfs:label "ontology package"@en ;
+    rdfs:label "Ontology package"@en ;
     rdfs:subClassOf core:Package .
 
 core:OntologyStatus
     a owl:Class ;
     rdfs:comment "The stage an ontology is at in its life: a draft, ready for review, or published."@en ;
-    rdfs:label "ontology status"@en .
+    rdfs:label "Ontology status"@en .
 
 core:OntologySync
     a owl:Class ;
     rdfs:comment "The record the 'default' graph mode of ontology sync keeps in the default graph: the combined hash of the ontology it last wrote there."@en ;
-    rdfs:label "ontology sync"@en .
+    rdfs:label "Ontology sync"@en .
 
 core:Package
     a owl:Class ;
     rdfs:comment "A Linked package as core's package registry records it (getPackageMetadata), typed so on the package's metadata node. A Linked package is an npm package."@en ;
-    rdfs:label "package"@en ;
+    rdfs:label "Package"@en ;
     rdfs:subClassOf <https://linked.cm/ont/npm/Package> .
 
 core:Draft
@@ -77,7 +77,7 @@ core:Draft
 core:PathNode
     a owl:Class ;
     rdfs:comment "An operator node of a SHACL property path that is not a plain predicate or sequence, such as an inverse, alternative or repeated path."@en ;
-    rdfs:label "path node"@en .
+    rdfs:label "Path node"@en .
 
 core:Published
     a owl:NamedIndividual, core:OntologyStatus ;
@@ -92,18 +92,18 @@ core:ReadyForReview
 core:SetComponent
     a owl:Class ;
     rdfs:comment "A linked component that renders a set of nodes (made by linkedSetComponent) rather than one."@en ;
-    rdfs:label "set component"@en ;
+    rdfs:label "Set component"@en ;
     rdfs:subClassOf core:Component .
 
 core:ShapeClass
     a owl:Class ;
     rdfs:comment "The class of shape classes, from core's earlier package metadata model."@en ;
-    rdfs:label "shape class"@en .
+    rdfs:label "Shape class"@en .
 
 core:ShapesGraph
     a owl:Class ;
     rdfs:comment "A named graph holding one package's shapes, at {package IRI}/graph/shapes."@en ;
-    rdfs:label "shapes graph"@en ;
+    rdfs:label "Shapes graph"@en ;
     rdfs:subClassOf sd:NamedGraph .
 
 core:commit
