@@ -1,5 +1,100 @@
 # Changelog
 
+## 5.0.0
+
+### Major Changes
+
+- [#429](https://github.com/linked-fw/core/pull/429) [`71ff2a1`](https://github.com/linked-fw/core/commit/71ff2a1c8a7c06fe7345b71d0a0924ecf607bcb2) Thanks [@flyon](https://github.com/flyon)! - Child IRIs use `.` under their parent: core mints every node that belongs to another at `{parent}.{local}`, so they print as prefixed names.
+  
+  ```ts
+  const {linkedShape} = linkedPackage('my-pkg', {baseUri: 'https://example.org/'});
+  
+  @linkedShape
+  class Book extends Shape {
+    static targetClass = ex.Book;
+    @literalProperty({path: ex.title, maxCount: 1}) get title(): string { return null; }
+    @linkedProperty({path: ex.tags, list: true}) get tags(): string[] { return null; }
+  }
+  
+  shapesToTurtle([Book], {ownNamespace: 'https://example.org/shape/my-pkg/'});
+  // @prefix : <https://example.org/shape/my-pkg/> .
+  // :Book a sh:NodeShape ; sh:property :Book.tags ; sh:property :Book.title .
+  
+  await Book.create({title: 'Dune', tags: ['sci-fi', 'classic']}).withId('https://example.org/book1');
+  // <https://example.org/book1> ex:tags <https://example.org/book1.tags.0> .
+  // <https://example.org/book1.tags.0> rdf:first "sci-fi" ; rdf:rest <https://example.org/book1.tags.1> .
+  ```
+  
+  - Breaking: a property shape is `{shape IRI}.{accessor}` (`https://example.org/shape/my-pkg/Archive.title`), not `{shape IRI}/{accessor}`. `NODE_TYPE_PROPERTY_ID` is `…/shape/core/Shape.$type`.
+  - Breaking: list cells are `{subject}.{accessor}.{i}`, for instance data (`https://example.org/data/a1.tags.0`) and shape lists alike (`….Archive.status.in.0`, `{shape}.ignoredProperties.0`, `{shape}.and.0`, `{shape}.xone.0`, `{property shape}.languageIn.0`); `rdfList(items, {base})` mints `{base}.{i}`.
+  - Breaking: a generated single-owner shape is `{shape}.{accessor}.singleOwner`, its property shape `….singleOwner.owners`.
+  - A package's `shapes.ttl` (`packageShapesTurtle`) binds the package's shape namespace to the empty prefix: `@prefix : <https://example.org/shape/my-pkg/> .`, with `:Archive`, `:Archive.title`. `shapesToTurtle` takes it as `ownNamespace`. Other packages' shapes stay full IRIs.
+  - Result keys, SPARQL variable names and DSL-JSON paths take a property's label from its registered property shape (`propertyLabelOf`), not from the last segment of its IRI.
+  - New exports: `childIri`, `parentIriOf`, `childLocalNameOf`, `propertyLabelOf`.
+  - `SHAPE_HASH_VERSION` 5: every stored shape is rewritten once by the next sync, at its new IRIs.
+  
+  Migration: build a child IRI with `childIri(parent, local)` instead of joining `${shapeIri}/${accessor}`, and take a property's name from `propertyLabelOf(id)` instead of the IRI's last `/` segment. Stored shapes move to the new IRIs on the next sync; list cells already stored at `/` IRIs still read (a select follows `rdf:rest`, whatever the cell IRI), and the next update of that list writes it at the new IRIs.
+
+### Minor Changes
+
+- [#430](https://github.com/linked-fw/core/pull/430) [`a36e199`](https://github.com/linked-fw/core/commit/a36e1997f9169e51b0286d9f89f2140908c6798f) Thanks [@flyon](https://github.com/flyon)! - A property decorator takes `deactivated: true` (`sh:deactivated`): the property stays declared, with its accessor and its constraints, and the shape's Turtle and synced shapes state `sh:deactivated true`.
+  
+  ```ts
+  @linkedShape
+  class Book extends Shape {
+    static targetClass = ex.Book;
+    @literalProperty({path: ex.title, minCount: 1, maxCount: 1}) get title(): string { return null; }
+    @literalProperty({path: ex.isbn, minCount: 1, maxCount: 1, pattern: /^\d{13}$/, deactivated: true})
+    get isbn(): string { return null; }
+    @literalProperty({path: ex.status, maxCount: 1, defaultValue: 'draft'})
+    get status(): string { return null; }
+  }
+  
+  shapesToTurtle([Book]);
+  // :Book.isbn   … sh:deactivated "true"^^xsd:boolean ; sh:minCount 1 ; sh:pattern "^\\d{13}$" .
+  // :Book.status … sh:defaultValue "draft" .
+  validate(Book, {title: 'Dune', isbn: '12-34'}, {mode: 'complete'}).conforms; // true: no pattern result for isbn
+  validate(Book, {title: 'Dune'}, {mode: 'complete'}).conforms;                // true: no minCount result for isbn
+  ```
+  
+  - `validate` checks none of a deactivated property's constraints (no `minCount`, `maxCount`, datatype, length, pattern, range or `sh:in` results for it), and its values are not reported as undeclared.
+  - A property's `defaultValue` is now written as `sh:defaultValue` by `shapesToTurtle` and shape sync.
+  - An override of an inherited property keeps its `deactivated` unless it restates it; an override cannot deactivate an inherited active property (refused, as other widenings), and may reactivate a deactivated one with `deactivated: false`.
+
+## 4.0.0
+
+### Major Changes
+
+- [#428](https://github.com/linked-fw/core/pull/428) [`34e11a1`](https://github.com/linked-fw/core/commit/34e11a147e305d20ef5a6514722b0ad8940561d2) Thanks [@flyon](https://github.com/flyon)! - List properties: `list: true` declares a property whose value is an ordered `rdf:List`, read and written as its members.
+  
+  ```ts
+  @linkedShape
+  class Book extends Shape {
+    static targetClass = ex.Book;
+    @literalProperty({path: ex.tags, list: true})
+    get tags(): string[] { return null; }
+  }
+  
+  await Book.create({tags: ['sci-fi', 'classic', 'sci-fi']}).withId(book1);
+  // writes <book1> ex:tags <book1/tags/0> .
+  //        <book1/tags/0> rdf:first "sci-fi" ; rdf:rest <book1/tags/1> .  … <book1/tags/2> rdf:rest rdf:nil .
+  await Book.select((b) => [b.tags]).for(book1);
+  // {id: '…/book1', tags: ['sci-fi', 'classic', 'sci-fi']}   (list order, duplicates kept)
+  ```
+  
+  - A select returns the members in list order (IRIs as `{id}`, literals typed), reading blank-node and IRI cells alike; a cell without `rdf:first` is skipped and a cyclic list stops, each with a warning.
+  - A create or update with an array writes the list, with cells minted at `{subject}/{accessor}/{i}` and ending in `rdf:nil`; an update replaces the old cells, which the subject owns.
+  - The in-memory store reads and writes list properties too.
+  - The decorator states the members' kind: `@literalProperty({path, list: true})` holds literals (tags, language tags), `@objectProperty({path, list: true})` `{id}` references, `@linkedProperty` either; a member of the wrong kind is refused at validation. A list property states no `nodeKind` (nor `datatype`, `shape`, `class`, `contains` or `maxCount`): its list node, a cell or `rdf:nil`, has no `sh:nodeKind`.
+  - Breaking: `PropertyShape.in` and `NodeShape.ignoredProperties` are list properties. `in` selects as its members instead of the list's first cell, and is written as an array (`{in: ['a', 'b']}`), not with `rdfList(...)`. `ignoredProperties` is written as an `rdf:List` (cells at `{shape IRI}/ignoredProperties/{i}`) instead of one triple per property, and selects as its members in order.
+  - A select types an array of node references (`{id}[]`, alone or mixed with literals) as those members. A list is read as a whole: a query offers no operations over its members or cells (`.min()`, `.size()`, `.where()`, `.equals()`); its type has none for a list with `{id}` members, and a literal list refuses them when the query is built, saying why.
+  - A select types a `boolean[]` property as an array of booleans (it was typed as a single boolean).
+  - A sub-shape that redeclares a list property without `list: true` keeps it a list; an override that declares what a list cannot have (`shape`, `class`, `datatype`, `nodeKind`, `contains`, `maxCount`), changes its members' kind, or makes a non-list property a list is refused.
+  - `groupBy` refuses a list field as a group key.
+  - Live queries: a select of a list depends on its cells' `rdf:first` and `rdf:rest`, and a list write reports them among the predicates it writes.
+  
+  Migration: write `in` as a plain array (`{in: rdfList(['a', 'b'])}` → `{in: ['a', 'b']}`), and read a selected `in` / `ignoredProperties` as the array of its members, not as the `{id}` of the first cell.
+
 ## 3.0.0
 
 ### Major Changes
