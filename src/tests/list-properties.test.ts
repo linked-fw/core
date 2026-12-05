@@ -30,6 +30,7 @@ import type {
 import {rdf} from '../ontologies/rdf';
 import {shacl} from '../ontologies/shacl';
 import type {NodeReferenceValue} from '../utils/NodeReference';
+import {shapeSyncHash} from '../shapes/syncShapes';
 
 const {linkedShape} = linkedPackage('list-properties-test');
 const X = 'https://example.org/list#';
@@ -478,5 +479,17 @@ describe('overriding a list property', () => {
       }
       return ListNotes;
     }).toThrow(/Invalid override for ListNotes\.notes: a property that is not a list cannot become one/);
+  });
+});
+
+describe('the shape sync hash of a list', () => {
+  test('keeps the order of list values, and ignores the order of set values', () => {
+    const iri = `${X}HashShape`;
+    const prop = (values: unknown[]) => ({id: `${iri}/p`, path: ex('p'), in: values});
+    const hash = (data: Record<string, unknown>) => shapeSyncHash(data, iri);
+    expect(hash({properties: [prop(['a', 'b'])]})).not.toBe(hash({properties: [prop(['b', 'a'])]}));
+    expect(hash({ignoredProperties: [ex('a'), ex('b')]})).not.toBe(hash({ignoredProperties: [ex('b'), ex('a')]}));
+    const other = {id: `${iri}/q`, path: ex('q')};
+    expect(hash({properties: [prop(['a']), other]})).toBe(hash({properties: [other, prop(['a'])]}));
   });
 });
