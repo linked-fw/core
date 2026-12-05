@@ -16,6 +16,7 @@ import {createNodeShapeData, type NodeShapeData} from '../shapes/nodeShapeData.j
 import {Shape, type ShapeConstructor} from '../shapes/Shape.js';
 import {List} from '../shapes/List.class.js';
 import {PropertyGroup} from '../shapes/PropertyGroup.class.js';
+import {declareShapeGroups, type ShapeGroups} from '../shapes/shapeGroups.js';
 import {sharedState} from './sharedState.js';
 import {coreOntology} from '../ontologies/linked-core.js';
 import {rdf} from '../ontologies/rdf.js';
@@ -220,6 +221,13 @@ export type ShapeConfig = {
    * (sh:ignoredProperties).
    */
   ignoredProperties?: NodeReferenceValue[];
+  /**
+   * The shape's property groups (`sh:PropertyGroup`): the sections of its form. Declare them
+   * with `const groups = shapeGroups({basics: {label: 'Basics', order: 1}})`, pass them here,
+   * and name one on a property as `group: groups.basics`. Each is written with an IRI minted
+   * under the shape's IRI (`{shape IRI}.{key}`).
+   */
+  groups?: ShapeGroups;
   /**
    * This shape deliberately shares its targetClass with another shape that is not its
    * super-shape (core's `PathList` and `List` both target `rdf:List`), or borrows its parent's
@@ -540,6 +548,11 @@ export function linkedPackage(
         if (options.sharedTargetClass)
         {
           nodeShape.sharedTargetClass = true;
+        }
+        // Before the property callbacks below, which resolve each property's group against them.
+        if (options.groups)
+        {
+          declareShapeGroups(nodeShape, options.groups);
         }
       }
 
@@ -1038,9 +1051,9 @@ createPropertyShape(
   PropertyShape,
 );
 
-// PropertyShape.order / group
+// PropertyShape.order / group. SHACL's sh:order values are decimals (as PropertyGroup.order).
 createPropertyShape(
-  {path: shacl.order, datatype: xsd.integer, maxCount: 1},
+  {path: shacl.order, datatype: xsd.decimal, maxCount: 1},
   'order',
   shacl.Literal,
   PropertyShape,
@@ -1126,6 +1139,16 @@ createPropertyShape(
 createPropertyShape(
   {path: coreOntology.generatedShape, shape: NodeShape, contains: true},
   'generatedShapes',
+  shacl.IRI,
+  NodeShape,
+);
+
+// NodeShape.groups (core:propertyGroup — the property groups the shape declares,
+// `@linkedShape({groups})`: owned, so deleting the shape deletes them, and written nested in the
+// shape's own create; its property shapes name them through sh:group).
+createPropertyShape(
+  {path: coreOntology.propertyGroup, shape: PropertyGroup, contains: true},
+  'groups',
   shacl.IRI,
   NodeShape,
 );

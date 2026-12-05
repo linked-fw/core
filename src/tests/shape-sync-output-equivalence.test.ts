@@ -212,9 +212,14 @@ const SHAPE_HASH_LEDGER: ReadonlyArray<{version: number; goldenDigest: string}> 
   // sh:ignoredProperties is a list property, written as an rdf:List; this fixture has none, so its
   // golden is unchanged.
   {version: 4, goldenDigest: 'f378a93237c5680c3f5bd5f2ed2983bca5067910426552aacf04cc58bb7a5939'},
+  // A shape's declared property groups as sh:PropertyGroup nodes it owns; this fixture has none,
+  // so its golden is unchanged.
+  {version: 5, goldenDigest: 'f378a93237c5680c3f5bd5f2ed2983bca5067910426552aacf04cc58bb7a5939'},
   // Child IRIs with `.`: property shapes at `{shape}.{accessor}`, list cells at `{ps}.in.{i}`,
   // single-owner shapes at `{shape}.{accessor}.singleOwner` and their `….owners`.
-  {version: 5, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
+  {version: 6, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
+  // Property groups at `{shape}.{key}`; this fixture has none, so its golden is unchanged.
+  {version: 7, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
 ];
 
 const insertDataOf = (updates: string[]) => {
