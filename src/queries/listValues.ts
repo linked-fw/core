@@ -7,12 +7,30 @@ import type {IRFieldUpdate, IRFieldValue, IRNodeData} from './IntermediateRepres
 import {findPropertyShapeById, getPropertyShapes, type PropertyShapeData} from '../shapes/nodeShapeData.js';
 import {getNodeShape} from '../utils/ShapeClass.js';
 import {rdf} from '../ontologies/rdf.js';
+import {shacl} from '../ontologies/shacl.js';
 
 /** Whether a value is a nested create (`IRNodeData`), not a literal or an `{id}` reference. */
 const isNodeData = (value: unknown): value is IRNodeData =>
   !!value && typeof value === 'object' && 'shape' in value && 'fields' in value;
 
 const describe = (ps: PropertyShapeData): string => `"${ps.label}" (${ps.id})`;
+
+/**
+ * Why `member` cannot be a member of the list property `ps`, as the rest of a sentence starting
+ * "A member of the list …", or undefined when it can. A member is a literal or an `{id}`
+ * reference; a list declared with `@literalProperty` takes literals only, one declared with
+ * `@objectProperty` references only.
+ */
+export function listMemberProblem(ps: PropertyShapeData, member: unknown): string | undefined {
+  const isReference = !!member && typeof member === 'object' && !Array.isArray(member) && !isNodeData(member) &&
+    'id' in member && Object.keys(member).length === 1;
+  const isLiteral = ['string', 'number', 'boolean'].includes(typeof member) || member instanceof Date;
+  const got = `got ${JSON.stringify(member)}`;
+  if (!isReference && !isLiteral) return `must be a literal or an {id} reference, ${got}`;
+  if (ps.listMemberKind?.id === shacl.Literal.id && !isLiteral) return `must be a literal, ${got}`;
+  if (ps.listMemberKind?.id === shacl.IRI.id && !isReference) return `must be an {id} reference, ${got}`;
+  return undefined;
+}
 
 /**
  * The value a field writes. For a list property (`list: true`) given an array of members, that is
@@ -41,13 +59,8 @@ export function listFieldValue(field: IRFieldUpdate, subjectId: string | undefin
   }
   const members = field.value;
   for (const member of members) {
-    if (Array.isArray(member) || isNodeData(member) || (member !== null && typeof member === 'object' &&
-      !(member instanceof Date) && !('id' in member && Object.keys(member).length === 1))) {
-      throw new Error(
-        `A member of the list property ${describe(ps)} must be a literal or an {id} reference, ` +
-          `got ${JSON.stringify(member)}.`,
-      );
-    }
+    const problem = listMemberProblem(ps, member);
+    if (problem) throw new Error(`A member of the list property ${describe(ps)} ${problem}.`);
   }
   const cellShape = ps.valueShape && getNodeShape(ps.valueShape);
   const cellProps = cellShape ? getPropertyShapes(cellShape) : [];

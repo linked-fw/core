@@ -53,6 +53,7 @@ import {
 import {superClassesOf} from '../ontology/classHierarchy.js';
 import {isExpressionNode} from '../expressions/ExpressionNode.js';
 import {asContextRef} from '../queries/QueryContext.js';
+import {listMemberProblem} from '../queries/listValues.js';
 import {describeUnresolved, unresolvedValueShapeDetails} from '../utils/unresolvedShape.js';
 
 /**
@@ -1049,18 +1050,12 @@ function listViolations(value: unknown, propCtx: PropertyContext): ValidationRes
       ),
     ];
   }
-  return value
-    .filter(
-      (member) =>
-        !(['string', 'number', 'boolean'].includes(typeof member) || member instanceof Date || isNodeReference(member)),
-    )
-    .map((member) =>
-      violation(
-        propCtx,
-        shacl.NodeKindConstraintComponent,
-        `A member of the list '${label}' must be a literal or an {id} reference, got ${JSON.stringify(member)}.`,
-      ),
-    );
+  return value.flatMap((member) => {
+    const problem = listMemberProblem(propCtx.propertyShape, member);
+    return problem
+      ? [violation(propCtx, shacl.NodeKindConstraintComponent, `A member of the list '${label}' ${problem}.`)]
+      : [];
+  });
 }
 
 /** A property's value(s) as an array — a single value becomes a one-element one. */

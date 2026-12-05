@@ -223,7 +223,6 @@
   rdfs:label "ignoredProperties" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node <https://linked.cm/shape/core/List> ;
-  sh:nodeKind sh:IRI ;
   sh:path sh:ignoredProperties ;
   core:contains "true"^^xsd:boolean .
 
@@ -615,7 +614,6 @@
   rdfs:label "in" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node <https://linked.cm/shape/core/List> ;
-  sh:nodeKind sh:IRI ;
   sh:path sh:in ;
   core:contains "true"^^xsd:boolean .
 
