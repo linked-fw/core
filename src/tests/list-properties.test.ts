@@ -31,6 +31,7 @@ import {rdf} from '../ontologies/rdf';
 import {shacl} from '../ontologies/shacl';
 import type {NodeReferenceValue} from '../utils/NodeReference';
 import type {IDataset} from '../interfaces/IDataset';
+import {Expr} from '../expressions/Expr';
 import {shapeSyncHash} from '../shapes/syncShapes';
 import {graphRoutingFor, setShapeGraphs} from '../utils/graphRouting';
 
@@ -530,5 +531,19 @@ describe('reading a list in a routed or filtered select', () => {
     const vars = listCellVars('a1_steps');
     expect(sparql).toContain(`?a1_steps rdf:rest* ?${vars.cell}`);
     expect(sparql).toContain(`?${vars.cell} rdf:first ?${vars.first}`);
+  });
+});
+
+describe('grouping by a list', () => {
+  test('a list field is refused as a group key', () => {
+    expect(() =>
+      selectToSparql(
+        lower(
+          (Recipe.select((r) => ({steps: r.steps, n: Expr.count()})) as unknown as {groupBy(k: string): never}).groupBy(
+            'steps',
+          ),
+        ) as IRSelectQuery,
+      ),
+    ).toThrow(/groupBy: the field "steps" is a list property and cannot be a group key/);
   });
 });
