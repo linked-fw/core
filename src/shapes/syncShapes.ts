@@ -83,7 +83,8 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   if (ps.valueShape) d.valueShape = ps.valueShape;
   if (ps.contains) d.contains = true;
   if (ps.flags) d.flags = ps.flags;
-  if (ps.languageIn) d.languageIn = rdfList(ps.languageIn, {base: childIri(psIri, 'languageIn')});
+  // A list property, as `in`: cells at `${psIri}.languageIn.{i}`.
+  if (ps.languageIn) d.languageIn = ps.languageIn;
   if (ps.uniqueLang !== undefined) d.uniqueLang = ps.uniqueLang;
   if (typeof ps.qualifiedMinCount === 'number') d.qualifiedMinCount = ps.qualifiedMinCount;
   if (ps.deactivated !== undefined) d.deactivated = ps.deactivated;
