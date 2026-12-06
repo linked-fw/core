@@ -1247,13 +1247,13 @@ createPropertyShape(
   NodeShape,
 );
 
-// PropertyShape.flags (the sh:pattern flags), languageIn (an owned rdf:List, as `in`),
+// PropertyShape.flags (the sh:pattern flags), languageIn (a list property, as `in`),
 // uniqueLang, qualifiedMinCount and nested property shapes (sh:property, owned).
 createPropertyShape({path: shacl.flags, datatype: xsd.string, maxCount: 1}, 'flags', shacl.Literal, PropertyShape);
 createPropertyShape(
-  {path: shacl.languageIn, shape: List, maxCount: 1, contains: true},
+  {path: shacl.languageIn, list: true},
   'languageIn',
-  shacl.IRI,
+  shacl.Literal,
   PropertyShape,
 );
 createPropertyShape(
