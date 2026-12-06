@@ -603,6 +603,8 @@ needs a shape's full property set follows `core:isExtending` (the property reade
 the registry for a shape known only as data, and end its chain at the root `Shape`, whose `label`
 and `type` every shape inherits). SHACL applies a super-shape to a sub-shape's instances through its
 `sh:targetClass` and `rdfs:subClassOf`.
+No `sh:node` to the super-shape is written: through the target class SHACL already applies it, so
+it would be checked twice and each failure reported twice.
 
 **`shapes.ttl`** (`@_linked/core/shapes/shapesToTurtle`, server only):
 

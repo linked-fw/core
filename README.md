@@ -1791,9 +1791,38 @@ Override behavior:
   as an `override-not-tightened` error.
 - A shape known only as data (registered from a store at runtime) is never refused: every case is
   a warning there, and an `override-not-tightened` warning in the shape check.
-- An override that omits `minCount`, `maxCount`, `nodeKind`, `datatype`, `class`, value `shape` or
-  `contains` keeps the inherited value.
-- `pattern` and the other value constraints are not compared.
+- An override inherits every constraint it does not restate: `minCount`, `maxCount`, `nodeKind`,
+  `datatype`, `class`, value `shape`, `contains`, `list`, `group`, `deactivated`, and the value
+  constraints (`pattern` with its flags, `minLength`, `maxLength`, `minInclusive`, `maxInclusive`,
+  `minExclusive`, `maxExclusive`, `in`, `languageIn`, `uniqueLang`, `hasValue`, `equals`, `disjoint`,
+  `lessThan`, `lessThanOrEquals`). `validate`, `getUniquePropertyShapes` and the form readers see
+  them on the override. A shape known only as data inherits the value constraints it omits too.
+- A restated value constraint may only tighten: `minLength` up and `maxLength` down, a lower bound
+  (`minInclusive`, `minExclusive`) up and an upper bound (`maxInclusive`, `maxExclusive`) down,
+  `in` and `languageIn` a subset of the inherited values, `uniqueLang` from `false` to `true` only.
+  A `pattern` must be the same source with the same flags (whether another pattern admits less
+  cannot be decided), and `hasValue`, `equals`, `disjoint`, `lessThan` and `lessThanOrEquals` must
+  be the inherited value. Anything else is a widening.
+
+```typescript
+@linkedShape
+export class Employee extends Person {
+  // Person declares `@literalProperty({path: ex.email, pattern: /^[^@\s]+@[^@\s]+$/, maxLength: 80})`.
+  // The override keeps the pattern and maxLength and adds required.
+  @literalProperty({path: ex.email, required: true})
+  declare email: string;
+}
+
+validate(Employee, {email: 'not-an-email'}); // a sh:PatternConstraintComponent violation
+```
+
+What it means in SHACL: shapes are stored as declared, with their own property shapes plus
+`core:isExtending` to the shape they extend. `extends` requires the ontology to state
+`C rdfs:subClassOf D` for the two target classes (the shape check reports `extends-without-subclass`
+otherwise), so a SHACL validator applies both shapes to a node of the sub-class through
+`sh:targetClass`, and their constraints combine: an override can only add to the inherited ones. An
+outside validator needs the ontology loaded with the data to see the sub-class relation. Core writes
+no `sh:node` to the parent shape: it would check the parent twice and report each failure twice.
 
 ## Dynamic Query Building
 

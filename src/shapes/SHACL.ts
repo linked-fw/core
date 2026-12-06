@@ -29,6 +29,7 @@ import {
 } from './nodeShapeData.js';
 import {
   inheritedSamePath,
+  inheritValueConstraints,
   overrideWidenings,
   samePathReason,
   valueShapeNarrows,
@@ -817,8 +818,10 @@ export function registerPropertyShape(
 
 /**
  * An override inherits every constraint it does not restate: the cardinality and node kind, the
- * datatype, class, value shape and `contains`, its `group` and `deactivated`. An override that
- * restates only its cardinality must not widen the rest. A constraint of the other kind blocks the
+ * datatype, class, value shape and `contains`, its `group` and `deactivated`, and the value
+ * constraints (pattern and flags, length and range bounds, `in`, `languageIn`, `uniqueLang`,
+ * `hasValue` and the pair constraints). An override that restates only its cardinality must not
+ * widen the rest. A constraint of the other kind blocks the
  * inheritance (an override naming a `class` does not inherit a `datatype`), so the override's own
  * declaration decides.
  */
@@ -863,6 +866,7 @@ const inheritOmittedConstraints = (inherited: PropertyShapeData, override: Prope
   if (override.deactivated === undefined && inherited.deactivated !== undefined) {
     override.deactivated = inherited.deactivated;
   }
+  inheritValueConstraints(inherited, override);
 };
 
 /**
