@@ -12,6 +12,10 @@ import {registerRuntimeShape} from '../shapes/registerRuntimeShape';
 import {getNodeShape} from '../utils/ShapeClass';
 import {validate} from '../shapes/validation';
 import {shacl} from '../ontologies/shacl';
+import {shapesToTurtle} from '../shapes/shapesToTurtle';
+import {declaredPropertyShape} from '../shapes/nodeShapeData';
+import {toWire} from '../shapes/nodeShapeWire';
+import {ShapeCatalog} from '../utils/ShapeCatalog';
 
 const {linkedShape} = linkedPackage('override-value-constraints-test');
 const ex = (term: string) => ({id: `http://example.org/override/${term}`});
@@ -211,6 +215,97 @@ describe('decorated overrides', () => {
     expect(() => linkedShape(override(name, label, config))).toThrow(
       new RegExp(`Invalid override for ${name}\\.${label}: ${message.source}`),
     );
+  });
+});
+
+describe('an override is stored as declared', () => {
+  @linkedShape
+  class VRequired extends VPerson {
+    static targetClass = ex('VRequired');
+    @literalProperty({path: ex('email'), required: true})
+    get email(): string {
+      return '';
+    }
+  }
+
+  /** The override's own property shape block in the shape's Turtle. */
+  const emailBlock = (ttl: string) => ttl.split('\n\n').find((b) => b.includes('VRequired.email>\n'))!;
+
+  test("an override restating only `required` writes only sh:minCount 1, its path and label", () => {
+    expect(emailBlock(shapesToTurtle([VRequired]))).toBe(
+      `<${VRequired.shape.id}.email>\n` +
+        `  a sh:PropertyShape ;\n` +
+        `  rdfs:label "email" ;\n` +
+        `  sh:minCount "1"^^xsd:integer ;\n` +
+        `  sh:path <http://example.org/override/email> .\n`,
+    );
+  });
+
+  test("validation still enforces the parent's pattern and maxCount", () => {
+    const email = getPropertyShape(VRequired.shape, 'email')!;
+    expect([...email.inheritedFields!].sort()).toEqual(
+      ['flags', 'maxCount', 'maxLength', 'minLength', 'nodeKind', 'pattern'],
+    );
+    const ids = (value: Record<string, unknown>) =>
+      validate(VRequired, value).results.map((r) => r.sourceConstraintComponent.id);
+    expect(ids({email: 'not-an-email'})).toEqual([shacl.PatternConstraintComponent.id]);
+    expect(ids({email: ['a@example.org', 'b@example.org']})).toEqual([shacl.MaxCountConstraintComponent.id]);
+    expect(ids({})).toEqual([shacl.MinCountConstraintComponent.id]);
+  });
+
+  /** VRequired's declared data under another IRI: what a store holds for it. */
+  const declaredCopy = (name: string): NodeShapeData => {
+    const wire = toWire(VRequired.shape);
+    return {
+      ...wire,
+      id: `http://example.org/override/shape/${name}`,
+      label: name,
+      targetClass: ex(name),
+      propertyShapes: wire.propertyShapes.map((ps) => ({
+        ...declaredPropertyShape(ps as unknown as Parameters<typeof declaredPropertyShape>[0]),
+        id: `http://example.org/override/shape/${name}/${ps.label}`,
+        pattern: undefined,
+      })),
+    } as unknown as NodeShapeData;
+  };
+  const constraints = (shape: NodeShapeData) => {
+    const ps = getPropertyShape(shape, 'email')!;
+    return {
+      minCount: ps.minCount,
+      maxCount: ps.maxCount,
+      nodeKind: ps.nodeKind,
+      pattern: ps.pattern?.source,
+      flags: ps.flags,
+      minLength: ps.minLength,
+      maxLength: ps.maxLength,
+      inherited: [...(ps.inheritedFields ?? [])].sort(),
+    };
+  };
+
+  test('data -> register -> validate gives the decorated shape back', () => {
+    const stored = declaredCopy('VRequiredStored');
+    expect(constraints(stored)).toMatchObject({maxCount: undefined, pattern: undefined, inherited: []});
+    registerRuntimeShape(stored);
+    expect(warnings()).toEqual([]);
+    const shape = getNodeShape(stored.id)!;
+    expect(constraints(shape)).toEqual(constraints(VRequired.shape));
+    expect(validate(shape, {email: 'not-an-email'}).results.map((r) => r.sourceConstraintComponent.id)).toEqual([
+      shacl.PatternConstraintComponent.id,
+    ]);
+  });
+
+  test('a wire of the registered shape registers the same, its inherited fields taken again', () => {
+    const wire = toWire(VRequired.shape);
+    registerRuntimeShape({...wire, id: 'http://example.org/override/shape/VRequiredWire', targetClass: ex('VRequiredWire')});
+    expect(constraints(getNodeShape('http://example.org/override/shape/VRequiredWire')!)).toEqual(
+      constraints(VRequired.shape),
+    );
+  });
+
+  test('a catalog read from data inherits as registration does', () => {
+    const catalog = ShapeCatalog.from([toWire(VPerson.shape), declaredCopy('VRequiredCatalog')]);
+    const shape = catalog.nodeShapes.get('http://example.org/override/shape/VRequiredCatalog')!;
+    expect(constraints(shape)).toEqual(constraints(VRequired.shape));
   });
 });
 

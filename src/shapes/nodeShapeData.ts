@@ -85,7 +85,59 @@ export interface PropertyShapeData {
   severity?: NodeReferenceValue;
   /** `sh:property` — property shapes nested under this one, by IRI. */
   properties?: NodeReferenceValue[];
+  /**
+   * The fields of an override (a property a sub-shape redeclares) that hold values it inherited
+   * rather than declared. The registry keeps them, so validation and forms see them; a writer
+   * leaves them out ({@link declaredPropertyShape}), so a shape is stored as declared and the
+   * inherited constraints apply through the super-shape. A reader re-inherits them on
+   * registration. Not a SHACL term.
+   */
+  inheritedFields?: InheritedField[];
   parentNodeShape?: NodeShapeData;
+}
+
+/**
+ * The fields an override inherits from the property it redeclares when it does not state them:
+ * the cardinality, node kind, datatype, class, value shape, `contains`, `group` and every value
+ * constraint (`flags` travels with `pattern`).
+ */
+export type InheritedField =
+  | 'minCount'
+  | 'maxCount'
+  | 'nodeKind'
+  | 'datatype'
+  | 'class'
+  | 'valueShape'
+  | 'contains'
+  | 'group'
+  | 'pattern'
+  | 'flags'
+  | 'minLength'
+  | 'maxLength'
+  | 'minInclusive'
+  | 'maxInclusive'
+  | 'minExclusive'
+  | 'maxExclusive'
+  | 'in'
+  | 'languageIn'
+  | 'uniqueLang'
+  | 'hasValueConstraint'
+  | 'equalsConstraint'
+  | 'disjoint'
+  | 'lessThan'
+  | 'lessThanOrEquals';
+
+/**
+ * A property shape as declared: a copy without the fields it inherited
+ * ({@link PropertyShapeData.inheritedFields}) and without the marker. The property shape itself
+ * when nothing was inherited.
+ */
+export function declaredPropertyShape(ps: PropertyShapeData): PropertyShapeData {
+  if (!ps.inheritedFields?.length) return ps;
+  const copy = {...ps} as Record<string, unknown>;
+  for (const field of ps.inheritedFields) delete copy[field];
+  delete copy.inheritedFields;
+  return copy as unknown as PropertyShapeData;
 }
 
 /**

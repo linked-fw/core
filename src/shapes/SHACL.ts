@@ -29,7 +29,7 @@ import {
 } from './nodeShapeData.js';
 import {
   inheritedSamePath,
-  inheritValueConstraints,
+  inheritOmittedConstraints as inheritConstraints,
   overrideWidenings,
   samePathReason,
   valueShapeNarrows,
@@ -817,13 +817,9 @@ export function registerPropertyShape(
 }
 
 /**
- * An override inherits every constraint it does not restate: the cardinality and node kind, the
- * datatype, class, value shape and `contains`, its `group` and `deactivated`, and the value
- * constraints (pattern and flags, length and range bounds, `in`, `languageIn`, `uniqueLang`,
- * `hasValue` and the pair constraints). An override that restates only its cardinality must not
- * widen the rest. A constraint of the other kind blocks the
- * inheritance (an override naming a `class` does not inherit a `datatype`), so the override's own
- * declaration decides.
+ * An override inherits every constraint it does not restate (`inheritOmittedConstraints` in
+ * `tightenOnly.ts`, which marks each in `inheritedFields`), and its `deactivated`. An override of
+ * a list stays a list.
  */
 const inheritOmittedConstraints = (inherited: PropertyShapeData, override: PropertyShapeData) => {
   const flags = override as unknown as ExplicitFlags;
@@ -838,35 +834,18 @@ const inheritOmittedConstraints = (inherited: PropertyShapeData, override: Prope
       override.listMemberKind = inherited.listMemberKind;
     }
   }
-  if (!flags[EXPLICIT_MIN_COUNT_SYMBOL]) {
-    override.minCount = inherited.minCount;
-  }
-  if (!flags[EXPLICIT_MAX_COUNT_SYMBOL]) {
-    override.maxCount = inherited.maxCount;
-  }
-  if (!flags[EXPLICIT_NODE_KIND_SYMBOL]) {
-    override.nodeKind = inherited.nodeKind;
-  }
-  const namesValueShape = !!flags[EXPLICIT_VALUE_SHAPE_SYMBOL] || !!override.valueShape;
-  if (!override.datatype && !override.class && !namesValueShape && inherited.datatype) {
-    override.datatype = inherited.datatype;
-  }
-  if (!override.class && !override.datatype && inherited.class) {
-    override.class = inherited.class;
-  }
-  if (!namesValueShape && !override.datatype && inherited.valueShape) {
-    override.valueShape = inherited.valueShape;
-  }
-  if (!override.contains && !flags[EXPLICIT_NO_CONTAINS_SYMBOL] && inherited.contains) {
-    override.contains = true;
-  }
-  // An override stays in the inherited property's group unless it names one.
-  if (!override.group && inherited.group) override.group = inherited.group;
-  // A deactivated property stays deactivated unless the override says otherwise.
+  inheritConstraints(inherited, override, {
+    minCount: !!flags[EXPLICIT_MIN_COUNT_SYMBOL],
+    maxCount: !!flags[EXPLICIT_MAX_COUNT_SYMBOL],
+    nodeKind: !!flags[EXPLICIT_NODE_KIND_SYMBOL],
+    valueShape: !!flags[EXPLICIT_VALUE_SHAPE_SYMBOL],
+    noContains: !!flags[EXPLICIT_NO_CONTAINS_SYMBOL],
+  });
+  // A deactivated property stays deactivated unless the override says otherwise. Written with the
+  // override: without it, the override's own constraints would apply where the base's do not.
   if (override.deactivated === undefined && inherited.deactivated !== undefined) {
     override.deactivated = inherited.deactivated;
   }
-  inheritValueConstraints(inherited, override);
 };
 
 /**

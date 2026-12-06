@@ -220,6 +220,9 @@ const SHAPE_HASH_LEDGER: ReadonlyArray<{version: number; goldenDigest: string}> 
   {version: 6, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
   // Property groups at `{shape}.{key}`; this fixture has none, so its golden is unchanged.
   {version: 7, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
+  // An override is written as declared (what it inherits is left out); this fixture has no
+  // override, so its golden is unchanged.
+  {version: 8, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
 ];
 
 const insertDataOf = (updates: string[]) => {

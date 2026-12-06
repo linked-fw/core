@@ -24,7 +24,12 @@ import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {shacl} from '../ontologies/shacl.js';
 import {getAllNodeShapes, isSubShapeOf} from '../utils/ShapeClass.js';
 import {canonicalPathKey} from '../paths/pathExprToSparql.js';
-import {getPropertyShapes, type NodeShapeData, type PropertyShapeData} from './nodeShapeData.js';
+import {
+  getPropertyShapes,
+  type InheritedField,
+  type NodeShapeData,
+  type PropertyShapeData,
+} from './nodeShapeData.js';
 import {shaclPatternFlags} from './patternFlags.js';
 
 /** The constraint an override widened. */
@@ -143,14 +148,20 @@ const VALUE_CONSTRAINTS = [
   ['disjoint', 'disjoint'],
   ['lessThan', 'lessThan'],
   ['lessThanOrEquals', 'lessThanOrEquals'],
-] as const satisfies ReadonlyArray<readonly [OverrideField, keyof PropertyShapeData]>;
+] as const satisfies ReadonlyArray<readonly [OverrideField, InheritedField]>;
+
+/** Record that `override` holds `field` because it inherited it. */
+function markInherited(override: PropertyShapeData, field: InheritedField): void {
+  const fields = (override.inheritedFields ??= []);
+  if (!fields.includes(field)) fields.push(field);
+}
 
 /**
  * Copy every value constraint `override` does not restate from `inherited`: the pattern (with its
  * flags), the length and range bounds, `in`, `languageIn`, `uniqueLang`, `hasValue` and the pair
  * constraints (`equals`, `disjoint`, `lessThan`, `lessThanOrEquals`). A sub-shape's node is a node
  * of the super-shape, so the inherited constraints still hold for it; restating one only tightens
- * it (see {@link overrideWidenings}).
+ * it (see {@link overrideWidenings}). Every copied field is marked in `inheritedFields`.
  */
 export function inheritValueConstraints(
   inherited: PropertyShapeData,
@@ -162,10 +173,70 @@ export function inheritValueConstraints(
     if (target[key] !== undefined || source[key] === undefined) continue;
     const value = source[key];
     target[key] = Array.isArray(value) ? [...value] : value;
+    markInherited(override, key);
     if (field === 'pattern' && inherited.flags !== undefined && override.flags === undefined) {
       override.flags = inherited.flags;
+      markInherited(override, 'flags');
     }
   }
+}
+
+/** Which of the constraints whose absence is ambiguous an override stated. */
+export interface StatedConstraints {
+  minCount?: boolean;
+  maxCount?: boolean;
+  nodeKind?: boolean;
+  valueShape?: boolean;
+  /** `contains: false`: the override says it does not own its values (a widening). */
+  noContains?: boolean;
+}
+
+/**
+ * An override inherits every constraint it does not restate: the cardinality and node kind, the
+ * datatype, class, value shape and `contains`, its `group`, and the value constraints
+ * ({@link inheritValueConstraints}). An override that restates only its cardinality must not
+ * widen the rest. A constraint of the other kind blocks the inheritance (an override naming a
+ * `class` does not inherit a `datatype`), so the override's own declaration decides.
+ *
+ * `stated` says which of the cardinality, node kind and value shape the override stated (a
+ * decorator may fill in a node kind it was not given); the others count as stated when present.
+ * Every inherited field is marked in `inheritedFields`, so a writer can leave it out.
+ */
+export function inheritOmittedConstraints(
+  inherited: PropertyShapeData,
+  override: PropertyShapeData,
+  stated: StatedConstraints,
+): void {
+  const take = <K extends 'minCount' | 'maxCount' | 'nodeKind'>(key: K) => {
+    override[key] = inherited[key];
+    if (inherited[key] !== undefined) markInherited(override, key);
+  };
+  if (!stated.minCount) take('minCount');
+  if (!stated.maxCount) take('maxCount');
+  if (!stated.nodeKind) take('nodeKind');
+  const namesValueShape = !!stated.valueShape || !!override.valueShape;
+  if (!override.datatype && !override.class && !namesValueShape && inherited.datatype) {
+    override.datatype = inherited.datatype;
+    markInherited(override, 'datatype');
+  }
+  if (!override.class && !override.datatype && inherited.class) {
+    override.class = inherited.class;
+    markInherited(override, 'class');
+  }
+  if (!namesValueShape && !override.datatype && inherited.valueShape) {
+    override.valueShape = inherited.valueShape;
+    markInherited(override, 'valueShape');
+  }
+  if (!override.contains && !stated.noContains && inherited.contains) {
+    override.contains = true;
+    markInherited(override, 'contains');
+  }
+  // An override stays in the inherited property's group unless it names one.
+  if (!override.group && inherited.group) {
+    override.group = inherited.group;
+    markInherited(override, 'group');
+  }
+  inheritValueConstraints(inherited, override);
 }
 
 /** Is the override's bound `o` at least as tight as the base's `b`? Numbers compare, anything else must be equal. */
@@ -421,18 +492,30 @@ export function samePathReason(other: PropertyShapeData): string {
 }
 
 /**
- * Give every own property of a shape known only as data that overrides an inherited one the
- * inherited value constraints it does not restate ({@link inheritValueConstraints}), so a
- * validator and a form reading the shape see them. The cardinality, kinds and value shape of a
- * stored override are taken as stored (an omitted one is compared, and warned, as it stands).
+ * Give every own property of a shape known only as data that overrides an inherited one what it
+ * does not state, as a decorated override inherits it ({@link inheritOmittedConstraints}), so a
+ * validator and a form reading the shape see the same constraints as for the decorated shape. A
+ * shape is stored as declared, so this is what puts the inherited constraints back. A field the
+ * data marks as inherited (`inheritedFields`, a wire of a registered shape) is taken from the
+ * parent again. `ancestors` is `getSuperShapes(shape)`, most specific first, each already
+ * registered (so its own overrides already hold what they inherit).
  */
-export function inheritDataOnlyValueConstraints(
+export function inheritDataOnlyConstraints(
   shape: NodeShapeData,
   ancestors: NodeShapeData[],
 ): void {
   for (const property of getPropertyShapes(shape)) {
     const base = nearestInherited(ancestors, property.label);
-    if (base) inheritValueConstraints(base, property);
+    if (!base) continue;
+    const target = property as unknown as Record<string, unknown>;
+    for (const field of property.inheritedFields ?? []) delete target[field];
+    delete property.inheritedFields;
+    inheritOmittedConstraints(base, property, {
+      minCount: property.minCount !== undefined,
+      maxCount: property.maxCount !== undefined,
+      nodeKind: property.nodeKind !== undefined,
+      valueShape: property.valueShape !== undefined,
+    });
   }
 }
 

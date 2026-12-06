@@ -330,7 +330,6 @@
   rdfs:label "type" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node :Shape ;
-  sh:nodeKind sh:IRI ;
   sh:path rdf:type .
 
 :NodeShape.xoneShapes

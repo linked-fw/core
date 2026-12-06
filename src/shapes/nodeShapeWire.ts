@@ -24,6 +24,10 @@
  *
  * `fromWire` restores the back-reference and recompiles the pattern, so
  * `fromWire(toWire(shape))` is structurally equal to `shape`.
+ *
+ * A wire is the registry's view of a shape, not its stored form: an override carries the values
+ * it inherited, listed in `inheritedFields`. A writer leaves those out (`declaredPropertyShape`),
+ * and `registerRuntimeShape` takes them from the parent again.
  */
 
 import type {NodeShapeData, PropertyShapeData} from './nodeShapeData.js';

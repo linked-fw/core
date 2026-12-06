@@ -1796,7 +1796,14 @@ Override behavior:
   constraints (`pattern` with its flags, `minLength`, `maxLength`, `minInclusive`, `maxInclusive`,
   `minExclusive`, `maxExclusive`, `in`, `languageIn`, `uniqueLang`, `hasValue`, `equals`, `disjoint`,
   `lessThan`, `lessThanOrEquals`). `validate`, `getUniquePropertyShapes` and the form readers see
-  them on the override. A shape known only as data inherits the value constraints it omits too.
+  them on the override. A shape known only as data inherits what it omits too, when it is
+  registered (`registerRuntimeShape`) or read into a `ShapeCatalog`.
+- An override's Turtle (`shapesToTurtle`, a package's `shapes.ttl`, shape sync) holds only what it
+  declares; the rest applies through the parent shape. An override restating only `required: true`
+  on an inherited `email` writes `sh:minCount 1` with its path and label, not the parent's
+  `sh:pattern` or `sh:maxCount`, so a SHACL validator reports a parent's failure once. The registry
+  keeps the inherited values and lists them on the property shape as `inheritedFields`;
+  `declaredPropertyShape(ps)` (`@_linked/core/shapes/nodeShapeData`) gives the declared part.
 - A restated value constraint may only tighten: `minLength` up and `maxLength` down, a lower bound
   (`minInclusive`, `minExclusive`) up and an upper bound (`maxInclusive`, `maxExclusive`) down,
   `in` and `languageIn` a subset of the inherited values, `uniqueLang` from `false` to `true` only.

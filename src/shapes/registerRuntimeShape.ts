@@ -30,7 +30,7 @@ import {
   getSuperShapes,
   registerNodeShape,
 } from '../utils/ShapeClass.js';
-import {inheritDataOnlyValueConstraints, warnDataOnlyOverrides} from './tightenOnly.js';
+import {inheritDataOnlyConstraints, warnDataOnlyOverrides} from './tightenOnly.js';
 import {warnOnReservedPropertyLabel} from '../queries/reservedQueryNames.js';
 import type {NodeShapeData} from './nodeShapeData.js';
 import {fromWire, isNodeShapeWire, type NodeShapeWire} from './nodeShapeWire.js';
@@ -67,10 +67,11 @@ export function registerRuntimeShape(
   // Tighten-only for a shape that exists only as data: every case is a warning, because the
   // data comes from a store at runtime and must never stop a running app. Compared against the
   // registered parents (`registerRuntimeShapes` registers parents first).
-  // An override inherits the value constraints it does not restate, as a decorated one does.
+  // A shape is stored as declared: an override inherits what it does not state, as a decorated
+  // one does, so the round trip data -> register -> validate sees the decorated shape's constraints.
   if (data.extends?.id) {
     const ancestors = getSuperShapes(data);
-    inheritDataOnlyValueConstraints(data, ancestors);
+    inheritDataOnlyConstraints(data, ancestors);
     warnDataOnlyOverrides(data, ancestors);
   }
   return true;

@@ -271,12 +271,18 @@ describe('groups and sub-shapes', () => {
     }
     expect(getPropertyShape(Feature.shape, 'source', false).group).toEqual({id: shapeGroupIri(Article.shape.id, 'provenance')});
     expect(getPropertyShape(Feature.shape, 'byline', false).group).toEqual({id: shapeGroupIri(Article.shape.id, 'basics')});
-    // the sub-shape is written with its properties naming the super-shape's groups, which it does not own
-    const data = buildNodeShapeData(Feature.shape, Feature.shape.id) as {groups?: unknown[]; properties: {group?: unknown}[]};
+    // the sub-shape is written as declared: its new property names the super-shape's group, which
+    // it does not own; the override's inherited group is left out (a reader inherits it again)
+    const data = buildNodeShapeData(Feature.shape, Feature.shape.id) as {
+      groups?: unknown[];
+      properties: {label?: string; group?: unknown}[];
+    };
     expect(data.groups).toBeUndefined();
-    expect(data.properties.map((p) => p.group)).toEqual(
-      expect.arrayContaining([{id: shapeGroupIri(Article.shape.id, 'basics')}, {id: shapeGroupIri(Article.shape.id, 'provenance')}]),
-    );
-    expect(shapesToTurtle([Feature])).toContain(`sh:group <${shapeGroupIri(Article.shape.id, 'basics')}>`);
+    const groupOf = (label: string) => data.properties.find((p) => p.label === label)?.group;
+    expect(groupOf('byline')).toEqual({id: shapeGroupIri(Article.shape.id, 'basics')});
+    expect(groupOf('source')).toBeUndefined();
+    const ttl = shapesToTurtle([Feature]);
+    expect(ttl).toContain(`sh:group <${shapeGroupIri(Article.shape.id, 'basics')}>`);
+    expect(ttl).not.toContain(`sh:group <${shapeGroupIri(Article.shape.id, 'provenance')}>`);
   });
 });

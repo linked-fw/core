@@ -6,6 +6,7 @@
 import {getAllShapeClasses, getShapeClass, getSuperShapes} from '../utils/ShapeClass.js';
 import {NodeShape, PropertyShape} from './SHACL.js';
 import {
+  declaredPropertyShape,
   getPropertyShapes,
   type NodeShapeData,
   type PropertyGroupData,
@@ -31,11 +32,15 @@ import {builtInShapeIris} from '../utils/ShapeCatalog.js';
 const FRAMEWORK_PACKAGE = '@_linked/core';
 
 /**
- * Build the create-pipeline data object for a single PropertyShape (under shapeIri).
+ * Build the create-pipeline data object for a single PropertyShape (under shapeIri), as declared:
+ * what an override inherited (`inheritedFields`) is left out, since it applies through the
+ * super-shape (SHACL applies it to the sub-shape's nodes through `sh:targetClass` and
+ * `rdfs:subClassOf`) and a reader re-inherits it on registration.
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string): Record<string, unknown> {
+export function buildPropertyShapeData(property: PropertyShapeData, shapeIri: string): Record<string, unknown> {
+  const ps = declaredPropertyShape(property);
   const psIri = childIri(shapeIri, ps.label);
   const d: Record<string, unknown> = {
     __id: psIri,
@@ -180,7 +185,7 @@ export function buildNodeShapeData(
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export const SHAPE_HASH_VERSION = 7;
+export const SHAPE_HASH_VERSION = 8;
 
 /**
  * The labels of the shape-graph list properties (`list: true` on NodeShape and PropertyShape:
