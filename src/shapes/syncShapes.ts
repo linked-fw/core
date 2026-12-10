@@ -68,6 +68,7 @@ export function buildPropertyShapeData(property: PropertyShapeData, shapeIri: st
   if (ps.group) d.group = ps.group;
   if (typeof ps.displayRank === 'number') d.displayRank = ps.displayRank;
   if (ps.displayHidden !== undefined) d.displayHidden = ps.displayHidden;
+  if (ps.singleLine !== undefined) d.singleLine = ps.singleLine;
   if (ps.class) d.class = ps.class;
   // A list property: written as its members, in cells minted at `${psIri}.in.{i}`.
   if (ps.in) d.in = ps.in;

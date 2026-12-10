@@ -846,6 +846,29 @@ Each group is written at an IRI under its shape's IRI, owned by the shape (`core
 section for it (no heading or frame). `Article.shape.groups` holds the groups; a select reads them
 as `NodeShape.groups` (`label`, `order`, `description`, `displayHidden`).
 
+### Text over several lines (`multiLine`)
+
+`multiLine: true` on a literal property says a text value may span several lines, so a form edits
+it in a text area rather than a one-line field. It describes how the value is edited, not what it
+may hold: a validator checks nothing for it.
+
+```typescript
+@literalProperty({path: ex.summary, datatype: xsd.string, maxCount: 1, multiLine: true})
+get summary(): string {
+  return null;
+}
+```
+
+It is written as DASH's `dash:singleLine`, stated the other way round (`multiLine: false` writes
+`dash:singleLine true`), and read back from it. The property shape holds it as `singleLine`
+(`PropertyShape.singleLine` in a select); the term is `dash.singleLine` from
+`@_linked/core/ontologies/dash`.
+
+```turtle
+<https://linked.cm/shape/my-package/Article.summary>
+  <http://datashapes.org/dash#singleLine> "false"^^xsd:boolean .
+```
+
 ## Queries: Create, Select, Update, Delete
 
 Queries are expressed with the same Shape classes and compile to a query object that a store executes.

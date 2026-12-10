@@ -37,6 +37,11 @@ export interface PropertyShapeData {
   displayRank?: number;
   /** `core:displayHidden` — omit from generic rendering. */
   displayHidden?: boolean;
+  /**
+   * `dash:singleLine` — `false`: a text value may span several lines (the decorator's
+   * `multiLine: true`); `true`: it is one line. Unset says neither.
+   */
+  singleLine?: boolean;
   class?: NodeReferenceValue;
   in?: (NodeReferenceValue | string | number | boolean)[];
   equalsConstraint?: NodeReferenceValue;

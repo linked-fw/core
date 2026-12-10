@@ -22,6 +22,7 @@ import {coreOntology} from '../ontologies/linked-core.js';
 import {rdf} from '../ontologies/rdf.js';
 import {addNodeShapeToShapeClass,getShapeClass} from './ShapeClass.js';
 import {shacl} from '../ontologies/shacl.js';
+import {dash} from '../ontologies/dash.js';
 import {rdfs} from '../ontologies/rdfs.js';
 import {xsd} from '../ontologies/xsd.js';
 import type {NodeReferenceValue} from './NodeReference.js';
@@ -1077,6 +1078,15 @@ createPropertyShape(
 createPropertyShape(
   {path: coreOntology.displayHidden, datatype: xsd.boolean, maxCount: 1},
   'displayHidden',
+  shacl.Literal,
+  PropertyShape,
+);
+
+// PropertyShape.singleLine (dash:singleLine — whether a text value is one line; the decorator's
+// `multiLine`, stated the other way round).
+createPropertyShape(
+  {path: dash.singleLine, datatype: xsd.boolean, maxCount: 1},
+  'singleLine',
   shacl.Literal,
   PropertyShape,
 );

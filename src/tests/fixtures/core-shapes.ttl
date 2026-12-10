@@ -524,6 +524,7 @@
   sh:property :PropertyShape.qualifiedMinCount ;
   sh:property :PropertyShape.qualifiedValueShape ;
   sh:property :PropertyShape.severity ;
+  sh:property :PropertyShape.singleLine ;
   sh:property :PropertyShape.uniqueLang ;
   sh:property :PropertyShape.valueShape ;
   sh:targetClass sh:PropertyShape .
@@ -802,6 +803,14 @@
   sh:node :Shape ;
   sh:nodeKind sh:IRI ;
   sh:path sh:severity .
+
+:PropertyShape.singleLine
+  a sh:PropertyShape ;
+  rdfs:label "singleLine" ;
+  sh:datatype xsd:boolean ;
+  sh:maxCount "1"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path <http://datashapes.org/dash#singleLine> .
 
 :PropertyShape.uniqueLang
   a sh:PropertyShape ;

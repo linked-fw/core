@@ -205,6 +205,17 @@ export interface LiteralPropertyShapeConfig extends PropertyShapeConfig {
    * Use {id: '...'} for IRI nodes, or plain strings/numbers/booleans for literal values.
    */
   in?: (NodeReferenceValue | string | number | boolean)[];
+  /**
+   * A text value may span several lines: a form edits it in a text area rather than a one-line
+   * field. Written to SHACL as `dash:singleLine false` (`multiLine: false` writes
+   * `dash:singleLine true`), and read back from it. It describes how the value is edited, not
+   * what it may hold: a validator checks nothing for it.
+   *
+   * @example
+   * \@literalProperty({path: ex.summary, datatype: xsd.string, maxCount: 1, multiLine: true})
+   * get summary(): string { return null; }
+   */
+  multiLine?: boolean;
 }
 
 export interface ObjectPropertyShapeConfig extends PropertyShapeConfig {
@@ -733,6 +744,11 @@ export class PropertyShape extends Shape {
   get contains(): boolean {
     return null;
   }
+
+  /** `dash:singleLine` — `false` when a text value may span several lines. */
+  get singleLine(): boolean {
+    return null;
+  }
 }
 
 const connectValueShape = <
@@ -1046,6 +1062,8 @@ export function createPropertyShape<
     }
     if (lit.languageIn !== undefined) propertyShape.languageIn = [...lit.languageIn];
     if (lit.uniqueLang !== undefined) propertyShape.uniqueLang = lit.uniqueLang;
+    // `multiLine` is `dash:singleLine`, stated the other way round.
+    if (lit.multiLine !== undefined) propertyShape.singleLine = !lit.multiLine;
   }
   if (config.hasValue !== undefined) {
     const v = config.hasValue;
