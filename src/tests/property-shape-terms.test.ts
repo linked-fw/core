@@ -31,7 +31,7 @@ describe('propertyShapeTerms', () => {
     expect(getPropertyShapeTerm('minLength')?.datatype).toBe(`${XSD}integer`);
     expect(getPropertyShapeTerm('maxLength')?.datatype).toBe(`${XSD}integer`);
     expect(getPropertyShapeTerm('pattern')?.datatype).toBe(`${XSD}string`);
-    expect(getPropertyShapeTerm('order')?.datatype).toBe(`${XSD}integer`);
+    expect(getPropertyShapeTerm('order')?.datatype).toBe(`${XSD}decimal`);
     // Range constraints are deliberately untyped — the literal is typed from the value.
     expect(getPropertyShapeTerm('minInclusive')?.datatype).toBeUndefined();
     expect(getPropertyShapeTerm('maxExclusive')?.datatype).toBeUndefined();

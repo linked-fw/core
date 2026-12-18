@@ -37,6 +37,11 @@ export interface PropertyShapeData {
   displayRank?: number;
   /** `core:displayHidden` — omit from generic rendering. */
   displayHidden?: boolean;
+  /**
+   * `dash:singleLine` — `false`: a text value may span several lines (the decorator's
+   * `multiLine: true`); `true`: it is one line. Unset says neither.
+   */
+  singleLine?: boolean;
   class?: NodeReferenceValue;
   in?: (NodeReferenceValue | string | number | boolean)[];
   equalsConstraint?: NodeReferenceValue;
@@ -85,7 +90,76 @@ export interface PropertyShapeData {
   severity?: NodeReferenceValue;
   /** `sh:property` — property shapes nested under this one, by IRI. */
   properties?: NodeReferenceValue[];
+  /**
+   * The fields of an override (a property a sub-shape redeclares) that hold values it inherited
+   * rather than declared. The registry keeps them, so validation and forms see them; a writer
+   * leaves them out ({@link declaredPropertyShape}), so a shape is stored as declared and the
+   * inherited constraints apply through the super-shape. A reader re-inherits them on
+   * registration. Not a SHACL term.
+   */
+  inheritedFields?: InheritedField[];
   parentNodeShape?: NodeShapeData;
+}
+
+/**
+ * The fields an override inherits from the property it redeclares when it does not state them:
+ * the cardinality, node kind, datatype, class, value shape, `contains`, `group` and every value
+ * constraint (`flags` travels with `pattern`).
+ */
+export type InheritedField =
+  | 'minCount'
+  | 'maxCount'
+  | 'nodeKind'
+  | 'datatype'
+  | 'class'
+  | 'valueShape'
+  | 'contains'
+  | 'group'
+  | 'pattern'
+  | 'flags'
+  | 'minLength'
+  | 'maxLength'
+  | 'minInclusive'
+  | 'maxInclusive'
+  | 'minExclusive'
+  | 'maxExclusive'
+  | 'in'
+  | 'languageIn'
+  | 'uniqueLang'
+  | 'hasValueConstraint'
+  | 'equalsConstraint'
+  | 'disjoint'
+  | 'lessThan'
+  | 'lessThanOrEquals';
+
+/**
+ * A property shape as declared: a copy without the fields it inherited
+ * ({@link PropertyShapeData.inheritedFields}) and without the marker. The property shape itself
+ * when nothing was inherited.
+ */
+export function declaredPropertyShape(ps: PropertyShapeData): PropertyShapeData {
+  if (!ps.inheritedFields?.length) return ps;
+  const copy = {...ps} as Record<string, unknown>;
+  for (const field of ps.inheritedFields) delete copy[field];
+  delete copy.inheritedFields;
+  return copy as unknown as PropertyShapeData;
+}
+
+/**
+ * Plain-object SHACL metadata of a `sh:PropertyGroup` a node shape declares: a labelled, ordered
+ * section its property shapes join through `sh:group`. Its IRI is minted under the shape's IRI
+ * (`{shape IRI}.{key}`, see `shapeGroups.ts`).
+ */
+export interface PropertyGroupData {
+  id: string;
+  /** `rdfs:label` — the section's heading. */
+  label: string;
+  /** `sh:order` — the group's position among the shape's groups (`xsd:decimal`). */
+  order: number;
+  /** `rdfs:comment` — what the group holds. */
+  description?: string;
+  /** `core:displayHidden` — a group, but no section: a renderer shows no heading or frame. */
+  displayHidden?: boolean;
 }
 
 /**
@@ -132,6 +206,12 @@ export interface NodeShapeData {
    * on such a shape when it is read back from a store. The shape check skips it.
    */
   generated?: boolean;
+  /**
+   * The property groups the shape declares (`@linkedShape({groups})`), each written as a
+   * `sh:PropertyGroup` the shape owns through `core:propertyGroup`. A property shape of this
+   * shape may name only one of these as its `sh:group`.
+   */
+  groups?: PropertyGroupData[];
   propertyShapes: PropertyShapeData[];
 }
 

@@ -3,13 +3,16 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
-import {getAllShapeClasses, getShapeClass} from '../utils/ShapeClass.js';
+import {getAllShapeClasses, getShapeClass, getSuperShapes} from '../utils/ShapeClass.js';
 import {NodeShape, PropertyShape} from './SHACL.js';
 import {
+  declaredPropertyShape,
   getPropertyShapes,
   type NodeShapeData,
+  type PropertyGroupData,
   type PropertyShapeData,
 } from './nodeShapeData.js';
+import {assertDeclaredGroups} from './shapeGroups.js';
 import {Shape} from './Shape.js';
 import {DeleteBuilder} from '../queries/DeleteBuilder.js';
 import type {IDataset} from '../interfaces/IDataset.js';
@@ -29,11 +32,15 @@ import {builtInShapeIris} from '../utils/ShapeCatalog.js';
 const FRAMEWORK_PACKAGE = '@_linked/core';
 
 /**
- * Build the create-pipeline data object for a single PropertyShape (under shapeIri).
+ * Build the create-pipeline data object for a single PropertyShape (under shapeIri), as declared:
+ * what an override inherited (`inheritedFields`) is left out, since it applies through the
+ * super-shape (SHACL applies it to the sub-shape's nodes through `sh:targetClass` and
+ * `rdfs:subClassOf`) and a reader re-inherits it on registration.
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string): Record<string, unknown> {
+export function buildPropertyShapeData(property: PropertyShapeData, shapeIri: string): Record<string, unknown> {
+  const ps = declaredPropertyShape(property);
   const psIri = childIri(shapeIri, ps.label);
   const d: Record<string, unknown> = {
     __id: psIri,
@@ -61,6 +68,7 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   if (ps.group) d.group = ps.group;
   if (typeof ps.displayRank === 'number') d.displayRank = ps.displayRank;
   if (ps.displayHidden !== undefined) d.displayHidden = ps.displayHidden;
+  if (ps.singleLine !== undefined) d.singleLine = ps.singleLine;
   if (ps.class) d.class = ps.class;
   // A list property: written as its members, in cells minted at `${psIri}.in.{i}`.
   if (ps.in) d.in = ps.in;
@@ -81,13 +89,22 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   if (ps.valueShape) d.valueShape = ps.valueShape;
   if (ps.contains) d.contains = true;
   if (ps.flags) d.flags = ps.flags;
-  if (ps.languageIn) d.languageIn = rdfList(ps.languageIn, {base: childIri(psIri, 'languageIn')});
+  // A list property, as `in`: cells at `${psIri}.languageIn.{i}`.
+  if (ps.languageIn) d.languageIn = ps.languageIn;
   if (ps.uniqueLang !== undefined) d.uniqueLang = ps.uniqueLang;
   if (typeof ps.qualifiedMinCount === 'number') d.qualifiedMinCount = ps.qualifiedMinCount;
   if (ps.deactivated !== undefined) d.deactivated = ps.deactivated;
   if (ps.message && ps.message.length) d.message = ps.message;
   if (ps.severity) d.severity = ps.severity;
   if (ps.properties && ps.properties.length) d.properties = ps.properties;
+  return d;
+}
+
+/** The create-pipeline data object for one `sh:PropertyGroup` a shape declares. */
+function buildPropertyGroupData(group: PropertyGroupData): Record<string, unknown> {
+  const d: Record<string, unknown> = {__id: group.id, label: group.label, order: group.order};
+  if (group.description) d.description = group.description;
+  if (group.displayHidden !== undefined) d.displayHidden = group.displayHidden;
   return d;
 }
 
@@ -115,8 +132,10 @@ export function buildNodeShapeData(
   if (nodeShape.dependent) d.dependent = true;
   if (nodeShape.sharedTargetClass) d.sharedTargetClass = true;
   if (nodeShape.closed !== undefined) d.closed = nodeShape.closed;
+  // sh:ignoredProperties is a list property: an rdf:List (SHACL requires one) of the properties,
+  // with IRI cells at `${shapeIri}/ignoredProperties/{i}`.
   if (nodeShape.ignoredProperties && nodeShape.ignoredProperties.length) {
-    d.ignoredProperties = nodeShape.ignoredProperties;
+    d.ignoredProperties = nodeShape.ignoredProperties.map(({id}) => ({id}));
   }
   if (nodeShape.name) d.name = nodeShape.name;
   if (nodeShape.targetSubjectsOf && nodeShape.targetSubjectsOf.length) {
@@ -135,9 +154,14 @@ export function buildNodeShapeData(
   if (nodeShape.notShape) d.notShape = nodeShape.notShape;
   // As declared: the shape's own property shapes (its overrides included), deduped by label.
   const seen = new Set<string>();
-  d.properties = getPropertyShapes(nodeShape)
-    .filter((ps) => !seen.has(ps.label) && (seen.add(ps.label), true))
-    .map((ps) => buildPropertyShapeData(ps, shapeIri));
+  const own = getPropertyShapes(nodeShape).filter((ps) => !seen.has(ps.label) && (seen.add(ps.label), true));
+  // A property may only name a group its shape or a super-shape declares; the shape's own groups
+  // are written nested, owned through core:propertyGroup, at their minted IRIs.
+  assertDeclaredGroups(nodeShape, own, getSuperShapes(nodeShape));
+  if (nodeShape.groups && nodeShape.groups.length) {
+    d.groups = nodeShape.groups.map(buildPropertyGroupData);
+  }
+  d.properties = own.map((ps) => buildPropertyShapeData(ps, shapeIri));
   // The single-owner constraints of the shape's own `contains` properties, owned through
   // `core:generatedShape` and written nested in the same create with their fixed IRIs.
   if (options.generated !== false) {
@@ -162,7 +186,7 @@ export function buildNodeShapeData(
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export const SHAPE_HASH_VERSION = 5;
+export const SHAPE_HASH_VERSION = 8;
 
 /**
  * The labels of the shape-graph list properties (`list: true` on NodeShape and PropertyShape:

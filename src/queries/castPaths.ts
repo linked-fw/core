@@ -60,10 +60,10 @@ export function pathToStringWithCasts(rootShape: NodeShapeData, segments: readon
     const label = seg.label;
     const natural = current ? getQueryPropertyShape(current, label) : undefined;
     if (!natural || natural.id !== seg.id) {
-      // A cast narrowed the context to the segment's owner shape.
-      const ownerId = parentIriOf(seg.id);
-      const owner = shapeById(ownerId);
-      parts.push(`as(${owner ? castLabelOf(owner) : shapeNameOf(ownerId)})`);
+      // A cast narrowed the context to the segment's owner shape: the node shape it belongs to
+      // (a shape read as data need not mint its property shapes' IRIs from its own).
+      const owner = seg.parentNodeShape ?? shapeById(parentIriOf(seg.id));
+      parts.push(`as(${owner ? castLabelOf(owner) : shapeNameOf(parentIriOf(seg.id))})`);
       current = owner ?? current;
     }
     parts.push(label);

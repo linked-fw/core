@@ -10,6 +10,7 @@ import {literalProperty, objectProperty} from '../shapes/SHACL';
 import {getPropertyShape, type NodeShapeData} from '../shapes/nodeShapeData';
 import {registerRuntimeShape} from '../shapes/registerRuntimeShape';
 import {getAllNodeShapes} from '../utils/ShapeClass';
+import {shapesToTurtle, singleOwnerShapesTurtle} from '../shapes/shapesToTurtle';
 import {xsd} from '../ontologies/xsd';
 import {shacl} from '../ontologies/shacl';
 
@@ -265,6 +266,7 @@ describe('omitted constraints are inherited', () => {
   test('datatype, class, value shape and contains', () => {
     @linkedShape
     class TInherit extends TBase {
+      static targetClass = ex('TInherit');
       @literalProperty({path: ex('count'), minCount: 1})
       get count(): number {
         return 0;
@@ -288,6 +290,20 @@ describe('omitted constraints are inherited', () => {
     const peer = getPropertyShape(TInherit.shape, 'peer')!;
     expect(peer.class).toEqual(ex('TBase'));
     expect(peer.valueShape).toEqual({id: TBase.shape.id});
+
+    // Each copied field is marked, and the shape's Turtle states only what it declares.
+    expect([...count.inheritedFields!].sort()).toEqual(['datatype', 'maxCount', 'nodeKind']);
+    expect([...part.inheritedFields!].sort()).toEqual(['contains', 'nodeKind', 'valueShape']);
+    expect([...peer.inheritedFields!].sort()).toEqual(['class', 'nodeKind', 'valueShape']);
+    const ttl = shapesToTurtle([TInherit]);
+    const block = (label: string) => ttl.split('\n\n').find((b) => b.includes(`TInherit.${label}>\n`))!;
+    expect(block('count')).toMatch(/sh:minCount "1"/);
+    expect(block('count')).not.toMatch(/sh:datatype|sh:maxCount|sh:nodeKind/);
+    expect(block('part')).toMatch(/sh:minCount "1"/);
+    expect(block('part')).not.toMatch(/core:contains|sh:node |sh:nodeKind/);
+    expect(block('peer')).not.toMatch(/sh:class|sh:node |sh:nodeKind/);
+    // An inherited `contains` generates no single-owner constraint: the base's counts the sub-shape.
+    expect(singleOwnerShapesTurtle([TInherit])).toBeUndefined();
   });
 });
 
@@ -299,7 +315,7 @@ describe('data-only shapes warn for every case', () => {
     ...fields,
   });
 
-  test('all seven, never a throw', () => {
+  test('every case, never a throw', () => {
     const shape = {
       id: 'http://example.org/tighten/shape/DataOnly',
       label: 'DataOnly',
@@ -324,7 +340,9 @@ describe('data-only shapes warn for every case', () => {
     expect(texts).toMatch(/DataOnly\.count .*datatype cannot change/);
     expect(texts).toMatch(/DataOnly\.count .*path cannot change/);
     expect(texts).toMatch(/DataOnly\.part .*value shape/);
-    expect(texts).toMatch(/DataOnly\.part .*contains cannot be dropped/);
+    // Stored as declared, an omitted `contains` is inherited: data cannot drop it.
+    expect(texts).not.toMatch(/contains cannot be dropped/);
+    expect(getPropertyShape(getAllNodeShapes().get(shape.id)!, 'part')!.contains).toBe(true);
     expect(texts).toMatch(/DataOnly\.copy .*already declared as the inherited property 'peer'/);
   });
 

@@ -27,6 +27,7 @@ import {fromWire, isNodeShapeWire, type NodeShapeWire} from '../shapes/nodeShape
 import {getNodeShapeUri} from '../shapes/SHACL.js';
 import {warnOnReservedPropertyLabel} from '../queries/reservedQueryNames.js';
 import {getRegisteredShapeClass} from './ShapeClass.js';
+import {inheritDataOnlyConstraints} from '../shapes/tightenOnly.js';
 // Registers PathNode and PathList (PathNode imports PathList), OntologySync and the graph-record
 // shapes, built-ins that are not part of the metamodel Package.ts registers.
 import '../shapes/PathNode.js';
@@ -136,6 +137,7 @@ export class ShapeCatalog {
       }
       nodeShapes.set(data.id, data);
     }
+    inheritCatalogOverrides(nodeShapes, shapeClasses);
     return new ShapeCatalog(nodeShapes, shapeClasses, options?.name);
   }
 
@@ -156,4 +158,39 @@ export class ShapeCatalog {
   values(): IterableIterator<NodeShapeData> {
     return this.nodeShapes.values() as IterableIterator<NodeShapeData>;
   }
+}
+
+/**
+ * Give every override of a catalog's data shapes what it inherits and does not state, as
+ * `registerRuntimeShape` does: a shape is stored as declared, so its overrides hold only what they
+ * declare. Parents first, so an inherited override already holds what it inherits. The chain is
+ * followed through the catalog's own rows (its built-ins included), by `extends`.
+ */
+function inheritCatalogOverrides(
+  nodeShapes: Map<string, NodeShapeData>,
+  shapeClasses: Map<string, typeof Shape>,
+): void {
+  const done = new Set<string>(shapeClasses.keys());
+  const chainOf = (shape: NodeShapeData): NodeShapeData[] => {
+    const chain: NodeShapeData[] = [];
+    const seen = new Set([shape.id]);
+    let parentId = shape.extends?.id;
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      const parent = nodeShapes.get(parentId);
+      if (!parent) break;
+      chain.push(parent);
+      parentId = parent.extends?.id;
+    }
+    return chain;
+  };
+  const visit = (shape: NodeShapeData): void => {
+    if (done.has(shape.id)) return;
+    done.add(shape.id);
+    const chain = chainOf(shape);
+    if (!chain.length) return;
+    visit(chain[0]);
+    inheritDataOnlyConstraints(shape, chain);
+  };
+  for (const shape of nodeShapes.values()) visit(shape);
 }

@@ -133,6 +133,7 @@
   sh:property :NodeShape.extends ;
   sh:property :NodeShape.generated ;
   sh:property :NodeShape.generatedShapes ;
+  sh:property :NodeShape.groups ;
   sh:property :NodeShape.ignoredProperties ;
   sh:property :NodeShape.message ;
   sh:property :NodeShape.name ;
@@ -217,6 +218,14 @@
   sh:node :NodeShape ;
   sh:nodeKind sh:IRI ;
   sh:path core:generatedShape ;
+  core:contains "true"^^xsd:boolean .
+
+:NodeShape.groups
+  a sh:PropertyShape ;
+  rdfs:label "groups" ;
+  sh:node :PropertyGroup ;
+  sh:nodeKind sh:IRI ;
+  sh:path core:propertyGroup ;
   core:contains "true"^^xsd:boolean .
 
 :NodeShape.ignoredProperties
@@ -321,7 +330,6 @@
   rdfs:label "type" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node :Shape ;
-  sh:nodeKind sh:IRI ;
   sh:path rdf:type .
 
 :NodeShape.xoneShapes
@@ -450,6 +458,7 @@
   a sh:NodeShape ;
   rdfs:comment "Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)" ;
   sh:property :PropertyGroup.description ;
+  sh:property :PropertyGroup.displayHidden ;
   sh:property :PropertyGroup.order ;
   sh:targetClass sh:PropertyGroup .
 
@@ -459,6 +468,14 @@
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path rdfs:comment .
+
+:PropertyGroup.displayHidden
+  a sh:PropertyShape ;
+  rdfs:label "displayHidden" ;
+  sh:datatype xsd:boolean ;
+  sh:maxCount "1"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path core:displayHidden .
 
 :PropertyGroup.order
   a sh:PropertyShape ;
@@ -507,6 +524,7 @@
   sh:property :PropertyShape.qualifiedMinCount ;
   sh:property :PropertyShape.qualifiedValueShape ;
   sh:property :PropertyShape.severity ;
+  sh:property :PropertyShape.singleLine ;
   sh:property :PropertyShape.uniqueLang ;
   sh:property :PropertyShape.valueShape ;
   sh:targetClass sh:PropertyShape .
@@ -623,7 +641,6 @@
   rdfs:label "languageIn" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:node :List ;
-  sh:nodeKind sh:IRI ;
   sh:path sh:languageIn ;
   core:contains "true"^^xsd:boolean .
 
@@ -727,7 +744,7 @@
 :PropertyShape.order
   a sh:PropertyShape ;
   rdfs:label "order" ;
-  sh:datatype xsd:integer ;
+  sh:datatype xsd:decimal ;
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path sh:order .
@@ -786,6 +803,14 @@
   sh:node :Shape ;
   sh:nodeKind sh:IRI ;
   sh:path sh:severity .
+
+:PropertyShape.singleLine
+  a sh:PropertyShape ;
+  rdfs:label "singleLine" ;
+  sh:datatype xsd:boolean ;
+  sh:maxCount "1"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path <http://datashapes.org/dash#singleLine> .
 
 :PropertyShape.uniqueLang
   a sh:PropertyShape ;

@@ -16,11 +16,13 @@ import {createNodeShapeData, type NodeShapeData} from '../shapes/nodeShapeData.j
 import {Shape, type ShapeConstructor} from '../shapes/Shape.js';
 import {List} from '../shapes/List.class.js';
 import {PropertyGroup} from '../shapes/PropertyGroup.class.js';
+import {declareShapeGroups, type ShapeGroups} from '../shapes/shapeGroups.js';
 import {sharedState} from './sharedState.js';
 import {coreOntology} from '../ontologies/linked-core.js';
 import {rdf} from '../ontologies/rdf.js';
 import {addNodeShapeToShapeClass,getShapeClass} from './ShapeClass.js';
 import {shacl} from '../ontologies/shacl.js';
+import {dash} from '../ontologies/dash.js';
 import {rdfs} from '../ontologies/rdfs.js';
 import {xsd} from '../ontologies/xsd.js';
 import type {NodeReferenceValue} from './NodeReference.js';
@@ -220,6 +222,13 @@ export type ShapeConfig = {
    * (sh:ignoredProperties).
    */
   ignoredProperties?: NodeReferenceValue[];
+  /**
+   * The shape's property groups (`sh:PropertyGroup`): the sections of its form. Declare them
+   * with `const groups = shapeGroups({basics: {label: 'Basics', order: 1}})`, pass them here,
+   * and name one on a property as `group: groups.basics`. Each is written with an IRI minted
+   * under the shape's IRI (`{shape IRI}.{key}`).
+   */
+  groups?: ShapeGroups;
   /**
    * This shape deliberately shares its targetClass with another shape that is not its
    * super-shape (core's `PathList` and `List` both target `rdf:List`), or borrows its parent's
@@ -540,6 +549,11 @@ export function linkedPackage(
         if (options.sharedTargetClass)
         {
           nodeShape.sharedTargetClass = true;
+        }
+        // Before the property callbacks below, which resolve each property's group against them.
+        if (options.groups)
+        {
+          declareShapeGroups(nodeShape, options.groups);
         }
       }
 
@@ -1038,9 +1052,9 @@ createPropertyShape(
   PropertyShape,
 );
 
-// PropertyShape.order / group
+// PropertyShape.order / group. SHACL's sh:order values are decimals (as PropertyGroup.order).
 createPropertyShape(
-  {path: shacl.order, datatype: xsd.integer, maxCount: 1},
+  {path: shacl.order, datatype: xsd.decimal, maxCount: 1},
   'order',
   shacl.Literal,
   PropertyShape,
@@ -1064,6 +1078,15 @@ createPropertyShape(
 createPropertyShape(
   {path: coreOntology.displayHidden, datatype: xsd.boolean, maxCount: 1},
   'displayHidden',
+  shacl.Literal,
+  PropertyShape,
+);
+
+// PropertyShape.singleLine (dash:singleLine — whether a text value is one line; the decorator's
+// `multiLine`, stated the other way round).
+createPropertyShape(
+  {path: dash.singleLine, datatype: xsd.boolean, maxCount: 1},
+  'singleLine',
   shacl.Literal,
   PropertyShape,
 );
@@ -1126,6 +1149,16 @@ createPropertyShape(
 createPropertyShape(
   {path: coreOntology.generatedShape, shape: NodeShape, contains: true},
   'generatedShapes',
+  shacl.IRI,
+  NodeShape,
+);
+
+// NodeShape.groups (core:propertyGroup — the property groups the shape declares,
+// `@linkedShape({groups})`: owned, so deleting the shape deletes them, and written nested in the
+// shape's own create; its property shapes name them through sh:group).
+createPropertyShape(
+  {path: coreOntology.propertyGroup, shape: PropertyGroup, contains: true},
+  'groups',
   shacl.IRI,
   NodeShape,
 );
@@ -1224,13 +1257,13 @@ createPropertyShape(
   NodeShape,
 );
 
-// PropertyShape.flags (the sh:pattern flags), languageIn (an owned rdf:List, as `in`),
+// PropertyShape.flags (the sh:pattern flags), languageIn (a list property, as `in`),
 // uniqueLang, qualifiedMinCount and nested property shapes (sh:property, owned).
 createPropertyShape({path: shacl.flags, datatype: xsd.string, maxCount: 1}, 'flags', shacl.Literal, PropertyShape);
 createPropertyShape(
-  {path: shacl.languageIn, shape: List, maxCount: 1, contains: true},
+  {path: shacl.languageIn, list: true},
   'languageIn',
-  shacl.IRI,
+  shacl.Literal,
   PropertyShape,
 );
 createPropertyShape(
