@@ -1,0 +1,316 @@
+# linked-fw/core for PHP
+
+Declare the shapes of your RDF data as PHP classes, and write typed queries over them. A query becomes
+DSL-JSON, the format that [`@_linked/core`](https://github.com/linked-fw/core) uses between client, server and
+store: the same bytes, from every language.
+
+```php
+$json = Person::select(fn($p) => [
+        $p->name,
+        $p->friends->where(fn($f) => $f->city->equals('Oslo'))->name,
+    ])
+    ->where('age', '>=', 18)
+    ->orderBy('name')
+    ->limit(10)
+    ->toJson();
+```
+
+- [Install](#install)
+- [Shapes](#shapes)
+- [Selecting](#selecting)
+- [Conditions](#conditions)
+- [Expressions](#expressions)
+- [Grouping](#grouping)
+- [Creating, updating, deleting](#creating-updating-deleting)
+- [Contexts, dynamic queries, field sets](#contexts-dynamic-queries-field-sets)
+- [Graphs and triples](#graphs-and-triples)
+- [Sending queries, and testing](#sending-queries-and-testing)
+- [PHPStan and editors](#phpstan-and-editors)
+
+[FEATURES.md](FEATURES.md) lists every feature of the format and how it reads here.
+
+## Install
+
+PHP 8.2 or later; nothing else is needed at run time. The package is not on Packagist yet. Until it is, use a
+[path repository](https://getcomposer.org/doc/05-repositories.md#path) that points to this folder:
+
+```bash
+composer config repositories.linked path ../core/translations/php
+composer require linked-fw/core:@dev
+```
+
+## Shapes
+
+A shape is a class that extends `Shape`. Its typed properties are the properties of its nodes: the PHP type says the
+datatype, how many values there can be, and which shape they have. The class is never instantiated.
+
+```php
+namespace Acme\Shapes;
+
+use Linked\Attribute\LinkedShape;
+use Linked\Attribute\Property;
+use Linked\Datatype;
+use Linked\Package;
+use Linked\Prefixes;
+use Linked\Shape;
+
+// Once, at start-up.
+Prefixes::add('ex', 'https://example.org/');
+Package::register('acme', namespace: 'Acme\Shapes');
+
+#[LinkedShape(targetClass: 'ex:Person')]
+class Person extends Shape
+{
+    #[Property(path: 'ex:name', maxLength: 80)]
+    public string $name;                        // required, one value
+
+    #[Property(path: 'ex:age')]
+    public ?int $age;                           // optional
+
+    #[Property(path: 'ex:birthDate')]
+    public ?\DateTimeImmutable $birthDate;
+
+    #[Property(path: 'ex:city')]
+    public ?string $city;
+
+    #[Property(path: 'ex:nickname', datatype: Datatype::String)]
+    public array $nicknames;                    // any number: say of what
+
+    #[Property(path: 'ex:employer')]
+    public ?Company $employer;                  // one node
+
+    #[Property(path: 'ex:knows', shape: Person::class)]
+    public array $friends;                      // any number of nodes
+}
+
+#[LinkedShape(targetClass: 'ex:Company')]
+class Company extends Shape
+{
+    #[Property(path: 'ex:name')]
+    public string $name;
+
+    #[Property(path: '^ex:employer', shape: Person::class)]
+    public array $staff;                        // a property path: the other way around
+}
+
+#[LinkedShape(targetClass: 'ex:Employee')]
+class Employee extends Person
+{
+    #[Property(path: 'ex:salary', datatype: Datatype::Decimal, minExclusive: 0)]
+    public ?float $salary;
+}
+```
+
+What the attribute says wins over the type. The other options are those of SHACL: `in`, `pattern`, `minCount`,
+`hasValue`, `lessThan`, … A backed enum as the type is an `in`. `list: ListOf::Literals` makes the value one ordered
+`rdf:List`, and `contains: true` makes the values part of the node. A subclass may redeclare a property with narrower
+constraints, or `#[Disallow]` it. Every shape also has `label` and `type`.
+
+## Selecting
+
+The closure gets one node of the shape. Return a property, a list of them, or an array with names:
+
+```php
+Person::select('name', 'employer.name');                          // names, when that is all
+Person::select(fn($p) => [$p->name, $p->employer->name]);         // the same
+Person::select(fn($p) => ['title' => $p->name, 'friendCount' => $p->friends->count()]);
+Person::selectAll();
+
+// Related nodes: filtered, and with a selection, an order and a limit of their own.
+Person::select(fn($p) => $p->friends
+    ->where(fn($f) => $f->age->gte(18))
+    ->select(fn($f) => [$f->name, $f->city])
+    ->orderBy('name')
+    ->limit(3));
+
+// A value that is of a more specific shape.
+Person::select(fn($p) => $p->friends->as(Employee::class)->salary);
+
+Person::select('name')->for('ex:moa');                            // one node
+Person::select('name')->forAll(['ex:moa', 'ex:jinx']);            // these
+Person::select('name')->orderBy('age', 'DESC')->limit(10)->offset(20);
+Person::select('name')->minus(Employee::class);                   // but not those
+```
+
+Every step gives a new query. The one it was called on stays what it was, so a query can be kept and built on.
+
+## Conditions
+
+```php
+Person::select('name')->where('city', 'Oslo');
+Person::select('name')->where('age', '>=', 18)->andWhere('city', 'in', ['Oslo', 'Bergen']);
+Person::select('name')->where(fn($p) => $p->city->equals('Oslo')->or($p->city->isNotDefined()));
+Person::select('name')->where(fn($p) => $p->employer->name->equals('Acme')->not());
+
+// some, every, none: a condition on related nodes.
+Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->city->equals('Oslo')));
+Person::select('name')->where(fn($p) => $p->friends
+    ->every(fn($f) => $f->age->gt(18))
+    ->and($p->age->gt(18)));
+```
+
+`where()` replaces an earlier `where()`; `andWhere()` and `orWhere()` add to it. In `and()` and `or()`, a condition with
+`some`, `every` or `none` comes first; written the other way around it is refused, and the message says so. (`andWhere()`
+and `orWhere()` put it first for you.)
+
+## Expressions
+
+Each datatype has its own methods, and the result of one can go on in the next. They work in a selection, a condition, an order and an
+update.
+
+```php
+use Linked\Query\Expr;
+
+Person::select(fn($p) => [
+    'shout' => $p->name->upper()->concat('!'),
+    'year' => $p->birthDate->year(),
+    'from' => $p->city->defaultTo('nowhere'),
+    'adult' => $p->age->gte(18),
+    'group' => Expr::ifThen($p->age->lt(18), 'child', 'adult'),
+]);
+Person::select('name')->orderBy(fn($p) => $p->name->length());
+```
+
+## Grouping
+
+```php
+Person::select(fn($p) => ['city' => $p->city, 'people' => Expr::count(), 'oldest' => $p->age->max()])
+    ->groupBy('city')
+    ->having('people', '>', 1)
+    ->orderBy('people', 'DESC');
+```
+
+## Creating, updating, deleting
+
+```php
+use Linked\Node;
+
+Person::create([
+    'name' => 'Moa',
+    'birthDate' => new \DateTimeImmutable('1990-05-01'),
+    'nicknames' => ['Mo', 'M'],
+    'employer' => ['name' => 'Acme'],                             // a new node of its own
+    'friends' => [
+        new Node('https://example.org/jinx'),                     // a node that is there
+        Employee::node(['name' => 'Quinn', 'salary' => 1000.5]),  // a new one of a more specific shape
+    ],
+])->withId('ex:moa');
+
+Person::update(['city' => 'Oslo', 'age' => null])->for('ex:moa'); // null clears
+Person::update(['friends' => ['add' => Node::of('ex:quinn'), 'remove' => [Node::of('ex:jinx')]]])->for('ex:moa');
+Person::update(fn($p) => ['age' => $p->age->plus(1)])->where('city', 'Oslo');
+Person::upsert(['name' => 'Moa'])->for('ex:moa');
+
+Person::delete('ex:moa', 'ex:jinx');
+Person::deleteWhere('city', 'Atlantis');
+Person::deleteAll();
+```
+
+Data is checked against the shape when it is given. A `ValidationException` has everything that is wrong with it in
+`$violations`.
+
+A plain string is a literal, also where a node is meant: in data and conditions a node is a `Node`. Where only a node
+can stand, as in `for()` and `delete()`, a string is its IRI or prefixed name.
+
+## Contexts, dynamic queries, field sets
+
+```php
+use Linked\Query\FieldSet;
+use Linked\Query\QueryContext;
+use Linked\Query\Select;
+use Linked\Shapes;
+
+// A node that the place where the query runs knows by name.
+Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->equals(QueryContext::get('user'))));
+
+// A shape and properties that are not known until run time.
+Shapes::register(Person::class, Company::class, Employee::class);
+$query = Select::of(Shapes::byIri('https://linked.cm/shape/acme/Person'))->select('name');
+foreach (['city' => 'Oslo', 'age' => 30] as $property => $value) {
+    $query = $query->andWhere($property, $value);
+}
+
+// Fields to share between queries.
+$card = FieldSet::of(Person::class, 'name', ['employer' => ['name']]);
+Person::select($card->add('city'));
+Person::select(fn($p) => [$p->name, $p->friends->select($card)]);
+```
+
+## Graphs and triples
+
+```php
+use Linked\Graph\Content;
+use Linked\Graph\OntologyGraph;
+use Linked\Query\Graphs;
+use Linked\Query\Triples;
+
+Person::select('name')->from('https://example.org/graph/people', Graphs::DEFAULT);
+
+OntologyGraph::update(['version' => '1.1.0'])
+    ->for('https://example.org/graph/ontology')
+    ->replaceContent(Content::turtle('<urn:a> <urn:b> <urn:c> .'));
+
+Triples::toNode('ex:moa')->limit(100);
+```
+
+## Sending queries, and testing
+
+A `Dataset` takes a query as JSON and gives the answer as JSON. This library brings the interface, not a store or a
+client:
+
+```php
+final class HttpDataset implements \Linked\Dataset
+{
+    public function send(string $query): string
+    {
+        // POST $query, return the body.
+    }
+}
+
+\Linked\Datasets::setDefault(new HttpDataset());
+
+$rows = Person::select('name')->exec();
+$howMany = Person::select('name')->where('city', 'Oslo')->count();
+$isThere = Person::exists('ex:moa');
+```
+
+For tests there is one that keeps what it is sent and gives the answers you hand it:
+
+```php
+$dataset = new \Linked\Testing\RecordingDataset('[{"name": "Moa"}]');
+$rows = Person::select('name')->exec($dataset);   // [['name' => 'Moa']]
+$dataset->sent[0];                                // {"v":"1.10","shape":…}
+```
+
+## PHPStan and editors
+
+The [PHPStan](https://phpstan.org) extension knows what everything in a closure is: `$p->nmae`, `$p->birthDate->upper()`
+and `$p->friends->some(fn($f) => $f->salary)` are errors. With `phpstan/extension-installer` it works at once; without it, add
+this to `phpstan.neon`:
+
+```yaml
+includes:
+    - vendor/linked-fw/core/extension.neon
+```
+
+Editors complete the methods by themselves. For the properties, let them read a file that lists yours. It takes the file
+that loads your prefixes, packages and shapes:
+
+```bash
+vendor/bin/linked-ide-helper bootstrap.php _linked_ide_helper.php
+```
+
+## Working on this library
+
+```bash
+composer install
+composer check      # formatting, PHPStan, tests
+composer format
+```
+
+`tests/Corpus` holds every case of the [wire contract](../contract/README.md) as a query. `contract.lock.json` says which
+version of the contract that is. The tests read the contract from `../contract`, or from `LINKED_CONTRACT_DIR`.
+
+## License
+
+[MIT](LICENSE)

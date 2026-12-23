@@ -78,6 +78,14 @@ final class QueriesTest extends TestCase
     }
 
     #[Test]
+    public function the_name_of_a_new_node_may_have_a_prefix(): void
+    {
+        $json = Person::create(['name' => 'Moa', 'bestFriend' => ['id' => 'ex:jinx', 'name' => 'Jinx']])->withId('ex:moa')->toJson();
+
+        self::assertStringContainsString('{"__id":"https://data.example.org/moa","name":"Moa","bestFriend":{"__id":"https://data.example.org/jinx"', $json);
+    }
+
+    #[Test]
     public function an_enum_stands_for_its_value(): void
     {
         self::assertStringContainsString('"colour":"red"', Declared::create(['string' => 'a', 'tags' => ['x'], 'colour' => Colour::Red])->toJson());
