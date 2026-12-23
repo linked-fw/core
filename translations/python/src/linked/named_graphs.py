@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime
-from typing import Any, NoReturn, Self
+from types import NoneType
+from typing import Any, NoReturn, Self, TypedDict, Unpack
 
 from . import _model as m
 from . import graphs
@@ -39,6 +40,13 @@ def turtle(text: str) -> Content:
 def ntriples(text: str) -> Content:
     """Content written in N-Triples."""
     return Content(text, "application/n-triples")
+
+
+class Patch(TypedDict, total=False):
+    """What to add to a graph, and what to remove from it."""
+
+    insert: Content | None
+    delete: Content | None
 
 
 class GraphWrite(Query):
@@ -81,20 +89,25 @@ class GraphPatch(Query):
     def patch_content(
         self,
         *,
-        insert: Content | None = None,
-        delete: Content | None = None,
         content_hash: str | None = None,
+        **patch: Unpack[Patch],
     ) -> GraphWrite:
-        """Also adds and removes triples."""
-        return GraphWrite(_patched(self._model, insert, delete, content_hash))
+        """Also adds and removes triples: `patch_content(insert=turtle(...))`."""
+        return GraphWrite(_patched(self._model, patch, content_hash))
 
 
-def _patched(
-    query: m.GraphQuery, insert: Content | None, delete: Content | None, content_hash: str | None
-) -> m.GraphQuery:
-    if insert is None and delete is None:
+def _patched(query: m.GraphQuery, patch: Patch, content_hash: str | None) -> m.GraphQuery:
+    given = []
+    for name, content in patch.items():  # the JSON has them in the order given
+        if name not in ("insert", "delete") or not isinstance(content, (Content, NoneType)):
+            raise QueryError(
+                f"patch_content() takes insert= and delete= with turtle(...), not {name}"
+            )
+        if content is not None:
+            given.append((name, content))
+    if not given:
         raise QueryError("patch_content() needs something to insert or to delete")
-    return replace(query, insert=insert, delete=delete, content_hash=content_hash)
+    return replace(query, patch=tuple(given), content_hash=content_hash)
 
 
 def _writable(graph: Node | str) -> str:
@@ -154,13 +167,13 @@ class NamedGraph(
         cls,
         graph: Node | str,
         *,
-        insert: Content | None = None,
-        delete: Content | None = None,
         content_hash: str | None = None,
+        **patch: Unpack[Patch],
     ) -> GraphWrite:
-        """Adds triples to a graph and removes triples from it."""
+        """Adds triples to a graph and removes triples from it:
+        `patch_content(graph, insert=turtle(...), delete=turtle(...))`."""
         query = m.GraphQuery("patch", _writable(graph), _class_of(cls))
-        return GraphWrite(_patched(query, insert, delete, content_hash))
+        return GraphWrite(_patched(query, patch, content_hash))
 
     @classmethod
     def delete(cls, graph: Node | str) -> GraphWrite:

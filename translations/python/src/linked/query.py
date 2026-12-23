@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, NoReturn, Protocol, Self, TypeVar
 
-from .errors import QueryError
+from .errors import LinkedError, QueryError
 
 ResultT_co = TypeVar("ResultT_co", covariant=True)
 
@@ -43,7 +43,11 @@ class Query:
         raise QueryError("a query has no truth value; run it, and look at what comes back")
 
     def __repr__(self) -> str:
-        return f"<{type(self).__name__}>"
+        try:
+            text = self.to_json()
+        except LinkedError as error:
+            text = f"incomplete: {error}"
+        return f"<{type(self).__name__} {text}>"
 
 
 class Transactional(Query):
@@ -52,10 +56,22 @@ class Transactional(Query):
     __slots__ = ()
 
     def in_transaction(self, transaction: str) -> Self:
-        """The same query as part of a transaction of the store, by its id."""
+        """The same query as part of a transaction of the store, by its id. It comes last: the
+        result has no other steps."""
         if not transaction:
             raise QueryError("a transaction id is a non-empty string")
         current = self._model.transaction
-        if current not in (None, transaction):
+        if current is None:
+            return self._with(transaction=transaction)
+        if current != transaction:
             raise QueryError(f"this query runs in transaction {current!r} already")
-        return self._with(transaction=transaction)
+        return self
+
+    def _with(self, **changes: Any) -> Self:
+        self._refuse_in_transaction()
+        return super()._with(**changes)
+
+    def _refuse_in_transaction(self) -> None:
+        # Core loses the transaction here without a word.
+        if self._model.transaction is not None:
+            raise QueryError("in_transaction() comes last; put the other steps before it")

@@ -66,8 +66,19 @@ def package_named(name: str) -> Package:
 def package_of_module(module_name: str) -> Package:
     """The package a module names with `__linked_package__`, itself or in a parent package.
 
-    Without one it is the top-level Python package.
+    Without one it is the top-level Python package. A script has none: its module is `__main__`,
+    and has another name when it is imported.
     """
+    if module_name == "__main__":
+        main = sys.modules.get(module_name)
+        spec = getattr(main, "__spec__", None)  # of `python -m`
+        if spec is not None and not hasattr(main, "__linked_package__"):
+            module_name = spec.name
+        elif not hasattr(main, "__linked_package__"):
+            raise ShapeError(
+                "a script has no name that the IRI of its shapes can be made of; say the package "
+                'above them: __linked_package__ = "my-app"'
+            )
     name = module_name
     while name:
         declared = getattr(sys.modules.get(name), "__linked_package__", None)
@@ -77,7 +88,8 @@ def package_of_module(module_name: str) -> Package:
     return package_named(module_name.partition(".")[0].strip("_"))
 
 
-def register(iri: str, shape: type[Shape]) -> None:
+def register(iri: str, shape: type[Shape]) -> type[Shape] | None:
+    """Gives the class it replaces: the same one, declared again, as when a module is reloaded."""
     known = _shapes.get(iri)
     if known is not None and _place(known) != _place(shape):
         raise ShapeError(
@@ -85,10 +97,14 @@ def register(iri: str, shape: type[Shape]) -> None:
             "give one of them another name (`name=`) or package (`package=`)"
         )
     _shapes[iri] = shape
+    return known
 
 
-def unregister(iri: str) -> None:
+def restore(iri: str, shape: type[Shape] | None) -> None:
+    """Undoes a registration."""
     _shapes.pop(iri, None)
+    if shape is not None:
+        _shapes[iri] = shape
 
 
 def _place(shape: type[Shape]) -> str:

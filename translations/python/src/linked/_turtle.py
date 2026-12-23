@@ -87,7 +87,10 @@ def _distinct(shapes: Iterable[AnyShape]) -> Iterable[ShapeInfo]:
     found: dict[str, ShapeInfo] = {}
     for info in map(info_of, shapes):
         if found.setdefault(info.id, info) != info:
-            raise ShapeError(f"two different shapes have the IRI <{info.id}>")
+            raise ShapeError(
+                f"two different shapes, both named {info.name}, have the IRI <{info.id}>; "
+                "give one of them another name or package"
+            )
     return found.values()
 
 

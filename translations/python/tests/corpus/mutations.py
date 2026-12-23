@@ -311,12 +311,17 @@ cases(
         "builder": lambda: Shape.delete("ex:p1"),
     },
 )
-refused("delete.shapeless", {"none": lambda: Shape.delete()})
+refused(
+    "delete.shapeless",
+    {
+        "none": lambda: Shape.delete(),
+        "where": lambda: Shape.delete(entity.p1).where(Shape.id.is_iri()),
+    },
+)
 not_expressible(
     "delete.shapeless",
     {
-        "where": "a delete by id has no where()",
-        "all": "a delete by id has no all()",
+        "all": "delete_all() starts a delete of its own, it cannot follow delete(node)",
         "into": NO_GRAPH,
     },
 )

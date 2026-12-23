@@ -33,6 +33,8 @@ def fields_of(scope: str, items: Iterable[Any], named: Mapping[str, Any]) -> tup
 
 
 def field_of(scope: str, item: object, name: str | None) -> m.Field:
+    if name == "":
+        raise QueryError("a field of the result needs a name that is not empty")
     return m.field_at(_field(scope, item, name), scope)
 
 

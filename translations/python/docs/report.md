@@ -2,7 +2,7 @@
 summary: >
   `translations/python/`: a typed Python library that declares shapes as classes, writes the queries
   of core as identical wire JSON, and lists, prints, hashes and syncs shapes as core does. Every case
-  of contract 1.10.2 passes, apart from 14 refusals that cannot be written in Python.
+  of contract 1.10.2 passes, apart from 13 refusals that cannot be written in Python.
 packages: [core]
 ---
 
@@ -29,6 +29,7 @@ Python 3.11 to 3.14, no dependencies, typed. Nothing is published, and this adds
 - `src/linked/`: shapes and metadata, the DSL, one immutable query model, one encoder with its own JSON writer.
 - `src/linked/` for shapes themselves: the registry, the shapes that shapes are stored with (`linked.metamodel`), Turtle, the hash, and syncing for datasets that answer at once and for asynchronous ones (`linked.aio`).
 - `tests/corpus/` and `tests/shapes_corpus/`: every case of the contract, written in this library. The suite fails when a case is missing.
+- `tests/test_silent_mistakes.py`: what would otherwise give another query than the one written.
 - `tests/`: metadata of all shapes, the contract lock, declarations, ergonomics, error messages, types, 102 combinations of features with core's own JSON, and 22 queries that only core's reader takes.
 - `README.md` (its examples run as a test) and `FEATURES.md` (checked against `features.json`).
 - `.github/workflows/translations-python.yml`: tests, mypy, pyright and ruff on Python 3.11 to 3.14.
@@ -40,13 +41,13 @@ Python 3.11 to 3.14, no dependencies, typed. Nothing is published, and this adds
 
 ### Verification
 
-`pytest`: 1636 passed. `mypy` (strict) and `pyright`: no errors. `ruff check` and `ruff format --check`: clean. The workflow runs the same on four Python versions.
+`pytest`: 1656 passed. `mypy` (strict) and `pyright`: no errors. `ruff check` and `ruff format --check`: clean. The workflow runs the same on four Python versions.
 
 | Cases of contract 1.10.2 | Count |
 | --- | --- |
 | Queries: JSON, byte for byte | 933 of 933 |
-| Queries: refused with an error | 136 |
-| Queries: refused because they cannot be written | 14 |
+| Queries: refused with an error | 137 |
+| Queries: refused because they cannot be written | 13 |
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
 | Shapes: registry, Turtle, hashes, syncing | 168 of 168 |
 
@@ -76,6 +77,17 @@ The 45 sync cases run twice, with a dataset that answers at once and with an asy
 - **What is easily mistaken fails loudly**: a query, relation, condition or context used as a truth value, a loop over one, a mapping or bytes as data.
 - **A name in an annotation means the shape of its own module**, also when that is declared later and another module, or the library, has a shape of the same name. Two candidates in other modules are an error that asks for an import.
 - **Conditions on members combine in either order** (rule K-g). `(Person.name == "x") & Person.friends.any(...)` writes what `quantifier & condition` writes.
+- **A boolean property by itself is a condition only where core takes it**: first, negated, or after another one. Elsewhere it is refused, and the error names `== True` and `.is_(True)`. Core cannot read the bare form back in a condition.
+- **A computed value loses the casts of its paths only in expressions core's builder writes**; no reader finds such a property. Others with a cast are refused.
+- **A filter before a count** is left out where core has a case for it, `friends.where(...).size()`. With a step between, or on a literal, it is refused.
+- **`in_transaction()` comes last.** Core loses the transaction when another step follows it.
+- **The package of a shape** is that of `__linked_package__`, or the top-level Python package. A script started by its file name has neither and is refused.
+- **Two shapes cannot share an IRI**, and two attributes no label. A module may be reloaded, which declares its shapes again. A sync without any shape beside the built-in ones is an error; core would write only those.
+- **Sets are refused as values**: their order differs from run to run, and the JSON with it. Iterators are read once, when given.
+- **An expression has no `str()`**, so an f-string cannot turn it into a literal. `repr()` works, and that of a query shows its JSON.
+- **A pattern is text.** Compiled Python patterns are refused.
+- **Nesting has a limit.** About 900 conditions joined one by one fit; more are refused with an error that proposes `.in_()`. Core stops between 1,000 and 3,000. Lists can have any length.
+- **Text of a `Literal[...]` property is not checked in comparisons.** Type checkers accept `==` between any text, through `str.__eq__`, whatever this library declares.
 - **Never other bytes than core** (rule K-g). Where core loses part of a query without a case that shows it, this library refuses and names the fix.
 - **Names that are whole numbers come first**, by number, in named fields and in JSON objects, as JavaScript orders them.
 - **Reversed operands.** Python lets the right side of a comparison answer first when its class extends the left one's. No expression class extends another, so `count > size` stays as written.
@@ -83,11 +95,11 @@ The 45 sync cases run twice, with a dataset that answers at once and with an asy
 - **Numbers a double cannot hold are refused**, as are NaN, infinity and datetimes without a time zone. Core rounds or writes `null`. Dates without a time are midnight UTC; microseconds are cut to milliseconds.
 - **`limit(-1)` and `limit(1.5)` are refused**; core writes them.
 - **A shape's own names are reserved** (`select`, `where`, `any`, …). The error proposes `select_`, whose label stays `select`.
-- **Named graphs are not on mutations.** Core refuses to encode `.into()`, so there is no such method. These are most of the 14 that cannot be written.
+- **Named graphs are not on mutations.** Core refuses to encode `.into()`, so there is no such method. These are most of the 13 that cannot be written.
 
 ### Not expressible
 
-`create` no-data, into, into-empty; `create.nested` unshaped; `update` no-data, into; `update.set-change` other-key; `upsert` for-all, where; `delete` no-mode, into; `delete.shapeless` where, all, into. The reasons are beside them in `tests/corpus/mutations.py`; `tests/typing_cases/refused.py` shows that a type checker refuses the ones that are a wrong call.
+`create` no-data, into, into-empty; `create.nested` unshaped; `update` no-data, into; `update.set-change` other-key; `upsert` for-all, where; `delete` no-mode, into; `delete.shapeless` all, into. The reasons are beside them in `tests/corpus/mutations.py`; `tests/typing_cases/refused.py` shows that a type checker refuses the ones that are a wrong call.
 
 ### Checks against core
 
@@ -96,6 +108,8 @@ Written for these checks only, and compared with what core itself gives:
 - **Queries.** 150 queries that combine features beyond the corpus. None gives other bytes. 102 of them stay as `tests/test_combinations.py`.
 - **Shapes.** 16,600 pairs of random shapes with every kind of constraint, path and awkward text. The Turtle with two sets of prefixes, the single-owner constraints, the hash and the JSON of the create are the same for all of them.
 - **Syncing.** 1,600 random registries, stores and options. The queries sent, their order and the refusals are the same for `sync_shapes()` and `sync_shape()`.
+
+An independent review compared 376 more queries, hashes, Turtle texts and syncs. None gives other bytes. This library refuses 3 that core writes (a step after a transaction, a sort by nothing, removing a context without a node); the 29 that only this library writes are of the kinds under "Beyond core".
 
 They, and the contract's newer cases, found these mistakes, all fixed: comparisons that Python turned around, a filter written before a cast that was read as the cast shape, `x ** 1` as a sort key, `min` in a preloaded component that was written in `requires`, named fields such as `"10"` and `"2"` in the order written, patterns with `/` or line ends that were not escaped as in JavaScript, a context in `change(remove=...)` that was read too early, and properties of literals or blank nodes that were read as relations.
 
@@ -109,6 +123,7 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 - A cast after a relation with several values: `Person.friends.first_pet.as_(Dog)`.
 - Labels nested deeper than one level in a `FieldSet` mapping.
 - `context("user")[Person.name]` while no context is set.
+- A filter on a literal property with several values: `Person.nick_names.where(...)`. Properties among the values of `.in_()` on a literal.
 - `.size()` as the new value of a property in an update.
 - A `Node` in `from_graphs()`, written as its IRI.
 - A literal compared with a property whose values can be nodes and literals: `Article.sources == "x"`.

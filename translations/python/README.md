@@ -60,9 +60,13 @@ path, but not its `pattern`, lengths, ranges and `in_`: repeat those.
 
 A `pattern` is a JavaScript regular expression, since every library reads the same shapes. The few
 that Python cannot run, such as `\p{L}` and a lookbehind of varying length, are stored but not
-checked, with a warning.
+checked, with a warning. With the flag `i`, a few letters match more here than in JavaScript: `ſ`
+matches `s`, `ı` and `İ` match `i`, and the Kelvin sign matches `k`. A compiled `re.compile(...)` is
+refused, as Python's syntax and flags can mean something else.
 
-To put `__linked_package__` in one place, set it in the `__init__.py` of a package.
+To put `__linked_package__` in one place, set it in the `__init__.py` of a package. Without it the
+name of the top-level Python package is used. A script started by its file name (`python things.py`)
+has no such name and raises an error: the IRIs of its shapes would depend on how it is started.
 
 ## Reading
 
@@ -93,7 +97,8 @@ Dog.delete_where(Dog.guard_level == 0).where(Dog.name == "Rex")  # both conditio
 
 **Conditions** use `==`, `!=`, `<`, `<=`, `>`, `>=`, `.in_()`, `.is_defined()` and `.is_missing()`,
 joined with `&`, `|`, `~` and parentheses. Python's own `and`, `or`, `not` and `1 < x < 5` cannot
-work, and raise an error that says so.
+work, and raise an error that says so. Compare a boolean property with a value: `Dog.trained == True`,
+or `Dog.trained.is_(True)` if your linter objects to that.
 
 **Members of a relation** are written with their own class. `any`, `all` and `none` ask about them,
 `where` filters what is read, `select` reads several of their fields:
@@ -112,6 +117,8 @@ Person.select(Person.pets.as_(Dog).guard_level)  # the pets that are read as dog
 Conditions on members combine with others in any order; in the JSON they come first. Inside one,
 attributes belong to the member, never to the outer node.
 
+`.size()` right after `.where()` counts all members, as in core: the filter is not part of the count.
+
 **Computed values and names.** Keywords name the fields of a result:
 
 ```python
@@ -125,6 +132,9 @@ Person.select(who=fn.coalesce(Person.name, Person.hobby)).where(Person.name.leng
 Person.select_all().for_id("https://example.org/semmy")
 Person.select(Person.name).exclude(Person.hobby == "Chess").from_graphs("https://example.org/graph")
 ```
+
+Beware: `.for_ids([])` is no restriction, as in core. It reads every node, so check for an empty list
+first.
 
 **Counting, asking, grouping:**
 
@@ -153,7 +163,11 @@ Person.delete_where(Person.hobby == "Chess")
 ```
 
 Dates with a time need a time zone. Numbers travel as doubles: one that a double cannot hold exactly
-is refused rather than rounded.
+is refused rather than rounded. Give several values as a list: a `set` has no fixed order and is
+refused.
+
+Every query can run in a transaction of the store, by its id: `query.in_transaction("t-1")`. It comes
+last; a step after it is refused.
 
 ## Values that are known later
 
@@ -211,7 +225,8 @@ class Endpoint:
 Person.select(Person.name).run(Endpoint())
 ```
 
-With an asynchronous `send`, `await query.run(dataset)`.
+With an asynchronous `send`, `await query.run(dataset)`. To look at a query, `print(query)` shows its
+JSON.
 
 ## Shapes in a store
 

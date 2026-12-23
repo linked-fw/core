@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, Any
 from . import _model as m
 from . import registry
 from ._patterns import matches
-from ._values import LITERAL_TYPES, constant
-from .errors import QueryError, ValidationError
+from ._values import LITERAL_TYPES, constant, listed
+from .errors import QueryError, ValidationError, refuses_deep
 from .expressions import Expr, LiteralSet, Quantifier, operand
 from .metadata import NODE_KINDS, PropertyInfo
 from .nodes import Node, sh, xsd
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from .shape import Shape
 
 
+@refuses_deep
 def read_data(data: Shape, *, complete: bool) -> m.NodeData:
     """The model of a described node.
 
@@ -88,8 +89,8 @@ class _Reader:
             return m.ContextRef(value.name)
         if isinstance(value, (Mapping, bytes, bytearray)):
             raise QueryError(f"{_name(prop)} cannot be {value!r}; describe a node as Person(...)")
-        many = _is_many(value)
-        values = list(value) if many else [value]
+        many = is_many(value)
+        values = listed(value) if many else (value,)
         if not prop.deactivated:
             self._count(prop, len(values))
         items = tuple(self._item(prop, item) for item in values)
@@ -113,11 +114,11 @@ class _Reader:
             self._problem(prop, f"needs at least {prop.min_count} value(s), got {count}")
 
     def _list(self, prop: PropertyInfo, value: Any) -> m.Value:
-        if not _is_many(value):
+        if not is_many(value):
             self._problem(prop, f"is a list: give all its members in order, not {value!r}")
             return m.Unset()
         items = []
-        for item in value:
+        for item in listed(value):
             is_node = isinstance(item, Node)
             if not is_node and not isinstance(item, LITERAL_TYPES):
                 self._problem(prop, f"has members that are literals or nodes, got {item!r}")
@@ -137,10 +138,10 @@ class _Reader:
             )
         add = remove = None
         if change.add is not None:
-            values = change.add if _is_many(change.add) else [change.add]
+            values = change.add if is_many(change.add) else [change.add]
             add = tuple(self._item(prop, value) for value in values)
         if change.remove is not None:
-            nodes = change.remove if _is_many(change.remove) else [change.remove]
+            nodes = change.remove if is_many(change.remove) else [change.remove]
             remove = tuple(map(_removed, nodes))
         return m.SetChange(add, remove)
 
@@ -153,7 +154,7 @@ class _Reader:
             return self._expression(value)
         if isinstance(value, Context):
             return m.ContextRef(value.name)
-        if value is None or _is_many(value):
+        if value is None or is_many(value):
             raise QueryError(f"{_name(prop)} cannot have {value!r} among its values")
         is_node = isinstance(value, (Node, Shape))
         if not is_node and not isinstance(value, LITERAL_TYPES):
@@ -191,7 +192,7 @@ def _name(prop: PropertyInfo) -> str:
     return f"{shape}.{prop.attribute or prop.label}"
 
 
-def _is_many(value: object) -> bool:
+def is_many(value: object) -> bool:
     return isinstance(value, Iterable) and not isinstance(value, str)
 
 

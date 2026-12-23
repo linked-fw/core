@@ -29,6 +29,7 @@ from .expressions import (
     Predicate,
     Quantifier,
     StrExpr,
+    Symbolic,
     TermExpr,
     condition_model,
     filter_on,
@@ -45,7 +46,7 @@ if TYPE_CHECKING:
 MemberCondition: TypeAlias = "Predicate | Callable[[Any], Predicate]"
 
 
-class Relation:
+class Relation(Symbolic):
     """The nodes a relation leads to."""
 
     __slots__ = ("_filter", "_path")
@@ -73,8 +74,6 @@ class Relation:
             "a relation has no truth value before the query runs; use .is_defined(), "
             ".size() > 0 or .any(...), and combine conditions with & | ~"
         )
-
-    __iter__ = None
 
     # --- the node itself
 
@@ -149,7 +148,8 @@ class Relation:
             )
 
     def size(self) -> NumExpr:
-        """How many members there are. A filter before it is left out: all members count."""
+        """How many members there are. A filter right before it is left out: all
+        members count."""
         self._needs_set("size")
         return size_of(self)
 
@@ -162,7 +162,7 @@ class Relation:
 
     # --- what to read of them
 
-    def select(self, *fields: Any, **named: Any) -> Select:
+    def select(self, /, *fields: Any, **named: Any) -> Select:
         """Reads these fields of every member, as an object per member."""
         from .select import Select
 

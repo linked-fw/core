@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
-from typing import TypeAlias
+from typing import TypeAlias, TypeVar
 
 from ._model import Constant
 from .errors import QueryError
@@ -13,6 +14,18 @@ from .errors import QueryError
 #: A Python value that is one literal.
 Literal: TypeAlias = "str | bool | int | float | Decimal | date | datetime"
 LITERAL_TYPES = (str, bool, int, float, Decimal, date)
+
+ItemT = TypeVar("ItemT")
+
+
+def listed(values: Iterable[ItemT]) -> tuple[ItemT, ...]:
+    """The values as they are now, in their order. A set has none that is the same every time."""
+    if isinstance(values, (set, frozenset)):
+        raise QueryError(
+            "a set has no fixed order, so the same query would not always give the same JSON; "
+            "give a list, such as sorted(...)"
+        )
+    return tuple(values)
 
 
 def constant(value: Literal) -> Constant:

@@ -13,7 +13,7 @@ from typing import Any
 from . import _model as m
 from . import registry
 from ._json import Json, date_text, dumps
-from .errors import QueryError
+from .errors import QueryError, refuses_deep
 from .metadata import TYPES, PropertyInfo
 from .query_context import Context
 
@@ -71,6 +71,81 @@ def _value(expression: m.Expression, start: str | None) -> Json:
             return [operator, _value(left, start), _value(right, start)]
         case m.Not(operand):
             return ["not", _value(operand, start)]
+
+
+def _computed_value(expression: m.Expression) -> Json:
+    """Without the casts of its paths, as core has it. No reader finds the property then, so only
+    what core writes that way is written."""
+    lost = next((path for path in _paths_in(expression) if _loses_cast(path)), None)
+    if lost and not _core_writes(expression):
+        raise QueryError(
+            f"{lost.in_python()} is found with .as_(), and this computed value would lose the "
+            "cast; put that property first in the expression, or read it and compute afterwards"
+        )
+    return _value(expression, None)
+
+
+def _paths_in(expression: m.Expression) -> Iterator[m.Path]:
+    if isinstance(expression, m.PathValue):
+        yield expression.path
+    for part in m.parts_of(expression):
+        yield from _paths_in(part)
+
+
+def _core_writes(expression: m.Expression, *, by_itself: bool = True) -> bool:
+    """Whether core's builder has this expression. `by_itself` says whether it takes a property
+    in this place, or only something computed from one."""
+    match expression:
+        case m.PathValue(path):
+            return by_itself and _follows(path)
+        case m.Call(name, (m.Call("count", (m.PathValue(path),)), right)) if name in _COMPARISONS:
+            return _follows(path) and _core_writes(right, by_itself=False)
+        case m.Call("count", (m.PathValue(path),)):
+            return path.is_single and _follows(path)
+        case m.Call("IF", args):
+            return all(_core_writes(arg, by_itself=False) for arg in args)
+        case m.Call() if _is_power(expression):
+            return _core_writes(expression.args[1])
+    left, *others = m.parts_of(expression) or (None,)
+    if left is None:
+        return True
+    # A literal property with one value takes other properties; what is computed takes none.
+    takes = (
+        isinstance(left, m.PathValue)
+        and left.path.is_single
+        and left.path.last is not None
+        and left.path.last.is_literal
+        and not isinstance(expression, m.Membership)
+    )
+    return _core_writes(left) and all(_core_writes(other, by_itself=takes) for other in others)
+
+
+def _loses_cast(path: m.Path) -> bool:
+    return _path(path, path.root) != str(path)
+
+
+def _follows(path: m.Path) -> bool:
+    """Whether core follows the casts of a path: each to another shape than the relation has, and
+    none on what a relation with several members leads to."""
+    single = True
+    before: PropertyInfo | None = None
+    for step in path.steps:
+        if step.cast and before and (not single or step.cast == before.value_shape):
+            return False
+        if before and not before.is_single:
+            single = False
+        before = step.prop
+    return True
+
+
+def _is_power(expression: m.Expression) -> bool:
+    """Whether it is one value multiplied by itself, which `**` writes."""
+    match expression:
+        case m.Call("*", (left, right)):
+            while isinstance(left, m.Call) and left.name == "*" and left.args[1] == right:
+                left = left.args[0]
+            return left == right
+    return False
 
 
 # --- conditions (6) -------------------------------------------------------------------------
@@ -137,7 +212,7 @@ def _filter(filter_: m.Filter, path: m.Path, start: str) -> _Object:
 
 def _field(field: m.Field, scope: str) -> Json:
     if isinstance(field, m.ComputedField):
-        entry: _Object = {"value": _value(field.value, None)}
+        entry: _Object = {"value": _computed_value(field.value)}
         if field.name is not None:
             entry["customKey"] = field.name
         return entry
@@ -179,7 +254,7 @@ def _sub_select(select: m.SubSelect, scope: str) -> _Object:
 def _sort_key(key: m.SortKey, scope: str) -> Json:
     direction = "DESC" if key.descending else "ASC"
     if not isinstance(key.key, m.Path):
-        return {"value": _value(key.key, None), "direction": direction}
+        return {"value": _computed_value(key.key), "direction": direction}
     if key.filter is None:
         return {_path(key.key, scope): direction}
     # Other than in a field, a relation with only a class counts as one of the shape it finds.
@@ -313,7 +388,7 @@ def _tally(query: m.TallyQuery) -> _Object:
         assert select.shape is not None
         result["where"] = _condition(select.where, select.shape)
     result |= _restrictions(select, query.graphs or select.graphs)
-    return result | _transaction(query.transaction or select.transaction)
+    return result | _transaction(query.transaction)
 
 
 # --- mutations (13) -------------------------------------------------------------------------
@@ -340,7 +415,7 @@ def _data(value: m.Value) -> Json:
                 node["__shape"] = shape
             return node | {prop.label: _data(inner) for prop, inner in values}
         case _:
-            return _value(value, None)
+            return _computed_value(value)
 
 
 def _create(query: m.CreateQuery) -> _Object:
@@ -426,14 +501,13 @@ def _terms(query: m.TermsQuery) -> _Object:
 
 
 def _graph(query: m.GraphQuery) -> _Object:
-    patch = {"insert": _content(query.insert), "delete": _content(query.delete)}
     keys = {
         "kind": f"graph_{query.kind}",
         "graph": query.graph,
         "recordClass": query.record_class,
         "record": query.record,
         "content": _content(query.content),
-        "patch": _present(patch) or None,
+        "patch": {key: _content(content) for key, content in query.patch} or None,
         "contentHash": query.content_hash,
     }
     return _present(keys)
@@ -465,6 +539,7 @@ _ENVELOPES: dict[type, Callable[[Any], _Object]] = {
 }
 
 
+@refuses_deep
 def envelope(query: object) -> str:
     """The JSON text of a query model."""
     return dumps(_ENVELOPES[type(query)](query))

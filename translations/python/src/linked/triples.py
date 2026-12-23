@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from typing import Self, TypeAlias
 
 from . import _model as m
+from ._values import listed
 from .errors import QueryError
 from .nodes import Node, graph_iris, is_absolute_iri
 from .query import Query
@@ -116,4 +117,4 @@ def _term(term: Node | str, position: str) -> str:
 
 
 def _terms(terms: Iterable[Node | str], position: str) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(_term(term, position) for term in terms))
+    return tuple(dict.fromkeys(_term(term, position) for term in listed(terms)))

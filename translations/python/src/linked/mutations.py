@@ -8,7 +8,8 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, Final, Literal, Self, TypeAlias
 
 from . import _model as m
-from ._data import read_data
+from ._data import is_many, read_data
+from ._values import listed
 from .errors import QueryError
 from .expressions import Predicate, condition_model
 from .nodes import Node, expand_target
@@ -43,6 +44,10 @@ class Change:
     def __post_init__(self) -> None:
         if self.add is None and self.remove is None:
             raise QueryError("change() needs something to add or to remove")
+        for name in ("add", "remove"):
+            values = getattr(self, name)
+            if is_many(values):
+                object.__setattr__(self, name, listed(values))
 
 
 def change(

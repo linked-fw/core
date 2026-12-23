@@ -6,7 +6,6 @@ of which type, `prop()` says which path holds them and what else is known.
 
 from __future__ import annotations
 
-import re
 import warnings
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -26,6 +25,7 @@ from typing import (
 )
 
 from . import registry
+from ._values import listed
 from .errors import ShapeError
 from .metadata import LIST_SHAPE, PropertyInfo, ShapeInfo, Term
 from .nodes import Node, sh, xsd
@@ -206,7 +206,7 @@ def prop(
     max_exclusive: float | None = None,
     min_length: int | None = None,
     max_length: int | None = None,
-    pattern: str | re.Pattern[str] | None = None,
+    pattern: str | None = None,
     pattern_flags: str | None = None,
     default: Term | date | datetime | None = None,
     sort_by: PathInput | None = None,
@@ -227,7 +227,7 @@ def prop(
     - `class_` is the RDF class of the values, `shape` their shape when the annotation does not
       say it.
     - `owned` values belong to their subject: they are deleted with it.
-    - `pattern` is a JavaScript regular expression with `pattern_flags`, or a compiled one.
+    - `pattern` is the text of a JavaScript regular expression, `pattern_flags` its flags.
     """
     given = {
         "name": name,
@@ -239,7 +239,7 @@ def prop(
         "class_": class_,
         "shape": shape,
         "owned": owned,
-        "in_": None if in_ is None else tuple(in_),
+        "in_": None if in_ is None else listed(in_),
         "equals": equals,
         "disjoint": disjoint,
         "less_than": less_than,
@@ -285,13 +285,14 @@ def _node_kind(kind: Node | Sequence[Node] | None) -> Node | None:
     return _MIXED_KINDS.get(frozenset(kind), kind[0])
 
 
-def _pattern(pattern: str | re.Pattern[str] | None, flags: str | None) -> dict[str, str]:
+def _pattern(pattern: str | None, flags: str | None) -> dict[str, str]:
     if pattern is None:
         return {}
-    if isinstance(pattern, re.Pattern):
-        letters = {re.IGNORECASE: "i", re.MULTILINE: "m", re.DOTALL: "s"}
-        flags = "".join(letter for flag, letter in letters.items() if pattern.flags & flag)
-        pattern = pattern.pattern
+    if not isinstance(pattern, str):
+        raise ShapeError(
+            f"a pattern is the text of a JavaScript regular expression, got {pattern!r}, which "
+            'can mean something else there; write pattern=r"^[a-z]+$", pattern_flags="i"'
+        )
     return {"pattern": pattern, "pattern_flags": flags or ""}
 
 

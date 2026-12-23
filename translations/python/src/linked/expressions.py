@@ -24,7 +24,7 @@ from typing import (
 )
 
 from . import _model as m
-from ._values import LITERAL_TYPES, constant
+from ._values import LITERAL_TYPES, constant, listed
 from .errors import QueryError
 from .metadata import TYPES
 from .nodes import Node
@@ -36,6 +36,8 @@ Predicate: TypeAlias = "Condition | Quantifier"
 ExprT_co = TypeVar("ExprT_co", bound="LiteralExpr", covariant=True)
 
 if TYPE_CHECKING:
+    from .relations import Relation
+
     StrLike: TypeAlias = "str | StrExpr | TermExpr"
     NumLike: TypeAlias = "int | float | Decimal | NumExpr | TermExpr"
     DateLike: TypeAlias = "date | DateExpr | TermExpr"
@@ -43,7 +45,48 @@ if TYPE_CHECKING:
     NodeLike: TypeAlias = "Node | Context | NodeExpr"
 
 
-class Expr:
+class Symbolic:
+    """What stands for something the store knows. Python would take it for a value in places where
+    that goes wrong without a word; those are errors."""
+
+    __slots__ = ()
+
+    def __bool__(self) -> NoReturn:
+        raise QueryError(
+            "a condition has no truth value before the query runs. Combine conditions with "
+            "& | ~ and parentheses instead of `and`, `or`, `not`, and write a range as "
+            "(x > 1) & (x < 5) instead of 1 < x < 5"
+        )
+
+    __iter__ = None
+
+    if not TYPE_CHECKING:
+
+        def __str__(self) -> NoReturn:
+            raise QueryError(
+                f"{self!r} is not known before the query runs, so it cannot become part of a "
+                "Python string; join texts with .concat() or +, and use repr() to print it"
+            )
+
+        def __format__(self, _: str) -> NoReturn:
+            self.__str__()
+
+        def __and__(self, _: object) -> NoReturn:
+            raise QueryError(PARENTHESES)
+
+        __rand__ = __or__ = __ror__ = __and__
+
+        def __invert__(self) -> NoReturn:
+            raise QueryError(PARENTHESES)
+
+
+PARENTHESES = (
+    "& | and ~ combine conditions, and Python applies them before == and <. Put each comparison "
+    'in parentheses: (Person.name == "Moa") & (Person.hobby == "Go")'
+)
+
+
+class Expr(Symbolic):
     """A value the store works out. Compare it with `==`, `!=` and `.in_()`."""
 
     __slots__ = ("_expression", "_filter")
@@ -116,17 +159,8 @@ class Expr:
         """How many different values there are, in a grouped select per group."""
         return NumExpr(self._call("count"))
 
-    def __bool__(self) -> NoReturn:
-        raise QueryError(
-            "a condition has no truth value before the query runs. Combine conditions with "
-            "& | ~ and parentheses instead of `and`, `or`, `not`, and write a range as "
-            "(x > 1) & (x < 5) instead of 1 < x < 5"
-        )
-
     def __contains__(self, item: object) -> NoReturn:
         raise QueryError("`in` does not work on an expression; use .contains() or .in_()")
-
-    __iter__ = None
 
 
 # No class below is the base of another one that queries meet: Python would ask the subclass
@@ -506,7 +540,7 @@ class _TruthExpr(LiteralExpr):
     def __and__(self, other: Any) -> Any:
         if isinstance(other, Quantifier):
             return other & self  # type: ignore[operator]
-        return Condition(m.Logic("and", operand(self), _right_condition(other)))
+        return Condition(m.Logic("and", operand(self), _right_condition(self, other)))
 
     @overload
     def __or__(self, other: Quantifier) -> Quantifier: ...
@@ -515,7 +549,7 @@ class _TruthExpr(LiteralExpr):
     def __or__(self, other: Any) -> Any:
         if isinstance(other, Quantifier):
             return other | self  # type: ignore[operator]
-        return Condition(m.Logic("or", operand(self), _right_condition(other)))
+        return Condition(m.Logic("or", operand(self), _right_condition(self, other)))
 
     def __invert__(self) -> Condition:
         return Condition(m.Not(operand(self)))
@@ -537,13 +571,34 @@ class BoolExpr(_TruthExpr):
         return self == value
 
 
-def _right_condition(other: object) -> m.Expression:
+def _right_condition(left: _TruthExpr, other: object) -> m.Expression:
     if not isinstance(other, (_TruthExpr, TermExpr)):
-        raise QueryError(f"& and | combine conditions, got {other!r}")
+        raise QueryError(f"got {other!r}: {PARENTHESES}")
+    # Core takes a property by itself only on the right of another one.
+    if not (_is_property(left) and isinstance(other, BoolExpr)):
+        _refuse_property(other)
     return operand(other)
 
 
-class Quantifier:
+def _is_property(value: Expr) -> bool:
+    return isinstance(value._expression, m.PathValue)
+
+
+def _refuse_property(value: object) -> None:
+    """A boolean property is no condition where core does not take it as one."""
+    if not isinstance(value, (_TruthExpr, TermExpr)):
+        return
+    match value._expression:
+        case m.PathValue(path):
+            name = path.in_python()
+        case m.ContextRef(context, label):
+            name = f"context({context!r})[... {label}]"
+        case _:
+            return
+    raise QueryError(f"{name} alone is no condition here; write ({name} == True) or .is_(True)")
+
+
+class Quantifier(Symbolic):
     """A condition on the members of a relation. Combine it with `&`, `|` and `~`."""
 
     __slots__ = ("_quantifier",)
@@ -562,10 +617,8 @@ class Quantifier:
         assert isinstance(negated, m.Quantifier)
         return Quantifier(negated)
 
-    __bool__ = Expr.__bool__
 
-
-class LiteralSet(Generic[ExprT_co]):
+class LiteralSet(Symbolic, Generic[ExprT_co]):
     """A property with several literal values.
 
     `== value` holds when one of the values is equal.
@@ -598,7 +651,7 @@ class LiteralSet(Generic[ExprT_co]):
         return self._member(operand(self))
 
     def size(self) -> NumExpr:
-        """How many values there are. A filter before it is left out: all values count."""
+        """How many values there are."""
         return size_of(self)
 
     def min(self) -> ExprT_co:
@@ -632,12 +685,10 @@ class LiteralSet(Generic[ExprT_co]):
 
     __lt__ = __le__ = __gt__ = __ge__ = _refuse_order
 
-    __bool__ = Expr.__bool__
     __contains__ = Expr.__contains__
-    __iter__ = None
 
 
-class ListExpr:
+class ListExpr(Symbolic):
     """A list property (`Ordered`). It is read as a whole; select it."""
 
     __slots__ = ("_expression", "_filter")
@@ -665,9 +716,6 @@ class ListExpr:
     if not TYPE_CHECKING:
         __eq__ = __ne__ = __lt__ = __le__ = __gt__ = __ge__ = _refuse
         __hash__ = object.__hash__
-
-    __bool__ = Expr.__bool__
-    __iter__ = None
 
 
 # --- into the model -------------------------------------------------------------------------
@@ -721,6 +769,9 @@ def operand(value: object) -> m.Expression:
 def _operands(values: Iterable[object]) -> tuple[m.Expression, ...]:
     if isinstance(values, str):
         raise QueryError(f"in_() takes a list of values, got the string {values!r}")
+    values = listed(values)
+    if any(map(_is_size, values)):
+        raise QueryError("in_() cannot have a .size() among its values; compare it with ==")
     return tuple(map(operand, values))
 
 
@@ -728,12 +779,8 @@ def condition_model(value: object) -> m.Condition:
     """A condition as `where()` and the like take it."""
     if isinstance(value, Quantifier):
         return value._quantifier
-    if isinstance(value, BoolExpr) and isinstance(value._expression, m.PathValue):
-        path = value._expression.path
-        raise QueryError(f"{path} alone is no condition; write `== True` or `.is_(True)`")
-    if isinstance(value, (Condition, TermExpr)) and not isinstance(
-        value._expression, (m.PathValue, m.ContextRef)
-    ):
+    _refuse_property(value)
+    if isinstance(value, (Condition, TermExpr)):
         return operand(value)
     raise QueryError(f"a condition is needed here, such as Person.name == 'Moa'; got {value!r}")
 
@@ -742,9 +789,16 @@ def _is_size(value: object) -> bool:
     return isinstance(value, NumExpr) and value._form == "size"
 
 
-def size_of(value: object) -> NumExpr:
-    # The count is of the whole path: a filter on it is not written (SPEC 8 and 19).
-    return NumExpr(m.Call("count", (m.PathValue(path_of(value)),)), form="size")
+def size_of(value: LiteralSet[Any] | Relation) -> NumExpr:
+    path, filter_ = path_of(value), value._filter
+    # The count is of the whole path: core leaves out a filter on its last relation (SPEC 8 and
+    # 19). Any other filter is refused rather than lost.
+    if filter_ and (isinstance(value, LiteralSet) or filter_.segment != len(path.steps) - 1):
+        raise QueryError(
+            f"the count of {path.in_python()} would leave out the filter; count without it, or "
+            "read the values with .where(...).select(...)"
+        )
+    return NumExpr(m.Call("count", (m.PathValue(path),)), form="size")
 
 
 def filter_on(path: m.Path, existing: m.Filter | None, condition: Predicate) -> m.Filter:

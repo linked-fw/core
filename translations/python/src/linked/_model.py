@@ -13,7 +13,7 @@ from typing import Literal, TypeAlias
 
 from . import registry
 from ._json import Json
-from .errors import QueryError
+from .errors import QueryError, refuses_deep
 from .metadata import ROOT_SHAPE, PropertyInfo
 
 # --- paths ----------------------------------------------------------------------------------
@@ -71,6 +71,11 @@ class Path:
                 raise _out_of_scope(self, scope)
             path = Path(scope, (*path.steps, Step(prop, step.cast)))
         return replace(path, cast=self.cast)
+
+    def in_python(self) -> str:
+        """The path as a developer writes it: `Person.best_friend.name`."""
+        names = (step.prop.attribute or step.prop.label for step in self.steps)
+        return ".".join((registry.shape_info(self.root).name, *names))
 
     def __str__(self) -> str:
         return ".".join(step.prop.label for step in self.steps)
@@ -193,35 +198,46 @@ def _negate_link(link: Condition) -> Condition:
     return link.operand if isinstance(link, Not) else negate(link)
 
 
+@refuses_deep
 def rooted_at(condition: Condition, scope: str) -> Condition:
     """The condition with every path starting at `scope`."""
+    return _condition_at(condition, scope)
+
+
+def _condition_at(condition: Condition, scope: str) -> Condition:
     if isinstance(condition, Quantifier):
         path = condition.path.rooted_at(scope)
         return replace(
             condition,
             path=path,
-            predicate=rooted_at(condition.predicate, path.member_shape),
-            links=tuple((op, rooted_at(link, scope)) for op, link in condition.links),
+            predicate=_condition_at(condition.predicate, path.member_shape),
+            links=tuple((op, _condition_at(link, scope)) for op, link in condition.links),
         )
-    return expression_at(condition, scope)
+    return _expression_at(condition, scope)
 
 
+@refuses_deep
 def expression_at(expression: Expression, scope: str) -> Expression:
+    """The expression with every path starting at `scope`."""
+    return _expression_at(expression, scope)
+
+
+def _expression_at(expression: Expression, scope: str) -> Expression:
     match expression:
         case PathValue(path):
             return PathValue(path.rooted_at(scope))
         case Call(name, args):
-            return Call(name, tuple(expression_at(arg, scope) for arg in args))
+            return Call(name, tuple(_expression_at(arg, scope) for arg in args))
         case Membership(value, members, negated):
             return Membership(
-                expression_at(value, scope),
-                tuple(expression_at(member, scope) for member in members),
+                _expression_at(value, scope),
+                tuple(_expression_at(member, scope) for member in members),
                 negated,
             )
         case Logic(operator, left, right):
-            return Logic(operator, expression_at(left, scope), expression_at(right, scope))
+            return Logic(operator, _expression_at(left, scope), _expression_at(right, scope))
         case Not(operand):
-            return Not(expression_at(operand, scope))
+            return Not(_expression_at(operand, scope))
         case _:
             return expression
 
@@ -501,6 +517,6 @@ class GraphQuery:
     record_class: str
     record: Mapping[str, Json] | None = None
     content: Content | None = None
-    insert: Content | None = None
-    delete: Content | None = None
+    #: What to insert and to delete, in the order given.
+    patch: tuple[tuple[str, Content], ...] = ()
     content_hash: str | None = None

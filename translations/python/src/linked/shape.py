@@ -22,6 +22,7 @@ from typing import (
 
 from . import _model as m
 from . import registry
+from ._values import listed
 from .errors import QueryError, ShapeError
 from .expressions import Expr, NodeExpr
 from .metadata import ROOT_SHAPE, PropertyInfo, ShapeInfo
@@ -88,7 +89,7 @@ class ShapeMeta(type):
 
     # --- queries
 
-    def select(cls, *fields: Any, **named: Any) -> Select:
+    def select(cls, /, *fields: Any, **named: Any) -> Select:
         """Reads these fields of every node of the shape.
 
         A field is a property, an expression, a nested select, a label, a `FieldSet` or a list
@@ -115,6 +116,7 @@ class ShapeMeta(type):
 
     def create(
         cls: Callable[Params, ShapeT],
+        /,
         *args: Params.args,
         **values: Params.kwargs,
     ) -> Create:
@@ -125,6 +127,7 @@ class ShapeMeta(type):
 
     def update(
         cls: Callable[Params, ShapeT],
+        /,
         *args: Params.args,
         **values: Params.kwargs,
     ) -> Update:
@@ -135,6 +138,7 @@ class ShapeMeta(type):
 
     def upsert(
         cls: Callable[Params, ShapeT],
+        /,
         *args: Params.args,
         **values: Params.kwargs,
     ) -> Upsert:
@@ -326,6 +330,7 @@ class Shape(_Description, metaclass=ShapeMeta):
         """Declares a shape.
 
         - `package` is needed only when the module or its package has no `__linked_package__`.
+          Without either it is the top-level Python package; in a script that is an error.
         - `name` is the name on the wire, when it is not that of the class.
         - `target_class` is the RDF class of the nodes.
         - `closed` allows no other properties than the declared and the `ignored_properties`.
@@ -341,7 +346,7 @@ class Shape(_Description, metaclass=ShapeMeta):
             target_class,
             description,
             closed,
-            tuple(ignored_properties),
+            listed(ignored_properties),
             dependent,
             shared_target_class,
         )
@@ -360,21 +365,31 @@ _TAKEN = RESERVED | {name for name in vars(ShapeMeta) if not name.startswith("_"
 
 def _declare(cls: type[Shape], options: _Options) -> None:
     for name, value in vars(cls).items():
+        if isinstance(value, Property) and name.startswith("_"):
+            raise ShapeError(
+                f"{cls.__name__}.{name}: names with a leading underscore are for the library; "
+                "give the attribute another and its label with `label=`"
+            )
         if isinstance(value, Property) and name in _TAKEN:
             raise ShapeError(
                 f"{cls.__name__}.{name}: shapes use the name {name!r} themselves; call the "
                 f"attribute {name}_, its label stays {name!r}"
             )
     type.__setattr__(cls, "__shape_options__", options)
-    registry.register(cls.__iri__, cls)
+    replaced = registry.register(cls.__iri__, cls)
     try:
         # Finds mistakes now rather than at the first query. A name of another module waits: a
         # shape with that name may still follow in this one.
-        _info(cls, anywhere=False)
+        info = _info(cls, anywhere=False)
+        if replaced is not None and "<locals>" in cls.__qualname__ and replaced.__shape__ != info:
+            raise ShapeError(
+                f"two different shapes {cls.__module__}.{cls.__qualname__} have the IRI "
+                f"<{info.id}>; give each another name with `name=`"
+            )
     except _UnresolvedError:
         pass  # an annotation names a shape that is declared later
     except Exception:
-        registry.unregister(cls.__iri__)
+        registry.restore(cls.__iri__, replaced)
         raise
 
 
@@ -422,10 +437,22 @@ def _read_properties(
     for name in annotations.keys() - vars(cls).keys():
         if _is_property_annotation(annotations[name]):
             raise ShapeError(f"{cls.__name__}.{name} needs a declaration: = prop(...)")
+    attributes: dict[str, str] = {}
     for name, declaration in vars(cls).items():
         if not isinstance(declaration, Property):
             continue
+        same = attributes.setdefault(declaration.label, name)
+        if same != name:
+            raise ShapeError(
+                f"{cls.__name__}.{same} and {cls.__name__}.{name} have the same label, "
+                f"{declaration.label!r}; give one of them another with `label=`"
+            )
         inherited = parent.find(declaration.label) if parent else None
+        if inherited is not None and inherited.attribute != name:
+            raise ShapeError(
+                f"{cls.__name__}.{name} has the label of the inherited property "
+                f"{inherited.attribute}, {declaration.label!r}; redeclare it under that name"
+            )
         declared = None
         if name in annotations:
             declared = Declared.read(_evaluate(annotations[name], cls, name, anywhere))

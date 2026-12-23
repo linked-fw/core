@@ -10,6 +10,7 @@ from . import registry
 from ._encode import fieldset_json
 from ._fields import field_of, fields_of, nested_fields, path_by_labels
 from ._json import in_order
+from ._values import listed
 from .errors import QueryError
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ class FieldSet:
 
     __slots__ = ("_fields", "shape")
 
-    def __init__(self, shape: type[Shape], *fields: Any, **named: Any) -> None:
+    def __init__(self, shape: type[Shape], /, *fields: Any, **named: Any) -> None:
         self.shape = shape
         self._fields: tuple[m.Field, ...] = _entries(shape, fields, named)
 
@@ -49,7 +50,7 @@ class FieldSet:
     @classmethod
     def merge(cls, sets: Iterable[FieldSet]) -> FieldSet:
         """The fields of all these sets, each path once."""
-        sets = list(sets)
+        sets = listed(sets)
         if not sets:
             raise QueryError("FieldSet.merge() needs at least one field set")
         fields: list[m.Field] = []
@@ -69,7 +70,7 @@ class FieldSet:
                     fields.append(field)
         return cls._make(first.shape, fields)
 
-    def add(self, *fields: Any, **named: Any) -> FieldSet:
+    def add(self, /, *fields: Any, **named: Any) -> FieldSet:
         """This set and the fields it does not have yet."""
         combined = list(self._fields)
         kept = {_path(field): field for field in reversed(self._fields)}
@@ -80,7 +81,7 @@ class FieldSet:
                 combined.append(field)
         return self._make(self.shape, combined)
 
-    def set(self, *fields: Any, **named: Any) -> FieldSet:
+    def set(self, /, *fields: Any, **named: Any) -> FieldSet:
         """Other fields of the same shape."""
         return FieldSet(self.shape, *fields, **named)
 
@@ -117,7 +118,7 @@ def _entries(
             relation = path_by_labels(scope, label)
             if not isinstance(inner, FieldSet):
                 member = registry.shape_by_iri(relation.member_shape)
-                inner = FieldSet(member, *([inner] if isinstance(inner, str) else inner))
+                inner = FieldSet(member, *([inner] if isinstance(inner, str) else listed(inner)))
             fields += nested_fields(relation, inner)
     fields += (field_of(scope, item, name) for name, item in in_order(named))
     return tuple(fields)

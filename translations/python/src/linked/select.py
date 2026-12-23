@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, TypeAlias
 from . import _model as m
 from . import registry
 from ._fields import field_of, fields_of, is_property, path_by_labels
-from .errors import QueryError
+from ._values import listed
+from .errors import QueryError, refuses_deep
 from .expressions import (
     Expr,
     ListExpr,
@@ -110,7 +111,7 @@ class Select(Transactional):
 
     # --- fields
 
-    def select(self, *fields: Any, **named: Any) -> Self:
+    def select(self, /, *fields: Any, **named: Any) -> Self:
         """Reads these fields instead."""
         return self._with(fields=fields_of(self._refuse_nested("select"), fields, named))
 
@@ -150,12 +151,13 @@ class Select(Transactional):
         return self._with(subject=subject(node), subjects=(), one=True)
 
     def for_ids(self, nodes: Iterable[Target]) -> Self:
-        """Only these nodes. Beware: no nodes at all is no restriction, all are read."""
+        """Only these nodes. Beware: as in core, no nodes at all is no restriction and reads
+        every node; check for an empty list first."""
         self._refuse_nested("for_ids")
         if isinstance(nodes, str):
             raise QueryError("for_ids() takes a list of nodes; for one node use for_id()")
         ids = []
-        for node in nodes:
+        for node in listed(nodes):
             found = subject(node)
             if isinstance(found, m.ContextRef):
                 raise QueryError(f"for_ids() needs known nodes; nothing is set for {node!r}")
@@ -203,11 +205,13 @@ class Select(Transactional):
         """Asks how many nodes there are. Fields, order and paging do not matter."""
         if self._refuse_nested("count") == ROOT_SHAPE:
             raise QueryError("counting every node of the store is not possible; count a shape")
+        self._refuse_in_transaction()
         return Tally(m.TallyQuery("count", self._model))
 
     def exists(self) -> Tally:
         """Asks whether there is any such node."""
         self._refuse_nested("exists")
+        self._refuse_in_transaction()
         return Tally(m.TallyQuery("ask", self._model))
 
     def group_by(self, *names: str) -> GroupedSelect:
@@ -215,7 +219,12 @@ class Select(Transactional):
         from .grouping import GroupedSelect
 
         self._refuse_nested("group_by")
+        self._refuse_in_transaction()
         return GroupedSelect._of(self._model, names)
+
+    def in_transaction(self, transaction: str) -> Self:
+        self._refuse_nested("in_transaction")
+        return super().in_transaction(transaction)
 
     def to_json(self) -> str:
         self._refuse_nested("to_json")
@@ -295,6 +304,7 @@ def _is_path(value: object) -> bool:
     return isinstance(value, (Expr, LiteralSet)) and isinstance(value._expression, m.PathValue)
 
 
+@refuses_deep
 def _sort_key(key: object, descending: bool) -> m.SortKey:
     if isinstance(key, (Relation, Expr, LiteralSet)):
         if isinstance(key, Relation):

@@ -47,7 +47,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `select.builder` | done | `shape_by_iri(iri).select("name", "bestFriend.name")` | `corpus/select.py` |
 | `select.combinations` | done | the parts above together | `corpus/select.py` |
 | `select.list-refusals` | done | `Article.keywords == "x"` raises `QueryError`, and is a type error | `corpus/select.py` |
-| `transactions` | done | `.in_transaction("t-1")` | `corpus/other.py` |
+| `transactions` | done | `.in_transaction("t-1")`, as the last step | `corpus/other.py` |
 | `where.equals` | done | `Person.name == "Moa"`, `Person.best_friend == node`, `Person.id == node` | `corpus/where.py` |
 | `where.implicit-some` | done | `Person.nick_names == "Sem"`, `Person.friends.name == "Moa"`, `Person.friends == node` | `corpus/where.py` |
 | `where.compare` | done | `!=`, `<`, `<=`, `>`, `>=` | `corpus/where.py` |
@@ -76,7 +76,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `values.numbers` | done | `int`, `float`, `Decimal` | `corpus/mutations.py` |
 | `values.strings` | done | `str` | `corpus/mutations.py` |
 | `values.dates` | done | aware `datetime`, `date`; `xsd.time` as text | `corpus/mutations.py` |
-| `values.booleans` | done | `bool`; `.is_(True)` for `== True` | `corpus/mutations.py` |
+| `values.booleans` | done | `bool`; `Person.is_real_person == True`, or `.is_(True)` | `corpus/mutations.py` |
 | `create` | done | `Person.create(name="Moa", id=...)`, `.with_id(...)` | `corpus/mutations.py` |
 | `create.nested` | done | `Person.create(friends=[Person(name="Jinx"), node])` | `corpus/mutations.py` |
 | `mutation.lists` | done | `Article.update(keywords=["a", "b"])`; `rdf_list([...])` for a list built by hand | `corpus/mutations.py` |
@@ -86,7 +86,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `update.bulk` | done | `.where(condition)`, `.for_all()` | `corpus/mutations.py` |
 | `upsert` | done | `Person.upsert(name="Moa").for_id(node)` | `corpus/mutations.py` |
 | `delete` | done | `Person.delete(node, ...)`, `Person.delete_where(condition)`, `Person.delete_all()` | `corpus/mutations.py` |
-| `delete.shapeless` | done | `Shape.delete(node, ...)` | `corpus/mutations.py` |
+| `delete.shapeless` | done | `Shape.delete(node, ...)`, `Shape.delete_where(condition)`, `Shape.delete_all()` | `corpus/mutations.py` |
 | `validation` | done | a `ValidationError` with every problem, on `create()`, `update()` and `upsert()` | `corpus/mutations.py` |
 | `count` | done | `Person.select().where(...).count()` | `corpus/other.py` |
 | `ask` | done | `Person.exists(node)`, `Shape.exists(node)`, `Person.select().where(...).exists()` | `corpus/other.py` |

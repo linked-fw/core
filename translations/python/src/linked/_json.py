@@ -27,17 +27,37 @@ _ESCAPED = re.compile('["\\\\\x00-\x1f\ud800-\udfff]')
 
 def dumps(value: Json) -> str:
     """The JSON text of `value`, keys in the order that JavaScript gives them."""
+    written: list[str] = []
+    # What is still to write, last first; `True` marks finished text. A loop, since conditions
+    # that add up are nested deeper than Python likes to recurse.
+    todo: list[tuple[bool, Json]] = [(False, value)]
+    while todo:
+        finished, item = todo.pop()
+        if finished or not isinstance(item, (Mapping, Sequence)) or isinstance(item, str):
+            written.append(str(item) if finished else _scalar(item))
+            continue
+        parts: list[tuple[bool, Json]] = []
+        if isinstance(item, Mapping):
+            for key, inner in in_order(item):
+                parts += ((True, f"{',' if parts else '{'}{string(key)}:"), (False, inner))
+            parts.append((True, "}" if parts else "{}"))
+        else:
+            for inner in item:
+                parts += ((True, "," if parts else "["), (False, inner))
+            parts.append((True, "]" if parts else "[]"))
+        todo += reversed(parts)
+    return "".join(written)
+
+
+def _scalar(value: Json) -> str:
     if value is None:
         return "null"
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, str):
-        return string(value)
     if isinstance(value, (int, float)):
         return number(value)
-    if isinstance(value, Mapping):
-        return "{" + ",".join(f"{string(key)}:{dumps(item)}" for key, item in in_order(value)) + "}"
-    return "[" + ",".join(map(dumps, value)) + "]"
+    assert isinstance(value, str)
+    return string(value)
 
 
 def in_order(keys: Mapping[str, ItemT]) -> list[tuple[str, ItemT]]:

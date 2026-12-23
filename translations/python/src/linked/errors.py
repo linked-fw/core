@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from functools import wraps
+from typing import ParamSpec, TypeVar
+
+ParamsT = ParamSpec("ParamsT")
+ResultT = TypeVar("ResultT")
 
 
 class LinkedError(Exception):
@@ -27,3 +32,18 @@ class ValidationError(LinkedError, ValueError):
     def __init__(self, problems: Iterable[str]) -> None:
         self.problems = tuple(problems)
         super().__init__("\n".join(self.problems))
+
+
+def refuses_deep(function: Callable[ParamsT, ResultT]) -> Callable[ParamsT, ResultT]:
+    """For functions that follow a query inwards, as far as Python lets them."""
+
+    @wraps(function)
+    def follow(*args: ParamsT.args, **kwargs: ParamsT.kwargs) -> ResultT:
+        try:
+            return function(*args, **kwargs)
+        except RecursionError:
+            raise QueryError(
+                "the query is nested too deeply; for many values of one property use .in_()"
+            ) from None
+
+    return follow

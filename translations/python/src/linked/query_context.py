@@ -37,6 +37,11 @@ class Context:
     def __bool__(self) -> NoReturn:
         raise QueryError("a context has no truth value; `.node` is None while nothing is set")
 
+    def __str__(self) -> NoReturn:
+        raise QueryError(
+            f"{self!r} is known when the query runs, so it cannot become part of a Python string"
+        )
+
     def __getitem__(self, path: ExprT) -> ExprT:
         from .expressions import path_of
 
