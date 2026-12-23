@@ -3,7 +3,11 @@ namespace Linked;
 /// <summary>Reading and resolving IRIs.</summary>
 internal static class Iris
 {
-    public const string RdfNil = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
+    public const string Rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+    public const string RdfType = Rdf + "type";
+    public const string RdfFirst = Rdf + "first";
+    public const string RdfRest = Rdf + "rest";
+    public const string RdfNil = Rdf + "nil";
 
     private static readonly HashSet<string> KnownSchemes =
         new(StringComparer.OrdinalIgnoreCase) { "http", "https", "urn", "mailto", "did", "file", "data" };
@@ -33,7 +37,8 @@ internal static class Iris
     {
         foreach (var c in iri)
         {
-            if (c <= ' ' || char.IsWhiteSpace(c) || "<>\"{}|^\\`".Contains(c))
+            // U+FEFF is white space to core, and not to .NET.
+            if (c <= ' ' || char.IsWhiteSpace(c) || c == '\ufeff' || "<>\"{}|^\\`".Contains(c))
             {
                 return false;
             }

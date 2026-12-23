@@ -41,6 +41,7 @@ internal static class TermEncoder
     /// <summary>Writes a value. Without <paramref name="start"/> its paths are written without casts.</summary>
     public static void Value(JsonWriter json, Term term, ShapeMetadata? start)
     {
+        Depth.Check();
         switch (term)
         {
             case LiteralTerm { Value: string text }:
@@ -71,6 +72,7 @@ internal static class TermEncoder
                 Value(json, computed.Path, start);
                 break;
             case CallTerm call:
+                CheckOperands(call, start);
                 json.Array(w =>
                 {
                     w.String(call.Name);
@@ -90,19 +92,22 @@ internal static class TermEncoder
 
     /// <summary>Writes a condition: as an object where the wire has one for it, else as a value.</summary>
     public static void Condition(JsonWriter json, Term condition, ShapeMetadata shape) =>
-        Part(json, HasBareFlag(condition) ? WithComparedFlags(condition) : condition, shape);
+        Part(json, Terms.NoFlag(condition), shape);
 
     private static void Part(JsonWriter json, Term term, ShapeMetadata shape)
     {
+        Depth.Check();
         switch (term)
         {
             case QuantifierTerm quantifier:
                 Quantifier(json, quantifier, shape);
                 break;
             case CallTerm { Name: "and" } and:
+                CheckOperands(and, shape);
                 And(json, and, shape);
                 break;
             case CallTerm { Name: "or" } or:
+                CheckOperands(or, shape);
                 json.Object(w => w.Key("or").Array(or.Arguments, (x, part) => Part(x, part, shape)));
                 break;
             case CallTerm { Name: "not" } not:
@@ -193,7 +198,7 @@ internal static class TermEncoder
             json.Object(w => w.Key(link.IsAnd ? "and" : "or").Array(x =>
             {
                 Quantifier(x, before, shape);
-                Part(x, link.Condition, shape);
+                Part(x, Terms.NoFlag(link.Condition), shape);
             }));
             return;
         }
@@ -211,34 +216,32 @@ internal static class TermEncoder
         json.Object(w =>
         {
             w.Key(key + (every ? ".every" : quantifier.Negated ? ".none" : ".some"));
-            Part(w, predicate, members);
+            Part(w, Terms.NoFlag(predicate), members);
         });
     }
 
-    /// <summary>
-    /// Whether a boolean property stands on its own where core takes only a comparison. Under <c>not</c>, and as the first
-    /// part of an <c>and</c> or <c>or</c>, core writes it as <c>{"@path": …}</c>, which its own reader cannot read back
-    /// (SPEC section 19); elsewhere it refuses.
-    /// </summary>
-    private static bool HasBareFlag(Term condition) => condition switch
+    private static void CheckOperands(CallTerm call, ShapeMetadata? start)
     {
-        PathTerm => true,
-        CallTerm { Name: "and" or "or" or "not" } logic =>
-            (logic.Arguments[0] is not PathTerm && HasBareFlag(logic.Arguments[0])) || logic.Arguments.Skip(1).Any(HasBareFlag),
-        QuantifierTerm quantifier => HasBareFlag(quantifier.Predicate) || quantifier.Chain.Any(link => HasBareFlag(link.Condition)),
-        _ => false,
-    };
-
-    /// <summary>The same condition with <c>p.IsActive</c> written as <c>p.IsActive == true</c>.</summary>
-    private static Term WithComparedFlags(Term condition) => condition switch
-    {
-        PathTerm flag => new CallTerm("=", flag, Terms.True),
-        CallTerm { Name: "and" or "or" or "not" } logic => CallTerm.Of(logic.Name, [.. logic.Arguments.Select(WithComparedFlags)]),
-        QuantifierTerm quantifier => quantifier with
+        if (call.Name is "and" or "or")
         {
-            Predicate = WithComparedFlags(quantifier.Predicate),
-            Chain = [.. quantifier.Chain.Select(link => link with { Condition = WithComparedFlags(link.Condition) })],
-        },
-        _ => condition,
-    };
+            Terms.NoFlag(call.Arguments[1]);
+        }
+        else if (call.Name == "IF")
+        {
+            Terms.NoFlag(call.Arguments[0]);
+        }
+
+        // Outside a condition a path is written without its casts. Of sets, core does that for these calls only.
+        if (start is null && call.Arguments.Any(a => a switch
+        {
+            PathTerm path => IsCastSet(path) && call.Name is not ("=" or "!=" or "count" or "min" or "max"),
+            CallTerm { IsSize: true, Arguments: [PathTerm path] } => IsCastSet(path) && !IsComparison(call.Name),
+            _ => false,
+        }))
+        {
+            throw new QueryException("A set read as another shape cannot be part of a computed value. Compute it in a sub-select: p.Pets.OfType<Dog>().Select(d => …).");
+        }
+    }
+
+    private static bool IsCastSet(PathTerm path) => path.IsMany && Path(path.Segments, Shapes.Get(path.Segments[0].DeclaringShape)).Contains("as(", StringComparison.Ordinal);
 }

@@ -93,3 +93,19 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | fixtures.queries | done | core's own suites, as C# | 136 | `FixtureCases` |
 | fixtures.counts | done | core's own suites, as C# | 9 | `FixtureCases` |
 | fixtures.asks | done | core's own suites, as C# | 4 | `FixtureCases` |
+| registry.lookup | done | `Shapes.All` · `Shapes.Registry.Find(iri)` · `Shapes.Get<Person>()` | 6 | `ShapesLayerCases` |
+| registry.inheritance | done | `person.SuperShapes` · `Shapes.Registry.SubShapesOf(pet)` · `dog.IsSubShapeOf(pet)` | 9 | `ShapesLayerCases` |
+| registry.target-class | done | `person.TargetClass` · `Shapes.Registry.ForClass("ex:Person")` | 8 | `ShapesLayerCases` |
+| registry.properties | done | `person.Properties` · `person.AllProperties` · `person.Find("name")` | 8 | `ShapesLayerCases` |
+| registry.packages | done | `Shapes.Registry.Packages` · `Shapes.Registry.InPackage("my-app")` | 6 | `ShapesLayerCases` |
+| turtle.shapes | done | `ShapeTurtle.Write([Shapes.Get<Person>()])` | 19 | `ShapesLayerCases` |
+| turtle.options | done | `ShapeTurtle.Write(shapes, new() { Prefixes = prefixes, OwnNamespace = "ex:" })` | 18 | `ShapesLayerCases` |
+| turtle.single-owner | done | `ShapeTurtle.WriteSingleOwners(shapes)` | 6 | `ShapesLayerCases` |
+| turtle.packages | done | `ShapeTurtle.WritePackage("my-app")` | 5 | `ShapesLayerCases` |
+| shape-hash.values | done | `ShapeHash.Of(new NodeData("ex:Person") { … })` | 11 | `ShapesLayerCases` |
+| shape-hash.shapes | done | `ShapeHash.Of(Shapes.Get<Person>())` | 27 | `ShapesLayerCases` |
+| shape-sync.data | done | `person.ToNodeData()` | 11 | `ShapesLayerCases` |
+| shape-sync.one | done | `dataset.SyncShapeAsync<Person>()` · `dataset.SyncShapeAsync(iri)` | 8 | `ShapesLayerCases` |
+| shape-sync.all | done | `dataset.SyncShapesAsync()` · `dataset.PlanShapeSyncAsync()` | 7 | `ShapesLayerCases` |
+| shape-sync.orphans | done | `dataset.SyncShapesAsync(new() { Orphans = OrphanScope.OwnedNamespaces })` | 5 | `ShapesLayerCases` |
+| shape-sync.failures | done | a refusal is a `ShapeException`; what the dataset throws passes through | 13 + 1 | `ShapesLayerCases` |

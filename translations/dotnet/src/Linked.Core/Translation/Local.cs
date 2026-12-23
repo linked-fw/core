@@ -52,7 +52,11 @@ internal static partial class Local
 
         public bool Found { get; private set; }
 
-        public override Expression? Visit(Expression? node) => Found ? node : base.Visit(node);
+        public override Expression? Visit(Expression? node)
+        {
+            Depth.Check();
+            return Found ? node : base.Visit(node);
+        }
 
         protected override Expression VisitParameter(ParameterExpression node)
         {

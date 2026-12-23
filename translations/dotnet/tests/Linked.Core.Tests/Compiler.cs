@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -14,7 +15,10 @@ internal static class Compiler
             .Select(path => MetadataReference.CreateFromFile(path)),
     ];
 
-    public static (IReadOnlyList<Diagnostic> Errors, Assembly? Assembly) Compile(string source, string name)
+    /// <param name="source">The code.</param>
+    /// <param name="name">The name of the assembly.</param>
+    /// <param name="isolated">Whether the assembly gets a copy of the library of its own, without the shapes of the tests.</param>
+    public static (IReadOnlyList<Diagnostic> Errors, Assembly? Assembly) Compile(string source, string name, bool isolated = false)
     {
         var compilation = CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(source)], References,
             new CSharpCompilationOptions(
@@ -32,6 +36,13 @@ internal static class Compiler
 
         using var image = new MemoryStream();
         compilation.Emit(image);
-        return (errors, Assembly.Load(image.ToArray()));
+        image.Position = 0;
+        return (errors, (isolated ? new Isolated() : new AssemblyLoadContext(name)).LoadFromStream(image));
+    }
+
+    private sealed class Isolated : AssemblyLoadContext
+    {
+        protected override Assembly? Load(AssemblyName assemblyName) =>
+            assemblyName.Name == typeof(Shape).Assembly.GetName().Name ? LoadFromAssemblyPath(typeof(Shape).Assembly.Location) : null;
     }
 }

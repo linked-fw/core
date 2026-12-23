@@ -87,12 +87,82 @@ public class QueryTests
     }
 
     [Fact]
-    public void A_boolean_property_is_a_condition()
+    public void A_boolean_property_alone_is_a_condition_only_where_core_writes_one()
     {
-        Expect(p => p.IsRealPerson!.Value, """{"isRealPerson":true}""");
-        Expect(p => p.Name == "Moa" && p.IsRealPerson!.Value, """{"name":"Moa","isRealPerson":true}""");
-        Expect(p => p.Friends.All(f => f.IsRealPerson!.Value), """{"friends.every":{"isRealPerson":true}}""");
-        Expect(p => p.Friends.Any(f => f.Name == "Moa" || f.IsRealPerson!.Value), """{"friends.some":{"or":[{"name":"Moa"},{"isRealPerson":true}]}}""");
+        Expect(p => p.IsRealPerson == true, """{"isRealPerson":true}""");
+        Expect(p => p.Name == "Moa" && !p.IsRealPerson!.Value, """{"and":[{"name":"Moa"},{"not":{"@path":"isRealPerson"}}]}""");
+        Expect(p => p.Friends.Any(f => !f.IsRealPerson!.Value), """{"friends.some":{"not":{"@path":"isRealPerson"}}}""");
+        Refuses(() => Linked<Person>.Where(p => p.IsRealPerson!.Value), "== true");
+        Refuses(() => Linked<Person>.Where(p => p.Name == "Moa" && p.IsRealPerson!.Value), "== true");
+        Refuses(() => Linked<Person>.Where(p => p.IsRealPerson!.Value && p.Friends.Any(f => f.Name == "Moa")), "== true");
+        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => f.IsRealPerson!.Value)), "== true");
+        Refuses(() => Linked<Person>.Where(p => p.Friends.All(f => f.IsRealPerson!.Value)), "== true");
+        Refuses(() => Linked<Person>.Select(p => p.Friends.Where(f => f.IsRealPerson!.Value)), "== true");
+        Refuses(() => Linked<Person>.Select(p => new { Both = p.Name == "Moa" && p.IsRealPerson!.Value }), "== true");
+        Refuses(() => Linked<Person>.Select(p => new { N = p.IsRealPerson!.Value ? 1 : 2 }), "== true");
+    }
+
+    [Fact]
+    public void Text_made_of_members_is_computed_by_the_store()
+    {
+        const string Head = """{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":[{"value":""";
+        const string Tail = ",\"customKey\":\"x\"}]}";
+        Assert.Equal(Head + """["CONCAT",{"@path":"name"}," (",{"@path":"hobby"},")"]""" + Tail, Linked<Person>.Select(p => new { X = $"{p.Name} ({p.Hobby})" }).ToJson());
+        Assert.Equal(Head + """["CONCAT","born ",["STR",{"@path":"birthDate"}]]""" + Tail, Linked<Person>.Select(p => new { X = $"born {p.BirthDate}" }).ToJson());
+        Assert.Equal(Head + """["STR",{"@path":""}]""" + Tail, Linked<Person>.Select(p => new { X = p.ToString() }).ToJson());
+        Refuses(() => Linked<Person>.Select(p => new { X = $"{p.Friends}" }), "no text");
+        Refuses(() => Linked<Person>.Select(p => new { X = "of " + p.NickNames }), "no text");
+        Refuses(() => Linked<Person>.Select(p => new { X = $"{p.BirthDate:yyyy}" }), "cannot format");
+    }
+
+    [Fact]
+    public void Nothing_follows_a_transaction()
+    {
+        Assert.EndsWith(",\"txId\":\"t1\"}", Linked<Person>.All.InTransaction("t1").InTransaction("t1").ToJson(), StringComparison.Ordinal);
+        Refuses(() => Linked<Person>.All.InTransaction("t1").Where(p => p.Name == "Moa"), "comes last");
+        Refuses(() => Linked<Person>.All.InTransaction("t1").Take(1), "comes last");
+        Refuses(() => Linked<Person>.All.InTransaction("t1").Count(), "comes last");
+        Refuses(() => Linked<Person>.All.InTransaction("t1").Exists(), "comes last");
+        Refuses(() => Linked<Person>.Update(_ => new Person { Name = "Moa" }).InTransaction("t1").ForAll(), "comes last");
+        Refuses(() => Linked<Person>.Create(() => new Person { Name = "Moa" }).InTransaction("t1").WithId("urn:a"), "comes last");
+        Refuses(() => Linked<Person>.All.GroupBy(p => p.Hobby).Select(g => new { g.Key }).InTransaction("t1").Skip(1), "comes last");
+    }
+
+    [Fact]
+    public void A_patch_keeps_the_order_it_is_given_in()
+    {
+        var (add, remove) = (GraphContent.Turtle("a"), GraphContent.Turtle("b"));
+        Assert.EndsWith(
+            """patch":{"delete":{"mediaType":"text/turtle","text":"b"},"insert":{"mediaType":"text/turtle","text":"a"}}}""",
+            Graph.Patch<DraftGraph>("urn:graph:d").Delete(remove).Insert(add).ToJson(), StringComparison.Ordinal);
+        Refuses(() => Graph.Patch<DraftGraph>("urn:graph:d"), "needs triples");
+        Refuses(() => Graph.Patch<DraftGraph>("urn:graph:d").Insert(add).Insert(add), "one text to insert");
+        Refuses(() => Graph.Update<DraftGraph>("urn:graph:d", _ => new DraftGraph { AttributedTo = null }).Replace(add).Insert(add), "replaced already");
+    }
+
+    [Fact]
+    public void A_field_needs_a_name() =>
+        Refuses(() => Linked<Person>.Select(p => new Dictionary<string, object?> { { "", p.Name } }), "not empty");
+
+    [Fact]
+    public void Queries_too_deep_for_the_stack_are_refused()
+    {
+        var names = Enumerable.Range(0, 100_000).Select(i => $"n{i}").ToArray();
+        Assert.Contains("n99999", Linked<Person>.Where(p => names.Contains(p.Name)).ToJson(), StringComparison.Ordinal);
+
+        // On a stack of its own, as test runners differ.
+        Exception? conditions = null, data = null;
+        var thread = new Thread(
+            () =>
+            {
+                conditions = Record.Exception(() => names.Take(5000).Aggregate(Linked<Person>.All, (query, name) => query.Where(p => p.Name != name)).ToJson());
+                data = Record.Exception(() => Linked<Person>.Create(names.Aggregate(new Person(), (friend, name) => new Person { Name = name, BestFriend = friend })));
+            },
+            maxStackSize: 512 * 1024);
+        thread.Start();
+        thread.Join();
+        Assert.Contains("nested too deeply", Assert.IsType<QueryException>(conditions).Message, StringComparison.Ordinal);
+        Assert.Contains("nested too deeply", Assert.IsType<QueryException>(data).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -269,10 +339,15 @@ public class QueryTests
     [Fact]
     public void What_core_would_garble_is_refused()
     {
-        Refuses(() => Linked<Article>.Where(a => a.WordCount > a.Sections.Count), "must come first");
-        Refuses(() => Linked<Article>.Select(a => new { Sum = a.WordCount + a.Sections.Count }), "must come first");
-        Refuses(() => Linked<Article>.Update(a => new Article { WordCount = a.WordCount + a.Sections.Count }).ForAll(), "must come first");
-        Refuses(() => Linked<Article>.Select(a => new { Any = a.WordCount ?? a.Sections.Count }), "must come first");
+        Refuses(() => Linked<Article>.Where(a => a.WordCount > a.Sections.Count), "can only come first");
+        Refuses(() => Linked<Article>.Select(a => new { Sum = a.WordCount + a.Sections.Count }), "can only come first");
+        Refuses(() => Linked<Article>.Update(a => new Article { WordCount = a.WordCount + a.Sections.Count }).ForAll(), "can only come first");
+        Refuses(() => Linked<Article>.Select(a => new { Any = a.WordCount ?? a.Sections.Count }), "can only come first");
+        Refuses(() => Linked<Person>.Where(p => p.Friends.Count > p.Pets.Count), "can only come first");
+        Refuses(() => Linked<Person>.Select(p => new { N = p.Hobby == null ? 0 : p.Friends.Count }), "can only come first");
+        Refuses(() => Linked<Person>.Select(p => p.NickNames.Where(n => n.Contains("a")).Count()), "without the filter");
+        Refuses(() => Linked<Person>.Select(p => p.Friends.Where(f => f.Name == "Moa").Each().Pets.Count), "without the filter");
+        Refuses(() => Linked<Person>.Select(p => new { X = p.Pets.OfType<Dog>().Each().GuardDogLevel + 1 }), "sub-select");
         Refuses(() => Linked<Person>.Where(p => new[] { 1, 2 }.Contains(p.Friends.Count)), "each value");
         Refuses(() => Linked<Person>.Where(p => Expr.NotOneOf(p.Friends.Count, 1, 2)), "each value");
         Refuses(() => Linked<Person>.Select(p => new { Friend = p.Name == "Moa" ? p.BestFriend : null }), "between nodes");

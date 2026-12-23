@@ -22,6 +22,8 @@ public sealed class LinkedPackageAttribute(string name) : Attribute
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class ShapeAttribute : Attribute
 {
+    private bool? _closed;
+
     /// <summary>A shape without a class of its own: it takes the target class of its base shape, if any.</summary>
     public ShapeAttribute()
     {
@@ -44,7 +46,7 @@ public sealed class ShapeAttribute : Attribute
     public string? Description { get; set; }
 
     /// <summary>Nodes with properties the shape does not declare are invalid.</summary>
-    public bool Closed { get; set; }
+    public bool Closed { get => _closed ?? false; set => _closed = value; }
 
     /// <summary>The IRIs of properties a closed shape allows without declaring them.</summary>
     public string[]? IgnoredProperties { get; set; }
@@ -54,6 +56,8 @@ public sealed class ShapeAttribute : Attribute
 
     /// <summary>The shape shares its target class with another shape on purpose.</summary>
     public bool SharedTargetClass { get; set; }
+
+    internal bool? GivenClosed => _closed;
 }
 
 /// <summary>
@@ -90,6 +94,7 @@ public sealed class PropertyAttribute(string path) : Attribute
     private double? _maxExclusive;
     private bool? _contains;
     private bool? _deactivated;
+    private bool? _displayHidden;
 
     /// <summary>The path of the property.</summary>
     public string Path { get; } = path;
@@ -127,10 +132,15 @@ public sealed class PropertyAttribute(string path) : Attribute
     /// <summary>The value is one ordered list, read and written whole.</summary>
     public bool List { get; set; }
 
-    /// <summary>The allowed values: literals, or the IRIs of nodes for a relation.</summary>
+    /// <summary>
+    /// The allowed values: literals, or the IRIs of nodes for a relation. A node among literals is written <c>Node.Iri + "https://…"</c>.
+    /// </summary>
     public object[]? In { get; set; }
 
-    /// <summary>The value a form starts with.</summary>
+    /// <summary>
+    /// The value a form starts with: a literal, or the IRI of a node for a relation. A date is written as text,
+    /// <c>"2024-02-29"</c> or <c>"2024-02-29T10:00:00Z"</c>.
+    /// </summary>
     public object? DefaultValue { get; set; }
 
     /// <summary>A value every node must have: a literal, or the IRI of a node for a relation.</summary>
@@ -172,12 +182,6 @@ public sealed class PropertyAttribute(string path) : Attribute
     /// <summary>The number every value must be below.</summary>
     public double MaxExclusive { get => _maxExclusive ?? 0; set => _maxExclusive = value; }
 
-    /// <summary>The languages a string may carry.</summary>
-    public string[]? LanguageIn { get; set; }
-
-    /// <summary>At most one value per language.</summary>
-    public bool UniqueLang { get; set; }
-
     /// <summary>The place of the property among the others.</summary>
     public int Order { get => _order ?? 0; set => _order = value; }
 
@@ -188,7 +192,7 @@ public sealed class PropertyAttribute(string path) : Attribute
     public int DisplayRank { get => _displayRank ?? 0; set => _displayRank = value; }
 
     /// <summary>Leave the property out of generated views.</summary>
-    public bool DisplayHidden { get; set; }
+    public bool DisplayHidden { get => _displayHidden ?? false; set => _displayHidden = value; }
 
     /// <summary>The property is declared, but nothing about it is checked.</summary>
     public bool Deactivated { get => _deactivated ?? false; set => _deactivated = value; }
@@ -220,8 +224,15 @@ public sealed class PropertyAttribute(string path) : Attribute
     internal bool? GivenContains => _contains;
 
     internal bool? GivenDeactivated => _deactivated;
+
+    internal bool? GivenDisplayHidden => _displayHidden;
 }
 
 /// <summary>On a property that hides an inherited one: instances of this shape may not have it.</summary>
+/// <remarks>
+/// It works by a maximum of 0, and only where the hidden declaration states a maximum itself: a single-valued type or
+/// <see cref="PropertyAttribute.MaxCount"/>. For a list of any length, or a declaration that takes its maximum from its own
+/// base, it changes nothing: such values are still accepted. All libraries for Linked shapes agree on this.
+/// </remarks>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class DisallowedAttribute : Attribute;

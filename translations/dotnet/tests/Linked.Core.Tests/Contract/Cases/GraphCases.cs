@@ -59,11 +59,11 @@ internal static class GraphCases
         ["update-replace"] = () => Graph.Update<OntologyGraph>("urn:graph:o", _ => new OntologyGraph { Version = "1.1.0" })
             .Replace(GraphContent.Turtle("")),
         ["update-patch"] = () => Graph.Update<OntologyGraph>("urn:graph:o", _ => new OntologyGraph { Version = "1.1.0" })
-            .Patch(insert: GraphContent.Turtle("<urn:a> <urn:b> 1 ."), delete: GraphContent.Turtle("<urn:a> <urn:b> 2 ."), contentHash: "h"),
+            .Insert(GraphContent.Turtle("<urn:a> <urn:b> 1 .")).Delete(GraphContent.Turtle("<urn:a> <urn:b> 2 .")).WithContentHash("h"),
         ["update-unset"] = () => Graph.Update<ComponentsGraph>("urn:graph:c", _ => new ComponentsGraph { AttributedTo = null }),
         ["replace"] = () => Graph.Replace<DraftGraph>("urn:graph:d", GraphContent.Turtle("<urn:a> <urn:b> 1 .")),
         ["replace-hash"] = () => Graph.Replace<DraftGraph>("urn:graph:d", GraphContent.Turtle("<urn:a> <urn:b> 1 ."), contentHash: "h"),
-        ["patch"] = () => Graph.Patch<DraftGraph>("urn:graph:d", insert: GraphContent.Turtle("<urn:a> <urn:b> 1 .")),
+        ["patch"] = () => Graph.Patch<DraftGraph>("urn:graph:d").Insert(GraphContent.Turtle("<urn:a> <urn:b> 1 .")),
         ["drop"] = () => Graph.Drop<DraftGraph>("urn:graph:d"),
         ["own-name"] = () => Graph.Create(() => new OntologyGraph
         {

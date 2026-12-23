@@ -296,8 +296,7 @@ internal sealed partial class Translator
                 var predicate = Inner(lambda, new PathTerm(shape)).ReadCondition(lambda)
                     ?? throw Unsupported(call, "the condition is always true.");
                 // "Every one is active" cannot be told from "none is not active" later on, where core has another form.
-                predicate = every && predicate is PathTerm flag ? new CallTerm("=", flag, Terms.True) : predicate;
-                return new QuantifierTerm(relation, every ? Terms.Not(predicate) : predicate, negated: every);
+                return new QuantifierTerm(relation, every ? Terms.Not(Terms.NoFlag(predicate)) : predicate, negated: every);
             case PathTerm literals when !every
                 && Inner(lambda, literals).Translate(lambda.Body) is CallTerm { Name: "=", Arguments: [PathTerm same, _] } equal && same == literals:
                 return equal;
@@ -331,6 +330,8 @@ internal sealed partial class Translator
     private static CallTerm Size(Term receiver, Expression expression) => receiver switch
     {
         PathTerm { Last.List: true } => throw ListIsWhole(receiver, expression),
+        PathTerm { Filter: { } filter } path when path.Shape is null || filter.Segment < path.Segments.Length - 1 =>
+            throw Unsupported(expression, "the size would be written without the filter. Select the filtered values, and count the result."),
         PathTerm { Segments.Length: > 0 } path => new CallTerm("count", path) { IsSize = true },
         _ => throw Unsupported(expression, "count a set of the node itself, before sorting, paging or selecting from it."),
     };

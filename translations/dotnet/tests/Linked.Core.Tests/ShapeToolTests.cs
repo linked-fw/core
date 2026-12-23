@@ -1,0 +1,115 @@
+using System.Reflection;
+using Linked.Tests.Fixtures;
+
+namespace Linked.Tests;
+
+/// <summary>What the contract leaves to the library: registries in .NET, cancelling a sync, and clear refusals.</summary>
+public class ShapeToolTests
+{
+    private static readonly Assembly Fixtures = typeof(Topic).Assembly;
+
+    [Fact]
+    public void Two_shapes_with_one_IRI_are_refused_by_name()
+    {
+        var assembly = Assert.Throws<ShapeException>(() => new ShapeRegistry().Add(Fixtures));
+        Assert.Contains("Linked.PathNode and Linked.Tests.Fixtures.PathNodeShape", assembly.Message, StringComparison.Ordinal);
+
+        var one = Assert.Throws<ShapeException>(() => new ShapeRegistry().Add<PathNodeShape>());
+        Assert.Contains("Linked.PathNode and Linked.Tests.Fixtures.PathNodeShape", one.Message, StringComparison.Ordinal);
+
+        var turtle = Assert.Throws<ShapeException>(() => ShapeTurtle.Write([Shapes.Get<PathNode>(), Shapes.Get<PathNodeShape>()]));
+        Assert.Contains("Linked.PathNode and Linked.Tests.Fixtures.PathNodeShape", turtle.Message, StringComparison.Ordinal);
+
+        Assert.Throws<ShapeException>(() => ShapeTurtle.Write([new NodeData("urn:s") { { "label", "a" } }, new NodeData("urn:s") { { "label", "b" } }]));
+    }
+
+    [Fact]
+    public void Replacing_a_shape_keeps_its_place()
+    {
+        var registry = new ShapeRegistry();
+        var place = registry.All.ToList().IndexOf(Shapes.Get<PathNode>());
+        registry.Replace<PathNodeShape>();
+        Assert.Same(Shapes.Get<PathNodeShape>(), registry.All[place]);
+        Assert.Equal(13, registry.All.Count);
+    }
+
+    [Fact]
+    public void Adding_twice_changes_nothing()
+    {
+        var registry = new ShapeRegistry().Add<Topic>().Add<Topic>().Add<Section>();
+        Assert.Equal([Shapes.Get<Topic>(), Shapes.Get<Section>()], registry.All.Skip(13));
+    }
+
+    [Fact]
+    public async Task A_registry_can_be_read_while_shapes_are_added()
+    {
+        var registry = new ShapeRegistry();
+        await Task.WhenAll(
+            Task.Run(() => Enumerable.Range(0, 500).Sum(_ => registry.All.Count)),
+            Task.Run(() => registry.Add<Topic>().Add<Section>().Add<Article>().Add<Part>()),
+            Task.Run(() => registry.Add<Part>().Add<Article>().Add<Section>().Add<Topic>()));
+        Assert.Equal(17, registry.All.Count);
+    }
+
+    [Fact]
+    public void Text_that_is_no_Unicode_has_no_Turtle() =>
+        Assert.Throws<ShapeException>(() => ShapeTurtle.Write([new NodeData("urn:s") { { "label", "a\ud800b" } }]));
+
+    [Fact]
+    public async Task Without_shapes_there_is_nothing_to_sync()
+    {
+        var dataset = new RecordingDataset();
+        var error = await Assert.ThrowsAsync<ShapeException>(() => dataset.SyncShapesAsync(new() { Registry = new ShapeRegistry() }));
+        Assert.Contains("Shapes.Register", error.Message, StringComparison.Ordinal);
+        Assert.Empty(dataset.Envelopes);
+    }
+
+    [Fact]
+    public async Task A_cancelled_sync_leaves_no_shape_half_written()
+    {
+        using var stop = new CancellationTokenSource();
+        var dataset = new CancellingDataset(stop);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => dataset.SyncShapesAsync(new() { Registry = new ShapeRegistry().Add<Topic>(), Force = true }, stop.Token));
+        Assert.Collection(
+            dataset.Operations,
+            first => Assert.Equal("delete", first),
+            second => Assert.Equal("create", second));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    public async Task A_store_may_answer_nothing(string answer)
+    {
+        var dataset = new AnsweringDataset(answer);
+        Assert.Equal(14, (await dataset.PlanShapeSyncAsync(new() { Registry = new ShapeRegistry().Add<Topic>(), Orphans = OrphanScope.All })).Count);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("[1]")]
+    [InlineData("""[{"shapeHash":"x"}]""")]
+    public async Task Another_answer_is_refused(string answer) =>
+        await Assert.ThrowsAsync<QueryException>(() => new AnsweringDataset(answer).SyncShapeAsync<Topic>());
+
+    /// <summary>Cancels while it deletes.</summary>
+    private sealed class CancellingDataset(CancellationTokenSource stop) : ILinkedDataset
+    {
+        public List<string> Operations { get; } = [];
+
+        public async Task<string> SendAsync(string envelope, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Operations.Add(envelope.Contains("\"op\":\"delete\"", StringComparison.Ordinal) ? "delete" : "create");
+            await stop.CancelAsync();
+            return "";
+        }
+    }
+
+    private sealed class AnsweringDataset(string answer) : ILinkedDataset
+    {
+        public Task<string> SendAsync(string envelope, CancellationToken cancellationToken = default) => Task.FromResult(answer);
+    }
+}

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text.Json;
@@ -8,7 +10,6 @@ namespace Linked;
 internal static class ShapeReader
 {
     private const string RdfsLabel = "http://www.w3.org/2000/01/rdf-schema#label";
-    private const string RdfType = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
     public static ShapeMetadata Read(ShapeIdentity identity)
     {
@@ -75,11 +76,11 @@ internal static class ShapeReader
     [
         new PropertyMetadata
         {
-            Id = identity.Id + ".label", Label = "label", Path = PropertyPath.Parse(RdfsLabel), MaxCount = 1, NodeKind = NodeKind.Literal,
+            Id = identity.Id + ".label", Label = "label", Path = PropertyPath.Parse(RdfsLabel), MaxCount = 1, StatesMaxCount = true, NodeKind = NodeKind.Literal,
         },
         new PropertyMetadata
         {
-            Id = identity.Id + ".type", Label = "type", Path = PropertyPath.Parse(RdfType), NodeKind = NodeKind.Iri, ValueShapeType = typeof(Shape),
+            Id = identity.Id + ".type", Label = "type", Path = PropertyPath.Parse(Iris.RdfType), NodeKind = NodeKind.Iri, ValueShapeType = typeof(Shape),
         },
     ]);
 
@@ -96,15 +97,9 @@ internal static class ShapeReader
     private static PropertyMetadata Disallow(ShapeIdentity identity, string label, PropertyMetadata? inherited) =>
         inherited is null
             ? throw new ShapeException($"{identity.Type.Name}.{label} is [Disallowed], but no base shape declares it.")
-            : new PropertyMetadata
-            {
-                Path = inherited.Path,
-                NodeKind = inherited.NodeKind,
-                Datatype = inherited.Datatype,
-                Class = inherited.Class,
-                ValueShapeType = inherited.ValueShapeType,
-                MaxCount = 0,
-            };
+            // Core sets the maximum to 0 and then lets the copy inherit it back wherever the copied declaration did not state one
+            // (SPEC section 2). The hash of a shape depends on it.
+            : inherited with { MaxCount = inherited.StatesMaxCount ? 0 : inherited.MaxCount };
 }
 
 /// <summary>Reads one property: what its C# type says, what its attribute says, and what it inherits.</summary>
@@ -149,24 +144,23 @@ internal sealed class PropertyReader(
             MaxInclusive = option.GivenMaxInclusive,
             MinExclusive = option.GivenMinExclusive,
             MaxExclusive = option.GivenMaxExclusive,
-            LanguageIn = option.LanguageIn,
-            UniqueLang = option.UniqueLang,
             Order = option.GivenOrder,
             Group = option.Group,
             DisplayRank = option.GivenDisplayRank,
-            DisplayHidden = option.DisplayHidden,
-            DefaultValue = option.DefaultValue,
-            HasValue = option.HasValue is null ? null : ConstraintValue(option.HasValue, type.IsRelation),
-            In = option.In?.Select(v => ConstraintValue(v, type.IsRelation)).ToArray() ?? type.EnumTexts,
+            DisplayHidden = option.GivenDisplayHidden,
+            DefaultValue = option.DefaultValue is null ? null : ConstraintValue(option.DefaultValue, type, "DefaultValue"),
+            HasValue = option.HasValue is null ? null : ConstraintValue(option.HasValue, type, "HasValue"),
+            In = option.In?.Select(v => ConstraintValue(v, type, "In")).ToArray() ?? type.EnumTexts,
             SortBy = option.SortBy is null ? null : PropertyPath.Parse(option.SortBy),
             MinCount = option.GivenMinCount ?? (type is { IsMany: false, IsNullable: false } ? 1 : null),
-            Deactivated = option.GivenDeactivated ?? inherited?.Deactivated ?? false,
+            Deactivated = option.GivenDeactivated ?? inherited?.Deactivated,
         };
         property = option.List || inherited?.List == true
             ? ReadList(property, type)
             : property with
             {
                 MaxCount = option.GivenMaxCount ?? (type.IsMany ? null : 1),
+                StatesMaxCount = option.GivenMaxCount is not null || !type.IsMany,
                 NodeKind = kind,
                 Datatype = option.Datatype ?? type.Datatype,
                 ValueShapeType = valueShape,
@@ -279,7 +273,7 @@ internal sealed class PropertyReader(
             throw Invalid($"the members of the list cannot change kind ({from.ListMemberKind} -> {narrowed.ListMemberKind}).");
         }
 
-        if (!from.Deactivated && narrowed.Deactivated)
+        if (from.Deactivated != true && narrowed.Deactivated == true)
         {
             throw Invalid("an inherited active property cannot be deactivated: its constraints still apply to the sub-shape.");
         }
@@ -291,11 +285,31 @@ internal sealed class PropertyReader(
 
     private ShapeException Invalid(string reason) => new($"{Name} cannot override the inherited property: {reason}");
 
-    private static object ConstraintValue(object value, bool isNode) =>
-        isNode && value is string iri ? new NodeId(iri, isReference: true)
-        : value is string or bool ? value
-        : Numbers.TryRead(value, out var number) ? number
-        : throw new ShapeException($"{value} is no string, number or boolean.");
+    /// <summary>A value an attribute holds, which can be no node and no date: those are written as text.</summary>
+    private object ConstraintValue(object value, ValueType type, string option)
+    {
+        switch (value)
+        {
+            case string text when text.StartsWith(Node.Iri, StringComparison.Ordinal):
+                return new NodeId(text[Node.Iri.Length..], isReference: true);
+            case string iri when type.IsRelation:
+                return new NodeId(iri, isReference: true);
+            case string text when type.Datatype is Xsd.Date or Xsd.DateTime:
+                return option != "DefaultValue"
+                    ? throw new ShapeException($"{Name} holds dates, and {option} cannot name one: it would be compared as text, which no date equals.")
+                    : DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
+                    ? date.UtcDateTime
+                    : throw new ShapeException($"The DefaultValue \"{text}\" of {Name} is no date. Write it as 2024-02-29 or 2024-02-29T10:00:00Z.");
+            case string or bool:
+                return value;
+            case Enum constant:
+                return Values.ToTerm(constant) is LiteralTerm literal ? literal.Value : throw new UnreachableException();
+            default:
+                return Numbers.TryRead(value, out var number)
+                    ? number
+                    : throw new ShapeException($"The {option} of {Name} cannot be {value}: it takes strings, numbers, booleans and enum members.");
+        }
+    }
 }
 
 /// <summary>What the C# type of a property says about its values.</summary>

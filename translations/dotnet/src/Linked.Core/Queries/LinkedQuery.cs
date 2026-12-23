@@ -58,12 +58,17 @@ public abstract class TransactionalQuery : LinkedQuery
     }
 
     private protected abstract TransactionalQuery WithTransaction(string transactionId);
+
+    /// <summary>The model, to make another query from it. In core such a query leaves the transaction without a word.</summary>
+    private protected TModel Open<TModel>(TModel model) => TransactionId is null
+        ? model
+        : throw new QueryException("InTransaction comes last: finish the query first.");
 }
 
 /// <summary>What every query with a transaction can do.</summary>
 public static class TransactionExtensions
 {
-    /// <summary>The same query, as part of an open transaction.</summary>
+    /// <summary>The same query, as part of an open transaction. This comes last: the result cannot be built on.</summary>
     public static TQuery InTransaction<TQuery>(this TQuery query, string transactionId)
         where TQuery : TransactionalQuery
     {

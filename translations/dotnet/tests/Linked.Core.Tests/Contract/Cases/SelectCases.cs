@@ -23,7 +23,7 @@ internal static class SelectCases
         ["duplicate"] = () => Linked<Person>.Select(p => new object?[] { p.Name, p.Name }),
         ["subject"] = () => Linked<Person>.Select(p => new object?[] { p, p.Name }),
         ["every-datatype"] = () => Linked<Metric>.Select(m => new object?[] { m.Score, m.Rating, m.Views, m.Count, m.JoinedOn, m.Scores }),
-        ["complex-paths"] = () => Linked<PathNode>.Select(n => new object?[] { n.FriendName, n.Contact, n.KnownByName, n.ReportNames, n.KnowsChainNames, n.MaybeKnownNames }),
+        ["complex-paths"] = () => Linked<PathNodeShape>.Select(n => new object?[] { n.FriendName, n.Contact, n.KnownByName, n.ReportNames, n.KnowsChainNames, n.MaybeKnownNames }),
         ["path-forms"] = () => Linked<Route>.Select(r => new object?[] { r.Iri, r.Prefixed, r.Sequence, r.Alternative, r.Previous.Each().Iri, r.ZeroOrMore, r.Negated.Each().Previous, r.Grouped, r.Bracketed }),
         ["list"] = () => Linked<Article>.Select(a => new object?[] { a.Keywords, a.Contributors, a.References }),
         ["list-nested"] = () => Linked<Article>.Select(a => a.Related.Each().Keywords),

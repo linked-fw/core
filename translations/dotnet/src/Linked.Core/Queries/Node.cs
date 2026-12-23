@@ -5,6 +5,12 @@ namespace Linked;
 /// <summary>Nodes, whatever their shape: references to them, and the queries that need no shape.</summary>
 public static class Node
 {
+    /// <summary>
+    /// Marks a string in an attribute as the IRI of a node, where a plain string would be a literal:
+    /// <c>In = ["none", Node.Iri + "https://example.org/other"]</c>.
+    /// </summary>
+    public const string Iri = "\0iri:";
+
     /// <summary>A reference to an existing node, to compare with or to use as a value.</summary>
     /// <param name="iri">The IRI of the node, taken as it is.</param>
     public static T Ref<T>(string iri)

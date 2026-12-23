@@ -143,6 +143,7 @@ internal static class Values
     /// <summary>Describes a node by the values its instance holds. An absent value and an empty list say nothing.</summary>
     private static DescriptionTerm Describe(Shape node, ImmutableStack<object> around)
     {
+        Depth.Check();
         around = Enter(node, around);
         var shape = Shapes.Get(node.GetType());
         var properties = shape.AllProperties
@@ -154,6 +155,7 @@ internal static class Values
 
     private static DescriptionTerm Describe(NodeData data, ImmutableStack<object> around)
     {
+        Depth.Check();
         around = Enter(data, around);
         return new DescriptionTerm(
             data.Shape is null ? null : Shapes.Get(data.Shape),

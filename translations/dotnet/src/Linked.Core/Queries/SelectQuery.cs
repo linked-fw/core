@@ -25,14 +25,14 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     public SelectQuery<T> Select(Expression<Func<T, object?>> fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
-        return With(_model with { Fields = Translator.Fields(fields, _model.Shape) });
+        return With(Open(_model) with { Fields = Translator.Fields(fields, _model.Shape) });
     }
 
     /// <summary>Selects fields by label or dotted path.</summary>
     public SelectQuery<T> Select(params string[] labels)
     {
         ArgumentNullException.ThrowIfNull(labels);
-        return With(_model with { Fields = [.. labels.Select(label => new Field(Selections.Path(_model.Shape, label)))] });
+        return With(Open(_model) with { Fields = [.. labels.Select(label => new Field(Selections.Path(_model.Shape, label)))] });
     }
 
     /// <summary>Selects the fields of a field set.</summary>
@@ -40,12 +40,12 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     {
         ArgumentNullException.ThrowIfNull(fields);
         return _model.Shape.IsOrExtends(fields.Shape)
-            ? With(_model with { Fields = fields.Fields })
+            ? With(Open(_model) with { Fields = fields.Fields })
             : throw new QueryException($"The field set belongs to {fields.Shape.Name}, not to {_model.Shape.Name}.");
     }
 
     /// <summary>Selects every property of the shape.</summary>
-    public SelectQuery<T> SelectAll() => With(_model with { Fields = Selections.All(_model.Shape) });
+    public SelectQuery<T> SelectAll() => With(Open(_model) with { Fields = Selections.All(_model.Shape) });
 
     /// <summary>Selects what a component needs of a related node, after the other fields.</summary>
     /// <param name="relation">The relation, such as <c>p =&gt; p.BestFriend</c>.</param>
@@ -55,7 +55,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
         ArgumentNullException.ThrowIfNull(relation);
         ArgumentNullException.ThrowIfNull(component);
         var path = Translator.Value(relation, new PathTerm(_model.Shape));
-        return With(_model with { Preloads = _model.Preloads.Add(new Field(Selections.Preload(path, component))) });
+        return With(Open(_model) with { Preloads = _model.Preloads.Add(new Field(Selections.Preload(path, component))) });
     }
 
     /// <summary>Keeps the instances that meet a condition, and those given before.</summary>
@@ -63,7 +63,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     {
         ArgumentNullException.ThrowIfNull(condition);
         var term = Translator.Condition(condition, _model.Shape);
-        return With(_model with { Where = _model.Where is null ? term : term is null ? _model.Where : Terms.And(_model.Where, term) });
+        return With(Open(_model) with { Where = _model.Where is null ? term : term is null ? _model.Where : Terms.And(_model.Where, term) });
     }
 
     /// <summary>Leaves out the instances of another shape.</summary>
@@ -107,24 +107,24 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     public SelectQuery<T> Take(int count)
     {
         var (offset, limit) = Paging.Take(_model.Offset, _model.Limit, Paging.Check(count));
-        return With(_model with { Offset = offset, Limit = limit });
+        return With(Open(_model) with { Offset = offset, Limit = limit });
     }
 
     /// <summary>Skips this many.</summary>
     public SelectQuery<T> Skip(int count)
     {
         var (offset, limit) = Paging.Skip(_model.Offset, _model.Limit, Paging.Check(count));
-        return With(_model with { Offset = offset, Limit = limit });
+        return With(Open(_model) with { Offset = offset, Limit = limit });
     }
 
     /// <summary>Reads one instance: the answer is a node, not a list.</summary>
-    public SelectQuery<T> One() => With(_model with { Limit = 1, One = true });
+    public SelectQuery<T> One() => With(Open(_model) with { Limit = 1, One = true });
 
     /// <summary>Reads one node. For <c>null</c> the answer is nothing.</summary>
     /// <param name="node">Its IRI, a prefixed name, a reference, or a context.</param>
     public SelectQuery<T> For(NodeId? node) => With(node is null
-        ? _model with { Subject = null, Subjects = [], One = true, NullSubject = true }
-        : _model with { Subject = node.ToSubject(Iris.Resolve), Subjects = [], One = true });
+        ? Open(_model) with { Subject = null, Subjects = [], One = true, NullSubject = true }
+        : Open(_model) with { Subject = node.ToSubject(Iris.Resolve), Subjects = [], One = true });
 
     /// <summary>Reads these nodes; without any, all instances.</summary>
     public SelectQuery<T> ForAll(params NodeId[] nodes) => ForAll((IEnumerable<NodeId>)nodes);
@@ -133,7 +133,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     public SelectQuery<T> ForAll(IEnumerable<NodeId> nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        return With(_model with { Subjects = [.. nodes.Select(n => n.ToIri(Iris.Resolve))], Subject = null, One = false });
+        return With(Open(_model) with { Subjects = [.. nodes.Select(n => n.ToIri(Iris.Resolve))], Subject = null, One = false });
     }
 
     /// <summary>Reads these nodes; without any, all instances.</summary>
@@ -145,7 +145,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
 
     /// <summary>Reads from these named graphs only. <see cref="Graphs"/> has the names every store knows.</summary>
     /// <param name="graphs">Absolute IRIs.</param>
-    public SelectQuery<T> From(params NodeId[] graphs) => With(_model with { Graphs = GraphNames.Read(graphs) });
+    public SelectQuery<T> From(params NodeId[] graphs) => With(Open(_model) with { Graphs = GraphNames.Read(graphs) });
 
     /// <summary>
     /// Groups the instances by a value, or by several with <c>new { … }</c>. In a query expression: <c>group p by p.Hobby into g</c>.
@@ -153,14 +153,14 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     public GroupQuery<TKey, T> GroupBy<TKey>(Expression<Func<T, TKey>> key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        return GroupQuery<TKey, T>.Of(_model, key);
+        return GroupQuery<TKey, T>.Of(Open(_model), key);
     }
 
     /// <summary>Counts the instances. The selection, sorting and paging have no part in it.</summary>
-    public CountQuery Count() => new(_model);
+    public CountQuery Count() => new(Open(_model));
 
     /// <summary>Whether there is any instance. The selection, sorting and paging have no part in it.</summary>
-    public AskQuery Exists() => new(_model.Shape, _model);
+    public AskQuery Exists() => new(_model.Shape, Open(_model));
 
     /// <inheritdoc/>
     public override string ToJson() => QueryEncoder.Select(_model);
@@ -169,7 +169,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
 
     private static SelectQuery<T> With(SelectModel model) => new(model);
 
-    private SelectQuery<T> Exclude(Exclusion exclusion) => With(_model with { Minus = _model.Minus.Add(exclusion) });
+    private SelectQuery<T> Exclude(Exclusion exclusion) => With(Open(_model) with { Minus = _model.Minus.Add(exclusion) });
 
     private SelectQuery<T> Sort<TKey>(Expression<Func<T, TKey>> key, bool descending, bool isFirst)
     {
@@ -185,7 +185,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
             throw new QueryException($"`{Local.Show(key.Body)}` cannot be sorted by: it is no single value of the node.");
         }
 
-        return With(_model with { Sort = isFirst ? [new SortKey(term, descending)] : _model.Sort.Add(new SortKey(term, descending)) });
+        return With(Open(_model) with { Sort = isFirst ? [new SortKey(term, descending)] : _model.Sort.Add(new SortKey(term, descending)) });
     }
 }
 
@@ -201,7 +201,7 @@ public sealed class CountQuery : TransactionalQuery
     private protected override string? TransactionId => _model.TransactionId;
 
     /// <summary>Counts in these named graphs only.</summary>
-    public CountQuery From(params NodeId[] graphs) => new(_model with { Graphs = GraphNames.Read(graphs) });
+    public CountQuery From(params NodeId[] graphs) => new(Open(_model) with { Graphs = GraphNames.Read(graphs) });
 
     /// <inheritdoc/>
     public override string ToJson() => QueryEncoder.Count(_model);
@@ -222,7 +222,7 @@ public sealed class AskQuery : TransactionalQuery
     private protected override string? TransactionId => _model.TransactionId;
 
     /// <summary>Asks in these named graphs only.</summary>
-    public AskQuery From(params NodeId[] graphs) => new(_shape, _model with { Graphs = GraphNames.Read(graphs) });
+    public AskQuery From(params NodeId[] graphs) => new(_shape, Open(_model) with { Graphs = GraphNames.Read(graphs) });
 
     /// <inheritdoc/>
     public override string ToJson() => QueryEncoder.Ask(_shape, _model);

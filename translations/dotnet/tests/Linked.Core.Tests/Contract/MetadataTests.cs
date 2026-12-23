@@ -7,21 +7,36 @@ namespace Linked.Tests.Contract;
 public class MetadataTests
 {
     private static readonly JsonElement Contract = ContractFiles.Read("shapes.json");
+    private static readonly JsonElement MoreShapes = ContractFiles.Read("shapes-layer.json");
+
+    // The fixture PathNode has the IRI of the built-in one.
+    private static readonly ShapeRegistry WithFixtures = new ShapeRegistry().Replace<Fixtures.PathNodeShape>().Add(typeof(MetadataTests).Assembly);
+    private static readonly ShapeRegistry WithBuiltInPathNode = new ShapeRegistry().Replace<Fixtures.PathNodeShape>().Add(typeof(MetadataTests).Assembly).Replace<PathNode>();
 
     static MetadataTests() => ContractTests.Prepare();
 
-    public static TheoryData<string> Ids() => [.. Contract.GetProperty("shapes").EnumerateArray().Select(s => s.GetProperty("id").GetString()!)];
+    public static TheoryData<string> Ids() => IdsIn(Contract);
+
+    public static TheoryData<string> MoreIds() => IdsIn(MoreShapes);
 
     [Theory]
     [MemberData(nameof(Ids))]
-    public void Shape(string id)
+    public void Shape(string id) => Compare(id, Contract, WithFixtures);
+
+    [Theory]
+    [MemberData(nameof(MoreIds))]
+    public void Shape_of_the_shapes_layer(string id) => Compare(id, MoreShapes, WithBuiltInPathNode);
+
+    private static TheoryData<string> IdsIn(JsonElement file) => [.. file.GetProperty("shapes").EnumerateArray().Select(s => s.GetProperty("id").GetString()!)];
+
+    private static void Compare(string id, JsonElement file, ShapeRegistry shapes)
     {
-        var expected = JsonNode.Parse(Contract.GetProperty("shapes").EnumerateArray()
+        var expected = JsonNode.Parse(file.GetProperty("shapes").EnumerateArray()
             .Single(s => s.GetProperty("id").GetString() == id).GetRawText())!.AsObject();
         expected.Remove("ts");
         expected.Remove("builtIn");
 
-        Assert.Equal(Sorted(expected), Sorted(Describe(Shapes.Get(id))));
+        Assert.Equal(Sorted(expected), Sorted(Describe(shapes.Find(id)!)));
     }
 
     [Fact]
@@ -45,7 +60,7 @@ public class MetadataTests
         ("description", shape.Description),
         ("targetClass", shape.TargetClass),
         ("extends", shape.Parent is { } parent && parent.Type != typeof(Shape) ? parent.Id : null),
-        ("closed", Flag(shape.Closed)),
+        ("closed", shape.Closed),
         ("ignoredProperties", shape.IgnoredProperties is { Count: > 0 } ignored ? List(ignored) : null),
         ("dependent", Flag(shape.Dependent)),
         ("sharedTargetClass", Flag(shape.SharedTargetClass)),
@@ -82,13 +97,11 @@ public class MetadataTests
         ("maxInclusive", property.MaxInclusive),
         ("minExclusive", property.MinExclusive),
         ("maxExclusive", property.MaxExclusive),
-        ("languageIn", property.LanguageIn is { } languages ? List(languages) : null),
-        ("uniqueLang", Flag(property.UniqueLang)),
         ("order", property.Order),
         ("group", property.Group),
         ("displayRank", property.DisplayRank),
-        ("displayHidden", Flag(property.DisplayHidden)),
-        ("deactivated", Flag(property.Deactivated)),
+        ("displayHidden", property.DisplayHidden),
+        ("deactivated", property.Deactivated),
         ("sortBy", property.SortBy is { } sort ? Describe(sort) : null));
 
     private static JsonNode Describe(PropertyPath path) => path.Kind switch
@@ -110,6 +123,7 @@ public class MetadataTests
         null => null,
         NodeId node => node.Value,
         string text => text,
+        DateTime date => Object(("@date", date.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))),
         _ => JsonSerializer.SerializeToNode(value),
     };
 
@@ -124,10 +138,14 @@ public class MetadataTests
     private static string Sorted(JsonNode? node, string key = "") => node switch
     {
         JsonObject { Count: 1 } reference when reference.ContainsKey("id") => Sorted(reference["id"]),
+
+        // A sequence of one step is that step.
+        JsonObject { Count: 1 } path when path["seq"] is JsonArray { Count: 1 } steps => Sorted(steps[0]),
         JsonObject members => $"{{{string.Join(",\n", members.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => $"{m.Key}: {Sorted(m.Value, m.Key)}"))}}}",
         JsonArray items => $"[{string.Join(", ", items.Select(i => Sorted(i, key)))}]",
         JsonValue text when text.TryGetValue(out string? value) => $"\"{value}\"",
-        JsonValue number => double.Parse(number.ToJsonString() is "true" ? "1" : number.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture)
+        JsonValue flag when flag.TryGetValue(out bool _) => flag.ToJsonString(),
+        JsonValue number => double.Parse(number.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture)
             .ToString(System.Globalization.CultureInfo.InvariantCulture),
         _ => "null",
     };

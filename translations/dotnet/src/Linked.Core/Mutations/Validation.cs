@@ -30,7 +30,7 @@ internal sealed partial class Validation
     {
         if (_isComplete)
         {
-            foreach (var property in shape.AllProperties.Where(p => p.MinCount > 0 && !p.Deactivated && node.Properties.All(given => given.Key != p.Label)))
+            foreach (var property in shape.AllProperties.Where(p => p.MinCount > 0 && p.Deactivated != true && node.Properties.All(given => given.Key != p.Label)))
             {
                 _errors.Add($"Property '{property.Label}' requires at least {property.MinCount} value(s), but none were provided.");
             }
@@ -60,7 +60,7 @@ internal sealed partial class Validation
         switch (value)
         {
             case NothingTerm nothing:
-                if (!nothing.IsExplicit && !property.Deactivated && property.MinCount > 0)
+                if (!nothing.IsExplicit && property.Deactivated != true && property.MinCount > 0)
                 {
                     _errors.Add($"Property '{property.Label}' requires at least {property.MinCount} value(s) and cannot be cleared.");
                 }
@@ -83,7 +83,7 @@ internal sealed partial class Validation
                 break;
         }
 
-        if (!property.Deactivated)
+        if (property.Deactivated != true)
         {
             if (value is not SetChangeTerm && IsData(value))
             {
@@ -133,7 +133,7 @@ internal sealed partial class Validation
     {
         if (value is NothingTerm nothing)
         {
-            if (!nothing.IsExplicit && !property.Deactivated && property.MinCount > 0)
+            if (!nothing.IsExplicit && property.Deactivated != true && property.MinCount > 0)
             {
                 _errors.Add($"Property '{property.Label}' requires at least {property.MinCount} value(s) and cannot be cleared.");
             }

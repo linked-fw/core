@@ -21,6 +21,30 @@ internal sealed class Feature(string id) : IEnumerable<KeyValuePair<string, Func
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
+/// <summary>
+/// The cases of one feature of the shapes layer. Each gets the registry it is about and gives the answer; a sync is a
+/// <see cref="SyncAll"/> or a <see cref="SyncOne"/>.
+/// </summary>
+internal sealed class ShapesFeature(string id) : IEnumerable<KeyValuePair<string, Func<ShapeRegistry, object?>>>
+{
+    private readonly Dictionary<string, Func<ShapeRegistry, object?>> _cases = [];
+
+    public Func<ShapeRegistry, object?> this[string name]
+    {
+        set => _cases.Add($"{id}/{name}", value);
+    }
+
+    public IEnumerator<KeyValuePair<string, Func<ShapeRegistry, object?>>> GetEnumerator() => _cases.GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+/// <summary>A sync of every shape.</summary>
+internal sealed record SyncAll(ShapeSyncOptions Options);
+
+/// <summary>A sync of one shape.</summary>
+internal sealed record SyncOne(Func<ILinkedDataset, ShapeSyncOptions, Task<bool>> Run, bool Force = false);
+
 /// <summary>Marks a class whose static fields are <see cref="Feature"/>s.</summary>
 [AttributeUsage(AttributeTargets.Class)]
 internal sealed class CorpusAttribute : Attribute;
@@ -34,6 +58,15 @@ internal static class Corpus
         .Where(f => f.FieldType == typeof(Feature))
         .SelectMany(f => (Feature)f.GetValue(null)!)
         .ToDictionary(c => c.Key, c => c.Value);
+
+    public static IReadOnlyDictionary<string, Func<ShapeRegistry, object?>> ShapesCases { get; } = typeof(Cases.ShapesLayerCases)
+        .GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+        .Where(f => f.FieldType == typeof(ShapesFeature))
+        .SelectMany(f => (ShapesFeature)f.GetValue(null)!)
+        .ToDictionary(c => c.Key, c => c.Value);
+
+    /// <summary>The cases of both layers.</summary>
+    public static IReadOnlyList<string> Ids { get; } = [.. Cases.Keys, .. ShapesCases.Keys];
 
     /// <summary>Builds a case and gives its JSON.</summary>
     public static string Run(string id) => Cases[id]() switch

@@ -14,7 +14,7 @@ internal static class MutationEncoder
         }
 
         w.Key("data");
-        Node(w, model.Data, model.Shape.Id);
+        Node(w, model.Data, model.Shape);
         if (model.Target is { } target)
         {
             w.Key("targetId");
@@ -39,6 +39,11 @@ internal static class MutationEncoder
             w.Key("ids").Array(model.Ids, QueryEncoder.Target);
         }
 
+        if (model.KeepIncoming)
+        {
+            w.Key("keepIncoming").Boolean(true);
+        }
+
         Where(w, model.Where, model.Shape);
         QueryEncoder.Transaction(w, model.TransactionId);
     }).ToString();
@@ -52,10 +57,10 @@ internal static class MutationEncoder
         }
     }
 
-    private static void Node(JsonWriter json, DescriptionTerm node, string? expectedShape)
+    private static void Node(JsonWriter json, DescriptionTerm node, ShapeMetadata? expectedShape)
     {
         // Validation has seen to it that there is a shape.
-        var shape = node.Shape?.Id ?? expectedShape!;
+        var shape = node.Shape ?? expectedShape!;
         json.Object(w =>
         {
             if (node.Id is not null)
@@ -63,15 +68,15 @@ internal static class MutationEncoder
                 w.Key("__id").String(node.Id);
             }
 
-            if (shape != expectedShape)
+            if (shape.Id != expectedShape?.Id)
             {
-                w.Key("__shape").String(shape);
+                w.Key("__shape").String(shape.Id);
             }
 
             foreach (var (label, value) in JavaScriptKeys.InOrder(node.Properties, p => p.Key))
             {
                 w.Key(label);
-                Value(w, value, Shapes.Get(shape).Find(label)!);
+                Value(w, value, shape.Find(label)!);
             }
         });
     }
@@ -111,7 +116,7 @@ internal static class MutationEncoder
         switch (value)
         {
             case DescriptionTerm node:
-                Node(json, node, property.ValueShape);
+                Node(json, node, property.ValueShapeType is { } type ? Shapes.Get(type) : null);
                 break;
             case ListTerm or SetChangeTerm or NothingTerm:
                 throw new QueryException($"A value of '{property.Label}' cannot itself be a list or null.");

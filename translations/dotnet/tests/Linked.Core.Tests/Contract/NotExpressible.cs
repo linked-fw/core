@@ -33,6 +33,7 @@ internal static class NotExpressible
         ["triples.terms/exec"] = new(
             "Which terms occur is a query of its own type, never one that gives triples.", "(TriplesQuery)Triples.ToNodes(\"ex:a\")", "CS0030"),
         ["triples.terms/one-term"] = new("And the other way around.", "(TermsQuery)Triples.ToNode(\"ex:a\")", "CS0030"),
+        ["shape-sync.failures/no-shape"] = new("Only a shape class can be named.", "((ILinkedDataset)null!).SyncShapeAsync<string>()", "CS0311"),
     };
 
     internal sealed record Reason(string Why, string Code, string Error);

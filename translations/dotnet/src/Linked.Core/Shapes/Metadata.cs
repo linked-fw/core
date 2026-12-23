@@ -13,7 +13,7 @@ public sealed class ShapeMetadata
         Package = identity.Package;
         TargetClass = identity.TargetClass;
         Description = identity.Attribute.Description;
-        Closed = identity.Attribute.Closed;
+        Closed = identity.Attribute.GivenClosed;
         IgnoredProperties = identity.Attribute.IgnoredProperties ?? [];
         Dependent = identity.Attribute.Dependent;
         SharedTargetClass = identity.Attribute.SharedTargetClass;
@@ -43,8 +43,8 @@ public sealed class ShapeMetadata
     /// <summary>What the shape describes.</summary>
     public string? Description { get; }
 
-    /// <summary>Whether undeclared properties make a node invalid.</summary>
-    public bool Closed { get; }
+    /// <summary>Whether undeclared properties make a node invalid; null when the shape does not say.</summary>
+    public bool? Closed { get; }
 
     /// <summary>The IRIs a closed shape allows besides its own.</summary>
     public IReadOnlyList<string> IgnoredProperties { get; }
@@ -58,6 +58,9 @@ public sealed class ShapeMetadata
     /// <summary>The shape of the base class; <see cref="Shape"/> itself has none.</summary>
     public ShapeMetadata? Parent { get; }
 
+    /// <summary>The shapes this one extends, the nearest first; the last is <see cref="Shape"/>.</summary>
+    public IReadOnlyList<ShapeMetadata> SuperShapes => Parent is null ? [] : [Parent, .. Parent.SuperShapes];
+
     /// <summary>The properties the class declares itself, in declaration order.</summary>
     public IReadOnlyList<PropertyMetadata> Properties { get; }
 
@@ -67,6 +70,20 @@ public sealed class ShapeMetadata
     /// <summary>The property with this label, or null. <c>$type</c>, the types of a node, is found on every shape.</summary>
     public PropertyMetadata? Find(string label) =>
         label == PropertyMetadata.TypesLabel ? PropertyMetadata.Types : _byLabel.GetValueOrDefault(label);
+
+    /// <summary>Whether this shape extends the other one, directly or not. No shape extends itself.</summary>
+    public bool IsSubShapeOf(ShapeMetadata other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return this != other && IsOrExtends(other);
+    }
+
+    /// <summary>
+    /// The shape as data: what a sync stores, as a node of the shape <see cref="NodeShape"/>. The constraints that give each
+    /// owned node one owner are in it, under <c>generatedShapes</c>.
+    /// </summary>
+    /// <exception cref="ShapeException">The path of a property has no form in SHACL.</exception>
+    public NodeData ToNodeData() => ShapeData.Of(this);
 
     internal bool IsOrExtends(ShapeMetadata other) => other.Type.IsAssignableFrom(Type);
 
@@ -140,7 +157,7 @@ public sealed record PropertyMetadata
     /// <summary>The allowed values: strings, numbers and booleans, or <see cref="NodeId"/>s.</summary>
     public IReadOnlyList<object>? In { get; internal init; }
 
-    /// <summary>The value a form starts with.</summary>
+    /// <summary>The value a form starts with: a string, number, boolean, <see cref="DateTime"/> or <see cref="NodeId"/>.</summary>
     public object? DefaultValue { get; internal init; }
 
     /// <summary>A value every node must have.</summary>
@@ -182,12 +199,6 @@ public sealed record PropertyMetadata
     /// <summary>The number every value is below.</summary>
     public double? MaxExclusive { get; internal init; }
 
-    /// <summary>The languages allowed.</summary>
-    public IReadOnlyList<string>? LanguageIn { get; internal init; }
-
-    /// <summary>Whether there is at most one value per language.</summary>
-    public bool UniqueLang { get; internal init; }
-
     /// <summary>The place among the other properties.</summary>
     public int? Order { get; internal init; }
 
@@ -197,17 +208,20 @@ public sealed record PropertyMetadata
     /// <summary>How important the property is to show, 1 first.</summary>
     public int? DisplayRank { get; internal init; }
 
-    /// <summary>Whether generated views leave the property out.</summary>
-    public bool DisplayHidden { get; internal init; }
+    /// <summary>Whether generated views leave the property out; null when the property does not say.</summary>
+    public bool? DisplayHidden { get; internal init; }
 
-    /// <summary>Whether nothing about the property is checked.</summary>
-    public bool Deactivated { get; internal init; }
+    /// <summary>Whether nothing about the property is checked; null when the property does not say.</summary>
+    public bool? Deactivated { get; internal init; }
 
     /// <summary>The path the values are sorted by.</summary>
     public PropertyPath? SortBy { get; internal init; }
 
     /// <summary>The C# property; the two every node has are none.</summary>
     internal System.Reflection.PropertyInfo? Member { get; init; }
+
+    /// <summary>Whether the declaration itself says how many values there may be, as a single-valued C# type does.</summary>
+    internal bool StatesMaxCount { get; init; }
 
     /// <summary>Whether a node may have several values.</summary>
     internal bool IsMany => MaxCount is not 1;

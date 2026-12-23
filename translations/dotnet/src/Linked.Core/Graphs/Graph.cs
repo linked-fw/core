@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Linq.Expressions;
 
 namespace Linked;
@@ -44,12 +45,12 @@ public static class Graph
         return new(new GraphModel("graph_replace", Name(graph), Shapes.Get<T>()) { Content = content, ContentHash = contentHash });
     }
 
-    /// <summary>Adds triples to a graph and removes others.</summary>
-    public static GraphQuery Patch<T>(NodeId graph, GraphContent? insert = null, GraphContent? delete = null, string? contentHash = null)
+    /// <summary>Adds triples to a graph and removes others: <c>Patch&lt;DraftGraph&gt;(iri).Delete(old).Insert(new)</c>.</summary>
+    public static PatchGraphQuery Patch<T>(NodeId graph)
         where T : NamedGraph
     {
         ArgumentNullException.ThrowIfNull(graph);
-        return new(new GraphModel("graph_patch", Name(graph), Shapes.Get<T>()) { Patch = new(insert, delete), ContentHash = contentHash });
+        return new(new GraphModel("graph_patch", Name(graph), Shapes.Get<T>()));
     }
 
     /// <summary>Deletes a graph, with its content and its record.</summary>
@@ -96,7 +97,7 @@ public class GraphQuery : LinkedQuery
     private protected static GraphModel WithContent(GraphModel model, GraphContent content, string? contentHash)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return model with { Content = content, Patch = null, ContentHash = contentHash };
+        return model with { Content = content, ContentHash = contentHash };
     }
 }
 
@@ -126,12 +127,47 @@ public sealed class UpdateGraphQuery : GraphQuery
     public UpdateGraphQuery Replace(GraphContent content, string? contentHash = null) =>
         new(WithContent(Model, content, contentHash) with { Kind = "graph_replace" });
 
-    /// <summary>Adds and removes triples as well.</summary>
-    public UpdateGraphQuery Patch(GraphContent? insert = null, GraphContent? delete = null, string? contentHash = null) =>
-        new(Model with { Kind = "graph_patch", Content = null, Patch = new(insert, delete), ContentHash = contentHash });
+    /// <summary>Adds triples as well.</summary>
+    public PatchGraphQuery Insert(GraphContent content) => Patch().Insert(content);
+
+    /// <summary>Removes triples as well.</summary>
+    public PatchGraphQuery Delete(GraphContent content) => Patch().Delete(content);
+
+    private PatchGraphQuery Patch() => Model.Kind == "graph_patch"
+        ? new(Model)
+        : throw new QueryException("The content is replaced already: a query replaces it, or adds and removes triples.");
 }
 
-internal sealed record GraphPatch(GraphContent? Insert, GraphContent? Delete);
+/// <summary>Adds triples to a graph, removes others, or both. They are written in the order given.</summary>
+public sealed class PatchGraphQuery : GraphQuery
+{
+    internal PatchGraphQuery(GraphModel model)
+        : base(model)
+    {
+    }
+
+    /// <summary>Adds triples.</summary>
+    public PatchGraphQuery Insert(GraphContent content) => With("insert", content);
+
+    /// <summary>Removes triples.</summary>
+    public PatchGraphQuery Delete(GraphContent content) => With("delete", content);
+
+    /// <summary>Gives a hash of the content, to see later whether it changed.</summary>
+    public PatchGraphQuery WithContentHash(string contentHash) => new(Model with { ContentHash = contentHash });
+
+    /// <inheritdoc/>
+    public override string ToJson() => Model.Patch.IsEmpty
+        ? throw new QueryException("A patch needs triples to add or to remove: Insert(…), Delete(…) or both.")
+        : base.ToJson();
+
+    private PatchGraphQuery With(string change, GraphContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return Model.Patch.Any(p => p.Change == change)
+            ? throw new QueryException($"A patch has one text to {change}: put all triples in it.")
+            : new(Model with { Patch = Model.Patch.Add((change, content)) });
+    }
+}
 
 internal sealed record GraphModel(string Kind, string Graph, ShapeMetadata Shape)
 {
@@ -139,7 +175,7 @@ internal sealed record GraphModel(string Kind, string Graph, ShapeMetadata Shape
 
     public GraphContent? Content { get; init; }
 
-    public GraphPatch? Patch { get; init; }
+    public ImmutableArray<(string Change, GraphContent Content)> Patch { get; init; } = [];
 
     public string? ContentHash { get; init; }
 }
@@ -177,20 +213,14 @@ internal static class GraphEncoder
                 Content(w, content);
             }
 
-            if (model.Patch is { } patch)
+            if (!model.Patch.IsEmpty)
             {
                 w.Key("patch").Object(x =>
                 {
-                    if (patch.Insert is { } insert)
+                    foreach (var (change, triples) in model.Patch)
                     {
-                        x.Key("insert");
-                        Content(x, insert);
-                    }
-
-                    if (patch.Delete is { } delete)
-                    {
-                        x.Key("delete");
-                        Content(x, delete);
+                        x.Key(change);
+                        Content(x, triples);
                     }
                 });
             }

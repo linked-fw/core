@@ -104,8 +104,9 @@ internal sealed partial class Translator
                 return ReadField(body, null) is { } field ? [field] : [];
         }
 
-        ImmutableArray<Field> Named(IEnumerable<(string Name, Expression Value)> fields) =>
-            [.. JavaScriptKeys.InOrder([.. fields], f => f.Name).Select(f => ReadField(f.Value, f.Name)).OfType<Field>()];
+        ImmutableArray<Field> Named(IEnumerable<(string Name, Expression Value)> fields) => fields.Any(f => f.Name.Length == 0)
+            ? throw Unsupported(body, "a field needs a name that is not empty.")
+            : [.. JavaScriptKeys.InOrder([.. fields], f => f.Name).Select(f => ReadField(f.Value, f.Name)).OfType<Field>()];
     }
 
     /// <summary>Reads one selected field; null for a <c>null</c>, which is left out.</summary>
@@ -153,6 +154,7 @@ internal sealed partial class Translator
 
     private Term Translate(Expression expression)
     {
+        Depth.Check();
         if (expression is ParameterExpression parameter && _scope.TryGetValue(parameter, out var argument))
         {
             return argument;
@@ -334,7 +336,7 @@ internal sealed partial class Translator
         var test = Translate(conditional.Test);
         return test is LiteralTerm { Value: bool known }
             ? Translate(known ? conditional.IfTrue : conditional.IfFalse)
-            : new CallTerm("IF", test, NoNode(conditional.IfTrue), NoNode(conditional.IfFalse));
+            : Called("IF", conditional, test, NoNode(conditional.IfTrue), NoNode(conditional.IfFalse));
     }
 
     private Term Binary(BinaryExpression binary)
@@ -392,12 +394,12 @@ internal sealed partial class Translator
     }
 
     /// <summary>
-    /// A call whose first operand is no size cannot have one further on: core writes such a query without the count, as if
-    /// the relation itself were meant (SPEC section 19).
+    /// Only the first operand can be a size: core writes a later one without the count, as if the relation itself were meant
+    /// (SPEC section 19).
     /// </summary>
     private static CallTerm Called(string name, Expression expression, params Term[] arguments) =>
-        arguments[0] is not CallTerm { IsSize: true } && arguments.Skip(1).Any(a => a is CallTerm { IsSize: true })
-            ? throw Unsupported(expression, "the size of a set must come first: write p.Friends.Count > p.Age, not p.Age < p.Friends.Count.")
+        arguments.Skip(1).Any(a => a is CallTerm { IsSize: true })
+            ? throw Unsupported(expression, "the size of a set can only come first: write p.Friends.Count > p.Age, not p.Age < p.Friends.Count. Two sizes cannot be combined.")
             : new CallTerm(name, arguments);
 
     /// <summary>A value to choose from. Core writes a relation in this place as an empty object (SPEC section 19).</summary>
@@ -406,14 +408,22 @@ internal sealed partial class Translator
         : term;
 
     /// <summary>The parts of <c>a + b + c</c>, from the left; every part that is no text is made one.</summary>
-    private IEnumerable<Term> Parts(Expression expression) =>
-        expression is BinaryExpression { NodeType: ExpressionType.Add } sum && sum.Type == typeof(string) && !Local.IsLocal(sum, _scope)
-            ? Parts(sum.Left).Append(TextOf(sum.Right))
+    private List<Term> Parts(Expression expression)
+    {
+        Depth.Check();
+        return expression is BinaryExpression { NodeType: ExpressionType.Add } sum && sum.Type == typeof(string) && !Local.IsLocal(sum, _scope)
+            ? [.. Parts(sum.Left), TextOf(sum.Right)]
             : [TextOf(expression)];
+    }
 
     private Term TextOf(Expression expression)
     {
         expression = StripConversions(expression);
+        if (expression.Type != typeof(string) && ValueType.SetElement(expression.Type) is not null && !Local.IsLocal(expression, _scope))
+        {
+            throw Unsupported(expression, "a set has no text. Select it, and join its values in the result.");
+        }
+
         return AsText(Translate(expression), expression.Type);
     }
 

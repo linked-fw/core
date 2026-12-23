@@ -91,8 +91,8 @@ public class Metric : Shape
     public IReadOnlyList<decimal> Scores { get; set; } = [];
 }
 
-[Shape(Ns.Path + "Node", Package = Packages.Core)]
-public class PathNode : Shape
+[Shape(Ns.Path + "Node", Name = "PathNode", Package = Packages.Core)]
+public class PathNodeShape : Shape
 {
     [Property($"<{Ns.Path}knows>/<{Ns.Path}name>")]
     public string? FriendName { get; set; }

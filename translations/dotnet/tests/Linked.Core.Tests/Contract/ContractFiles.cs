@@ -11,7 +11,8 @@ internal sealed record ContractCase(string Id, string? Wire, string? Error);
 /// <summary>The files of the wire contract. This is the only place that knows where they are.</summary>
 internal static class ContractFiles
 {
-    public const string Layer = "dsl";
+    /// <summary>The layers this library implements.</summary>
+    private static readonly string[] Layers = ["dsl", "shapes"];
 
     /// <summary>The root of the .NET library in the repository.</summary>
     public static string Library { get; } = Path.GetFullPath(typeof(ContractFiles).Assembly
@@ -21,12 +22,24 @@ internal static class ContractFiles
         ? Path.GetFullPath(configured)
         : Path.GetFullPath(Path.Combine(Library, "..", "contract"));
 
-    public static IReadOnlyDictionary<string, ContractCase> Cases { get; } = ReadCases();
+    /// <summary>The cases of the layer <c>dsl</c>: queries.</summary>
+    public static IReadOnlyDictionary<string, ContractCase> Cases { get; } = ReadCases("dsl")
+        .Select(c => new ContractCase(
+            c.GetProperty("id").GetString()!,
+            c.TryGetProperty("wire", out var wire) ? wire.GetString() : null,
+            c.TryGetProperty("error", out var error) ? error.GetProperty("message").GetString() : null))
+        .ToDictionary(c => c.Id);
 
-    /// <summary>The features of the layer, in the order of the contract.</summary>
+    /// <summary>The cases of the layer <c>shapes</c>, which come in several forms (contract README).</summary>
+    public static IReadOnlyDictionary<string, JsonElement> ShapesCases { get; } = ReadCases("shapes").ToDictionary(c => c.GetProperty("id").GetString()!);
+
+    /// <summary>Every case of both layers.</summary>
+    public static IReadOnlyList<string> Ids { get; } = [.. Cases.Keys, .. ShapesCases.Keys];
+
+    /// <summary>The features of the layers, in the order of the contract.</summary>
     public static IReadOnlyList<(string Id, string Title)> Features { get; } =
         [.. Read("features.json").GetProperty("features").EnumerateArray()
-            .Where(f => f.GetProperty("layer").GetString() == Layer)
+            .Where(f => Layers.Contains(f.GetProperty("layer").GetString()))
             .Select(f => (f.GetProperty("id").GetString()!, f.GetProperty("title").GetString()!))];
 
     public static JsonElement Read(string path) => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Root, path))).RootElement;
@@ -49,13 +62,8 @@ internal static class ContractFiles
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    private static Dictionary<string, ContractCase> ReadCases() =>
-        Directory.EnumerateFiles(Path.Combine(Root, "cases", Layer), "*.json")
+    private static IEnumerable<JsonElement> ReadCases(string layer) =>
+        Directory.EnumerateFiles(Path.Combine(Root, "cases", layer), "*.json")
             .Order(StringComparer.Ordinal)
-            .SelectMany(file => Read(file).GetProperty("cases").EnumerateArray())
-            .Select(c => new ContractCase(
-                c.GetProperty("id").GetString()!,
-                c.TryGetProperty("wire", out var wire) ? wire.GetString() : null,
-                c.TryGetProperty("error", out var error) ? error.GetProperty("message").GetString() : null))
-            .ToDictionary(c => c.Id);
+            .SelectMany(file => Read(file).GetProperty("cases").EnumerateArray());
 }

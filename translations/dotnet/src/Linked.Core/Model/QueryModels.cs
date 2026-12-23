@@ -68,5 +68,8 @@ internal sealed record DeleteModel(ShapeMetadata? Shape)
 
     public bool All { get; init; }
 
+    /// <summary>Leave the links of other nodes to the deleted ones: the same node is written again.</summary>
+    public bool KeepIncoming { get; init; }
+
     public string? TransactionId { get; init; }
 }

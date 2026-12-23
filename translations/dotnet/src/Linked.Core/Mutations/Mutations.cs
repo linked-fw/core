@@ -16,7 +16,7 @@ public sealed class CreateQuery : TransactionalQuery
     public CreateQuery WithId(string id)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
-        return new(_model with { Data = _model.Data with { Id = id } });
+        return new(Open(_model) with { Data = _model.Data with { Id = id } });
     }
 
     /// <inheritdoc/>
@@ -55,14 +55,14 @@ public sealed class UpdateQuery<T> : TransactionalQuery
     {
         ArgumentNullException.ThrowIfNull(node);
         RequireNoTarget();
-        return new(_model with { Target = node.ToSubject(Iris.ResolveTarget) });
+        return new(Open(_model) with { Target = node.ToSubject(Iris.ResolveTarget) });
     }
 
     /// <summary>Changes every instance.</summary>
     public UpdateQuery<T> ForAll()
     {
         RequireNoTarget();
-        return new(_model with { All = true });
+        return new(Open(_model) with { All = true });
     }
 
     /// <summary>Changes the instances that meet a condition, and those given before.</summary>
@@ -72,7 +72,7 @@ public sealed class UpdateQuery<T> : TransactionalQuery
         var term = Translator.Condition(condition, _model.Shape)
             ?? throw new QueryException("This condition holds for every node. To change them all, say so with ForAll().");
         RequireNoTarget(besides: _model.Where);
-        return new(_model with { Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
+        return new(Open(_model) with { Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
     }
 
     /// <inheritdoc/>
@@ -113,7 +113,7 @@ public sealed class UpsertQuery : TransactionalQuery
     public UpsertQuery For(NodeId node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return new(_model with { Target = node.ToSubject(Iris.ResolveTarget) });
+        return new(Open(_model) with { Target = node.ToSubject(Iris.ResolveTarget) });
     }
 
     /// <inheritdoc/>
@@ -153,6 +153,9 @@ public sealed class DeleteQuery : TransactionalQuery
             ? throw new QueryException("Delete needs at least one node. To delete them all, use DeleteAll().")
             : new(new DeleteModel(shape?.Type == typeof(Shape) ? null : shape) { Ids = [.. nodes.Select(n => n.ToTerm(Iris.ResolveTarget))] });
     }
+
+    /// <summary>The same delete, leaving the links of other nodes to these: they are written again right after.</summary>
+    internal DeleteQuery KeepingIncoming() => new(_model with { KeepIncoming = true });
 
     internal static DeleteQuery OfAll(ShapeMetadata shape) => new(new DeleteModel(WriteData.Writable(shape)) { All = true });
 

@@ -133,14 +133,26 @@ internal static class Terms
 
     public static readonly LiteralTerm False = new(false);
 
-    public static bool Contains(Term? term, Func<Term, bool> match) => term is not null && (match(term) || term switch
+    public static bool Contains(Term? term, Func<Term, bool> match)
     {
-        CallTerm call => call.Arguments.Any(a => Contains(a, match)),
-        QuantifierTerm q => Contains(q.Path, match) || Contains(q.Predicate, match) || q.Chain.Any(l => Contains(l.Condition, match)),
-        ListTerm list => list.Items.Any(i => Contains(i, match)),
-        ComputedPathTerm computed => Contains(computed.Path, match),
-        _ => false,
-    });
+        Depth.Check();
+        return term is not null && (match(term) || term switch
+        {
+            CallTerm call => call.Arguments.Any(a => Contains(a, match)),
+            QuantifierTerm q => Contains(q.Path, match) || Contains(q.Predicate, match) || q.Chain.Any(l => Contains(l.Condition, match)),
+            ListTerm list => list.Items.Any(i => Contains(i, match)),
+            ComputedPathTerm computed => Contains(computed.Path, match),
+            _ => false,
+        });
+    }
+
+    /// <summary>
+    /// Core takes a boolean property as a condition only under <c>not</c> and as the first part of an <c>and</c> or <c>or</c>,
+    /// where it becomes <c>{"@path": …}</c> (SPEC section 19). Everywhere else it wants a comparison.
+    /// </summary>
+    public static Term NoFlag(Term condition) => condition is PathTerm { Last: { } flag }
+        ? throw new QueryException($"The property '{flag.Label}' cannot be a condition on its own here. Compare it: == true.")
+        : condition;
 
     public static bool IsAggregate(Term term) => term is CallTerm { Name: "count" or "min" or "max" };
 

@@ -13,9 +13,9 @@ public class FeaturesTests
             .Select(cells => $"{cells[1]}: {cells[2]}, {cells[4]}");
         var features = ContractFiles.Features.Select(feature =>
         {
-            var written = Count(Corpus.Cases.Keys);
+            var written = Count(Corpus.Ids);
             var refused = Count(NotExpressible.Reasons.Keys);
-            var status = written + refused == Count(ContractFiles.Cases.Keys) ? "done" : "todo";
+            var status = written + refused == Count(ContractFiles.Ids) ? "done" : "todo";
             return $"{feature.Id}: {status}, {written}{(refused > 0 ? $" + {refused}" : "")}";
 
             int Count(IEnumerable<string> ids) => ids.Count(id => id[..id.LastIndexOf('/')] == feature.Id);

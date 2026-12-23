@@ -24,7 +24,7 @@ internal static class WhereCases
         ["path"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Name == p.Hobby),
         ["path-nested"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Name == p.BestFriend!.Name),
         ["eq"] = () => Linked<Metric>.Select(m => m.Count).Where(m => m.Count == 42),
-        ["complex-path"] = () => Linked<PathNode>.Select(n => n.FriendName).Where(n => n.FriendName == "Bea"),
+        ["complex-path"] = () => Linked<PathNodeShape>.Select(n => n.FriendName).Where(n => n.FriendName == "Bea"),
         ["cast"] = () => Linked<Person>.Select(p => p.Name).Where(p => ((Dog)p.FirstPet!).GuardDogLevel == 3),
     };
 

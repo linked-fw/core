@@ -52,11 +52,11 @@ public class ContractTests(ITestOutputHelper output)
     [Fact]
     public void Every_case_is_written_or_listed_as_not_expressible()
     {
-        var missing = ContractFiles.Cases.Keys.Except(Corpus.Cases.Keys).Except(NotExpressible.Reasons.Keys);
-        var unknown = Corpus.Cases.Keys.Concat(NotExpressible.Reasons.Keys).Except(ContractFiles.Cases.Keys);
-        var both = Corpus.Cases.Keys.Intersect(NotExpressible.Reasons.Keys);
+        var missing = ContractFiles.Ids.Except(Corpus.Ids).Except(NotExpressible.Reasons.Keys);
+        var unknown = Corpus.Ids.Concat(NotExpressible.Reasons.Keys).Except(ContractFiles.Ids);
+        var both = Corpus.Ids.Intersect(NotExpressible.Reasons.Keys);
 
-        output.WriteLine($"{Corpus.Cases.Count} of {ContractFiles.Cases.Count} cases written; {NotExpressible.Reasons.Count} not expressible:");
+        output.WriteLine($"{Corpus.Ids.Count} of {ContractFiles.Ids.Count} cases written; {NotExpressible.Reasons.Count} not expressible:");
         foreach (var (id, reason) in NotExpressible.Reasons)
         {
             output.WriteLine($"  {id}: {reason.Why}");

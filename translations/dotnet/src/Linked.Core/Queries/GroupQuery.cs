@@ -146,14 +146,14 @@ public sealed class GroupedQuery<TRow> : TransactionalQuery
     public GroupedQuery<TRow> Take(int count)
     {
         var (offset, limit) = Paging.Take(_model.Offset, _model.Limit, Paging.Check(count));
-        return new(_model with { Offset = offset, Limit = limit });
+        return new(Open(_model) with { Offset = offset, Limit = limit });
     }
 
     /// <summary>Skips this many rows.</summary>
     public GroupedQuery<TRow> Skip(int count)
     {
         var (offset, limit) = Paging.Skip(_model.Offset, _model.Limit, Paging.Check(count));
-        return new(_model with { Offset = offset, Limit = limit });
+        return new(Open(_model) with { Offset = offset, Limit = limit });
     }
 
     /// <inheritdoc/>
@@ -163,11 +163,11 @@ public sealed class GroupedQuery<TRow> : TransactionalQuery
     {
         Rows.CheckCondition(condition, _model.Fields!.Value);
         var having = _model.Grouping!.Having is { } before ? Terms.And(before, condition) : condition;
-        return new(_model with { Grouping = _model.Grouping with { Having = having } });
+        return new(Open(_model) with { Grouping = _model.Grouping with { Having = having } });
     }
 
     internal GroupedQuery<TRow> Order(IEnumerable<SortKey> keys) =>
-        new(_model with { Grouping = _model.Grouping! with { Order = [.. keys.Select(Named)] } });
+        new(Open(_model) with { Grouping = _model.Grouping! with { Order = [.. keys.Select(Named)] } });
 
     private protected override TransactionalQuery WithTransaction(string transactionId) =>
         new GroupedQuery<TRow>(_model with { TransactionId = transactionId });
@@ -179,7 +179,7 @@ public sealed class GroupedQuery<TRow> : TransactionalQuery
     }
 
     private GroupedQuery<TRow> ThenOrder(SortKey key) =>
-        new(_model with { Grouping = _model.Grouping! with { Order = _model.Grouping.Order.Add(Named(key)) } });
+        new(Open(_model) with { Grouping = _model.Grouping! with { Order = _model.Grouping.Order.Add(Named(key)) } });
 
     private (string Field, bool Descending) Named(SortKey key) =>
         (_model.Fields!.Value.FirstOrDefault(f => Rows.Same(f.Value, key.Value))?.Name

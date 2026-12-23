@@ -3,6 +3,7 @@
 Declare the shapes of your linked data as C# classes, and write queries as C# expressions. Every query becomes DSL-JSON, the wire format that the stores of `@_linked/core` read: the same bytes the TypeScript library writes for the same query.
 
 - LINQ as you know it: `Where`, `Select`, `OrderBy`, `GroupBy`, `Any`, `All`, `Contains`, `??`, `?:`, string interpolation, query syntax.
+- List your shapes, write them as Turtle, and sync them to a store.
 - Checked by the compiler: names, types, and what can be null.
 - Create, update, upsert and delete with object initialisers, validated against the shape before anything is sent.
 - Targets .NET 8 and .NET 10. No dependencies.
@@ -75,9 +76,11 @@ The C# type says most of the rest:
 | an enum | one of its names, in camel case |
 | a shape class | a node of that shape |
 
-`Name` is `name` in the JSON. Where the type is not enough, `[Property]` has the options of SHACL: `Label`, `MinCount`, `MaxCount`, `Datatype`, `Pattern`, `MinInclusive`, `Class`, `Contains`, `List` and more. A subclass inherits properties and may narrow them, with `new`. A property without `[Property]` is yours, and unknown to queries.
+`Name` is `name` in the JSON. Where the type is not enough, `[Property]` has the options of SHACL: `Label`, `MinCount`, `MaxCount`, `Datatype`, `Pattern`, `MinInclusive`, `Class`, `Contains`, `List` and more. A subclass inherits properties and may narrow them, with `new`; the new declaration replaces the old one, so repeat a pattern, a range, a length or a list of allowed values you want to keep. `Pattern` is a JavaScript regular expression, as every store reads it that way. A property without `[Property]` is yours, and unknown to queries.
 
-`LinkedPackage` names your package; the IRIs of your shapes start with it. Property paths can use prefixes, `[Property("schema:name")]`, and SPARQL's operators, `[Property("schema:knows/schema:name")]`. So can the id a query is about: after `Prefixes.Add("ex", "https://example.org/")`, `For("ex:moa")` is the full IRI. So do `ForAll`, `Exists` and `Delete`; an id in data or in a condition is taken as it is.
+`LinkedPackage` names your package; the IRIs of your shapes start with it. A path can use SPARQL's operators: `[Property("^<https://schema.org/parent>/<https://schema.org/name>")]`. Write IRIs in full there: a prefix is stored as it is written, and a store that gets the shape from a sync finds no data for it.
+
+The id a query is about can have a prefix: after `Prefixes.Add("ex", "https://example.org/")`, `For("ex:moa")` is the full IRI. So do `ForAll`, `Exists` and `Delete`; an id in data or in a condition is taken as it is.
 
 ## Queries
 
@@ -107,7 +110,7 @@ Variables of your program are evaluated when the query is built. What a query ca
 var friends = Linked<Person>.Select(p => new
 {
     p.Name,
-    ActiveFriends = p.Friends.Where(f => f.Active).OrderBy(f => f.Name).Take(3).Select(f => new { f.Name, f.BirthDate }),
+    ActiveFriends = p.Friends.Where(f => f.Active == true).OrderBy(f => f.Name).Take(3).Select(f => new { f.Name, f.BirthDate }),
     FriendsOfFriends = p.Friends.Each().Friends.Each().Name,
     Dogs = p.Pets.OfType<Dog>().Select(d => new { d.Name, d.Height }),
 });
@@ -120,7 +123,7 @@ var names = new[] { "Moa", "Jinx" };
 var some = Linked<Person>.Where(p =>
     names.Contains(p.Name)
     && p.Spouse == null
-    && !p.Friends.All(f => f.Active)
+    && !p.Friends.All(f => f.Active == true)
     && (p.Name.ToLower().StartsWith("m") || p.Awards.Contains("Nobel Prize"))
     && Expr.NotOneOf(p.Name, "Quinn"));
 ```
@@ -130,9 +133,9 @@ var some = Linked<Person>.Where(p =>
 ```csharp
 var computed = Linked<Person>.Select(p => new
 {
-    Label = $"{p.Name} ({p.Friends.Count})",
+    Label = $"{p.Name} ({p.Spouse!.Name})",
     Born = p.BirthDate!.Value.Year,
-    Kind = p.Active ? "member" : "guest",
+    Kind = p.Active == true ? "member" : "guest",
     Id = Expr.Sha256(p.Name),
 });
 ```
@@ -159,7 +162,7 @@ var perYear = Linked<Person>.All
 **Counting and asking.**
 
 ```csharp
-var active = Linked<Person>.Where(p => p.Active).Count();
+var active = Linked<Person>.Where(p => p.Active == true).Count();
 var anyone = Linked<Person>.Where(p => p.Name == "Moa").Exists();
 var known = Linked<Person>.Exists("https://example.org/moa");
 ```
@@ -172,10 +175,15 @@ var cards = Linked<Person>.Select(card.Add("spouse.name"));
 var page = Linked<Person>.Select(p => new object?[] { p.Name, p.Friends.PreloadFor(card) });
 ```
 
-**The signed-in user, and the like.** A context is a node known by name. The query can name it before it has a value.
+**The signed-in user, and the like.** A context is a node known by name. The query can name it before it has a value. A value holds until the scope ends, and only for the code that runs in it, so requests that run at the same time do not see each other's.
 
 ```csharp
 var mine = Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Contains(Node.Context<Person>("user")));
+
+using (LinkedContext.Set("user", "https://example.org/moa"))
+{
+    var me = Linked<Person>.SelectAll().For(Node.Context("user"));
+}
 ```
 
 ## Changes
@@ -201,12 +209,12 @@ var update = Linked<Person>
 var bulk = Linked<Person>.Update(p => new Person { Active = false }).Where(p => p.BirthDate == null);
 var upsert = Linked<Person>.Upsert(p => new Person { Name = "Quinn", Active = true }).For("https://example.org/quinn");
 var delete = Linked<Person>.Delete("https://example.org/moa");
-var tidy = Linked<Person>.DeleteWhere(p => !p.Active);
+var tidy = Linked<Person>.DeleteWhere(p => p.Active == false);
 ```
 
 Only what is written in the initialiser is sent; `null` clears a property. An object you have already works too, `Linked<Person>.Create(person)`: there, null and empty lists mean "not set".
 
-`ToJson()` checks the data against the shape and throws `ShapeValidationException` with every problem it finds.
+An update has one target: `For`, `Where` or `ForAll`. `ToJson()` checks the data against the shape and throws `ShapeValidationException` with every problem it finds.
 
 ## Shapes known only at run time
 
@@ -223,6 +231,9 @@ var fromData = people.Create(new NodeData { { "name", "Moa" }, { "active", true 
 var ontology = Graph
     .Create(() => new OntologyGraph { Id = OntologyGraph.IriFor("my-app"), Package = "my-app", Version = "1.0.0" })
     .WithContent(GraphContent.Turtle("<urn:a> <urn:b> \"c\" ."));
+var patch = Graph.Patch<DraftGraph>("https://example.org/graphs/draft")
+    .Delete(GraphContent.Turtle("<urn:a> <urn:b> \"c\" ."))
+    .Insert(GraphContent.Turtle("<urn:a> <urn:b> \"d\" ."));
 var triples = Triples.ForNode("https://example.org/moa").Take(100);
 ```
 
@@ -236,13 +247,72 @@ string answer = await adults.SendAsync(dataset);
 string inTransaction = await update.InTransaction("t-1").SendAsync(dataset);
 ```
 
+`InTransaction` comes last: a query in a transaction cannot be built on.
+
+## Your shapes: list, export, sync
+
+The shapes of an assembly are known once it is registered, or once one of them is used.
+
+```csharp
+Shapes.Register(typeof(Person).Assembly);
+
+IReadOnlyList<ShapeMetadata> all = Shapes.All;                                    // the library's own first
+ShapeMetadata person = Shapes.Get<Person>();                                      // or by IRI: Shapes.Get("https://…")
+ShapeMetadata? unknown = Shapes.Registry.Find("https://example.org/unknown");     // null
+var ofPackage = Shapes.Registry.InPackage("my-app");
+var forClass = Shapes.Registry.ForClass("https://schema.org/Pet");
+var kinds = Shapes.Registry.SubShapesOf(Shapes.Get<Pet>());
+var labels = person.AllProperties.Select(p => p.Label);
+```
+
+**Turtle.** SHACL, the same text for the same shapes in any order. `ShapeHash.Of` is the hash that a sync compares.
+
+```csharp
+string? package = ShapeTurtle.WritePackage("my-app");
+string turtle = ShapeTurtle.Write(
+    [Shapes.Get<Person>(), Shapes.Get<Pet>()],
+    new() { Prefixes = new Dictionary<string, string> { ["schema"] = "https://schema.org/" } });
+string hash = ShapeHash.Of(Shapes.Get<Person>());
+```
+
+**Sync.** Stores the shapes in a dataset, for tools and validators. Only shapes that changed are written, whichever language stored them last.
+
+```csharp
+using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+var written = await dataset.SyncShapesAsync(cancellationToken: stop.Token);
+bool changed = await dataset.SyncShapeAsync<Person>();
+```
+
+`SyncShapesAsync` stops at the first failure. To go on, or to show progress, run the steps yourself:
+
+```csharp
+foreach (var step in await dataset.PlanShapeSyncAsync(new() { Orphans = OrphanScope.OwnedNamespaces }))
+{
+    try
+    {
+        await step.RunAsync();
+    }
+    catch (IOException error)
+    {
+        Console.Error.WriteLine($"{step} failed: {error.Message}");
+    }
+}
+```
+
+`Orphans` says what happens to stored shapes that this process does not know. They stay by default. `OwnedNamespaces` removes those of your packages, so register every assembly of a package first. `All` removes every other shape in the store.
+
+Two shapes with the same IRI are refused, when they are registered.
+
 ## Good to know
 
 - `!` in `p.Spouse!.Name` is for the compiler: in a query, reading through a missing node gives nothing, and never throws.
+- A boolean property as a condition is a comparison: `p.Active == true`. Alone it is refused in most places, as the wire has no form for it there.
+- The size of a set comes first in a comparison or calculation, `p.Friends.Count > 2`, and two sizes cannot be combined.
 - Two calls of `Where` must both hold. `OrderBy` starts a new sort; `ThenBy` adds to it.
 - Integer division would cut off the fraction in C# but not in a store, so `p.Count / 2` is refused: write `p.Count / 2m`.
 - `DateTime.UtcNow` is the time at which the query is built, `Expr.Now()` the time at which it runs. A `DateTime` without a kind is read as UTC.
 - Numbers travel as doubles. A `long` that a double cannot hold is refused, not rounded; a `decimal` keeps the 15 to 17 digits of a double.
+- A property that a subclass hides with `[Disallowed]` keeps its other options in the metadata, with a `MaxCount` of 0.
 - Shapes and expressions are read by reflection. The library is not annotated for trimming or native AOT; do not trim it.
 
 ## Testing

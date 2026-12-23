@@ -5,47 +5,23 @@ namespace Linked;
 
 /// <summary>
 /// The shapes of this process. A shape is known as soon as its class, or another shape of its assembly, is used;
-/// <see cref="Register"/> makes the shapes of an assembly known before that, which a lookup by IRI needs.
+/// <see cref="Register"/> makes the shapes of an assembly known before that, which a list or a lookup by IRI needs.
 /// </summary>
 public static class Shapes
 {
     private static readonly ConcurrentDictionary<Type, ShapeIdentity> Identities = new();
     private static readonly ConcurrentDictionary<Type, ShapeMetadata> Built = new();
-    private static readonly object Gate = new();
-    private static readonly HashSet<Assembly> Indexed = [];
-    private static readonly Dictionary<string, Type> ByIri = new(StringComparer.Ordinal);
+
+    /// <summary>The shapes that are known.</summary>
+    public static ShapeRegistry Registry { get; } = new();
+
+    /// <summary>Every known shape: those of the library first, then those of each assembly.</summary>
+    /// <exception cref="ShapeException">The declaration of one is wrong.</exception>
+    public static IReadOnlyList<ShapeMetadata> All => Registry.All;
 
     /// <summary>Makes every shape of an assembly known.</summary>
-    public static void Register(Assembly assembly)
-    {
-        ArgumentNullException.ThrowIfNull(assembly);
-        lock (Gate)
-        {
-            if (Indexed.Contains(assembly))
-            {
-                return;
-            }
-
-            // All or nothing: after an error the next use of the assembly says the same again.
-            var found = new Dictionary<string, Type>(StringComparer.Ordinal);
-            foreach (var type in TypesOf(assembly).Where(t => t.IsDefined(typeof(ShapeAttribute), inherit: false)))
-            {
-                var id = IdentityOf(type).Id;
-                if (!found.TryAdd(id, type) || ByIri.ContainsKey(id))
-                {
-                    throw new ShapeException(
-                        $"{type} and {(found[id] == type ? ByIri[id] : found[id])} are both <{id}>: give one of them another Name or Package.");
-                }
-            }
-
-            foreach (var (id, type) in found)
-            {
-                ByIri.Add(id, type);
-            }
-
-            Indexed.Add(assembly);
-        }
-    }
+    /// <exception cref="ShapeException">Two shapes of the assembly have the same IRI.</exception>
+    public static void Register(Assembly assembly) => Registry.Add(assembly);
 
     /// <summary>The metadata of a shape class.</summary>
     /// <exception cref="ShapeException">The declaration of the shape is wrong.</exception>
@@ -63,26 +39,15 @@ public static class Shapes
         }
 
         var identity = IdentityOf(type);
-        Register(type.Assembly);
+        Registry.Add(type.Assembly);
         return Built.GetOrAdd(type, _ => ShapeReader.Read(identity));
     }
 
     /// <summary>The metadata of the shape with this IRI.</summary>
     /// <exception cref="ShapeException">No known shape has it.</exception>
-    public static ShapeMetadata Get(string iri)
-    {
-        ArgumentNullException.ThrowIfNull(iri);
-        Type? type;
-        lock (Gate)
-        {
-            ByIri.TryGetValue(iri, out type);
-        }
-
-        return type is not null
-            ? Get(type)
-            : throw new ShapeException(
-                $"No known shape is <{iri}>. Shapes are known once their assembly is used or registered: Shapes.Register(typeof(MyShape).Assembly).");
-    }
+    public static ShapeMetadata Get(string iri) =>
+        Registry.Find(iri) ?? throw new ShapeException(
+            $"No known shape is <{iri}>. Shapes are known once their assembly is used or registered: Shapes.Register(typeof(MyShape).Assembly).");
 
     /// <summary>Queries on a shape known only when the program runs, by labels instead of C# members.</summary>
     /// <param name="iri">The IRI of a known shape.</param>
@@ -95,38 +60,12 @@ public static class Shapes
 
     internal static string? TargetClassOf(Type type) => IdentityOf(type).TargetClass;
 
-    /// <summary>
-    /// The shape the members of a relation have when it names only a class: the first, by IRI, of the shapes for that
-    /// class, not counting those that extend another of them.
-    /// </summary>
-    internal static ShapeMetadata? ForClass(string targetClass)
-    {
-        List<Type> candidates;
-        lock (Gate)
-        {
-            candidates = [.. ByIri.Values.Where(t => TargetClassOf(t) == targetClass)];
-        }
+    internal static string PackageOf(Type type) => IdentityOf(type).Package;
 
-        var first = candidates
-            .Where(t => !candidates.Any(other => other != t && other.IsAssignableFrom(t)))
-            .OrderBy(IriOf, StringComparer.Ordinal)
-            .FirstOrDefault();
-        return first is null ? null : Get(first);
-    }
+    /// <summary>The shape the members of a relation have when it names only a class: the first of those for the class.</summary>
+    internal static ShapeMetadata? ForClass(string targetClass) => Registry.ForClass(targetClass) is [var first, ..] ? first : null;
 
     private static ShapeIdentity IdentityOf(Type type) => Identities.GetOrAdd(type, ShapeIdentity.Of);
-
-    private static IEnumerable<Type> TypesOf(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch (ReflectionTypeLoadException partial)
-        {
-            return partial.Types.OfType<Type>();
-        }
-    }
 }
 
 /// <summary>The IRI, name, package and target class of a shape: known without reading its properties.</summary>
