@@ -7,8 +7,11 @@ namespace Linked\Tests\Shape;
 use Linked\Exception\ShapeException;
 use Linked\Graph\DraftGraph;
 use Linked\Shacl;
+use Linked\Shacl\ShapeSync;
+use Linked\Shacl\ShapeTurtle;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\FieldNotes;
 use Linked\Tests\Fixtures\People;
 use PHPUnit\Framework\Attributes\Test;
@@ -99,5 +102,31 @@ final class RegistryTest extends TestCase
 
         self::assertSame(People\PathNode::class, $class);
         self::assertSame(Shapes::with([], static fn() => \count(Shapes::all())), $count);
+    }
+
+    #[Test]
+    public function two_shapes_with_one_iri_are_not_written_as_one(): void
+    {
+        $builtIn = Shapes::with([], static fn() => Shapes::byIri('https://linked.cm/shape/core/PathNode'));
+        $own = Shapes::with([People\PathNode::class], static fn() => Shapes::of(People\PathNode::class));
+
+        foreach ([ShapeTurtle::of(...), ShapeTurtle::ofSingleOwners(...)] as $write) {
+            $write([$own, $own]);
+            try {
+                $write([$builtIn, $own]);
+                self::fail('Nothing was thrown.');
+            } catch (ShapeException $error) {
+                self::assertStringContainsString($builtIn->class . ' and ' . $own->class . ' both have the shape IRI', $error->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    public function a_sync_without_shapes_of_ones_own_is_an_error(): void
+    {
+        $this->expectException(ShapeException::class);
+        $this->expectExceptionMessage('Shapes::discover(');
+
+        Shapes::with([], static fn() => ShapeSync::all(new RecordingDataset('[]')));
     }
 }

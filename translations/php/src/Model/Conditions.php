@@ -65,18 +65,23 @@ final class Conditions
      */
     public static function aggregates(?Condition $condition, array $names = ['min', 'max', 'count']): array
     {
-        return match (true) {
-            $condition instanceof Operation => array_merge(
-                \in_array($condition->name, $names, true) ? [$condition->name => true] : [],
-                ...array_map(static fn(Value $argument) => self::aggregates($argument, $names), $condition->arguments),
-            ),
-            $condition instanceof Count => \in_array('count', $names, true) ? ['count' => true] : [],
-            $condition instanceof Quantifier => self::aggregates($condition->condition, $names),
-            $condition instanceof Chain => array_merge(
-                self::aggregates($condition->first, $names),
-                ...array_map(static fn(Link $link) => self::aggregates($link->condition, $names), $condition->links),
-            ),
-            default => [],
-        };
+        // With a loop, not a callback for each level: conditions can be nested thousands deep.
+        $found = [];
+        $open = [$condition];
+        while ($open !== []) {
+            $next = array_pop($open);
+            if ($next instanceof Operation) {
+                $found += \in_array($next->name, $names, true) ? [$next->name => true] : [];
+                array_push($open, ...$next->arguments);
+            } elseif ($next instanceof Count) {
+                $found += \in_array('count', $names, true) ? ['count' => true] : [];
+            } elseif ($next instanceof Quantifier) {
+                $open[] = $next->condition;
+            } elseif ($next instanceof Chain) {
+                array_push($open, $next->first, ...array_column($next->links, 'condition'));
+            }
+        }
+
+        return $found;
     }
 }

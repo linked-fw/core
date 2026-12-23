@@ -51,8 +51,8 @@ final class Many extends NodePath
 
         return new QuantifierCondition(new Quantifier(
             $this->usablePath($method),
-            $this->shape,
-            new Operation('=', [new Path(), Values::node($node, $method, $this->path->last())]),
+            $this->queryShape,
+            new Operation('=', [new Path(), Values::node($node, $method, $this->queryPath->last())]),
         ));
     }
 
@@ -66,31 +66,33 @@ final class Many extends NodePath
     public function where(\Closure $condition): self
     {
         $method = $this->method('where');
-        if ($this->path->filter !== null) {
+        if ($this->queryPath->filter !== null) {
             throw new QueryException(\sprintf('%s: a path can be filtered once. Put the other condition inside it, with some().', $method));
         }
 
-        return new self($this->path->filtered(Callbacks::condition($condition, new One(new Path(), $this->shape), $method)), $this->shape);
+        return new self($this->queryPath->filtered(Callbacks::condition($condition, new One(new Path(), $this->queryShape), $method)), $this->queryShape);
     }
 
     /** How many there are. */
     public function count(): NumberExpression
     {
-        return new NumberExpression(new Count($this->path));
+        Values::refuseLostFilter($this->queryPath, $this->method('count'));
+
+        return new NumberExpression(new Count($this->queryPath));
     }
 
     private function quantifier(string $name, \Closure $condition, bool $negated): QuantifierCondition
     {
         $method = $this->method($name);
         $path = $this->usablePath($method);
-        $met = Callbacks::condition($condition, new One(new Path(), $this->shape), $method);
+        $met = Callbacks::condition($condition, new One(new Path(), $this->queryShape), $method);
 
-        return new QuantifierCondition(new Quantifier($path, $this->shape, $name === 'every' ? Conditions::not($met) : $met, $negated));
+        return new QuantifierCondition(new Quantifier($path, $this->queryShape, $name === 'every' ? Conditions::not($met) : $met, $negated));
     }
 
     private function usablePath(string $method): Path
     {
-        $path = Values::usable($this->path, $method);
+        $path = Values::usable($this->queryPath, $method);
         \assert($path instanceof Path);
 
         return $path;

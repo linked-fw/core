@@ -84,6 +84,8 @@ final class ShapeReader
             }
         }
 
+        self::refuseTwins($class, $properties, $parent);
+
         return new NodeShape(
             $id,
             self::name($class),
@@ -98,6 +100,28 @@ final class ShapeReader
             $attribute->closed,
             array_map(self::iriOf(...), $attribute->ignoredProperties),
         );
+    }
+
+    /**
+     * One name on the wire is one PHP property, also over the parents.
+     *
+     * @param list<PropertyShape> $properties
+     */
+    private static function refuseTwins(string $class, array $properties, NodeShape $parent): void
+    {
+        $members = [];
+        foreach ([...$parent->allProperties(), ...$properties] as $property) {
+            $other = $members[$property->label] ??= $property->member;
+            if ($other !== $property->member) {
+                throw new ShapeException(\sprintf('$%s and $%s of %s are both called "%s" in queries on the wire. Give one another `label`, or redeclare the property under its own name.', $other, $property->member, $class, $property->label));
+            }
+        }
+        $labels = array_column($parent->allProperties(), 'label', 'member');
+        foreach ($properties as $property) {
+            if (($labels[$property->member] ?? $property->label) !== $property->label) {
+                throw new ShapeException(\sprintf('%s::$%s is called "%s" in queries on the wire by a parent shape; redeclaring it cannot make that "%s".', $class, $property->member, $labels[$property->member], $property->label));
+            }
+        }
     }
 
     private static function disallowed(string $shapeId, \ReflectionProperty $property, NodeShape $parent): PropertyShape

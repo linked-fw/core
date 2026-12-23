@@ -15,6 +15,7 @@ use Linked\Tests\Fixtures\DeclaredAgain;
 use Linked\Tests\Fixtures\DeclaredClosed;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Person;
+use Linked\Tests\Fixtures\Refused;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -67,6 +68,19 @@ final class DeclarationTest extends TestCase
         $maxCount = static fn(string $label) => Shapes::of(DeclaredClosed::class)->property($label)?->maxCount;
 
         self::assertSame([0, 0, null], [$maxCount('integer'), $maxCount('boolean'), $maxCount('tags')]);
+    }
+
+    #[Test]
+    public function two_properties_cannot_have_one_name_on_the_wire(): void
+    {
+        foreach ([Refused\TwinLabels::class => ['$title', '$heading'], Refused\TwinOfParent::class => ['$name', '$fullName']] as $class => [$one, $other]) {
+            try {
+                Shapes::of($class);
+                self::fail('Nothing was thrown.');
+            } catch (ShapeException $error) {
+                self::assertStringContainsString("$one and $other of $class", $error->getMessage());
+            }
+        }
     }
 
     #[Test]

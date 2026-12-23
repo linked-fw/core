@@ -21,7 +21,7 @@ final class JsonWriter
     {
         return match (true) {
             $value instanceof JsonObject => self::object($value),
-            \is_array($value) => '[' . implode(',', array_map(self::write(...), $value)) . ']',
+            \is_array($value) => self::list($value),
             \is_string($value) => self::string($value),
             \is_int($value) => self::integer($value),
             \is_float($value) => self::float($value),
@@ -42,6 +42,22 @@ final class JsonWriter
         $years = $year >= 0 && $year <= 9999 ? \sprintf('%04d', $year) : \sprintf('%s%06d', $year < 0 ? '-' : '+', abs($year));
 
         return $years . $utc->format('-m-d\TH:i:s.v\Z');
+    }
+
+    /**
+     * With a loop, as all that calls itself for what is nested: a call from `array_map` takes of the stack of
+     * the process, which ends at some thousand levels.
+     *
+     * @param array<mixed> $items
+     */
+    private static function list(array $items): string
+    {
+        $texts = [];
+        foreach ($items as $item) {
+            $texts[] = self::write($item);
+        }
+
+        return '[' . implode(',', $texts) . ']';
     }
 
     private static function object(JsonObject $object): string

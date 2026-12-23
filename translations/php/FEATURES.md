@@ -48,7 +48,7 @@ in `and()` and `or()`.
 | select.builder | done | `Select::of(Person::class)->select('name')`, `Select::of(Shapes::byIri($iri))` | [cases](tests/Corpus/cases/select.builder.php), [refused](tests/Corpus/refused/select.builder.php) |
 | select.combinations | done | any of these together | [cases](tests/Corpus/cases/select.combinations.php) |
 | select.list-refusals | done | refused with a `QueryException` | [refused](tests/Corpus/refused/select.list-refusals.php) |
-| transactions | done | `$query->inTransaction($id)` | [cases](tests/Corpus/cases/transactions.php), [refused](tests/Corpus/refused/transactions.php) |
+| transactions | done | `$query->inTransaction($id)`, as the last step | [cases](tests/Corpus/cases/transactions.php), [refused](tests/Corpus/refused/transactions.php) |
 | where.equals | done | `->where('name', 'Moa')`, `->where(fn ($p) => $p->name->equals('Moa'))` | [cases](tests/Corpus/cases/where.equals.php), [refused](tests/Corpus/refused/where.equals.php) |
 | where.implicit-some | done | `->where('friends.name', 'Moa')` | [cases](tests/Corpus/cases/where.implicit-some.php) |
 | where.compare | done | `->where('birthDate', '<', $date)`, `$p->birthDate->lt($date)` | [cases](tests/Corpus/cases/where.compare.php) |

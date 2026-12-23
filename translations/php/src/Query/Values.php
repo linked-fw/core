@@ -6,6 +6,7 @@ namespace Linked\Query;
 
 use Linked\Exception\QueryException;
 use Linked\Meta\PropertyShape;
+use Linked\Model\ContextId;
 use Linked\Model\Count;
 use Linked\Model\Literal;
 use Linked\Model\NodeId;
@@ -81,9 +82,37 @@ final class Values
         if ($value instanceof NodePath || $value instanceof ContextNodes || $value instanceof ContextNode && $value->toContext()->label !== null) {
             throw new QueryException(\sprintf('%s takes no node of a query as it is. For its IRI, write ->str().', $method));
         }
+        self::refuseCast($value, $method);
         $id = $value instanceof ContextNode ? $value->toContext()->id : null;
 
         return $id === null ? self::of($value, $method) : new NodeId($id);
+    }
+
+    /** A property as it is, behind a cast: core does not write that, and in a computed field the cast would be lost. */
+    public static function refuseCast(mixed $value, string $method): void
+    {
+        $path = $value instanceof Operand ? $value->toValue() : null;
+        $path = $path instanceof Count ? $path->path : $path;
+        if ($path instanceof Path && $path->isCast) {
+            throw new QueryException(\sprintf('%s does not take "%s" as it is, because it is read through as(). Start from that property instead, or give a value computed from it, like its ->str().', $method, $path->labels()));
+        }
+    }
+
+    /** What is joined or chosen by is a condition; a boolean property alone is none to core. */
+    public static function refuseBareProperty(mixed $condition, string $method): void
+    {
+        $value = $condition instanceof Operand ? $condition->toValue() : null;
+        if ($value instanceof Path || $value instanceof ContextId) {
+            throw new QueryException(\sprintf('%s: "%s" alone is no condition. Write ->equals(true).', $method, $value instanceof Path ? $value->labels() : $value->label));
+        }
+    }
+
+    /** Core counts all that a path leads to, and shows that in no case but the filter right before the count. */
+    public static function refuseLostFilter(Path $path, string $method): void
+    {
+        if ($path->filter !== null && $path->filter->index < \count($path->segments) - 1) {
+            throw new QueryException(\sprintf('%s would forget the where() on the way to it. Count inside a selection of the filtered nodes: ->select(fn ($x) => […->count()]).', $method));
+        }
     }
 
     /** A number of nodes: `limit` and `offset`. */

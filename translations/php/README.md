@@ -168,7 +168,10 @@ Person::select('name')->where(fn($p) => $p->friends
 
 Every `where()` adds a condition, and a node has to meet them all; so it is on updates and deletes. (In TypeScript core a
 second `where()` replaces the first.) An "or" is written inside one: `->or(…)`. A condition with `some`, `every` or `none`
-may be joined to others in either order; in the JSON it comes first.
+may be joined to others in either order; in the JSON it comes first. A boolean property is compared like any other:
+`$p->active->equals(true)`.
+
+A query of a transaction that is open in your store ends with `->inTransaction($id)`; no step can follow it.
 
 ## Expressions
 

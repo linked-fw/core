@@ -80,11 +80,13 @@ class NamedGraph extends Shape
     /**
      * Some triples more in a graph, some less; its record stays.
      *
+     * @param array{insert?: Content, delete?: Content} $patch at least one; they are written in the order given
+     *
      * @return GraphUpdate<static>
      */
-    final public static function patchContent(Node|string $graph, ?Content $insert = null, ?Content $delete = null, ?string $contentHash = null): GraphUpdate
+    final public static function patchContent(Node|string $graph, array $patch, ?string $contentHash = null): GraphUpdate
     {
-        return (new GraphUpdate(Shapes::of(static::class)))->for($graph)->patchContent($insert, $delete, $contentHash);
+        return (new GraphUpdate(Shapes::of(static::class)))->for($graph)->patchContent($patch, $contentHash);
     }
 
     /**

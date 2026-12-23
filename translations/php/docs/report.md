@@ -52,7 +52,7 @@ foreach (ShapeSync::all() as $task) {
 
 - **It brings no store or client.** A `Dataset` interface with one method takes the JSON and returns the answer; the only implementation is a recording for tests.
 - **A second `where()` adds a condition**, on selects, updates and deletes. In core it replaces the first.
-- **It refuses where core loses something without a word**: a target and a filter on one update or delete, a filter that core drops, a node or a count in a place where core writes `{}` or only its path. All of them are listed under "Refused here only".
+- **It refuses where core loses something without a word**: a target and a filter on one update or delete, a filter that core drops, a node or a count in a place where core writes `{}` or only its path, a step after `inTransaction()`. All of them are listed under "Refused here only".
 - **It writes a few queries that core's builder cannot.** They are listed under "Beyond core"; core reads each of them and writes the same JSON again.
 
 ### Not in this package yet
@@ -64,7 +64,7 @@ The package is not published.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source and tests, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (1522 tests, 2534 assertions)`, with `932 cases produce the same JSON, 150 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `168 cases give the same`.
+- PHPUnit: `OK (1552 tests, 2580 assertions)`, with `932 cases produce the same JSON, 150 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `168 cases give the same`.
 
 The workflow passes on PHP 8.2, 8.3, 8.4 and 8.5.
 
@@ -73,6 +73,7 @@ Cases that are not in the contract were written in TypeScript and in PHP and com
 - 307 queries and shapes made for a review, with shapes that no fixture has: 226 give the same, 51 are refused by both, 23 are beyond core and 6 are refused here only. One differs, because it has two `where()`.
 - 128 queries on contexts, casts, filters and the arguments of every kind of method: nothing but equal results, queries beyond core and refusals from the list below. Two update a context after the query was written; see decision 25.
 - 114 more queries that combine features, and 5 difficult shapes with their hashes, Turtle and syncs: the same, but for the order of the built-in shapes, which in core follows the order in which its modules load; PHP has that of the contract.
+- 96 more on boolean properties alone, casts and counts in computed values, filters before a count and steps in a transaction: equal results, refusals, or queries from the list beyond core.
 - 210,000 generated patterns, each against texts, in Node and in PHP: what is stored is always the same, and what matches is the same but for the differences under "Limits".
 
 The examples of the README were run.
@@ -102,7 +103,7 @@ Core's builder fails on these or has no way to say them. Core's own reader takes
 | A property as it is as an argument of a computed value, of `Expr`, or of a comparison with many literals: `Expr.concat(p.name, 'x')`, `nickNames.equals(p.name)`; the same with a property of a context | fails, "Invalid expression input" |
 | Methods on the literal in its own filter: `name.where(n => n.strlen()…)`, and comparing it with another property there | has no such method, or fails |
 | `Expr.not` and `.not()` of `some`, `every` and `none`; a condition on related nodes inside another one, in either order | fails, or has no such method |
-| A count in arithmetic, compared with a count, and `isDefined()` on it | has no such method |
+| A count in arithmetic, a count compared with a count (`friends.count() > pets.count()`), and `isDefined()` on it | has no such method |
 | `having()` with every method and operator, also on a minimum, and on keys that are relations or many literals | has `equals` and the like only |
 | A literal compared with a relation that may hold literals (`IriOrLiteral`) and has many values | refuses it |
 | Field sets nested in nested field sets, as arrays; paths as names with dots, `$type` among them; a component of fields that is a function | refuses it |
@@ -121,6 +122,10 @@ Core writes something for each of these, but not what was asked. The message say
 | Two computed fields, or one path with and without a filter, put together with `add()` or `merge()` | the first |
 | A relation or a node as the argument of a computed value, `Expr.concat(p.bestFriend, 'x')` | `{}` |
 | A count as an argument, `m.count.gt(p.scores.size())` | the path, which compares with the values |
+| A count further on than a filter, `friends.where(…).friends.size()`; a filter right before the count is written, as the contract has it | the count without the filter |
+| Arithmetic with a count that goes through a cast, `pets.as(Dog).size().plus(1)` | the path without its cast |
+| A step after `inTransaction()`, or `toCount()` and the like | the query without its transaction (only `groupBy()` keeps it) |
+| An empty name for a field | the field without a name |
 | `oneOf()` and `notOneOf()` on a count | the same on the related nodes |
 | A property of a context as a field or a sort key | the property of the nodes that are selected |
 | Methods on a relation of a context, and the number of its values | the same on the nodes that are selected |
@@ -178,11 +183,20 @@ Core writes something for each of these, but not what was asked. The message say
 | 30 | Shapes | How a `pattern` is written | Plainly; stored as `RegExp.source` gives it | As it is stored | A developer need not know the stored form, and hashes agree |
 | 31 | Shapes | A redeclared property with an enum, or with a type of one value | The type counts again, for `in` and for `#[Disallow]` | Only what the attribute says | It is written there |
 | 32 | Queries | `foreach` over a property or a query | Throws, with what to write instead | PHP loops over nothing | A mistake that nobody sees |
+| 33 | Shapes | Two properties with one name on the wire, also one of a parent | Refused when the shape is read | The last one wins | One of them could never be read |
+| 34 | Conditions | A boolean property alone | Written where core writes it: first, or joined to another one. Refused after a computed condition, beside a quantifier, in `Expr::not()` and `Expr::ifThen()` | Write `{"@path":…}` there too | Core refuses it there and cannot read it; `->equals(true)` says the same |
+| 35 | Queries | A step after `inTransaction()` | Refused; it comes last. The same id again changes nothing | Keep the transaction | Core loses it there; the order is easy to follow |
+| 36 | Graphs | The order in a patch | `patchContent(['insert' => …, 'delete' => …])`, written in the order given; an empty one is refused | Named arguments, which have no order | The same bytes as core |
+| 37 | Registry | Two shapes with one IRI, given to `ShapeTurtle` | Refused, naming both, as when registering | Write both | They would become one shape in the store |
+| 38 | Sync | Only the shapes of the library itself are registered | `ShapeSync::all()` throws, and names `Shapes::discover()` | An empty plan | It means that nobody registered the app's shapes |
+| 39 | Queries | Generators | Read once, where many values are compared with; refused as the value of a property | Read them there too | A value of a property is an array, as in the declaration |
+| 40 | Shapes | The default package | There is none: a shape names its package, or its namespace is registered with one | Derive it from the file or the script | It cannot depend on how the program is started |
 
 ### Limits
 
+- Conditions and data can be nested as deep as memory and the stack of the process allow: 40,000 levels were tried with the usual 8 MB. At 100,000 PHP itself crashes on them.
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.
 - PHPStan does not know the type of the field that `having()` gives its closure; write it: `fn(NumberExpression $n) => …`.
 - The sync was compared with core's by its queries, not run against a live store.
 - Patterns still differ from JavaScript in this: with the flag `i`, PCRE also takes `ſ` for `s` and the Kelvin sign for `k`; what a group matched in an earlier round of a repetition stays known; and patterns that PCRE cannot run are an error: a lookbehind of unlimited length, more than 65535 repetitions, more steps than `pcre.backtrack_limit`.
-- `count()` and string interpolation of a property give PHP's own `TypeError` and `Error`, without advice.
+- PHP's `count()` and string interpolation of a property give PHP's own `TypeError` and `Error`, without advice.

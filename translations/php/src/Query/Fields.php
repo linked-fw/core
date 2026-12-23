@@ -81,6 +81,9 @@ final class Fields
             throw new QueryException("Some fields of this selection have a name and some have none. Name them all, or none: fn (\$p) => ['name' => \$p->name, 'friends' => \$p->friends->count()].");
         }
         $fields = [];
+        if (\array_key_exists('', $result)) {
+            throw new QueryException('A field cannot have an empty name: core would leave it out. Name it, or give the fields as a list without names.');
+        }
         foreach (JsonObject::inOrder($result) as $name => $item) {
             if ($item !== null) {
                 $fields[] = self::one($item)->named((string) $name);

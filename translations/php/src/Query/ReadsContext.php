@@ -24,11 +24,11 @@ trait ReadsContext
     /**
      * @internal
      *
-     * @param NodeShape<TShape>|null $shape
+     * @param NodeShape<TShape>|null $queryShape
      */
     public function __construct(
-        private readonly ContextId $context,
-        private readonly ?NodeShape $shape,
+        private readonly ContextId $queryContext,
+        private readonly ?NodeShape $queryShape,
     ) {}
 
     /**
@@ -39,15 +39,15 @@ trait ReadsContext
      */
     public function __get(string $name): Operand
     {
-        if ($this->shape === null) {
+        if ($this->queryShape === null) {
             throw new QueryException(\sprintf(
                 'To read "%s" off the context "%s", say what it is: QueryContext::get(\'%2$s\', Person::class).',
                 $name,
-                $this->context->name,
+                $this->queryContext->name,
             ));
         }
-        $property = Members::property($this->shape, $name);
-        $value = new ContextId($this->context->name, $property->label);
+        $property = Members::property($this->queryShape, $name);
+        $value = new ContextId($this->queryContext->name, $property->label);
         $isMany = $this instanceof ContextNodes || $property->isMany();
 
         return match (true) {
@@ -58,7 +58,7 @@ trait ReadsContext
 
     public function __isset(string $name): bool
     {
-        return $this->shape?->member($name) !== null;
+        return $this->queryShape?->member($name) !== null;
     }
 
     /**
@@ -68,17 +68,17 @@ trait ReadsContext
      */
     public function toShape(): ?NodeShape
     {
-        return $this->shape;
+        return $this->queryShape;
     }
 
     /** @internal */
     public function toValue(): Value
     {
-        return $this->context;
+        return $this->queryContext;
     }
 
     protected function describe(): string
     {
-        return \sprintf($this->context->label === null ? 'the context "%s"' : 'the property "%2$s" of the context "%1$s"', $this->context->name, $this->context->label);
+        return \sprintf($this->queryContext->label === null ? 'the context "%s"' : 'the property "%2$s" of the context "%1$s"', $this->queryContext->name, $this->queryContext->label);
     }
 }

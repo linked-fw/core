@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Shacl;
 
+use Linked\Exception\ShapeException;
 use Linked\Meta;
 use Linked\Node;
 use Linked\NodeDescription;
@@ -30,8 +31,10 @@ final class ShapeTurtle
     public static function of(iterable $shapes, array $prefixes = [], ?string $ownNamespace = null): string
     {
         $turtle = new TurtleWriter($prefixes, $ownNamespace);
+        $names = [];
         foreach ($shapes as $shape) {
             $data = ShapeData::of($shape);
+            self::refuseSecond($names, $data->iri, $shape);
             $turtle->add(ShapeData::checked($data->declared, $data->iri));
         }
 
@@ -60,8 +63,10 @@ final class ShapeTurtle
     public static function ofSingleOwners(iterable $shapes, array $prefixes = [], ?string $ownNamespace = null): ?string
     {
         $constraints = [];
+        $names = [];
         foreach ($shapes as $shape) {
             $data = ShapeData::of($shape);
+            self::refuseSecond($names, $data->iri, $shape);
             foreach ($data->constraints as $constraint) {
                 $constraints[] = [$data->iri, $constraint];
             }
@@ -79,5 +84,23 @@ final class ShapeTurtle
         }
 
         return $turtle->write();
+    }
+
+    /**
+     * Two shapes with one IRI would be written as one that neither of them is.
+     *
+     * @param array<string, string>                                         $names what has each IRI so far
+     * @param class-string<Shape>|Meta\NodeShape|NodeDescription<NodeShape> $shape
+     */
+    private static function refuseSecond(array &$names, string $iri, string|Meta\NodeShape|NodeDescription $shape): void
+    {
+        $name = match (true) {
+            \is_string($shape) => $shape,
+            $shape instanceof Meta\NodeShape => $shape->class,
+            default => 'the shape given as data (' . spl_object_id($shape) . ')',
+        };
+        if (($names[$iri] ??= $name) !== $name) {
+            throw new ShapeException(\sprintf('%s and %s both have the shape IRI %s. Give one another name.', $names[$iri], $name, $iri));
+        }
     }
 }

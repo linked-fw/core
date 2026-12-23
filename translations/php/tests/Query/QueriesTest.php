@@ -7,6 +7,8 @@ namespace Linked\Tests\Query;
 use Linked\Clear;
 use Linked\Datasets;
 use Linked\Exception\QueryException;
+use Linked\Graph\Content;
+use Linked\Graph\DraftGraph;
 use Linked\Node;
 use Linked\Query\Expr;
 use Linked\Query\FieldSet;
@@ -19,6 +21,7 @@ use Linked\Tests\Fixtures\Colour;
 use Linked\Tests\Fixtures\Declared;
 use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Section;
+use Linked\Tests\Fixtures\NamedLikeMethods;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 use PHPUnit\Framework\Attributes\Test;
@@ -241,5 +244,89 @@ final class QueriesTest extends TestCase
             '"where":{"$type.some":{"label":"Person"}}}',
             Person::select('name')->where(static fn($p) => $p->types()->some(static fn($t) => $t->label->equals('Person')))->toJson(),
         );
+    }
+
+    #[Test]
+    public function boolean_properties_alone_join_as_in_core(): void
+    {
+        self::assertStringEndsWith(
+            '"where":{"and":[{"@path":"isRealPerson"},{"@path":"bestFriend.isRealPerson"}]}}',
+            Person::select('name')->where(static fn($p) => $p->isRealPerson->and($p->bestFriend->isRealPerson))->toJson(),
+        );
+    }
+
+    #[Test]
+    public function an_expression_is_not_a_string(): void
+    {
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('could not be converted to string');
+
+        // @phpstan-ignore encapsedStringPart.nonString (what PHP says to those who do not analyse)
+        Person::select('name')->where(static fn($p) => $p->name->equals("Hi {$p->hobby}"));
+    }
+
+    #[Test]
+    public function a_generator_is_read_when_it_is_given(): void
+    {
+        $names = static function () {
+            yield from ['Moa'];
+            yield from ['Quinn'];
+        };
+        $query = Person::select('name')->where(static fn($p) => $p->name->oneOf($names()));
+
+        self::assertStringEndsWith('"where":{"name":{"oneOf":["Moa","Quinn"]}}}', $query->toJson());
+        self::assertSame($query->toJson(), $query->toJson());
+    }
+
+    #[Test]
+    public function a_patch_keeps_the_order_it_was_given_in(): void
+    {
+        $patch = DraftGraph::patchContent('urn:g', ['delete' => Content::turtle('b'), 'insert' => Content::turtle('a')]);
+
+        self::assertStringEndsWith('"patch":{"delete":{"mediaType":"text/turtle","text":"b"},"insert":{"mediaType":"text/turtle","text":"a"}}}', $patch->toJson());
+    }
+
+    #[Test]
+    public function properties_may_be_named_like_methods(): void
+    {
+        $names = ['count', 'where', 'equals', 'path', 'shape', 'context', 'value'];
+        $fields = '"fields":["count","where","equals","path","shape","context","value"]}';
+
+        self::assertStringEndsWith($fields, NamedLikeMethods::select($names)->toJson());
+        self::assertStringEndsWith($fields, NamedLikeMethods::select(static fn($n) => [$n->count, $n->where, $n->equals, $n->path, $n->shape, $n->context, $n->value])->toJson());
+        self::assertStringEndsWith('"select.context"]}', NamedLikeMethods::select(static fn($n) => $n->select->context)->toJson());
+        self::assertStringEndsWith(
+            '"fields":[{"select":["path"]}],"where":{"and":[{"select.some":{"value":"x"}},{"count":1}]}}',
+            NamedLikeMethods::select(static fn($n) => $n->select->select(static fn($m) => $m->path))
+                ->where(static fn($n) => $n->select->some(static fn($m) => $m->value->equals('x'))->and($n->count->equals(1)))->toJson(),
+        );
+    }
+
+    #[Test]
+    public function long_and_deep_queries_are_written(): void
+    {
+        $many = range(1, 10_000);
+        $texts = array_map(strval(...), $many);
+        $nodes = array_map(static fn(int $i) => new Node("urn:$i"), $many);
+        $steps = Person::select('name');
+        $data = ['name' => 'Moa'];
+        foreach ($texts as $text) {
+            $steps = $steps->where('name', $text);
+            $data = ['name' => 'Moa', 'bestFriend' => $data];
+        }
+        $chain = Person::select('name')->where(static function ($p) use ($texts) {
+            $condition = $p->hobby->equals('Chess')->not();
+            foreach ($texts as $text) {
+                $condition = $condition->or($p->name->equals($text));
+            }
+
+            return $condition;
+        });
+
+        self::assertSame(9_999, substr_count($steps->toJson(), '"and"'));
+        self::assertSame(10_000, substr_count($chain->toJson(), '"or"'));
+        self::assertSame(10_000, substr_count(Person::create($data)->toJson(), '"bestFriend"'));
+        self::assertSame(10_000, substr_count(Person::create(['name' => 'Moa', 'friends' => $nodes])->toJson(), '"@id"'));
+        self::assertStringContainsString('"10000"]', Person::select('name')->where('name', 'in', $texts)->toJson());
     }
 }

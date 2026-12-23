@@ -46,6 +46,8 @@ final class LiteralSet implements Operand, Selectable
     /** How many there are. */
     public function count(): NumberExpression
     {
+        Values::refuseLostFilter($this->path, 'count() on ' . $this->describe());
+
         return new NumberExpression(new Count($this->path));
     }
 

@@ -24,7 +24,7 @@ final class ContextNode implements Operand
     /** @internal */
     public function toContext(): ContextId
     {
-        return $this->context;
+        return $this->queryContext;
     }
 
     protected function operand(mixed $value, string $method): Value

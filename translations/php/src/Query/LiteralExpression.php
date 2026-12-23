@@ -181,11 +181,15 @@ abstract class LiteralExpression implements Operand, Selectable
         return \sprintf('%s() on %s', $name, $this->describe());
     }
 
+    /** Whether this is a property as it is, of the nodes or of a context. */
+    protected function isProperty(): bool
+    {
+        return !$this->isComputed && ($this->value instanceof ContextId || $this->value instanceof Path && $this->value->segments !== []);
+    }
+
     protected function operand(mixed $value, string $method): Value
     {
-        $isProperty = !$this->isComputed && ($this->value instanceof ContextId || $this->value instanceof Path && $this->value->segments !== []);
-
-        return $isProperty ? Values::of($value, $method) : Values::besideComputed($value, $method);
+        return $this->isProperty() ? Values::of($value, $method) : Values::besideComputed($value, $method);
     }
 
     /** Another value of the same type. */

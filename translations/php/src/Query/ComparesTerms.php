@@ -19,6 +19,8 @@ use Linked\Node;
  */
 trait ComparesTerms
 {
+    private const COMPARISONS = ['=', '!=', '>', '>=', '<', '<='];
+
     /** @param TValue $value */
     public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): BooleanExpression
     {
@@ -76,6 +78,9 @@ trait ComparesTerms
             throw new QueryException(\sprintf('A count has no %s(): core would compare the values, not how many there are. Compare it with each number: ->equals(1)->or(…).', $method));
         }
 
+        $values = iterator_to_array($values, false);
+        array_walk($values, fn(mixed $value) => Values::refuseCast($value, $this->method($method)));
+
         return $this->operation($operation, $method, ...$values);
     }
 
@@ -88,10 +93,16 @@ trait ComparesTerms
     {
         $method = $this->method($method);
         $value = Values::usable($this->toValue(), $method);
+        if ($value instanceof Count && $value->path->isCast && !\in_array($operation, self::COMPARISONS, true)) {
+            throw new QueryException(\sprintf('%s: how many values there are behind as() can be compared, not computed with.', $method));
+        }
         $operands = [$value];
         foreach ($arguments as $argument) {
             // Core can compute with a count only as the first value, so what follows one is written as it is meant.
             $isCount = $argument instanceof Operand && $argument->toValue() instanceof Count && Values::startsFromCount($value);
+            if ($isCount) {
+                Values::refuseCast($argument, $method);
+            }
             $operands[] = $isCount ? $argument->toValue() : $this->operand($argument, $method);
         }
 

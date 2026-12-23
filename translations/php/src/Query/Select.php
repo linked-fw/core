@@ -226,28 +226,25 @@ final class Select extends Query
     /** One row for each value of the named fields; the other fields have to be counts, minima or maxima. */
     public function groupBy(string ...$names): GroupedSelect
     {
-        $grouped = new GroupedSelect($this->query, array_values($names));
-        $this->inSameTransaction($grouped);
+        $this->refuseInTransaction();
 
-        return $grouped;
+        return new GroupedSelect($this->query, array_values($names));
     }
 
     /** The query for how many nodes there are. What is selected, the order and the limit are left out. */
     public function toCount(): CountQuery
     {
-        $count = new CountQuery($this->query);
-        $this->inSameTransaction($count);
+        $this->refuseInTransaction();
 
-        return $count;
+        return new CountQuery($this->query);
     }
 
     /** The query for whether there is any node. What is selected, the order and the limit are left out. */
     public function toAsk(): AskQuery
     {
-        $ask = new AskQuery($this->query);
-        $this->inSameTransaction($ask);
+        $this->refuseInTransaction();
 
-        return $ask;
+        return new AskQuery($this->query);
     }
 
     /** How many nodes there are. */

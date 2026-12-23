@@ -35,11 +35,25 @@ final class GraphUpdate extends Update
         return $this->withChange(['content' => $content->toObject(), 'contentHash' => $contentHash]);
     }
 
-    /** Some triples more, some less. */
-    public function patchContent(?Content $insert = null, ?Content $delete = null, ?string $contentHash = null): static
+    /**
+     * Some triples more, some less.
+     *
+     * @param array{insert?: Content, delete?: Content} $patch at least one; they are written in the order given
+     */
+    public function patchContent(array $patch, ?string $contentHash = null): static
     {
+        if ($patch === []) {
+            throw new QueryException('patchContent() needs what to insert, what to delete, or both.');
+        }
+        foreach ($patch as $name => $content) {
+            // @phpstan-ignore booleanOr.alwaysFalse, function.alreadyNarrowedType, instanceof.alwaysTrue (for who does not analyse)
+            if (!\in_array($name, ['insert', 'delete'], true) || !$content instanceof Content) {
+                throw new QueryException('patchContent() takes [\'insert\' => Content::turtle(…), \'delete\' => Content::turtle(…)], or one of the two.');
+            }
+        }
+
         return $this->withChange([
-            'patch' => JsonObject::ofPresent(['insert' => $insert?->toObject(), 'delete' => $delete?->toObject()]),
+            'patch' => new JsonObject(array_map(static fn(Content $content) => $content->toObject(), $patch)),
             'contentHash' => $contentHash,
         ]);
     }

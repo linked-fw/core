@@ -46,6 +46,7 @@ final class QuantifierCondition implements Condition
     /** @param 'and'|'or' $operator */
     private function join(string $operator, Condition $condition): self
     {
+        Values::refuseBareProperty($condition, $operator . '() on ' . $this->describe());
         $other = $condition->toCondition();
 
         return self::wrap(Conditions::join($operator, $this->condition, $other));

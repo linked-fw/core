@@ -42,6 +42,8 @@ final class Expr
         string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand $then,
         string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand $else,
     ): AnyExpression {
+        Values::refuseBareProperty($condition, 'Expr::ifThen()');
+
         return new AnyExpression(new Operation('IF', self::values([$condition, $then, $else], 'Expr::ifThen()')));
     }
 
@@ -56,6 +58,8 @@ final class Expr
      */
     public static function not(BooleanExpression|QuantifierCondition $condition): BooleanExpression|QuantifierCondition
     {
+        Values::refuseBareProperty($condition, 'Expr::not()');
+
         // @phpstan-ignore return.type (each kind gives its own)
         return $condition->not();
     }

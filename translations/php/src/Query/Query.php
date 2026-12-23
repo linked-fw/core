@@ -30,7 +30,7 @@ abstract class Query implements \IteratorAggregate
         ]));
     }
 
-    /** The query as part of a transaction that is open in the dataset. */
+    /** The query as part of a transaction that is open in the dataset. This comes last: a finished query is sent in one. */
     final public function inTransaction(string $id): static
     {
         if ($id === '') {
@@ -38,6 +38,9 @@ abstract class Query implements \IteratorAggregate
         }
         if ($this->transaction !== null && $this->transaction !== $id) {
             throw new QueryException(\sprintf('This query is part of transaction "%s" already; it cannot also be sent in "%s".', $this->transaction, $id));
+        }
+        if ($this->transaction === $id) {
+            return $this;
         }
         $query = clone $this;
         $query->transaction = $id;
@@ -59,10 +62,17 @@ abstract class Query implements \IteratorAggregate
         }
     }
 
-    /** For a query made from this one. */
-    final protected function inSameTransaction(self $query): void
+    /** A step or a query made from this one would run outside the transaction in core. */
+    final protected function refuseInTransaction(): void
     {
-        $query->transaction = $this->transaction;
+        if ($this->transaction !== null) {
+            throw new QueryException(\sprintf('This query is in transaction "%s", and that comes last: finish the query first, then ->inTransaction(…).', $this->transaction));
+        }
+    }
+
+    public function __clone()
+    {
+        $this->refuseInTransaction();
     }
 
     protected function insteadOfLoop(): string

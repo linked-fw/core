@@ -25,23 +25,25 @@ abstract class NodePath implements Operand, Selectable
     use ExplainsMistakes;
 
     /**
+     * The names leave `path` and `shape` to the properties of shapes.
+     *
      * @internal
      *
-     * @param NodeShape<TShape> $shape
+     * @param NodeShape<TShape> $queryShape
      */
     final public function __construct(
-        protected readonly Path $path,
-        protected readonly NodeShape $shape,
+        protected readonly Path $queryPath,
+        protected readonly NodeShape $queryShape,
     ) {}
 
     public function __get(string $name): Selectable
     {
-        return Members::read($this->shape, $this->path, $name);
+        return Members::read($this->queryShape, $this->queryPath, $name);
     }
 
     public function __isset(string $name): bool
     {
-        return $this->shape->member($name) !== null;
+        return $this->queryShape->member($name) !== null;
     }
 
     /**
@@ -55,7 +57,7 @@ abstract class NodePath implements Operand, Selectable
      */
     public function as(string $shape): static
     {
-        return new static($this->path, Shapes::of($shape));
+        return new static($this->queryPath->cast(), Shapes::of($shape));
     }
 
     /**
@@ -65,7 +67,7 @@ abstract class NodePath implements Operand, Selectable
      */
     public function types(): Many
     {
-        return new Many($this->path->to(RootShape::types()), Shapes::of(Shape::class));
+        return new Many($this->queryPath->to(RootShape::types()), Shapes::of(Shape::class));
     }
 
     /**
@@ -77,7 +79,7 @@ abstract class NodePath implements Operand, Selectable
      */
     public function select(\Closure|FieldSet|array|string ...$fields): SubSelect
     {
-        return new SubSelect($this->path, new Selection($this->shape, Fields::from(array_values($fields), $this->shape)));
+        return new SubSelect($this->queryPath, new Selection($this->queryShape, Fields::from(array_values($fields), $this->queryShape)));
     }
 
     /**
@@ -87,7 +89,7 @@ abstract class NodePath implements Operand, Selectable
      */
     public function selectAll(): SubSelect
     {
-        return new SubSelect($this->path, new Selection($this->shape, Fields::all($this->shape)));
+        return new SubSelect($this->queryPath, new Selection($this->queryShape, Fields::all($this->queryShape)));
     }
 
     /**
@@ -99,11 +101,11 @@ abstract class NodePath implements Operand, Selectable
      */
     public function preloadFor(Select|FieldSet|string $component): SubSelect
     {
-        if ($this->path->filter !== null) {
+        if ($this->queryPath->filter !== null) {
             throw new QueryException(\sprintf('%s would forget the where() before it. Select of the filtered nodes instead: ->select(…).', $this->method('preloadFor')));
         }
 
-        return new SubSelect($this->path, Fields::ofComponent($component));
+        return new SubSelect($this->queryPath, Fields::ofComponent($component));
     }
 
     /**
@@ -113,28 +115,28 @@ abstract class NodePath implements Operand, Selectable
      */
     public function toShape(): NodeShape
     {
-        return $this->shape;
+        return $this->queryShape;
     }
 
     /** @internal */
     public function toValue(): Value
     {
-        return $this->path;
+        return $this->queryPath;
     }
 
     /** @internal */
     public function toField(): Field
     {
-        return new PathField($this->path);
+        return new PathField($this->queryPath);
     }
 
     protected function describe(): string
     {
-        $property = $this->path->last();
+        $property = $this->queryPath->last();
 
         return $property === null
-            ? 'a ' . $this->shape->name
-            : \sprintf('%s (%s %s)', $property->describe(), $this instanceof Many ? 'many of' : 'one', $this->shape->name);
+            ? 'a ' . $this->queryShape->name
+            : \sprintf('%s (%s %s)', $property->describe(), $this instanceof Many ? 'many of' : 'one', $this->queryShape->name);
     }
 
     /** @internal */

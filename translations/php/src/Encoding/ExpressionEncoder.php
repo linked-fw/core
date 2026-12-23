@@ -70,9 +70,24 @@ final class ExpressionEncoder
             $value instanceof ContextId => JsonObject::ofPresent(['@ctx' => $value->name, '@path' => $value->label]),
             $value instanceof Path => new JsonObject(['@path' => self::path($value, $from)]),
             $value instanceof Count => ['count', self::value($value->path, $from)],
-            $value instanceof Operation => [$value->name, ...array_map(static fn(Value $argument) => self::value($argument, $from), $value->arguments)],
+            $value instanceof Operation => [$value->name, ...self::values($value->arguments, $from)],
             default => throw new \LogicException('Unknown value ' . $value::class),
         };
+    }
+
+    /**
+     * @param list<Value> $values
+     *
+     * @return list<mixed>
+     */
+    private static function values(array $values, ?NodeShape $from): array
+    {
+        $result = [];
+        foreach ($values as $value) {
+            $result[] = self::value($value, $from);
+        }
+
+        return $result;
     }
 
     public static function literal(string|int|float|bool|\DateTimeInterface $value): string|int|float|bool|JsonObject
@@ -97,7 +112,7 @@ final class ExpressionEncoder
         $name = $operation->name;
         $arguments = $operation->arguments;
         $path = ($arguments[0] ?? null) instanceof Path ? self::path($arguments[0], $from) : null;
-        $values = static fn(): array => array_map(static fn(Value $value) => self::value($value, $from), \array_slice($arguments, 1));
+        $values = static fn(): array => self::values(\array_slice($arguments, 1), $from);
 
         return match (true) {
             $name === 'and' => self::both(self::condition($arguments[0], $from), self::condition($arguments[1], $from)),
