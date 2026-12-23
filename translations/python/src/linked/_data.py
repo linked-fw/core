@@ -1,0 +1,280 @@
+"""Reads the data of a mutation and checks it against its shape."""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Iterable, Iterator
+from datetime import date
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any
+
+from . import _model as m
+from . import registry
+from ._values import LITERAL_TYPES, constant
+from .errors import QueryError, ValidationError
+from .expressions import Expr, LiteralSet, Quantifier, operand
+from .metadata import NODE_KINDS, PropertyInfo
+from .nodes import Node, sh, xsd
+from .query_context import Context
+from .relations import Relation
+
+if TYPE_CHECKING:
+    from .shape import Shape
+
+
+def read_data(data: Shape, *, complete: bool) -> m.NodeData:
+    """The model of a described node.
+
+    `complete` data must have every required property. Raises one error with everything that is
+    wrong.
+    """
+    reader = _Reader(type(data).__iri__, complete)
+    node = reader.node(data, None)
+    if reader.problems:
+        raise ValidationError(reader.problems)
+    return node
+
+
+class _Reader:
+    def __init__(self, scope: str, complete: bool) -> None:
+        self.scope = scope
+        self.complete = complete
+        self.problems: list[str] = []
+        self._open: list[Shape] = []
+
+    def node(self, data: Shape, value_shape: str | None, *, nested: bool = False) -> m.NodeData:
+        if any(data is outer for outer in self._open):
+            raise QueryError(f"{data!r} contains itself; refer to it by id with Node(...)")
+        self._open.append(data)
+        shape = type(data).__shape__
+        given = data._values
+        if self.complete:
+            for prop in shape.all_properties:
+                if prop.min_count and prop.label not in given and not prop.deactivated:
+                    self._problem(prop, f"is required (at least {prop.min_count})")
+        values = []
+        for label, value in given.items():
+            found = shape.find(label)
+            assert found is not None
+            values.append((found, self._property(found, value)))
+        self._open.pop()
+        # A node of a relation says its shape only when the relation does not.
+        named = shape.id if nested and shape.id != value_shape else None
+        return m.NodeData(named, data.id, tuple(values))
+
+    def _problem(self, prop: PropertyInfo, problem: str) -> None:
+        self.problems.append(f"{_name(prop)} {problem}")
+
+    # --- one property
+
+    def _property(self, prop: PropertyInfo, value: Any) -> m.Value:
+        from .mutations import UNSET, Change
+
+        if value is UNSET:
+            return m.Unset()
+        if value is None:
+            if prop.min_count and not prop.deactivated:
+                self._problem(prop, "is required and cannot be cleared")
+            return m.Unset()
+        if prop.is_list:
+            return self._list(prop, value)
+        if isinstance(value, Change):
+            return self._change(prop, value)
+        if isinstance(value, (Expr, LiteralSet, Relation, Quantifier)):
+            return self._expression(value)
+        if isinstance(value, Context):
+            return m.ContextRef(value.name)
+        many = _is_many(value)
+        values = list(value) if many else [value]
+        if not prop.deactivated:
+            self._count(prop, len(values))
+        items = tuple(self._item(prop, item) for item in values)
+        return m.ValueList(items) if many else items[0]
+
+    def _expression(self, value: Any) -> m.Expression:
+        expression = m.expression_at(operand(value), self.scope)
+        if isinstance(expression, m.PathValue):
+            raise QueryError(
+                f"a property alone ({expression.path}) cannot be a value; "
+                "compute something from it, or read it first"
+            )
+        return expression
+
+    def _count(self, prop: PropertyInfo, count: int) -> None:
+        if prop.max_count == 0 and count:
+            self._problem(prop, "is disallowed on this shape")
+        elif prop.max_count is not None and count > prop.max_count:
+            self._problem(prop, f"takes at most {prop.max_count} value(s), got {count}")
+        if prop.min_count is not None and count < prop.min_count:
+            self._problem(prop, f"needs at least {prop.min_count} value(s), got {count}")
+
+    def _list(self, prop: PropertyInfo, value: Any) -> m.Value:
+        if not _is_many(value):
+            self._problem(prop, f"is a list: give all its members in order, not {value!r}")
+            return m.Unset()
+        items = []
+        for item in value:
+            is_node = isinstance(item, Node)
+            if not is_node and not isinstance(item, LITERAL_TYPES):
+                self._problem(prop, f"has members that are literals or nodes, got {item!r}")
+            elif prop.list_member_kind == sh.Literal and is_node:
+                self._problem(prop, f"has literal members, got {item!r}")
+            elif prop.list_member_kind == sh.IRI and not is_node:
+                self._problem(prop, f"has nodes as members, got {item!r}")
+            else:
+                items.append(m.NodeRef(item.id) if is_node else constant(item))
+        return m.ValueList(tuple(items))
+
+    def _change(self, prop: PropertyInfo, change: Any) -> m.Value:
+        if not prop.value_shape:
+            raise QueryError(
+                f"{_name(prop)} has no shape for its values, so change() cannot be used; "
+                "give all values"
+            )
+        add = remove = None
+        if change.add is not None:
+            values = change.add if _is_many(change.add) else [change.add]
+            add = tuple(self._item(prop, value) for value in values)
+        if change.remove is not None:
+            nodes = change.remove if _is_many(change.remove) else [change.remove]
+            remove = tuple(map(_removed, nodes))
+        return m.SetChange(add, remove)
+
+    # --- one value
+
+    def _item(self, prop: PropertyInfo, value: Any) -> m.Value:
+        from .shape import Shape
+
+        if isinstance(value, (Expr, LiteralSet, Relation)):
+            return self._expression(value)
+        if isinstance(value, Context):
+            return m.ContextRef(value.name)
+        if value is None or _is_many(value):
+            raise QueryError(f"{_name(prop)} cannot have {value!r} among its values")
+        is_node = isinstance(value, (Node, Shape))
+        if not is_node and not isinstance(value, LITERAL_TYPES):
+            raise QueryError(
+                f"{_name(prop)} cannot be {value!r}; a value is a literal, a Node, or a described "
+                "node such as Person(name=...)"
+            )
+        if not prop.deactivated:
+            problem = _kind_problem(prop, is_node) or next(_literal_problems(prop, value), None)
+            if problem is None and prop.in_ and not _is_one_of(value, prop.in_):
+                problem = f"must be one of {', '.join(map(str, prop.in_))}, got {value!r}"
+            if problem:
+                self._problem(prop, problem)
+                return m.Unset()
+        if isinstance(value, Node):
+            return m.NodeRef(value.id)
+        if isinstance(value, Shape):
+            return self._described(prop, value)
+        return constant(value)
+
+    def _described(self, prop: PropertyInfo, value: Shape) -> m.Value:
+        if value.id is not None and not value._values:
+            return m.NodeRef(value.id)
+        shape = type(value).__iri__
+        if prop.value_shape and not registry.is_sub_shape(shape, prop.value_shape):
+            expected = registry.shape_info(prop.value_shape).name
+            self._problem(prop, f"takes {expected}, got {type(value).__name__}")
+            return m.Unset()
+        return self.node(value, prop.value_shape, nested=True)
+
+
+def _name(prop: PropertyInfo) -> str:
+    """The property as a developer writes it: `Person.best_friend`."""
+    shape = prop.id.rpartition("/")[2].rpartition(".")[0]
+    return f"{shape}.{prop.attribute or prop.label}"
+
+
+def _is_many(value: object) -> bool:
+    return isinstance(value, Iterable) and not isinstance(value, str)
+
+
+def _removed(node: object) -> str:
+    if isinstance(node, Node):
+        return node.id
+    if isinstance(node, Context):
+        if node.node is None:
+            raise QueryError(f"nothing is set for {node!r}, so it cannot be removed")
+        return node.node.id
+    raise QueryError(f"change(remove=...) takes nodes, got {node!r}")
+
+
+# --- checks ---------------------------------------------------------------------------------
+
+
+def _kind_problem(prop: PropertyInfo, is_node: bool) -> str | None:
+    if prop.is_literal and is_node:
+        return "is a literal, but was given a node"
+    wants_node = prop.node_kind in NODE_KINDS or (
+        prop.node_kind is None and bool(prop.value_shape or prop.class_)
+    )
+    if wants_node and not is_node:
+        return "is a relation, but was given a literal; use Node(...) or describe the node"
+    return None
+
+
+_TIME = re.compile(
+    r"([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,3})?"
+    r"(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?"
+)
+_WHOLE = (xsd.integer, xsd.long)
+_NUMBERS = (xsd.decimal, xsd.float, xsd.double)
+
+
+def _literal_problems(prop: PropertyInfo, value: Any) -> Iterator[str]:
+    datatype = prop.datatype
+    is_number = isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+    if datatype == xsd.string and not isinstance(value, str):
+        yield f"is text, got {value!r}"
+    elif datatype == xsd.boolean and not isinstance(value, bool):
+        yield f"is True or False, got {value!r}"
+    elif datatype in _WHOLE and not (is_number and math.isfinite(value) and value % 1 == 0):
+        yield f"is a whole number, got {value!r}"
+    elif datatype in _NUMBERS and not (is_number and math.isfinite(value)):
+        yield f"is a number, got {value!r}"
+    elif datatype in (xsd.date, xsd.dateTime) and not isinstance(value, date):
+        yield f"is a date, got {value!r}"
+    elif datatype == xsd.time and not (isinstance(value, str) and _TIME.fullmatch(value)):
+        yield f"is a time such as '14:30:00' or '14:30:00.250Z', got {value!r}"
+    if is_number:
+        yield from _range_problems(prop, value)
+    if isinstance(value, str):
+        yield from _text_problems(prop, value)
+
+
+def _range_problems(prop: PropertyInfo, value: float) -> Iterator[str]:
+    if prop.min_inclusive is not None and value < prop.min_inclusive:
+        yield f"must be at least {prop.min_inclusive}, got {value}"
+    if prop.max_inclusive is not None and value > prop.max_inclusive:
+        yield f"must be at most {prop.max_inclusive}, got {value}"
+    if prop.min_exclusive is not None and value <= prop.min_exclusive:
+        yield f"must be above {prop.min_exclusive}, got {value}"
+    if prop.max_exclusive is not None and value >= prop.max_exclusive:
+        yield f"must be below {prop.max_exclusive}, got {value}"
+
+
+def _text_problems(prop: PropertyInfo, value: str) -> Iterator[str]:
+    # Lengths are in UTF-16 units, as every implementation of the contract counts them.
+    length = len(value.encode("utf-16-le", "surrogatepass")) // 2
+    if prop.min_length is not None and length < prop.min_length:
+        yield f"must have at least {prop.min_length} character(s), got {length}"
+    if prop.max_length is not None and length > prop.max_length:
+        yield f"must have at most {prop.max_length} character(s), got {length}"
+    if prop.pattern is not None:
+        from ._patterns import compile_pattern
+
+        if not compile_pattern(prop.pattern, prop.pattern_flags).search(value):
+            yield f"must match /{prop.pattern}/{prop.pattern_flags}, got {value!r}"
+
+
+def _is_one_of(value: Any, allowed: tuple[Any, ...]) -> bool:
+    from .shape import Shape
+
+    if isinstance(value, Shape):
+        value = None if value.id is None else Node(value.id)
+    return any(
+        value == term and isinstance(value, bool) == isinstance(term, bool) for term in allowed
+    )

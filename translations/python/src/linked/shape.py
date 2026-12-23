@@ -1,0 +1,501 @@
+"""Shapes: classes that say what nodes look like, and are what queries are written in."""
+
+from __future__ import annotations
+
+import builtins
+import sys
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, replace
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    ForwardRef,
+    NoReturn,
+    ParamSpec,
+    TypeAlias,
+    TypeVar,
+    dataclass_transform,
+    get_args,
+    get_origin,
+    overload,
+)
+
+from . import _model as m
+from . import registry
+from .errors import QueryError, ShapeError
+from .expressions import Expr, NodeExpr
+from .metadata import ROOT_SHAPE, PropertyInfo, ShapeInfo
+from .nodes import Node, rdf, rdfs
+from .properties import Declared, Many, One, Property, check_new_label, prop, property_info
+from .query_context import Context
+from .registry import CORE_PACKAGE, Package
+from .relations import RESERVED, Relation, unknown_property
+
+if TYPE_CHECKING:
+    from .expressions import Condition, NodeLike, NumExpr, Predicate, Quantifier
+    from .fieldset import FieldSet
+    from .mutations import Create, Delete, Update, Upsert
+    from .select import Component, Select, Tally, Target
+
+    ShapeT = TypeVar("ShapeT", bound="Shape")
+    OtherT = TypeVar("OtherT", bound="Shape")
+    Params = ParamSpec("Params")
+    #: A condition, or a function that gets the member and returns one.
+    MemberCondition: TypeAlias = "Predicate | Callable[[type[ShapeT]], Predicate]"
+
+
+@dataclass(frozen=True, slots=True)
+class _Options:
+    """The class keywords of a shape."""
+
+    package: Package
+    name: str
+    target_class: Node | None
+    description: str | None
+    closed: bool
+    ignored_properties: tuple[Node, ...]
+    dependent: bool
+    shared_target_class: bool
+
+
+@dataclass_transform(kw_only_default=True)
+class ShapeMeta(type):
+    """The class of shape classes: queries start here, as `Person.select(...)`.
+
+    A relation (`Person.friends`) has the type `type[Person]` for type checkers, so its methods
+    are declared here too. On a shape class itself they explain what to write instead.
+    """
+
+    # --- the shape
+
+    @property
+    def __shape__(cls) -> ShapeInfo:
+        """What the shape says, as data."""
+        info = cls.__dict__.get("__shape_info__")
+        if info is None:
+            info = _read_shape(cls)  # type: ignore[arg-type]
+            type.__setattr__(cls, "__shape_info__", info)
+        return info
+
+    @property
+    def __iri__(cls) -> str:
+        """The IRI of the shape."""
+        options = cls.__dict__["__shape_options__"]
+        assert isinstance(options, _Options)
+        return options.package.shape_iri(options.name)
+
+    if not TYPE_CHECKING:
+
+        def __getattr__(cls, name: str) -> NoReturn:
+            if name.startswith("_"):
+                raise AttributeError(name)
+            raise unknown_property(cls.__shape__, name)
+
+    # --- queries
+
+    def select(cls, *fields: Any, **named: Any) -> Select:
+        """Reads these fields of every node of the shape.
+
+        A field is a property, an expression, a nested select, a label, a `FieldSet` or a list
+        of these. Keywords name the fields of the result. Without any argument the store reads
+        what it reads by default, `select([])` reads no fields.
+        """
+        from .select import Select
+
+        return Select._of_shape(cls.__iri__, fields, named, bare=not (fields or named))
+
+    def select_all(cls) -> Select:
+        """Reads every property."""
+        return cls.select(*cls.__shape__.labels)
+
+    def exists(cls, node: Target) -> Tally:
+        """Asks whether a node exists and has this shape; on `Shape`, whether it exists."""
+        from .select import Select, Tally, subject
+
+        if node is None:
+            raise QueryError("exists() needs a node")
+        if cls.__iri__ == ROOT_SHAPE:
+            return Tally(m.TallyQuery("ask", m.SelectQuery(None, subject=subject(node))))
+        return Select._of_shape(cls.__iri__, (), {}, bare=True).for_id(node).exists()
+
+    def create(
+        cls: Callable[Params, ShapeT],
+        *args: Params.args,
+        **values: Params.kwargs,
+    ) -> Create:
+        """Creates a node with these values, by attribute name; `id` is its IRI."""
+        from .mutations import Create
+
+        return Create._of(cls(*args, **values))
+
+    def update(
+        cls: Callable[Params, ShapeT],
+        *args: Params.args,
+        **values: Params.kwargs,
+    ) -> Update:
+        """Changes these values. Say of which nodes: `Person.update(hobby="Go").for_id(...)`."""
+        from .mutations import Update
+
+        return Update._of(cls(*args, **values))
+
+    def upsert(
+        cls: Callable[Params, ShapeT],
+        *args: Params.args,
+        **values: Params.kwargs,
+    ) -> Upsert:
+        """Changes the node given with `.for_id(...)`, or creates it."""
+        from .mutations import Upsert
+
+        return Upsert._of(cls(*args, **values))
+
+    def delete(cls, *nodes: Target) -> Delete:
+        """Deletes nodes of this shape; on `Shape`, nodes of any shape."""
+        from .mutations import Delete
+
+        iri = cls.__iri__
+        return Delete._nodes(None if iri == ROOT_SHAPE else iri, nodes)
+
+    def delete_where(cls, condition: Predicate) -> Delete:
+        """Deletes the nodes that meet a condition."""
+        from .mutations import Delete
+
+        return Delete._where(cls.__iri__, condition)
+
+    def delete_all(cls) -> Delete:
+        """Deletes every node of the shape."""
+        from .mutations import Delete
+
+        return Delete._all(cls.__iri__)
+
+    # --- the subject
+
+    def types(cls) -> type[Shape]:
+        """The RDF types of the node."""
+        return cls._subject().types()  # type: ignore[return-value]
+
+    def _subject(cls) -> Relation:
+        return Relation(m.Path(cls.__iri__))
+
+    @overload
+    def __eq__(cls, other: NodeLike) -> Predicate: ...  # type: ignore[overload-overlap]
+    @overload
+    def __eq__(cls, other: object) -> bool: ...
+    def __eq__(cls, other: object) -> Any:
+        cls._refuse_comparison(other)
+        return type.__eq__(cls, other)
+
+    @overload
+    def __ne__(cls, other: NodeLike) -> Predicate: ...  # type: ignore[overload-overlap]
+    @overload
+    def __ne__(cls, other: object) -> bool: ...
+    def __ne__(cls, other: object) -> Any:
+        cls._refuse_comparison(other)
+        return type.__ne__(cls, other)
+
+    def _refuse_comparison(cls, other: object) -> None:
+        if isinstance(other, (Node, Context, Expr, Relation)):
+            raise QueryError(f"compare the node itself: {cls.__name__}.id == ...")
+
+    __hash__ = type.__hash__
+
+    # --- relations
+
+    def where(  # type: ignore[misc]
+        cls: type[ShapeT], condition: MemberCondition[ShapeT]
+    ) -> type[ShapeT]:
+        """Reads only the members that meet the condition. For selected and sorted fields."""
+        raise _for_relations(cls, "where", "to filter the nodes, .select(...).where(...)")
+
+    def any(  # type: ignore[misc]
+        cls: type[ShapeT], condition: MemberCondition[ShapeT]
+    ) -> Quantifier:
+        """Whether at least one member meets the condition."""
+        raise _for_relations(cls, "any")
+
+    def all(  # type: ignore[misc]
+        cls: type[ShapeT], condition: MemberCondition[ShapeT]
+    ) -> Quantifier:
+        """Whether every member meets the condition. It holds when there are no members."""
+        raise _for_relations(cls, "all")
+
+    def none(  # type: ignore[misc]
+        cls: type[ShapeT], condition: MemberCondition[ShapeT]
+    ) -> Quantifier:
+        """Whether no member meets the condition."""
+        raise _for_relations(cls, "none")
+
+    def size(cls) -> NumExpr:
+        """How many members there are."""
+        raise _for_relations(cls, "size", "to count the nodes, .select().count()")
+
+    def as_(cls, shape: type[OtherT]) -> type[OtherT]:
+        """Reads the nodes as another shape: `Person.pets.as_(Dog).guard_dog_level`."""
+        raise _for_relations(cls, "as_")
+
+    def preload(cls, component: Component | Select | FieldSet) -> Select:
+        """Reads what a component needs of the members."""
+        raise _for_relations(cls, "preload")
+
+    def in_(cls, nodes: Iterable[NodeLike]) -> Condition:
+        """Whether the node is one of these."""
+        raise _for_relations(cls, "in_", f"for the node itself, {cls.__name__}.id.in_(...)")
+
+    def not_in(cls, nodes: Iterable[NodeLike]) -> Condition:
+        """Whether the node is none of these."""
+        raise _for_relations(cls, "not_in", f"for the node itself, {cls.__name__}.id.not_in(...)")
+
+    def is_defined(cls) -> Condition:
+        """Whether there is a node."""
+        raise _for_relations(cls, "is_defined")
+
+    def is_missing(cls) -> Condition:
+        """Whether there is no node."""
+        raise _for_relations(cls, "is_missing")
+
+
+def _for_relations(cls: type, method: str, instead: str = "") -> QueryError:
+    hint = f"; {instead}" if instead else ""
+    return QueryError(f"{cls.__name__} is a shape, .{method}() is for its relations{hint}")
+
+
+class _Id:
+    """The `id` of a shape: the subject on the class, the IRI on an instance."""
+
+    if TYPE_CHECKING:
+
+        @overload
+        def __get__(self, instance: None, owner: type) -> NodeExpr: ...
+        @overload
+        def __get__(self, instance: object, owner: type) -> str | None: ...
+
+    def __get__(self, instance: Any, owner: Any) -> Any:
+        return owner._subject().id if instance is None else instance._id
+
+    def __set__(self, instance: Any, value: str | Node | None) -> None:
+        if value is not None and not isinstance(value, (str, Node)):
+            raise QueryError(f"an id is an IRI or a Node, got {value!r}")
+        instance._id = None if value is None else str(value)
+
+
+class _Description:
+    """What an instance holds. Not on `Shape`, where it would count as properties."""
+
+    _id: str | None
+    _values: dict[str, Any]
+
+
+class Shape(_Description, metaclass=ShapeMeta):
+    """The base of every shape.
+
+    ```python
+    class Person(Shape, target_class=ex.Person):
+        name: One[str] = prop(ex.name)
+        friends: Many[Person] = prop(ex.knows)
+    ```
+
+    On the class the attributes are for queries, on an instance they are values. An instance
+    describes a node to write: `Person.create(name="Moa", friends=[Person(name="Jinx")])`.
+    """
+
+    id: _Id = _Id()
+    label: One[str] = prop(rdfs.label)
+    type: Many[Shape] = prop(rdf.type)
+
+    if not TYPE_CHECKING:
+        # Type checkers make this from the properties.
+        def __init__(self, /, **values: Any) -> None:
+            self._id = None
+            self._values = {}
+            shape = type(self).__shape__
+            for name, value in values.items():
+                if name != "id" and name not in shape.by_attribute:
+                    raise unknown_property(shape, name)
+                setattr(self, name, value)
+
+    def __init_subclass__(
+        cls,
+        *,
+        package: str | Package | None = None,
+        name: str | None = None,
+        target_class: Node | None = None,
+        description: str | None = None,
+        closed: bool = False,
+        ignored_properties: Iterable[Node] = (),
+        dependent: bool = False,
+        shared_target_class: bool = False,
+    ) -> None:
+        """Declares a shape.
+
+        - `package` is needed only when the module or its package has no `__linked_package__`.
+        - `name` is the name on the wire, when it is not that of the class.
+        - `target_class` is the RDF class of the nodes.
+        - `closed` allows no other properties than the declared and the `ignored_properties`.
+        - `dependent` nodes are deleted with the node that owns them.
+        - `shared_target_class` says that other shapes have the same target class on purpose.
+        """
+        super().__init_subclass__()
+        if isinstance(package, str):
+            package = registry.package_named(package)
+        options = _Options(
+            package or registry.package_of_module(cls.__module__),
+            name or cls.__name__,
+            target_class,
+            description,
+            closed,
+            tuple(ignored_properties),
+            dependent,
+            shared_target_class,
+        )
+        _declare(cls, options)
+
+    def __repr__(self) -> str:
+        values = [] if self._id is None else [f"id={self._id!r}"]
+        values += (f"{label}={value!r}" for label, value in self._values.items())
+        return f"{type(self).__name__}({', '.join(values)})"
+
+
+# --- reading a declaration ------------------------------------------------------------------
+
+_TAKEN = RESERVED | {name for name in vars(ShapeMeta) if not name.startswith("_")} | {"mro"}
+
+
+def _declare(cls: type[Shape], options: _Options) -> None:
+    for name, value in vars(cls).items():
+        if isinstance(value, Property) and name in _TAKEN:
+            raise ShapeError(
+                f"{cls.__name__}.{name}: shapes use the name {name!r} themselves; call the "
+                f"attribute {name}_, its label stays {name!r}"
+            )
+    type.__setattr__(cls, "__shape_options__", options)
+    registry.register(cls.__iri__, cls)
+    try:
+        cls.__shape__  # noqa: B018 -- finds mistakes now rather than at the first query
+    except _UnresolvedError:
+        pass  # an annotation names a shape that is declared later
+    except Exception:
+        registry.unregister(cls.__iri__)
+        raise
+
+
+class _UnresolvedError(ShapeError):
+    """An annotation names something that does not exist (yet)."""
+
+
+def _read_shape(cls: type[Shape]) -> ShapeInfo:
+    options: _Options = cls.__dict__["__shape_options__"]
+    parents = [base for base in cls.__bases__ if isinstance(base, ShapeMeta)]
+    if len(parents) > 1:
+        raise ShapeError(f"{cls.__name__} can extend one shape only")
+    parent = parents[0].__shape__ if parents else None
+    is_child_of_root = parent is not None and parent.id == ROOT_SHAPE
+    info = ShapeInfo(
+        id=cls.__iri__,
+        name=options.name,
+        package=options.package.name,
+        properties=(),
+        parent=None if is_child_of_root else parent,
+        target_class=options.target_class,
+        description=options.description,
+        closed=options.closed,
+        ignored_properties=options.ignored_properties,
+        dependent=options.dependent,
+        shared_target_class=options.shared_target_class,
+        root=parent if is_child_of_root else parent and parent.root,
+    )
+    return replace(info, properties=tuple(_read_properties(cls, info, parent)))
+
+
+def _read_properties(
+    cls: type[Shape], info: ShapeInfo, parent: ShapeInfo | None
+) -> Iterator[PropertyInfo]:
+    annotations = _annotations(cls)
+    for name in annotations.keys() - vars(cls).keys():
+        if _is_property_annotation(annotations[name]):
+            raise ShapeError(f"{cls.__name__}.{name} needs a declaration: = prop(...)")
+    for name, declaration in vars(cls).items():
+        if not isinstance(declaration, Property):
+            continue
+        inherited = parent.find(declaration.label) if parent else None
+        declared = None
+        if name in annotations:
+            declared = Declared.read(_evaluate(annotations[name], cls, name))
+        elif inherited is not None and declaration.options.disallowed:
+            declared = Declared(One, inherited.python_type)
+        if declared is None:
+            raise ShapeError(
+                f"{cls.__name__}.{name} needs a type: One[...], Many[...] or Ordered[...]"
+            )
+        found = property_info(info, declaration, declared, inherited)
+        if inherited is None:
+            check_new_label(info, found)
+        yield found
+
+
+def _is_property_annotation(annotation: object) -> bool:
+    if isinstance(annotation, str):
+        return annotation.startswith(("One[", "Many[", "Ordered["))
+    return Declared.read(annotation) is not None
+
+
+def _annotations(cls: type[Shape]) -> dict[str, Any]:
+    try:
+        return dict(cls.__annotations__)
+    except NameError as error:  # from Python 3.14 on, annotations are evaluated here
+        raise _unresolved(cls, "an annotation", error) from None
+
+
+def _evaluate(annotation: Any, cls: type[Shape], name: str) -> Any:
+    names = _Names(cls)
+    try:
+        if isinstance(annotation, str):
+            annotation = eval(annotation, {"__builtins__": {}}, names)
+        arguments = tuple(
+            eval(argument.__forward_arg__, {"__builtins__": {}}, names)
+            if isinstance(argument, ForwardRef)
+            else argument
+            for argument in get_args(annotation)
+        )
+    except NameError as error:
+        raise _unresolved(cls, name, error) from None
+    origin = get_origin(annotation)
+    return origin[arguments] if origin in (One, Many) and arguments else annotation
+
+
+def _unresolved(cls: type[Shape], name: str, error: NameError) -> _UnresolvedError:
+    return _UnresolvedError(
+        f"{cls.__name__}: {name} uses {error.name!r}, which is not declared or imported"
+    )
+
+
+class _Names(Mapping[str, Any]):
+    """What a name in an annotation means: a shape declared beside the class, a global of its
+    module, a builtin, or any shape of that name (imported for type checkers only)."""
+
+    def __init__(self, cls: type[Shape]) -> None:
+        self._globals = vars(sys.modules[cls.__module__])
+        self._beside = {}
+        scope = cls.__qualname__.rpartition(".")[0]
+        self._anywhere: dict[str, Any] = {}
+        for shape in registry.shapes():
+            self._anywhere.setdefault(shape.__name__, shape)
+            beside = (shape.__module__, shape.__qualname__.rpartition(".")[0])
+            if beside == (cls.__module__, scope):
+                self._beside[shape.__name__] = shape
+
+    def __getitem__(self, name: str) -> Any:
+        for names in (self._beside, self._globals, vars(builtins), self._anywhere):
+            if name in names:
+                return names[name]
+        raise KeyError(name)
+
+    def __iter__(self) -> NoReturn:
+        raise NotImplementedError
+
+    def __len__(self) -> int:
+        return len(self._globals)
+
+
+_declare(
+    Shape,
+    _Options(Package(CORE_PACKAGE), "Shape", None, None, False, (), False, False),
+)

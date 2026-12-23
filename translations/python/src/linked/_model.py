@@ -1,0 +1,498 @@
+"""The query model: plain immutable data between the DSL and the encoder.
+
+The DSL builds these objects; `_encode` turns them into JSON. Paths know the shape they start
+from, so a path written on a class (`Person.name`) can be read from a sub-shape or a member.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import Literal, TypeAlias
+
+from . import registry
+from ._json import Json
+from .errors import QueryError
+from .metadata import ROOT_SHAPE, PropertyInfo
+
+# --- paths ----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """One property of a path, and the shape its owner was cast to before it, if any."""
+
+    prop: PropertyInfo
+    cast: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Path:
+    """Properties followed from a node of the shape `root`. No steps: that node itself."""
+
+    root: str
+    steps: tuple[Step, ...] = ()
+    #: The shape the end of the path is read as, when `.as_()` says another than its own.
+    cast: str | None = None
+
+    @property
+    def last(self) -> PropertyInfo | None:
+        return self.steps[-1].prop if self.steps else None
+
+    @property
+    def is_single(self) -> bool:
+        """One value at most: no property along the path reads as a set."""
+        return all(step.prop.is_single for step in self.steps)
+
+    @property
+    def member_shape(self) -> str:
+        """The shape that tells which properties the end of the path has."""
+        if self.cast:
+            return self.cast
+        if self.last is None:
+            return self.root
+        return self.last.value_shape or ROOT_SHAPE
+
+    def child(self, prop: PropertyInfo) -> Path:
+        return Path(self.root, (*self.steps, Step(prop, self.cast)))
+
+    def member_shape_at(self, segment: int) -> str:
+        """The shape the values of one segment are read as."""
+        if segment == len(self.steps) - 1:
+            return self.member_shape
+        return self.steps[segment + 1].cast or self.steps[segment].prop.value_shape or ROOT_SHAPE
+
+    def rooted_at(self, scope: str) -> Path:
+        """The same labels followed from another shape, which must extend this path's root."""
+        if self.root == scope:
+            return self
+        if not registry.is_sub_shape(scope, self.root):
+            raise _out_of_scope(self, scope)
+        path = Path(scope)
+        for step in self.steps:
+            owner = step.cast or path.member_shape
+            prop = registry.shape_info(owner).find(step.prop.label)
+            if prop is None:  # only when an override narrowed to a shape without the property
+                raise _out_of_scope(self, scope)
+            path = Path(scope, (*path.steps, Step(prop, step.cast)))
+        return replace(path, cast=self.cast)
+
+    def __str__(self) -> str:
+        return ".".join(step.prop.label for step in self.steps)
+
+
+def _out_of_scope(path: Path, scope: str) -> QueryError:
+    root, here = registry.shape_info(path.root).name, registry.shape_info(scope).name
+    what = f"{root}.{path}" if path.steps else root
+    hint = (
+        f"read the relation as {root} first, with `.as_({root})`"
+        if registry.is_sub_shape(path.root, scope)
+        else f"use the properties of {here}; a path always starts at the shape it is used on, "
+        "inside `.any()` and the like at the member"
+    )
+    return QueryError(f"{what} is used where {here} is read: {hint}")
+
+
+# --- values and expressions -----------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Constant:
+    value: str | bool | float | datetime
+
+
+@dataclass(frozen=True, slots=True)
+class NodeRef:
+    iri: str
+
+
+@dataclass(frozen=True, slots=True)
+class ContextRef:
+    """A context node by name, or one property read off it."""
+
+    name: str
+    label: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PathValue:
+    path: Path
+
+
+@dataclass(frozen=True, slots=True)
+class Call:
+    """An operator, comparison, function or aggregate, by its name on the wire."""
+
+    name: str
+    args: tuple[Expression, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Membership:
+    value: Expression
+    members: tuple[Expression, ...]
+    negated: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Logic:
+    operator: Literal["and", "or"]
+    left: Expression
+    right: Expression
+
+
+@dataclass(frozen=True, slots=True)
+class Not:
+    operand: Expression
+
+
+Expression: TypeAlias = (
+    "Constant | NodeRef | ContextRef | PathValue | Call | Membership | Logic | Not"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Quantifier:
+    """A condition on the members of a relation: `some`, or `none` when negated.
+
+    `every` is kept as "none of them not"; the encoder writes it back. `links` are the
+    conditions joined to it from the left.
+    """
+
+    path: Path
+    predicate: Condition
+    negated: bool = False
+    links: tuple[tuple[Literal["and", "or"], Condition], ...] = ()
+
+    def joined(self, operator: Literal["and", "or"], other: Condition) -> Quantifier:
+        return replace(self, links=(*self.links, (operator, other)))
+
+
+Condition: TypeAlias = "Expression | Quantifier"
+
+
+def negate(condition: Condition) -> Condition:
+    """`not`, with quantifiers flipped rather than wrapped."""
+    if not isinstance(condition, Quantifier):
+        return Not(condition)
+    return replace(
+        condition,
+        negated=not condition.negated,
+        links=tuple(
+            ("or" if operator == "and" else "and", _negate_link(link))
+            for operator, link in condition.links
+        ),
+    )
+
+
+def _negate_link(link: Condition) -> Condition:
+    return link.operand if isinstance(link, Not) else negate(link)
+
+
+def rooted_at(condition: Condition, scope: str) -> Condition:
+    """The condition with every path starting at `scope`."""
+    if isinstance(condition, Quantifier):
+        path = condition.path.rooted_at(scope)
+        return replace(
+            condition,
+            path=path,
+            predicate=rooted_at(condition.predicate, path.member_shape),
+            links=tuple((op, rooted_at(link, scope)) for op, link in condition.links),
+        )
+    return expression_at(condition, scope)
+
+
+def expression_at(expression: Expression, scope: str) -> Expression:
+    match expression:
+        case PathValue(path):
+            return PathValue(path.rooted_at(scope))
+        case Call(name, args):
+            return Call(name, tuple(expression_at(arg, scope) for arg in args))
+        case Membership(value, members, negated):
+            return Membership(
+                expression_at(value, scope),
+                tuple(expression_at(member, scope) for member in members),
+                negated,
+            )
+        case Logic(operator, left, right):
+            return Logic(operator, expression_at(left, scope), expression_at(right, scope))
+        case Not(operand):
+            return Not(expression_at(operand, scope))
+        case _:
+            return expression
+
+
+def expressions_of(condition: Condition) -> Iterator[Expression]:
+    """The expressions of a condition: itself, or those a quantifier and its links hold."""
+    if not isinstance(condition, Quantifier):
+        yield condition
+        return
+    yield from expressions_of(condition.predicate)
+    for _, link in condition.links:
+        yield from expressions_of(link)
+
+
+AGGREGATES = frozenset({"count", "min", "max"})
+
+
+def aggregates_in(expression: Expression) -> Iterator[str]:
+    """The names of the aggregates in an expression, repeats included."""
+    if isinstance(expression, Call) and expression.name in AGGREGATES:
+        yield expression.name
+    for part in parts_of(expression):
+        yield from aggregates_in(part)
+
+
+def reads_outside_aggregates(expression: Expression) -> bool:
+    """Whether an expression reads a path that is not inside an aggregate."""
+    if isinstance(expression, PathValue):
+        return True
+    if isinstance(expression, Call) and expression.name in AGGREGATES:
+        return False
+    return any(reads_outside_aggregates(part) for part in parts_of(expression))
+
+
+def parts_of(expression: Expression) -> tuple[Expression, ...]:
+    match expression:
+        case Call(_, args):
+            return args
+        case Membership(value, members, _):
+            return (value, *members)
+        case Logic(_, left, right):
+            return (left, right)
+        case Not(operand):
+            return (operand,)
+        case _:
+            return ()
+
+
+# --- selects --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Filter:
+    """A condition on the values of one segment of a path."""
+
+    segment: int
+    condition: Condition
+
+    def rooted_on(self, path: Path) -> Filter:
+        """The same filter, with its condition starting at the members of `path`."""
+        if path.steps[self.segment].prop.is_literal:
+            return self
+        scope = path.member_shape_at(self.segment)
+        return Filter(self.segment, rooted_at(self.condition, scope))
+
+
+@dataclass(frozen=True, slots=True)
+class SubSelect:
+    """What a relation field reads of its members, which have the member shape of its path."""
+
+    fields: tuple[Field, ...] = ()
+    limit: int | None = None
+    offset: int | None = None
+    order: tuple[SortKey, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PathField:
+    """`count` counts the values instead of reading them. `preloaded` marks what a component
+    asks for."""
+
+    path: Path
+    name: str | None = None
+    filter: Filter | None = None
+    count: bool = False
+    select: SubSelect | None = None
+    preloaded: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ComputedField:
+    value: Expression
+    name: str | None = None
+
+
+Field: TypeAlias = "PathField | ComputedField"
+
+
+def field_at(field: Field, scope: str) -> Field:
+    """The field with every path starting at `scope`."""
+    if isinstance(field, ComputedField):
+        return replace(field, value=expression_at(field.value, scope))
+    path = field.path.rooted_at(scope)
+    select = field.select
+    if select is not None:
+        member = path.member_shape
+        select = replace(
+            select,
+            fields=tuple(field_at(inner, member) for inner in select.fields),
+            order=tuple(sort_key_at(key, member) for key in select.order),
+        )
+    return replace(
+        field, path=path, filter=field.filter and field.filter.rooted_on(path), select=select
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class SortKey:
+    key: Path | Expression
+    descending: bool
+    filter: Filter | None = None
+
+
+def sort_key_at(key: SortKey, scope: str) -> SortKey:
+    if not isinstance(key.key, Path):
+        return replace(key, key=expression_at(key.key, scope))
+    path = key.key.rooted_at(scope)
+    return replace(key, key=path, filter=key.filter and key.filter.rooted_on(path))
+
+
+@dataclass(frozen=True, slots=True)
+class Exclusion:
+    """What a select leaves out: a shape, a condition, or nodes that have these paths."""
+
+    what: str | tuple[Path, ...] | Condition
+
+
+@dataclass(frozen=True, slots=True)
+class Grouping:
+    keys: tuple[str, ...]
+    having: Expression | None = None
+    order: tuple[tuple[str, bool], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class SelectQuery:
+    shape: str | None
+    fields: tuple[Field, ...] | None = None
+    preloads: tuple[PathField, ...] = ()
+    where: Condition | None = None
+    order: tuple[SortKey, ...] = ()
+    limit: int | None = None
+    offset: int | None = None
+    subject: NodeRef | ContextRef | None = None
+    subjects: tuple[str, ...] = ()
+    one: bool = False
+    no_subject: bool = False
+    exclusions: tuple[Exclusion, ...] = ()
+    graphs: tuple[str, ...] = ()
+    grouping: Grouping | None = None
+    transaction: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TallyQuery:
+    """How many nodes a select reads, or whether it reads any. `graphs` replaces the select's."""
+
+    operation: Literal["count", "ask"]
+    select: SelectQuery
+    graphs: tuple[str, ...] = ()
+    transaction: str | None = None
+
+
+# --- mutations ------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Unset:
+    """Clears a property."""
+
+
+@dataclass(frozen=True, slots=True)
+class ValueList:
+    items: tuple[Value, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SetChange:
+    add: tuple[Value, ...] | None
+    remove: tuple[str, ...] | None
+
+
+@dataclass(frozen=True, slots=True)
+class NodeData:
+    """A described node. Its shape is set only when the property does not already say it. The
+    values keep the order they were given in."""
+
+    shape: str | None
+    id: str | None
+    values: tuple[tuple[PropertyInfo, Value], ...]
+
+
+Value: TypeAlias = "Expression | Unset | ValueList | SetChange | NodeData"
+
+
+@dataclass(frozen=True, slots=True)
+class Everything:
+    """Every node of the shape."""
+
+
+@dataclass(frozen=True, slots=True)
+class Where:
+    condition: Condition
+
+
+@dataclass(frozen=True, slots=True)
+class CreateQuery:
+    shape: str
+    data: NodeData
+    transaction: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateQuery:
+    shape: str
+    data: NodeData
+    upsert: bool
+    target: NodeRef | ContextRef | Where | Everything | None = None
+    transaction: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DeleteQuery:
+    shape: str | None
+    target: tuple[NodeRef | ContextRef, ...] | Where | Everything
+    transaction: str | None = None
+
+
+# --- triples and graphs ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class TriplesQuery:
+    subject: str | None = None
+    predicate: str | None = None
+    object: str | None = None
+    #: Terms to look for in the position of the predicate or the object; one of the two at most.
+    predicates: tuple[str, ...] | None = None
+    objects: tuple[str, ...] | None = None
+    graphs: tuple[str, ...] = ()
+    limit: int | None = None
+    record_class: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TermsQuery:
+    """Which of the listed terms of a read occur."""
+
+    read: TriplesQuery
+
+
+@dataclass(frozen=True, slots=True)
+class Content:
+    text: str
+    media_type: Literal["text/turtle", "application/n-triples"] = "text/turtle"
+
+
+@dataclass(frozen=True, slots=True)
+class GraphQuery:
+    kind: Literal["create", "patch", "replace", "drop"]
+    graph: str
+    record_class: str
+    record: Mapping[str, Json] | None = None
+    content: Content | None = None
+    insert: Content | None = None
+    delete: Content | None = None
+    content_hash: str | None = None

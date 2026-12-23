@@ -1,0 +1,53 @@
+"""From Python values to the constants of a query."""
+
+from __future__ import annotations
+
+import math
+from datetime import UTC, date, datetime, time
+from decimal import Decimal
+from typing import TypeAlias
+
+from ._model import Constant
+from .errors import QueryError
+
+#: A Python value that is one literal.
+Literal: TypeAlias = "str | bool | int | float | Decimal | date | datetime"
+LITERAL_TYPES = (str, bool, int, float, Decimal, date)
+
+
+def constant(value: Literal) -> Constant:
+    if isinstance(value, date):
+        return Constant(_utc(value))
+    if isinstance(value, (str, bool)):
+        return Constant(value)
+    return Constant(_double(value))
+
+
+def _double(value: float | Decimal) -> float:
+    """Numbers travel as doubles. One that a double cannot hold is refused, not rounded."""
+    try:
+        double = float(value)
+    except OverflowError:
+        double = math.inf
+    if not math.isfinite(double):
+        raise QueryError(f"{value} cannot be sent; a number must be finite")
+    # A Decimal is compared by the digits that will be written.
+    exact = Decimal(repr(double)) == value if isinstance(value, (int, Decimal)) else True
+    if not exact:
+        raise QueryError(
+            f"{value} has more digits than a number in a query can carry ({double!r}); "
+            "round it, or keep it as a string"
+        )
+    return double
+
+
+def _utc(value: date) -> datetime:
+    """Dates travel as a moment in UTC; one without a time is midnight."""
+    if not isinstance(value, datetime):
+        return datetime.combine(value, time(), UTC)
+    if value.tzinfo is None:
+        raise QueryError(
+            f"{value!r} has no time zone, so it names no moment; "
+            "use datetime(..., tzinfo=UTC) or .astimezone()"
+        )
+    return value.astimezone(UTC)
