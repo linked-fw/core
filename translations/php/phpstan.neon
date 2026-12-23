@@ -7,6 +7,9 @@ parameters:
     paths:
         - src
         - tests
+    excludePaths:
+        # Read by InferenceTest.
+        - tests/Types/data
     ignoreErrors:
         # These queries are wrong on purpose: they test what happens when the program runs all the same.
         - path: tests/Corpus/refused/*

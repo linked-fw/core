@@ -36,7 +36,7 @@ final class ContextNode implements Operand
      * Only the last name of a path reaches the wire: `$user->bestFriend->name` is written as the name of
      * the user. That is how core writes it.
      */
-    public function __get(string $name): mixed
+    public function __get(string $name): Operand
     {
         if ($this->shape === null) {
             throw new QueryException(\sprintf(
@@ -55,6 +55,16 @@ final class ContextNode implements Operand
     public function __isset(string $name): bool
     {
         return $this->shape?->member($name) !== null;
+    }
+
+    /**
+     * @internal
+     *
+     * @return NodeShape<TShape>|null
+     */
+    public function toShape(): ?NodeShape
+    {
+        return $this->shape;
     }
 
     /** @internal */

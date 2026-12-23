@@ -60,8 +60,8 @@ final class Prefixes
     }
 
     /** @internal keeps names with an unknown prefix as they are, for tools that read shapes without running the program */
-    public static function tolerateUnknown(): void
+    public static function tolerateUnknown(bool $tolerates): void
     {
-        self::$toleratesUnknown = true;
+        self::$toleratesUnknown = $tolerates;
     }
 }

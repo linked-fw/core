@@ -13,6 +13,7 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpunit/phpunit": "^11.5"
     },
+    "bin": ["bin/linked-ide-helper"],
     "autoload": {
         "psr-4": {
             "Linked\\": "src/"

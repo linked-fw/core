@@ -46,9 +46,9 @@ final class PackageRegistry
     }
 
     /** Gives each namespace without a package one of its own, for tools that read shapes without running the program. */
-    public static function tolerateUnknown(): void
+    public static function tolerateUnknown(bool $tolerates): void
     {
-        self::$toleratesUnknown = true;
+        self::$toleratesUnknown = $tolerates;
     }
 
     public static function core(): Package

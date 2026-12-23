@@ -42,13 +42,6 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
 {
     private const NODES = [One::class, Many::class, ContextNode::class];
 
-    public function __construct()
-    {
-        // The program does not run, so what it registers at start-up is not there.
-        Prefixes::tolerateUnknown();
-        PackageRegistry::tolerateUnknown();
-    }
-
     public function hasProperty(ClassReflection $classReflection, string $propertyName): bool
     {
         return $this->property($classReflection, $propertyName) !== null;
@@ -71,11 +64,28 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
         foreach ($class->getActiveTemplateTypeMap()->getType('TShape')?->getObjectClassNames() ?? [] as $name) {
             // @phpstan-ignore phpstanApi.runtimeReflection (the library reads the attributes, and for that loads the class)
             if (is_a($name, Shape::class, true)) {
-                return Shapes::of($name);
+                return self::read($name);
             }
         }
 
         return null;
+    }
+
+    /**
+     * The program does not run, so the prefixes and packages it registers at start-up are not there.
+     *
+     * @param class-string<Shape> $class
+     */
+    private static function read(string $class): NodeShape
+    {
+        Prefixes::tolerateUnknown(true);
+        PackageRegistry::tolerateUnknown(true);
+        try {
+            return Shapes::of($class);
+        } finally {
+            Prefixes::tolerateUnknown(false);
+            PackageRegistry::tolerateUnknown(false);
+        }
     }
 
     /** @param string $owner what the property is read off: something with many nodes gives many values */

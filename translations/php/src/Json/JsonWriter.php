@@ -47,7 +47,10 @@ final class JsonWriter
     private static function object(JsonObject $object): string
     {
         $members = [];
-        foreach ($object->members as $key => $value) {
+        // A JavaScript object has keys like "2" before all others, in the order of their numbers.
+        $indexes = array_filter($object->members, static fn(int|string $key) => \is_int($key) && $key >= 0 && $key < 0xFFFFFFFF, \ARRAY_FILTER_USE_KEY);
+        ksort($indexes);
+        foreach ($indexes + $object->members as $key => $value) {
             $members[] = self::string((string) $key) . ':' . self::write($value);
         }
 

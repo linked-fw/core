@@ -1,0 +1,21 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Linked\Shapes;
+use Linked\Tool\IdeHelper;
+
+$autoload = $_composer_autoload_path ?? __DIR__ . '/../vendor/autoload.php';
+require $autoload;
+
+$bootstrap = $argv[1] ?? null;
+if ($bootstrap === null || !is_file($bootstrap)) {
+    fwrite(\STDERR, "Usage: linked-ide-helper <file that registers your shapes> [output file]\n");
+    exit(2);
+}
+require $bootstrap;
+
+$output = $argv[2] ?? '_ide_helper_linked.php';
+file_put_contents($output, IdeHelper::render(Shapes::all()));
+fwrite(\STDOUT, sprintf("Wrote %s, with %d shapes.\n", $output, count(Shapes::all())));
