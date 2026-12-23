@@ -31,6 +31,13 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/p1\"]}"
     },
     {
+      "id": "delete/prefixed-reference",
+      "title": "an `{id}` is taken as it is",
+      "kind": "delete",
+      "ts": "Person.delete({id: 'ex:p1'})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"ex:p1\"]}"
+    },
+    {
       "id": "delete/duplicate",
       "title": "repeats are kept",
       "kind": "delete",

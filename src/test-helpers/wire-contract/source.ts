@@ -3,8 +3,12 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import ts from 'typescript';
 
+/** A source file with `\n` line ends, whatever the checkout has: its text goes into the contract. */
+export const readSource = (path: string): string =>
+  readFileSync(join(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n');
+
 const parse = (path: string): ts.SourceFile =>
-  ts.createSourceFile(path, readFileSync(join(process.cwd(), path), 'utf8'), ts.ScriptTarget.ES2022, true);
+  ts.createSourceFile(path, readSource(path), ts.ScriptTarget.ES2022, true);
 
 const CASE_CALLS = new Set(['wire', 'sent', 'refused', 'answers', 'turtle', 'hashes', 'syncs', 'fails']);
 

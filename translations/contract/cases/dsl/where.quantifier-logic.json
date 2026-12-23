@@ -122,7 +122,8 @@
         "name": "Error",
         "message": "Invalid expression input: [object Object]",
         "when": "serialize"
-      }
+      },
+      "note": "Core's builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see \"Where a case is silent\" in the README."
     },
     {
       "id": "where.quantifier-logic/condition-first-or",
@@ -132,7 +133,8 @@
         "name": "Error",
         "message": "Invalid expression input: [object Object]",
         "when": "serialize"
-      }
+      },
+      "note": "Core's builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see \"Where a case is silent\" in the README."
     }
   ]
 }

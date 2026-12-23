@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {ALL_QUERY_FEATURES} from '../queries/queryFeatures';
 import {WIRE_VERSION} from '../queries/wireVersion';
 import {
+  contractFilesOnDisk,
   digestOf,
   generateContract,
   type GeneratedContract,
@@ -41,7 +42,8 @@ describe('the wire contract', () => {
     const version = JSON.parse(readContractFile('version.json'));
     expect(version.wireVersion).toBe(WIRE_VERSION);
     expect(version.contractVersion).toMatch(new RegExp(`^${WIRE_VERSION.replace('.', '\\.')}\\.\\d+$`));
-    expect(version.digest).toBe(digestOf(contract.files));
+    // Of the folder itself, as the libraries do: a stray file breaks their locks too.
+    expect(version.digest).toBe(digestOf(contractFilesOnDisk()));
   });
 
   test('has a case, or a reason, for every public member of the DSL', () => {
@@ -81,6 +83,13 @@ describe('the wire contract', () => {
       {v: WIRE_VERSION, shape: 'urn:s', where: {name: {'>': 1, '<': 2}}},
       {v: WIRE_VERSION, shape: 'urn:s', filter: {}},
       {v: '0', shape: 'urn:s'},
+      {kind: 'triples'},
+      {kind: 'triples', predicate: 'urn:p'},
+      {kind: 'triples', subject: 'urn:s', predicate: 'urn:p', object: 'urn:o'},
+      {kind: 'triples_terms', subject: 'urn:s'},
+      {kind: 'triples_terms', predicates: ['urn:p']},
+      {kind: 'triples_terms', subject: 'urn:s', predicates: ['urn:p'], objects: ['urn:o']},
+      {kind: 'triples_terms', subject: 'urn:s', predicate: 'urn:p', objects: ['urn:o']},
       {v: WIRE_VERSION, op: 'update', shape: 'urn:s', mode: 'for', data: {}},
     ];
     expect(refused.filter((json) => schemaErrors(schema, json).length === 0)).toEqual([]);

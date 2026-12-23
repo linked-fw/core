@@ -20,7 +20,7 @@ There are two layers, `dsl` (SPEC sections 1–19) and `shapes` (20–24): a fol
 ## Version and digest
 
 ```json
-{"wireVersion": "1.10", "contractVersion": "1.10.1", "digest": "…"}
+{"wireVersion": "1.10", "contractVersion": "1.10.2", "digest": "…"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
@@ -47,6 +47,15 @@ find . -type f ! -name version.json ! -name '*.md' ! -path '*/.*' | sed 's|^\./|
 - **Fail on gaps**: a case id without a query, or a query without a case, fails the suite. A case that your language makes impossible (a string where the type system wants a number) goes in a list of ids with a reason, printed by the suite.
 - The spelling is yours: `where(p.name.equals("Moa"))`, `p.name == "Moa"` or `$p->name->is('Moa')` are all fine. Which queries can be expressed, and their JSON, is not.
 
+### Where a case is silent
+
+Any query a user can write falls under one rule: **the bytes core writes, or a refusal**. Other bytes are never right, however sensible, since a store or another library then reads a different query.
+
+- **Core writes it**: write the same bytes, also when they look wrong. Ids are written as given, for example, and only the strings SPEC sections 7 and 13 name have their prefix expanded.
+- **Core silently loses a part of it** (SPEC section 19, "What a library may refuse"): you may refuse, and say in the message how to write the query. This holds as long as no case shows core writing it.
+- **Core's builder cannot express it, or crashes on it**: refuse. You may offer it only when core's `fromJSON` reads your envelope and writes the same bytes again. List such queries in your documentation as beyond core.
+- **A condition joined with a quantifier** works in either order in every library. `condition.and(quantifier)` writes what core writes for `quantifier.and(condition)`, the quantifier first; the same for `or`. The refusals `where.quantifier-logic/condition-first` and `/condition-first-or` are core's alone: write the query and compare it with the other order.
+
 ### A case
 
 ```json
@@ -64,7 +73,7 @@ find . -type f ! -name version.json ! -name '*.md' ! -path '*/.*' | sed 's|^\./|
 | `kind` | `op` or `kind` of the envelope; `fieldset` for a field set alone |
 | `ts` | The query in TypeScript. Statements before the last one set something up; the last one is the query |
 | `wire` | The expected bytes. When `ts` ends in a call that runs (`.count()`, `.exists()`, `.exec()`), it is the envelope that call sends |
-| `error` | Instead of `wire`: the query is refused. Yours must refuse it too; `name`, `message` and `when` are core's and need not match |
+| `error` | Instead of `wire`: the query is refused. Yours must refuse it too, unless the `note` says otherwise; `name`, `message` and `when` are core's and need not match |
 | `note` | What else to know |
 | `reencoded`, `undecodable` | What core does when it decodes `wire`. Only for a library that decodes |
 
@@ -77,8 +86,9 @@ find . -type f ! -name version.json ! -name '*.md' ! -path '*/.*' | sed 's|^\./|
 | `result` | What the registry answers. A shape is written as its IRI, a property as its id, no answer as `null` |
 | `turtle` | The exact text, or `null` when there is nothing to write |
 | `canonical`, `hash` | The text that is hashed, and its SHA-256 |
-| `plan`, `tasks` | The exchanges of a sync: before it has tasks, and of each task run in turn. `registered` names the fixtures to register after the built-in shapes, in order |
+| `plan`, `tasks` | The exchanges of a sync: before it has tasks, and of each task run in turn. `registered`: see below |
 | `error` | The call is refused (after the exchanges of `plan`) |
+| `registered` | Beside any of these: the fixtures to register after the built-in shapes, in order. Always there for a sync; elsewhere only when it is not the usual list of `shapes-layer.json#registered` |
 
 An exchange is `{"wire", "answer"}` for a select, `{"wire"}` for a write, and has `fails` when the store must fail it. A task that fails has `rejects`, core's message. Write a small store in your tests that compares each envelope with the next `wire` and gives the `answer`.
 
@@ -86,7 +96,7 @@ Registering for this layer:
 
 - The built-in shapes are those of `shapes.json` and `shapes-layer.json` marked `builtIn`. `shapes-layer.json#registered` has their order, and the fixtures the other cases register.
 - The fixture `PathNode` of `shapes.json` is not among them: its IRI is that of the built-in `PathNode` of `shapes-layer.json`. Keep the registries of the two layers apart, or register that fixture for its own cases only.
-- Register `Section.subsections.singleOwner` for its two cases only.
+- Five shapes of `shapes-layer.json` are registered by their own cases only, as `registered` says: `Section.subsections.singleOwner`, `Patterns`, `Unsealed`, `HalfSealed`, `Sealed`.
 
 ### Names in `ts`
 
@@ -115,6 +125,7 @@ The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every ca
 The files are generated from core, in core's repository:
 
 - `npm run contract:update` runs every case through core and rewrites this folder (not the texts or the schema, which are written by hand). Run it after a change to the wire, and look at the diff: it is what the other languages will have to follow.
+- It runs without a store and never contacts one, whatever the environment says.
 - `npm test` fails when the files differ from what core writes, when an envelope does not fit the schema, when a public member of the DSL or a shape function has no case, and when a sync writes metadata no case has.
 - Cases are in `src/test-helpers/wire-contract/cases/`, shapes in `src/test-helpers/wire-contract/shapes.ts`, `moreShapes.ts` (layer `shapes`) and `src/test-helpers/query-fixtures.ts`.
 - When a released contract changes and the wire version does not, raise `CONTRACT_REVISION` in `src/test-helpers/wire-contract/generate.ts`. A new wire version sets it back to 0.

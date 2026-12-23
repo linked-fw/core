@@ -265,6 +265,10 @@ export const selectFeatures = [
 
   feature('select.preload', 'Preloading what a component needs', [
     wire('field', '`preloadFor` as a selected field', () => Person.select((p) => [p.hobby, p.bestFriend.preloadFor(PersonCard)])),
+    wire('field-min', '`min` in a component: the envelope does not say that it needs it', () => {
+      const component = {query: Person.select((p) => ({first: p.nickNames.min()}))};
+      return Person.select((p) => p.bestFriend.preloadFor(component));
+    }),
     wire('field-set', 'on a multi-valued relation', () => Person.select((p) => p.friends.preloadFor(PersonCard))),
     wire('fieldset-component', 'a component that declares a FieldSet', () => {
       const card = {query: FieldSet.for(Person, ['name']), fields: FieldSet.for(Person, ['name', 'hobby'])};
@@ -329,6 +333,9 @@ export const selectFeatures = [
     ),
     wire('filtered-cast', 'filtered on a cast', () =>
       Person.select((p) => p.name).orderBy((p) => p.pets.as(Dog).where((d) => d.guardDogLevel.gt(1)).guardDogLevel),
+    ),
+    wire('filtered-class-relation', 'filtered on a relation with only a `class`: the condition starts from the shape for that class', () =>
+      Article.select((a) => a.title).orderBy((a) => a.topics.as(Topic).where((t) => t.name.equals('Birds')).name),
     ),
     wire('cast', 'by a cast path', () => Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel)),
     wire('replaced', 'a second `orderBy` replaces the first', () => Person.select((p) => p.name).orderBy((p) => p.hobby).orderBy((p) => p.name)),

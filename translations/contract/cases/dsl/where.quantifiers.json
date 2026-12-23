@@ -87,6 +87,20 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"birthDate\":{\"<\":{\"@date\":\"2000-01-01T00:00:00.000Z\"}}}}}"
     },
     {
+      "id": "where.quantifiers/untyped-relation",
+      "title": "on a relation that names neither a shape nor a class: the members are read as the root shape, and the key says so",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => (a.sources as any).some((s: any) => s.label.equals('Archive')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"sources.as(Shape).some\":{\"label\":\"Archive\"}}}"
+    },
+    {
+      "id": "where.quantifiers/untyped-relation-none",
+      "title": "the same with another quantifier",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => s.label.equals('Archive')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"sources.as(Shape).none\":{\"label\":\"Archive\"}}}"
+    },
+    {
       "id": "where.quantifiers/outer-path",
       "title": "a path of the outer node is written like one of the member",
       "kind": "select",

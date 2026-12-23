@@ -10,6 +10,13 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"nickNames\":\"Sem\"}}"
     },
     {
+      "id": "where.implicit-some/untyped-relation",
+      "title": "a relation that names neither a shape nor a class",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => (a.sources as any).equals(field('Archive')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"sources.as(Shape).some\":{\"\":{\"@id\":\"https://example.org/field/Archive\"}}}}"
+    },
+    {
       "id": "where.implicit-some/through-relation",
       "title": "a property of some member: an ordinary path",
       "kind": "select",

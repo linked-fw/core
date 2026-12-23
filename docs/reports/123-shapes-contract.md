@@ -18,11 +18,11 @@ A plain sync can be expressed completely as DSL-JSON. The store interface is sel
 
 ### Changes
 
-- `translations/contract/cases/shapes/`, `CASES-SHAPES.md`: 164 cases in 16 features. Registry 37, Turtle 46, hash 36, sync 45.
-- `shapes-layer.json`: the six built-in shapes `shapes.json` lacks, six more fixtures, one shape given as data, and the order of registration.
+- `translations/contract/cases/shapes/`, `CASES-SHAPES.md`: 168 cases in 16 features. Registry 37, Turtle 48, hash 38, sync 45.
+- `shapes-layer.json`: the six built-in shapes `shapes.json` lacks, ten more fixtures, one shape given as data, and the order of registration.
 - `SPEC.md` sections 20–24: registry, shapes as create data, Turtle, hash, sync. `README.md`: the second layer and its case format.
 - `COVERAGE.md`: also the functions of the registry, Turtle and sync modules.
-- `version.json`: contract version 1.10.1 with a new digest.
+- `version.json`: contract version 1.10.1 with a new digest (now 1.10.2, see below).
 - `src/test-helpers/wire-contract/`: `shapesLayer.ts` (runs these cases), `moreShapes.ts`, `cases/registry.ts`, `cases/turtle.ts`, `cases/sync.ts`; the generator writes both layers.
 - `src/tests/wire-contract.test.ts`: two more tests. One fails when core has another built-in shape, one when a sync writes metadata no case has.
 - `docs/backlog/121-dsl-json-encoder-findings.md`: eight findings about Turtle and sync.
@@ -49,7 +49,7 @@ Tests:       624 skipped, 2938 passed, 3562 total
 
 ### Follow-ups
 
-- Findings 23–30 of the backlog entry. The two that matter most: prefixed names in a path are stored unexpanded, and pattern flags are lost. Fixing them changes the hash of the shapes concerned.
+- Findings 23–30, 43 and 44 of the backlog entry. The three that matter most: prefixed names in a path are stored unexpanded, pattern flags are lost, and `@disallowProperty` does nothing for a property without a `maxCount`. Fixing them changes the hash of the shapes concerned.
 
 ## Details
 
@@ -62,10 +62,18 @@ Tests:       624 skipped, 2938 passed, 3562 total
 | Feature | Cases |
 | --- | --- |
 | `registry.lookup`, `.inheritance`, `.target-class`, `.properties`, `.packages` | 6, 9, 8, 8, 6 |
-| `turtle.shapes`, `.options`, `.single-owner`, `.packages` | 17, 18, 6, 5 |
-| `shape-hash.values`, `.shapes` | 11, 25 |
+| `turtle.shapes`, `.options`, `.single-owner`, `.packages` | 19, 18, 6, 5 |
+| `shape-hash.values`, `.shapes` | 11, 27 |
 | `shape-sync.data`, `.one`, `.all`, `.orphans`, `.failures` | 11, 8, 7, 5, 14 |
 
 ### A fixture that changed queries
 
 The first version of the fixture `IndexCard` had the target class of `Topic`. That changed two `dsl` envelopes, since a relation with only a `class` reads its members through the first shape for that class (finding 30). It now shares the class of `Trail`, which no relation names. A library that registers fixtures of both layers in one process is safe, except for `PathNode`.
+
+### Revision 1.10.2
+
+- **Patterns.** The metadata, Turtle and hash hold `RegExp.source`: `/` as `\/`, line ends escaped, the empty pattern `(?:)`. SPEC section 2 has the rule, `turtle.shapes/Patterns` and `shape-hash.shapes/Patterns` the cases. A user of any language writes a plain pattern.
+- **Disallowed properties.** SPEC said `maxCount: 0`; core writes that only when the nearest declaration states a `maxCount`. `Sealed` shows the four origins, as Turtle and as hash. A library that wrote 0 everywhere would give another hash, so two libraries would keep rewriting each other's shape.
+- The new fixtures are registered by their own cases only, so no registry, package or sync case changed.
+- `registered` is shown wherever a case has a list of its own: `shape-sync.failures/generated-iri` and `turtle.packages/package` gained it.
+- The Python check from the specification ran again, with the new shapes: `165 compared, 0 different`.

@@ -24,6 +24,10 @@ export const mutationFeatures = [
     wire('id', 'an id chosen by the caller: `__id` comes first', () => Person.create({name: 'Moa', id: 'https://data.example.org/moa'} as any)),
     wire('id-reserved-key', 'the same with the reserved key', () => Person.create({name: 'Moa', __id: 'https://data.example.org/moa'} as any)),
     wire('with-id', 'the same with `.withId`', () => CreateBuilder.from(Person).set({name: 'Moa'}).withId('https://data.example.org/moa')),
+    wire('prefixed-ids', 'ids in data are written as given: a prefix is not expanded', () =>
+      Person.create({id: 'ex:moa', name: 'Moa', bestFriend: {id: 'ex:jinx'}, friends: [{id: 'ex:quinn', name: 'Quinn'}]}),
+    ),
+    wire('with-prefixed-id', 'so is the id of `.withId`', () => CreateBuilder.from(Person).set({name: 'Moa'}).withId('ex:moa')),
     wire('undefined', 'an undefined value is an unset marker', () => Person.create({name: 'Moa', hobby: undefined})),
     wire('null', 'so is null', () => Person.create({name: 'Moa', hobby: null})),
     wire('expression', 'a computed value', () => Person.create({name: 'Moa', birthDate: Expr.now() as any})),
@@ -134,6 +138,9 @@ export const mutationFeatures = [
     refused('no-target', 'without a target', () => Person.update({hobby: 'Chess'})),
     refused('no-data', 'without data', () => UpdateBuilder.from(Person).for(entity('p1'))),
     refused('top-level-id', 'an id in the payload', () => Person.update({id: 'https://data.example.org/p1', hobby: 'Chess'} as any).for(entity('p1'))),
+    wire('prefixed-references', 'a target or value given as `{id}` is not expanded', () =>
+      Person.update({bestFriend: {id: 'ex:p2'}, friends: {add: [{id: 'ex:p3'}], remove: [{id: 'ex:p4'}]}}).for({id: 'ex:p1'}),
+    ),
     refused('unknown-prefix', 'an unknown prefix', () => Person.update({hobby: 'Chess'}).for('nope:p1')),
     refused('into', 'a write into one graph has no JSON form', () => Person.update({hobby: 'Chess'}).for(entity('p1')).into('urn:graph:a')),
   ]),
@@ -198,6 +205,7 @@ export const mutationFeatures = [
     wire('several', 'several nodes', () => Person.delete([entity('p1'), entity('p2')])),
     wire('strings', 'ids as strings, prefixes expanded', () => Person.delete(['ex:p1', 'https://data.example.org/p2'])),
     wire('string', 'one string', () => Person.delete('ex:p1')),
+    wire('prefixed-reference', 'an `{id}` is taken as it is', () => Person.delete({id: 'ex:p1'})),
     wire('duplicate', 'repeats are kept', () => Person.delete([entity('p1'), entity('p1')])),
     wire('all', 'every instance', () => Person.deleteAll()),
     wire('all-builder', 'the same on the builder', () => DeleteBuilder.from(Person).all()),

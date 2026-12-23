@@ -5,7 +5,7 @@ packages: [core]
 
 # DSL-JSON encoder findings
 
-Found while writing `translations/contract/` (reports 122 and 123). The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
+Found while writing `translations/contract/` (reports 122 and 123) and the first libraries against it. The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
 
 ## Envelopes core writes and cannot read back
 
@@ -53,3 +53,25 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 28. `getSubShapes(Shape)` is empty, while `isSubShapeOf(x, Shape)` is true (`registry.inheritance/sub-root`).
 29. The message of a failed read holds the stack trace of the store's error (`Error while executing query: …`).
 30. Registering a second shape for a class changes the JSON of queries through a relation that names only that `class`: `topics.some` becomes `topics.as(Topic).some`. The same query then differs between two apps.
+
+## Shapes, found by writing the other languages
+
+43. **`@disallowProperty` has no effect on a property that states no `maxCount`.** The copy gets `maxCount: 0`, but its "maxCount was stated" mark is that of the inherited property, so `inheritOmittedConstraints` puts the inherited value back: none, 1 for a list, or the number of a further ancestor. Data for the property is accepted (`shape-hash.shapes/Sealed`). A fix is to set the mark in `disallowProperty`; it changes the hash of the shapes concerned.
+44. **`sh:pattern` holds `RegExp.source`**, with `\/` for `/` and `(?:)` for the empty pattern. JavaScript reads that, but XPath regular expressions, which SPARQL and SHACL engines use, have no `\/` or `(?:` (`turtle.shapes/Patterns`).
+
+## Found by writing the other languages
+
+31–38 lose or garble part of a query without a word. The contract has no case for those; its SPEC section 19 lets a library refuse them.
+
+31. **`.size()` as an argument loses the count.** `m.count.gt(m.scores.size())` writes `{"count":{">":{"@path":"scores"}}}`; `a.wordCount.plus(a.sections.size())` adds the relation, also as the new value in an update, where a wrong number is stored. `p.friends.size().oneOf([1, 2])` writes `{"friends":{"oneOf":[1,2]}}`.
+32. **A filter before a quantifier, a condition or `preloadFor` is dropped.** `p.friends.where(…).some(…)`, `p.friends.where(…).name.equals(…)` and `p.friends.where(…).preloadFor(card)` read all friends.
+33. **A field set nested under a relation** (`{bestFriend: fieldSet}`) counts `whereIndex` one too high (2 for the segment at 1), writes a computed field as the relation itself, and loses names and counts.
+34. **`FieldSet.merge` and `.add` compare paths only.** Every computed field has the empty path, so `merge` keeps the first only and `.add` none beside one already there. Of two filters on one path the first survives.
+35. **`orderBy` of a sub-select keeps the last label only**: `f.bestFriend.name` and a filtered path both become `{"name":"ASC"}`, which sorts by the member's own name.
+36. **`limit` and `offset` are not checked**: `limit(-1)` and `offset(1.5)` are written as given. (`TriplesBuilder.limit` does check.)
+37. **Names that are array indexes change the order of the fields**: `{'10': p.name, '2': p.hobby}` writes `2` first, since `Object.entries` does.
+38. **A context without a value in `.forAll`** writes `"subjects":[null]`, which core's own `fromJSON` crashes on. The same in `{remove}` is finding 13.
+39. **A preloaded component that uses `min` or `max` does not add `requires`** (`select.preload/field-min`). After `fromJSON` the same query does carry it, so an older store reads the first envelope wrongly.
+40. **A relation as an argument of `Expr.*`** writes `{}`: `Expr.firstDefined(p.bestFriend, p.firstPet)` gives `["COALESCE",{},{}]`. In a comparison it fails (finding 18).
+41. **An empty `orderBy(() => [])`** writes `"sortBy":[]`, which is gone after `fromJSON`.
+42. `sources.label` through a relation that names neither a shape nor a class is written in a condition and cannot be read back, like finding 4.

@@ -5,7 +5,7 @@
  */
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
+import {dirname, join, relative, sep} from 'node:path';
 import {WIRE_VERSION} from '../../queries/wireVersion';
 import {getUniquePropertyShapes, type NodeShapeData} from '../../shapes/nodeShapeData';
 import {ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, ShapesGraph} from '../../shapes/NamedGraph';
@@ -16,7 +16,7 @@ import {Shape} from '../../shapes/Shape';
 import {addNodeShapeToShapeClass} from '../../utils/ShapeClass';
 import {Dog, Employee, Metric, PathNode, Person, Pet} from '../query-fixtures';
 import {dslCaseFiles, shapesCaseFiles} from './cases/index';
-import {Clash, Extended, moreShapes} from './moreShapes';
+import {Extended, moreShapes, separateShapes} from './moreShapes';
 import {type CaseResult, installRecorder, runCase} from './run';
 import {ACME_PACKAGE, CONTRACT_PREFIXES, contractShapes, FIELD_PACKAGE} from './shapes';
 import {
@@ -31,7 +31,7 @@ import {readClassSources} from './source';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 1;
+export const CONTRACT_REVISION = 2;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
@@ -110,7 +110,7 @@ function shapesLayerDocument(): unknown {
     registered: {builtIn: allBuiltInShapes.map(name), fixtures: layerFixtures.map(name)},
     shapes: [
       ...allBuiltInShapes.filter((cls) => !inShapesDocument.has(cls)).map((cls) => describeShape(cls)),
-      ...[...moreShapes, Clash].map((cls) => describeShape(cls, sources)),
+      ...[...moreShapes, ...separateShapes].map((cls) => describeShape(cls, sources)),
     ],
     data: [Extended],
   };
@@ -271,6 +271,14 @@ export async function generateContract(): Promise<GeneratedContract> {
     }),
   );
   return {files, results, shapeResults, coverage};
+}
+
+/** Every file under `translations/contract/` with its content, as a library hashes them. */
+export function contractFilesOnDisk(): Map<string, string> {
+  const paths = readdirSync(CONTRACT_DIR, {recursive: true, withFileTypes: true})
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(CONTRACT_DIR, join(entry.parentPath, entry.name)).split(sep).join('/'));
+  return new Map(paths.map((path) => [path, readContractFile(path)]));
 }
 
 /** The generated files on disk: what an update writes, and removes when no longer generated. */

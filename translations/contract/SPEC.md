@@ -46,10 +46,23 @@ How options become metadata:
 | `nodeKind: [a, b]` | blank + IRI → `BlankNodeOrIRI`; literal + IRI → `IRIOrLiteral`; literal + blank → `BlankNodeOrLiteral`; otherwise the first |
 | `shape` | `valueShape`: the target shape's id |
 | `equals`, `hasValue` | `equalsConstraint`, `hasValueConstraint` |
-| `pattern` | `pattern` (source) and `patternFlags` |
+| `pattern` | `pattern`, normalised as below, and `patternFlags` |
 | `list: true` | `list`, `listMemberKind` (`sh:Literal` / `sh:IRI` for a literal / object property, none for an untyped one), `maxCount: 1`, `contains: true`, `valueShape` = `…/shape/core/List`, no `nodeKind` |
 
 A list refuses `shape`, `class`, `datatype`, `nodeKind`, `contains` and `maxCount` beside it (`shape.lists`). `contains: true` needs `shape` (`shape.owned-refusals`).
+
+### Patterns
+
+The metadata, the Turtle, the hash and the sync hold the text JavaScript's `RegExp.source` gives, not the text the user wrote. Take a plain pattern from the user (`^a/b$`) and normalise it once, when the shape is declared; the result does not change when normalised again. Read the pattern from left to right, outside a character class at first:
+
+- The empty pattern is `(?:)`.
+- A backslash and the character after it are copied as they are, and neither opens nor closes a class. When that character is a line end, the backslash is dropped and the line end is written as below.
+- `[` opens a character class (inside one it is an ordinary character), `]` closes it.
+- `/` outside a class becomes `\/`; inside a class it stays.
+- A line end, inside or outside a class, becomes its escape: LF `\n`, CR `\r`, U+2028 `\u2028`, U+2029 `\u2029`.
+- Everything else, tabs included, stays.
+
+The same goes for the pattern of a shape given as data. The arguments of `matches` and `replace` (section 5) are strings and are not normalised. (`turtle.shapes/Patterns`, `shape-hash.shapes/Patterns`; metadata in `shapes-layer.json`)
 
 ### Property paths
 
@@ -73,7 +86,7 @@ White space between tokens is ignored; anything left over is an error. A step th
 
 A sub-shape may declare an inherited label again, to narrow it. What it leaves out it takes from the inherited property: `minCount`, `maxCount`, `nodeKind`, `datatype` (unless a datatype, class or value shape is given), `class` (unless a class or datatype is given), `valueShape` (unless a value shape or datatype is given), `contains`, `deactivated`, `list` with `listMemberKind`. Everything else (`pattern`, lengths, ranges, `in`, …) is **not** taken over. `shape.inheritance` has the refusals: lower `minCount`, higher `maxCount`, wider `nodeKind`, another datatype or path, a value shape that is not the same or a sub-shape, dropping `contains`, becoming a list, deactivating, and the same path under a second label.
 
-*Disallowing* an inherited property declares a copy of it on the sub-shape, under the sub-shape's own id, with `maxCount: 0`.
+*Disallowing* an inherited property declares a copy of it on the sub-shape, under the sub-shape's own id. The copy has `maxCount: 0` **only when the declaration found (the nearest one) states a `maxCount` itself**. Otherwise it keeps what that declaration has: no `maxCount` when nobody stated one, `1` for a list, the inherited number for an override that left it out. Such a property is therefore not disallowed at all: its data is accepted and its shape says so. That is a mistake in core, but the hash depends on it, so write the same; a library may warn. (`shape-hash.shapes/Sealed`, `turtle.shapes/Sealed`)
 
 ## 3. Paths
 
@@ -165,10 +178,11 @@ Each `.and` and `.or` call makes one two-part node; nothing is flattened.
 
 - Regex flags are any of `i`, `m`, `s`; others are refused, an empty string is the same as none.
 - "On" is what core's types offer. A property without a datatype offers the literal methods that fit the type of the TypeScript member: read it from the `ts` of the shape.
-- **Sets.** A multi-valued literal has `equals`, `size`, `min`, `max`. A multi-valued relation has `equals`, `some`, `every`, `none`, `size`, `where`, `as`, `select`, `selectAll`, `preloadFor` and the properties of its members. `set.size()` is `["count",{"@path":"set"}]` with every comparison and arithmetic method of a number.
+- **Sets.** A multi-valued literal has `equals`, `size`, `min`, `max`. A multi-valued relation has `equals`, `some`, `every`, `none`, `size`, `where`, `as`, `select`, `selectAll`, `preloadFor` and the properties of its members. `set.size()` is `["count",{"@path":"set"}]` with the comparison methods of a number, against a plain number; it has no arithmetic, and a property or another count as the argument is refused.
 - **One node** has `equals`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `str`, `isIri`, `isBlank`, `countDistinct`, `as`, `$type`, `select`, `selectAll`, `preloadFor`.
 - **A list** (`list: true`) is only selected whole. Any method on it is refused (`select.list-refusals`).
-- A comparison of a node takes a node (`{id}`, a context or a path), not a string.
+- `equals` of a node, or of a set of nodes, takes a node: `{id}` or a context. A string is refused. Core fails on a path to another node (`p.bestFriend.equals(p.firstPet)`, `equals(p)`, a node property read off a context). `oneOf` and `notOneOf` do take paths as members (`where.one-of/node-paths`).
+- **Arguments of the `Expr` functions** are plain values, nodes, contexts and computed expressions. A bare property is refused there: `Expr.concat(p.name, …)` fails, `Expr.concat(p.name.str(), …)` and `p.name.concat(…)` do not. As an argument of a *method* a property is fine.
 
 `expr.*` has a case for each row.
 
@@ -209,9 +223,9 @@ Writing it: the key is `<path>.<kind>`, the value is the predicate as a conditio
 
 **Chains.** `quantifier.and(c)` and `.or(c)`, with `c` a quantifier or a condition, fold from the left and are never merged: `{"and":[{"and":[Q,c1]},c2]}`. The links are conditions on the shape the quantifier is on, not on the member. (`where.quantifier-logic`)
 
-The other order, `condition.and(quantifier)`, is refused by core: put the quantifier first. A library may accept it only by writing what the contract writes for a case, so refuse it too.
+Core refuses the other order, `condition.and(quantifier)`, only because its builder lacks it. A library takes both orders and writes the quantifier first in both: `condition.and(quantifier)` gives what `quantifier.and(condition)` gives, and the same for `or`. The cases `where.quantifier-logic/condition-first` and `/condition-first-or` are met by that, not by a refusal.
 
-**Member shape and the key.** The members have the relation's value shape; without one, the first shape for the relation's `class` (section 20: registering another shape for that class can change it); without that, the root. A quantifier used with another shape than that says so: `pets.as(Dog).some`. Two results that surprise: `topics.as(Topic).some(…)` is `topics.some` (Topic is what `class` finds), and `topics.equals(x)`, whose members core reads as the root shape, is `topics.as(Shape).some`. The path before the kind is written with casts (section 3). (`where.cast`, `select.class-relation`)
+**Member shape and the key.** The members have the relation's value shape; without one, the first shape for the relation's `class` (section 20: registering another shape for that class can change it); without that, or when the relation names neither, the root. A quantifier used with another shape than the one the value shape or class gives says so: `pets.as(Dog).some`. With neither shape nor class there is nothing to compare with, so the root shows as well: `sources.as(Shape).some`, `sources.as(Shape).none` (`where.quantifiers/untyped-relation`). Two results that surprise: `topics.as(Topic).some(…)` is `topics.some` (Topic is what `class` finds), and `topics.equals(x)`, whose members core reads as the root shape, is `topics.as(Shape).some`. The path before the kind is written with casts (section 3). (`where.cast`, `select.class-relation`)
 
 ## 7. Select
 
@@ -220,7 +234,7 @@ The other order, `condition.and(quantifier)`, is refused by core: put the quanti
 | `v` | always, `"1.10"` |
 | `shape` | always, the shape IRI |
 | `op` | `"select"`, together with `requires` |
-| `requires` | when `min` or `max` occurs in a computed field (of the select, a sub-select or a preload) or in `where`; the names in the order `min`, `max` |
+| `requires` | when `min` or `max` occurs in a computed field (of the select or a sub-select) or in `where`; the names in the order `min`, `max` |
 | `fields` | when anything is selected or preloaded; `[]` when the selection is empty |
 | `limit`, `offset` | when set, zero included |
 | `subject` | after `.for(node)`: the IRI, or `{"@ctx":name}` |
@@ -233,7 +247,7 @@ The other order, `condition.and(quantifier)`, is refused by core: put the quanti
 | `graphs` | after `.from(…)`, section 15 |
 | `txId` | in a transaction, section 15 |
 
-Neither sorting nor a filter inside a path counts for `requires`; `count` never does.
+Sorting, a filter inside a path, and the fields of a preloaded component do not count for `requires` (`select.preload/field-min`); `count` never does.
 
 The builder is immutable: every call gives a new query, and the call order does not show, except:
 
@@ -248,7 +262,7 @@ The builder is immutable: every call gives a new query, and the call order does 
 
 ## 8. Fields
 
-`fields` is a list with one entry per selected item, in the order written, repeats kept. A callback may return one item, a list or named fields; the last gives each entry a `customKey`.
+`fields` is a list with one entry per selected item, in the order written, repeats kept. A callback may return one item, a list or named fields; the last gives each entry a `customKey`. (In JavaScript, names that are array indexes, `'2'` and `'10'`, come first and in numeric order: section 19.)
 
 An **item without options** is its path string. A **computed** item is
 
@@ -283,8 +297,8 @@ Any **other item** is `{path: options}`, where options is
 
 **Selections by name.** A select also takes labels and dotted paths as strings (`$type` allowed, casts not), and a `FieldSet`:
 
-- `FieldSet.for(shape, items)` where an item is a string, another field set (its entries are spliced in), or `{relation: [strings]}` / `{relation: fieldSet}`, which flatten to dotted paths (`{friends: ['name']}` is `friends.name`). Of a nested field set only the paths and their filters are kept.
-- `.set(items)` and `.select(items)` replace; `.add(items)` appends paths not there yet; `.remove(labels)` and `.pick(labels)` go by the **last** label of each path, `pick` keeping the set's own order; `FieldSet.merge(sets)` appends in order, skipping a path (with the same aggregation) already there.
+- `FieldSet.for(shape, items)` where an item is a string, another field set (its entries are spliced in), or `{relation: [strings]}` / `{relation: fieldSet}`, which flatten to dotted paths (`{friends: ['name']}` is `friends.name`). Of a nested field set only the plain paths are kept; what else it may hold is in section 19.
+- `.set(items)` and `.select(items)` replace; `.add(items)` appends paths not there yet; `.remove(labels)` and `.pick(labels)` go by the **last** label of each path, `pick` keeping the set's own order; `FieldSet.merge(sets)` appends in order, skipping a path (with the same aggregation) already there. Both compare the path only: see section 19 for computed and filtered entries.
 - `FieldSet.all(shape, {depth})` is every label; from depth 2 on, a relation with a value shape becomes a sub-select of that shape, each shape at most once in the whole result (the root counts as used), depth first.
 - Alone it encodes as `{"shape","fields"}`, without `v`.
 
@@ -301,7 +315,7 @@ Any **other item** is `{path: options}`, where options is
 | computed | `{"value":<encoded, casts left out>,"direction":"ASC"}` |
 | a path with a filter | `{"path":{"direction":"ASC","where":…,"whereIndex":0}}` |
 
-The filter follows the rules of section 8. Aggregates and `.size()` are refused. (`select.sort`)
+The filter follows the rules of section 8, with one difference: on a relation with only a `class`, its paths start from the shape found for that class, so `topics.as(Topic).where(t => t.name…)` filters on `name` here and on `as(Topic).name` in `fields` (`select.sort/filtered-class-relation`). `orderBy` given no keys at all writes `"sortBy":[]`, which reads back as no sorting. Aggregates and `.size()` are refused. (`select.sort`)
 
 ## 10. Minus
 
@@ -351,7 +365,7 @@ Made from a select, they drop its fields, preloads, sorting, `limit`, `offset` a
 
 An upsert has mode `"for"` only. `ids` is always a list, repeats kept; an id or a `targetId` is a string or `{"@ctx":name}`. (`delete` with ids may carry `"keepIncoming":true` as last key; only core's own shape sync writes it.)
 
-Ids given as strings follow section 7, except that a string without a colon and a blank node label (`_:b1`) are kept as they are.
+The **targets** of an update, upsert or delete given as strings follow section 7, except that a string without a colon and a blank node label (`_:b1`) are kept as they are. Every other id is written **as given**, prefix and all: a target or value given as `{id}`, `id` and `__id` in data, `.withId(id)`, the members of `{add}` and `{remove}`. `Person.create({id: 'ex:moa'})` writes `"__id":"ex:moa"`. (`create/prefixed-ids`, `create/with-prefixed-id`, `update/prefixed-references`, `delete/prefixed-reference`)
 
 ### Data
 
@@ -405,7 +419,7 @@ Not checked, though declared: `equals`, `disjoint`, `lessThan`, `lessThanOrEqual
 
 ## 15. Graph names, transactions, contexts
 
-**Graphs.** `.from(graph | [graphs])`: a string or `{id}`, at least one. Repeats are dropped, first kept, order kept. Each must be an absolute IRI: a scheme (`[A-Za-z][A-Za-z0-9+.-]*`), a colon, then only characters other than white space and `< > " { } | ^ \` and the backtick; prefixes are not expanded. The portable names are ordinary graph names under `https://linked.cm/pkg/core/graph/`: `default`, `union`, `all-ontologies`, `all-shapes`, `registry`. (`select.graphs`)
+**Graphs.** `.from(graph | [graphs])`: strings, at least one; an `{id}` is refused. Repeats are dropped, first kept, order kept. Each must be an absolute IRI: a scheme (`[A-Za-z][A-Za-z0-9+.-]*`), a colon, then only characters other than white space and `< > " { } | ^ \` and the backtick; prefixes are not expanded. The portable names are ordinary graph names under `https://linked.cm/pkg/core/graph/`: `default`, `union`, `all-ontologies`, `all-shapes`, `registry`. (`select.graphs`)
 
 **Transactions.** `inTransaction(query, id)` adds `"txId":id` as the last key of the envelope. The same id again changes nothing; another id, or an empty one, is refused. (`transactions`)
 
@@ -445,7 +459,7 @@ When sent, not when built: the graph must be an absolute IRI and none of the por
 
 ## 18. Refusals
 
-A case with `error` must fail in your library as well. The error's `message` and `name` are core's own, for reading; `when` says where core notices: `build` (a builder call), `serialize` (`toJSON`), `send` (the terminal call). Failing earlier is fine: a compiler that rejects the program is the best refusal. List such cases as *not expressible* rather than dropping them, see [`README.md`](README.md).
+A case with `error` must fail in your library as well. The error's `message` and `name` are core's own, for reading; `when` says where core notices: `build` (a builder call), `serialize` (`toJSON`), `send` (the terminal call). Failing earlier is fine: a compiler that rejects the program is the best refusal. The two `condition-first` cases of section 6 are the exception: a library takes those. List such cases as *not expressible* rather than dropping them, see [`README.md`](README.md).
 
 Core evaluates callbacks when it serializes, so mistakes inside them show there; a library may evaluate them at once.
 
@@ -463,6 +477,25 @@ What core does and a careful reader may take for a mistake in this contract. Rep
 - An override of a property loses the pattern, lengths, ranges and `in` of the one it narrows.
 - `.forAll([])` reads everything.
 - `.for(null).for(id)` keeps `nullSubject`.
+- `@disallowProperty` does nothing for a property that states no `maxCount` (section 2).
+
+### What a library may refuse
+
+Core writes the queries below, but loses or garbles a part of them without a word. No case shows them, and the schema does not allow the values that are no node or no count (`null` in a list of ids, a negative or fractional `limit`). A library refuses them, saying how to write the query instead, or writes exactly what core writes; it never writes a third thing ([`README.md`](README.md), "Where a case is silent").
+
+| Query | What core writes |
+| --- | --- |
+| `.size()` as an argument: `m.count.gt(m.scores.size())`, `a.wordCount.plus(a.sections.size())`, in a field, a condition or update data | the path without the count: `{"count":{">":{"@path":"scores"}}}` |
+| `.size().oneOf([…])`, `.notOneOf` | the same: `{"friends":{"oneOf":[1,2]}}` |
+| a relation as an argument of an `Expr` function | `{}` in its place |
+| a filter before a quantifier or a condition: `friends.where(…).some(…)`, `friends.where(…).name.equals(…)` | the condition without the filter |
+| a filter before `preloadFor` | the sub-select without the filter |
+| a filter, computed field, name, count or sub-select in a field set nested under a relation (`{bestFriend: fieldSet}`) | `whereIndex` one too high; the relation instead of the computed field; the bare path |
+| `FieldSet.merge` or `.add` with computed fields, or with one path filtered in two ways | `merge` keeps the first computed field and the first filter; `.add` leaves out a computed field when the set already has one, and a path it has with another filter |
+| `orderBy` of a sub-select by a path of more than one step, or a filtered one | the last label alone, `[{"name":"ASC"}]`, which is then read on the member itself |
+| `limit` or `offset` below 0 or not whole (`limit(-1)`, `offset(1.5)`) | the number as given |
+| named fields whose names are array indexes (`{'10': …, '2': …}`) | JavaScript's order, `2` before `10`, not the order written. A library that takes them must follow that order: names that are whole numbers from 0 to 4294967294 without leading zeros first, by value, then the others as written. The same goes for keys of a graph record. |
+| a context without a value in `{remove}` or `.forAll` | `null` in the list |
 
 Cases marked `reencoded` or `undecodable` show where core cannot read back exactly what it wrote. That matters only to a library that decodes.
 

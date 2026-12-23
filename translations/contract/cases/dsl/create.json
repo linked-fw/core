@@ -80,6 +80,20 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}"
     },
     {
+      "id": "create/prefixed-ids",
+      "title": "ids in data are written as given: a prefix is not expanded",
+      "kind": "create",
+      "ts": "Person.create({id: 'ex:moa', name: 'Moa', bestFriend: {id: 'ex:jinx'}, friends: [{id: 'ex:quinn', name: 'Quinn'}]})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"ex:moa\",\"name\":\"Moa\",\"bestFriend\":{\"@id\":\"ex:jinx\"},\"friends\":{\"@list\":[{\"__id\":\"ex:quinn\",\"name\":\"Quinn\"}]}}}"
+    },
+    {
+      "id": "create/with-prefixed-id",
+      "title": "so is the id of `.withId`",
+      "kind": "create",
+      "ts": "CreateBuilder.from(Person).set({name: 'Moa'}).withId('ex:moa')",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"ex:moa\",\"name\":\"Moa\"}}"
+    },
+    {
       "id": "create/undefined",
       "title": "an undefined value is an unset marker",
       "kind": "create",

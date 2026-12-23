@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1075 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1085 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -26,10 +26,10 @@ Generated from core by `npm run contract:update`; do not edit. 1075 cases. The J
 - [`select.nested-paging`](#selectnested-paging) Sorting and paging inside a sub-select (10)
 - [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (13)
 - [`select.type`](#selecttype) The types of a node (`$type()`) (13)
-- [`select.preload`](#selectpreload) Preloading what a component needs (6)
+- [`select.preload`](#selectpreload) Preloading what a component needs (7)
 - [`select.target`](#selecttarget) Reading named nodes (17)
 - [`select.paging`](#selectpaging) Limit and offset (5)
-- [`select.sort`](#selectsort) Sorting (19)
+- [`select.sort`](#selectsort) Sorting (20)
 - [`select.minus`](#selectminus) Leaving instances out (`minus`) (12)
 - [`select.graphs`](#selectgraphs) Reading from named graphs (`from`) (9)
 - [`select.builder`](#selectbuilder) Building a select from strings (11)
@@ -37,11 +37,11 @@ Generated from core by `npm run contract:update`; do not edit. 1075 cases. The J
 - [`select.list-refusals`](#selectlist-refusals) What a list property cannot do (6)
 - [`transactions`](#transactions) Queries that run in a store transaction (8)
 - [`where.equals`](#whereequals) Equality (18)
-- [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (6)
+- [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
 - [`where.compare`](#wherecompare) Comparison operators (17)
-- [`where.one-of`](#whereone-of) Membership (13)
+- [`where.one-of`](#whereone-of) Membership (14)
 - [`where.logic`](#wherelogic) Combining conditions (21)
-- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (22)
+- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (24)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
 - [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
 - [`where.cast`](#wherecast) Casts in conditions (12)
@@ -65,15 +65,15 @@ Generated from core by `npm run contract:update`; do not edit. 1075 cases. The J
 - [`values.strings`](#valuesstrings) How strings are written (10)
 - [`values.dates`](#valuesdates) How dates are written (7)
 - [`values.booleans`](#valuesbooleans) Booleans (2)
-- [`create`](#create) Creating nodes (22)
+- [`create`](#create) Creating nodes (24)
 - [`create.nested`](#createnested) Creating nodes inside nodes (15)
 - [`mutation.lists`](#mutationlists) List properties (14)
-- [`update`](#update) Updating nodes (25)
+- [`update`](#update) Updating nodes (26)
 - [`update.set-change`](#updateset-change) Adding to and removing from a multi-valued property (10)
 - [`update.expression`](#updateexpression) Values computed from the stored ones (10)
 - [`update.bulk`](#updatebulk) Updating many nodes (7)
 - [`upsert`](#upsert) Create or update a node with a known id (8)
-- [`delete`](#delete) Deleting nodes (14)
+- [`delete`](#delete) Deleting nodes (15)
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
 - [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (34)
 - [`count`](#count) How many instances match (15)
@@ -3777,6 +3777,39 @@ Person.select((p) => [p.hobby, p.bestFriend.preloadFor(PersonCard)])
 }
 ```
 
+#### `select.preload/field-min`
+
+`min` in a component: the envelope does not say that it needs it.
+
+```ts
+const component = {query: Person.select((p) => ({first: p.nickNames.min()}))};
+return Person.select((p) => p.bestFriend.preloadFor(component));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "bestFriend": [
+        {
+          "value": [
+            "min",
+            {
+              "@path": "nickNames"
+            }
+          ],
+          "customKey": "first"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","op":"select","requires":["min"],"fields":[{"bestFriend":[{"value":["min",{"@path":"nickNames"}],"customKey":"first"}]}]}`.
+
 #### `select.preload/field-set`
 
 On a multi-valued relation.
@@ -4748,6 +4781,35 @@ Person.select((p) => p.name).orderBy((p) => p.pets.as(Dog).where((d) => d.guardD
           "as(Dog).guardDogLevel": {
             ">": 1
           }
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `select.sort/filtered-class-relation`
+
+Filtered on a relation with only a `class`: the condition starts from the shape for that class.
+
+```ts
+Article.select((a) => a.title).orderBy((a) => a.topics.as(Topic).where((t) => t.name.equals('Birds')).name)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "sortBy": [
+    {
+      "topics.as(Topic).name": {
+        "direction": "ASC",
+        "where": {
+          "name": "Birds"
         },
         "whereIndex": 0
       }
@@ -6944,6 +7006,31 @@ Person.select((p) => p.name).where((p) => p.nickNames.equals('Sem'))
 }
 ```
 
+#### `where.implicit-some/untyped-relation`
+
+A relation that names neither a shape nor a class.
+
+```ts
+Article.select((a) => a.title).where((a) => (a.sources as any).equals(field('Archive')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": {
+    "sources.as(Shape).some": {
+      "": {
+        "@id": "https://example.org/field/Archive"
+      }
+    }
+  }
+}
+```
+
 #### `where.implicit-some/through-relation`
 
 A property of some member: an ordinary path.
@@ -7722,6 +7809,36 @@ Person.select((p) => p.name).where((p) => p.name.oneOf([p.hobby.str(), 'Moa']))
           }
         ],
         "Moa"
+      ]
+    }
+  }
+}
+```
+
+#### `where.one-of/node-paths`
+
+Paths to nodes as members, the subject itself too.
+
+```ts
+Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([p.firstPet, p] as any))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "bestFriend": {
+      "oneOf": [
+        {
+          "@path": "firstPet"
+        },
+        {
+          "@path": ""
+        }
       ]
     }
   }
@@ -8747,6 +8864,52 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(n
           "@date": "2000-01-01T00:00:00.000Z"
         }
       }
+    }
+  }
+}
+```
+
+#### `where.quantifiers/untyped-relation`
+
+On a relation that names neither a shape nor a class: the members are read as the root shape, and the key says so.
+
+```ts
+Article.select((a) => a.title).where((a) => (a.sources as any).some((s: any) => s.label.equals('Archive')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": {
+    "sources.as(Shape).some": {
+      "label": "Archive"
+    }
+  }
+}
+```
+
+#### `where.quantifiers/untyped-relation-none`
+
+The same with another quantifier.
+
+```ts
+Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => s.label.equals('Archive')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": {
+    "sources.as(Shape).none": {
+      "label": "Archive"
     }
   }
 }
@@ -9949,6 +10112,8 @@ Refused (serialize):
 Invalid expression input: [object Object]
 ```
 
+Core's builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see "Where a case is silent" in the README.
+
 #### `where.quantifier-logic/condition-first-or`
 
 The same for `or`.
@@ -9962,6 +10127,8 @@ Refused (serialize):
 ```text
 Invalid expression input: [object Object]
 ```
+
+Core's builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see "Where a case is silent" in the README.
 
 ## where.cast
 
@@ -16131,6 +16298,57 @@ CreateBuilder.from(Person).set({name: 'Moa'}).withId('https://data.example.org/m
 }
 ```
 
+#### `create/prefixed-ids`
+
+Ids in data are written as given: a prefix is not expanded.
+
+```ts
+Person.create({id: 'ex:moa', name: 'Moa', bestFriend: {id: 'ex:jinx'}, friends: [{id: 'ex:quinn', name: 'Quinn'}]})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/core/Person",
+  "data": {
+    "__id": "ex:moa",
+    "name": "Moa",
+    "bestFriend": {
+      "@id": "ex:jinx"
+    },
+    "friends": {
+      "@list": [
+        {
+          "__id": "ex:quinn",
+          "name": "Quinn"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `create/with-prefixed-id`
+
+So is the id of `.withId`.
+
+```ts
+CreateBuilder.from(Person).set({name: 'Moa'}).withId('ex:moa')
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/core/Person",
+  "data": {
+    "__id": "ex:moa",
+    "name": "Moa"
+  }
+}
+```
+
 #### `create/undefined`
 
 An undefined value is an unset marker.
@@ -17543,6 +17761,39 @@ Refused (serialize):
 You cannot use id in the top level of an update object
 ```
 
+#### `update/prefixed-references`
+
+A target or value given as `{id}` is not expanded.
+
+```ts
+Person.update({bestFriend: {id: 'ex:p2'}, friends: {add: [{id: 'ex:p3'}], remove: [{id: 'ex:p4'}]}}).for({id: 'ex:p1'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "bestFriend": {
+      "@id": "ex:p2"
+    },
+    "friends": {
+      "@add": [
+        {
+          "@id": "ex:p3"
+        }
+      ],
+      "@remove": [
+        "ex:p4"
+      ]
+    }
+  },
+  "targetId": "ex:p1"
+}
+```
+
 #### `update/unknown-prefix`
 
 An unknown prefix.
@@ -18498,6 +18749,26 @@ Person.delete('ex:p1')
   "mode": "ids",
   "ids": [
     "https://data.example.org/p1"
+  ]
+}
+```
+
+#### `delete/prefixed-reference`
+
+An `{id}` is taken as it is.
+
+```ts
+Person.delete({id: 'ex:p1'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "delete",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "ids",
+  "ids": [
+    "ex:p1"
   ]
 }
 ```

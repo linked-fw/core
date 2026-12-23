@@ -1,18 +1,18 @@
 # Cases of the `shapes` layer
 
-Generated from core by `npm run contract:update`; do not edit. 164 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 168 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`registry.lookup`](#registrylookup) Registered shapes: all of them, and one by its IRI (6)
 - [`registry.inheritance`](#registryinheritance) Super-shapes and sub-shapes (9)
 - [`registry.target-class`](#registrytarget-class) Target classes and the shapes for a class (8)
 - [`registry.properties`](#registryproperties) The properties of a shape (8)
 - [`registry.packages`](#registrypackages) Shapes by package (6)
-- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (17)
+- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (19)
 - [`turtle.options`](#turtleoptions) Several shapes, prefixes, and what is refused (18)
 - [`turtle.single-owner`](#turtlesingle-owner) The generated single-owner constraints as Turtle (6)
 - [`turtle.packages`](#turtlepackages) The shapes of a package as Turtle (5)
 - [`shape-hash.values`](#shape-hashvalues) The canonical text of create data, by kind of value (11)
-- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (25)
+- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (27)
 - [`shape-sync.data`](#shape-syncdata) What a sync writes for every fixture shape (11)
 - [`shape-sync.one`](#shape-syncone) Syncing one shape (8)
 - [`shape-sync.all`](#shape-syncall) Syncing every registered shape (7)
@@ -2018,6 +2018,134 @@ shapesToTurtle([Extended], {prefixes: {field: 'https://example.org/field/'}})
   rdf:rest rdf:nil .
 ```
 
+#### `turtle.shapes/Patterns`
+
+Patterns as `RegExp.source` writes them.
+
+```ts
+shapesToTurtle([Patterns], {prefixes: {field: 'https://example.org/field/'}})
+```
+
+Registered after the built-in shapes: `Patterns`.
+
+```turtle
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix field: <https://example.org/field/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://linked.cm/shape/field-notes/Patterns>
+  a sh:NodeShape ;
+  sh:property <https://linked.cm/shape/field-notes/Patterns.empty> ;
+  sh:property <https://linked.cm/shape/field-notes/Patterns.lineEndEscaped> ;
+  sh:property <https://linked.cm/shape/field-notes/Patterns.lineEnds> ;
+  sh:property <https://linked.cm/shape/field-notes/Patterns.slash> ;
+  sh:property <https://linked.cm/shape/field-notes/Patterns.slashEscaped> ;
+  sh:property <https://linked.cm/shape/field-notes/Patterns.slashInClass> ;
+  sh:targetClass field:Patterns .
+
+<https://linked.cm/shape/field-notes/Patterns.empty>
+  a sh:PropertyShape ;
+  rdfs:label "empty" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:empty ;
+  sh:pattern "(?:)" .
+
+<https://linked.cm/shape/field-notes/Patterns.lineEndEscaped>
+  a sh:PropertyShape ;
+  rdfs:label "lineEndEscaped" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:lineEndEscaped ;
+  sh:pattern "a\\nb\\\\\\n" .
+
+<https://linked.cm/shape/field-notes/Patterns.lineEnds>
+  a sh:PropertyShape ;
+  rdfs:label "lineEnds" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:lineEnds ;
+  sh:pattern "a\\nb\\r[\\n]\\u2028\\u2029\t" .
+
+<https://linked.cm/shape/field-notes/Patterns.slash>
+  a sh:PropertyShape ;
+  rdfs:label "slash" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:slash ;
+  sh:pattern "^a\\/b$" .
+
+<https://linked.cm/shape/field-notes/Patterns.slashEscaped>
+  a sh:PropertyShape ;
+  rdfs:label "slashEscaped" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:slashEscaped ;
+  sh:pattern "^a\\/b$" .
+
+<https://linked.cm/shape/field-notes/Patterns.slashInClass>
+  a sh:PropertyShape ;
+  rdfs:label "slashInClass" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:slashInClass ;
+  sh:pattern "[[/\\]/]\\/\\[\\/" .
+```
+
+#### `turtle.shapes/Sealed`
+
+Disallowed properties: 0 only in place of a `maxCount` the property itself states.
+
+```ts
+shapesToTurtle([Sealed], {prefixes: {field: 'https://example.org/field/'}})
+```
+
+Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`.
+
+```turtle
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix field: <https://example.org/field/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://linked.cm/shape/field-notes/Sealed>
+  a sh:NodeShape ;
+  sh:property <https://linked.cm/shape/field-notes/Sealed.listed> ;
+  sh:property <https://linked.cm/shape/field-notes/Sealed.narrowed> ;
+  sh:property <https://linked.cm/shape/field-notes/Sealed.stated> ;
+  sh:property <https://linked.cm/shape/field-notes/Sealed.unlimited> ;
+  sh:targetClass field:Sealed ;
+  core:isExtending <https://linked.cm/shape/field-notes/HalfSealed> .
+
+<https://linked.cm/shape/field-notes/Sealed.listed>
+  a sh:PropertyShape ;
+  rdfs:label "listed" ;
+  sh:maxCount "1"^^xsd:integer ;
+  sh:node <https://linked.cm/shape/core/List> ;
+  sh:path field:listed ;
+  core:contains "true"^^xsd:boolean .
+
+<https://linked.cm/shape/field-notes/Sealed.narrowed>
+  a sh:PropertyShape ;
+  rdfs:label "narrowed" ;
+  sh:maxCount "2"^^xsd:integer ;
+  sh:maxLength "9"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:narrowed .
+
+<https://linked.cm/shape/field-notes/Sealed.stated>
+  a sh:PropertyShape ;
+  rdfs:label "stated" ;
+  sh:maxCount "0"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:stated .
+
+<https://linked.cm/shape/field-notes/Sealed.unlimited>
+  a sh:PropertyShape ;
+  rdfs:label "unlimited" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:unlimited .
+```
+
 ## turtle.options
 
 Several shapes, prefixes, and what is refused.
@@ -3774,6 +3902,8 @@ A package: its shape namespace is the empty prefix.
 packageShapesTurtle(FIELD_PACKAGE, {prefixes: {field: FIELD}})
 ```
 
+Registered after the built-in shapes: `Person`, `Employee`, `Pet`, `Dog`, `Metric`, `Topic`, `Section`, `Entry`, `Article`, `PressRelease`, `Part`, `SubTopic`, `IndexCard`, `Trail`, `Specimen`, `Crate`.
+
 ```turtle
 @prefix : <https://linked.cm/shape/field-notes/> .
 @prefix core: <https://linked.cm/ont/core/> .
@@ -4851,6 +4981,40 @@ linked-shape-sync/5
 ```
 
 SHA-256: `592de3b5f6cb77f8141044c7355584cd48709cc43c278c8ed15110eb0c1b7097`
+
+#### `shape-hash.shapes/Patterns`
+
+Patterns are hashed as `RegExp.source` writes them.
+
+```ts
+shapeSyncHash(buildNodeShapeData(Patterns.shape, Patterns.shape.id), Patterns.shape.id)
+```
+
+Registered after the built-in shapes: `Patterns`.
+
+```text
+linked-shape-sync/5
+{"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/Patterns.empty","label":"empty","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/empty"},"pattern":"(?:)"},{"__id":"https://linked.cm/shape/field-notes/Patterns.lineEndEscaped","label":"lineEndEscaped","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/lineEndEscaped"},"pattern":"a\\nb\\\\\\n"},{"__id":"https://linked.cm/shape/field-notes/Patterns.lineEnds","label":"lineEnds","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/lineEnds"},"pattern":"a\\nb\\r[\\n]\\u2028\\u2029\t"},{"__id":"https://linked.cm/shape/field-notes/Patterns.slash","label":"slash","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/slash"},"pattern":"^a\\/b$"},{"__id":"https://linked.cm/shape/field-notes/Patterns.slashEscaped","label":"slashEscaped","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/slashEscaped"},"pattern":"^a\\/b$"},{"__id":"https://linked.cm/shape/field-notes/Patterns.slashInClass","label":"slashInClass","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/slashInClass"},"pattern":"[[/\\]/]\\/\\[\\/"}],"targetClass":{"id":"https://example.org/field/Patterns"}},"iri":"https://linked.cm/shape/field-notes/Patterns"}
+```
+
+SHA-256: `744a9bc8bfe53676ddf9dafd569403a6ff0f05e11d13fde8df27a30d89d78e6e`
+
+#### `shape-hash.shapes/Sealed`
+
+Disallowed properties: 0 only in place of a `maxCount` the property itself states.
+
+```ts
+shapeSyncHash(buildNodeShapeData(Sealed.shape, Sealed.shape.id), Sealed.shape.id)
+```
+
+Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`.
+
+```text
+linked-shape-sync/5
+{"data":{"extends":{"id":"https://linked.cm/shape/field-notes/HalfSealed"},"generatedShapes":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://example.org/field/listed"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://example.org/field/Sealed"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://example.org/field/listed"}]}],"properties":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed","contains":b:true,"label":"listed","maxCount":n:1,"path":{"id":"https://example.org/field/listed"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.narrowed","label":"narrowed","maxCount":n:2,"maxLength":n:9,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/narrowed"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.stated","label":"stated","maxCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/stated"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.unlimited","label":"unlimited","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/unlimited"}}],"targetClass":{"id":"https://example.org/field/Sealed"}},"iri":"https://linked.cm/shape/field-notes/Sealed"}
+```
+
+SHA-256: `de9c964ebc5ea1c9907ba5952e55f8f8b78a8de43c50273ea1c13a2be819e3b7`
 
 #### `shape-hash.shapes/core-Shape`
 
@@ -14458,6 +14622,8 @@ A registered shape has the IRI of a generated constraint.
 ```ts
 syncShape(Section)
 ```
+
+Registered after the built-in shapes: `Section`, `Section.subsections.singleOwner`.
 
 Refused:
 

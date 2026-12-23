@@ -101,6 +101,13 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"pets.as(Dog).guardDogLevel\":{\"direction\":\"ASC\",\"where\":{\"as(Dog).guardDogLevel\":{\">\":1}},\"whereIndex\":0}}]}"
     },
     {
+      "id": "select.sort/filtered-class-relation",
+      "title": "filtered on a relation with only a `class`: the condition starts from the shape for that class",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).orderBy((a) => a.topics.as(Topic).where((t) => t.name.equals('Birds')).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"sortBy\":[{\"topics.as(Topic).name\":{\"direction\":\"ASC\",\"where\":{\"name\":\"Birds\"},\"whereIndex\":0}}]}"
+    },
+    {
       "id": "select.sort/cast",
       "title": "by a cast path",
       "kind": "select",

@@ -408,6 +408,7 @@
       "title": "Preloading what a component needs",
       "cases": [
         "select.preload/field",
+        "select.preload/field-min",
         "select.preload/field-set",
         "select.preload/fieldset-component",
         "select.preload/builder",
@@ -470,6 +471,7 @@
         "select.sort/filtered-second",
         "select.sort/filtered-and",
         "select.sort/filtered-cast",
+        "select.sort/filtered-class-relation",
         "select.sort/cast",
         "select.sort/replaced",
         "select.sort/aggregate",
@@ -613,6 +615,7 @@
       "title": "A condition on a multi-valued path holds when some value meets it",
       "cases": [
         "where.implicit-some/literal-set",
+        "where.implicit-some/untyped-relation",
         "where.implicit-some/through-relation",
         "where.implicit-some/through-two",
         "where.implicit-some/relation-set",
@@ -658,6 +661,7 @@
         "where.one-of/subject",
         "where.one-of/subject-not",
         "where.one-of/computed-members",
+        "where.one-of/node-paths",
         "where.one-of/empty",
         "where.one-of/computed",
         "where.one-of/computed-not",
@@ -709,6 +713,8 @@
         "where.quantifiers/member-one-of",
         "where.quantifiers/member-defined",
         "where.quantifiers/comparison",
+        "where.quantifiers/untyped-relation",
+        "where.quantifiers/untyped-relation-none",
         "where.quantifiers/outer-path",
         "where.quantifiers/two-of-the-member",
         "where.quantifiers/some-not",
@@ -1146,6 +1152,8 @@
         "create/id",
         "create/id-reserved-key",
         "create/with-id",
+        "create/prefixed-ids",
+        "create/with-prefixed-id",
         "create/undefined",
         "create/null",
         "create/expression",
@@ -1230,6 +1238,7 @@
         "update/no-target",
         "update/no-data",
         "update/top-level-id",
+        "update/prefixed-references",
         "update/unknown-prefix",
         "update/into"
       ]
@@ -1306,6 +1315,7 @@
         "delete/several",
         "delete/strings",
         "delete/string",
+        "delete/prefixed-reference",
         "delete/duplicate",
         "delete/all",
         "delete/all-builder",
@@ -1864,7 +1874,9 @@
         "turtle.shapes/Trail",
         "turtle.shapes/Specimen",
         "turtle.shapes/Crate",
-        "turtle.shapes/Extended"
+        "turtle.shapes/Extended",
+        "turtle.shapes/Patterns",
+        "turtle.shapes/Sealed"
       ]
     },
     {
@@ -1952,6 +1964,8 @@
         "shape-hash.shapes/Specimen",
         "shape-hash.shapes/Crate",
         "shape-hash.shapes/Extended",
+        "shape-hash.shapes/Patterns",
+        "shape-hash.shapes/Sealed",
         "shape-hash.shapes/core-Shape",
         "shape-hash.shapes/core-NodeShape",
         "shape-hash.shapes/core-PropertyShape",

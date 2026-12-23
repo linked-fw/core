@@ -3,8 +3,7 @@
  * and option types is used by a case (or a contract shape), or is listed here with the reason it has
  * no JSON of its own. A member added to core fails the contract test until it has one or the other.
  */
-import {readFileSync} from 'node:fs';
-import {readFunctions, readMembers} from './source';
+import {readFunctions, readMembers, readSource} from './source';
 
 interface Surface {
   title: string;
@@ -12,6 +11,10 @@ interface Surface {
   from: string[];
   /** Feature ids (or their prefixes) whose cases count; `shapes` for the declarations of the fixture shapes. */
   usedBy: string[] | 'shapes';
+  /** Called on the class itself, by this name; any other surface counts calls on an instance only. */
+  statics?: RegExp;
+  /** `statics` are the only calls that count. */
+  staticOnly?: boolean;
   /** The members are options, given as keys, not called. */
   options?: boolean;
   /** Member → why it has no case. */
@@ -32,6 +35,8 @@ const INTERNAL = 'internal to core';
 const PLUMBING = 'reads the query back, no JSON of its own';
 const CATALOG = 'a second set of shapes for one query, which a library may design its own way';
 const ADAPTER = 'makes a class for a shape given as data';
+/** The class of a shape: `Person`, not `FieldSet`, `Expr` or a builder. */
+const SHAPE_CLASS = /^(?!FieldSet$|Expr$)(?!.*(Builder|Graph)$)/;
 const PROMISE = {exec: RUNS, live: RUNS, then: RUNS, catch: RUNS, finally: RUNS};
 const BUILDER = {
   ...PROMISE,
@@ -47,7 +52,7 @@ const SURFACES: Surface[] = [
   {
     title: 'Shape (statics)',
     from: ['shapes/Shape.ts#Shape'],
-    usedBy: ['select', 'count', 'ask', 'create', 'update', 'upsert', 'delete', 'group-by', 'context', 'where', 'expr'],
+    usedBy: ['select', 'count', 'ask', 'create', 'update', 'upsert', 'delete', 'group-by', 'context', 'where', 'expr'], statics: SHAPE_CLASS, staticOnly: true,
     without: {
       targetClass: 'part of a declaration, see `shapes.json`',
       shape: 'the metadata, see `shapes.json`',
@@ -64,7 +69,7 @@ const SURFACES: Surface[] = [
   {
     title: 'Select',
     from: ['queries/QueryBuilder.ts#SelectBuilder'],
-    usedBy: ['select', 'count', 'ask', 'group-by', 'where'],
+    usedBy: ['select', 'count', 'ask', 'group-by', 'where'], statics: /^(Select|Query)Builder$/,
     without: {
       ...BUILDER,
       hasPendingContext: PLUMBING,
@@ -80,20 +85,20 @@ const SURFACES: Surface[] = [
     without: {...BUILDER, keys: PLUMBING},
   },
   {title: 'Grouped select: a field in `having`', from: ['queries/GroupedSelectBuilder.ts#GroupField'], usedBy: ['group-by']},
-  {title: 'Count', from: ['queries/CountBuilder.ts#CountBuilder'], usedBy: ['count'], without: {...BUILDER, of: INTERNAL}},
-  {title: 'Ask', from: ['queries/AskBuilder.ts#AskBuilder'], usedBy: ['ask'], without: {...BUILDER, of: INTERNAL}},
-  {title: 'Create', from: ['queries/CreateBuilder.ts#CreateBuilder'], usedBy: ['create', 'values'], without: BUILDER},
-  {title: 'Update and upsert', from: ['queries/UpdateBuilder.ts#UpdateBuilder'], usedBy: ['update', 'upsert'], without: BUILDER},
+  {title: 'Count', from: ['queries/CountBuilder.ts#CountBuilder'], usedBy: ['count'], statics: /^CountBuilder$/, without: {...BUILDER, of: INTERNAL}},
+  {title: 'Ask', from: ['queries/AskBuilder.ts#AskBuilder'], usedBy: ['ask'], statics: /^AskBuilder$/, without: {...BUILDER, of: INTERNAL}},
+  {title: 'Create', from: ['queries/CreateBuilder.ts#CreateBuilder'], usedBy: ['create', 'values'], statics: /^CreateBuilder$/, without: BUILDER},
+  {title: 'Update and upsert', from: ['queries/UpdateBuilder.ts#UpdateBuilder'], usedBy: ['update', 'upsert'], statics: /^UpdateBuilder$/, without: BUILDER},
   {
     title: 'Delete',
     from: ['queries/DeleteBuilder.ts#DeleteBuilder'],
-    usedBy: ['delete'],
+    usedBy: ['delete'], statics: /^DeleteBuilder$/,
     without: {...BUILDER, isShapeless: PLUMBING},
   },
   {
     title: 'Triples',
     from: ['queries/TriplesBuilder.ts#TriplesBuilder'],
-    usedBy: ['triples'],
+    usedBy: ['triples'], statics: /^TriplesBuilder$/,
     without: {then: RUNS, catch: RUNS, of: INTERNAL},
   },
   {
@@ -108,7 +113,7 @@ const SURFACES: Surface[] = [
       'shapes/NamedGraph.ts#GraphCreateBuilder',
       'shapes/NamedGraph.ts#GraphUpdateBuilder',
     ],
-    usedBy: ['graph-queries', 'triples'],
+    usedBy: ['graph-queries', 'triples'], statics: /Graph$/,
     without: {
       then: RUNS,
       catch: RUNS,
@@ -132,7 +137,7 @@ const SURFACES: Surface[] = [
   {
     title: 'FieldSet',
     from: ['queries/FieldSet.ts#FieldSet'],
-    usedBy: ['fieldset', 'select'],
+    usedBy: ['fieldset', 'select'], statics: /^FieldSet$/,
     without: {
       ...BUILDER,
       entries: PLUMBING,
@@ -215,7 +220,7 @@ const SURFACES: Surface[] = [
     usedBy: ['expr.aggregates', 'group-by'],
   },
   {title: 'Expressions: on a computed value', from: ['expressions/ExpressionNode.ts#ExpressionNode'], usedBy: ['expr', 'where']},
-  {title: '`Expr` functions', from: ['expressions/Expr.ts#Expr'], usedBy: ['expr']},
+  {title: '`Expr` functions', from: ['expressions/Expr.ts#Expr'], usedBy: ['expr'], statics: /^Expr$/, staticOnly: true},
   {
     title: 'Options of a shape',
     from: ['utils/Package.ts#ShapeConfig'],
@@ -308,8 +313,8 @@ const inFeatures = (id: string, features: string[]): boolean => {
 const SHAPE_SOURCES = ['src/test-helpers/query-fixtures.ts', 'src/test-helpers/wire-contract/shapes.ts'];
 
 export function coverageOf(results: {id: string; ts: string; error?: unknown}[]): CoverageRow[] {
-  const shapeText = SHAPE_SOURCES.map((path) => readFileSync(path, 'utf8')).join('\n');
-  return SURFACES.flatMap(({title, from, usedBy, options, without = {}}) => {
+  const shapeText = SHAPE_SOURCES.map((path) => readSource(path)).join('\n');
+  return SURFACES.flatMap(({title, from, usedBy, statics, staticOnly, options, without = {}}) => {
     const members = new Set(
       from.flatMap((ref) => {
         const [path, declaration] = ref.split('#');
@@ -328,8 +333,14 @@ export function coverageOf(results: {id: string; ts: string; error?: unknown}[])
         return {surface: title, member, cases: new RegExp(`\\b${member}[:,]`).test(shapeText) ? ['`shapes.json`'] : []};
       }
       const name = member.replace('$', '\\$');
-      const use = new RegExp(options ? `\\b${name}:` : `${isFunction ? '\\b' : '\\.'}${name}\\b\\s*[(<]`);
-      const using = results.filter(({id, ts}) => inFeatures(id, usedBy) && use.test(ts));
+      const uses = (ts: string): boolean => {
+        if (options) return new RegExp(`\\b${name}:`).test(ts);
+        if (isFunction) return new RegExp(`\\b${name}\\b\\s*[(<]`).test(ts);
+        // The same name on two APIs is told apart by what it is called on: a class, by its name, or an instance.
+        const calls = ts.matchAll(new RegExp(`(?:\\b([A-Z]\\w*)\\s*)?\\.${name}\\b\\s*[(<]`, 'g'));
+        return [...calls].some(([, className]) => (className ? !!statics?.test(className) : !staticOnly));
+      };
+      const using = results.filter(({id, ts}) => inFeatures(id, usedBy) && uses(ts));
       const written = using.filter(({error}) => error === undefined);
       const refused = written.length === 0 && using.length > 0;
       return {surface: title, member, cases: (refused ? using : written).map(({id}) => id), ...(refused && {refused})};

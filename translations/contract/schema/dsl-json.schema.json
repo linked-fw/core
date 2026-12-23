@@ -725,8 +725,7 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/sortEntry"
-          },
-          "minItems": 1
+          }
         },
         "minusEntries": {
           "type": "array",
@@ -1211,7 +1210,31 @@
       "required": [
         "kind"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "subject"
+          ]
+        },
+        {
+          "required": [
+            "object"
+          ]
+        },
+        {
+          "required": [
+            "graphs"
+          ]
+        }
+      ],
+      "not": {
+        "required": [
+          "subject",
+          "predicate",
+          "object"
+        ]
+      }
     },
     "triplesTerms": {
       "type": "object",
@@ -1249,7 +1272,76 @@
       "required": [
         "kind"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "objects"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "object"
+                ]
+              },
+              {
+                "required": [
+                  "predicates"
+                ]
+              },
+              {
+                "required": [
+                  "subject",
+                  "predicate"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "predicates"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "subject"
+              ]
+            },
+            {
+              "required": [
+                "object"
+              ]
+            },
+            {
+              "required": [
+                "graphs"
+              ]
+            }
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "objects"
+                ]
+              },
+              {
+                "required": [
+                  "predicate"
+                ]
+              },
+              {
+                "required": [
+                  "subject",
+                  "object"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     "graphQuery": {
       "anyOf": [

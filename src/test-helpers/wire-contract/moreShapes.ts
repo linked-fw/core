@@ -7,7 +7,7 @@ import type {ShapeSet} from '../../collections/ShapeSet';
 import {shacl} from '../../ontologies/shacl';
 import {xsd} from '../../ontologies/xsd';
 import type {NodeShapeWire} from '../../shapes/nodeShapeWire';
-import {literalProperty, objectProperty} from '../../shapes/SHACL';
+import {disallowProperty, literalProperty, objectProperty} from '../../shapes/SHACL';
 import {Shape} from '../../shapes/Shape';
 import {acme, FIELD, field, linkedShape, Topic} from './shapes';
 
@@ -171,6 +171,110 @@ export class Crate extends Shape {
 export class Clash extends Shape {
   static targetClass = field('Clash');
 }
+
+/** Patterns as a user writes them; the metadata has the text `RegExp.source` gives. Registered by its own cases only. */
+@linkedShape
+export class Patterns extends Shape {
+  static targetClass = field('Patterns');
+
+  @literalProperty({path: field('slash'), pattern: new RegExp('^a/b$')})
+  get slash(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('slashEscaped'), pattern: new RegExp('^a\\/b$')})
+  get slashEscaped(): string[] {
+    return [];
+  }
+
+  /** Not escaped inside a class, whatever the class holds. */
+  @literalProperty({path: field('slashInClass'), pattern: new RegExp('[[/\\]/]/\\[/')})
+  get slashInClass(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('lineEnds'), pattern: new RegExp('a\nb\r[\n]\u2028\u2029\t')})
+  get lineEnds(): string[] {
+    return [];
+  }
+
+  /** A line end that has a backslash already keeps one. */
+  @literalProperty({path: field('lineEndEscaped'), pattern: new RegExp('a\\\nb\\\\\n')})
+  get lineEndEscaped(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('empty'), pattern: new RegExp('')})
+  get empty(): string[] {
+    return [];
+  }
+}
+
+/** What `Sealed` disallows, each with another origin of its `maxCount`. */
+@linkedShape
+export class Unsealed extends Shape {
+  static targetClass = field('Unsealed');
+
+  @literalProperty({path: field('stated'), maxCount: 3})
+  get stated(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('unlimited')})
+  get unlimited(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('listed'), list: true})
+  get listed(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('narrowed'), maxCount: 2})
+  get narrowed(): string[] {
+    return [];
+  }
+}
+
+/** Overrides `narrowed` without a `maxCount` of its own. */
+@linkedShape
+export class HalfSealed extends Unsealed {
+  static targetClass = field('HalfSealed');
+
+  @literalProperty({path: field('narrowed'), maxLength: 9})
+  get narrowed(): string[] {
+    return [];
+  }
+}
+
+/** Registered by its own cases only, like the two above. */
+@linkedShape
+export class Sealed extends HalfSealed {
+  static targetClass = field('Sealed');
+
+  @disallowProperty
+  get stated(): string[] {
+    return [];
+  }
+
+  @disallowProperty
+  get unlimited(): string[] {
+    return [];
+  }
+
+  @disallowProperty
+  get listed(): string[] {
+    return [];
+  }
+
+  @disallowProperty
+  get narrowed(): string[] {
+    return [];
+  }
+}
+
+/** The shapes that are registered by their own cases only. */
+export const separateShapes = [Clash, Patterns, Unsealed, HalfSealed, Sealed];
 
 export const moreShapes = [SubTopic, IndexCard, Trail, Specimen, Crate];
 

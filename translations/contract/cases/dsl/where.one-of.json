@@ -66,6 +66,13 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"oneOf\":[[\"STR\",{\"@path\":\"hobby\"}],\"Moa\"]}}}"
     },
     {
+      "id": "where.one-of/node-paths",
+      "title": "paths to nodes as members, the subject itself too",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([p.firstPet, p] as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@path\":\"firstPet\"},{\"@path\":\"\"}]}}}"
+    },
+    {
       "id": "where.one-of/empty",
       "title": "an empty list",
       "kind": "select",

@@ -17,11 +17,11 @@ Translations of the DSL to other languages must write the same JSON as core, byt
 ### Changes
 
 - `translations/contract/SPEC.md`: the encoder, rule by rule, with key orders, expression heads, casts, quantifiers, validation and refusals. `README.md`: how a language pins and uses the contract, and how to change it.
-- `cases/dsl/`, `features.json`, `CASES.md`: 1075 cases in 87 features. `COVERAGE.md`: every public member of the DSL and its cases.
+- `cases/dsl/`, `features.json`, `CASES.md`: 1085 cases in 87 features. `COVERAGE.md`: every public member of the DSL and its cases.
 - `shapes.json`: 20 shapes, with metadata and declarations. `schema/dsl-json.schema.json`: every envelope.
-- `version.json`: wire version 1.10, contract version 1.10.0, digest.
-- `src/test-helpers/wire-contract/`: the case definitions and the generator. `src/tests/wire-contract.test.ts`: seven tests.
-- `package.json`: the script `contract:update`.
+- `version.json`: wire version 1.10, contract version (1.10.2 now) and digest.
+- `src/test-helpers/wire-contract/`: the case definitions and the generator. `src/tests/wire-contract.test.ts`: nine tests.
+- `package.json`, `jest.contract.config.cjs`: the script `contract:update`, which never contacts a store.
 - `docs/backlog/121-dsl-json-encoder-findings.md`: what the contract showed about core.
 
 ### Verification
@@ -30,12 +30,12 @@ Translations of the DSL to other languages must write the same JSON as core, byt
 
 ```
 Test Suites: 19 skipped, 163 passed, 163 of 182 total
-Tests:       624 skipped, 2936 passed, 3560 total
+Tests:       624 skipped, 2938 passed, 3562 total
 ```
 
-Before this work: 162 suites and 2929 tests passed. `npm run contract:update` leaves git clean, also with `TZ=Asia/Tokyo`. The digest recomputed with the shell command in the README equals the one in `version.json`. `npm pack --dry-run` lists nothing under `translations/`. The key orders in `SPEC.md` were checked by a script against all 923 envelopes: none differs.
+Before this work: 162 suites and 2929 tests passed. `npm run contract:update` leaves git clean, also with `TZ=Asia/Tokyo`. The digest recomputed with the shell command in the README equals the one in `version.json`. `npm pack --dry-run` lists nothing under `translations/`. The key orders in `SPEC.md` were checked by a script against the 923 envelopes of 1.10.0: none differs.
 
-The specification was read once more as someone who has only the folder; that added the rules and cases for outer paths and for contexts that have a value. No second encoder has been written from it yet; the first language will be that test.
+The specification was read once more as someone who has only the folder; that added the rules and cases for outer paths and for contexts that have a value. The first languages have since been written from it; what they missed is in 1.10.2, below.
 
 ### Deviations
 
@@ -45,7 +45,7 @@ The specification was read once more as someone who has only the folder; that ad
 
 ### Follow-ups
 
-- Core's own oddities, 22 of them: `docs/backlog/121-dsl-json-encoder-findings.md`. The contract records today's behaviour; a fix is a new contract version.
+- Core's own oddities, 44 with those of report 123: `docs/backlog/121-dsl-json-encoder-findings.md`. The contract records today's behaviour; a fix is a new contract version.
 - `cases/shapes/` (registry, shapes to Turtle, shape sync) is the next step of `docs/plans/122-language-translations.md`.
 
 ## Details
@@ -59,17 +59,17 @@ The specification was read once more as someone who has only the folder; that ad
 | Group | Features | JSON | Refused |
 | --- | --- | --- | --- |
 | `shape` | 14 | 3 | 20 |
-| `select` | 19 | 205 | 21 |
+| `select` | 19 | 207 | 21 |
 | `transactions` | 1 | 6 | 2 |
-| `where` | 13 | 169 | 4 |
+| `where` | 13 | 173 | 4 |
 | `context` | 1 | 22 | 0 |
 | `expr` | 11 | 112 | 7 |
 | `values` | 4 | 31 | 0 |
-| `create` | 2 | 29 | 8 |
+| `create` | 2 | 31 | 8 |
 | `mutation` | 1 | 10 | 4 |
-| `update` | 4 | 44 | 8 |
+| `update` | 4 | 45 | 8 |
 | `upsert` | 1 | 4 | 4 |
-| `delete` | 2 | 14 | 7 |
+| `delete` | 2 | 15 | 7 |
 | `validation` | 1 | 8 | 26 |
 | `count` | 1 | 14 | 1 |
 | `ask` | 1 | 11 | 1 |
@@ -78,7 +78,7 @@ The specification was read once more as someone who has only the folder; that ad
 | `graph-queries` | 1 | 17 | 6 |
 | `fieldset` | 3 | 27 | 7 |
 | `fixtures` | 3 | 149 | 0 |
-| all | 87 | 923 | 152 |
+| all | 87 | 933 | 152 |
 
 Shape features without cases (8) are checked against the metadata in `shapes.json`.
 
@@ -90,7 +90,17 @@ Shape features without cases (8) are checked against the metadata in `shapes.jso
 - **Refusals count, messages do not.** A library must refuse the same queries; the wording and the moment are its own. What a type system makes impossible is listed as not expressible.
 - **Core's oddities are in the contract**, listed in SPEC section 19. A contract that corrected them would fail against core.
 - **The prefix is `ex:`.** The cases first used `data:`, which core reads as a URI scheme and never expands, so they did not test expansion. `select.target/scheme` covers the schemes.
-- `schema/dsl-json.schema.json` is written by hand and checked against every case and four wrong envelopes. It counts for the digest.
+- `schema/dsl-json.schema.json` is written by hand and checked against every case and a list of wrong envelopes. It counts for the digest.
+
+### Revision 1.10.2
+
+What the PHP, Python and Rust libraries and a review of the pull request found. No existing `wire`, Turtle, hash or error changed; ten `dsl` cases are new.
+
+- **The rule for queries without a case** is in the contract's README: core's bytes, or a refusal. SPEC section 19 lists the queries of which core loses a part; a library may refuse those, and no case shows them.
+- **SPEC corrected** where it promised what core does not do: arithmetic on `.size()`, `{id}` in `.from()`, `requires` from a preloaded component, a path in `equals` of a node, prefixes in ids. The order `condition.and(quantifier)` works in every library; the two refusal cases say so in a note.
+- **Schema**: a triples read needs a scope and cannot fix all three positions, a terms read has exactly one list, and `sortBy` may be empty. Eleven wrong envelopes are tested instead of four.
+- **Generator**: `contract:update` has its own Jest config without the live store's setup, teardown and reporter. Sources are read with `\n` line ends, whatever the checkout has (checked with CRLF sources: same files). The digest test hashes the folder on disk (checked with a stray file: it fails). Coverage tells `FieldSet.for` from `Person.select().for`, and `Expr.count` from `Person.count`, by what the call is on; it does not know types, so a method of two instances with one name counts for both.
+- **Left as it is**: the schema refuses `null` in `@remove` and negative or fractional `limit`, though core writes them. They are among the queries a library may refuse, and no reader can use them.
 
 ### Adding to it
 

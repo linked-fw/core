@@ -173,6 +173,13 @@
       }
     },
     {
+      "id": "update/prefixed-references",
+      "title": "a target or value given as `{id}` is not expanded",
+      "kind": "update",
+      "ts": "Person.update({bestFriend: {id: 'ex:p2'}, friends: {add: [{id: 'ex:p3'}], remove: [{id: 'ex:p4'}]}}).for({id: 'ex:p1'})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"ex:p2\"},\"friends\":{\"@add\":[{\"@id\":\"ex:p3\"}],\"@remove\":[\"ex:p4\"]}},\"targetId\":\"ex:p1\"}"
+    },
+    {
       "id": "update/unknown-prefix",
       "title": "an unknown prefix",
       "ts": "Person.update({hobby: 'Chess'}).for('nope:p1')",

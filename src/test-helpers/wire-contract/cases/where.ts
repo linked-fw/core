@@ -3,6 +3,9 @@ import {Expr} from '../../../expressions/Expr';
 import {feature, refused, wire} from '../define';
 import {Article, Dog, Employee, entity, field, Metric, PathNode, Person, Pet, Topic} from './common';
 
+const EITHER_ORDER =
+  'Core\'s builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see "Where a case is silent" in the README.';
+
 export const whereFeatures = [
   feature('where.equals', 'Equality', [
     wire('string', 'a string', () => Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))),
@@ -33,6 +36,9 @@ export const whereFeatures = [
 
   feature('where.implicit-some', 'A condition on a multi-valued path holds when some value meets it', [
     wire('literal-set', 'a multi-valued literal', () => Person.select((p) => p.name).where((p) => p.nickNames.equals('Sem'))),
+    wire('untyped-relation', 'a relation that names neither a shape nor a class', () =>
+      Article.select((a) => a.title).where((a) => (a.sources as any).equals(field('Archive'))),
+    ),
     wire('through-relation', 'a property of some member: an ordinary path', () => Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa'))),
     wire('through-two', 'through two relations', () => Person.select((p) => p.name).where((p) => p.friends.friends.name.equals('Moa'))),
     wire('relation-set', '`equals` on a multi-valued relation is a quantifier', () =>
@@ -74,6 +80,9 @@ export const whereFeatures = [
     wire('subject', 'the subject is one of', () => Person.select((p) => p.name).where((p) => p.oneOf([entity('p1'), entity('p2')]))),
     wire('subject-not', 'the subject is none of', () => Person.select((p) => p.name).where((p) => p.notOneOf([entity('p1')]))),
     wire('computed-members', 'computed members of the list', () => Person.select((p) => p.name).where((p) => p.name.oneOf([p.hobby.str(), 'Moa']))),
+    wire('node-paths', 'paths to nodes as members, the subject itself too', () =>
+      Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([p.firstPet, p] as any)),
+    ),
     wire('empty', 'an empty list', () => Person.select((p) => p.name).where((p) => p.hobby.oneOf([]))),
     wire('computed', 'a computed value', () => Person.select((p) => p.name).where((p) => p.name.lcase().oneOf(['moa', 'jinx']))),
     wire('computed-not', 'a computed value is not one of', () => Person.select((p) => p.name).where((p) => p.name.lcase().notOneOf(['moa']))),
@@ -166,6 +175,12 @@ export const whereFeatures = [
     wire('member-defined', 'the member has a value', () => Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.isDefined()))),
     wire('comparison', 'a comparison', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(new Date('2000-01-01')))),
+    ),
+    wire('untyped-relation', 'on a relation that names neither a shape nor a class: the members are read as the root shape, and the key says so', () =>
+      Article.select((a) => a.title).where((a) => (a.sources as any).some((s: any) => s.label.equals('Archive'))),
+    ),
+    wire('untyped-relation-none', 'the same with another quantifier', () =>
+      Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => s.label.equals('Archive'))),
     ),
     wire('outer-path', 'a path of the outer node is written like one of the member', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name))),
@@ -310,9 +325,11 @@ export const whereFeatures = [
     ),
     refused('condition-first', 'a plain condition cannot be followed by a quantifier: put the quantifier first', () =>
       Person.select((p) => p.name).where((p) => p.name.equals('Semmy').and(p.friends.some((f) => f.name.equals('Jinx')) as never)),
+      EITHER_ORDER,
     ),
     refused('condition-first-or', 'the same for `or`', () =>
       Person.select((p) => p.name).where((p) => p.name.equals('Semmy').or(p.friends.some((f) => f.name.equals('Jinx')) as never)),
+      EITHER_ORDER,
     ),
   ]),
 

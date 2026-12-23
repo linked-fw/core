@@ -113,7 +113,7 @@ export const hashes = define('hash') as (
   id: string,
   title: string,
   run: () => {iri: string; data: Record<string, unknown>},
-  setup?: {ts?: string; note?: string},
+  setup?: LayerSetup & {ts?: string; note?: string},
 ) => LayerCase;
 /** A sync against a dataset that records what it receives. */
 export const syncs = define('sync') as (
@@ -273,7 +273,7 @@ async function runSync(definition: LayerCase): Promise<Partial<LayerResult>> {
 async function evaluate(definition: LayerCase): Promise<Partial<LayerResult>> {
   switch (definition.mode) {
     case 'sync':
-      return {registered: (definition.registered ?? layerFixtures).map((cls) => cls.shape.label), ...(await runSync(definition))};
+      return runSync(definition);
     case 'value':
       return {result: plain(await definition.run())};
     case 'turtle':
@@ -292,7 +292,9 @@ async function evaluate(definition: LayerCase): Promise<Partial<LayerResult>> {
 }
 
 export async function runLayerCase(id: string, definition: LayerCase, source: string): Promise<LayerResult> {
-  const {title, note, registered = layerFixtures} = definition;
+  const {title, note, mode, registered = layerFixtures} = definition;
   const outcome = await withRegistered(registered, () => evaluate(definition));
-  return {id, title, ts: definition.ts ?? source, ...outcome, ...(note && {note})};
+  // A sync shows it always, since the envelopes follow from it; another case only when it is not the usual set.
+  const shown = (mode === 'sync' || definition.registered) && {registered: registered.map((cls) => cls.shape.label)};
+  return {id, title, ts: definition.ts ?? source, ...shown, ...outcome, ...(note && {note})};
 }

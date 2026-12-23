@@ -42,6 +42,10 @@
       "id": "shape-sync.failures/generated-iri",
       "title": "a registered shape has the IRI of a generated constraint",
       "ts": "syncShape(Section)",
+      "registered": [
+        "Section",
+        "Section.subsections.singleOwner"
+      ],
       "error": {
         "name": "Error",
         "message": "Shape IRI https://linked.cm/shape/field-notes/Section.subsections.singleOwner collides with a generated single-owner shape"

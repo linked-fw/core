@@ -87,6 +87,28 @@
       "hash": "592de3b5f6cb77f8141044c7355584cd48709cc43c278c8ed15110eb0c1b7097"
     },
     {
+      "id": "shape-hash.shapes/Patterns",
+      "title": "patterns are hashed as `RegExp.source` writes them",
+      "ts": "shapeSyncHash(buildNodeShapeData(Patterns.shape, Patterns.shape.id), Patterns.shape.id)",
+      "registered": [
+        "Patterns"
+      ],
+      "canonical": "linked-shape-sync/5\n{\"data\":{\"properties\":[{\"__id\":\"https://linked.cm/shape/field-notes/Patterns.empty\",\"label\":\"empty\",\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/empty\"},\"pattern\":\"(?:)\"},{\"__id\":\"https://linked.cm/shape/field-notes/Patterns.lineEndEscaped\",\"label\":\"lineEndEscaped\",\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/lineEndEscaped\"},\"pattern\":\"a\\\\nb\\\\\\\\\\\\n\"},{\"__id\":\"https://linked.cm/shape/field-notes/Patterns.lineEnds\",\"label\":\"lineEnds\",\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/lineEnds\"},\"pattern\":\"a\\\\nb\\\\r[\\\\n]\\\\u2028\\\\u2029\\t\"},{\"__id\":\"https://linked.cm/shape/field-notes/Patterns.slash\",\"label\":\"slash\",\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/slash\"},\"pattern\":\"^a\\\\/b$\"},{\"__id\":\"https://linked.cm/shape/field-notes/Patterns.slashEscaped\",\"label\":\"slashEscaped\",\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/slashEscaped\"},\"pattern\":\"^a\\\\/b$\"},{\"__id\":\"https://linked.cm/shape/field-notes/Patterns.slashInClass\",\"label\":\"slashInClass\",\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/slashInClass\"},\"pattern\":\"[[/\\\\]/]\\\\/\\\\[\\\\/\"}],\"targetClass\":{\"id\":\"https://example.org/field/Patterns\"}},\"iri\":\"https://linked.cm/shape/field-notes/Patterns\"}",
+      "hash": "744a9bc8bfe53676ddf9dafd569403a6ff0f05e11d13fde8df27a30d89d78e6e"
+    },
+    {
+      "id": "shape-hash.shapes/Sealed",
+      "title": "disallowed properties: 0 only in place of a `maxCount` the property itself states",
+      "ts": "shapeSyncHash(buildNodeShapeData(Sealed.shape, Sealed.shape.id), Sealed.shape.id)",
+      "registered": [
+        "Unsealed",
+        "HalfSealed",
+        "Sealed"
+      ],
+      "canonical": "linked-shape-sync/5\n{\"data\":{\"extends\":{\"id\":\"https://linked.cm/shape/field-notes/HalfSealed\"},\"generatedShapes\":[{\"__id\":\"https://linked.cm/shape/field-notes/Sealed.listed.singleOwner\",\"generated\":b:true,\"properties\":[{\"__id\":\"https://linked.cm/shape/field-notes/Sealed.listed.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"inversePath\":{\"id\":\"https://example.org/field/listed\"},\"shape\":c:\"https://linked.cm/shape/core/PathNode\"},\"qualifiedMaxCount\":n:1,\"qualifiedValueShape\":{\"class\":{\"id\":\"https://example.org/field/Sealed\"},\"shape\":c:\"https://linked.cm/shape/core/NodeShape\"}}],\"targetObjectsOf\":[{\"id\":\"https://example.org/field/listed\"}]}],\"properties\":[{\"__id\":\"https://linked.cm/shape/field-notes/Sealed.listed\",\"contains\":b:true,\"label\":\"listed\",\"maxCount\":n:1,\"path\":{\"id\":\"https://example.org/field/listed\"},\"valueShape\":{\"id\":\"https://linked.cm/shape/core/List\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Sealed.narrowed\",\"label\":\"narrowed\",\"maxCount\":n:2,\"maxLength\":n:9,\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/narrowed\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Sealed.stated\",\"label\":\"stated\",\"maxCount\":n:0,\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/stated\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Sealed.unlimited\",\"label\":\"unlimited\",\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/unlimited\"}}],\"targetClass\":{\"id\":\"https://example.org/field/Sealed\"}},\"iri\":\"https://linked.cm/shape/field-notes/Sealed\"}",
+      "hash": "de9c964ebc5ea1c9907ba5952e55f8f8b78a8de43c50273ea1c13a2be819e3b7"
+    },
+    {
       "id": "shape-hash.shapes/core-Shape",
       "title": "the built-in shape Shape",
       "ts": "shapeSyncHash(buildNodeShapeData(Shape.shape, Shape.shape.id), Shape.shape.id)",
