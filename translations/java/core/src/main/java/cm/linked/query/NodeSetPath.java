@@ -106,27 +106,27 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     protected abstract S self(Route place);
 
     /** A string of each member. */
-    protected final StringSetPath strings(String label) {
+    protected StringSetPath strings(String label) {
         return new StringSetPath(route.then(label));
     }
 
     /** A number of each member. */
-    protected final NumberSetPath numbers(String label) {
+    protected NumberSetPath numbers(String label) {
         return new NumberSetPath(route.then(label));
     }
 
     /** A boolean of each member. */
-    protected final BooleanSetPath bools(String label) {
+    protected BooleanSetPath bools(String label) {
         return new BooleanSetPath(route.then(label));
     }
 
     /** A date of each member. */
-    protected final <T extends Temporal> DateTimeSetPath<T> dateTimes(String label) {
+    protected <T extends Temporal> DateTimeSetPath<T> dateTimes(String label) {
         return new DateTimeSetPath<>(route.then(label));
     }
 
     /** An ordered list of each member. */
-    protected final ListPath list(String label) {
+    protected ListPath list(String label) {
         return new ListPath(route.then(label));
     }
 

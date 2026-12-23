@@ -115,47 +115,47 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item {
     protected abstract N self(Route place);
 
     /** A property with one string. */
-    protected final StringPath string(String label) {
+    protected StringPath string(String label) {
         return new StringPath(route.then(label));
     }
 
     /** A property with one number. */
-    protected final NumberPath number(String label) {
+    protected NumberPath number(String label) {
         return new NumberPath(route.then(label));
     }
 
     /** A property with one boolean. */
-    protected final BooleanPath bool(String label) {
+    protected BooleanPath bool(String label) {
         return new BooleanPath(route.then(label));
     }
 
     /** A property with one date. */
-    protected final <T extends Temporal> DateTimePath<T> dateTime(String label) {
+    protected <T extends Temporal> DateTimePath<T> dateTime(String label) {
         return new DateTimePath<>(route.then(label));
     }
 
     /** A property with strings. */
-    protected final StringSetPath strings(String label) {
+    protected StringSetPath strings(String label) {
         return new StringSetPath(route.then(label));
     }
 
     /** A property with numbers. */
-    protected final NumberSetPath numbers(String label) {
+    protected NumberSetPath numbers(String label) {
         return new NumberSetPath(route.then(label));
     }
 
     /** A property with booleans. */
-    protected final BooleanSetPath bools(String label) {
+    protected BooleanSetPath bools(String label) {
         return new BooleanSetPath(route.then(label));
     }
 
     /** A property with dates. */
-    protected final <T extends Temporal> DateTimeSetPath<T> dateTimes(String label) {
+    protected <T extends Temporal> DateTimeSetPath<T> dateTimes(String label) {
         return new DateTimeSetPath<>(route.then(label));
     }
 
     /** A property with an ordered list. */
-    protected final ListPath list(String label) {
+    protected ListPath list(String label) {
         return new ListPath(route.then(label));
     }
 

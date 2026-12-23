@@ -1,0 +1,79 @@
+package cm.linked.conformance;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+
+/** The files of the wire contract. Only assertions read them. */
+final class Contract {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    /** The folder of this library, whether Maven or an IDE runs the tests. */
+    static final Path LIBRARY = library();
+
+    /** The folder of the contract: {@code LINKED_CONTRACT_DIR}, or the one next to the library. */
+    static final Path FOLDER = System.getenv("LINKED_CONTRACT_DIR") == null
+            ? LIBRARY.resolveSibling("contract")
+            : Path.of(System.getenv("LINKED_CONTRACT_DIR"));
+
+    private Contract() {}
+
+    static JsonNode read(String file) {
+        return read(FOLDER.resolve(file));
+    }
+
+    static JsonNode read(Path file) {
+        try {
+            return JSON.readTree(file.toFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Every case of the query DSL, in the order of the files. */
+    static List<Case> cases() {
+        try (Stream<Path> files = Files.list(FOLDER.resolve("cases/dsl"))) {
+            return files.sorted()
+                    .flatMap(file -> {
+                        JsonNode feature = read(file);
+                        return Stream.iterate(0, i -> i < feature.get("cases").size(), i -> i + 1)
+                                .map(i -> feature.get("cases").get(i))
+                                .map(node -> new Case(
+                                        node.get("id").textValue(),
+                                        node.get("title").textValue(),
+                                        node.path("wire").textValue()));
+                    })
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * One case.
+     *
+     * @param id the feature and the name of the case
+     * @param title what it shows
+     * @param wire the JSON, or {@code null} when the query must be refused
+     */
+    record Case(String id, String title, String wire) {
+
+        String feature() {
+            return id.substring(0, id.indexOf('/'));
+        }
+    }
+
+    private static Path library() {
+        Path folder = Path.of("").toAbsolutePath();
+        while (!Files.exists(folder.resolve("contract.lock.json"))) {
+            folder = folder.getParent();
+        }
+        return folder;
+    }
+}

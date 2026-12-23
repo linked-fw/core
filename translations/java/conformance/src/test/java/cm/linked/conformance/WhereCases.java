@@ -1,0 +1,370 @@
+package cm.linked.conformance;
+
+import static cm.linked.conformance.Nodes.entity;
+import static cm.linked.fixtures.notes.Field.field;
+import static cm.linked.query.Linked.not;
+import static cm.linked.query.Linked.val;
+
+import cm.linked.fixtures.notes.Article_;
+import cm.linked.fixtures.notes.Topic_;
+import cm.linked.fixtures.people.Dog_;
+import cm.linked.fixtures.people.Employee_;
+import cm.linked.fixtures.people.Metric_;
+import cm.linked.fixtures.people.PathNode_;
+import cm.linked.fixtures.people.Person_;
+import cm.linked.fixtures.people.Pet_;
+import cm.linked.query.Condition;
+import cm.linked.query.Query;
+import cm.linked.query.SetCondition;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/** The {@code where.*} features: conditions. */
+final class WhereCases {
+
+    private static final Instant IN_2000 = Instant.parse("2000-01-01T00:00:00Z");
+
+    private WhereCases() {}
+
+    /** The names of the people that meet a condition. */
+    private static Supplier<Query> people(Function<Person_.Node, Condition> condition) {
+        return () -> Person_.select(p -> p.name).where(condition);
+    }
+
+    /** The counts of the metrics that meet a condition. */
+    private static Supplier<Query> metrics(Function<Metric_.Node, Condition> condition) {
+        return () -> Metric_.select(m -> m.count).where(condition);
+    }
+
+    static void define(Cases cases) {
+        equality(cases.feature("where.equals"));
+        compare(cases.feature("where.compare"));
+        logic(cases.feature("where.logic"));
+        oneOf(cases.feature("where.one-of"));
+        existence(cases.feature("where.existence"));
+        implicitSome(cases.feature("where.implicit-some"));
+        size(cases.feature("where.size"));
+        specialLabels(cases.feature("where.special-labels"));
+        terms(cases.feature("where.terms"));
+        cast(cases.feature("where.cast"));
+        quantifiers(cases.feature("where.quantifiers"));
+        quantifierLogic(cases.feature("where.quantifier-logic"));
+        quantifierNesting(cases.feature("where.quantifier-nesting"));
+    }
+
+    private static void equality(Cases cases) {
+        cases.query("string", people(p -> p.name.eq("Semmy")))
+                .query("integer", metrics(m -> m.count.eq(42)))
+                .query("decimal", () -> Metric_.select(m -> m.score).where(m -> m.score.eq(1.5)))
+                .query("boolean", people(p -> p.isRealPerson.eq(true)))
+                .query("boolean-false", people(p -> p.isRealPerson.eq(false)))
+                .query("date-time", people(p -> p.birthDate.eq(Instant.parse("1990-05-17T08:30:15.250Z"))))
+                .query("date", metrics(m -> m.joinedOn.eq(LocalDate.of(2020, 6, 15))))
+                .query("node", people(p -> p.bestFriend().eq(entity("p3"))))
+                .query("subject", people(p -> p.eq(entity("p1"))))
+                .query("nested", people(p -> p.bestFriend().name.eq("Moa")))
+                .query("nested-node", people(p -> p.bestFriend().bestFriend().eq(entity("p3"))))
+                .query("empty-string", people(p -> p.name.eq("")))
+                .query("path", people(p -> p.name.eq(p.hobby)))
+                .query("path-nested", people(p -> p.name.eq(p.bestFriend().name)))
+                .query("eq", metrics(m -> m.count.eq(42)))
+                .query(
+                        "complex-path",
+                        () -> PathNode_.select(n -> n.friendName).where(n -> n.friendName.eq("Bea")))
+                .query("cast", people(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.eq(3)))
+                .doesNotCompile(
+                        "node-invalid",
+                        "a relation compares with a reference to a node, not with a string",
+                        "Person_.select(p -> p.name).where(p -> p.bestFriend().eq(\"p3\"))",
+                        "String cannot be converted to NodeReference");
+    }
+
+    private static void compare(Cases cases) {
+        cases.query("neq", metrics(m -> m.count.ne(1)))
+                .query("not-equals", metrics(m -> m.count.ne(1)))
+                .query("neq-string", people(p -> p.name.ne("Alice")))
+                .query("neq-boolean", people(p -> p.isRealPerson.ne(true)))
+                .query("gt", metrics(m -> m.count.gt(1)))
+                .query("greater-than", metrics(m -> m.count.gt(1)))
+                .query("gte", metrics(m -> m.count.ge(1)))
+                .query("greater-than-or-equal", metrics(m -> m.count.ge(1)))
+                .query("lt", metrics(m -> m.count.lt(1)))
+                .query("less-than", metrics(m -> m.count.lt(1)))
+                .query("lte", metrics(m -> m.count.le(1)))
+                .query("less-than-or-equal", metrics(m -> m.count.le(1)))
+                .query("date", people(p -> p.birthDate.gt(IN_2000)))
+                .query("string", people(p -> p.name.lt("M")))
+                .query("path", metrics(m -> m.score.gt(m.rating)))
+                .query("nested", people(p -> p.bestFriend().birthDate.le(IN_2000)))
+                .query("range", metrics(m -> m.count.ge(1).and(m.count.lt(10))));
+    }
+
+    private static void logic(Cases cases) {
+        cases.query("and", people(p -> p.name.eq("Moa").and(p.hobby.eq("Jogging"))))
+                .query("and-operators", metrics(m -> m.count.gt(1).and(m.rating.le(4.5))))
+                .query("and-same-key", people(p -> p.name.eq("Moa").and(p.name.ne("Jinx"))))
+                .query(
+                        "and-three",
+                        people(p -> p.name.eq("Moa").and(p.hobby.eq("Go")).and(p.isRealPerson.eq(true))))
+                .query(
+                        "and-four",
+                        people(p -> p.name
+                                .eq("Moa")
+                                .and(p.hobby.eq("Go"))
+                                .and(p.isRealPerson.eq(true))
+                                .and(p.bestFriend().eq(entity("p1")))))
+                .query(
+                        "and-right-nested",
+                        people(p -> p.name.eq("Moa").and(p.hobby.eq("Go").and(p.isRealPerson.eq(true)))))
+                .query(
+                        "and-pairs",
+                        people(p -> p.name
+                                .eq("Moa")
+                                .and(p.hobby.eq("Go"))
+                                .and(p.bestFriend().name.eq("Jinx").and(p.isRealPerson.eq(true)))))
+                .query("or", people(p -> p.name.eq("Moa").or(p.hobby.eq("Jogging"))))
+                .query(
+                        "or-three",
+                        people(p -> p.name.eq("Moa").or(p.name.eq("Jinx")).or(p.name.eq("Quinn"))))
+                .query(
+                        "or-then-and",
+                        people(p -> p.name.eq("Jinx").or(p.hobby.eq("Go")).and(p.isRealPerson.eq(true))))
+                .query(
+                        "or-of-ands",
+                        people(p -> p.name
+                                .eq("Jinx")
+                                .and(p.hobby.eq("Go"))
+                                .or(p.name.eq("Moa").and(p.hobby.eq("Chess")))))
+                .query("not", people(p -> p.name.eq("Moa").not()))
+                .query("not-function", people(p -> not(p.name.eq("Moa"))))
+                .query("not-and", people(p -> p.name.eq("Moa").and(p.hobby.eq("Go")).not()))
+                .query("not-or", people(p -> p.name.eq("Moa").or(p.hobby.eq("Go")).not()))
+                .query("not-inside-and", people(p -> p.name.eq("Moa").and(p.hobby.eq("Go").not())))
+                .query(
+                        "or-inside-and",
+                        people(p -> p.name.eq("Moa").and(p.hobby.eq("Go").or(p.hobby.eq("Chess")))))
+                .query("double-not", people(p -> p.name.eq("Moa").not().not()))
+                .query("boolean-property", people(p -> p.isRealPerson.and(p.name.eq("Moa"))))
+                .query("boolean-property-not", people(p -> p.isRealPerson.not()))
+                .query("boolean-property-or", people(p -> p.isRealPerson.or(p.name.eq("Moa"))));
+    }
+
+    private static void oneOf(Cases cases) {
+        cases.query("strings", people(p -> p.hobby.in("Chess", "Go")))
+                .query("not-strings", people(p -> p.hobby.notIn("Golf")))
+                .query("numbers", metrics(m -> m.count.in(1, 2, 3.5)))
+                .query("dates", people(p -> p.birthDate.in(IN_2000, Instant.parse("2001-01-01T00:00:00Z"))))
+                .query("nodes", people(p -> p.bestFriend().in(entity("p1"), entity("p2"))))
+                .query("not-nodes", people(p -> p.bestFriend().notIn(entity("p1"))))
+                .query("subject", people(p -> p.in(List.of(entity("p1"), entity("p2")))))
+                .query("subject-not", people(p -> p.notIn(entity("p1"))))
+                .query("computed-members", people(p -> p.name.in(p.hobby.str(), val("Moa"))))
+                .query("empty", people(p -> p.hobby.in(List.of())))
+                .query("computed", people(p -> p.name.lower().in("moa", "jinx")))
+                .query("computed-not", people(p -> p.name.lower().notIn("moa")))
+                .query("negated", people(p -> p.hobby.in("Chess").not()));
+    }
+
+    private static void existence(Cases cases) {
+        cases.query("defined", people(p -> p.hobby.isNotNull()))
+                .query("not-defined", people(p -> p.hobby.isNull()))
+                .query("relation", people(p -> p.bestFriend().isNotNull()))
+                .query("relation-not", people(p -> p.bestFriend().isNull()))
+                .query("nested", people(p -> p.bestFriend().hobby.isNotNull()))
+                .query("and", people(p -> p.hobby.isNotNull().and(p.name.eq("Moa"))))
+                .query("or", people(p -> p.hobby.isNull().or(p.hobby.eq("Chess"))));
+    }
+
+    private static void implicitSome(Cases cases) {
+        cases.query("literal-set", people(p -> p.nickNames.has("Sem")))
+                .query("through-relation", people(p -> p.friends().name.has("Moa")))
+                .query("through-two", people(p -> p.friends().friends().name.has("Moa")))
+                .query("relation-set", people(p -> p.friends().has(entity("p2"))))
+                .query("relation-set-not", people(p -> p.friends().has(entity("p2")).not()))
+                .query("nested-relation-set", people(p -> p.bestFriend().friends().has(entity("p2"))));
+    }
+
+    private static void size(Cases cases) {
+        cases.query("equals", people(p -> p.friends().size().eq(2)))
+                .query("eq", people(p -> p.friends().size().eq(2)))
+                .query("neq", people(p -> p.friends().size().ne(2)))
+                .query("not-equals", people(p -> p.friends().size().ne(2)))
+                .query("gt", people(p -> p.friends().size().gt(2)))
+                .query("greater-than", people(p -> p.friends().size().gt(2)))
+                .query("gte", people(p -> p.friends().size().ge(2)))
+                .query("greater-than-or-equal", people(p -> p.friends().size().ge(2)))
+                .query("lt", people(p -> p.friends().size().lt(2)))
+                .query("less-than", people(p -> p.friends().size().lt(2)))
+                .query("lte", people(p -> p.friends().size().le(2)))
+                .query("less-than-or-equal", people(p -> p.friends().size().le(2)))
+                .query("literal", people(p -> p.nickNames.size().gt(0)))
+                .query("nested", people(p -> p.bestFriend().friends().size().gt(1)))
+                .query("in-quantifier", people(p -> p.friends().any(f -> f.friends().size().gt(1))))
+                .query("and", people(p -> p.friends().size().gt(1).and(p.name.eq("Moa"))));
+    }
+
+    private static void specialLabels(Cases cases) {
+        cases.query("type", people(p -> p.label.eq("Moa")))
+                .query("type-property", people(p -> p.type().has(field("Topic"))))
+                .query("count-property", metrics(m -> m.count.gt(1).and(m.score.gt(1))));
+    }
+
+    private static void terms(Cases cases) {
+        cases.query("subject-iri", people(p -> p.isIri()))
+                .query("subject-blank", people(p -> p.isBlank()))
+                .query("relation-iri", people(p -> p.bestFriend().isIri()))
+                .query("relation-blank", people(p -> p.bestFriend().isBlank()))
+                .query("not", people(p -> p.isIri().not()))
+                .query("string-of-node", people(p -> p.str().startsWith("https://")))
+                .query("string-of-relation", people(p -> p.bestFriend().str().contains("p2")));
+    }
+
+    private static void cast(Cases cases) {
+        cases.query("path", people(p -> p.pets().as(Dog_.SHAPE).guardDogLevel.has(2)))
+                .query("quantifier", people(p -> p.pets().as(Dog_.SHAPE).any(d -> d.guardDogLevel.gt(2))))
+                .query("quantifier-every", people(p -> p.pets().as(Dog_.SHAPE).all(d -> d.guardDogLevel.eq(2))))
+                .query("quantifier-none", people(p -> p.pets().as(Dog_.SHAPE).none(d -> d.guardDogLevel.eq(2))))
+                .query("same-shape", people(p -> p.pets().as(Pet_.SHAPE).any(x -> x.isIri())))
+                .query(
+                        "nested-quantifier",
+                        people(p -> p.friends()
+                                .any(f -> f.pets().as(Dog_.SHAPE).any(d -> d.guardDogLevel.gt(2)))))
+                .query(
+                        "inside-quantifier",
+                        people(p -> p.friends().any(f -> f.firstPet().as(Dog_.SHAPE).guardDogLevel.gt(2))))
+                .query(
+                        "employee",
+                        () -> Person_.select(p -> p.friends()
+                                .as(Employee_.SHAPE)
+                                .filter(e -> e.department.eq("Sales"))
+                                .name))
+                .query(
+                        "merged",
+                        people(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.gt(2).and(p.name.eq("Moa"))))
+                .query(
+                        "two-segments",
+                        people(p -> p.bestFriend()
+                                .as(Employee_.SHAPE)
+                                .firstPet()
+                                .as(Dog_.SHAPE)
+                                .guardDogLevel
+                                .gt(2)))
+                .query(
+                        "unshaped-relation",
+                        () -> Article_.select(a -> a.title)
+                                .where(a -> a.license().as(Topic_.SHAPE).name.eq("CC0")))
+                .query("computed", people(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.plus(1).gt(2)));
+    }
+
+    private static void quantifiers(Cases cases) {
+        cases.query("some", people(p -> p.friends().any(f -> f.name.eq("Moa"))))
+                .query("every", people(p -> p.friends().all(f -> f.name.eq("Moa"))))
+                .query("none", people(p -> p.friends().none(f -> f.hobby.eq("Chess"))))
+                .query("some-and", people(p -> p.friends().any(f -> f.name.eq("Moa").and(f.hobby.eq("Go")))))
+                .query("every-or", people(p -> p.friends().all(f -> f.name.eq("Moa").or(f.name.eq("Jinx")))))
+                .query("nested-path", people(p -> p.bestFriend().friends().any(f -> f.name.eq("Moa"))))
+                .query("set-of-set", people(p -> p.friends().friends().any(f -> f.name.eq("Moa"))))
+                .query("member-path", people(p -> p.friends().any(f -> f.bestFriend().name.eq("Moa"))))
+                .query("member-itself", people(p -> p.friends().any(f -> f.eq(entity("p2")))))
+                .query("member-one-of", people(p -> p.friends().any(f -> f.in(entity("p2"), entity("p3")))))
+                .query("member-defined", people(p -> p.friends().all(f -> f.hobby.isNotNull())))
+                .query("comparison", people(p -> p.friends().any(f -> f.birthDate.lt(IN_2000))))
+                .query("outer-path", people(p -> p.friends().any(f -> f.name.eq(p.bestFriend().name))))
+                .query(
+                        "two-of-the-member",
+                        people(p -> p.friends().any(f -> f.name.eq("Moa").and(f.name.eq(f.hobby)))))
+                .query("some-not", people(p -> p.friends().any(f -> f.hobby.eq("Chess")).not()))
+                .query("none-not", people(p -> p.friends().none(f -> f.hobby.eq("Chess")).not()))
+                .query("every-not", people(p -> p.friends().all(f -> f.hobby.eq("Chess")).not()))
+                .query("some-of-not", people(p -> p.friends().any(f -> f.hobby.eq("Chess").not())))
+                .query("none-of-not", people(p -> p.friends().none(f -> f.hobby.eq("Chess").not())))
+                .query("every-of-not", people(p -> p.friends().all(f -> f.hobby.eq("Chess").not())))
+                .query("in-expression", people(p -> p.friends().any(f -> f.name.length().gt(3))))
+                .doesNotCompile(
+                        "not-a-condition",
+                        "a property is not a condition",
+                        "Person_.select(p -> p.name).where(p -> p.friends().any(f -> f.name))",
+                        "StringPath cannot be converted to Condition");
+    }
+
+    private static void quantifierLogic(Cases cases) {
+        cases.query("and-condition", people(p -> hasJinx(p).and(p.name.eq("Semmy"))))
+                .query("or-condition", people(p -> hasJinx(p).or(p.name.eq("Semmy"))))
+                .query("and-quantifier", people(p -> hasJinx(p).and(p.pets().none(x -> x.isBlank()))))
+                .query("and-same-relation", people(p -> hasJinx(p).and(p.friends().any(f -> f.name.eq("Moa")))))
+                .query("or-quantifier", people(p -> hasJinx(p).or(p.friends().all(f -> f.name.eq("Moa")))))
+                .query("chain-and", people(p -> hasJinx(p).and(p.name.eq("Semmy")).and(p.hobby.eq("Go"))))
+                .query(
+                        "chain-mixed",
+                        people(p -> hasJinx(p)
+                                .and(p.name.eq("Semmy"))
+                                .or(p.hobby.eq("Go"))
+                                .and(p.pets().any(x -> x.isIri()))))
+                .query("and-pair", people(p -> hasJinx(p).and(p.name.eq("Semmy").and(p.hobby.eq("Go")))))
+                .query(
+                        "and-chain",
+                        people(p -> hasJinx(p).and(p.pets().any(x -> x.isIri()).or(p.name.eq("Semmy")))))
+                .query("and-computed", people(p -> hasJinx(p).and(p.name.length().gt(3))))
+                .query("not-and", people(p -> hasJinx(p).and(p.name.eq("Semmy")).not()))
+                .query(
+                        "not-or",
+                        people(p -> p.friends()
+                                .none(f -> f.name.eq("Jinx"))
+                                .or(p.name.eq("Semmy"))
+                                .not()))
+                .query(
+                        "not-chain-quantifiers",
+                        people(p -> hasJinx(p).and(p.pets().all(x -> x.isIri())).not()))
+                .query("not-unwraps", people(p -> hasJinx(p).and(p.name.eq("Semmy").not()).not()))
+                .query(
+                        "not-chain-three",
+                        people(p -> hasJinx(p).and(p.name.eq("Semmy")).or(p.hobby.eq("Go")).not()))
+                .query("not-twice", people(p -> not(hasJinx(p).and(p.name.eq("Semmy"))).not()))
+                .doesNotCompile(
+                        "condition-first",
+                        "a computed condition takes no condition on a set after it; the set goes first",
+                        "Person_.select(p -> p.name)"
+                                + ".where(p -> p.name.eq(\"Semmy\").and(p.friends().any(f -> f.name.eq(\"Jinx\"))))",
+                        "SetCondition cannot be converted to BooleanExpression")
+                .doesNotCompile(
+                        "condition-first-or",
+                        "a computed condition takes no condition on a set after it; the set goes first",
+                        "Person_.select(p -> p.name)"
+                                + ".where(p -> p.name.eq(\"Semmy\").or(p.friends().any(f -> f.name.eq(\"Jinx\"))))",
+                        "SetCondition cannot be converted to BooleanExpression");
+    }
+
+    private static SetCondition hasJinx(Person_.Node p) {
+        return p.friends().any(f -> f.name.eq("Jinx"));
+    }
+
+    private static void quantifierNesting(Cases cases) {
+        cases.query("some-some", people(p -> p.friends().any(f -> f.friends().any(g -> g.name.eq("Moa")))))
+                .query("some-none", people(p -> p.friends().any(f -> f.friends().none(g -> g.name.eq("Moa")))))
+                .query("some-every", people(p -> p.friends().any(f -> f.friends().all(g -> g.name.eq("Moa")))))
+                .query("every-some", people(p -> p.friends().all(f -> f.friends().any(g -> g.name.eq("Moa")))))
+                .query("every-none", people(p -> p.friends().all(f -> f.friends().none(g -> g.name.eq("Moa")))))
+                .query("every-every", people(p -> p.friends().all(f -> f.friends().all(g -> g.name.eq("Moa")))))
+                .query("none-some", people(p -> p.friends().none(f -> f.friends().any(g -> g.name.eq("Moa")))))
+                .query("none-none", people(p -> p.friends().none(f -> f.friends().none(g -> g.name.eq("Moa")))))
+                .query("none-every", people(p -> p.friends().none(f -> f.friends().all(g -> g.name.eq("Moa")))))
+                .query(
+                        "three",
+                        people(p -> p.friends().any(f -> f.friends().any(g -> g.pets().any(x -> x.isIri())))))
+                .query(
+                        "chain-inside",
+                        people(p -> p.friends()
+                                .any(f -> f.friends().any(g -> g.name.eq("Moa")).and(f.name.eq("Jinx")))))
+                .query(
+                        "chain-inside-every",
+                        people(p -> p.friends()
+                                .all(f -> f.friends().any(g -> g.name.eq("Moa")).or(f.name.eq("Jinx")))))
+                .query(
+                        "chain-inside-none",
+                        people(p -> p.friends()
+                                .none(f -> f.friends().any(g -> g.name.eq("Moa")).and(f.name.eq("Jinx")))));
+    }
+}

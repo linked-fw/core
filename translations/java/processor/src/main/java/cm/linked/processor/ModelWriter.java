@@ -461,7 +461,7 @@ final class ModelWriter {
                     ? "Sets the members of the list " + subject + ", in order."
                     : "Sets all values of " + subject + ".";
             use("java.util.List");
-            setter(all, name + "(" + value + "... values)", "set(" + label + ", List.of(" + cast(value) + "values))");
+            setter(all, name + "(" + value + "... values)", "set(" + label + ", List.of(values))");
             setter(
                     all,
                     name + "(" + use("java.util.Collection") + "<? extends " + value + "> values)",
@@ -520,11 +520,6 @@ final class ModelWriter {
         open("public Data " + signature);
         line("return " + call + ";");
         close();
-    }
-
-    /** Without the cast, an array passed to a method with variable arguments could stand for one value. */
-    private static String cast(String value) {
-        return value.equals("Object") ? "(Object[]) " : "";
     }
 
     private String valueType(PropertyModel property) {
