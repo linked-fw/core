@@ -167,7 +167,7 @@ also expressible dynamically (shape IRI or class plus label strings).
 |---|---|---|---|---|---|
 | K1 | contract, dsl corpus, core drift test | – | done | `1e749a5..8ba1e10`, docs/reports/122 | 923 JSON + 152 refused cases, 87 features; core suite green (2936); 22 findings in core, in docs/backlog/121 |
 | K2 | shapes corpus | K1 | done | `6220c27..7a58f59`, docs/reports/123 | contract 1.10.1; 164 cases, 16 features; core suite green (2938); findings 23-30 in docs/backlog/121 |
-| PY1, PY2 | Python | K1, K2 | in progress (1) | | |
+| PY1, PY2 | Python | K1, K2 | dsl done, shapes in progress | `7fb502b..767a43c`, translations/python/docs/report.md | 923 same; 136 refused, 2 met by K-g(4), 14 not expressible; 1353 tests; CI green on 3.11 to 3.14; held-out 127 |
 | RS1, RS2 | Rust | K1, K2 | in progress (1) | | |
 | JV1, JV2 | Java | K1, K2 | in progress (1) | | |
 | NT1, NT2 | .NET | K1, K2 | in progress (1) | | |
@@ -186,3 +186,4 @@ also expressible dynamically (shape IRI or class plus label strings).
 | 7 | waves | pilots first or all languages at once | all five at once after K1 (the owner) | two pilots, then three | faster; contract gaps go to one contract agent, so the five never fix them differently |
 | 8 | contract | core's encoder has oddities and bugs (docs/backlog/121) | the languages reproduce them; core is not changed | fix core first | identical JSON is the goal, and a wire change is the owner's call; ⚠ risky: a later fix in core means a contract revision in every language |
 | 9 | contract | core and a language disagree where no case exists | rule K-g: same bytes or a refusal; more than core only when core can read it back; and/or with a quantifier in either order | every library exactly as strict as core | identical JSON stays absolute, and `a && b` that works only one way round is a trap |
+| 10 | dsl | a second `.where()` replaces the first in core; SQLAlchemy, Eloquent and LINQ add | replace, as in core, documented in each README | add conditions | the same call must give the same JSON; ⚠ risky: a developer of another ORM may drop a filter unnoticed, the owner may want core itself to change |
