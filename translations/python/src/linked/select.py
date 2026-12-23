@@ -49,9 +49,10 @@ class Select(Transactional):
     select and can only be sorted and paged.
     """
 
-    __slots__ = ("_relation",)
+    __slots__ = ("_preloaded", "_relation")
     _model: m.SelectQuery
     _relation: Relation | None
+    _preloaded: bool
 
     @classmethod
     def _of_shape(
@@ -60,12 +61,17 @@ class Select(Transactional):
         """`bare` is a select of nothing in particular, which the wire tells from an empty one."""
         fields = None if bare else fields_of(shape, items, named)
         select = cls(m.SelectQuery(shape, fields))
-        select._relation = None
+        select._relation, select._preloaded = None, False
         return select
 
     @classmethod
     def _of_relation(
-        cls, relation: Relation, items: Iterable[Any], named: Mapping[str, Any]
+        cls,
+        relation: Relation,
+        items: Iterable[Any],
+        named: Mapping[str, Any],
+        *,
+        preloaded: bool = False,
     ) -> Select:
         if not relation._path.steps:
             raise QueryError("a nested select starts at a relation, not at the member itself")
@@ -73,15 +79,15 @@ class Select(Transactional):
         given = {name: item for name, item in named.items() if item is not None}
         fields = fields_of(scope, (item for item in items if item is not None), given)
         select = cls(m.SelectQuery(scope, fields))
-        select._relation = relation
+        select._relation, select._preloaded = relation, preloaded
         return select
 
     def _with(self, **changes: Any) -> Self:
         copy = super()._with(**changes)
-        copy._relation = self._relation
+        copy._relation, copy._preloaded = self._relation, self._preloaded
         return copy
 
-    def _as_field(self, name: str | None, *, preloaded: bool = False) -> m.PathField:
+    def _as_field(self, name: str | None) -> m.PathField:
         relation, query = self._relation, self._model
         if relation is None:
             raise QueryError(
@@ -90,7 +96,7 @@ class Select(Transactional):
             )
         select = m.SubSelect(query.fields or (), query.limit, query.offset, query.order)
         return m.PathField(
-            relation._path, name, relation._filter, select=select, preloaded=preloaded
+            relation._path, name, relation._filter, select=select, preloaded=self._preloaded
         )
 
     def _refuse_nested(self, method: str) -> str:
@@ -118,23 +124,14 @@ class Select(Transactional):
         scope = self._refuse_nested("preload")
         if isinstance(relation, str):
             relation = Relation(path_by_labels(scope, relation))
-        added = m.field_at(preloaded(relation, component)._as_field(None, preloaded=True), scope)
+        added = m.field_at(preloaded(relation, component)._as_field(None), scope)
         return self._with(preloads=(*self._model.preloads, added))
 
     # --- which nodes
 
     def where(self, condition: Predicate) -> Self:
-        """Only nodes that meet the condition.
-
-        A second `where()` *replaces* the first, unlike in SQLAlchemy. To add a condition use
-        `.and_where()`, or join them with `&`.
-        """
-        scope = self._refuse_nested("where")
-        return self._with(where=m.rooted_at(condition_model(condition), scope))
-
-    def and_where(self, condition: Predicate) -> Self:
-        """Only nodes that also meet this condition, beside those of `where()` before it."""
-        added = m.rooted_at(condition_model(condition), self._refuse_nested("and_where"))
+        """Only nodes that meet the condition. Conditions add up, as with `&`."""
+        added = m.rooted_at(condition_model(condition), self._refuse_nested("where"))
         where = self._model.where
         return self._with(where=added if where is None else m.both(where, added))
 
@@ -263,7 +260,7 @@ def preloaded(relation: Relation, component: Preloadable) -> Select:
     else:
         raise QueryError("a component asks for a select of a shape, not of a relation")
     member = relation._path.member_shape
-    return Select._of_relation(relation, (), {})._with(
+    return Select._of_relation(relation, (), {}, preloaded=True)._with(
         fields=tuple(m.field_at(field, member) for field in fields)
     )
 

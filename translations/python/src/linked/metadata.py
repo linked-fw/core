@@ -75,6 +75,8 @@ class PropertyInfo:
     qualified_min_count: int | None = None
     #: The ids of properties that the values have in turn (`sh:property`).
     properties: tuple[str, ...] = ()
+    #: Whether the declaration itself gives `max_count`, which `disallowed()` depends on.
+    states_max_count: bool = field(default=False, compare=False)
     #: The attribute of the class, and the Python type of one value. Not part of the metadata.
     attribute: str = field(default="", compare=False)
     python_type: type = field(default=object, compare=False)
@@ -112,9 +114,18 @@ class PropertyInfo:
     @property
     def is_relation(self) -> bool:
         """Whether its values are read as nodes. One of unknown kind is so when it is a set."""
+        if self.datatype is not None or self.node_kind in (sh.Literal, sh.BlankNodeOrLiteral):
+            return bool(self.datatype is None and (self.value_shape or self.class_))
         if self.node_kind in NODE_KINDS or self.value_shape or self.class_:
             return True
-        return not self.is_literal and not self.is_single
+        return not self.is_single
+
+    @property
+    def is_open(self) -> bool:
+        """Whether its values can be nodes and literals."""
+        if self.node_kind is None:
+            return not (self.value_shape or self.class_ or self.datatype)
+        return self.node_kind in (sh.IRIOrLiteral, sh.BlankNodeOrLiteral)
 
     def to_data(self) -> dict[str, Json]:
         data: dict[str, Json] = {

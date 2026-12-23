@@ -285,7 +285,7 @@ class Filter:
     def rooted_on(self, path: Path) -> Filter:
         """The same filter, with its condition starting at the members of `path`."""
         prop = path.steps[self.segment].prop
-        if prop.is_literal:
+        if not prop.is_relation:
             return self
         scope = self.cast or prop.value_shape or ROOT_SHAPE
         return replace(self, condition=rooted_at(self.condition, scope))
@@ -414,7 +414,7 @@ class ValueList:
 @dataclass(frozen=True, slots=True)
 class SetChange:
     add: tuple[Value, ...] | None
-    remove: tuple[str, ...] | None
+    remove: tuple[NodeRef | ContextRef, ...] | None
 
 
 @dataclass(frozen=True, slots=True)

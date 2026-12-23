@@ -84,9 +84,9 @@ assert_type(Person.update(friends=change(add=[moa]), age=Person.age + 1), Update
 Person.update(name=None).for_id("https://example.org/moa")
 Person.create(keywords=["a", "b"], homepage=Node("https://example.org/"))
 
-# `and_where` keeps the kind of query.
-assert_type(Person.select(Person.name).where(Person.age > 1).and_where(Person.age < 9), Select)
-assert_type(Person.update(age=1).where(Person.age > 1).and_where(Person.age < 9), Update)
+# A second `where` keeps the kind of query.
+assert_type(Person.select(Person.name).where(Person.age > 1).where(Person.age < 9), Select)
+assert_type(Person.update(age=1).where(Person.age > 1).where(Person.age < 9), Update)
 
 
 # A dataset that answers at once, and one that is awaited.

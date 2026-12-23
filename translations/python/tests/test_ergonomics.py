@@ -23,7 +23,9 @@ from linked import (
     context,
     fn,
     set_context,
+    use_context,
 )
+from linked._json import dumps
 from linked.expressions import (
     BoolExpr,
     Condition,
@@ -347,27 +349,104 @@ def test_representations_are_readable() -> None:
     assert repr(fn.count()) == "<NumExpr ...>"
 
 
-def test_a_second_where_replaces_and_and_where_adds() -> None:
+def test_conditions_add_up() -> None:
     moa, go = Person.name == "Moa", Person.hobby == "Go"
     members = Person.friends.any(Person.name == "Jinx")
-    for start, both in (
-        (lambda c: Person.select(Person.name).where(c), Person.select(Person.name).where),
-        (lambda c: Person.update(hobby="x").where(c), Person.update(hobby="x").where),
-        (Person.delete_where, Person.delete_where),
+    for where in (
+        Person.select(Person.name).where,
+        Person.update(hobby="x").where,
+        Person.delete_where,
     ):
-        assert start(moa).and_where(go).to_json() == both(moa & go).to_json()
+        assert where(moa).where(go).to_json() == where(moa & go).to_json()
+        assert where(moa).where(go).where(moa).to_json() == where((moa & go) & moa).to_json()
         # A condition on members comes first in the JSON, also when it is added.
-        assert start(moa).and_where(members).to_json() == both(members & moa).to_json()
-        assert start(moa).and_where(go).and_where(members).to_json() == (
-            both(members & (moa & go)).to_json()
-        )
-    for query in (Person.select(), Person.update(hobby="x"), Person.update(hobby="x").for_all()):
-        assert query.and_where(moa).to_json() == query.where(moa).to_json()
-    assert wire(Person.select().where(moa).where(go))["where"] == {"hobby": "Go"}
-    assert wire(Person.update(hobby="x").where(moa).where(go))["where"] == {"hobby": "Go"}
+        assert where(moa).where(members).to_json() == where(members & moa).to_json()
+        assert where(moa | go).where(go).to_json() == where((moa | go) & go).to_json()
 
 
-def test_and_where_does_not_widen_a_write_to_named_nodes() -> None:
-    for query in (Person.update(hobby="x").for_id(entity.p1), Person.delete(entity.p1)):
-        with pytest.raises(QueryError, match="named by id"):
-            query.and_where(Person.name == "Moa")
+def test_a_write_has_a_target_or_a_condition() -> None:
+    moa, update = Person.name == "Moa", Person.update(hobby="x")
+    for query in (update.for_id(entity.p1), Person.delete(entity.p1), update.for_all()):
+        with pytest.raises(QueryError, match=r"named by id|asked for already"):
+            query.where(moa)
+    for method in (update.where(moa).for_all, lambda: update.where(moa).for_id(entity.p1)):
+        with pytest.raises(QueryError, match="would drop the condition"):
+            method()
+    with pytest.raises(QueryError, match="asked for already"):
+        Person.delete_all().where(moa)
+
+
+def test_a_group_can_be_tested_by_the_value_of_a_key() -> None:
+    groups = Person.select(friend=Person.friends, kind=Person.types(), n=fn.count())
+    grouped = groups.group_by("friend", "kind")
+    friend = {"friends": {"@id": entity.p1.id}}
+    assert wire(grouped.having(lambda group: group.friend == entity.p1))["having"] == friend
+    assert wire(grouped.having(lambda group: ~(group.friend == entity.p1)))["having"] == {
+        "not": friend
+    }
+    assert wire(grouped.having(lambda group: group.kind == entity.p1))["having"] == {
+        "$type": {"@id": entity.p1.id}
+    }
+    by_name = grouped.having(lambda group: group.n > 1)
+    assert by_name.to_json() == grouped.having(fn.count() > 1).to_json()
+    with pytest.raises(QueryError, match="lambda group"):
+        grouped.having(Person.friends == entity.p1)  # type: ignore[arg-type]
+    with pytest.raises(QueryError, match="'m' is not a field"):
+        grouped.having(lambda group: group.m > 1)
+
+
+def test_a_context_is_read_when_core_reads_it() -> None:
+    user = context("user")
+    with use_context(user=entity.p1):
+        one = Person.select().for_id(user)
+        update = Person.update(friends=change(remove=[user])).for_id(user)
+    assert user.node is None
+    with pytest.raises(QueryError, match="nothing is set"):
+        update.to_json()
+    with use_context(user=entity.p2):
+        assert wire(one)["subject"] == entity.p1.id
+        assert wire(update)["targetId"] == entity.p1.id
+        assert wire(update)["data"] == {"friends": {"@remove": [entity.p2.id]}}
+
+
+def test_what_has_no_truth_value_says_so() -> None:
+    for value in (Person.select(), Person.friends, Person.name == "x", context("user")):
+        with pytest.raises(QueryError, match="no truth value"):
+            bool(value)
+    queries: tuple[Any, ...] = (Person.select(), Person.friends, Person.name, Person.nick_names)
+    for query in queries:
+        with pytest.raises(TypeError):
+            iter(query)
+
+
+def test_a_built_query_does_not_change_with_its_input() -> None:
+    names, nodes = ["a"], [entity.p1]
+    queries = [
+        Person.create(nick_names=names),
+        Person.update(friends=change(add=nodes)).for_id(entity.p1),
+        Person.select().where(Person.best_friend.in_(nodes)),
+        Person.select().for_ids(nodes),
+    ]
+    before = [query.to_json() for query in queries]
+    names.append("b")
+    nodes.append(entity.p2)
+    assert [query.to_json() for query in queries] == before
+    friend = Person(nick_names=(name for name in "ab"))
+    assert '"a","b"' in Person.create(best_friend=friend).to_json()
+    assert '"a","b"' in Person.create(best_friend=friend).to_json()
+
+
+def test_mappings_and_bytes_are_no_values() -> None:
+    values: tuple[Any, ...] = ({"name": "Jinx"}, b"Jinx")
+    for value in values:
+        with pytest.raises(QueryError, match="cannot be"):
+            Person.create(nick_names=value)
+
+
+def test_names_that_are_numbers_come_first_as_in_javascript() -> None:
+    query = Person.select(b=Person.name, **{"10": Person.name, "2": Person.hobby, "01": Person.id})
+    names = [next(iter(field.values()))["customKey"] for field in wire(query)["fields"][:3]]
+    assert names == ["2", "10", "b"]
+    assert (
+        dumps({"b": 1, "10": 2, "2": 3, "4294967295": 4}) == '{"2":3,"10":2,"b":1,"4294967295":4}'
+    )

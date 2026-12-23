@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Protocol, Self, TypeVar
+from typing import Any, NoReturn, Protocol, Self, TypeVar
 
 from .errors import QueryError
 
@@ -38,6 +38,9 @@ class Query:
     def run(self, dataset: Dataset[ResultT_co]) -> ResultT_co:
         """Sends the query. What comes back is up to the dataset."""
         return dataset.send(self.to_json())
+
+    def __bool__(self) -> NoReturn:
+        raise QueryError("a query has no truth value; run it, and look at what comes back")
 
     def __repr__(self) -> str:
         return f"<{type(self).__name__}>"

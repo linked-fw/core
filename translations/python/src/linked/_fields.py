@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import _model as m
 from . import registry
+from ._json import in_order
 from .errors import QueryError, UnknownPropertyError
 from .expressions import Expr, ListExpr, LiteralSet, NumExpr, Quantifier, operand
 from .relations import Relation
@@ -27,7 +28,7 @@ def fields_of(scope: str, items: Iterable[Any], named: Mapping[str, Any]) -> tup
             fields += fields_of(scope, item, {})
         else:
             fields.append(field_of(scope, item, None))
-    fields += (field_of(scope, item, name) for name, item in named.items())
+    fields += (field_of(scope, item, name) for name, item in in_order(named))
     return tuple(fields)
 
 

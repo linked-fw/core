@@ -11,8 +11,6 @@ from typing import Any
 
 #: What each case calls. A case of a sync gets something to sync with, see `test_shapes_corpus.py`.
 CASES: dict[str, Callable[..., Any]] = {}
-#: The shapes to register for a case that needs others than usual and has no key for it.
-REGISTERED: dict[str, list[str]] = {}
 
 
 def cases(feature: str, calls: Mapping[str, Callable[..., Any]]) -> None:

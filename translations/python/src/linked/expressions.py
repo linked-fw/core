@@ -152,8 +152,9 @@ class NodeExpr(Expr):
     @overload
     def __eq__(self, other: object) -> bool: ...
     def __eq__(self, other: object) -> Any:
-        node = _node_operand(other)
         path = self._expression.path if isinstance(self._expression, m.PathValue) else None
+        may_be_literal = path and path.last and path.last.is_open
+        node = _node_operand(other, literal=isinstance(other, LITERAL_TYPES) and may_be_literal)
         if path is None or path.is_single:
             return Condition(m.Call("=", (operand(self), node)))
         # A set equals a node when one of its members does.
@@ -194,10 +195,10 @@ _IN_WORDS = {
 }
 
 
-def _node_operand(value: object) -> m.Expression:
+def _node_operand(value: object, *, literal: object = False) -> m.Expression:
     from .relations import Relation
 
-    if isinstance(value, (Node, Context, NodeExpr, Relation, TermExpr)):
+    if literal or isinstance(value, (Node, Context, NodeExpr, Relation, TermExpr)):
         return operand(value)
     if value is None:
         raise QueryError("a comparison with None means nothing in a query; use .is_missing()")

@@ -151,7 +151,7 @@ class ShapeMeta(type):
         return Delete._nodes(None if iri == ROOT_SHAPE else iri, nodes)
 
     def delete_where(cls, condition: Predicate) -> Delete:
-        """Deletes the nodes that meet a condition. `.and_where()` adds one."""
+        """Deletes the nodes that meet a condition. `.where()` adds one."""
         from .mutations import Delete
 
         return Delete._where(cls.__iri__, condition)
@@ -235,11 +235,11 @@ class ShapeMeta(type):
         """Reads what a component needs of the members."""
         raise _for_relations(cls, "preload")
 
-    def in_(cls, nodes: Iterable[NodeLike]) -> Condition:
+    def in_(cls, nodes: Iterable[NodeLike | type[Shape]]) -> Condition:
         """Whether the node is one of these."""
         raise _for_relations(cls, "in_", f"for the node itself, {cls.__name__}.id.in_(...)")
 
-    def not_in(cls, nodes: Iterable[NodeLike]) -> Condition:
+    def not_in(cls, nodes: Iterable[NodeLike | type[Shape]]) -> Condition:
         """Whether the node is none of these."""
         raise _for_relations(cls, "not_in", f"for the node itself, {cls.__name__}.id.not_in(...)")
 

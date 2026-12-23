@@ -40,7 +40,7 @@ from .named_graphs import (
 from .nodes import Namespace, Node, prefixes, rdf, rdfs, sh, xsd
 from .properties import Many, One, Ordered, disallowed, prop
 from .query import Dataset, Query
-from .query_context import Context, context, set_context
+from .query_context import Context, context, set_context, use_context
 from .registry import (
     Package,
     find_shape,
@@ -120,5 +120,6 @@ __all__ = [
     "sync_shape",
     "sync_shapes",
     "turtle",
+    "use_context",
     "xsd",
 ]

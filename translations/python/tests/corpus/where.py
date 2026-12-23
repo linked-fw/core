@@ -6,6 +6,7 @@ from fixtures import entity
 from fixtures.field_notes import Article, Topic, field
 from fixtures.path_node import PathNode
 from fixtures.people import Dog, Employee, Metric, Person, Pet
+from linked import Shape
 from linked.expressions import Predicate
 from linked.select import Select
 
@@ -126,6 +127,7 @@ cases(
     "where.one-of",
     {
         "strings": lambda: people(Person.hobby.in_(["Chess", "Go"])),
+        "node-paths": lambda: people(Person.best_friend.in_([Person.first_pet, Person.id])),
         "not-strings": lambda: people(Person.hobby.not_in(["Golf"])),
         "numbers": lambda: metrics(Metric.count.in_([1, 2, 3.5])),
         "dates": lambda: people(Person.birth_date.in_([date(2000, 1, 1), date(2001, 1, 1)])),
@@ -180,6 +182,12 @@ cases(
     "where.quantifiers",
     {
         "some": lambda: people(Person.friends.any(Person.name == "Moa")),
+        "untyped-relation": lambda: Article.select(Article.title).where(
+            Article.sources.any(Shape.label == "Archive")  # type: ignore[attr-defined]
+        ),
+        "untyped-relation-none": lambda: Article.select(Article.title).where(
+            Article.sources.none(Shape.label == "Archive")  # type: ignore[attr-defined]
+        ),
         "every": lambda: people(Person.friends.all(Person.name == "Moa")),
         "none": lambda: people(Person.friends.none(Person.hobby == "Chess")),
         "some-and": lambda: people(
@@ -321,6 +329,9 @@ cases(
 cases(
     "where.implicit-some",
     {
+        "untyped-relation": lambda: Article.select(Article.title).where(
+            Article.sources == field.Archive
+        ),
         "literal-set": lambda: people(Person.nick_names == "Sem"),
         "through-relation": lambda: people(Person.friends.name == "Moa"),
         "through-two": lambda: people(Person.friends.friends.name == "Moa"),

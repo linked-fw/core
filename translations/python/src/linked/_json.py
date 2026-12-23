@@ -6,9 +6,10 @@ import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
-from typing import TypeAlias
+from typing import TypeAlias, TypeVar
 
 Json: TypeAlias = "str | float | bool | Sequence[Json] | Mapping[str, Json] | None"
+ItemT = TypeVar("ItemT")
 
 _SHORT_ESCAPES = {
     '"': '\\"',
@@ -20,11 +21,12 @@ _SHORT_ESCAPES = {
     "\r": "\\r",
 }
 _SURROGATE_PAIR = re.compile("[\ud800-\udbff][\udc00-\udfff]")
+_INDEX = re.compile("0|[1-9][0-9]{0,9}")
 _ESCAPED = re.compile('["\\\\\x00-\x1f\ud800-\udfff]')
 
 
 def dumps(value: Json) -> str:
-    """The JSON text of `value`, keys in the order the mapping has them."""
+    """The JSON text of `value`, keys in the order that JavaScript gives them."""
     if value is None:
         return "null"
     if isinstance(value, bool):
@@ -34,8 +36,17 @@ def dumps(value: Json) -> str:
     if isinstance(value, (int, float)):
         return number(value)
     if isinstance(value, Mapping):
-        return "{" + ",".join(f"{string(key)}:{dumps(item)}" for key, item in value.items()) + "}"
+        return "{" + ",".join(f"{string(key)}:{dumps(item)}" for key, item in in_order(value)) + "}"
     return "[" + ",".join(map(dumps, value)) + "]"
+
+
+def in_order(keys: Mapping[str, ItemT]) -> list[tuple[str, ItemT]]:
+    """The items as JavaScript orders them: array indexes first, by number, then as written."""
+    indexes = [key for key in keys if _INDEX.fullmatch(key) and int(key) < 2**32 - 1]
+    if not indexes:
+        return list(keys.items())
+    first = sorted(indexes, key=int)
+    return [(key, keys[key]) for key in (*first, *(key for key in keys if key not in indexes))]
 
 
 def string(text: str) -> str:
@@ -53,9 +64,8 @@ def _escape(match: re.Match[str]) -> str:
 
 def date_text(moment: datetime) -> str:
     """A moment in UTC, to the millisecond."""
-    return f"{moment:%m-%dT%H:%M:%S}".join(
-        (f"{moment.year:04}-", f".{moment.microsecond // 1000:03}Z")
-    )
+    milliseconds = moment.microsecond // 1000
+    return f"{moment.year:04}-{moment:%m-%dT%H:%M:%S}.{milliseconds:03}Z"
 
 
 def utf16(text: str) -> bytes:

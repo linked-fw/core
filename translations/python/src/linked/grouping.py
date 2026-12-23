@@ -2,15 +2,30 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Self
 
 from . import _model as m
 from .errors import QueryError
-from .expressions import Condition, condition_model
+from .expressions import Condition, TermExpr, condition_model
 from .nodes import Node, graph_iris
 from .query import Transactional
 from .select import whole_number
+
+
+class Group:
+    """The fields of one group by name, for `having()`. A key is one of the values of its path."""
+
+    def __init__(self, fields: Mapping[str, m.Expression]) -> None:
+        self._fields = fields
+
+    def __getattr__(self, name: str) -> TermExpr:
+        if name not in self._fields:
+            raise QueryError(f"having(): {name!r} is not a field of this select")
+        return TermExpr(self._fields[name])
+
+    __getitem__ = __getattr__
 
 
 class GroupedSelect(Transactional):
@@ -31,18 +46,25 @@ class GroupedSelect(Transactional):
         assert self._model.grouping is not None
         return self._with(grouping=replace(self._model.grouping, **changes))  # type: ignore[arg-type]
 
-    def having(self, condition: Condition) -> Self:
-        """Only groups that meet the condition, which uses the fields as they were selected.
+    def having(self, condition: Condition | Callable[[Group], Condition]) -> Self:
+        """Only groups that meet the condition, which uses the fields as they were selected, or by
+        name: `.having(lambda group: group.n > 1)`.
 
         Conditions add up.
         """
         query, grouping = self._model, self._model.grouping
         assert query.shape is not None
         assert grouping is not None
+        fields = {field.name or "": _value_of(field) for field in query.fields or ()}
+        if not isinstance(condition, Condition) and callable(condition):
+            condition = condition(Group(fields))
         model = m.rooted_at(condition_model(condition), query.shape)
         if isinstance(model, m.Quantifier):
-            raise QueryError("having() tests the fields of a group, not the members of a relation")
-        _check_uses_fields(model, [_value_of(field) for field in query.fields or ()])
+            raise QueryError(
+                "having() tests the fields of a group, not the members of a relation; "
+                "for one value of a key write .having(lambda group: group.key == ...)"
+            )
+        _check_uses_fields(model, list(fields.values()))
         if grouping.having is not None:
             model = m.Logic("and", grouping.having, model)
         return self._grouped(having=model)

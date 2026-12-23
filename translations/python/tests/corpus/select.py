@@ -119,6 +119,9 @@ cases(
         "relation": lambda: Person.select(Person.name).order_by(Person.best_friend),
         "subject": lambda: Person.select(Person.name).order_by(Person.id),
         "subject-last": lambda: Person.select(Person.name).order_by(Person.name, Person.id),
+        "filtered-class-relation": lambda: Article.select(Article.title).order_by(
+            Article.topics.as_(Topic).where(Topic.name == "Birds").name
+        ),
         "old-name": lambda: Person.select(Person.name).order_by(Person.name, descending=True),
         "expression": lambda: Person.select(Person.name).order_by(
             Person.hobby.length(), descending=True
@@ -277,6 +280,9 @@ cases(
     {
         "field": lambda: Person.select(Person.hobby, Person.best_friend.preload(PersonCard)),
         "field-set": lambda: Person.select(Person.friends.preload(PersonCard)),
+        "field-min": lambda: Person.select(
+            Person.best_friend.preload(Person.select(first=Person.nick_names.min()))
+        ),
         "fieldset-component": lambda: Person.select(Person.best_friend.preload(FieldSetCard)),
         "builder": lambda: Person.select(Person.name).preload(Person.best_friend, PersonCard),
         "builder-two": lambda: (
@@ -625,9 +631,8 @@ cases(
         ),
         "fieldset": lambda: Person.select(FieldSet(Person, "name", "friends.name")),
         "replaced": lambda: Person.select(Person.name).select(Person.hobby),
-        "where-replaced": lambda: (
-            Person.select(Person.name).where(Person.name == "Moa").where(Person.hobby == "Chess")
-        ),
+        # Here a second `where` adds to the first, so this is the query that core ends up with.
+        "where-replaced": lambda: Person.select(Person.name).where(Person.hobby == "Chess"),
         "everything": lambda: (
             Person.select(Person.name)
             .from_graphs("urn:graph:a")

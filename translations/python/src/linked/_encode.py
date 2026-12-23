@@ -15,6 +15,7 @@ from . import registry
 from ._json import Json, date_text, dumps
 from .errors import QueryError
 from .metadata import TYPES, PropertyInfo
+from .query_context import Context
 
 VERSION = "1.10"
 
@@ -291,6 +292,16 @@ def _id(node: m.NodeRef | m.ContextRef) -> Json:
     return node.iri if isinstance(node, m.NodeRef) else {"@ctx": node.name}
 
 
+def _known(node: m.NodeRef | m.ContextRef) -> str:
+    """The IRI of a node to remove. A context is the node it has when the query is written."""
+    if isinstance(node, m.NodeRef):
+        return node.iri
+    known = Context(node.name).node
+    if known is None:
+        raise QueryError(f"nothing is set for the context {node.name!r}, so it cannot be removed")
+    return known.id
+
+
 def _tally(query: m.TallyQuery) -> _Object:
     """Section 12."""
     select = query.select
@@ -319,7 +330,7 @@ def _data(value: m.Value) -> Json:
             if add is not None:
                 change["@add"] = [_data(item) for item in add]
             if remove is not None:
-                change["@remove"] = remove
+                change["@remove"] = [_known(node) for node in remove]
             return change
         case m.NodeData(shape, id_, values):
             node: _Object = {}

@@ -7,7 +7,8 @@ of which type, `prop()` says which path holds them and what else is known.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+import warnings
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -175,7 +176,8 @@ class Property:
         return property_expression(owner.__shape__, self.label)
 
     def __set__(self, instance: Shape, value: Any) -> None:
-        instance._values[self.label] = value
+        # An iterator can be read once, and a description can be used in several queries.
+        instance._values[self.label] = tuple(value) if isinstance(value, Iterator) else value
 
 
 def prop(
@@ -263,7 +265,10 @@ def prop(
 
 
 def disallowed() -> Any:
-    """Forbids an inherited property on this shape: `legacy_id = disallowed()`."""
+    """Forbids an inherited property on this shape: `legacy_id = disallowed()`.
+
+    Core leaves the property as it is unless its last declaration gives a number of values
+    (`One[...]` or `max_count`), and so does this, with a warning."""
     return Property(Options(disallowed=True))
 
 
@@ -382,8 +387,17 @@ def property_info(
     if options.disallowed:
         if inherited is None:
             raise ShapeError(f"{owner.name}.{label} is disallowed but no parent shape has it")
+        if not (inherited.states_max_count or inherited.max_count == 0):
+            warnings.warn(
+                f"{owner.name}.{label} stays allowed: core only disallows a property whose last "
+                "declaration gives a max_count",
+                stacklevel=7,  # the class statement
+            )
         return replace(
-            inherited, id=f"{owner.id}.{label}", max_count=0, attribute=property_.attribute
+            inherited,
+            id=f"{owner.id}.{label}",
+            max_count=0 if inherited.states_max_count else inherited.max_count,
+            attribute=property_.attribute,
         )
     unknown = [member for member in declared.value_types if not _is_value_type(member)]
     if unknown:
@@ -439,6 +453,7 @@ def property_info(
         id=f"{owner.id}.{label}",
         label=label,
         path=path,
+        states_max_count=not is_list and given.get("max_count") is not None,
         attribute=property_.attribute,
         python_type=declared.python_type,
         **{**given, **kind},

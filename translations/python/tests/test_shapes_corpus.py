@@ -40,8 +40,7 @@ FIXTURES = contract.read("shapes-layer.json")["registered"]["fixtures"]
 
 
 def fixtures_of(id_: str) -> list[str]:
-    named = shapes_corpus.REGISTERED.get(id_, FIXTURES)
-    names: list[str] = EXPECTED[id_].get("registered", named)
+    names: list[str] = EXPECTED[id_].get("registered", FIXTURES)
     return names
 
 

@@ -7,7 +7,7 @@ from typing import Any
 
 from fixtures.field_notes import Article, Route, Section, Topic
 from fixtures.inventory import Part
-from fixtures.shapes_layer import ALL, SHAPES, Clash, Crate, SubTopic, Trail
+from fixtures.shapes_layer import SHAPES, Crate, SubTopic, Trail
 from linked import (
     Node,
     PropertyInfo,
@@ -17,7 +17,7 @@ from linked import (
     single_owner_turtle,
 )
 
-from . import REGISTERED, cases
+from . import cases
 
 FIELD = {"field": "https://example.org/field/"}
 
@@ -32,7 +32,7 @@ cases(
     {
         name_of(shape): lambda shape=shape: shapes_to_turtle([shape], prefixes=FIELD)
         for shape in SHAPES
-        if shape not in (Article.__base__, Route, Clash)
+        if shape not in (Article.__base__, Route)
     }
     | {"Entry": lambda: shapes_to_turtle([Article.__base__], prefixes=FIELD)},  # type: ignore[list-item]
 )
@@ -83,10 +83,6 @@ cases(
         "unsafe-iri": lambda: shapes_to_turtle([replace(bare, id="https://example.org/a b")]),
     },
 )
-
-REGISTERED["turtle.packages/package"] = [
-    name for name, shape in ALL.items() if shape not in (Route, Clash)
-]
 
 cases(
     "turtle.packages",

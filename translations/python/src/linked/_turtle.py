@@ -19,7 +19,8 @@ from .nodes import is_absolute_iri, rdf, rdfs, sh, xsd
 _FIXED = {"core": str(core), "rdf": str(rdf), "rdfs": str(rdfs), "sh": str(sh), "xsd": str(xsd)}
 _PREFIX_NAME = re.compile(r"[A-Za-z](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?")
 _LOCAL_NAME = re.compile(r"(?:[A-Za-z0-9_:](?:[A-Za-z0-9_:.-]*[A-Za-z0-9_:-])?)?")
-_UNSAFE_IN_IRI = re.compile(r'[\s\ufeff<>"{}|^`\\]')
+_SURROGATE = re.compile("[\ud800-\udfff]")
+_UNSAFE_IN_IRI = re.compile(r'[\ud800-\udfff\s\ufeff<>"{}|^`\\]')
 _ESCAPES = str.maketrans(
     {
         "\\": "\\\\",
@@ -60,7 +61,8 @@ def single_owner_turtle(
     own_namespace: str | None = None,
 ) -> str | None:
     """What `shapes_to_turtle()` leaves out and a sync writes: the shapes that say that an owned
-    node has one owner. `None` when nothing is owned."""
+    node has one owner. `None` when nothing is owned. A shape without a target class gets none, as
+    its instances cannot be named."""
     writer = _Writer(prefixes, own_namespace)
     for info in _distinct(shapes):
         for constraint in single_owner_shapes(info):
@@ -191,6 +193,8 @@ class _Writer:
                 raise AssertionError(value)
 
     def _literal(self, text: str, datatype: str | None = None) -> str:
+        if _SURROGATE.search(text):
+            raise ShapeError(f"{text!r} has half a character, which Turtle cannot hold")
         literal = f'"{text.translate(_ESCAPES)}"'
         return f"{literal}^^{self._iri(datatype)}" if datatype else literal
 

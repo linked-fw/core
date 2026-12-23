@@ -7,10 +7,10 @@ from typing import Any
 
 from fixtures.field_notes import Route, Section, Topic
 from fixtures.people import Person
-from fixtures.shapes_layer import ALL, Clash
+from fixtures.shapes_layer import ALL
 from linked import Shape
 
-from . import REGISTERED, cases
+from . import cases
 
 TOPIC = "https://linked.cm/shape/field-notes/Topic"
 
@@ -71,8 +71,6 @@ cases(
         "force": lambda sync: sync.all(orphans="all", force=True),
     },
 )
-
-REGISTERED["shape-sync.failures/generated-iri"] = [Section.__shape__.name, Clash.__shape__.name]
 
 cases(
     "shape-sync.failures",

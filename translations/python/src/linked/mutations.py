@@ -85,7 +85,12 @@ class _ToOneNode(Transactional):
 
     def for_id(self, node: Target) -> Self:
         """The node to write to."""
+        self._refuse_after_where("for_id")
         return self._with(target=target(node))
+
+    def _refuse_after_where(self, method: str) -> None:
+        if isinstance(self._model.target, m.Where):
+            raise QueryError(f"{method}() would drop the condition of where(); use one of them")
 
 
 class Update(_ToOneNode):
@@ -97,20 +102,12 @@ class Update(_ToOneNode):
     __slots__ = ()
 
     def where(self, condition: Predicate) -> Self:
-        """Every node that meets the condition.
-
-        A second `where()` *replaces* the first, unlike in SQLAlchemy, so nodes that the first
-        one kept out are changed too. To add a condition use `.and_where()`, or `&`.
-        """
-        rooted = m.rooted_at(condition_model(condition), self._model.shape)
-        return self._with(target=m.Where(rooted))
-
-    def and_where(self, condition: Predicate) -> Self:
-        """Only the nodes that also meet this condition, beside those of `where()` before it."""
+        """Every node that meets the condition. Conditions add up, as with `&`."""
         return self._with(target=_narrowed(self._model.target, condition, self._model.shape))
 
     def for_all(self) -> Self:
         """Every node of the shape."""
+        self._refuse_after_where("for_all")
         return self._with(target=m.Everything())
 
 
@@ -136,7 +133,7 @@ class Delete(Transactional):
     def _where(cls, shape: str, condition: Predicate) -> Delete:
         return cls(m.DeleteQuery(shape, m.Where(m.rooted_at(condition_model(condition), shape))))
 
-    def and_where(self, condition: Predicate) -> Self:
+    def where(self, condition: Predicate) -> Self:
         """Only the nodes that also meet this condition, beside that of `delete_where()`."""
         return self._with(target=_narrowed(self._model.target, condition, self._model.shape or ""))
 
@@ -149,8 +146,10 @@ def _narrowed(target: object, condition: Predicate, shape: str) -> m.Where:
     added = m.rooted_at(condition_model(condition), shape)
     if isinstance(target, m.Where):
         return m.Where(m.both(target.condition, added))
-    if target is None or isinstance(target, m.Everything):
+    if target is None:
         return m.Where(added)
+    if isinstance(target, m.Everything):
+        raise QueryError("all nodes are asked for already; use where() without for_all()")
     raise QueryError("nodes named by id cannot be filtered too; use a condition only")
 
 

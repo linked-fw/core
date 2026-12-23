@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from fixtures import data, entity
 from fixtures.field_notes import Article, Entry, PressReleaseShape, Section, Topic, field
 from fixtures.people import Dog, Employee, Metric, Person
-from linked import UNSET, Shape, change, fn, rdf_list
+from linked import UNSET, Node, Shape, change, fn, rdf_list
 
 from . import cases, not_expressible, refused
 
@@ -30,6 +30,13 @@ cases(
         "nothing": lambda: Person.create(),
         "id": lambda: Person.create(name="Moa", id="https://data.example.org/moa"),
         "id-reserved-key": lambda: Person.create(id=data.moa, name="Moa"),
+        "prefixed-ids": lambda: Person.create(
+            id="ex:moa",
+            name="Moa",
+            best_friend=Node("ex:jinx"),
+            friends=[Person(id="ex:quinn", name="Quinn")],
+        ),
+        "with-prefixed-id": lambda: Person.create(name="Moa").with_id("ex:moa"),
         "with-id": lambda: Person.create(name="Moa").with_id("https://data.example.org/moa"),
         "undefined": lambda: Person.create(name="Moa", hobby=UNSET),
         "null": lambda: Person.create(name="Moa", hobby=None),
@@ -122,6 +129,10 @@ cases(
     "update",
     {
         "one": lambda: Person.update(hobby="Chess").for_id(entity.p1),
+        "prefixed-references": lambda: Person.update(
+            best_friend=Node("ex:p2"),
+            friends=change(add=[Node("ex:p3")], remove=[Node("ex:p4")]),
+        ).for_id(Node("ex:p1")),
         "string-id": lambda: Person.update(hobby="Chess").for_id("https://data.example.org/p1"),
         "prefixed-id": lambda: Person.update(hobby="Chess").for_id("ex:p1"),
         "blank-id": lambda: Person.update(hobby="Chess").for_id("_:b1"),
@@ -180,9 +191,8 @@ cases(
         ),
         "where-computed": lambda: Person.update(hobby="Archived").where(Person.name.length() > 3),
         "all-after-one": lambda: Person.update(hobby="Chess").for_id(entity.p1).for_all(),
-        "one-after-where": lambda: (
-            Person.update(hobby="Chess").where(Person.name == "Moa").for_id(entity.p1)
-        ),
+        # Here a node and a condition exclude each other: this is what core ends up with.
+        "one-after-where": lambda: Person.update(hobby="Chess").for_id(entity.p1),
     },
 )
 
@@ -268,6 +278,7 @@ not_expressible(
 cases(
     "delete",
     {
+        "prefixed-reference": lambda: Person.delete(Node("ex:p1")),
         "one": lambda: Person.delete(entity.p1),
         "several": lambda: Person.delete(entity.p1, entity.p2),
         "strings": lambda: Person.delete("ex:p1", "https://data.example.org/p2"),

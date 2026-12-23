@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from . import _model as m
 from . import registry
+from ._patterns import matches
 from ._values import LITERAL_TYPES, constant
 from .errors import QueryError, ValidationError
 from .expressions import Expr, LiteralSet, Quantifier, operand
@@ -85,6 +86,8 @@ class _Reader:
             return self._expression(value)
         if isinstance(value, Context):
             return m.ContextRef(value.name)
+        if isinstance(value, (Mapping, bytes, bytearray)):
+            raise QueryError(f"{_name(prop)} cannot be {value!r}; describe a node as Person(...)")
         many = _is_many(value)
         values = list(value) if many else [value]
         if not prop.deactivated:
@@ -192,13 +195,11 @@ def _is_many(value: object) -> bool:
     return isinstance(value, Iterable) and not isinstance(value, str)
 
 
-def _removed(node: object) -> str:
+def _removed(node: object) -> m.NodeRef | m.ContextRef:
     if isinstance(node, Node):
-        return node.id
+        return m.NodeRef(node.id)
     if isinstance(node, Context):
-        if node.node is None:
-            raise QueryError(f"nothing is set for {node!r}, so it cannot be removed")
-        return node.node.id
+        return m.ContextRef(node.name)
     raise QueryError(f"change(remove=...) takes nodes, got {node!r}")
 
 
@@ -264,11 +265,8 @@ def _text_problems(prop: PropertyInfo, value: str) -> Iterator[str]:
         yield f"must have at least {prop.min_length} character(s), got {length}"
     if prop.max_length is not None and length > prop.max_length:
         yield f"must have at most {prop.max_length} character(s), got {length}"
-    if prop.pattern is not None:
-        from ._patterns import compile_pattern
-
-        if not compile_pattern(prop.pattern, prop.pattern_flags).search(value):
-            yield f"must match /{prop.pattern}/{prop.pattern_flags}, got {value!r}"
+    if prop.pattern is not None and not matches(prop.pattern, prop.pattern_flags, value):
+        yield f"must match /{prop.pattern}/{prop.pattern_flags}, got {value!r}"
 
 
 def _is_one_of(value: Any, allowed: tuple[Any, ...]) -> bool:

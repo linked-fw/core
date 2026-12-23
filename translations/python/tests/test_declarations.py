@@ -18,6 +18,7 @@ from linked import (
     Shape,
     ShapeError,
     UnknownPropertyError,
+    ValidationError,
     disallowed,
     prop,
     shape_by_iri,
@@ -261,3 +262,23 @@ def test_a_name_that_two_modules_have_needs_an_import() -> None:
     clerk = module_with("clerks", "class Clerk(Shape):\n    till: One[Till] = prop(ex.till)").Clerk
     with pytest.raises(ShapeError, match="shape of first_shop and second_shop"):
         clerk.select(clerk.till)
+
+
+def test_a_property_that_core_does_not_disallow_gives_a_warning() -> None:
+    class Notice(Shape):
+        title: One[str] = prop(ex.title)
+        tags: Many[str] = prop(ex.tag)
+
+    class Bare(Notice):
+        title = disallowed()
+
+    with pytest.raises(ValidationError, match="disallowed"):
+        Bare.create(title="x").to_json()
+
+    with pytest.warns(UserWarning, match="Tagless.tags stays allowed") as given:
+
+        class Tagless(Notice):
+            tags = disallowed()
+
+    assert given[0].filename == __file__
+    assert Tagless.create(tags=["x"]).to_json()

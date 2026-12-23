@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fixtures.field_notes import Route
-from fixtures.shapes_layer import SHAPES, Clash
+from fixtures.shapes_layer import SHAPES
 from linked import Node, PropertyInfo, Shape, metamodel, named_graphs, rdf_list
 from linked import _model as m
 from linked._data import read_data
@@ -75,7 +75,7 @@ cases(
     {
         info_of(shape).name: lambda shape=shape: of(shape)
         for shape in SHAPES
-        if info_of(shape).package != "@_linked/core" and shape not in (Route, Clash)
+        if info_of(shape).package != "@_linked/core" and shape is not Route
     }
     | {f"core-{shape.__shape__.name}": lambda shape=shape: of(shape) for shape in BUILT_IN},
 )

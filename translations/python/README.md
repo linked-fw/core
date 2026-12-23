@@ -49,9 +49,18 @@ Attributes are `snake_case` and their labels in JSON `camelCase` (`best_friend` 
 `prop(..., label="BFF")` picks another. Every shape has `id`, `label` and `type`. With
 `from __future__ import annotations` the quotes around later names are not needed.
 
-A path can be more than one step: `prop("^ex:knows/ex:name")`, `prop([ex.knows, ex.name])` or
-`prop(paths.one_or_more(ex.knows))`. A subclass inherits all properties and may narrow them
-(`name: One[str] = prop(max_length=40)`) or forbid one (`hobby = disallowed()`).
+A path can be more than one step: `prop([ex.knows, ex.name])`, `prop(paths.inverse(ex.knows))` or
+`prop(paths.one_or_more(ex.knows))`. A string such as `"^ex:knows"` works too, but it is stored as
+written: write full IRIs (`"^<https://example.org/knows>"`), as a store that you sync the shapes to
+does not know your prefixes.
+
+A subclass inherits all properties and may narrow them (`name: One[str] = prop(max_length=40)`) or
+forbid one (`hobby = disallowed()`). A property that is declared again keeps its counts, type and
+path, but not its `pattern`, lengths, ranges and `in_`: repeat those.
+
+A `pattern` is a JavaScript regular expression, since every library reads the same shapes. The few
+that Python cannot run, such as `\p{L}` and a lookbehind of varying length, are stored but not
+checked, with a warning.
 
 To put `__linked_package__` in one place, set it in the `__init__.py` of a package.
 
@@ -73,19 +82,14 @@ query.to_json()
 {"v":"1.10","shape":"https://linked.cm/shape/acme-people/Person","fields":["name","friends.name"],"limit":10,"where":{"name":"Semmy","born":{"<":{"@date":"2000-01-01T00:00:00.000Z"}}},"sortBy":[{"born":"DESC"}]}
 ```
 
-Queries never change; each method gives a new one.
+Queries never change; each method gives a new one. A second `where` adds to the first, on updates and
+deletes too (in core's TypeScript it replaces the first). A second `order_by` or `select` replaces:
 
-> **A second `.where()` replaces the first.** SQLAlchemy adds; this does not, on reads, updates and
-> deletes alike. To add a condition write `.and_where()`, or join them with `&`:
->
-> ```python
-> adults = Person.select(Person.name).where(Person.born < date(2008, 1, 1))
-> adults.and_where(Person.hobby == "Chess")  # both conditions
-> Dog.update(guard_level=0).where(Dog.guard_level < 3).and_where(Dog.name == "Rex")
-> Dog.delete_where(Dog.guard_level == 0).and_where(Dog.name == "Rex")
-> ```
-
-`order_by` and `select` replace an earlier one too.
+```python
+adults = Person.select(Person.name).where(Person.born < date(2008, 1, 1))
+adults.where(Person.hobby == "Chess")  # both conditions
+Dog.delete_where(Dog.guard_level == 0).where(Dog.name == "Rex")  # both conditions
+```
 
 **Conditions** use `==`, `!=`, `<`, `<=`, `>`, `>=`, `.in_()`, `.is_defined()` and `.is_missing()`,
 joined with `&`, `|`, `~` and parentheses. Python's own `and`, `or`, `not` and `1 < x < 5` cannot
@@ -160,8 +164,21 @@ from linked import context, set_context
 
 Person.select(Person.name).where(Person.best_friend == context("user"))
 Person.select().where(Person.name == context("user")[Person.name])
-set_context("user", semmy)
+
+set_context("user", semmy)  # for this thread or task, until it is set again
 ```
+
+A server handles many requests in one thread, so set it for a block there:
+
+```python
+from linked import use_context
+
+with use_context(user=semmy):
+    ...  # run queries
+```
+
+`for_id(context("user"))` takes the node that is set at that moment; anywhere else the store or, for
+`change(remove=...)`, `to_json()` looks it up.
 
 ## Reusable selections
 

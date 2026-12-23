@@ -9,6 +9,7 @@ from . import _model as m
 from . import registry
 from ._encode import fieldset_json
 from ._fields import field_of, fields_of, nested_fields, path_by_labels
+from ._json import in_order
 from .errors import QueryError
 
 if TYPE_CHECKING:
@@ -112,13 +113,13 @@ def _entries(
         if not isinstance(item, Mapping):
             fields += fields_of(scope, [item], {})
             continue
-        for label, inner in item.items():
+        for label, inner in in_order(item):
             relation = path_by_labels(scope, label)
             if not isinstance(inner, FieldSet):
                 member = registry.shape_by_iri(relation.member_shape)
                 inner = FieldSet(member, *([inner] if isinstance(inner, str) else inner))
             fields += nested_fields(relation, inner)
-    fields += (field_of(scope, item, name) for name, item in named.items())
+    fields += (field_of(scope, item, name) for name, item in in_order(named))
     return tuple(fields)
 
 

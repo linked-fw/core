@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -13,10 +14,12 @@ from linked import (
     Many,
     Node,
     One,
+    Ordered,
     Package,
     PropertyInfo,
     Shape,
     ShapeInfo,
+    disallowed,
     paths,
     prop,
     registry,
@@ -97,6 +100,36 @@ class Crate(Shape, package=ACME):
     lids: Many[Crate] = prop(field.lid, owned=True)
 
 
+class Patterns(Shape, target_class=field.Patterns):
+    slash: Many[str] = prop(field.slash, pattern="^a/b$")
+    slash_escaped: Many[str] = prop(field.slashEscaped, pattern=r"^a\/b$")
+    slash_in_class: Many[str] = prop(field.slashInClass, pattern=r"[[/\]/]/\[/")
+    line_ends: Many[str] = prop(field.lineEnds, pattern="a\nb\r[\n]\u2028\u2029\t")
+    line_end_escaped: Many[str] = prop(field.lineEndEscaped, pattern="a\\\nb\\\\\n")
+    empty: Many[str] = prop(field.empty, pattern="")
+
+
+class Unsealed(Shape, target_class=field.Unsealed):
+    stated: Many[str] = prop(field.stated, max_count=3)
+    unlimited: Many[str] = prop(field.unlimited)
+    listed: Ordered[str] = prop(field.listed)
+    narrowed: Many[str] = prop(field.narrowed, max_count=2)
+
+
+class HalfSealed(Unsealed, target_class=field.HalfSealed):
+    narrowed: Many[str] = prop(field.narrowed, max_length=9)
+
+
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")  # three of these stay allowed
+
+    class Sealed(HalfSealed, target_class=field.Sealed):
+        stated = disallowed()
+        unlimited = disallowed()
+        listed = disallowed()
+        narrowed = disallowed()
+
+
 class Clash(Shape, name="Section.subsections.singleOwner", target_class=field.Clash):
     """Has the IRI that a sync gives to a constraint of `Section`."""
 
@@ -148,15 +181,21 @@ Extended = replace(
     ),
 )
 
+# Those that only their own cases register come last.
 ALL: dict[str, type[Shape]] = {
     shape.__shape__.name: shape
     for shape in (
         *(Person, Employee, Pet, Dog, Metric),
         *(Topic, Section, Entry, Article, PressReleaseShape, Route, Part),
-        *(SubTopic, IndexCard, Trail, Specimen, Crate, Clash),
+        *(SubTopic, IndexCard, Trail, Specimen, Crate),
+        *(Clash, Patterns, Unsealed, HalfSealed, Sealed),
     )
 }
-SHAPES: tuple[type[Shape] | ShapeInfo, ...] = (*ALL.values(), Extended)
+#: The shapes that cases have one by one.
+SHAPES: tuple[type[Shape] | ShapeInfo, ...] = (
+    *(shape for shape in ALL.values() if shape not in (Clash, Unsealed, HalfSealed)),
+    Extended,
+)
 
 
 @contextmanager
