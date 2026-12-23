@@ -166,7 +166,7 @@ also expressible dynamically (shape IRI or class plus label strings).
 | Step | Scope | Depends on | Status | Landed / report | Notes |
 |---|---|---|---|---|---|
 | K1 | contract, dsl corpus, core drift test | – | done | `1e749a5..8ba1e10`, docs/reports/122 | 923 JSON + 152 refused cases, 87 features; core suite green (2936); 22 findings in core, in docs/backlog/121 |
-| K2 | shapes corpus | K1 | done | `6220c27..7a58f59`, docs/reports/123 | contract 1.10.1; 164 cases, 16 features; core suite green (2938); findings 23-30 in docs/backlog/121 |
+| K2 | shapes corpus | K1 | done | `6220c27..7a58f59`, docs/reports/123 | contract 1.10.1, then 1.10.2 (`97e6960`): 168 cases, and 1085 dsl; core suite green (2938); 44 findings in docs/backlog/121 |
 | PY1, PY2 | Python | K1, K2 | dsl done, shapes in progress | `7fb502b..767a43c`, translations/python/docs/report.md | 923 same; 136 refused, 2 met by K-g(4), 14 not expressible; 1353 tests; CI green on 3.11 to 3.14; held-out 127 |
 | RS1, RS2 | Rust | K1, K2 | dsl done, shapes in progress | `31f15c4..54f0b1a`, translations/rust/docs/report.md | 922 same, 1 not expressible (lone surrogate); 103 refused, 47 do not compile, 2 met by K-g(4); CI green, MSRV 1.88; held-out 130+ |
 | JV1, JV2 | Java | K1, K2 | in progress (1) | | |
