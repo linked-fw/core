@@ -74,6 +74,16 @@ reason in the language's feature matrix; the master approves every `n/a`.
 - **K-e Coverage.** Every language's suite loads the corpus and fails on a case id it has no
   implementation for and on one it implements that does not exist. An expected value is only ever read
   from the corpus by the assertion; library or fixture code never reads the corpus.
+- **K-g Where a case is silent** (core and a language can disagree outside the corpus):
+  1. For a query core writes, a library writes the same bytes or refuses; never other bytes, also when
+     core's look wrong. Ids are written as given: prefixes are not expanded in them.
+  2. It may refuse, with the fix in the message, a query of which core silently loses a part (a filter
+     before `.some()`, a `null` subject), as long as no case shows core writing it.
+  3. It may write a query that core's builder cannot express or crashes on, only when core's `fromJSON`
+     reads the envelope and writes the same bytes again; the report lists these under "Beyond core".
+  4. `condition and quantifier` works in either order in every language and writes what core writes for
+     `quantifier.and(condition)`, the quantifier first; the same for `or`. The two refusal cases
+     `where.quantifier-logic/condition-first*` are met this way.
 - **K-f Sync scenarios**: the shapes to sync, the answers the dataset gives, and the exact envelopes it
   must receive, in order. No live store is needed for any suite.
 
@@ -161,7 +171,7 @@ also expressible dynamically (shape IRI or class plus label strings).
 | RS1, RS2 | Rust | K1, K2 | in progress (1) | | |
 | JV1, JV2 | Java | K1, K2 | in progress (1) | | |
 | NT1, NT2 | .NET | K1, K2 | in progress (1) | | |
-| PH1, PH2 | PHP | K1, K2 | in progress (1) | | |
+| PH1, PH2 | PHP | K1, K2 | dsl done, shapes in progress | `31f15c4..af450d4`, translations/php/docs/report.md | 922 same + 152 refused, 1 not expressible; 1209 tests; CI green on 8.2 to 8.5; held-out 114 |
 
 ## Autonomous decisions
 
@@ -175,3 +185,4 @@ also expressible dynamically (shape IRI or class plus label strings).
 | 6 | contract | where it lives now | `translations/contract` on its own branch; language PRs are stacked on it | a copy per language | it becomes the shared repository unchanged |
 | 7 | waves | pilots first or all languages at once | all five at once after K1 (the owner) | two pilots, then three | faster; contract gaps go to one contract agent, so the five never fix them differently |
 | 8 | contract | core's encoder has oddities and bugs (docs/backlog/121) | the languages reproduce them; core is not changed | fix core first | identical JSON is the goal, and a wire change is the owner's call; ⚠ risky: a later fix in core means a contract revision in every language |
+| 9 | contract | core and a language disagree where no case exists | rule K-g: same bytes or a refusal; more than core only when core can read it back; and/or with a quantifier in either order | every library exactly as strict as core | identical JSON stays absolute, and `a && b` that works only one way round is a trap |
