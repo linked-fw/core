@@ -1,5 +1,6 @@
 import {Prefix} from '../utils/Prefix.js';
 import type {ShapeGraphRouting} from '../utils/graphRouting.js';
+import {graphs} from '../ontologies/graphs.js';
 import {ulid} from 'ulid';
 
 export interface SparqlOptions {
@@ -28,6 +29,50 @@ export interface SparqlOptions {
    * false.
    */
   namedGraphUriParameter?: boolean;
+  /**
+   * The store's own name for its default graph, for a quad store whose default graph is itself a
+   * named graph and where a pattern outside `GRAPH` reads all graphs together. Everything core
+   * means for the default graph (reads without `.from()` or `.from(graphs.default)`, creates,
+   * updates, deletes, checks before a write) is then written inside `GRAPH <name> { … }`, `WITH`
+   * is never used, and `graphs.default` maps to this name whatever `mapGraphName` answers. A graph
+   * variable that binds the name is reported as the default graph. The name itself is never a
+   * write target (`.into()`, graph queries). Unset: the default graph is written as patterns
+   * outside `GRAPH`.
+   */
+  defaultGraphName?: string;
+  /**
+   * How a class check `?x a <C>` finds instances of the subclasses of `C`:
+   * - `'inferred'` (default): `?x a <C>`; the store infers it, in every graph and in the WHERE of
+   *   an update.
+   * - `'hierarchy'`: the stored type of `?x` in its graph, then `rdfs:subClassOf*` to `C` outside
+   *   the `GRAPH` block, so the hierarchy may live in any graph a pattern outside `GRAPH` reads. A
+   *   node with several matching types is still one solution. Reads across several named graphs then
+   *   use `VALUES` instead of `FROM NAMED`, which would hide the hierarchy.
+   */
+  typeChecks?: 'inferred' | 'hierarchy';
+  /**
+   * `'default-dataset'`: the store has no name for the union of its graphs, a pattern outside
+   * `GRAPH` reads it. A read of `graphs.union` is then written without `GRAPH`. Unset: `graphs.union`
+   * is read under its `mapGraphName`, and refused without one.
+   */
+  unionGraph?: 'default-dataset';
+  /**
+   * Prefixes of graph names the store keeps for itself, never writable as a graph target
+   * (`.into()`, graph queries, routes, and the process's ontology and shape graph targets), besides
+   * `urn:x-arq:`.
+   */
+  reservedGraphPrefixes?: string[];
+  /**
+   * Graphs that hold what the store derives, not what was written. Never matched where core lets
+   * `GRAPH ?g` range over every graph, and never a write target.
+   */
+  derivedGraphs?: string[];
+}
+
+/** The store's own name for a portable graph name (`graphs.default`, `graphs.union`), or `null`. */
+export function storeGraphName(options: SparqlOptions | undefined, iri: string): string | null {
+  if (iri === graphs.default && options?.defaultGraphName) return options.defaultGraphName;
+  return options?.mapGraphName?.(iri) ?? null;
 }
 
 /**
