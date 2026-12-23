@@ -1,0 +1,5 @@
+services:
+    -
+        class: Linked\PHPStan\ShapePropertiesExtension
+        tags:
+            - phpstan.broker.propertiesClassReflectionExtension

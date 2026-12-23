@@ -1,0 +1,41 @@
+{
+    "name": "linked-fw/core",
+    "description": "Declare RDF shapes as PHP classes and write typed queries over them, serialized as DSL-JSON.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["rdf", "shacl", "linked-data", "query-builder", "dsl"],
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Linked\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Linked\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "stan": "phpstan analyse --memory-limit=1G",
+        "format": "php-cs-fixer fix",
+        "format:check": "php-cs-fixer fix --dry-run --diff",
+        "check": ["@format:check", "@stan", "@test"]
+    },
+    "extra": {
+        "phpstan": {
+            "includes": ["extension.neon"]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

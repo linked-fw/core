@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Query;
+
+use Linked\Dataset;
+use Linked\Encoding\MutationEncoder;
+use Linked\Exception\QueryException;
+use Linked\Json\JsonObject;
+use Linked\Meta\NodeShape;
+use Linked\Model\Condition as ModelCondition;
+use Linked\Model\ContextId;
+use Linked\Model\NodeId;
+use Linked\Node;
+use Linked\Shape;
+use Linked\Shapes;
+
+/**
+ * Deletes nodes: `Person::delete($node)`, `Person::deleteWhere(…)`, `Person::deleteAll()`.
+ *
+ * @template TShape of Shape
+ */
+class Delete extends Query
+{
+    /** @var list<NodeId|ContextId> */
+    protected array $ids = [];
+
+    private ?ModelCondition $where = null;
+    private bool $isAll = false;
+
+    /** @internal */
+    final public function __construct(protected readonly NodeShape $shape) {}
+
+    /**
+     * @template T of Shape
+     *
+     * @param class-string<T>|NodeShape                $shape    a shape class, or a shape found with {@see Shapes}
+     * @param Node|ContextNode<covariant Shape>|string ...$nodes
+     *
+     * @return self<T>
+     */
+    public static function of(string|NodeShape $shape, Node|ContextNode|string ...$nodes): self
+    {
+        return (new self(Members::shape($shape)))->nodes(...$nodes);
+    }
+
+    /**
+     * These nodes.
+     *
+     * @param Node|ContextNode<covariant Shape>|string ...$nodes
+     */
+    public function nodes(Node|ContextNode|string ...$nodes): static
+    {
+        $next = clone $this;
+        $next->ids = array_map(Ids::ofTarget(...), array_values($nodes));
+        $next->where = null;
+        $next->isAll = false;
+
+        return $next;
+    }
+
+    /** Every node of the shape. */
+    public function all(): static
+    {
+        $next = $this->nodes();
+        $this->refuseWithoutShape('all()');
+        $next->isAll = true;
+
+        return $next;
+    }
+
+    /**
+     * Every node that meets a condition; written like {@see Select::where()}.
+     *
+     * @param \Closure(One<TShape>): Condition|string $condition
+     */
+    public function where(\Closure|string $condition, mixed ...$comparison): static
+    {
+        $this->refuseWithoutShape('where()');
+        $next = $this->nodes();
+        $next->where = Comparison::condition($condition, array_values($comparison), $this->shape);
+
+        return $next;
+    }
+
+    /** The answer: what was deleted. */
+    public function exec(?Dataset $dataset = null): mixed
+    {
+        return $this->send($dataset);
+    }
+
+    /** @internal */
+    protected function encode(): JsonObject
+    {
+        return match (true) {
+            $this->where !== null => MutationEncoder::deleteWhere($this->shape, $this->where),
+            $this->isAll => MutationEncoder::deleteAll($this->shape),
+            $this->ids !== [] => MutationEncoder::deleteIds($this->shape, $this->ids),
+            default => throw new QueryException('A delete needs to know which nodes: delete($node), deleteWhere(…) or deleteAll().'),
+        };
+    }
+
+    private function refuseWithoutShape(string $method): void
+    {
+        if ($this->shape->isRoot()) {
+            throw new QueryException(\sprintf('Shape::delete() deletes the nodes it is given, whatever their type; %s needs a shape, like Person.', $method));
+        }
+    }
+}

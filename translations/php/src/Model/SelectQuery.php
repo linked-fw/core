@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Model;
+
+use Linked\Meta\NodeShape;
+
+/** A select as data. Builders change their own copy of it only. */
+final class SelectQuery
+{
+    /** @var list<Field>|null */
+    public ?array $fields = null;
+
+    /** @var list<PathField> */
+    public array $preloads = [];
+
+    public ?int $limit = null;
+    public ?int $offset = null;
+    public NodeId|ContextId|null $subject = null;
+
+    /** @var list<NodeId|ContextId> */
+    public array $subjects = [];
+
+    public bool $isOne = false;
+
+    /** Whether it was asked for a node that is not there. */
+    public bool $isForNobody = false;
+
+    public ?Condition $where = null;
+
+    /** @var list<Value>|null */
+    public ?array $orderBy = null;
+
+    /** @var 'ASC'|'DESC' */
+    public string $direction = 'ASC';
+
+    /** @var list<NodeShape|Condition|list<Path>> */
+    public array $minus = [];
+
+    /** @var list<string> */
+    public array $graphs = [];
+
+    /** @var list<string>|null the names of the fields it is grouped by */
+    public ?array $groupBy = null;
+
+    public ?Condition $having = null;
+
+    /** @var list<array{string, 'ASC'|'DESC'}> field and direction */
+    public array $groupOrderBy = [];
+
+    public function __construct(public readonly NodeShape $shape) {}
+}

@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Query;
+
+use Linked\Meta\NodeShape;
+use Linked\Dataset;
+use Linked\Encoding\MutationEncoder;
+use Linked\Exception\QueryException;
+use Linked\Json\JsonObject;
+use Linked\Node;
+use Linked\Shape;
+use Linked\Shapes;
+
+/**
+ * Changes a node, and makes it when it is not there: `Person::upsert(['name' => 'Moa'])->for($node)`.
+ *
+ * @template TShape of Shape
+ */
+final class Upsert extends Query
+{
+    /** @use ChangesNodes<TShape> */
+    use ChangesNodes;
+
+    /**
+     * @template T of Shape
+     *
+     * @param class-string<T>|NodeShape $shape a shape class, or a shape found with {@see Shapes}
+     *
+     * @return self<T>
+     */
+    public static function of(string|NodeShape $shape): self
+    {
+        return new self(Members::shape($shape));
+    }
+
+    /**
+     * The node.
+     *
+     * @param Node|ContextNode<covariant Shape>|string $node
+     *
+     * @return self<TShape>
+     */
+    public function for(Node|ContextNode|string $node): self
+    {
+        $next = clone $this;
+        $next->target = Ids::ofTarget($node);
+
+        return $next;
+    }
+
+    /** The answer: what was changed. */
+    public function exec(?Dataset $dataset = null): mixed
+    {
+        return $this->send($dataset);
+    }
+
+    /** @internal */
+    protected function encode(): JsonObject
+    {
+        return MutationEncoder::updateOne(
+            'upsert',
+            $this->requireData(),
+            $this->target ?? throw new QueryException('An upsert needs to know which node: for($node).'),
+        );
+    }
+}

@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Query;
+
+use Linked\Exception\QueryException;
+use Linked\Meta\LiteralType;
+use Linked\Model\ComputedField;
+use Linked\Model\Count;
+use Linked\Model\Field;
+use Linked\Model\Path;
+use Linked\Model\PathField;
+use Linked\Model\Value;
+use Linked\Node;
+
+/**
+ * One literal in a query: a property, or something computed.
+ *
+ * @template TValue
+ */
+abstract class LiteralExpression implements Operand, Selectable
+{
+    use ExplainsMistakes;
+
+    /** @use ComparesTerms<TValue|\BackedEnum|Operand> */
+    use ComparesTerms;
+
+    /** @internal */
+    final public function __construct(protected readonly Value $value) {}
+
+    /**
+     * @internal
+     *
+     * @return self<mixed>
+     */
+    public static function typed(LiteralType $type, Value $value): self
+    {
+        return match ($type) {
+            LiteralType::String => new StringExpression($value),
+            LiteralType::Number => new NumberExpression($value),
+            LiteralType::Boolean => new BooleanExpression($value),
+            LiteralType::Date => new DateExpression($value),
+            LiteralType::Any => new AnyExpression($value),
+        };
+    }
+
+    /** @param TValue|\BackedEnum|Operand $value */
+    public function notEquals(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): BooleanExpression
+    {
+        return new BooleanExpression($this->operation('!=', 'notEquals', $value));
+    }
+
+    /**
+     * This value, or the given one where there is none.
+     *
+     * @param TValue|\BackedEnum|Operand $value
+     */
+    public function defaultTo(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): static
+    {
+        return new static($this->operation('COALESCE', 'defaultTo', $value));
+    }
+
+    /** The language tag. */
+    public function lang(): StringExpression
+    {
+        return new StringExpression($this->operation('LANG', 'lang'));
+    }
+
+    /** The IRI of the datatype. */
+    public function datatype(): StringExpression
+    {
+        return new StringExpression($this->operation('DATATYPE', 'datatype'));
+    }
+
+    /** The node whose IRI this is. */
+    public function iri(): StringExpression
+    {
+        return new StringExpression($this->operation('IRI', 'iri'));
+    }
+
+    public function isLiteral(): BooleanExpression
+    {
+        return new BooleanExpression($this->operation('isLiteral', 'isLiteral'));
+    }
+
+    public function isNumeric(): BooleanExpression
+    {
+        return new BooleanExpression($this->operation('isNumeric', 'isNumeric'));
+    }
+
+    public function md5(): StringExpression
+    {
+        return new StringExpression($this->operation('MD5', 'md5'));
+    }
+
+    public function sha256(): StringExpression
+    {
+        return new StringExpression($this->operation('SHA256', 'sha256'));
+    }
+
+    public function sha512(): StringExpression
+    {
+        return new StringExpression($this->operation('SHA512', 'sha512'));
+    }
+
+    /** The least value, over all results. */
+    public function min(): static
+    {
+        return new static($this->operation('min', 'min'));
+    }
+
+    /** The greatest value, over all results. */
+    public function max(): static
+    {
+        return new static($this->operation('max', 'max'));
+    }
+
+    /**
+     * The value only where it meets a condition; for what is selected or sorted by.
+     *
+     * @param \Closure(static): Condition $condition
+     */
+    public function where(\Closure $condition): static
+    {
+        $method = $this->method('where');
+        if (!$this->value instanceof Path || $this->value->segments === []) {
+            throw new QueryException(\sprintf('%s: only a property can be filtered.', $method));
+        }
+        if ($this->value->filter !== null) {
+            throw new QueryException(\sprintf('%s: a path can be filtered once.', $method));
+        }
+
+        return new static($this->value->filtered(Callbacks::condition($condition, new static(new Path()), $method)));
+    }
+
+    /** @internal */
+    public function toValue(): Value
+    {
+        return $this->value;
+    }
+
+    /** @internal */
+    public function toField(): Field
+    {
+        return match (true) {
+            $this->value instanceof Path => new PathField($this->value),
+            $this->value instanceof Count => new PathField($this->value->path, isCount: true),
+            default => new ComputedField($this->value, $this->type()),
+        };
+    }
+
+    public function __get(string $name): never
+    {
+        throw new QueryException(\sprintf('%s has no property "%s": it is a literal.', ucfirst($this->describe()), $name));
+    }
+
+    abstract protected function type(): LiteralType;
+
+    protected function describe(): string
+    {
+        $property = $this->value instanceof Path ? $this->value->last() : null;
+
+        return ($property === null ? '' : $property->describe() . ', ') . 'a ' . $this->type()->value;
+    }
+
+    protected function method(string $name): string
+    {
+        return \sprintf('%s() on %s', $name, $this->describe());
+    }
+
+    protected function operand(mixed $value, string $method): Value
+    {
+        return Values::of($value, $method);
+    }
+}

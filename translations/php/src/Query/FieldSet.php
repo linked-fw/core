@@ -1,0 +1,219 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Query;
+
+use Linked\Encoding\SelectionEncoder;
+use Linked\Exception\QueryException;
+use Linked\Json\JsonObject;
+use Linked\Json\JsonWriter;
+use Linked\Meta\NodeShape;
+use Linked\Meta\PropertyShape;
+use Linked\Model\Field;
+use Linked\Model\Path;
+use Linked\Model\PathField;
+use Linked\Model\Selection;
+use Linked\Shape;
+use Linked\Shapes;
+
+/**
+ * A selection on its own, to share between queries and to put together. It does not change: every method
+ * gives a new one.
+ *
+ * @template TShape of Shape
+ */
+final class FieldSet
+{
+    /** @param list<Field> $fields */
+    private function __construct(
+        private readonly NodeShape $shape,
+        private readonly array $fields,
+    ) {}
+
+    /**
+     * @template T of Shape
+     *
+     * @param class-string<T>|NodeShape                           $shape     a shape class, or a shape found with {@see Shapes}
+     * @param \Closure(One<T>): mixed|self<T>|array<mixed>|string ...$fields names (`'name'`, `'friends.name'`, `'friends' => ['name']`), other sets, or a closure
+     *
+     * @return self<T>
+     */
+    public static function of(string|NodeShape $shape, \Closure|self|array|string ...$fields): self
+    {
+        $shape = Members::shape($shape);
+
+        return new self($shape, Fields::from(array_values($fields), $shape));
+    }
+
+    /**
+     * Every property of a shape. With a depth of 2 or more, relations have the properties of their own shape,
+     * and so on; each shape is opened once.
+     *
+     * @template T of Shape
+     *
+     * @param class-string<T>|NodeShape $shape
+     *
+     * @return self<T>
+     */
+    public static function all(string|NodeShape $shape, int $depth = 1): self
+    {
+        if ($depth < 1) {
+            throw new QueryException('FieldSet::all() needs a depth of 1 or more.');
+        }
+        $shape = Members::shape($shape);
+        $opened = [$shape->id => true];
+
+        return new self($shape, self::open($shape, $depth, $opened));
+    }
+
+    /**
+     * The fields of several sets, each once.
+     *
+     * @template T of Shape
+     *
+     * @param self<T> ...$sets
+     *
+     * @return self<T>
+     */
+    public static function merge(self ...$sets): self
+    {
+        $first = array_shift($sets) ?? throw new QueryException('FieldSet::merge() needs at least one set.');
+        $fields = [];
+        foreach ([$first, ...$sets] as $set) {
+            if ($set->shape->id !== $first->shape->id) {
+                throw new QueryException(\sprintf('Field sets of different shapes cannot be merged: %s and %s.', $first->shape->name, $set->shape->name));
+            }
+            foreach ($set->fields as $field) {
+                $fields[self::key($field) . ($field instanceof PathField && $field->isCount ? ':count' : '')] ??= $field;
+            }
+        }
+
+        return new self($first->shape, array_values($fields));
+    }
+
+    /**
+     * Other fields instead of these.
+     *
+     * @param \Closure(One<TShape>): mixed|self<TShape>|array<mixed>|string ...$fields
+     *
+     * @return self<TShape>
+     */
+    public function select(\Closure|self|array|string ...$fields): self
+    {
+        return new self($this->shape, Fields::from(array_values($fields), $this->shape));
+    }
+
+    /**
+     * These fields and others, except those whose path is here already.
+     *
+     * @param \Closure(One<TShape>): mixed|self<TShape>|array<mixed>|string ...$fields
+     *
+     * @return self<TShape>
+     */
+    public function add(\Closure|self|array|string ...$fields): self
+    {
+        $paths = array_map(self::key(...), $this->fields);
+        $new = array_filter(
+            Fields::from(array_values($fields), $this->shape),
+            static fn(Field $field) => !\in_array(self::key($field), $paths, true),
+        );
+
+        return new self($this->shape, [...$this->fields, ...array_values($new)]);
+    }
+
+    /**
+     * Without the fields whose last property has one of the names: `name` also removes `friends.name`.
+     *
+     * @return self<TShape>
+     */
+    public function remove(string ...$names): self
+    {
+        return $this->filter(static fn(?PropertyShape $last) => $last === null || !\in_array($last->label, $names, true) && !\in_array($last->member, $names, true));
+    }
+
+    /**
+     * Only the fields whose last property has one of the names, in the order they have here.
+     *
+     * @return self<TShape>
+     */
+    public function pick(string ...$names): self
+    {
+        return $this->filter(static fn(?PropertyShape $last) => $last !== null && (\in_array($last->label, $names, true) || \in_array($last->member, $names, true)));
+    }
+
+    /** @return list<string> the paths of the fields, as names joined by dots; computed fields have none */
+    public function paths(): array
+    {
+        return array_values(array_map(
+            static fn(PathField $field) => $field->path->labels(),
+            array_filter($this->fields, static fn(Field $field) => $field instanceof PathField),
+        ));
+    }
+
+    /** The set as DSL-JSON. */
+    public function toJson(): string
+    {
+        return JsonWriter::write(new JsonObject([
+            'shape' => $this->shape->id,
+            'fields' => SelectionEncoder::fields($this->fields, $this->shape),
+        ]));
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<Field>
+     */
+    public function fields(): array
+    {
+        return $this->fields;
+    }
+
+    /** @internal */
+    public function selection(): Selection
+    {
+        return new Selection($this->shape, $this->fields);
+    }
+
+    /**
+     * @param \Closure(PropertyShape|null): bool $keep given the last property of a field
+     *
+     * @return self<TShape>
+     */
+    private function filter(\Closure $keep): self
+    {
+        return new self($this->shape, array_values(array_filter(
+            $this->fields,
+            static fn(Field $field) => $keep($field instanceof PathField ? $field->path->last() : null),
+        )));
+    }
+
+    /** By what a field is known to be here already. */
+    private static function key(Field $field): string
+    {
+        // A computed field has no path, so nothing tells whether two are the same: each is its own.
+        return $field instanceof PathField ? $field->path->labels() : 'computed ' . spl_object_id($field);
+    }
+
+    /**
+     * @param array<string, true> $opened the shapes opened so far, by IRI
+     *
+     * @return list<Field>
+     */
+    private static function open(NodeShape $shape, int $depth, array &$opened): array
+    {
+        $fields = [];
+        foreach ($shape->allProperties() as $property) {
+            $valueShape = $depth > 1 && $property->valueShape !== null ? Shapes::of($property->valueShape) : null;
+            $selection = null;
+            if ($valueShape !== null && !isset($opened[$valueShape->id])) {
+                $opened[$valueShape->id] = true;
+                $selection = new Selection($valueShape, self::open($valueShape, $depth - 1, $opened));
+            }
+            $fields[] = new PathField(new Path([$property]), selection: $selection);
+        }
+
+        return $fields;
+    }
+}

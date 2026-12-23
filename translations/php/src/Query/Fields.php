@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Query;
+
+use Linked\Exception\QueryException;
+use Linked\Meta\NodeShape;
+use Linked\Meta\PropertyShape;
+use Linked\Model\Field;
+use Linked\Model\Filter;
+use Linked\Model\Path;
+use Linked\Model\PathField;
+use Linked\Model\Selection;
+use Linked\Model\Value;
+use Linked\Shape;
+
+/**
+ * Turns what a developer selects or sorts by into the fields and paths of the query model.
+ *
+ * @internal
+ */
+final class Fields
+{
+    /**
+     * @param list<mixed> $given closures, field sets, names, and lists of names
+     *
+     * @return list<Field>
+     */
+    public static function from(array $given, NodeShape $shape): array
+    {
+        $fields = [];
+        foreach ($given as $item) {
+            array_push($fields, ...match (true) {
+                $item instanceof \Closure => self::ofResult($item(new One(new Path(), $shape))),
+                $item instanceof FieldSet => $item->fields(),
+                \is_string($item) => [Members::path($shape, $item)->toField()],
+                \is_array($item) => self::ofNames($item, $shape),
+                default => throw new QueryException(\sprintf('select() takes a closure, names or a field set; it got %s.', get_debug_type($item))),
+            });
+        }
+
+        return $fields;
+    }
+
+    /** @return list<Field> */
+    public static function all(NodeShape $shape): array
+    {
+        return array_map(static fn(PropertyShape $property) => new PathField(new Path([$property])), $shape->allProperties());
+    }
+
+    /** @param Select<covariant Shape>|FieldSet<covariant Shape>|string $component */
+    public static function ofComponent(Select|FieldSet|string $component): Selection
+    {
+        if (\is_string($component)) {
+            if (!is_a($component, Component::class, true)) {
+                throw new QueryException(\sprintf('%s cannot be preloaded: it does not implement %s.', $component, Component::class));
+            }
+            $component = $component::query();
+        }
+
+        return $component->selection();
+    }
+
+    /**
+     * What a selecting closure returned: one thing, a list of them, or an array of them by name.
+     *
+     * @return list<Field>
+     */
+    private static function ofResult(mixed $result): array
+    {
+        if (!\is_array($result)) {
+            return $result instanceof FieldSet ? $result->fields() : [self::one($result)];
+        }
+        if (array_is_list($result)) {
+            // An item may be left out with a condition: `$details ? $p->hobby : null`.
+            return array_values(array_map(self::one(...), array_filter($result, static fn(mixed $item) => $item !== null)));
+        }
+        $fields = [];
+        foreach ($result as $name => $item) {
+            if ($item !== null) {
+                $fields[] = self::one($item)->named((string) $name);
+            }
+        }
+
+        return $fields;
+    }
+
+    private static function one(mixed $item): Field
+    {
+        return match (true) {
+            $item instanceof Selectable => $item->toField(),
+            $item instanceof QuantifierCondition => throw new QueryException('A condition on related nodes (some, every, none, or equals on many) cannot be selected; it belongs in where().'),
+            $item === null => throw new QueryException('The closure of select() returned nothing. Return what to select: fn ($p) => [$p->name, $p->friends].'),
+            \is_string($item) => throw new QueryException(\sprintf('The closure of select() returned the text "%s". Return $p->%1$s, or use select(\'%1$s\').', $item)),
+            \is_array($item) => throw new QueryException('A list inside a selection means nothing. To select of related nodes, write $p->friends->select(fn ($f) => […]).'),
+            default => throw new QueryException(\sprintf('%s cannot be selected.', get_debug_type($item))),
+        };
+    }
+
+    /**
+     * Names: `['name', 'bestFriend.name', 'friends' => ['name', 'hobby'], $fieldSet]`.
+     *
+     * @param array<mixed> $names
+     *
+     * @return list<Field>
+     */
+    private static function ofNames(array $names, NodeShape $shape): array
+    {
+        $fields = [];
+        foreach ($names as $key => $item) {
+            if (\is_int($key)) {
+                array_push($fields, ...($item instanceof \Closure ? throw new QueryException('A closure stands alone in select(), not in an array.') : self::from([$item], $shape)));
+                continue;
+            }
+            $relation = Members::path($shape, $key);
+            $path = $relation->toField();
+            if (!$relation instanceof NodePath || !$path instanceof PathField) {
+                throw new QueryException(\sprintf('"%s" of %s leads to no nodes, so nothing can be selected of it.', $key, $shape->name));
+            }
+            foreach (self::ofNames(\is_array($item) ? $item : [$item], $relation->toShape()) as $field) {
+                $fields[] = self::below($path->path, $field);
+            }
+        }
+
+        return $fields;
+    }
+
+    /** A field of related nodes as a longer path; the path and its filter are all that is kept. */
+    private static function below(Path $relation, Field $field): Field
+    {
+        if (!$field instanceof PathField) {
+            throw new QueryException(\sprintf('A computed field cannot be nested under "%s". Select it in a closure: $p->%1$s->select(…).', $relation->labels()));
+        }
+        $filter = $field->path->filter;
+
+        return new PathField(new Path(
+            [...$relation->segments, ...$field->path->segments],
+            $filter === null ? null : new Filter(\count($relation->segments) + $filter->index, $filter->condition),
+        ));
+    }
+
+    /** @return list<Value> paths and computed values */
+    public static function sortKeys(mixed $given, NodeShape $shape): array
+    {
+        $isClosure = $given instanceof \Closure;
+        if ($isClosure) {
+            $given = $given(new One(new Path(), $shape));
+        }
+
+        return array_map(static function (mixed $key) use ($shape, $isClosure): Value {
+            if (\is_string($key) && !$isClosure) {
+                $key = Members::path($shape, $key);
+            }
+
+            return $key instanceof Operand && $key instanceof Selectable ? $key->toValue() : throw new QueryException(\sprintf(
+                'orderBy() sorts by properties and computed values: fn ($p) => $p->name. It got %s.',
+                \is_string($key) ? '"' . $key . '"' : get_debug_type($key),
+            ));
+        }, \is_array($given) ? array_values($given) : [$given]);
+    }
+}
