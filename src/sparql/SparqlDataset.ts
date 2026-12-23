@@ -301,7 +301,7 @@ export abstract class SparqlDataset implements IDataset {
     const recorded = (type: string) => `GRAPH <${graphs.registry}> { ?g <${sd.name.id}> ?g ; a ?${type} }`;
     const json = await this.executeSparqlSelect(
       this.options?.typeChecks === 'hierarchy'
-        ? `SELECT DISTINCT ?g ?c WHERE { ${throughHierarchy(recorded('stored'), 'stored', '?c')} }`
+        ? `SELECT DISTINCT ?g ?c WHERE { ${throughHierarchy(recorded('stored'), 'stored', '?c', this.options)} }`
         : `SELECT ?g ?c WHERE { ${recorded('c')} }`,
     );
     if (!isSparqlSelectResults(json)) {

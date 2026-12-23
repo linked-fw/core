@@ -535,3 +535,49 @@ describe('graph names', () => {
     });
   });
 });
+
+describe('a store whose graph variables never bind the default graph', () => {
+  const UNION = 'urn:store:union';
+  const NAMED: SparqlOptions = {
+    mapGraphName: (iri) => (iri === graphs.union ? UNION : iri === graphs.default ? DEFAULT : null),
+    defaultGraphName: DEFAULT,
+    graphVariables: 'named-graphs',
+    typeChecks: 'hierarchy',
+    hierarchyGraphs: [DEFAULT, UNION],
+  };
+  const both = () => {
+    const store = new CaptureStore(NAMED);
+    setShapeGraphs(store, {[Person.shape.id]: G1});
+    return store;
+  };
+
+  test('a class check reads the hierarchy from each of the graphs', async () => {
+    expect(await read(names, new CaptureStore(NAMED))).toEqual(
+      'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf* t:Person . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf* t:Person . } } } } OPTIONAL { GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } }',
+    );
+  });
+
+  test('a read over graphs with the default graph among them is written for both', async () => {
+    expect(await read(names.from([graphs.default, G1]), new CaptureStore(NAMED))).toEqual(
+      'SELECT DISTINCT ?a0 ?a0_name WHERE { VALUES ?g_a0 { <urn:store:default> g:one } { SELECT DISTINCT ?a0 ?g_a0 WHERE { VALUES ?g_a0 { <urn:store:default> g:one } { GRAPH ?g_a0 { ?a0 rdf:type ?type_a0 . } FILTER(?g_a0 != <urn:store:default>) } UNION { VALUES ?g_a0 { <urn:store:default> } GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } } { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf* t:Person . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf* t:Person . } } } } OPTIONAL { { GRAPH ?g_a0 { ?a0 p:name ?a0_name . } FILTER(?g_a0 != <urn:store:default>) } UNION { VALUES ?g_a0 { <urn:store:default> } GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } } }',
+    );
+  });
+
+  test('a read of one named graph is written once', async () => {
+    expect(await read(names, both())).not.toContain('FILTER(?g');
+  });
+
+  test('an update finds the graph of its node in the default graph too', async () => {
+    const store = new CaptureStore(NAMED);
+    setShapeGraphs(store, {[Employee.shape.id]: G1});
+    expect(await update(Person.update({hobby: 'Chess'}).for(e('p1')), store)).toEqual(
+      'DELETE { GRAPH ?g_w { e:p1 p:hobby ?old_hobby . } } INSERT { GRAPH ?g_w { e:p1 p:hobby "Chess" . } } WHERE { { SELECT DISTINCT ?g_w WHERE { { VALUES ?g_w { <urn:store:default> g:one } GRAPH ?g_w { e:p1 rdf:type ?g_w_o } FILTER(?g_w != <urn:store:default>) } UNION { VALUES ?g_w { <urn:store:default> } GRAPH <urn:store:default> { e:p1 rdf:type ?g_w_o } } } } OPTIONAL { { GRAPH ?g_w { e:p1 p:hobby ?old_hobby . } FILTER(?g_w != <urn:store:default>) } UNION { VALUES ?g_w { <urn:store:default> } GRAPH <urn:store:default> { e:p1 p:hobby ?old_hobby . } } } FILTER(EXISTS { { GRAPH ?g_w { e:p1 rdf:type ?t . } FILTER(?g_w != <urn:store:default>) } UNION { VALUES ?g_w { <urn:store:default> } GRAPH <urn:store:default> { e:p1 rdf:type ?t . } } }) }',
+    );
+  });
+
+  test('the shapeless delete reaches the default graph', async () => {
+    expect(await sent(Shape.delete(e('p1')), new CaptureStore(NAMED), 'deleteQuery')).toEqual([
+      'DELETE { GRAPH ?g_del { ?x_del ?p_del ?o_del . ?s_del ?p2_del ?x_del . } } WHERE { VALUES ?x_del { e:p1 } { GRAPH ?g_del { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } FILTER(?g_del != <urn:store:default>) } UNION { VALUES ?g_del { <urn:store:default> } GRAPH <urn:store:default> { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } } FILTER(?g_del NOT IN (<https://linked.cm/pkg/core/graph/registry>)) FILTER(NOT EXISTS { VALUES ?structure_del { core:ShapesGraph core:OntologyGraph } GRAPH <https://linked.cm/pkg/core/graph/registry> { ?g_del rdf:type ?type_g_del . } { GRAPH <urn:store:default> { ?type_g_del rdfs:subClassOf* ?structure_del . } } UNION { GRAPH <urn:store:union> { ?type_g_del rdfs:subClassOf* ?structure_del . } } }) }',
+    ]);
+  });
+});

@@ -2269,6 +2269,8 @@ REQUIRE_FUSEKI=1 npm test
   store (port).
 - A store global setup starts runs under the compose project `linked-core-test-<port>`
   (`LINKED_CORE_TEST_COMPOSE_PROJECT` for another name).
+- `FUSEKI_STOCK=1` runs them against a stock Fuseki (one you started; it infers nothing). The tests of
+  inference, and those that need the image's SHACL and data endpoints, fail there.
 - Never point the variables at a store another project uses. `npm run test:fuseki` runs only the
   live tests; CI runs `npm run test:ci`, which sets them for the runner and refuses to run
   elsewhere.

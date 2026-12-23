@@ -5079,10 +5079,11 @@ export function updateSubjectTypedAsk(
   };
   const typed = `${iri(query.id)} ${iri(RDF_TYPE)} ?t`;
   if (query.writeGraphs && query.writeGraphs.length > 0) {
-    const values = query.writeGraphs
-      .map((graph) => iri(graph === graphs.default ? defaultGraphStoreName(options) : graph))
-      .join(' ');
-    return `ASK { VALUES ?g { ${values} } GRAPH ?g { ${typed} } }`;
+    const names = query.writeGraphs.map((graph) => iri(graph === graphs.default ? defaultGraphStoreName(options) : graph));
+    if (options?.graphVariables === 'named-graphs') {
+      return `ASK { ${names.map((name) => `{ GRAPH ${name} { ${typed} } }`).join(' UNION ')} }`;
+    }
+    return `ASK { VALUES ?g { ${names.join(' ')} } GRAPH ?g { ${typed} } }`;
   }
   const graph = query.graph ?? options?.defaultGraphName;
   return graph === undefined ? `ASK { ${typed} }` : `ASK { GRAPH ${iri(graph)} { ${typed} } }`;
@@ -5165,7 +5166,7 @@ export function deleteWhereToSparql(
  * unbound is skipped. The sides of each are a UNION, so their matches add up instead of
  * multiplying. `GRAPH ?g` never binds `graphs.union` or a store's own name for the default graph,
  * unless the default graph is itself a named graph (`SparqlOptions.defaultGraphName`): then only the
- * named-graph side is written, which reads it too.
+ * named-graph side is written, which reads it too (or is made to, `SparqlOptions.graphVariables`).
  *
  * Structure is never touched: the named-graph side skips the graph registry (`graphs.registry`)
  * and every graph the registry records as a shapes or an ontology graph (`core:ShapesGraph`,
