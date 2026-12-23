@@ -42,7 +42,10 @@ product or version.
   only is enough there. Class-scoped
   selects, counts, asks and `EXISTS`, bulk mutations (`deleteAll`, `deleteWhere`,
   `update().forAll()` / `.where()`), the owned-link class check, the owned walk's cycle hops and
-  the single-owner SHACL constraint rely on it. Only classes are inferred: `rdfs:subPropertyOf`,
+  the single-owner SHACL constraint rely on it. A store that infers types elsewhere than where the
+  instances are, or not in an update, declares `typeChecks: 'hierarchy'`, and core follows the
+  stored `rdfs:subClassOf` triples itself (all but the SHACL constraint, which the store's validator
+  evaluates). Only classes are inferred: `rdfs:subPropertyOf`,
   `rdfs:domain` and `rdfs:range` are not needed.
 - **The hierarchy where the instances are.** A store infers from the ontology graphs it holds. The
   routed ontology sync writes a package's ontology into every dataset the shapes using its classes
@@ -51,6 +54,9 @@ product or version.
 - **No graph-target setting.** A store takes no ontology or shape graph setting: where the syncs
   write is the process's one global setting (see [Ontology and shape graphs](#ontology-and-shape-graphs)),
   and every store's readers follow it.
+- **A default graph that is a named graph.** Core takes a pattern outside `GRAPH` to read the
+  default graph only. A store that reads all graphs together there declares `defaultGraphName`. See
+  [What a store may declare](./documentation/sparql-algebra.md#what-a-store-may-declare).
 - **A store that infers over all graphs** works too. The caveat: drafts and other graphs the
   registry marks `feedsHierarchy false` then feed the hierarchy as well, so a draft ontology's
   classes infer before it is published.

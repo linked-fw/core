@@ -358,9 +358,9 @@ written, in the DSL-JSON field `graphs` and the IR field `graphs`, and the store
 |---|---|
 | a graph IRI, `graphs.registry` | itself |
 | `graphs.allOntologies`, `graphs.allShapes` | every graph the registry lists with an `OntologyGraph` / `ShapesGraph` record |
-| `graphs.default` alone | the default graph, as without `.from()` |
+| `graphs.default` alone | the default graph, as without `.from()` (in `GRAPH <name>` on a store that declares `SparqlOptions.defaultGraphName`) |
 | `graphs.default` with other graphs | the default graph under the store's name for it, through `VALUES` (below) |
-| `graphs.union` alone | the store's name for it (`SparqlOptions.mapGraphName`; Fuseki `urn:x-arq:UnionGraph`) |
+| `graphs.union` alone | the store's name for it (`SparqlOptions.mapGraphName`; Fuseki `urn:x-arq:UnionGraph`), or no `GRAPH` at all (`unionGraph: 'default-dataset'`) |
 
 `graphs.union` together with other graphs is refused (`unsupported-query-kind`; it holds them
 already), and so is `graphs.default` with other graphs on a store without a name for it
@@ -372,7 +372,9 @@ as `FROM NAMED <g1> … <gK>` with one `GRAPH ?g_<subject> { … }` block per su
 data lives in one graph, so its graph variable is shared by all its blocks, OPTIONAL and EXISTS
 ones included. A set holding the default graph has no `FROM NAMED` (on Jena any `FROM NAMED`
 hides the default graph, even from `VALUES` and `GRAPH <urn:x-arq:DefaultGraph>`); each subject
-then reads `VALUES ?g_<subject> { <urn:x-arq:DefaultGraph> <g1> … }` with its `GRAPH` block.
+then reads `VALUES ?g_<subject> { <urn:x-arq:DefaultGraph> <g1> … }` with its `GRAPH` block. So does
+every set on a store that declares `typeChecks: 'hierarchy'`, since `FROM NAMED` would hide the
+hierarchy (see [What a store may declare](../../documentation/sparql-algebra.md#what-a-store-may-declare)).
 
 ```ts
 import {graphs} from '@_linked/core/ontologies/graphs';
