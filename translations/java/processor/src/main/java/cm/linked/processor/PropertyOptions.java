@@ -1,0 +1,256 @@
+package cm.linked.processor;
+
+import cm.linked.Iri;
+import cm.linked.Ref;
+import cm.linked.XSD;
+import cm.linked.processor.PropertyModel.Option;
+import cm.linked.processor.ValueType.Kind;
+import cm.linked.processor.ValueType.Many;
+import cm.linked.shape.NodeKind;
+import cm.linked.shape.PropertyDefinition.Builder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.TypeElement;
+
+/** Turns the return type and the annotation of a property into the options to define it with. */
+final class PropertyOptions {
+
+    private static final Set<String> NO_STRINGS = Set.of(
+            XSD.BOOLEAN, XSD.INTEGER, XSD.LONG, XSD.DECIMAL, XSD.FLOAT, XSD.DOUBLE, XSD.DATE, XSD.DATE_TIME);
+    private static final Set<String> NO_NUMBERS =
+            Set.of(XSD.STRING, XSD.BOOLEAN, XSD.DATE, XSD.DATE_TIME, XSD.TIME);
+
+    private final Element method;
+    private final ValueType type;
+    private final ShapeReader shapes;
+    private final List<Option> options = new ArrayList<>();
+
+    PropertyOptions(Element method, ValueType type, ShapeReader shapes) {
+        this.method = method;
+        this.type = type;
+        this.shapes = shapes;
+    }
+
+    List<Option> read(Annotations.Values given) throws DeclarationException {
+        checkPlausible(given);
+        try {
+            text("path", given, Builder::path);
+            fromType();
+            fromAnnotation(given);
+        } catch (IllegalArgumentException e) {
+            throw new DeclarationException(method, e.getMessage());
+        }
+        return List.copyOf(options);
+    }
+
+    private void checkPlausible(Annotations.Values given) throws DeclarationException {
+        Integer maxCount = given.count("maxCount");
+        if (maxCount != null && type.many() == Many.SET && maxCount == 1) {
+            throw new DeclarationException(method, "With maxCount = 1 there is one value: declare it without the Set.");
+        } else if (maxCount != null && type.many() == Many.ONE && maxCount > 1) {
+            throw new DeclarationException(
+                    method, "With maxCount = " + maxCount + " there are more values: declare a Set.");
+        } else if (maxCount != null && maxCount == 0) {
+            throw new DeclarationException(method, "To allow no values, declare the inherited method @Disallowed.");
+        }
+        if (given.flag("required") && given.count("minCount") != null) {
+            throw new DeclarationException(method, "required is short for minCount = 1; give one of them.");
+        }
+        String datatype = given.text("datatype");
+        if (datatype != null) {
+            checkIri(method, "datatype", datatype);
+            checkDatatype(datatype);
+        }
+        for (String iri : List.of("valueClass", "equalTo", "disjoint", "lessThan", "lessThanOrEquals", "sortBy", "group")) {
+            if (given.text(iri) != null) {
+                checkIri(method, iri, given.text(iri));
+            }
+        }
+        if (given.text("valueClass") != null && type.kind() != Kind.NODE) {
+            throw new DeclarationException(method, "valueClass is for relations: declare Shape or Set<Shape>.");
+        }
+    }
+
+    private void checkDatatype(String datatype) throws DeclarationException {
+        boolean fits =
+                switch (type.kind()) {
+                    case STRING -> !NO_STRINGS.contains(datatype);
+                    case NUMBER -> !NO_NUMBERS.contains(datatype);
+                    case BOOLEAN -> datatype.equals(XSD.BOOLEAN);
+                    case DATE -> datatype.equals(XSD.DATE) || datatype.equals(XSD.DATE_TIME);
+                    case NODE -> false;
+                    case ANY -> true;
+                };
+        if (!fits) {
+            throw new DeclarationException(
+                    method,
+                    type.kind() == Kind.NODE
+                            ? "A relation leads to nodes, which have no datatype."
+                            : "Values of datatype " + datatype + " are not of the declared type.");
+        }
+    }
+
+    static void checkIri(Element element, String option, String iri) throws DeclarationException {
+        if (!Iri.isAbsolute(iri) || !Iri.looksFull(iri)) {
+            throw new DeclarationException(element, option + " takes a full IRI; got \"" + iri + "\".");
+        }
+    }
+
+    private void fromType() {
+        if (type.shape() != null) {
+            TypeElement shape = type.shape();
+            add(
+                    "valueShape(() -> " + Source.modelName(shape) + ".SHAPE.definition())",
+                    b -> b.valueShape(() -> shapes.definitionOf(shape)));
+        }
+        switch (type.many()) {
+            case ONE -> add("single()", Builder::single);
+            case LIST -> add("list()", Builder::list);
+            case SET -> {}
+        }
+        if (type.datatype() != null && type.many() != Many.LIST) {
+            add(
+                    "inferredDatatype(" + Source.string(type.datatype()) + ")",
+                    b -> b.inferredDatatype(type.datatype()));
+        }
+    }
+
+    private void fromAnnotation(Annotations.Values given) throws DeclarationException {
+        text("datatype", given, Builder::datatype);
+        List<String> kinds = given.texts("nodeKind");
+        if (!kinds.isEmpty()) {
+            add(
+                    "nodeKind(" + String.join(", ", kinds.stream().map(kind -> "NodeKind." + kind).toList()) + ")",
+                    b -> b.nodeKind(kinds.stream().map(NodeKind::valueOf).toArray(NodeKind[]::new)));
+        }
+        if (given.flag("required")) {
+            add("minCount(1)", b -> b.minCount(1));
+        }
+        count("minCount", given, Builder::minCount);
+        count("maxCount", given, Builder::maxCount);
+        text("valueClass", given, Builder::valueClass);
+        flag("owned", given, Builder::owned);
+        String pattern = given.text("pattern");
+        String flags = given.text("patternFlags") == null ? "" : given.text("patternFlags");
+        if (pattern != null) {
+            add(
+                    "pattern(" + Source.string(pattern) + ", " + Source.string(flags) + ")",
+                    b -> b.pattern(pattern, flags));
+        }
+        count("minLength", given, Builder::minLength);
+        count("maxLength", given, Builder::maxLength);
+        for (Limit limit : List.of(
+                new Limit("minInclusive", Builder::minInclusive),
+                new Limit("maxInclusive", Builder::maxInclusive),
+                new Limit("minExclusive", Builder::minExclusive),
+                new Limit("maxExclusive", Builder::maxExclusive))) {
+            number(limit.name, given, limit.set);
+        }
+        List<String> in = given.texts("in");
+        if (!in.isEmpty()) {
+            List<Object> values = new ArrayList<>();
+            for (String value : in) {
+                values.add(value("in", value));
+            }
+            add("in(" + String.join(", ", values.stream().map(PropertyOptions::code).toList()) + ")", b ->
+                    b.in(values.toArray()));
+        }
+        value("hasValue", given, Builder::hasValue);
+        value("defaultValue", given, Builder::defaultValue);
+        text("equalTo", given, Builder::equalTo);
+        text("disjoint", given, Builder::disjoint);
+        text("lessThan", given, Builder::lessThan);
+        text("lessThanOrEquals", given, Builder::lessThanOrEquals);
+        flag("uniqueLang", given, Builder::uniqueLang);
+        text("sortBy", given, Builder::sortBy);
+        text("name", given, Builder::name);
+        text("description", given, Builder::description);
+        number("order", given, Builder::order);
+        text("group", given, Builder::group);
+        number("displayRank", given, Builder::displayRank);
+        flag("displayHidden", given, Builder::displayHidden);
+        flag("deactivated", given, Builder::deactivated);
+    }
+
+    private record Limit(String name, BiConsumer<Builder, Double> set) {}
+
+    /** Reads a value that an annotation can only hold as a string. */
+    private Object value(String option, String text) throws DeclarationException {
+        switch (type.kind()) {
+            case NODE:
+                checkIri(method, option, text);
+                return Ref.of(text);
+            case NUMBER:
+                try {
+                    return Double.valueOf(text);
+                } catch (NumberFormatException e) {
+                    throw new DeclarationException(method, option + " of a number: \"" + text + "\" is none.");
+                }
+            case BOOLEAN:
+                if (!text.equals("true") && !text.equals("false")) {
+                    throw new DeclarationException(method, option + " of a boolean is \"true\" or \"false\".");
+                }
+                return Boolean.valueOf(text);
+            default:
+                return text;
+        }
+    }
+
+    private static String code(Object value) {
+        if (value instanceof Ref ref) {
+            return "Ref.of(" + Source.string(ref.id()) + ")";
+        }
+        return value instanceof String text ? Source.string(text) : value.toString();
+    }
+
+    private void value(String name, Annotations.Values given, BiConsumer<Builder, Object> set)
+            throws DeclarationException {
+        if (given.text(name) != null) {
+            Object value = value(name, given.text(name));
+            add(name + "(" + code(value) + ")", b -> set.accept(b, value));
+        }
+    }
+
+    private void text(String name, Annotations.Values given, BiConsumer<Builder, String> set) {
+        String value = given.text(name);
+        if (value != null) {
+            add(name + "(" + Source.string(value) + ")", b -> set.accept(b, value));
+        }
+    }
+
+    private void count(String name, Annotations.Values given, BiConsumer<Builder, Integer> set)
+            throws DeclarationException {
+        Integer value = given.count(name);
+        if (value != null) {
+            if (value < 0) {
+                throw new DeclarationException(method, name + " cannot be negative.");
+            }
+            add(name + "(" + value + ")", b -> set.accept(b, value));
+        }
+    }
+
+    private void number(String name, Annotations.Values given, BiConsumer<Builder, Double> set)
+            throws DeclarationException {
+        Double value = given.number(name);
+        if (value != null) {
+            if (!Double.isFinite(value)) {
+                throw new DeclarationException(method, name + " must be a finite number.");
+            }
+            add(name + "(" + value + ")", b -> set.accept(b, value));
+        }
+    }
+
+    private void flag(String name, Annotations.Values given, Consumer<Builder> set) {
+        if (given.flag(name)) {
+            add(name + "()", set);
+        }
+    }
+
+    private void add(String code, Consumer<Builder> set) {
+        options.add(new Option(code, set));
+    }
+}

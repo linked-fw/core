@@ -1,0 +1,378 @@
+// Generated from cm.linked.graph.NamedGraph by linked-processor. Do not edit.
+package cm.linked.graph;
+
+import cm.linked.query.BooleanExpression;
+import cm.linked.query.BooleanPath;
+import cm.linked.query.BooleanSetPath;
+import cm.linked.query.DateTimeExpression;
+import cm.linked.query.DateTimePath;
+import cm.linked.query.DateTimeSetPath;
+import cm.linked.query.FieldSet;
+import cm.linked.query.GraphCreate;
+import cm.linked.query.GraphQuery;
+import cm.linked.query.GraphType;
+import cm.linked.query.GraphUpdate;
+import cm.linked.query.NodeData;
+import cm.linked.query.NodePath;
+import cm.linked.query.NodeSetPath;
+import cm.linked.query.NodeValue;
+import cm.linked.query.Route;
+import cm.linked.query.Select;
+import cm.linked.query.Selection;
+import cm.linked.query.ShapeType;
+import cm.linked.query.StringExpression;
+import cm.linked.query.StringPath;
+import cm.linked.query.StringSetPath;
+import cm.linked.query.Triples;
+import cm.linked.shape.PackageInfo;
+import cm.linked.shape.PropertyDefinition;
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.shape.ShapeProvider;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.Function;
+
+/** Queries on nodes with the shape {@link cm.linked.graph.NamedGraph}. */
+public final class NamedGraph_ {
+
+    /** The shape as a value, for casts and for code that works with any shape. */
+    public static final ShapeType<Node, NodeSet, Data> SHAPE =
+            new ShapeType<>(define(), Node::new, NodeSet::new, Data::new);
+
+    private static final GraphType<Data> GRAPH = new GraphType<>(SHAPE);
+
+    private static ShapeDefinition define() {
+        return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "NamedGraph")
+                .parent(cm.linked.shape.Shape_.SHAPE.definition())
+                .targetClass("http://www.w3.org/ns/sparql-service-description#NamedGraph")
+                .description("A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)")
+                .property(PropertyDefinition.relation("name")
+                        .path("http://www.w3.org/ns/sparql-service-description#name")
+                        .single())
+                .property(PropertyDefinition.literal("contentHash")
+                        .path("https://linked.cm/ont/core/contentHash")
+                        .single()
+                        .datatype("http://www.w3.org/2001/XMLSchema#string"))
+                .property(PropertyDefinition.literal("feedsHierarchy")
+                        .path("https://linked.cm/ont/core/feedsHierarchy")
+                        .single()
+                        .inferredDatatype("http://www.w3.org/2001/XMLSchema#boolean"))
+                .property(PropertyDefinition.literal("modified")
+                        .path("http://purl.org/dc/terms/modified")
+                        .single()
+                        .inferredDatatype("http://www.w3.org/2001/XMLSchema#dateTime"))
+                .property(PropertyDefinition.literal("sources")
+                        .path("http://purl.org/dc/terms/source")
+                        .datatype("http://www.w3.org/2001/XMLSchema#string"))
+                .property(PropertyDefinition.relation("attributedTo")
+                        .path("http://www.w3.org/ns/prov#wasAttributedTo")
+                        .single())
+                .build();
+    }
+
+    private NamedGraph_() {}
+
+    /** Starts a query with nothing selected. */
+    public static Select<Node> select() {
+        return SHAPE.select();
+    }
+
+    /** Selects one property, or several with {@code fields(…)}. */
+    public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
+        return SHAPE.select(selection);
+    }
+
+    /** Selects properties by label: {@code select("name", "friends.name")}. */
+    public static Select<Node> select(String... paths) {
+        return SHAPE.select(paths);
+    }
+
+    /** Selects the fields of a set. */
+    public static Select<Node> select(FieldSet fields) {
+        return SHAPE.select(fields);
+    }
+
+    /** Selects every property. */
+    public static Select<Node> selectAll() {
+        return SHAPE.selectAll();
+    }
+
+    /** Creates an empty graph. */
+    public static GraphCreate create(String graph) {
+        return GRAPH.create(graph);
+    }
+
+    /** Creates a graph with a record. */
+    public static GraphCreate create(String graph, Function<? super Data, ? extends Data> describe) {
+        return GRAPH.create(graph, describe);
+    }
+
+    /** Changes the record of a graph. */
+    public static GraphUpdate update(String graph, Function<? super Data, ? extends Data> describe) {
+        return GRAPH.update(graph, describe);
+    }
+
+    /** Replaces everything in a graph. */
+    public static GraphQuery replaceContent(String graph, GraphContent content) {
+        return GRAPH.replaceContent(graph, content);
+    }
+
+    /** Inserts and deletes triples in a graph. */
+    public static GraphQuery patchContent(String graph, GraphPatch patch) {
+        return GRAPH.patchContent(graph, patch);
+    }
+
+    /** Drops a graph with its record. */
+    public static GraphQuery delete(String graph) {
+        return GRAPH.delete(graph);
+    }
+
+    /** Reads the triples of a graph. */
+    public static Triples readContent(String graph) {
+        return GRAPH.readContent(graph);
+    }
+
+    /** One node, with its properties. */
+    public static final class Node extends NodePath<Node> {
+
+        /** The hash of its content. */
+        public final StringPath contentHash;
+
+        /** Whether the classes in it count as classes everywhere. */
+        public final BooleanPath feedsHierarchy;
+
+        /** When it last changed. */
+        public final DateTimePath<Instant> modified;
+
+        /** Where its content comes from. */
+        public final StringSetPath sources;
+
+        /** The label of the node. */
+        public final StringPath label;
+
+        /** For generated models. */
+        public Node(Route place) {
+            super(place);
+            this.contentHash = string("contentHash");
+            this.feedsHierarchy = bool("feedsHierarchy");
+            this.modified = dateTime("modified");
+            this.sources = strings("sources");
+            this.label = string("label");
+        }
+
+        /** The graph itself: its name is an IRI. */
+        public cm.linked.shape.Shape_.Node name() {
+            return new cm.linked.shape.Shape_.Node(to("name"));
+        }
+
+        /** Who it is attributed to. */
+        public cm.linked.shape.Shape_.Node attributedTo() {
+            return new cm.linked.shape.Shape_.Node(to("attributedTo"));
+        }
+
+        /** The classes of the node, as nodes with properties of their own. */
+        public cm.linked.shape.Shape_.NodeSet type() {
+            return new cm.linked.shape.Shape_.NodeSet(to("type"));
+        }
+
+        @Override
+        protected Node self(Route place) {
+            return new Node(place);
+        }
+    }
+
+    /** A set of nodes, with the properties of its members. */
+    public static final class NodeSet extends NodeSetPath<Node, NodeSet> {
+
+        /** The hash of its content. */
+        public final StringSetPath contentHash;
+
+        /** Whether the classes in it count as classes everywhere. */
+        public final BooleanSetPath feedsHierarchy;
+
+        /** When it last changed. */
+        public final DateTimeSetPath<Instant> modified;
+
+        /** Where its content comes from. */
+        public final StringSetPath sources;
+
+        /** The label of the node. */
+        public final StringSetPath label;
+
+        /** For generated models. */
+        public NodeSet(Route place) {
+            super(place);
+            this.contentHash = strings("contentHash");
+            this.feedsHierarchy = bools("feedsHierarchy");
+            this.modified = dateTimes("modified");
+            this.sources = strings("sources");
+            this.label = strings("label");
+        }
+
+        /** The graph itself: its name is an IRI. */
+        public cm.linked.shape.Shape_.NodeSet name() {
+            return new cm.linked.shape.Shape_.NodeSet(to("name"));
+        }
+
+        /** Who it is attributed to. */
+        public cm.linked.shape.Shape_.NodeSet attributedTo() {
+            return new cm.linked.shape.Shape_.NodeSet(to("attributedTo"));
+        }
+
+        /** The classes of the node, as nodes with properties of their own. */
+        public cm.linked.shape.Shape_.NodeSet type() {
+            return new cm.linked.shape.Shape_.NodeSet(to("type"));
+        }
+
+        @Override
+        protected Node member(Route place) {
+            return new Node(place);
+        }
+
+        @Override
+        protected NodeSet self(Route place) {
+            return new NodeSet(place);
+        }
+    }
+
+    /** A description of a node to create, or of changes to one. */
+    public static final class Data extends NodeData<Data> {
+
+        private Data(NodeData.State state) {
+            super(state);
+        }
+
+        /** Sets {@code name}. */
+        public Data name(NodeValue value) {
+            return set("name", value);
+        }
+
+        /** Clears {@code name}. */
+        public Data unsetName() {
+            return unset("name");
+        }
+
+        /** Sets {@code contentHash}. */
+        public Data contentHash(String value) {
+            return set("contentHash", value);
+        }
+
+        /** Sets {@code contentHash} to something computed. */
+        public Data contentHash(StringExpression value) {
+            return set("contentHash", value);
+        }
+
+        /** Clears {@code contentHash}. */
+        public Data unsetContentHash() {
+            return unset("contentHash");
+        }
+
+        /** Sets {@code feedsHierarchy}. */
+        public Data feedsHierarchy(Boolean value) {
+            return set("feedsHierarchy", value);
+        }
+
+        /** Sets {@code feedsHierarchy} to something computed. */
+        public Data feedsHierarchy(BooleanExpression value) {
+            return set("feedsHierarchy", value);
+        }
+
+        /** Clears {@code feedsHierarchy}. */
+        public Data unsetFeedsHierarchy() {
+            return unset("feedsHierarchy");
+        }
+
+        /** Sets {@code modified}. */
+        public Data modified(Instant value) {
+            return set("modified", value);
+        }
+
+        /** Sets {@code modified} to something computed. */
+        public Data modified(DateTimeExpression<?> value) {
+            return set("modified", value);
+        }
+
+        /** Clears {@code modified}. */
+        public Data unsetModified() {
+            return unset("modified");
+        }
+
+        /** Sets all values of {@code sources}. */
+        public Data sources(String... values) {
+            return set("sources", List.of(values));
+        }
+
+        /** Sets all values of {@code sources}. */
+        public Data sources(Collection<? extends String> values) {
+            return set("sources", values);
+        }
+
+        /** Sets {@code sources} to something computed. */
+        public Data sources(StringExpression value) {
+            return set("sources", value);
+        }
+
+        /** Clears {@code sources}. */
+        public Data unsetSources() {
+            return unset("sources");
+        }
+
+        /** Sets {@code attributedTo}. */
+        public Data attributedTo(NodeValue value) {
+            return set("attributedTo", value);
+        }
+
+        /** Clears {@code attributedTo}. */
+        public Data unsetAttributedTo() {
+            return unset("attributedTo");
+        }
+
+        /** Sets {@code label}. */
+        public Data label(String value) {
+            return set("label", value);
+        }
+
+        /** Sets {@code label} to something computed. */
+        public Data label(StringExpression value) {
+            return set("label", value);
+        }
+
+        /** Clears {@code label}. */
+        public Data unsetLabel() {
+            return unset("label");
+        }
+
+        /** Sets all values of {@code type}. */
+        public Data type(NodeValue... values) {
+            return set("type", List.of(values));
+        }
+
+        /** Sets all values of {@code type}. */
+        public Data type(Collection<? extends NodeValue> values) {
+            return set("type", values);
+        }
+
+        /** Clears {@code type}. */
+        public Data unsetType() {
+            return unset("type");
+        }
+
+        @Override
+        protected Data self(NodeData.State changed) {
+            return new Data(changed);
+        }
+    }
+
+    /** Announces the shape to {@link cm.linked.shape.ShapeRegistry}. */
+    public static final class Provider implements ShapeProvider {
+
+        /** For {@link java.util.ServiceLoader}. */
+        public Provider() {}
+
+        @Override
+        public ShapeDefinition shape() {
+            return SHAPE.definition();
+        }
+    }
+}

@@ -1,0 +1,175 @@
+package cm.linked.query;
+
+import cm.linked.shape.ShapeDefinition;
+import java.util.Collection;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+
+/**
+ * A shape as a value: {@code Person_.SHAPE}. It is what casts and {@code minus} take, and it starts the same queries as
+ * the static methods of {@code Person_}, for code that works with any shape.
+ *
+ * @param <N> the generated model of one node
+ * @param <S> the generated model of a set of nodes
+ * @param <D> the generated description of a node to write
+ */
+public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>, D extends NodeData<D>> {
+
+    private static final String NAMED_GRAPH = "https://linked.cm/shape/core/NamedGraph";
+
+    private final ShapeDefinition definition;
+    private final Function<Route, N> node;
+    private final Function<Route, S> nodes;
+    private final Function<NodeData.State, D> data;
+
+    /** For generated models. */
+    public ShapeType(
+            ShapeDefinition definition,
+            Function<Route, N> node,
+            Function<Route, S> nodes,
+            Function<NodeData.State, D> data) {
+        this.definition = definition;
+        this.node = node;
+        this.nodes = nodes;
+        this.data = data;
+    }
+
+    /** The metadata of the shape. */
+    public ShapeDefinition definition() {
+        return definition;
+    }
+
+    /** Starts a query with nothing selected: for its count, or to select later. */
+    public Select<N> select() {
+        return new Select<>(definition, node);
+    }
+
+    /** Selects one property, or several with {@link Linked#fields}. */
+    public Select<N> select(Function<? super N, ? extends Selection> selection) {
+        return select().select(selection);
+    }
+
+    /** Selects properties by label: {@code select("name", "friends.name")}. */
+    public Select<N> select(String... paths) {
+        return select().select(paths);
+    }
+
+    /** Selects the fields of a set. */
+    public Select<N> select(FieldSet fields) {
+        return select().select(fields);
+    }
+
+    /** Selects every property. */
+    public Select<N> selectAll() {
+        return select().selectAll();
+    }
+
+    /** Asks how many nodes there are. */
+    public Count count() {
+        return select().count();
+    }
+
+    /** Asks whether a node of this shape exists. */
+    public Ask exists(NodeReference id) {
+        return select().forId(id).exists();
+    }
+
+    /** Asks whether a node of this shape exists; the id is a full IRI or a prefixed name. */
+    public Ask exists(String id) {
+        return select().forId(id).exists();
+    }
+
+    /** An empty description of a node. */
+    public D data() {
+        return data.apply(NodeData.State.of(definition));
+    }
+
+    /** Creates a node: {@code create(p -> p.name("Moa").bestFriend(moa))}. */
+    public Create create(Function<? super D, ? extends D> describe) {
+        return create(describe.apply(data()));
+    }
+
+    /** Creates a node. */
+    public Create create(D node) {
+        return new Create(checkMutable(), node);
+    }
+
+    /** Changes nodes; name them next with {@code forId}, {@code where} or {@code forAll}. */
+    public UpdateTarget<N> update(Function<? super D, ? extends D> describe) {
+        return update(describe.apply(data()));
+    }
+
+    /** Changes nodes, computing from what they have now: {@code update((m, old) -> m.count(old.count.plus(1)))}. */
+    public UpdateTarget<N> update(BiFunction<? super D, ? super N, ? extends D> describe) {
+        return update(describe.apply(data(), node(Route.start(definition))));
+    }
+
+    /** Changes nodes. */
+    public UpdateTarget<N> update(D changes) {
+        return new UpdateTarget<>(checkMutable(), node, changes);
+    }
+
+    /** Changes a node, or creates it when it does not exist; name it next with {@code forId}. */
+    public UpsertTarget upsert(Function<? super D, ? extends D> describe) {
+        return upsert(describe.apply(data()));
+    }
+
+    /** Changes a node, or creates it when it does not exist, computing from what it has now. */
+    public UpsertTarget upsert(BiFunction<? super D, ? super N, ? extends D> describe) {
+        return upsert(describe.apply(data(), node(Route.start(definition))));
+    }
+
+    /** Changes a node, or creates it when it does not exist. */
+    public UpsertTarget upsert(D changes) {
+        return new UpsertTarget(checkMutable(), changes);
+    }
+
+    /** Deletes nodes. */
+    public Delete delete(NodeReference first, NodeReference... more) {
+        return Delete.ids(checkMutable(), first, more);
+    }
+
+    /** Deletes nodes; the ids are full IRIs or prefixed names. */
+    public Delete delete(String first, String... more) {
+        return Delete.ids(checkMutable(), Ids.reference(first), Ids.references(more));
+    }
+
+    /** Deletes the nodes in a collection, which must not be empty. */
+    public Delete delete(Collection<? extends NodeReference> ids) {
+        return Delete.ids(checkMutable(), ids);
+    }
+
+    /** Deletes every node of this shape. */
+    public Delete deleteAll() {
+        return Delete.all(checkMutable());
+    }
+
+    /** Deletes the nodes that meet a condition. */
+    public Delete deleteWhere(Function<? super N, ? extends Condition> condition) {
+        return Delete.where(checkMutable(), Terms.of(condition.apply(node(Route.start(definition)))));
+    }
+
+    /** Refuses the records of graphs, which change with the graph they are about. */
+    private ShapeDefinition checkMutable() {
+        for (ShapeDefinition shape = definition; shape != null; shape = shape.parent()) {
+            if (shape.id().equals(NAMED_GRAPH)) {
+                throw new UnsupportedOperationException("The record of a graph changes with the graph: use create, "
+                        + "update and delete of " + definition.name() + "_.");
+            }
+        }
+        return definition;
+    }
+
+    N node(Route place) {
+        return node.apply(place);
+    }
+
+    S nodes(Route place) {
+        return nodes.apply(place);
+    }
+
+    @Override
+    public String toString() {
+        return definition.toString();
+    }
+}

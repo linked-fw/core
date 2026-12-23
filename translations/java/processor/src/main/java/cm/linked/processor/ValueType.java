@@ -1,0 +1,169 @@
+package cm.linked.processor;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.WildcardType;
+
+/**
+ * What the return type of a property method says.
+ *
+ * @param kind the kind of one value
+ * @param many how many values there are
+ * @param javaType the Java type of one value, for dates
+ * @param datatype the datatype that follows from the type, or {@code null}
+ * @param shape the shape interface of the values, or {@code null} when it is unknown
+ */
+record ValueType(Kind kind, Many many, String javaType, String datatype, TypeElement shape) {
+
+    /** The kind of one value. */
+    enum Kind {
+        STRING,
+        NUMBER,
+        BOOLEAN,
+        DATE,
+        NODE,
+        ANY
+    }
+
+    /** How many values there are. */
+    enum Many {
+        ONE,
+        SET,
+        LIST
+    }
+
+    static final String SHAPE = "cm.linked.shape.Shape";
+    private static final String XSD = "http://www.w3.org/2001/XMLSchema#";
+
+    private static final Map<String, String> NUMBERS = Map.ofEntries(
+            Map.entry("byte", "integer"),
+            Map.entry("short", "integer"),
+            Map.entry("int", "integer"),
+            Map.entry("long", "long"),
+            Map.entry("float", "float"),
+            Map.entry("double", "double"),
+            Map.entry("java.lang.Byte", "integer"),
+            Map.entry("java.lang.Short", "integer"),
+            Map.entry("java.lang.Integer", "integer"),
+            Map.entry("java.lang.Long", "long"),
+            Map.entry("java.lang.Float", "float"),
+            Map.entry("java.lang.Double", "double"),
+            Map.entry("java.math.BigInteger", "integer"),
+            Map.entry("java.math.BigDecimal", "decimal"));
+
+    private static final Map<String, String> DATES = Map.of(
+            "java.time.Instant", "dateTime",
+            "java.time.OffsetDateTime", "dateTime",
+            "java.time.ZonedDateTime", "dateTime",
+            "java.time.LocalDate", "date");
+
+    private static final Set<String> SETS =
+            Set.of("java.util.Set", "java.util.Collection", "java.lang.Iterable", "java.util.SortedSet");
+
+    private static final Map<String, String> HINTS = Map.of(
+            "java.util.Optional",
+            "Declare the value itself: every property may be absent unless it is required.",
+            "java.time.LocalDateTime",
+            "A date with a time needs its offset. Declare Instant, OffsetDateTime or ZonedDateTime.",
+            "java.time.LocalTime",
+            "Declare a String with datatype = XSD.TIME.",
+            "java.util.Date",
+            "Declare Instant or LocalDate.",
+            "java.net.URI",
+            "Declare Shape for a relation to a node, or a String for an IRI that is a literal.",
+            "cm.linked.Ref",
+            "Declare Shape, or the shape of the node.",
+            "java.lang.Number",
+            "Declare the type of number, such as Integer or BigDecimal.",
+            "java.util.Map",
+            "Declare a relation to a shape with the keys as properties.");
+
+    /** Reads a return type. */
+    static ValueType of(Element method, TypeMirror type) throws DeclarationException {
+        if (type.getKind() == TypeKind.DECLARED) {
+            String name = name(type);
+            boolean list = name.equals("java.util.List");
+            if (list || SETS.contains(name)) {
+                List<? extends TypeMirror> arguments = ((DeclaredType) type).getTypeArguments();
+                if (arguments.isEmpty()) {
+                    throw new DeclarationException(
+                            method, "Say what is in it: " + simple(name) + "<String>, " + simple(name) + "<Shape>, …");
+                }
+                TypeMirror member = arguments.get(0);
+                if (member instanceof WildcardType wildcard && wildcard.getExtendsBound() != null) {
+                    member = wildcard.getExtendsBound();
+                }
+                ValueType one = single(method, member, true);
+                if (list && one.shape != null) {
+                    throw new DeclarationException(
+                            method,
+                            "The members of a list have no shape of their own. Declare Set<" + simple(name(member))
+                                    + "> when the order does not matter, or List<Shape>.");
+                }
+                return new ValueType(one.kind, list ? Many.LIST : Many.SET, one.javaType, one.datatype, one.shape);
+            }
+        }
+        return single(method, type, false);
+    }
+
+    private static ValueType single(Element method, TypeMirror type, boolean member) throws DeclarationException {
+        String name = name(type);
+        if (NUMBERS.containsKey(name)) {
+            return new ValueType(Kind.NUMBER, Many.ONE, null, XSD + NUMBERS.get(name), null);
+        } else if (DATES.containsKey(name)) {
+            return new ValueType(Kind.DATE, Many.ONE, name, XSD + DATES.get(name), null);
+        }
+        switch (name) {
+            case "java.lang.String":
+                return new ValueType(Kind.STRING, Many.ONE, null, null, null);
+            case "boolean", "java.lang.Boolean":
+                return new ValueType(Kind.BOOLEAN, Many.ONE, null, XSD + "boolean", null);
+            case "java.lang.Object":
+                return new ValueType(Kind.ANY, Many.ONE, null, null, null);
+            case SHAPE:
+                return new ValueType(Kind.NODE, Many.ONE, null, null, null);
+            default:
+        }
+        if (type.getKind() == TypeKind.DECLARED) {
+            TypeElement element = (TypeElement) ((DeclaredType) type).asElement();
+            if (Annotations.find(element, Annotations.LINKED_SHAPE) != null) {
+                return new ValueType(Kind.NODE, Many.ONE, null, null, element);
+            }
+            if (element.getKind() == ElementKind.ENUM) {
+                throw new DeclarationException(
+                        method,
+                        "An enum has no IRI or literal of its own. Declare a String and list the constants with "
+                                + "in = {…}, or a relation.");
+            }
+        }
+        throw new DeclarationException(method, unsupported(name, member));
+    }
+
+    private static String unsupported(String name, boolean member) {
+        String hint = HINTS.get(name);
+        if (hint == null) {
+            hint = SETS.contains(name) || name.equals("java.util.List")
+                    ? "A collection of collections has no meaning in a graph."
+                    : "Annotate it with @LinkedShape if it is a shape. Otherwise use String, a number, boolean, a date "
+                            + "of java.time, Object, or a Set or List of these.";
+        }
+        return "A property cannot " + (member ? "hold values of type " : "be of type ") + name + ". " + hint;
+    }
+
+    private static String name(TypeMirror type) {
+        return type.getKind() == TypeKind.DECLARED
+                ? ((TypeElement) ((DeclaredType) type).asElement()).getQualifiedName().toString()
+                : type.toString();
+    }
+
+    private static String simple(String name) {
+        return name.substring(name.lastIndexOf('.') + 1);
+    }
+}

@@ -1,0 +1,48 @@
+package cm.linked.shape;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+/**
+ * Declares an interface as a shape: what nodes of a class look like.
+ *
+ * <pre>{@code
+ * @LinkedShape(targetClass = "https://schema.org/Person")
+ * public interface Person extends Shape {
+ *     @Property(path = "https://schema.org/name")
+ *     String name();
+ *
+ *     @Property(path = "https://schema.org/knows")
+ *     Set<Person> friends();
+ * }
+ * }</pre>
+ */
+@Documented
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.CLASS)
+public @interface LinkedShape {
+
+    /** The IRI of the class whose nodes have this shape. */
+    String targetClass() default "";
+
+    /** The name in the IRI of the shape; the name of the interface when left out. */
+    String name() default "";
+
+    /** What the shape describes. */
+    String description() default "";
+
+    /** Set when other shapes describe nodes of the same class on purpose. */
+    boolean sharedTargetClass() default false;
+
+    /** Set when a node of this shape exists only as part of the node that owns it. */
+    boolean dependent() default false;
+
+    /** Set when a node may have no properties but the declared ones. */
+    boolean closed() default false;
+
+    /** The IRIs of properties that a {@link #closed()} shape allows nevertheless. */
+    String[] ignoredProperties() default {};
+}

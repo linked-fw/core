@@ -1,0 +1,48 @@
+package cm.linked.query;
+
+import cm.linked.wire.SelectModel.Field;
+import java.util.List;
+
+/** Anything a select can read: a path, an expression, a sub-select, or several with {@link Linked#fields}. */
+public abstract class Selection implements Exclusion {
+
+    Selection() {}
+
+    /** The fields this stands for. */
+    abstract List<Field> toFields();
+
+    /** One field; it can be given a name. */
+    public abstract static class Item extends Selection {
+
+        Item() {}
+
+        /** The same field under this name in the result: {@code p.bestFriend().name.as("friend")}. */
+        public final Selection as(String name) {
+            return new Named(this, name);
+        }
+
+        abstract Field toField();
+
+        @Override
+        final List<Field> toFields() {
+            return List.of(toField());
+        }
+    }
+
+    /** A field with a name. */
+    private static final class Named extends Selection {
+
+        private final Item item;
+        private final String name;
+
+        private Named(Item item, String name) {
+            this.item = item;
+            this.name = Checks.given(name, "the name of a field");
+        }
+
+        @Override
+        List<Field> toFields() {
+            return List.of(item.toField().named(name));
+        }
+    }
+}

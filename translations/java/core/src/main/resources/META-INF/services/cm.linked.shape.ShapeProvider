@@ -1,0 +1,7 @@
+cm.linked.graph.ComponentsGraph_$Provider
+cm.linked.graph.DraftGraph_$Provider
+cm.linked.graph.NamedGraph_$Provider
+cm.linked.graph.OntologyGraph_$Provider
+cm.linked.graph.ShapesGraph_$Provider
+cm.linked.shape.RdfListCell_$Provider
+cm.linked.shape.Shape_$Provider

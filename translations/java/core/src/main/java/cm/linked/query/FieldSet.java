@@ -1,0 +1,244 @@
+package cm.linked.query;
+
+import cm.linked.shape.PropertyDefinition;
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.wire.Encoder;
+import cm.linked.wire.PropertyPath;
+import cm.linked.wire.SelectModel;
+import cm.linked.wire.SelectModel.Field;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+/**
+ * A selection on a shape that stands on its own: to share between queries, to put together from labels, or to send.
+ * Every method gives a new set.
+ *
+ * <pre>{@code
+ * FieldSet card = FieldSet.of(Person_.SHAPE, "name", "bestFriend.name");
+ * Person_.select(card.add("hobby")).limit(10);
+ * }</pre>
+ */
+public final class FieldSet extends Selection implements Fragment {
+
+    private final ShapeDefinition shape;
+    private final List<Field> fields;
+
+    FieldSet(ShapeDefinition shape, List<Field> fields) {
+        this.shape = shape;
+        this.fields = List.copyOf(fields);
+    }
+
+    /** Properties by label; {@code "friends.name"} follows a relation and {@code "$type"} is the classes of a node. */
+    public static FieldSet of(ShapeType<?, ?, ?> shape, String... paths) {
+        return of(shape.definition(), paths);
+    }
+
+    /** Properties by label, of a shape found at run time, as with {@link cm.linked.shape.ShapeRegistry}. */
+    public static FieldSet of(ShapeDefinition shape, String... paths) {
+        return new FieldSet(shape, paths(shape, paths));
+    }
+
+    /** What a callback selects, as in a query. */
+    public static <N extends NodePath<N>> FieldSet of(
+            ShapeType<N, ?, ?> shape, Function<? super N, ? extends Selection> selection) {
+        return new FieldSet(
+                shape.definition(),
+                selection.apply(shape.node(Route.start(shape.definition()))).toFields());
+    }
+
+    /** Every property of a shape. */
+    public static FieldSet all(ShapeType<?, ?, ?> shape) {
+        return all(shape, 1);
+    }
+
+    /**
+     * Every property of a shape and, for a depth above 1, of the shapes its relations lead to. Each shape is written
+     * out once at most.
+     */
+    public static FieldSet all(ShapeType<?, ?, ?> shape, int depth) {
+        if (depth < 1) {
+            throw new IllegalArgumentException("FieldSet.all needs a depth of 1 or more; got " + depth + ".");
+        }
+        ShapeDefinition root = shape.definition();
+        return new FieldSet(root, all(root, depth, new HashSet<>(Set.of(root.id()))));
+    }
+
+    /** The fields of several sets of one shape, each path once. */
+    public static FieldSet merge(FieldSet... sets) {
+        if (sets.length == 0) {
+            throw new IllegalArgumentException("FieldSet.merge needs at least one set.");
+        }
+        ShapeDefinition shape = sets[0].shape;
+        List<Field> merged = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (FieldSet set : sets) {
+            if (!set.shape.id().equals(shape.id())) {
+                throw new IllegalArgumentException("Cannot merge field sets of different shapes: " + shape.name()
+                        + " and " + set.shape.name() + ".");
+            }
+            for (Field field : set.fields) {
+                if (field.path() == null || seen.add(field.path().labels() + (field.count() ? ":count" : ""))) {
+                    merged.add(field);
+                }
+            }
+        }
+        return new FieldSet(shape, merged);
+    }
+
+    /** The set with more paths, leaving out those it already has. */
+    public FieldSet add(String... paths) {
+        return add(of(shape, paths));
+    }
+
+    /** The set with the fields of another, leaving out the paths it already has. */
+    public FieldSet add(FieldSet other) {
+        Set<String> present = new HashSet<>();
+        fields.stream().filter(field -> field.path() != null).forEach(field -> present.add(field.path()
+                .labels()));
+        List<Field> longer = new ArrayList<>(fields);
+        other.fields.stream()
+                .filter(field -> field.path() == null || !present.contains(field.path().labels()))
+                .forEach(longer::add);
+        return new FieldSet(shape, longer);
+    }
+
+    /** The set with paths from a relation on: {@code addUnder("friends", "name", "hobby")}. */
+    public FieldSet addUnder(String relation, String... paths) {
+        return addUnder(relation, of(relationShape(relation), paths));
+    }
+
+    /**
+     * The set with the paths of another, from a relation on. Only the paths are taken, not the names or sub-selects in
+     * the other set.
+     */
+    public FieldSet addUnder(String relation, FieldSet other) {
+        relationShape(relation);
+        PropertyPath start = path(shape, relation);
+        List<Field> moved = new ArrayList<>();
+        for (Field field : other.fields) {
+            if (field.path() == null || field.filter() != null) {
+                throw new IllegalArgumentException("addUnder takes paths. Read a computed field or a filtered path of "
+                        + "the relation in a callback: p." + relation + "().select(…).");
+            }
+            PropertyPath path = start;
+            for (PropertyDefinition segment : field.path().segments()) {
+                path = path.then(segment);
+            }
+            moved.add(plain(path));
+        }
+        return add(new FieldSet(shape, moved));
+    }
+
+    /** These paths in place of the present ones. */
+    public FieldSet set(String... paths) {
+        return of(shape, paths);
+    }
+
+    /** The set without every path that ends in one of these labels. */
+    public FieldSet remove(String... labels) {
+        List<String> removed = Arrays.asList(labels);
+        return keep(label -> !removed.contains(label));
+    }
+
+    /** Only the paths that end in one of these labels, in their present order. */
+    public FieldSet pick(String... labels) {
+        return keep(Arrays.asList(labels)::contains);
+    }
+
+    /** The selection as JSON, outside a query. */
+    public String toJson() {
+        return Encoder.encodeFields(shape, fields);
+    }
+
+    @Override
+    public FieldSet toFieldSet() {
+        return this;
+    }
+
+    ShapeDefinition shape() {
+        return shape;
+    }
+
+    @Override
+    List<Field> toFields() {
+        return fields;
+    }
+
+    @Override
+    public String toString() {
+        return toJson();
+    }
+
+    private FieldSet keep(Predicate<String> label) {
+        return new FieldSet(
+                shape,
+                fields.stream().filter(field -> label.test(lastLabel(field))).toList());
+    }
+
+    private static String lastLabel(Field field) {
+        PropertyDefinition last = field.path() == null ? null : field.path().last();
+        return last == null ? "" : last.label();
+    }
+
+    private ShapeDefinition relationShape(String relation) {
+        ShapeDefinition reached = path(shape, relation).last().valueShape();
+        if (reached == null) {
+            throw new IllegalArgumentException("'" + relation + "' of " + shape.name()
+                    + " leads to no known shape, so there are no properties to add under it.");
+        }
+        return reached;
+    }
+
+    private static List<Field> all(ShapeDefinition shape, int depth, Set<String> seen) {
+        List<Field> fields = new ArrayList<>();
+        for (Field field : labels(shape)) {
+            ShapeDefinition related = field.path().last().valueShape();
+            if (depth > 1 && related != null && seen.add(related.id())) {
+                List<Field> nested = all(related, depth - 1, seen);
+                fields.add(new Field(
+                        field.path(),
+                        null,
+                        false,
+                        null,
+                        null,
+                        new SelectModel.SubSelect(related, nested, null, null, List.of(), false)));
+            } else {
+                fields.add(field);
+            }
+        }
+        return fields;
+    }
+
+    /** Every property of a shape. */
+    static List<Field> labels(ShapeDefinition shape) {
+        return paths(shape, shape.labels().toArray(String[]::new));
+    }
+
+    static List<Field> paths(ShapeDefinition shape, String... paths) {
+        return Arrays.stream(paths).map(path -> plain(path(shape, path))).toList();
+    }
+
+    private static Field plain(PropertyPath path) {
+        return new Field(path, null, false, null, null, null);
+    }
+
+    private static PropertyPath path(ShapeDefinition shape, String dotted) {
+        PropertyPath path = PropertyPath.SELF;
+        ShapeDefinition current = shape;
+        for (String label : dotted.split("\\.", -1)) {
+            if (current == null) {
+                throw new IllegalArgumentException("Cannot follow \"" + dotted + "\": '"
+                        + path.last().label() + "' leads to no known shape, so '" + label + "' is unknown.");
+            }
+            PropertyDefinition property = current.property(label);
+            path = path.then(property);
+            current = property.valueShape();
+        }
+        return path;
+    }
+}

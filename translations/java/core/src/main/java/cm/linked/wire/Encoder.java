@@ -1,0 +1,470 @@
+package cm.linked.wire;
+
+import cm.linked.Contract;
+import cm.linked.shape.PropertyDefinition;
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.wire.MutationModel.Data;
+import cm.linked.wire.SelectModel.Field;
+import cm.linked.wire.SelectModel.Filter;
+import cm.linked.wire.SelectModel.Minus;
+import cm.linked.wire.SelectModel.NodeId;
+import cm.linked.wire.SelectModel.SortKey;
+import cm.linked.wire.SelectModel.SubSelect;
+import cm.linked.wire.SelectModel.Target;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/** Writes queries as DSL-JSON. The order of the keys is part of the format. */
+public final class Encoder {
+
+    private static final Set<String> COMPARISONS = Set.of("=", "!=", ">", ">=", "<", "<=");
+    private static final Set<String> COMBINATORS = Set.of("and", "or", "not");
+    private static final DateTimeFormatter TO_MILLISECONDS = DateTimeFormatter.ofPattern("-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
+
+    private Encoder() {}
+
+    /** The JSON of a select. */
+    public static String encode(SelectModel query) {
+        Map<String, Object> json = select(query);
+        putTransaction(json, query.transactionId());
+        return Json.write(json);
+    }
+
+    /** The JSON of a count of the nodes a select reads. */
+    public static String encodeCount(SelectModel query) {
+        return Json.write(aboutNodes("count", query));
+    }
+
+    /** The JSON of the question whether a select reads any node. */
+    public static String encodeAsk(SelectModel query) {
+        return Json.write(aboutNodes("ask", query));
+    }
+
+    /** The JSON of a grouped select. */
+    public static String encode(GroupModel query) {
+        Map<String, Object> json = select(query.select());
+        List<String> requires = new ArrayList<>(List.of("groupBy"));
+        requires.addAll(extremes(query.select(), query.having()));
+        json.put("op", "select");
+        json.put("requires", requires);
+        json.put("groupBy", query.keys());
+        if (query.having() != null) {
+            json.put("having", condition(query.having(), query.select().shape()));
+        }
+        if (!query.sort().isEmpty()) {
+            json.put(
+                    "groupOrderBy",
+                    query.sort().stream()
+                            .map(key -> object("field", key.field(), "direction", key.direction()))
+                            .toList());
+        }
+        putTransaction(json, query.transactionId());
+        return Json.write(json);
+    }
+
+    /** The JSON of a create, update, upsert or delete. */
+    public static String encode(MutationModel mutation) {
+        Map<String, Object> json = object("v", Contract.WIRE_VERSION, "op", mutation.operation());
+        if (mutation.shape() != null) {
+            json.put("shape", mutation.shape().id());
+        }
+        if (mutation.mode() != null) {
+            json.put("mode", mutation.mode());
+        }
+        if (mutation.data() != null) {
+            json.put("data", description(mutation.data()));
+        }
+        if (mutation.targetId() != null) {
+            json.put("targetId", nodeId(mutation.targetId()));
+        }
+        if (mutation.ids() != null) {
+            json.put("ids", mutation.ids().stream().map(Encoder::nodeId).toList());
+        }
+        if (mutation.where() != null) {
+            json.put("where", condition(mutation.where(), mutation.shape()));
+        }
+        putTransaction(json, mutation.transactionId());
+        return Json.write(json);
+    }
+
+    /** The JSON of a selection on its own, outside a query. */
+    public static String encodeFields(ShapeDefinition shape, List<Field> fields) {
+        return Json.write(object("shape", shape.id(), "fields", fields(fields, shape)));
+    }
+
+    private static Map<String, Object> select(SelectModel query) {
+        ShapeDefinition shape = query.shape();
+        Map<String, Object> json = object("v", Contract.WIRE_VERSION, "shape", shape.id());
+        List<String> requires = extremes(query, null);
+        if (!requires.isEmpty()) {
+            json.put("op", "select");
+            json.put("requires", requires);
+        }
+        if (query.fields() != null || !query.preloads().isEmpty()) {
+            List<Field> all = new ArrayList<>(query.fields() == null ? List.of() : query.fields());
+            all.addAll(query.preloads());
+            json.put("fields", fields(all, shape));
+        }
+        putIfSet(json, "limit", query.limit());
+        putIfSet(json, "offset", query.offset());
+        putTarget(json, query.target());
+        if (query.target().one()) {
+            json.put("one", true);
+        }
+        if (query.where() != null) {
+            json.put("where", condition(query.where(), shape));
+        }
+        if (!query.sort().isEmpty()) {
+            json.put(
+                    "sortBy",
+                    query.sort().stream().map(key -> sortKey(key, shape)).toList());
+        }
+        putMinus(json, query);
+        putNullSubject(json, query.target());
+        putGraphs(json, query);
+        return json;
+    }
+
+    private static Map<String, Object> aboutNodes(String operation, SelectModel query) {
+        Map<String, Object> json = object("v", Contract.WIRE_VERSION, "op", operation);
+        if (query.shape() != null) {
+            json.put("shape", query.shape().id());
+        }
+        putTarget(json, query.target());
+        if (query.where() != null) {
+            json.put("where", condition(query.where(), query.shape()));
+        }
+        putMinus(json, query);
+        putNullSubject(json, query.target());
+        putGraphs(json, query);
+        putTransaction(json, query.transactionId());
+        return json;
+    }
+
+    private static void putTarget(Map<String, Object> json, Target target) {
+        if (target.subject() != null) {
+            json.put("subject", nodeId(target.subject()));
+        }
+        putIfSet(json, "subjects", target.subjects());
+    }
+
+    private static void putNullSubject(Map<String, Object> json, Target target) {
+        if (target.nullSubject()) {
+            json.put("nullSubject", true);
+        }
+    }
+
+    private static void putGraphs(Map<String, Object> json, SelectModel query) {
+        if (!query.graphs().isEmpty()) {
+            json.put("graphs", query.graphs());
+        }
+    }
+
+    private static void putMinus(Map<String, Object> json, SelectModel query) {
+        if (!query.minus().isEmpty()) {
+            json.put(
+                    "minusEntries",
+                    query.minus().stream()
+                            .map(entry -> minus(entry, query.shape()))
+                            .toList());
+        }
+    }
+
+    private static void putTransaction(Map<String, Object> json, String transactionId) {
+        putIfSet(json, "txId", transactionId);
+    }
+
+    private static void putIfSet(Map<String, Object> json, String key, Object value) {
+        if (value != null) {
+            json.put(key, value);
+        }
+    }
+
+    private static Object nodeId(NodeId id) {
+        return id.context() ? object("@ctx", id.value()) : id.value();
+    }
+
+    private static Map<String, Object> minus(Minus entry, ShapeDefinition shape) {
+        if (entry instanceof Minus.OfShape of) {
+            return object("shapeId", of.shape().id());
+        } else if (entry instanceof Minus.Matching matching) {
+            return object("where", condition(matching.condition(), shape));
+        }
+        List<List<String>> paths = ((Minus.Having) entry)
+                .paths().stream()
+                        .map(path -> path.segments().stream()
+                                .map(PropertyDefinition::id)
+                                .toList())
+                        .toList();
+        return object("propertyPaths", paths);
+    }
+
+    private static List<Object> fields(List<Field> fields, ShapeDefinition shape) {
+        return fields.stream().map(field -> field(field, shape)).toList();
+    }
+
+    private static Object field(Field field, ShapeDefinition shape) {
+        if (field.value() != null) {
+            Map<String, Object> json = object("value", value(field.value(), null));
+            putIfSet(json, "customKey", field.name());
+            return json;
+        }
+        String path = field.path().labelsFrom(shape);
+        Map<String, Object> options = new LinkedHashMap<>();
+        SubSelect selection = field.selection();
+        if (selection != null) {
+            PropertyDefinition last = field.path().last();
+            ShapeDefinition declared = last == null ? null : last.valueShape();
+            if (declared == null || !declared.id().equals(selection.shape().id())) {
+                options.put("shape", selection.shape().id());
+            }
+        }
+        if (field.count()) {
+            options.put("aggregation", "count");
+        }
+        putIfSet(options, "customKey", field.name());
+        if (field.filter() != null) {
+            putFilter(options, field.filter(), shape);
+        }
+        if (selection != null) {
+            putIfSet(options, "limit", selection.limit());
+            putIfSet(options, "offset", selection.offset());
+            if (!selection.sort().isEmpty()) {
+                options.put(
+                        "orderBy",
+                        selection.sort().stream()
+                                .map(key -> object(key.path().last().label(), key.direction()))
+                                .toList());
+            }
+            if (!selection.fields().isEmpty() || selection.preload()) {
+                options.put("fields", fields(selection.fields(), selection.shape()));
+            }
+        }
+        if (options.isEmpty()) {
+            return path;
+        }
+        boolean onlyFields = options.size() == 1 && options.containsKey("fields");
+        return object(path, onlyFields ? options.get("fields") : options);
+    }
+
+    private static void putFilter(Map<String, Object> options, Filter filter, ShapeDefinition enclosing) {
+        options.put("where", condition(filter.condition(), filter.scope() == null ? enclosing : filter.scope()));
+        options.put("whereIndex", filter.segment());
+    }
+
+    private static Object sortKey(SortKey key, ShapeDefinition shape) {
+        if (key.value() != null) {
+            return object("value", value(key.value(), null), "direction", key.direction());
+        }
+        String path = key.path().labelsFrom(shape);
+        if (key.filter() == null) {
+            return object(path, key.direction());
+        }
+        Map<String, Object> options = object("direction", key.direction());
+        putFilter(options, key.filter(), shape);
+        return object(path, options);
+    }
+
+    /**
+     * An expression as a value.
+     *
+     * @param shape the shape that paths start from, or {@code null} to write them without casts
+     */
+    private static Object value(Term term, ShapeDefinition shape) {
+        if (term instanceof Term.Value plain) {
+            return plain.value() instanceof Instant instant ? object("@date", date(instant)) : plain.value();
+        } else if (term instanceof Term.Node node) {
+            return object("@id", node.id());
+        } else if (term instanceof Term.Context context) {
+            Map<String, Object> json = object("@ctx", context.name());
+            putIfSet(json, "@path", context.property());
+            return json;
+        } else if (term instanceof Term.Path path) {
+            return object("@path", path(path.path(), shape));
+        } else if (term instanceof Term.Binary binary) {
+            return List.of(binary.operator(), value(binary.left(), shape), value(binary.right(), shape));
+        } else if (term instanceof Term.In in) {
+            List<Object> json = new ArrayList<>(List.of(in.negated() ? "not-in" : "in", value(in.value(), shape)));
+            in.members().forEach(member -> json.add(value(member, shape)));
+            return json;
+        } else if (term instanceof Term.Not not) {
+            return List.of("not", value(not.condition(), shape));
+        } else if (term instanceof Term.Call call) {
+            List<Object> json = new ArrayList<>(List.of(call.name()));
+            call.arguments().forEach(argument -> json.add(value(argument, shape)));
+            return json;
+        } else if (term instanceof Term.Aggregate aggregate) {
+            return List.of(aggregate.name(), value(aggregate.argument(), shape));
+        }
+        throw new IllegalArgumentException("A condition on the members of a set is no value: use it in where.");
+    }
+
+    private static String path(PropertyPath path, ShapeDefinition shape) {
+        return shape == null ? path.labels() : path.labelsFrom(shape);
+    }
+
+    /** An expression as a condition: an object where the format has one, otherwise the form of a value. */
+    private static Object condition(Term term, ShapeDefinition shape) {
+        if (term instanceof Term.Binary binary) {
+            return binary(binary, shape);
+        } else if (term instanceof Term.Not not) {
+            return object("not", condition(not.condition(), shape));
+        } else if (term instanceof Term.In in && in.value() instanceof Term.Path path) {
+            List<Object> members =
+                    in.members().stream().map(member -> value(member, shape)).toList();
+            return object(path(path.path(), shape), object(in.negated() ? "notOneOf" : "oneOf", members));
+        } else if (term instanceof Term.Quantifier quantifier) {
+            return quantifier(quantifier, shape);
+        } else if (term instanceof Term.Chain chain) {
+            return object(
+                    chain.operator(), List.of(condition(chain.left(), shape), condition(chain.right(), shape)));
+        }
+        return value(term, shape);
+    }
+
+    private static Object binary(Term.Binary binary, ShapeDefinition shape) {
+        String operator = binary.operator();
+        if (operator.equals("and") || operator.equals("or")) {
+            Object left = condition(binary.left(), shape);
+            Object right = condition(binary.right(), shape);
+            Map<String, Object> merged = operator.equals("and") ? merge(left, right) : null;
+            return merged != null ? merged : object(operator, List.of(left, right));
+        }
+        if (COMPARISONS.contains(operator) && binary.left() instanceof Term.Path path) {
+            Object right = value(binary.right(), shape);
+            return object(path(path.path(), shape), operator.equals("=") ? right : object(operator, right));
+        }
+        return value(binary, shape);
+    }
+
+    /** Two conditions of one key each as one object, when their keys differ and are no combinators. */
+    private static Map<String, Object> merge(Object left, Object right) {
+        Map<String, Object> merged = new LinkedHashMap<>();
+        for (Object part : List.of(left, right)) {
+            if (!(part instanceof Map<?, ?> map) || map.size() != 1) {
+                return null;
+            }
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                String key = (String) entry.getKey();
+                if (COMBINATORS.contains(key) || merged.containsKey(key)) {
+                    return null;
+                }
+                merged.put(key, entry.getValue());
+            }
+        }
+        return merged;
+    }
+
+    private static Object quantifier(Term.Quantifier quantifier, ShapeDefinition shape) {
+        Term predicate = quantifier.predicate();
+        String kind = quantifier.negated() ? "none" : "some";
+        if (quantifier.negated() && predicate instanceof Term.Not not) {
+            kind = "every";
+            predicate = not.condition();
+        }
+        String cast = quantifier.castTo() == null
+                ? ""
+                : ".as(" + quantifier.castTo().name() + ")";
+        String key = quantifier.path().labelsFrom(shape) + cast + "." + kind;
+        return object(key, condition(predicate, quantifier.memberShape()));
+    }
+
+    private static Object data(Data data) {
+        if (data instanceof Data.Single single) {
+            return value(single.term(), null);
+        } else if (data instanceof Data.Description description) {
+            return description(description);
+        } else if (data instanceof Data.Items items) {
+            return object("@list", items.items().stream().map(Encoder::data).toList());
+        } else if (data instanceof Data.Change change) {
+            Map<String, Object> json = new LinkedHashMap<>();
+            if (change.added() != null) {
+                json.put("@add", change.added().stream().map(Encoder::data).toList());
+            }
+            putIfSet(json, "@remove", change.removed());
+            return json;
+        }
+        return object("@unset", true);
+    }
+
+    private static Map<String, Object> description(Data.Description description) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        putIfSet(json, "__id", description.id());
+        if (description.shape() != null) {
+            json.put("__shape", description.shape().id());
+        }
+        description.properties().forEach((label, value) -> json.put(label, data(value)));
+        return json;
+    }
+
+    /** Which of min and max a select computes, in its fields or its condition. Sorting, filters and preloads do not count. */
+    private static List<String> extremes(SelectModel query, Term having) {
+        Set<String> found = new HashSet<>();
+        if (query.fields() != null) {
+            collectExtremes(query.fields(), found);
+        }
+        collectExtremes(query.where(), found);
+        collectExtremes(having, found);
+        return Stream.of("min", "max").filter(found::contains).toList();
+    }
+
+    private static void collectExtremes(List<Field> fields, Set<String> found) {
+        for (Field field : fields) {
+            collectExtremes(field.value(), found);
+            if (field.selection() != null && !field.selection().preload()) {
+                collectExtremes(field.selection().fields(), found);
+            }
+        }
+    }
+
+    private static void collectExtremes(Term term, Set<String> found) {
+        if (term instanceof Term.Aggregate aggregate) {
+            if (!aggregate.name().equals("count")) {
+                found.add(aggregate.name());
+            }
+            collectExtremes(aggregate.argument(), found);
+        } else if (term instanceof Term.Binary binary) {
+            collectExtremes(binary.left(), found);
+            collectExtremes(binary.right(), found);
+        } else if (term instanceof Term.In in) {
+            collectExtremes(in.value(), found);
+            in.members().forEach(member -> collectExtremes(member, found));
+        } else if (term instanceof Term.Not not) {
+            collectExtremes(not.condition(), found);
+        } else if (term instanceof Term.Call call) {
+            call.arguments().forEach(argument -> collectExtremes(argument, found));
+        } else if (term instanceof Term.Quantifier quantifier) {
+            collectExtremes(quantifier.predicate(), found);
+        } else if (term instanceof Term.Chain chain) {
+            collectExtremes(chain.left(), found);
+            collectExtremes(chain.right(), found);
+        }
+    }
+
+    private static String date(Instant instant) {
+        var utc = instant.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
+        int year = utc.getYear();
+        String digits = year >= 0 && year <= 9999
+                ? String.format(Locale.ROOT, "%04d", year)
+                : (year < 0 ? "-" : "+") + String.format(Locale.ROOT, "%06d", Math.abs(year));
+        return digits + TO_MILLISECONDS.format(utc);
+    }
+
+    private static Map<String, Object> object(Object... keysAndValues) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            json.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return json;
+    }
+}

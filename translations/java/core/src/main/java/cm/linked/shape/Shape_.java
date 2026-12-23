@@ -1,0 +1,174 @@
+// Generated from cm.linked.shape.Shape by linked-processor. Do not edit.
+package cm.linked.shape;
+
+import cm.linked.query.Ask;
+import cm.linked.query.Delete;
+import cm.linked.query.Linked;
+import cm.linked.query.NodeData;
+import cm.linked.query.NodePath;
+import cm.linked.query.NodeReference;
+import cm.linked.query.NodeSetPath;
+import cm.linked.query.NodeValue;
+import cm.linked.query.Route;
+import cm.linked.query.ShapeType;
+import cm.linked.query.StringExpression;
+import cm.linked.query.StringPath;
+import cm.linked.query.StringSetPath;
+import java.util.Collection;
+import java.util.List;
+
+/** Queries on nodes with the shape {@link cm.linked.shape.Shape}. */
+public final class Shape_ {
+
+    /** The shape as a value, for casts and for code that works with any shape. */
+    public static final ShapeType<Node, NodeSet, Data> SHAPE =
+            new ShapeType<>(define(), Node::new, NodeSet::new, Data::new);
+
+    private static ShapeDefinition define() {
+        return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "Shape")
+                .property(PropertyDefinition.literal("label")
+                        .path("http://www.w3.org/2000/01/rdf-schema#label")
+                        .single())
+                .property(PropertyDefinition.relation("type")
+                        .path("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"))
+                .build();
+    }
+
+    private Shape_() {}
+
+    /** Asks whether a node exists, whatever its shape. */
+    public static Ask exists(NodeReference id) {
+        return Ask.node(id);
+    }
+
+    /** Asks whether a node exists, whatever its shape; the id is a full IRI or a prefixed name. */
+    public static Ask exists(String id) {
+        return Ask.node(Linked.iri(id));
+    }
+
+    /** Deletes nodes, whatever their shape. */
+    public static Delete delete(NodeReference first, NodeReference... more) {
+        return Delete.nodes(first, more);
+    }
+
+    /** Deletes nodes, whatever their shape; the ids are full IRIs or prefixed names. */
+    public static Delete delete(String first, String... more) {
+        return Delete.nodes(first, more);
+    }
+
+    /** Deletes the nodes in a collection, which must not be empty. */
+    public static Delete delete(Collection<? extends NodeReference> ids) {
+        return Delete.nodes(ids);
+    }
+
+    /** An empty description of a node. */
+    public static Data data() {
+        return SHAPE.data();
+    }
+
+    /** One node, with its properties. */
+    public static final class Node extends NodePath<Node> {
+
+        /** The label of the node. */
+        public final StringPath label;
+
+        /** For generated models. */
+        public Node(Route place) {
+            super(place);
+            this.label = string("label");
+        }
+
+        /** The classes of the node, as nodes with properties of their own. */
+        public cm.linked.shape.Shape_.NodeSet type() {
+            return new cm.linked.shape.Shape_.NodeSet(to("type"));
+        }
+
+        @Override
+        protected Node self(Route place) {
+            return new Node(place);
+        }
+    }
+
+    /** A set of nodes, with the properties of its members. */
+    public static final class NodeSet extends NodeSetPath<Node, NodeSet> {
+
+        /** The label of the node. */
+        public final StringSetPath label;
+
+        /** For generated models. */
+        public NodeSet(Route place) {
+            super(place);
+            this.label = strings("label");
+        }
+
+        /** The classes of the node, as nodes with properties of their own. */
+        public cm.linked.shape.Shape_.NodeSet type() {
+            return new cm.linked.shape.Shape_.NodeSet(to("type"));
+        }
+
+        @Override
+        protected Node member(Route place) {
+            return new Node(place);
+        }
+
+        @Override
+        protected NodeSet self(Route place) {
+            return new NodeSet(place);
+        }
+    }
+
+    /** A description of a node to create, or of changes to one. */
+    public static final class Data extends NodeData<Data> {
+
+        private Data(NodeData.State state) {
+            super(state);
+        }
+
+        /** Sets {@code label}. */
+        public Data label(String value) {
+            return set("label", value);
+        }
+
+        /** Sets {@code label} to something computed. */
+        public Data label(StringExpression value) {
+            return set("label", value);
+        }
+
+        /** Clears {@code label}. */
+        public Data unsetLabel() {
+            return unset("label");
+        }
+
+        /** Sets all values of {@code type}. */
+        public Data type(NodeValue... values) {
+            return set("type", List.of(values));
+        }
+
+        /** Sets all values of {@code type}. */
+        public Data type(Collection<? extends NodeValue> values) {
+            return set("type", values);
+        }
+
+        /** Clears {@code type}. */
+        public Data unsetType() {
+            return unset("type");
+        }
+
+        @Override
+        protected Data self(NodeData.State changed) {
+            return new Data(changed);
+        }
+    }
+
+    /** Announces the shape to {@link cm.linked.shape.ShapeRegistry}. */
+    public static final class Provider implements ShapeProvider {
+
+        /** For {@link java.util.ServiceLoader}. */
+        public Provider() {}
+
+        @Override
+        public ShapeDefinition shape() {
+            return SHAPE.definition();
+        }
+    }
+}

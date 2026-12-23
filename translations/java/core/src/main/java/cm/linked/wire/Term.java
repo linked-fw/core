@@ -1,0 +1,110 @@
+package cm.linked.wire;
+
+import cm.linked.shape.ShapeDefinition;
+import java.util.List;
+
+/** An expression: something with a value, or a condition. */
+public sealed interface Term {
+
+    /**
+     * A plain value.
+     *
+     * @param value a {@link String}, {@link Boolean}, {@link Number} or {@link java.time.Instant}
+     */
+    record Value(Object value) implements Term {}
+
+    /**
+     * A node by its id.
+     *
+     * @param id the id
+     */
+    record Node(String id) implements Term {}
+
+    /**
+     * A node known by name where the query runs, or one of its properties.
+     *
+     * @param name the name of the context
+     * @param property the label of the property, or {@code null} for the node
+     */
+    record Context(String name, String property) implements Term {}
+
+    /**
+     * The values at the end of a path.
+     *
+     * @param path the path from the node the expression is about
+     */
+    record Path(PropertyPath path) implements Term {}
+
+    /**
+     * A comparison, a calculation, or {@code and}/{@code or}.
+     *
+     * @param operator the operator as it is written
+     * @param left the left side
+     * @param right the right side
+     */
+    record Binary(String operator, Term left, Term right) implements Term {}
+
+    /**
+     * Whether a value is among others.
+     *
+     * @param negated whether it must not be
+     * @param value the value
+     * @param members the others
+     */
+    record In(boolean negated, Term value, List<Term> members) implements Term {
+        /** Copies the list. */
+        public In {
+            members = List.copyOf(members);
+        }
+    }
+
+    /**
+     * The opposite of a condition.
+     *
+     * @param condition the condition
+     */
+    record Not(Term condition) implements Term {}
+
+    /**
+     * A function call.
+     *
+     * @param name the name as it is written
+     * @param arguments the arguments
+     */
+    record Call(String name, List<Term> arguments) implements Term {
+        /** Copies the list. */
+        public Call {
+            arguments = List.copyOf(arguments);
+        }
+    }
+
+    /**
+     * A value computed from all values: {@code count}, {@code min} or {@code max}.
+     *
+     * @param name the name as it is written
+     * @param argument what it is computed from
+     */
+    record Aggregate(String name, Term argument) implements Term {}
+
+    /**
+     * A condition on the members of a set. "Every member meets p" is kept as "no member meets not p".
+     *
+     * @param path the path to the set
+     * @param castTo the shape the members are read as, when it is not the one the path leads to
+     * @param memberShape the shape the predicate is written for
+     * @param predicate the condition on a member
+     * @param negated whether no member may meet the predicate
+     */
+    record Quantifier(
+            PropertyPath path, ShapeDefinition castTo, ShapeDefinition memberShape, Term predicate, boolean negated)
+            implements Term {}
+
+    /**
+     * Conditions chained onto a {@link Quantifier}. Never merged into one object when written.
+     *
+     * @param operator {@code and} or {@code or}
+     * @param left a quantifier or a chain
+     * @param right any condition
+     */
+    record Chain(String operator, Term left, Term right) implements Term {}
+}

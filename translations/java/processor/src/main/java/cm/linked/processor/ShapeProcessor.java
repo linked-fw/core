@@ -1,0 +1,129 @@
+package cm.linked.processor;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.Writer;
+import java.nio.file.NoSuchFileException;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.Map;
+import javax.annotation.processing.AbstractProcessor;
+import javax.annotation.processing.ProcessingEnvironment;
+import javax.annotation.processing.RoundEnvironment;
+import javax.lang.model.SourceVersion;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.TypeElement;
+import javax.tools.Diagnostic;
+import javax.tools.FileObject;
+import javax.tools.StandardLocation;
+
+/**
+ * Generates the query model of every interface with {@code @LinkedShape}, and lists the shapes for {@code
+ * ShapeRegistry}. javac finds this processor on its processor path; there is nothing to configure.
+ */
+public final class ShapeProcessor extends AbstractProcessor {
+
+    private static final String SERVICES = "META-INF/services/cm.linked.shape.ShapeProvider";
+
+    private ShapeReader reader;
+    private final Map<String, TypeElement> providers = new TreeMap<>();
+
+    /** For javac. */
+    public ShapeProcessor() {}
+
+    @Override
+    public Set<String> getSupportedAnnotationTypes() {
+        return Set.of(Annotations.LINKED_SHAPE, Annotations.PROPERTY, Annotations.DISALLOWED);
+    }
+
+    @Override
+    public SourceVersion getSupportedSourceVersion() {
+        return SourceVersion.latestSupported();
+    }
+
+    @Override
+    public synchronized void init(ProcessingEnvironment environment) {
+        super.init(environment);
+        this.reader = new ShapeReader(environment.getElementUtils());
+    }
+
+    @Override
+    public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
+        for (TypeElement annotation : annotations) {
+            for (Element element : round.getElementsAnnotatedWith(annotation)) {
+                if (annotation.getQualifiedName().contentEquals(Annotations.LINKED_SHAPE)) {
+                    generate((TypeElement) element);
+                } else if (Annotations.find(element.getEnclosingElement(), Annotations.LINKED_SHAPE) == null) {
+                    error(element, "@" + annotation.getSimpleName() + " only means something in an interface with "
+                            + "@LinkedShape.");
+                }
+            }
+        }
+        if (round.processingOver() && !providers.isEmpty()) {
+            writeProviders();
+        }
+        return false;
+    }
+
+    private void generate(TypeElement type) {
+        try {
+            ShapeModel shape = reader.read(type);
+            reader.checkValueShapes(shape);
+            String source = new ModelWriter(shape).write();
+            try (Writer out = processingEnv
+                    .getFiler()
+                    .createSourceFile(shape.qualifiedModelName(), type)
+                    .openWriter()) {
+                out.write(source);
+            }
+            providers.put(shape.qualifiedModelName() + "$Provider", type);
+        } catch (DeclarationException e) {
+            // An error in a shape that this one extends or names is reported there as well.
+            error(e.element(), e.getMessage());
+        } catch (IOException e) {
+            error(type, "Cannot write the query model: " + e.getMessage());
+        }
+    }
+
+    private void writeProviders() {
+        try {
+            Set<String> lines = new TreeSet<>(providers.keySet());
+            lines.addAll(earlierProviders());
+            FileObject file = processingEnv
+                    .getFiler()
+                    .createResource(
+                            StandardLocation.CLASS_OUTPUT,
+                            "",
+                            SERVICES,
+                            providers.values().toArray(Element[]::new));
+            try (Writer out = file.openWriter()) {
+                out.write(String.join("\n", lines) + "\n");
+            }
+        } catch (IOException e) {
+            error(null, "Cannot write " + SERVICES + ": " + e.getMessage());
+        }
+    }
+
+    /** The shapes of an earlier run that this one, which compiles only what changed, does not see. */
+    private List<String> earlierProviders() throws IOException {
+        try {
+            FileObject file = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", SERVICES);
+            try (BufferedReader in = new BufferedReader(file.openReader(true))) {
+                return in.lines().filter(this::stillExists).toList();
+            }
+        } catch (NoSuchFileException | java.io.FileNotFoundException e) {
+            return List.of();
+        }
+    }
+
+    private boolean stillExists(String provider) {
+        return !provider.isBlank()
+                && processingEnv.getElementUtils().getTypeElement(provider.replace('$', '.')) != null;
+    }
+
+    private void error(Element element, String message) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, message, element);
+    }
+}

@@ -1,0 +1,265 @@
+package cm.linked.processor;
+
+import cm.linked.shape.PackageInfo;
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.shape.ShapeException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
+import javax.lang.model.element.PackageElement;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
+import javax.lang.model.util.Elements;
+
+/** Reads shape interfaces, from source or from class files, and has the core library check them. */
+final class ShapeReader {
+
+    private final Elements elements;
+    private final Map<String, ShapeModel> read = new HashMap<>();
+    private final Set<String> reading = new HashSet<>();
+
+    ShapeReader(Elements elements) {
+        this.elements = elements;
+    }
+
+    /** Reads a shape and those it extends. */
+    ShapeModel read(TypeElement type) throws DeclarationException {
+        String key = type.getQualifiedName().toString();
+        ShapeModel known = read.get(key);
+        if (known != null) {
+            return known;
+        }
+        if (!reading.add(key)) {
+            throw new DeclarationException(type, "A shape cannot extend itself.");
+        }
+        try {
+            ShapeModel model = readNew(type);
+            read.put(key, model);
+            return model;
+        } finally {
+            reading.remove(key);
+        }
+    }
+
+    /** Checks what involves the shapes of values, which may not have been read when the shape itself was. */
+    void checkValueShapes(ShapeModel shape) throws DeclarationException {
+        try {
+            shape.definition().checkValueShapes();
+        } catch (ShapeException e) {
+            throw at(e, shape.type(), shape.properties());
+        } catch (UnreadableShape e) {
+            // The shape of the values has an error of its own, which is reported there.
+            return;
+        }
+    }
+
+    private ShapeModel readNew(TypeElement type) throws DeclarationException {
+        checkForm(type);
+        ShapeModel parent = parent(type);
+        PackageInfo packageInfo = packageInfo(type);
+        Annotations.Values shape = Annotations.find(type, Annotations.LINKED_SHAPE);
+        String name =
+                shape.text("name") == null ? type.getSimpleName().toString() : shape.text("name");
+        List<PropertyModel> properties = properties(type, parent);
+
+        List<String> code = new ArrayList<>();
+        ShapeDefinition.Builder builder = ShapeDefinition.builder(packageInfo, name);
+        if (parent != null) {
+            builder.parent(parent.definition());
+            code.add("parent(" + parent.qualifiedModelName() + ".SHAPE.definition())");
+        }
+        String targetClass = shape.text("targetClass");
+        if (targetClass != null) {
+            PropertyOptions.checkIri(type, "targetClass", targetClass);
+            builder.targetClass(targetClass);
+            code.add("targetClass(" + Source.string(targetClass) + ")");
+        }
+        if (shape.text("description") != null) {
+            builder.description(shape.text("description"));
+            code.add("description(" + Source.string(shape.text("description")) + ")");
+        }
+        if (shape.flag("sharedTargetClass")) {
+            builder.sharedTargetClass();
+            code.add("sharedTargetClass()");
+        }
+        if (shape.flag("dependent")) {
+            builder.dependent();
+            code.add("dependent()");
+        }
+        List<String> ignored = shape.texts("ignoredProperties");
+        if (shape.flag("closed")) {
+            builder.closed(ignored.toArray(String[]::new));
+            code.add("closed(" + String.join(", ", ignored.stream().map(Source::string).toList()) + ")");
+        } else if (!ignored.isEmpty()) {
+            throw new DeclarationException(type, "ignoredProperties only means something with closed = true.");
+        }
+        try {
+            for (PropertyModel property : properties) {
+                if (property.disallowed()) {
+                    builder.disallow(property.label());
+                } else {
+                    builder.property(property.define());
+                }
+            }
+            return new ShapeModel(type, parent, packageInfo, name, code, properties, builder.build());
+        } catch (ShapeException e) {
+            throw at(e, type, properties);
+        }
+    }
+
+    private static DeclarationException at(ShapeException e, TypeElement type, List<PropertyModel> properties) {
+        Element element = properties.stream()
+                .filter(property -> property.label().equals(e.label()))
+                .map(property -> (Element) property.method())
+                .findFirst()
+                .orElse(type);
+        return new DeclarationException(element, e.getMessage());
+    }
+
+    private static void checkForm(TypeElement type) throws DeclarationException {
+        if (type.getKind() != ElementKind.INTERFACE) {
+            throw new DeclarationException(
+                    type,
+                    "A shape is an interface with a method for each property: interface " + type.getSimpleName()
+                            + " extends Shape { @Property(path = \"…\") String name(); }");
+        }
+        if (!type.getTypeParameters().isEmpty()) {
+            throw new DeclarationException(type, "A shape cannot have type parameters.");
+        }
+        if (type.getModifiers().contains(Modifier.PRIVATE)) {
+            throw new DeclarationException(type, "A shape cannot be private: its generated model needs it.");
+        }
+    }
+
+    private ShapeModel parent(TypeElement type) throws DeclarationException {
+        if (type.getQualifiedName().contentEquals(ValueType.SHAPE)) {
+            return null;
+        }
+        List<? extends TypeMirror> parents = type.getInterfaces();
+        if (parents.size() != 1) {
+            throw new DeclarationException(
+                    type,
+                    parents.isEmpty()
+                            ? "A shape extends Shape, or another shape."
+                            : "A shape extends one other shape; this one extends " + parents.size() + ".");
+        }
+        TypeElement parent = (TypeElement) ((DeclaredType) parents.get(0)).asElement();
+        if (Annotations.find(parent, Annotations.LINKED_SHAPE) == null) {
+            throw new DeclarationException(
+                    type, "A shape extends Shape, or another shape; " + parent.getSimpleName() + " is no @LinkedShape.");
+        }
+        return read(parent);
+    }
+
+    private PackageInfo packageInfo(TypeElement type) throws DeclarationException {
+        PackageElement own = elements.getPackageOf(type);
+        String name = own.getQualifiedName().toString();
+        while (true) {
+            PackageElement candidate = elements.getPackageElement(name);
+            Annotations.Values values =
+                    candidate == null ? null : Annotations.find(candidate, Annotations.LINKED_PACKAGE);
+            if (values != null) {
+                String baseUri = values.text("baseUri");
+                return baseUri == null
+                        ? new PackageInfo(values.text("name"))
+                        : new PackageInfo(values.text("name"), baseUri);
+            }
+            int dot = name.lastIndexOf('.');
+            if (dot < 0) {
+                throw new DeclarationException(
+                        type,
+                        "The IRI of a shape needs the name of its linked package. Add a package-info.java with "
+                                + "@LinkedPackage(name = \"@acme/crm\") to " + own + " or a package above it.");
+            }
+            name = name.substring(0, dot);
+        }
+    }
+
+    private List<PropertyModel> properties(TypeElement type, ShapeModel parent) throws DeclarationException {
+        Map<String, PropertyModel> inherited = new HashMap<>();
+        if (parent != null) {
+            parent.allProperties().values().forEach(property -> inherited.put(property.member(), property));
+        }
+        Map<String, PropertyModel> properties = new LinkedHashMap<>();
+        for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+            if (!method.getModifiers().contains(Modifier.ABSTRACT)) {
+                continue;
+            }
+            PropertyModel property = property(method, inherited.get(method.getSimpleName().toString()));
+            if (properties.putIfAbsent(property.label(), property) != null) {
+                throw new DeclarationException(
+                        method, "Another method of this shape has the label '" + property.label() + "' too.");
+            }
+        }
+        return List.copyOf(properties.values());
+    }
+
+    private PropertyModel property(ExecutableElement method, PropertyModel inherited) throws DeclarationException {
+        String member = method.getSimpleName().toString();
+        Annotations.Values values = Annotations.find(method, Annotations.PROPERTY);
+        boolean disallowed = Annotations.find(method, Annotations.DISALLOWED) != null;
+        if (values == null && !disallowed) {
+            throw new DeclarationException(
+                    method, "Method " + member + "() of a shape needs @Property(path = \"…\"), or a body.");
+        }
+        if (values != null && disallowed) {
+            throw new DeclarationException(method, "A property is either declared or @Disallowed, not both.");
+        }
+        if (!method.getParameters().isEmpty() || !method.getTypeParameters().isEmpty()) {
+            throw new DeclarationException(method, "A property is a method without parameters.");
+        }
+        if (disallowed) {
+            String label = inherited == null ? member : inherited.label();
+            return new PropertyModel(method, member, label, null, null, null);
+        }
+        String label = values.text("label");
+        if (inherited != null) {
+            if (label != null && !label.equals(inherited.label())) {
+                throw new DeclarationException(
+                        method, "This narrows the inherited property '" + inherited.label() + "', so it keeps that "
+                                + "label. Give the method another name to declare another property.");
+            }
+            label = inherited.label();
+        }
+        ValueType type = ValueType.of(method, method.getReturnType());
+        String text = label == null ? member : label;
+        return new PropertyModel(
+                method, member, text, type, new PropertyOptions(method, type, this).read(values), doc(method, values));
+    }
+
+    private String doc(ExecutableElement method, Annotations.Values values) {
+        if (values.text("description") != null) {
+            return Source.commentText(values.text("description"));
+        }
+        String comment = elements.getDocComment(method);
+        return comment == null || comment.isBlank() ? null : Source.firstSentence(comment);
+    }
+
+    /** The definition of a related shape, for the core library to look at. */
+    ShapeDefinition definitionOf(TypeElement shape) {
+        try {
+            return read(shape).definition();
+        } catch (DeclarationException e) {
+            throw new UnreadableShape(e);
+        }
+    }
+
+    private static final class UnreadableShape extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        private UnreadableShape(DeclarationException cause) {
+            super(cause);
+        }
+    }
+}
