@@ -115,6 +115,33 @@ also expressible dynamically (shape IRI or class plus label strings).
 - Independent review of every language before its PR (held-out queries written in both TypeScript and the
   language, compared byte for byte).
 
+## Starter brief for a language step
+
+1. Read this plan, then `translations/contract/README.md`, `SPEC.md`, `shapes.json`, `COVERAGE.md`, and cases
+   as you reach their feature. When SPEC and a case disagree, the case wins. Core's source may be read to
+   settle a doubt; a gap in SPEC found that way is reported.
+2. **Design the DSL before the encoder.** Write the README's examples first, as a developer of the language
+   would like to read them, covering: declaring shapes, fields, nested and filtered relations, sub-selects,
+   named results, conditions with and/or/not and quantifiers, expressions, sorting, grouping, mutations
+   with set changes and computed values, context, dynamic queries. Then build to those examples.
+3. **The bar is a library people choose to use**: discoverable by autocomplete, checked by the compiler or
+   type checker as far as the language allows, errors that name the shape, the property and the fix, no
+   ceremony in the common case, no TypeScript accents (no `equals` where the language has `==`).
+4. Architecture: shape metadata → typed DSL → one internal query model (plain immutable data) → one
+   encoder with its own JSON writer. The DSL never builds JSON strings, and the encoder knows no DSL.
+5. Core's oddities (SPEC section 19) are reproduced, because the JSON must be identical. Keep each in one
+   place with a comment that says it follows the wire, so it is easy to remove when core changes.
+6. The corpus suite: every case written as a query in this DSL, in readable test code by feature (these
+   double as documentation), never generated from the expected JSON and never by a generic interpreter of
+   `ts`. Use the idiomatic typed DSL wherever it can express the case; the dynamic API is for the cases
+   about dynamic building. A case the types make impossible is on the "not expressible" list with its reason;
+   where the language can prove that (compile-fail tests, type-checker tests), it does.
+7. The query model and envelopes are exposed as `to_json()` or the language's equivalent, returning the exact
+   string; a query is run through a small dataset interface the user implements (envelope in, JSON out). No
+   dataset implementation ships except a recording one for tests.
+8. Commit and push after each phase. The machine is shared by five agents (4 cores, 15 GB): limit build
+   parallelism to 2 jobs, and stop build daemons when done.
+
 ## Steps and waves
 
 | Wave | Steps |
@@ -128,13 +155,13 @@ also expressible dynamically (shape IRI or class plus label strings).
 
 | Step | Scope | Depends on | Status | Landed / report | Notes |
 |---|---|---|---|---|---|
-| K1 | contract, dsl corpus, core drift test | – | in progress | docs/reports/122 | |
-| K2 | shapes corpus | K1 | todo | docs/reports/123 | |
-| PY1, PY2 | Python | K1, K2 | todo | | |
-| RS1, RS2 | Rust | K1, K2 | todo | | |
-| JV1, JV2 | Java | K1, K2 | todo | | |
-| NT1, NT2 | .NET | K1, K2 | todo | | |
-| PH1, PH2 | PHP | K1, K2 | todo | | |
+| K1 | contract, dsl corpus, core drift test | – | done | `1e749a5..8ba1e10`, docs/reports/122 | 923 JSON + 152 refused cases, 87 features; core suite green (2936); 22 findings in core, in docs/backlog/121 |
+| K2 | shapes corpus | K1 | in progress | docs/reports/123 | |
+| PY1, PY2 | Python | K1, K2 | in progress (1) | | |
+| RS1, RS2 | Rust | K1, K2 | in progress (1) | | |
+| JV1, JV2 | Java | K1, K2 | in progress (1) | | |
+| NT1, NT2 | .NET | K1, K2 | in progress (1) | | |
+| PH1, PH2 | PHP | K1, K2 | in progress (1) | | |
 
 ## Autonomous decisions
 
@@ -147,3 +174,4 @@ also expressible dynamically (shape IRI or class plus label strings).
 | 5 | contract | keeping five libraries equal | a corpus generated from core, compared byte for byte, with a pinned version and digest | a prose spec per language | drift fails a test instead of being noticed later |
 | 6 | contract | where it lives now | `translations/contract` on its own branch; language PRs are stacked on it | a copy per language | it becomes the shared repository unchanged |
 | 7 | waves | pilots first or all languages at once | all five at once after K1 (the owner) | two pilots, then three | faster; contract gaps go to one contract agent, so the five never fix them differently |
+| 8 | contract | core's encoder has oddities and bugs (docs/backlog/121) | the languages reproduce them; core is not changed | fix core first | identical JSON is the goal, and a wire change is the owner's call; ⚠ risky: a later fix in core means a contract revision in every language |
