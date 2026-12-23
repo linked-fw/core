@@ -8,7 +8,7 @@ from fixtures.people import Dog, Employee, Metric, PathNode, Person, Pet
 from linked.expressions import Predicate
 from linked.select import Select
 
-from . import cases, refused
+from . import cases, refused, turned_around
 
 
 def people(condition: Predicate) -> Select:
@@ -276,14 +276,16 @@ cases(
         ),
     },
 )
-refused(
+turned_around(
     "where.quantifier-logic",
     {
-        "condition-first": lambda: people(
-            (Person.name == "Semmy") & Person.friends.any(Person.name == "Jinx")
+        "condition-first": (
+            "and-condition",
+            lambda: people((Person.name == "Semmy") & Person.friends.any(Person.name == "Jinx")),
         ),
-        "condition-first-or": lambda: people(
-            (Person.name == "Semmy") | Person.friends.any(Person.name == "Jinx")
+        "condition-first-or": (
+            "or-condition",
+            lambda: people((Person.name == "Semmy") | Person.friends.any(Person.name == "Jinx")),
         ),
     },
 )

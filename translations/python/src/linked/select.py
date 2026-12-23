@@ -238,6 +238,11 @@ def subject(node: Target) -> m.NodeRef | m.ContextRef:
 
 
 def preloaded(relation: Relation, component: Preloadable) -> Select:
+    if relation._filter is not None:
+        raise QueryError(
+            "a relation with a .where() cannot preload, the filter would be lost; "
+            "read the fields with .where(...).select(...)"
+        )
     query: Any = component
     if not isinstance(component, (Select, FieldSet)):
         query = component.query

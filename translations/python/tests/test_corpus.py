@@ -30,7 +30,7 @@ def no_context() -> None:
 
 
 def written_cases() -> set[str]:
-    return corpus.CASES.keys() | corpus.REFUSED.keys() | corpus.NOT_EXPRESSIBLE.keys()
+    return corpus.ALL
 
 
 def test_every_case_is_written() -> None:
@@ -51,6 +51,13 @@ def test_refused(case: str) -> None:
     assert "error" in EXPECTED[case]
     with pytest.raises(LinkedError):
         corpus.REFUSED[case]().to_json()
+
+
+@pytest.mark.parametrize("case", corpus.TURNED_AROUND)
+def test_turned_around(case: str) -> None:
+    same_as, query = corpus.TURNED_AROUND[case]
+    assert "error" in EXPECTED[case]
+    assert query().to_json() == EXPECTED[same_as]["wire"]
 
 
 @pytest.mark.parametrize("case", corpus.NOT_EXPRESSIBLE)

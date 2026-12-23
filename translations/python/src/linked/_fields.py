@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from . import _model as m
@@ -93,20 +92,19 @@ def path_by_labels(scope: str, dotted: str) -> m.Path:
 def nested_fields(relation: m.Path, fields: FieldSet) -> tuple[m.Field, ...]:
     """The paths of a field set, written out from the relation they are read of.
 
-    Only paths and their filters fit in such a path; names, counts and nested selects are left
-    out, as the wire has no place for them.
+    Only plain paths fit in a longer path. Core loses the rest, so it is refused.
     """
     nested = []
     for field in fields._fields:
-        if not isinstance(field, m.PathField):
-            continue
+        if not isinstance(field, m.PathField) or field != m.PathField(field.path):
+            raise QueryError(
+                f"a field set nested under {relation} can have plain paths only; read names, "
+                f"filters, counts, expressions and nested selects with {relation}.select(...)"
+            )
         inner = field.path.rooted_at(relation.member_shape)
         path = relation
         for step in inner.steps:
             path = m.Path(path.root, (*path.steps, m.Step(step.prop, step.cast or path.cast)))
         path = m.Path(path.root, path.steps, inner.cast)
-        filter_ = field.filter and replace(
-            field.filter, segment=field.filter.segment + len(relation.steps)
-        )
-        nested.append(m.PathField(path, filter=filter_))
+        nested.append(m.PathField(path))
     return tuple(nested)

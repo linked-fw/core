@@ -56,6 +56,14 @@ def test_a_chained_comparison_is_refused() -> None:
         1 < Metric.count < 5  # noqa: B015
 
 
+def test_a_condition_on_members_works_on_either_side() -> None:
+    members, name = Person.friends.any(Person.hobby == "Go"), Person.name == "Moa"
+    for one, other in ((members & name, name & members), (members | name, name | members)):
+        assert Person.select().where(one).to_json() == Person.select().where(other).to_json()
+    both = wire(Person.select().where((name & (Person.hobby == "Go")) & ~members))["where"]
+    assert both == {"and": [{"friends.none": {"hobby": "Go"}}, {"name": "Moa", "hobby": "Go"}]}
+
+
 def test_quantifiers_have_no_truth_value() -> None:
     with pytest.raises(QueryError):
         bool(Person.friends.any(Person.name == "Moa"))
@@ -93,8 +101,8 @@ def test_no_comparison_is_turned_around() -> None:
     # Python asks the right side first when its class extends that of the left side.
     size = ["count", {"@path": "scores"}]
     for condition, operator in (
-        (Metric.count > Metric.scores.size(), ">"),
-        (Metric.count <= Metric.scores.size(), "<="),
+        (Metric.count + 1 > Metric.scores.size(), ">"),
+        (Metric.count + 1 <= Metric.scores.size(), "<="),
         (Metric.count**2 >= Metric.scores.size(), ">="),
     ):
         text = Metric.select().where(condition).to_json()
@@ -168,6 +176,34 @@ def test_field_sets_are_immutable() -> None:
     base.add(Person.hobby)
     base.remove("name")
     assert [str(path) for path in base.paths] == ["name"]
+
+
+def test_a_field_set_never_loses_a_field_silently() -> None:
+    names = FieldSet(Person, Person.name, Person.name.upper())
+    assert names.add(Person.name, Person.name.upper()).to_json() == names.to_json()
+    for add in (Person.name.length(), FieldSet(Person, title=Person.name)):
+        with pytest.raises(QueryError, match="already, with another"):
+            names.add(add)
+    with pytest.raises(QueryError, match="friends already"):
+        FieldSet.merge(
+            [FieldSet(Person, Person.friends), FieldSet(Person, Person.friends.select(Person.name))]
+        )
+    with pytest.raises(QueryError, match="plain paths only"):
+        FieldSet(Person, {"bestFriend": FieldSet(Person, Person.friends.size())})
+
+
+def test_ids_are_written_as_given() -> None:
+    node = Node("ex:p1")
+    query = Person.create(id="ex:p1", best_friend=node, friends=[Person(id="ex:p2", name="Moa")])
+    assert wire(query)["data"] == {
+        "__id": "ex:p1",
+        "bestFriend": {"@id": "ex:p1"},
+        "friends": {"@list": [{"__id": "ex:p2", "name": "Moa"}]},
+    }
+    assert wire(Person.select().for_id(node))["subject"] == "ex:p1"
+    assert wire(Person.select().where(Person.best_friend == node))["where"] == {
+        "bestFriend": {"@id": "ex:p1"}
+    }
 
 
 def test_later_changes_of_given_values_do_no_harm() -> None:

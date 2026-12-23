@@ -224,7 +224,7 @@ class ShapeMeta(type):
         raise _for_relations(cls, "none")
 
     def size(cls) -> NumExpr:
-        """How many members there are."""
+        """How many members there are. A filter before it is left out: all members count."""
         raise _for_relations(cls, "size", "to count the nodes, .select().count()")
 
     def as_(cls, shape: type[OtherT]) -> type[OtherT]:

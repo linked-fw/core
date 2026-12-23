@@ -149,7 +149,7 @@ class Relation:
             )
 
     def size(self) -> NumExpr:
-        """How many members there are."""
+        """How many members there are. A filter before it is left out: all members count."""
         self._needs_set("size")
         return size_of(self)
 

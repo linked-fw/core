@@ -21,7 +21,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `shape.relation` | done | `Many[Person]`, or `Many[Node] = prop(ex.topic, class_=ex.Topic)` | `test_shapes_metadata.py` |
 | `shape.node-kind` | done | `One[Node]`, `Many[Node \| str]`, `node_kind=sh.BlankNodeOrIRI` | `test_shapes_metadata.py` |
 | `shape.owned` | done | `Many[Section] = prop(ex.section, owned=True)` | `test_shapes_metadata.py` |
-| `shape.constraints` | done | `prop(in_=[...], pattern=..., min_length=4, max_inclusive=5, less_than=ex.end)` | `test_shapes_metadata.py` |
+| `shape.constraints` | done | `One[Literal["a", "b"]]`, `prop(in_=[...], pattern=..., min_length=4, max_inclusive=5, less_than=ex.end)` | `test_shapes_metadata.py` |
 | `shape.display` | done | `prop(name="Code", description=..., order=1, group=ex.Identity, display_rank=1)` | `test_shapes_metadata.py` |
 | `shape.lists` | done | `Ordered[str] = prop(ex.keyword)` | `corpus/other.py`, `test_shapes_metadata.py` |
 | `shape.paths` | done | `prop("^ex:knows/ex:name")`, `prop([ex.a, ex.b])`, `prop(paths.one_or_more(ex.next))` | `corpus/other.py`, `test_shapes_metadata.py` |
@@ -55,7 +55,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `where.logic` | done | `&`, `\|`, `~` | `corpus/where.py` |
 | `where.quantifiers` | done | `Person.friends.any(Person.name == "Moa")`, `.all(...)`, `.none(...)` | `corpus/where.py` |
 | `where.quantifier-nesting` | done | `Person.friends.any(Person.friends.none(Person.name == "Moa"))` | `corpus/where.py` |
-| `where.quantifier-logic` | done | `Person.friends.any(...) & (Person.name == "Moa")`, the quantifier first | `corpus/where.py` |
+| `where.quantifier-logic` | done | `(Person.name == "Moa") & Person.friends.any(...)`, in either order | `corpus/where.py` |
 | `where.cast` | done | `Person.pets.as_(Dog).any(Dog.guard_dog_level > 2)` | `corpus/where.py` |
 | `where.existence` | done | `.is_defined()`, `.is_missing()` | `corpus/where.py` |
 | `where.terms` | done | `Person.id.is_iri()`, `Person.id.is_blank()` | `corpus/where.py` |

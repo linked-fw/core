@@ -71,15 +71,28 @@ class Expr:
         return Condition(self._call(operator_, other))
 
     def _call(self, name: str, *args: object) -> m.Call:
+        if isinstance(self._expression, m.PathValue) and any(map(_is_size, args)):
+            # Core writes the relation itself here, without the count.
+            raise QueryError(
+                "a property cannot be combined with a .size() on its right; put the .size() first: "
+                "Person.friends.size() > Person.age"
+            )
         return m.Call(name, (operand(self), *map(operand, args)))
 
     def in_(self, values: Iterable[Any]) -> Condition:
         """Whether the value is one of these."""
+        self._refuse_size_in()
         return Condition(m.Membership(operand(self), _operands(values), negated=False))
 
     def not_in(self, values: Iterable[Any]) -> Condition:
         """Whether the value is none of these."""
+        self._refuse_size_in()
         return Condition(m.Membership(operand(self), _operands(values), negated=True))
+
+    def _refuse_size_in(self) -> None:
+        if _is_size(self):
+            # Core writes the relation itself here, without the count.
+            raise QueryError("a .size() has no in_(); write (size == 1) | (size == 2)")
 
     def is_defined(self) -> Condition:
         """Whether there is a value."""
@@ -483,10 +496,24 @@ class _TruthExpr(LiteralExpr):
         def __eq__(self, other: BoolLike) -> Condition: ...  # type: ignore[override]
         def __ne__(self, other: BoolLike) -> Condition: ...  # type: ignore[override]
 
-    def __and__(self, other: Predicate | BoolExpr) -> Condition:
+    # A condition on members is written first, whatever side it stands on.
+
+    @overload
+    def __and__(self, other: Quantifier) -> Quantifier: ...
+    @overload
+    def __and__(self, other: Condition | BoolExpr) -> Condition: ...
+    def __and__(self, other: Any) -> Any:
+        if isinstance(other, Quantifier):
+            return other & self  # type: ignore[operator]
         return Condition(m.Logic("and", operand(self), _right_condition(other)))
 
-    def __or__(self, other: Predicate | BoolExpr) -> Condition:
+    @overload
+    def __or__(self, other: Quantifier) -> Quantifier: ...
+    @overload
+    def __or__(self, other: Condition | BoolExpr) -> Condition: ...
+    def __or__(self, other: Any) -> Any:
+        if isinstance(other, Quantifier):
+            return other | self  # type: ignore[operator]
         return Condition(m.Logic("or", operand(self), _right_condition(other)))
 
     def __invert__(self) -> Condition:
@@ -510,11 +537,6 @@ class BoolExpr(_TruthExpr):
 
 
 def _right_condition(other: object) -> m.Expression:
-    if isinstance(other, Quantifier):
-        raise QueryError(
-            "a condition on the members of a relation (.any(), .all(), .none(), or a relation == "
-            "a node) must come first: write `quantifier & condition`"
-        )
     if not isinstance(other, (_TruthExpr, TermExpr)):
         raise QueryError(f"& and | combine conditions, got {other!r}")
     return operand(other)
@@ -575,7 +597,7 @@ class LiteralSet(Generic[ExprT_co]):
         return self._member(operand(self))
 
     def size(self) -> NumExpr:
-        """How many values there are."""
+        """How many values there are. A filter before it is left out: all values count."""
         return size_of(self)
 
     def min(self) -> ExprT_co:
@@ -684,10 +706,7 @@ def operand(value: object) -> m.Expression:
     if isinstance(value, LITERAL_TYPES):
         return constant(value)
     if isinstance(value, Quantifier):
-        raise QueryError(
-            "a condition on the members of a relation is no value; use it in .where(), before "
-            "other conditions"
-        )
+        raise QueryError("a condition on the members of a relation is no value; use it in .where()")
     if isinstance(value, ListExpr):
         value._refuse()
     if value is None:
@@ -716,6 +735,10 @@ def condition_model(value: object) -> m.Condition:
     ):
         return operand(value)
     raise QueryError(f"a condition is needed here, such as Person.name == 'Moa'; got {value!r}")
+
+
+def _is_size(value: object) -> bool:
+    return isinstance(value, NumExpr) and value._form == "size"
 
 
 def size_of(value: object) -> NumExpr:

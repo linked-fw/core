@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import _model as m
 from . import registry
+from ._encode import fieldset_json
 from ._fields import field_of, fields_of, nested_fields, path_by_labels
 from .errors import QueryError
 
@@ -51,19 +52,31 @@ class FieldSet:
         if not sets:
             raise QueryError("FieldSet.merge() needs at least one field set")
         fields: list[m.Field] = []
+        kept: dict[tuple[str, bool], m.Field] = {}
         first = sets[0]
         for other in sets:
             if other.shape is not first.shape:
                 raise QueryError(
                     f"cannot merge the fields of {first.shape.__name__} and {other.shape.__name__}"
                 )
-            _append_new(fields, other._fields)
+            for field in other._fields:
+                key = (_path(field), isinstance(field, m.PathField) and field.count)
+                if key in kept:
+                    _refuse_other(first.shape, kept[key], field)
+                else:
+                    kept[key] = field
+                    fields.append(field)
         return cls._make(first.shape, fields)
 
     def add(self, *fields: Any, **named: Any) -> FieldSet:
         """This set and the fields it does not have yet."""
         combined = list(self._fields)
-        _append_new(combined, _entries(self.shape, fields, named))
+        kept = {_path(field): field for field in reversed(self._fields)}
+        for field in _entries(self.shape, fields, named):
+            if _path(field) in kept:
+                _refuse_other(self.shape, kept[_path(field)], field)
+            else:
+                combined.append(field)
         return self._make(self.shape, combined)
 
     def set(self, *fields: Any, **named: Any) -> FieldSet:
@@ -84,8 +97,6 @@ class FieldSet:
         return tuple(str(field.path) for field in self._fields if isinstance(field, m.PathField))
 
     def to_json(self) -> str:
-        from ._encode import fieldset_json
-
         return fieldset_json(self.shape.__iri__, self._fields)
 
     def __repr__(self) -> str:
@@ -116,17 +127,20 @@ def _last_label(field: m.Field) -> str | None:
     return None if last is None else last.label
 
 
-def _append_new(fields: list[m.Field], more: Iterable[m.Field]) -> None:
-    known = [_identity(field) for field in fields]
-    for field in more:
-        if _identity(field) not in known:
-            known.append(_identity(field))
-            fields.append(field)
+def _refuse_other(shape: type[Shape], kept: m.Field, dropped: m.Field) -> None:
+    """A path is in a set once, and computed fields share one place. Core drops the second field
+    without a word; that is only right when it is the same."""
+    iri = shape.__iri__
+    if fieldset_json(iri, (kept,)) != fieldset_json(iri, (dropped,)):
+        what = f"{dropped.path}" if isinstance(dropped, m.PathField) else "a computed field"
+        raise QueryError(
+            f"the set has {what} already, with another name, filter, count, expression or nested "
+            "select; name all of them in one FieldSet(...)"
+        )
 
 
-def _identity(field: m.Field) -> object:
-    """Paths are the same whatever they are named; computed fields when they compute the same."""
-    return (field.path, field.count) if isinstance(field, m.PathField) else field.value
+def _path(field: m.Field) -> str:
+    return str(field.path) if isinstance(field, m.PathField) else ""
 
 
 def _all(shape: str, depth: int, written: set[str]) -> tuple[m.Field, ...]:
