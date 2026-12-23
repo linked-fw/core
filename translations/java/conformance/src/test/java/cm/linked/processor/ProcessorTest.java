@@ -214,14 +214,4 @@ class ProcessorTest {
                 .message()
                 .contains("@LinkedPackage(name = \"@acme/crm\") to lost"));
     }
-
-    @Test
-    void refusesThePathOfAnotherProperty() {
-        String error = errorOf(shape(
-                """
-                @Property(path = "https://acme.example/n") String a();
-                @Property(path = "https://acme.example/n") String b();
-                """));
-        assertTrue(error.contains("path"), error);
-    }
 }

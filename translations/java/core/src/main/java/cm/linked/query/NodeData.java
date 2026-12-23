@@ -45,7 +45,7 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
      */
     public final D set(String label, Object value) {
         if (value instanceof Collection<?> values) {
-            return with(label, new Many(copy(values)));
+            return with(label, new Many(copy(label, values)));
         }
         return with(label, value);
     }
@@ -87,10 +87,10 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
         return state;
     }
 
-    private static List<Object> copy(Collection<?> values) {
+    private static List<Object> copy(String label, Collection<?> values) {
         List<Object> copy = new ArrayList<>(values);
         if (copy.contains(null)) {
-            throw new IllegalArgumentException("A collection of values holds null.");
+            throw new IllegalArgumentException("The values of '" + label + "' hold null.");
         }
         return Collections.unmodifiableList(copy);
     }

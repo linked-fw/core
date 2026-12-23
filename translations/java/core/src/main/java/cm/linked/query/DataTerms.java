@@ -55,7 +55,11 @@ final class DataTerms {
             ShapeDefinition known = property.valueShape();
             return description(nested, known != null && known.id().equals(own.id()) ? null : own);
         }
-        return new Data.Single(Terms.of(value));
+        try {
+            return new Data.Single(Terms.of(value));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("'" + property.label() + "' cannot be written: " + e.getMessage(), e);
+        }
     }
 
     private static List<Data> values(PropertyDefinition property, List<?> values) {
