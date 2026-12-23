@@ -5,9 +5,13 @@ use linked_core::{iri, Date, DateTime, Iri};
 pub mod answers;
 pub mod context;
 pub mod expr;
+pub mod fieldset;
+pub mod fixtures;
+pub mod graphs;
 pub mod group;
 pub mod mutation;
 pub mod select;
+pub mod shape;
 pub mod values;
 pub mod where_;
 

@@ -8,6 +8,12 @@ mod shapes;
 mod suite;
 
 suite::features! {
+    "shape.iri" => shape::shape_iri;
+    "shape.lists" => shape::shape_lists;
+    "shape.paths" => shape::shape_paths;
+    "shape.inheritance" => shape::shape_inheritance;
+    "shape.labels" => shape::shape_labels;
+    "shape.owned-refusals" => shape::shape_owned_refusals;
     "select.fields" => select::select_fields;
     "select.object" => select::select_object;
     "select.subselect" => select::select_subselect;
@@ -72,6 +78,15 @@ suite::features! {
     "ask" => answers::ask;
     "group-by" => group::group_by;
     "group-by.refusals" => group::group_by_refusals;
+    "triples" => graphs::triples;
+    "triples.terms" => graphs::triples_terms;
+    "graph-queries" => graphs::graph_queries;
+    "fieldset" => fieldset::fieldset;
+    "fieldset.all" => fieldset::fieldset_all;
+    "fieldset.compose" => fieldset::fieldset_compose;
+    "fixtures.queries" => fixtures::queries;
+    "fixtures.counts" => fixtures::counts;
+    "fixtures.asks" => fixtures::asks;
 }
 
 #[test]

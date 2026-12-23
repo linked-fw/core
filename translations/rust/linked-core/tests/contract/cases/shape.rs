@@ -1,0 +1,124 @@
+use linked_core::{prelude::*, xsd, Anything, List};
+
+use crate::shapes::*;
+use crate::suite::Feature;
+
+const COMPILER: &str = "the declaration does not compile";
+
+pub fn shape_iri(t: &mut Feature) {
+    t.case("package", Article::query());
+    t.case("own-root", Part::query());
+    t.case("explicit-name", PressReleaseShape::query());
+}
+
+pub fn shape_lists(t: &mut Feature) {
+    t.cannot("with-shape", "a list names one type, of its members: `List<Person>`");
+    t.cannot("with-datatype", COMPILER);
+    t.cannot("with-max-count", COMPILER);
+    t.cannot("with-node-kind", COMPILER);
+}
+
+#[derive(Shape)]
+#[shape(package = CORE)]
+struct RelativePath {
+    #[property(path = iri("not an iri"))]
+    bad: Option<String>,
+}
+
+pub fn shape_paths(t: &mut Feature) {
+    t.cannot("empty-step", COMPILER);
+    t.shape::<RelativePath>("no-iri");
+    t.cannot("unclosed", COMPILER);
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct LowerMin {
+    #[property(path = field("heading"), min_count = 0)]
+    heading: Option<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Person)]
+struct HigherMax {
+    #[property(path = iri("https://example.org/props/name"), max_count = 2)]
+    name: Vec<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct OtherDatatype {
+    #[property(path = field("position"), datatype = xsd::DECIMAL)]
+    position: Option<f64>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct OtherPath {
+    #[property(path = field("otherHeading"))]
+    heading: String,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Person)]
+struct OtherShape {
+    #[property(path = iri("https://example.org/props/bestFriend"))]
+    best_friend: Option<Pet>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Person)]
+struct WiderKind {
+    #[property(path = iri("https://example.org/props/name"), node_kind = IriOrLiteral)]
+    name: Option<Anything>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct NotOwned {
+    #[property(path = field("subsection"), contains = false)]
+    subsections: Vec<Section>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Person)]
+struct NowAList {
+    #[property(path = iri("https://example.org/props/nickName"))]
+    nick_names: List<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Person)]
+struct Deactivates {
+    #[property(path = iri("https://example.org/props/hobby"), deactivated)]
+    hobby: Option<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Person)]
+struct SamePath {
+    #[property(path = iri("https://example.org/props/hobby"))]
+    pastime: Option<String>,
+}
+
+pub fn shape_inheritance(t: &mut Feature) {
+    t.shape::<LowerMin>("lower-min");
+    t.shape::<HigherMax>("higher-max");
+    t.shape::<OtherDatatype>("other-datatype");
+    t.shape::<OtherPath>("other-path");
+    t.shape::<OtherShape>("other-shape");
+    t.shape::<WiderKind>("wider-kind");
+    t.shape::<NotOwned>("not-owned");
+    t.shape::<NowAList>("list");
+    t.shape::<Deactivates>("deactivate");
+    t.shape::<SamePath>("same-path");
+}
+
+pub fn shape_labels(t: &mut Feature) {
+    t.cannot("dollar", COMPILER);
+    t.cannot("and", COMPILER);
+}
+
+pub fn shape_owned_refusals(t: &mut Feature) {
+    t.cannot("without-shape", COMPILER);
+}
