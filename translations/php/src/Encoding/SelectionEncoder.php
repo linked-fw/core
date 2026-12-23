@@ -46,7 +46,7 @@ final class SelectionEncoder
         $fields = $selection === null || $selection->fields === [] ? null : self::fields($selection->fields, $selection->shape);
         $orderBy = array_map(static fn(array $key) => new JsonObject([$key[0] => $key[1]]), $selection->orderBy ?? []);
         $options = JsonObject::ofPresent([
-            'shape' => $fields === null || $selection === null ? null : self::shapeToName($field->path, $selection),
+            'shape' => $fields === null ? null : self::shapeToName($field->path, $selection),
             'aggregation' => $field->isCount ? 'count' : null,
             'customKey' => $field->name,
             ...$filter,

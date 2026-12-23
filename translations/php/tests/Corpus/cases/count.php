@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+use Linked\Query\Graphs;
+use Linked\Query\QueryContext;
+
+use function Linked\Tests\Corpus\entity;
+
+use Linked\Tests\Fixtures\People\Employee;
+use Linked\Tests\Fixtures\People\Metric;
+use Linked\Tests\Fixtures\People\Person;
+
+return [
+    'shape' => fn() => Person::count(...),
+    'where' => fn() => Person::select()->where('name', 'Semmy')->count(...),
+    'to-count' => fn() => Person::select()->where('name', 'Semmy')->toCount(),
+    'projection-dropped' => fn() => Person::select(fn($p) => [$p->name, $p->friends->name])
+        ->orderBy('name')
+        ->where('name', 'Semmy')
+        ->limit(10)
+        ->offset(20)
+        ->toCount(),
+    'one-subject' => fn() => Person::select()->for(entity('p1'))->toCount(),
+    'subjects' => fn() => Person::select()->forAll([entity('p1'), entity('p2')])->toCount(),
+    'minus' => fn() => Person::select()->minus(Employee::class)->minus(fn($p) => $p->hobby)->toCount(),
+    'context' => fn() => Person::select()->for(QueryContext::get('user'))->toCount(),
+    'nobody' => fn() => Person::select()->for(null)->toCount(),
+    'one' => fn() => Person::select()->one()->toCount(),
+    'graphs' => fn() => Person::select()->from('urn:graph:a')->toCount(),
+    'graphs-on-count' => fn() => Person::select()->toCount()->from('urn:graph:a', Graphs::DEFAULT),
+    'everything' => fn() => Person::select()
+        ->from('urn:graph:a')
+        ->minus(Employee::class)
+        ->where('name', 'Moa')
+        ->forAll([entity('p1')])
+        ->toCount(),
+    'aggregate-where' => fn() => Metric::select()->where(fn($m) => $m->scores->max()->gt(10))->toCount(),
+];

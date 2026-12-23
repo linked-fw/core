@@ -14,7 +14,6 @@ use Linked\Query\BooleanExpression;
 use Linked\Query\ContextNode;
 use Linked\Query\DateExpression;
 use Linked\Query\ListValue;
-use Linked\Query\LiteralExpression;
 use Linked\Query\LiteralSet;
 use Linked\Query\Many;
 use Linked\Query\NumberExpression;
@@ -70,6 +69,7 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
     private static function shape(ClassReflection $class): ?NodeShape
     {
         foreach ($class->getActiveTemplateTypeMap()->getType('TShape')?->getObjectClassNames() ?? [] as $name) {
+            // @phpstan-ignore phpstanApi.runtimeReflection (the library reads the attributes, and for that loads the class)
             if (is_a($name, Shape::class, true)) {
                 return Shapes::of($name);
             }
@@ -100,7 +100,7 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
             : $expression;
     }
 
-    /** @return class-string<LiteralExpression<mixed>> */
+    /** @return class-string */
     private static function expression(LiteralType $type): string
     {
         return match ($type) {

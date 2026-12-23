@@ -39,10 +39,11 @@ final class Members
     public static function property(NodeShape $shape, string $name): PropertyShape
     {
         return $shape->member($name) ?? throw new QueryException(\sprintf(
-            '%s has no property "%s". It has: %s.',
+            '%s has no property "%s". It has: %s.%s',
             $shape->name,
             $name,
             implode(', ', array_map(static fn(PropertyShape $property) => $property->member, $shape->allProperties())),
+            $shape->isRoot() ? ' If the node is of a shape that has it, say so first: ->as(Topic::class).' : '',
         ));
     }
 
@@ -63,7 +64,13 @@ final class Members
         return $result;
     }
 
-    /** @param class-string<Shape>|NodeShape $shape */
+    /**
+     * @template T of Shape
+     *
+     * @param class-string<T>|NodeShape<T> $shape
+     *
+     * @return NodeShape<T>
+     */
     public static function shape(string|NodeShape $shape): NodeShape
     {
         return \is_string($shape) ? Shapes::of($shape) : $shape;

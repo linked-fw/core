@@ -17,7 +17,7 @@ use Linked\Node;
 /**
  * The literals of a property with many values, or of many nodes.
  *
- * @template TValue
+ * @template TValue of string|int|float|bool|\DateTimeInterface|Node
  * @template TMember of LiteralExpression<TValue>
  */
 final class LiteralSet implements Operand, Selectable

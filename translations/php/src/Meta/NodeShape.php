@@ -7,14 +7,18 @@ namespace Linked\Meta;
 use Linked\Package;
 use Linked\Shape;
 
-/** A shape as data: what its class, its attributes and its parents declare. */
+/**
+ * A shape as data: what its class, its attributes and its parents declare.
+ *
+ * @template-covariant TShape of Shape = Shape
+ */
 final readonly class NodeShape
 {
     /**
-     * @param class-string<Shape> $class
-     * @param self|null           $parent            the shape it extends; null only for the root shape
-     * @param list<PropertyShape> $properties        its own properties, in declaration order
-     * @param list<string>        $ignoredProperties
+     * @param class-string<TShape> $class
+     * @param self<Shape>|null     $parent            the shape it extends; null only for the root shape
+     * @param list<PropertyShape>  $properties        its own properties, in declaration order
+     * @param list<string>         $ignoredProperties
      */
     public function __construct(
         public string $id,

@@ -21,13 +21,13 @@ final class GraphUpdate extends Update
     private array $change = [];
 
     /** Other triples instead of those in the graph. */
-    public function replaceContent(Content $content, ?string $contentHash = null): self
+    public function replaceContent(Content $content, ?string $contentHash = null): static
     {
         return $this->withChange(['content' => $content->toObject(), 'contentHash' => $contentHash]);
     }
 
     /** Some triples more, some less. */
-    public function patchContent(?Content $insert = null, ?Content $delete = null, ?string $contentHash = null): self
+    public function patchContent(?Content $insert = null, ?Content $delete = null, ?string $contentHash = null): static
     {
         return $this->withChange([
             'patch' => JsonObject::ofPresent(['insert' => $insert?->toObject(), 'delete' => $delete?->toObject()]),
@@ -57,7 +57,7 @@ final class GraphUpdate extends Update
     }
 
     /** @param array<string, mixed> $change */
-    private function withChange(array $change): self
+    private function withChange(array $change): static
     {
         $next = clone $this;
         $next->change = $change;

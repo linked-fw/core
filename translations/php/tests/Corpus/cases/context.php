@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+use Linked\Query\QueryContext;
+
+use function Linked\Tests\Corpus\entity;
+
+use Linked\Tests\Fixtures\People\Person;
+
+/** The user, as a node that is known when the query is sent. */
+$user = fn() => QueryContext::get('user', Person::class);
+$signIn = fn() => QueryContext::set('user', entity('p3'), Person::class);
+
+return [
+    'subject' => fn() => Person::select('name')->for($user()),
+    'subject-set' => function () use ($signIn) {
+        $signIn();
+
+        return Person::select('name')->for(QueryContext::get('user'));
+    },
+    'where' => fn() => Person::select('name')->where(fn($p) => $p->bestFriend->equals($user())),
+    'where-set' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::select('name')->where(fn($p) => $p->bestFriend->equals($user()));
+    },
+    'where-subject' => fn() => Person::select('name')->where(fn($p) => $p->equals($user())),
+    'where-set-relation' => fn() => Person::select('name')->where(fn($p) => $p->friends->equals($user())),
+    'where-some' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->equals($user()))),
+    'one-of' => fn() => Person::select('name')->where(fn($p) => $p->bestFriend->oneOf([$user(), entity('p2')])),
+    'path' => fn() => Person::select('name')->where(fn($p) => $p->name->equals($user()->name)),
+    'path-nested' => fn() => Person::select('name')->where(fn($p) => $p->name->equals($user()->bestFriend->name)),
+    'minus' => fn() => Person::select('name')->minus(fn($p) => $p->equals($user())),
+    'inline-filter' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->bestFriend->equals($user()))->name),
+    'update-target' => fn() => Person::update(['hobby' => 'Chess'])->for($user()),
+    'update-target-set' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::update(['hobby' => 'Chess'])->for($user());
+    },
+    'update-value-set' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::update(['bestFriend' => $user()])->for(entity('p1'));
+    },
+    'delete-set' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::delete($user());
+    },
+    'upsert-target' => fn() => Person::upsert(['hobby' => 'Chess'])->for($user()),
+    'update-value' => fn() => Person::update(['bestFriend' => $user()])->for(entity('p1')),
+    'create-value' => fn() => Person::create(['friends' => [entity('p2'), $user()]]),
+    'add' => fn() => Person::update(['friends' => ['add' => $user()]])->for(entity('p1')),
+    'remove-set' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::update(['friends' => ['remove' => $user()]])->for(entity('p1'));
+    },
+    'delete' => fn() => Person::delete($user()),
+];

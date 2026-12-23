@@ -94,7 +94,7 @@ trait StringMethods
         return new StringExpression($this->operation('ENCODE_FOR_URI', 'encodeForUri'));
     }
 
-    abstract private function operation(string $operation, string $method, mixed ...$arguments): Operation;
+    abstract protected function operation(string $operation, string $method, mixed ...$arguments): Operation;
 
     abstract protected function method(string $name): string;
 

@@ -24,7 +24,11 @@ trait ChangesNodes
     protected ?NodeData $data = null;
     protected NodeId|ContextId|null $target = null;
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @param NodeShape<TShape> $shape
+     */
     final public function __construct(protected readonly NodeShape $shape) {}
 
     /**

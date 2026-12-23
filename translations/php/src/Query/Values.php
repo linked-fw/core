@@ -25,7 +25,7 @@ final class Values
             $value instanceof Operand => self::usable($value->toValue(), $method),
             $value instanceof Node => new NodeId($value->id),
             $value instanceof \BackedEnum => new Literal($value->value),
-            \is_float($value) && !is_finite($value) => throw new QueryException(\sprintf('%s: %s cannot be compared or computed with.', $method, var_export($value, true))),
+            \is_float($value) && !is_finite($value) => throw new QueryException(\sprintf('%s: %s is no number that can be written.', $method, var_export($value, true))),
             \is_scalar($value), $value instanceof \DateTimeInterface => new Literal($value),
             $value === null => throw new QueryException(\sprintf('%s does not take null. To ask whether there is a value, use isDefined() or isNotDefined().', $method)),
             $value instanceof QuantifierCondition => throw new QueryException(\sprintf(

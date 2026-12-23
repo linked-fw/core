@@ -26,5 +26,5 @@ trait BooleanMethods
         return new BooleanExpression($this->operation('not', 'not'));
     }
 
-    abstract private function operation(string $operation, string $method, mixed ...$arguments): Operation;
+    abstract protected function operation(string $operation, string $method, mixed ...$arguments): Operation;
 }

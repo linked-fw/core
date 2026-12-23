@@ -23,13 +23,17 @@ abstract class NodePath implements Operand, Selectable
 {
     use ExplainsMistakes;
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @param NodeShape<TShape> $shape
+     */
     final public function __construct(
         protected readonly Path $path,
         protected readonly NodeShape $shape,
     ) {}
 
-    public function __get(string $name): mixed
+    public function __get(string $name): Selectable
     {
         return Members::read($this->shape, $this->path, $name);
     }
@@ -90,14 +94,18 @@ abstract class NodePath implements Operand, Selectable
      *
      * @param Select<covariant Shape>|FieldSet<covariant Shape>|class-string<Component> $component
      *
-     * @return SubSelect<TShape>
+     * @return SubSelect<covariant Shape>
      */
     public function preloadFor(Select|FieldSet|string $component): SubSelect
     {
         return new SubSelect($this->path, Fields::ofComponent($component));
     }
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @return NodeShape<TShape>
+     */
     public function toShape(): NodeShape
     {
         return $this->shape;

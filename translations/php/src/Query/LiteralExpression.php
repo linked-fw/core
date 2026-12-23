@@ -17,7 +17,7 @@ use Linked\Node;
 /**
  * One literal in a query: a property, or something computed.
  *
- * @template TValue
+ * @template TValue of string|int|float|bool|\DateTimeInterface|Node
  */
 abstract class LiteralExpression implements Operand, Selectable
 {
@@ -26,13 +26,20 @@ abstract class LiteralExpression implements Operand, Selectable
     /** @use ComparesTerms<TValue|\BackedEnum|Operand> */
     use ComparesTerms;
 
-    /** @internal */
-    final public function __construct(protected readonly Value $value) {}
+    /**
+     * @internal
+     *
+     * @param bool $isComputed whether to select it as a computed value even when it is a property as it is
+     */
+    final public function __construct(
+        protected Value $value,
+        private readonly bool $isComputed = false,
+    ) {}
 
     /**
      * @internal
      *
-     * @return self<mixed>
+     * @return StringExpression|NumberExpression|BooleanExpression|DateExpression|AnyExpression
      */
     public static function typed(LiteralType $type, Value $value): self
     {
@@ -58,7 +65,7 @@ abstract class LiteralExpression implements Operand, Selectable
      */
     public function defaultTo(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): static
     {
-        return new static($this->operation('COALESCE', 'defaultTo', $value));
+        return $this->replacedBy($this->operation('COALESCE', 'defaultTo', $value));
     }
 
     /** The language tag. */
@@ -107,13 +114,13 @@ abstract class LiteralExpression implements Operand, Selectable
     /** The least value, over all results. */
     public function min(): static
     {
-        return new static($this->operation('min', 'min'));
+        return $this->replacedBy($this->operation('min', 'min'));
     }
 
     /** The greatest value, over all results. */
     public function max(): static
     {
-        return new static($this->operation('max', 'max'));
+        return $this->replacedBy($this->operation('max', 'max'));
     }
 
     /**
@@ -131,7 +138,7 @@ abstract class LiteralExpression implements Operand, Selectable
             throw new QueryException(\sprintf('%s: a path can be filtered once.', $method));
         }
 
-        return new static($this->value->filtered(Callbacks::condition($condition, new static(new Path()), $method)));
+        return $this->replacedBy($this->value->filtered(Callbacks::condition($condition, $this->replacedBy(new Path()), $method)));
     }
 
     /** @internal */
@@ -144,6 +151,7 @@ abstract class LiteralExpression implements Operand, Selectable
     public function toField(): Field
     {
         return match (true) {
+            $this->isComputed => new ComputedField($this->value, $this->type()),
             $this->value instanceof Path => new PathField($this->value),
             $this->value instanceof Count => new PathField($this->value->path, isCount: true),
             default => new ComputedField($this->value, $this->type()),
@@ -161,7 +169,9 @@ abstract class LiteralExpression implements Operand, Selectable
     {
         $property = $this->value instanceof Path ? $this->value->last() : null;
 
-        return ($property === null ? '' : $property->describe() . ', ') . 'a ' . $this->type()->value;
+        $type = 'a ' . $this->type()->value;
+
+        return $property === null ? $type : \sprintf('%s (%s)', $property->describe(), $type);
     }
 
     protected function method(string $name): string
@@ -172,5 +182,14 @@ abstract class LiteralExpression implements Operand, Selectable
     protected function operand(mixed $value, string $method): Value
     {
         return Values::of($value, $method);
+    }
+
+    /** Another value of the same type. */
+    private function replacedBy(Value $value): static
+    {
+        $next = clone $this;
+        $next->value = $value;
+
+        return $next;
     }
 }

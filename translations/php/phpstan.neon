@@ -7,3 +7,7 @@ parameters:
     paths:
         - src
         - tests
+    ignoreErrors:
+        # These queries are wrong on purpose: they test what happens when the program runs all the same.
+        - path: tests/Corpus/refused/*
+          identifiers: [argument.type, argument.templateType, method.notFound, method.nonObject, property.notFound]

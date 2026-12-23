@@ -60,8 +60,10 @@ final class Many extends NodePath
      * Only those that meet a condition; for what is selected or sorted by.
      *
      * @param \Closure(One<TShape>): Condition $condition
+     *
+     * @return self<TShape>
      */
-    public function where(\Closure $condition): static
+    public function where(\Closure $condition): self
     {
         $method = $this->method('where');
         if ($this->path->filter !== null) {

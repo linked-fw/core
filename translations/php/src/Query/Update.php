@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
-use Linked\Meta\NodeShape;
 use Linked\Dataset;
 use Linked\Encoding\MutationEncoder;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
+use Linked\Meta\NodeShape;
 use Linked\Model\Condition as ModelCondition;
 use Linked\Node;
 use Linked\Shape;
@@ -30,7 +30,7 @@ class Update extends Query
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape $shape a shape class, or a shape found with {@see Shapes}
+     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}
      *
      * @return self<T>
      */

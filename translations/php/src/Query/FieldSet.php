@@ -25,7 +25,10 @@ use Linked\Shapes;
  */
 final class FieldSet
 {
-    /** @param list<Field> $fields */
+    /**
+     * @param NodeShape<TShape> $shape
+     * @param list<Field>       $fields
+     */
     private function __construct(
         private readonly NodeShape $shape,
         private readonly array $fields,
@@ -34,7 +37,7 @@ final class FieldSet
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape                           $shape     a shape class, or a shape found with {@see Shapes}
+     * @param class-string<T>|NodeShape<T>                        $shape     a shape class, or a shape found with {@see Shapes}
      * @param \Closure(One<T>): mixed|self<T>|array<mixed>|string ...$fields names (`'name'`, `'friends.name'`, `'friends' => ['name']`), other sets, or a closure
      *
      * @return self<T>
@@ -52,7 +55,7 @@ final class FieldSet
      *
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape $shape
+     * @param class-string<T>|NodeShape<T> $shape
      *
      * @return self<T>
      */
@@ -170,7 +173,11 @@ final class FieldSet
         return $this->fields;
     }
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @return Selection<TShape>
+     */
     public function selection(): Selection
     {
         return new Selection($this->shape, $this->fields);

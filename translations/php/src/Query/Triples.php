@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Linked\Graph;
+namespace Linked\Query;
 
 use Linked\Dataset;
 use Linked\Exception\QueryException;

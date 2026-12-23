@@ -32,6 +32,7 @@ use Linked\Shapes;
 final class MutationData
 {
     private const ID_KEYS = ['id', '__id'];
+    private const CHANGES = ['add' => true, 'remove' => true];
 
     /** @param array<array-key, mixed>|\Closure $data */
     public static function read(array|\Closure $data, NodeShape $shape): NodeData
@@ -89,8 +90,12 @@ final class MutationData
         if (array_is_list($value)) {
             return self::items($value, $property);
         }
-        if (array_diff_key($value, ['add' => true, 'remove' => true]) === []) {
+        $isChange = array_intersect_key($value, self::CHANGES) !== [];
+        if ($isChange && array_diff_key($value, self::CHANGES) === []) {
             return self::change($value, $property);
+        }
+        if ($isChange && $property->valueShape !== null && Shapes::of($property->valueShape)->member((string) array_key_first(array_intersect_key($value, self::CHANGES))) === null) {
+            throw new QueryException(\sprintf('%s: `add` and `remove` stand alone; "%s" cannot be beside them.', $property->describe(), array_key_first(array_diff_key($value, self::CHANGES))));
         }
 
         return self::item($value, $property);
@@ -128,11 +133,16 @@ final class MutationData
             return self::nested($item, $class === null ? null : Shapes::of($class), $property);
         }
         $value = $item instanceof Operand ? $item->toValue() : Values::of($item, $name);
-        if ($value instanceof Path || $value instanceof ContextId && $value->label !== null) {
+        $property = match (true) {
+            $value instanceof Path => $value->labels(),
+            $value instanceof ContextId => $value->label,
+            default => null,
+        };
+        if ($property !== null) {
             throw new QueryException(\sprintf(
                 '%s cannot be given a property as it is ("%s"). Make it a value first: ->str(), or another method.',
                 $name,
-                $value instanceof Path ? $value->labels() : $value->label,
+                $property,
             ));
         }
         if ($value instanceof Count) {
@@ -146,14 +156,13 @@ final class MutationData
     private static function nested(array $data, ?NodeShape $shape, PropertyShape $property): NodeData
     {
         $expected = $property->valueShape === null ? null : Shapes::of($property->valueShape);
-        if ($shape === null && $expected === null) {
+        $shape ??= $expected;
+        if ($shape === null) {
             throw new QueryException(\sprintf(
                 '%s does not say which shape its values have, so a new one has to: Topic::node([…]), or \'shape\' => Topic::class in the array.',
                 $property->describe(),
             ));
         }
-        $shape ??= $expected;
-        \assert($shape !== null);
         if ($expected !== null && !$shape->isSameOrSubShapeOf($expected)) {
             throw new QueryException(\sprintf('The values of %s are of shape %s, and %s is not that or a sub-shape of it.', $property->describe(), $expected->name, $shape->name));
         }

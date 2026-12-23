@@ -19,7 +19,11 @@ final class ContextNode implements Operand
 {
     use ExplainsMistakes;
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @param NodeShape<TShape>|null $shape
+     */
     public function __construct(
         private readonly string $context,
         private readonly ?NodeShape $shape,

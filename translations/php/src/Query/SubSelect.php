@@ -20,7 +20,11 @@ final class SubSelect implements Selectable
 {
     use ExplainsMistakes;
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @param Selection<TShape> $selection
+     */
     public function __construct(
         private readonly Path $path,
         private readonly Selection $selection,

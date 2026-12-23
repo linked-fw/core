@@ -64,10 +64,10 @@ trait NumberMethods
             $result = new Operation('*', [$result, $base]);
         }
 
-        return new NumberExpression($result);
+        return new NumberExpression($result, isComputed: true);
     }
 
-    abstract private function operation(string $operation, string $method, mixed ...$arguments): Operation;
+    abstract protected function operation(string $operation, string $method, mixed ...$arguments): Operation;
 
     abstract protected function method(string $name): string;
 }

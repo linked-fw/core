@@ -66,9 +66,9 @@ final class ShapeReader
     {
         $reflection = new \ReflectionClass($class);
         $attribute = self::attribute($class);
-        $parentClass = $reflection->getParentClass();
-        \assert($parentClass !== false && $parentClass->isSubclassOf(Shape::class) || $parentClass !== false && $parentClass->name === Shape::class);
-        $parent = Shapes::of($parentClass->name);
+        $parentClass = get_parent_class($class);
+        \assert($parentClass !== false && is_a($parentClass, Shape::class, true));
+        $parent = Shapes::of($parentClass);
         $id = self::iri($class);
 
         $properties = [];

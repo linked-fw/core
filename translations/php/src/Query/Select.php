@@ -27,7 +27,8 @@ final class Select extends Query
 {
     use ReadsNodes;
 
-    private function __construct(NodeShape $shape)
+    /** @param NodeShape<TShape> $shape */
+    private function __construct(private readonly NodeShape $shape)
     {
         $this->query = new SelectQuery($shape);
     }
@@ -37,7 +38,7 @@ final class Select extends Query
      *
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape $shape
+     * @param class-string<T>|NodeShape<T> $shape
      *
      * @return self<T>
      */
@@ -58,7 +59,7 @@ final class Select extends Query
      */
     public function select(\Closure|FieldSet|array|string ...$fields): self
     {
-        $selected = $fields === [] ? null : Fields::from(array_values($fields), $this->query->shape);
+        $selected = $fields === [] ? null : Fields::from(array_values($fields), $this->shape);
 
         return $this->with(static function (SelectQuery $query) use ($selected): void {
             $query->fields = $selected;
@@ -86,8 +87,8 @@ final class Select extends Query
      */
     public function preload(string $relation, self|FieldSet|string $component): self
     {
-        $path = new Path([Members::property($this->query->shape, $relation)]);
-        if (!Members::path($this->query->shape, $relation) instanceof NodePath) {
+        $path = new Path([Members::property($this->shape, $relation)]);
+        if (!Members::path($this->shape, $relation) instanceof NodePath) {
             throw new QueryException(\sprintf('preload() needs a relation; %s is none.', $path->last()?->describe()));
         }
         $field = new PathField($path, selection: Fields::ofComponent($component));
@@ -109,7 +110,7 @@ final class Select extends Query
      */
     public function where(\Closure|string $condition, mixed ...$comparison): self
     {
-        $where = Comparison::condition($condition, array_values($comparison), $this->query->shape);
+        $where = Comparison::condition($condition, array_values($comparison), $this->shape);
 
         return $this->with(static function (SelectQuery $query) use ($where): void {
             $query->where = $where;
@@ -125,7 +126,7 @@ final class Select extends Query
      */
     public function andWhere(\Closure|string $condition, mixed ...$comparison): self
     {
-        return $this->joinWhere('and', Comparison::condition($condition, array_values($comparison), $this->query->shape));
+        return $this->joinWhere('and', Comparison::condition($condition, array_values($comparison), $this->shape));
     }
 
     /**
@@ -137,7 +138,7 @@ final class Select extends Query
      */
     public function orWhere(\Closure|string $condition, mixed ...$comparison): self
     {
-        return $this->joinWhere('or', Comparison::condition($condition, array_values($comparison), $this->query->shape));
+        return $this->joinWhere('or', Comparison::condition($condition, array_values($comparison), $this->shape));
     }
 
     /**
@@ -150,7 +151,7 @@ final class Select extends Query
      */
     public function minus(string|\Closure $what): self
     {
-        $entry = \is_string($what) ? Shapes::of($what) : $this->minusEntry($what(new One(new Path(), $this->query->shape)));
+        $entry = \is_string($what) ? Shapes::of($what) : $this->minusEntry($what(new One(new Path(), $this->shape)));
 
         return $this->with(static function (SelectQuery $query) use ($entry): void {
             $query->minus[] = $entry;
@@ -167,7 +168,7 @@ final class Select extends Query
     public function orderBy(\Closure|string|array $keys, string $direction = 'ASC'): self
     {
         $direction = Direction::of($direction);
-        $values = Fields::sortKeys($keys, $this->query->shape);
+        $values = Fields::sortKeys($keys, $this->shape);
         foreach ($values as $value) {
             if (Conditions::aggregates($value) !== []) {
                 throw new QueryException('A select cannot be sorted by a count, min or max. Group it and sort the groups: ->groupBy(\'node\')->orderBy(\'n\', \'DESC\').');
@@ -291,10 +292,14 @@ final class Select extends Query
         return $this->send($dataset);
     }
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @return Selection<TShape>
+     */
     public function selection(): Selection
     {
-        return new Selection($this->query->shape, $this->query->fields ?? []);
+        return new Selection($this->shape, $this->query->fields ?? []);
     }
 
     /** @internal */

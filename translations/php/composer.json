@@ -21,7 +21,8 @@
     "autoload-dev": {
         "psr-4": {
             "Linked\\Tests\\": "tests/"
-        }
+        },
+        "files": ["tests/Corpus/functions.php"]
     },
     "scripts": {
         "test": "phpunit",

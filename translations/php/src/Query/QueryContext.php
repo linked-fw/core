@@ -51,7 +51,10 @@ final class QueryContext
             throw new QueryException('A context needs a name.');
         }
 
-        return new ContextNode($name, $shape === null ? self::$nodes[$name][1] ?? null : Shapes::of($shape));
+        /** @var NodeShape<TShape>|null $known without a class, TShape is no more than Shape */
+        $known = $shape === null ? self::$nodes[$name][1] ?? null : Shapes::of($shape);
+
+        return new ContextNode($name, $known);
     }
 
     /** The IRI of the node a name has now. */

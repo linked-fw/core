@@ -144,7 +144,7 @@ final class Validator
         $expected = match (Datatype::tryFrom($datatype ?? '')) {
             Datatype::String => \is_string($value) ? null : 'a string',
             Datatype::Boolean => \is_bool($value) ? null : 'true or false',
-            Datatype::Integer, Datatype::Long => $isNumber && (\is_int($value) || floor($value) === $value) ? null : 'a whole number',
+            Datatype::Integer, Datatype::Long => \is_int($value) || \is_float($value) && is_finite($value) && floor($value) === $value ? null : 'a whole number',
             Datatype::Decimal, Datatype::Float, Datatype::Double => $isNumber ? null : 'a number',
             Datatype::Date, Datatype::DateTime => $value instanceof \DateTimeInterface ? null : 'a DateTimeInterface',
             Datatype::Time => \is_string($value) && preg_match(self::TIME, $value) === 1 ? null : 'a time like "14:30:00", "14:30:00.250" or "14:30:00Z"',

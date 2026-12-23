@@ -141,14 +141,15 @@ final class GroupedSelect extends Query
         if (Conditions::aggregates($select->where) !== []) {
             throw new QueryException('where() before groupBy() cannot use a count, min or max: it chooses nodes, not groups. Use having() after groupBy().');
         }
+        $names = array_map(static fn(Field $field) => $field->name, $select->fields ?? []);
+        foreach (\in_array(null, $names, true) ? [] : $keys as $key) {
+            self::field($select, $key, 'groupBy()');
+        }
         foreach ($select->fields ?? [] as $field) {
             if ($field->name === null) {
                 throw new QueryException('groupBy() needs a name for every field: select(fn ($p) => [\'hobby\' => $p->hobby, \'n\' => Expr::count()]).');
             }
             self::checkField($field, $field->name, \in_array($field->name, $keys, true));
-        }
-        foreach ($keys as $key) {
-            self::field($select, $key, 'groupBy()');
         }
     }
 

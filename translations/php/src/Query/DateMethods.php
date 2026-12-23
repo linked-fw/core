@@ -51,5 +51,5 @@ trait DateMethods
         return new StringExpression($this->operation('TZ', 'tz'));
     }
 
-    abstract private function operation(string $operation, string $method, mixed ...$arguments): Operation;
+    abstract protected function operation(string $operation, string $method, mixed ...$arguments): Operation;
 }

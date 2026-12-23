@@ -40,12 +40,24 @@ final class Shapes
         }
     }
 
-    /** @param class-string<Shape> $class */
+    /**
+     * The shape that a class declares.
+     *
+     * @template T of Shape
+     *
+     * @param class-string<T> $class
+     *
+     * @return NodeShape<T>
+     */
     public static function of(string $class): NodeShape
     {
-        if (isset(self::$byClass[$class])) {
-            return self::$byClass[$class];
-        }
+        /** @var NodeShape<T> the key is the class it was read from */
+        return self::$byClass[$class] ?? self::read($class);
+    }
+
+    /** @param class-string $class */
+    private static function read(string $class): NodeShape
+    {
         if (!is_a($class, Shape::class, true)) {
             throw new ShapeException(\sprintf('%s is no shape: it does not extend %s.', $class, Shape::class));
         }

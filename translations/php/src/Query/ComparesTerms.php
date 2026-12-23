@@ -11,7 +11,7 @@ use Linked\Node;
 /**
  * What every single value has, node or literal.
  *
- * @template TValue
+ * @template TValue of string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand
  *
  * @internal
  */
@@ -72,7 +72,7 @@ trait ComparesTerms
     abstract protected function method(string $name): string;
 
     /** The operation of a method on this value and the arguments given to it. */
-    private function operation(string $operation, string $method, mixed ...$arguments): Operation
+    protected function operation(string $operation, string $method, mixed ...$arguments): Operation
     {
         $method = $this->method($method);
         $operands = [Values::usable($this->toValue(), $method)];

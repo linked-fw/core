@@ -41,7 +41,7 @@ final class Comparison
     }
 
     /** @param list<mixed> $comparison an operator and a value, or a value */
-    public static function compare(mixed $left, array $comparison, string $where): Condition
+    public static function compare(object $left, array $comparison, string $where): Condition
     {
         [$operator, $value] = match (\count($comparison)) {
             1 => ['=', $comparison[0]],
@@ -52,9 +52,10 @@ final class Comparison
         if ($method === null) {
             throw new QueryException(\sprintf('%s: the operator is one of %s.', $where, implode(', ', array_keys(self::METHODS))));
         }
-        \assert(\is_object($left));
+        $compare = [$left, $method];
+        // A method that is not there explains itself, and so can always be called.
+        \assert(\is_callable($compare));
 
-        // A method that is not there explains itself, so there is nothing to check here.
-        return Callbacks::toCondition($left->{$method}($value), $where);
+        return Callbacks::toCondition($compare($value), $where);
     }
 }

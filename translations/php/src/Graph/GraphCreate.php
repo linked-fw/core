@@ -23,7 +23,7 @@ final class GraphCreate extends Create
     private ?string $contentHash = null;
 
     /** What is in the graph from the start. */
-    public function withContent(Content $content, ?string $contentHash = null): self
+    public function withContent(Content $content, ?string $contentHash = null): static
     {
         $next = clone $this;
         $next->content = $content;

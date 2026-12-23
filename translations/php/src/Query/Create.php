@@ -23,13 +23,17 @@ class Create extends Query
 {
     protected ?NodeData $data = null;
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @param NodeShape<TShape> $shape
+     */
     final public function __construct(protected readonly NodeShape $shape) {}
 
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape $shape a shape class, or a shape found with {@see Shapes}
+     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}
      *
      * @return self<T>
      */
