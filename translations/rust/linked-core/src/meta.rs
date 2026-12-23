@@ -13,6 +13,7 @@ pub type ShapeRef = fn() -> &'static ShapeMeta;
 
 /// What a property's values are, as `sh:nodeKind` says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum NodeKind {
     /// A named node.
     Iri,

@@ -11,6 +11,7 @@ use crate::expr::{Condition, Expr, Operand, Operands};
 use crate::iri::{IdSource, Iri, NodeId, NodeIds};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::registry;
+use crate::seal::Seal;
 use crate::select::{Card, Field, Selection, SubSelect};
 use crate::shape::{Handle, Shape};
 
@@ -23,9 +24,16 @@ pub enum One {}
 pub enum Many {}
 
 /// [`One`] or [`Many`].
-pub trait Cardinality: 'static {}
-impl Cardinality for One {}
-impl Cardinality for Many {}
+pub trait Cardinality: 'static {
+    #[doc(hidden)]
+    fn sealed(_: Seal);
+}
+impl Cardinality for One {
+    fn sealed(_: Seal) {}
+}
+impl Cardinality for Many {
+    fn sealed(_: Seal) {}
+}
 
 /// A filter on one segment of a path.
 #[derive(Clone, Debug)]
@@ -117,13 +125,7 @@ impl Trail {
         if self.context.is_some() {
             return Ast::Invalid(context_problem("asked about its members"));
         }
-        Ast::Quantified(Arc::new(Quantified {
-            path: self.path.clone(),
-            member: self.shape,
-            predicate,
-            negated,
-            chain: Vec::new(),
-        }))
+        Quantified::new(self.path.clone(), self.shape, predicate, negated).into()
     }
 }
 
@@ -346,7 +348,7 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
 
     /// Selects properties of the node: `p.friends().select(|f| (f.name(), f.hobby()))`.
     pub fn select<T: Selection>(&self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> SubSelect<S> {
-        SubSelect::new(self.trail.clone(), Some(fields(self.member()).into_fields()))
+        SubSelect::new(self.trail.clone(), Some(fields(self.member()).into_fields(Seal)))
     }
 
     /// Selects every property of the node.
@@ -499,6 +501,9 @@ impl<T> ListProp<T> {
 /// # query.to_json().unwrap();
 /// ```
 ///
+/// Of a path with several steps, `user.best_friend().name()`, the wire keeps the last one, so the
+/// receiver reads `name` off the user. Compare with the context or with a property of its own.
+///
 /// A context that already has a value ([`with_value`](Context::with_value)) gives its IRI where
 /// one node is read or updated, and its name everywhere else.
 pub struct Context<S: Shape = Resource> {
@@ -559,13 +564,13 @@ impl<S: Shape> From<Context<S>> for NodeId {
 }
 
 impl<S: Shape> NodeIds for &Context<S> {
-    fn into_ids(self) -> Vec<NodeId> {
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
         vec![self.into()]
     }
 }
 
 impl<S: Shape> NodeIds for Context<S> {
-    fn into_ids(self) -> Vec<NodeId> {
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
         vec![self.into()]
     }
 }

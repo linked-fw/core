@@ -1,0 +1,136 @@
+//! Input that is deep or long gives JSON or an error, on a thread with the smallest usual stack.
+#![allow(dead_code)]
+
+use linked_core::path::{inv, seq};
+use linked_core::prelude::*;
+use linked_core::{
+    rdf_list, Anything, Error, FieldSet, List, Node, NodeData, Path, PropertyData, Select, ShapeData,
+    SubSelect, Turtle, MAX_DEPTH,
+};
+
+#[derive(Shape)]
+struct Item {
+    #[property(path = "https://example.org/size")]
+    size: Option<f64>,
+    #[property(path = "https://example.org/next")]
+    next: Option<Box<Item>>,
+    #[property(path = "https://example.org/items")]
+    items: Vec<Item>,
+    #[property(path = "https://example.org/cells")]
+    cells: Option<Anything>,
+    #[property(path = "https://example.org/list")]
+    list: List<i32>,
+}
+
+const MANY: i32 = 10_000;
+
+/// Runs with the 2 MB that a thread of the standard library gets.
+fn on_a_thread<T: Send + 'static>(run: impl FnOnce() -> T + Send + 'static) -> T {
+    std::thread::Builder::new().stack_size(2 << 20).spawn(run).expect("a thread").join().expect("no panic")
+}
+
+fn too_deep(result: Result<String, Error>) {
+    let problem = result.expect_err("a refusal").to_string();
+    assert!(problem.contains(&format!("nests deeper than {MAX_DEPTH} levels")), "{problem}");
+}
+
+fn filters(count: i32) -> Select<Item> {
+    (0..count).fold(Item::query(), |query, size| query.filter(move |i| i.size().ne(size)))
+}
+
+fn nodes(count: usize) -> NodeData {
+    (1..count).fold(Item::node(|i| i.size().set(1)), |inner, _| Item::node(|i| i.next().set(inner)))
+}
+
+fn selects(node: Node<Item>, left: usize) -> SubSelect<Item> {
+    node.select(move |i| match left {
+        1 => i.size().ne(1).named("size"),
+        left => selects(i.next().this(), left - 1).named("next"),
+    })
+}
+
+#[test]
+fn as_deep_as_it_goes() {
+    on_a_thread(|| {
+        let deepest = MAX_DEPTH as i32;
+        // Every way to nest, written, printed, copied and dropped.
+        let query = filters(deepest);
+        assert!(query.to_json().is_ok());
+        assert!(format!("{query:?}").len() > 1000);
+        let quantified = (2..deepest)
+            .fold(Item::query().filter(|i| i.items().any(|i| i.size().eq(0))), |q, n| {
+                q.filter(move |i| i.size().ne(n))
+            });
+        assert!(quantified.to_json().is_ok());
+        let update = Item::update(|i| i.next().set(nodes(MAX_DEPTH - 1))).for_all();
+        assert!(update.clone().to_json().is_ok());
+        assert!(!format!("{update:?} {:?}", nodes(MAX_DEPTH)).is_empty());
+        let list = rdf_list((2..deepest).collect::<Vec<_>>());
+        assert!(Item::update(|i| i.cells().set(list)).for_all().to_json().is_ok());
+        let nested = Item::query().select(|i| selects(i.this(), MAX_DEPTH - 1));
+        assert!(nested.to_json().is_ok(), "{:?}", nested.to_json().err());
+        let path = (2..MAX_DEPTH).fold(Path::from("urn:a"), |path, _| inv(path));
+        let mut shape = ShapeData::new("urn:shape");
+        shape.properties.push(PropertyData::new("a", path));
+        assert!(shape.hash().is_ok(), "{:?}", shape.hash());
+        assert!(Turtle::new().shapes([shape]).is_ok());
+    });
+}
+
+#[test]
+fn conditions_too_deep_are_refused() {
+    on_a_thread(|| {
+        too_deep(filters(MANY).to_json());
+        too_deep(filters(MAX_DEPTH as i32 + 2).to_json());
+        let any = |i: &ItemFields| i.items().any(|i| i.size().gt(1));
+        too_deep((0..MANY).fold(Item::query(), |query, _| query.filter(|i| any(&i))).to_json());
+        let sum = |i: ItemFields| (0..MANY).fold(i.size() + 1, |sum, n| sum + n);
+        too_deep(Item::select(|i| sum(i).named("sum")).to_json());
+        too_deep(Item::query().order_by(sum).to_json());
+        too_deep(Item::update(|i| i.size().set(sum(i))).for_all().to_json());
+        let no = |i: ItemFields| (0..MANY).fold(i.size().gt(1), |condition, _| !condition);
+        too_deep(Item::delete_where(no).to_json());
+        // Powers of powers are not deep but have as many factors as there are atoms.
+        let powers =
+            Item::query().filter(|i| (0..MANY).fold(i.size().pow(20), |power, _| power.pow(20)).gt(1));
+        let problem = powers.to_json().expect_err("a refusal").to_string();
+        assert!(problem.contains("nests deeper") || problem.contains("operations"), "{problem}");
+    });
+}
+
+#[test]
+fn nodes_and_lists_too_deep_are_refused() {
+    on_a_thread(|| {
+        too_deep(Item::create(|i| i.next().set(nodes(MANY as usize))).to_json());
+        too_deep(Item::create(|i| i.cells().set(rdf_list((0..MANY).collect::<Vec<_>>()))).to_json());
+        too_deep(Item::select(|i| selects(i.this(), MAX_DEPTH + 1)).to_json());
+        let sets =
+            (0..MANY).fold(Item::fields(|i| i.size()), |set, _| Item::fields(|i| i.next().preload(&set)));
+        too_deep(FieldSet::to_json(&sets));
+
+        let path = (0..MANY).fold(Path::from("urn:a"), |path, _| inv(path));
+        let steps = seq(vec!["urn:a"; MANY as usize]);
+        for path in [path, steps] {
+            let mut shape = ShapeData::new("urn:shape");
+            shape.properties.push(PropertyData::new("a", path));
+            too_deep(shape.hash());
+            too_deep(Turtle::new().shapes([shape]));
+        }
+        let mut shape = ShapeData::new("urn:shape");
+        shape.and_shapes = vec!["urn:other".to_owned(); MANY as usize];
+        too_deep(shape.hash());
+    });
+}
+
+#[test]
+fn what_is_only_long_is_written() {
+    on_a_thread(|| {
+        let numbers = || (0..MANY).collect::<Vec<_>>();
+        assert!(Item::query().filter(|i| i.size().is_in(numbers())).to_json().is_ok());
+        assert!(Item::create(|i| i.list().set(numbers())).to_json().is_ok());
+        let ids: Vec<_> = numbers().iter().map(|n| format!("urn:{n}")).collect();
+        assert!(Item::select(|i| i.size()).for_nodes(&ids).to_json().is_ok());
+        let long = |i: ItemFields| (0..MANY).fold(i.next(), |next, _| next.next());
+        assert!(Item::select(|i| long(i).size()).to_json().is_ok());
+    });
+}

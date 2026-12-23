@@ -286,7 +286,7 @@ impl Description {
 
     fn put(&mut self, label: &str, data: Data) {
         let change = Change::of_label(self.0.shape, label, Action::Set(data));
-        self.0.changes.extend(change);
+        change.into_iter().for_each(|change| self.0.add(change));
     }
 
     fn put_all(&mut self, label: &str, values: impl IntoIterator<Item = Data>) {
@@ -475,6 +475,9 @@ fn operator(name: &str, operand: Data) -> Data {
 
 /// A path as SHACL writes it: an IRI, or nodes without a name.
 fn step(path: &Step) -> Result<Data> {
+    if let (Step::TooDeep, Some(problem)) = (path, path.problem()) {
+        return Err(Error::shape(problem));
+    }
     Ok(match path {
         Step::Name(iri) | Step::Iri(iri) => node(iri),
         Step::Sequence(steps) => path_list(steps, |list| list)?,
@@ -483,7 +486,7 @@ fn step(path: &Step) -> Result<Data> {
         Step::ZeroOrMore(inner) => operator("zeroOrMorePath", step(inner)?),
         Step::OneOrMore(inner) => operator("oneOrMorePath", step(inner)?),
         Step::ZeroOrOne(inner) => operator("zeroOrOnePath", step(inner)?),
-        Step::Negated(_) => {
+        Step::Negated(_) | Step::TooDeep => {
             return Err(Error::shape(
                 "A path that excludes properties (`none_of`) cannot be stored: SHACL has no form for it.",
             ))

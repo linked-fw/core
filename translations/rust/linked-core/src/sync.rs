@@ -53,6 +53,7 @@ use crate::shape_data::{Generated, ShapeData};
 
 /// What happens to shapes that the store has and the registry has not.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Orphans {
     /// They stay. The registry of a program holds the shapes it registers, which is often not
     /// every shape of the store.

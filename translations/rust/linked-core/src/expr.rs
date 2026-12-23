@@ -23,6 +23,7 @@ use crate::date::{Date, DateTime};
 use crate::handle::{Context, Count, Exists, Node, One, Prop};
 use crate::iri::Iri;
 use crate::meta::Constant;
+use crate::seal::Seal;
 use crate::shape::Shape;
 
 /// What kind of value a property or an expression holds. It decides which methods there are and
@@ -224,6 +225,8 @@ operand_tuples!(()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G
 pub trait Typed {
     /// The kind of the values.
     type Kind;
+    #[doc(hidden)]
+    fn sealed(_: Seal);
 }
 
 macro_rules! values {
@@ -243,6 +246,7 @@ macro_rules! values {
         impl Assignable<Any> for $type {}
         impl Typed for $type {
             type Kind = $kind;
+            fn sealed(_: Seal) {}
         }
     )*)*};
 }
@@ -392,12 +396,15 @@ impl Assignable<Number> for Count {}
 
 impl<K> Typed for Expr<K> {
     type Kind = K;
+    fn sealed(_: Seal) {}
 }
 impl<K, C> Typed for Prop<K, C> {
     type Kind = K;
+    fn sealed(_: Seal) {}
 }
 impl Typed for Count {
     type Kind = Number;
+    fn sealed(_: Seal) {}
 }
 
 // ---------------------------------------------------------------------------------------------

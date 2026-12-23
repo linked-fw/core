@@ -24,6 +24,7 @@
 //! # let _ = knows_someone_named;
 //! ```
 
+use crate::depth::{too_deep, MAX_DEPTH};
 pub use crate::iri::iri;
 use crate::iri::{expand_term, is_absolute, is_safe, Iri};
 use crate::json::Json;
@@ -44,6 +45,28 @@ pub(crate) enum Step {
     OneOrMore(Box<Step>),
     ZeroOrOne(Box<Step>),
     Negated(Vec<Step>),
+    /// Takes the place of what nests too deep.
+    TooDeep,
+}
+
+impl Step {
+    fn inner(&self) -> &[Step] {
+        match self {
+            Step::Name(_) | Step::Iri(_) | Step::TooDeep => &[],
+            Step::Sequence(steps) | Step::Alternative(steps) | Step::Negated(steps) => steps,
+            Step::Inverse(step) | Step::ZeroOrMore(step) | Step::OneOrMore(step) | Step::ZeroOrOne(step) => {
+                std::slice::from_ref(step)
+            }
+        }
+    }
+
+    fn depth(&self) -> usize {
+        1 + self.inner().iter().map(Step::depth).max().unwrap_or(0)
+    }
+
+    fn into_path(self) -> Path {
+        Path(if self.depth() > MAX_DEPTH { Step::TooDeep } else { self })
+    }
 }
 
 impl From<Iri> for Path {
@@ -79,37 +102,37 @@ fn steps<T: Into<Path>>(items: impl IntoIterator<Item = T>) -> Vec<Step> {
 
 /// One after the other: `a/b`.
 pub fn seq<T: Into<Path>>(items: impl IntoIterator<Item = T>) -> Path {
-    Path(Step::Sequence(steps(items)))
+    Step::Sequence(steps(items)).into_path()
 }
 
 /// Any of these: `a|b`.
 pub fn alt<T: Into<Path>>(items: impl IntoIterator<Item = T>) -> Path {
-    Path(Step::Alternative(steps(items)))
+    Step::Alternative(steps(items)).into_path()
 }
 
 /// Backwards, from object to subject: `^a`.
 pub fn inv(path: impl Into<Path>) -> Path {
-    Path(Step::Inverse(Box::new(path.into().0)))
+    Step::Inverse(Box::new(path.into().0)).into_path()
 }
 
 /// Any number of times, also none: `a*`.
 pub fn zero_or_more(path: impl Into<Path>) -> Path {
-    Path(Step::ZeroOrMore(Box::new(path.into().0)))
+    Step::ZeroOrMore(Box::new(path.into().0)).into_path()
 }
 
 /// Once or more: `a+`.
 pub fn one_or_more(path: impl Into<Path>) -> Path {
-    Path(Step::OneOrMore(Box::new(path.into().0)))
+    Step::OneOrMore(Box::new(path.into().0)).into_path()
 }
 
 /// Once or not at all: `a?`.
 pub fn zero_or_one(path: impl Into<Path>) -> Path {
-    Path(Step::ZeroOrOne(Box::new(path.into().0)))
+    Step::ZeroOrOne(Box::new(path.into().0)).into_path()
 }
 
 /// Any property but these, each an IRI or the [`inv`] of one: `!(a|^b)`.
 pub fn none_of<T: Into<Path>>(items: impl IntoIterator<Item = T>) -> Path {
-    Path(Step::Negated(steps(items)))
+    Step::Negated(steps(items)).into_path()
 }
 
 impl Path {
@@ -148,11 +171,12 @@ fn full(text: &str) -> String {
 }
 
 impl Step {
-    fn problem(&self) -> Option<String> {
+    pub(crate) fn problem(&self) -> Option<String> {
         let refused = |reason: &str| {
             Some(format!("Invalid property path step {}: {reason}.", self.to_json().to_text()))
         };
         match self {
+            Step::TooDeep => Some(too_deep("A property path", "no data needs one that long.")),
             Step::Name(text) if text.contains("://") => {
                 (!is_absolute(text)).then(|| refused("it is not a safe IRI")).flatten()
             }
@@ -187,6 +211,7 @@ impl Step {
     fn canonical(&self) -> String {
         let join = |steps: &[Step], by: &str| steps.iter().map(Step::canonical).collect::<Vec<_>>().join(by);
         match self {
+            Step::TooDeep => String::new(),
             Step::Name(text) | Step::Iri(text) => format!("<{}>", full(text)),
             Step::Sequence(steps) | Step::Alternative(steps) if steps.len() == 1 => steps[0].canonical(),
             Step::Sequence(steps) => format!("({})", join(steps, "/")),
@@ -202,6 +227,7 @@ impl Step {
     fn to_json(&self) -> Json {
         let list = |steps: &[Step]| Json::Array(steps.iter().map(Step::to_json).collect());
         match self {
+            Step::TooDeep => Json::Null,
             Step::Name(text) => Json::string(text),
             Step::Iri(text) => Json::single("id", Json::string(text)),
             Step::Sequence(steps) => Json::single("seq", list(steps)),

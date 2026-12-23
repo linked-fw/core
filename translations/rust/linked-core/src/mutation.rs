@@ -6,6 +6,7 @@ use crate::ast::Ast;
 use crate::builtin::{self, Anything, Resource};
 use crate::dataset::QueryKind;
 use crate::date::{Date, DateTime};
+use crate::depth::{too_deep, MAX_DEPTH};
 use crate::dynamic::Dynamic;
 use crate::encode::{self, Encoder};
 use crate::error::{Error, ErrorKind, Result};
@@ -17,6 +18,7 @@ use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::query::{impl_query, Transaction};
 use crate::registry;
+use crate::seal::Seal;
 use crate::select::{narrow, read_id};
 use crate::shape::{Handle, Queries, Shape};
 use crate::validate::{self, Mode};
@@ -33,6 +35,17 @@ pub enum Data {
     Value(Ast),
     Node(NodeData),
     List(Vec<Data>),
+}
+
+impl Data {
+    /// How many levels it has.
+    fn depth(&self) -> usize {
+        match self {
+            Data::Value(ast) => ast.depth(),
+            Data::Node(node) => node.depth,
+            Data::List(items) => items.iter().map(Data::depth).max().unwrap_or(0),
+        }
+    }
 }
 
 /// The slot of a property that holds literals of the [kind](crate::expr::kind) `K`.
@@ -274,27 +287,27 @@ impl Change {
 )]
 pub trait Changes {
     #[doc(hidden)]
-    fn into_changes(self) -> Vec<Change>;
+    fn into_changes(self, _: Seal) -> Vec<Change>;
 }
 
 impl Changes for Change {
-    fn into_changes(self) -> Vec<Change> {
+    fn into_changes(self, _: Seal) -> Vec<Change> {
         vec![self]
     }
 }
 impl<T: Changes> Changes for Option<T> {
-    fn into_changes(self) -> Vec<Change> {
-        self.map(Changes::into_changes).unwrap_or_default()
+    fn into_changes(self, _: Seal) -> Vec<Change> {
+        self.map(|item| item.into_changes(Seal)).unwrap_or_default()
     }
 }
 impl<T: Changes> Changes for Vec<T> {
-    fn into_changes(self) -> Vec<Change> {
-        self.into_iter().flat_map(Changes::into_changes).collect()
+    fn into_changes(self, _: Seal) -> Vec<Change> {
+        self.into_iter().flat_map(|item| item.into_changes(Seal)).collect()
     }
 }
 impl<T: Changes, const N: usize> Changes for [T; N] {
-    fn into_changes(self) -> Vec<Change> {
-        self.into_iter().flat_map(Changes::into_changes).collect()
+    fn into_changes(self, _: Seal) -> Vec<Change> {
+        self.into_iter().flat_map(|item| item.into_changes(Seal)).collect()
     }
 }
 crate::select::tuples!(Changes into_changes Change; ()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)
@@ -366,7 +379,7 @@ impl<S: Shape> Node<S, Many> {
 
     /// Takes nodes away.
     pub fn remove(&self, nodes: impl NodeIds) -> Change {
-        Change::new(&self.trail, Action::Edit { add: None, remove: Some(nodes.into_ids()) })
+        Change::new(&self.trail, Action::Edit { add: None, remove: Some(nodes.into_ids(Seal)) })
     }
 }
 
@@ -388,6 +401,7 @@ pub struct NodeData {
     pub(crate) id: Option<NodeId>,
     pub(crate) changes: Vec<Change>,
     pub(crate) problem: Option<String>,
+    depth: usize,
 }
 
 impl NodeData {
@@ -395,7 +409,29 @@ impl NodeData {
         shape: &'static ShapeMeta,
         data: impl FnOnce(S::Fields<S, One>) -> T,
     ) -> Self {
-        NodeData { shape, id: None, changes: changes_of::<S, T>(shape, data), problem: None }
+        let mut node = NodeData::empty(shape, None);
+        for change in changes_of::<S, T>(shape, data) {
+            node.add(change);
+        }
+        node
+    }
+
+    /// One more change. What nests too deep is a problem instead, so that nothing deeper exists.
+    pub(crate) fn add(&mut self, change: Change) {
+        let depth = match &change.action {
+            Action::Set(data) => data.depth(),
+            Action::Edit { add: Some(add), .. } => add.iter().map(Data::depth).max().unwrap_or(0),
+            Action::Edit { .. } | Action::Unset { .. } => 0,
+        };
+        if depth < MAX_DEPTH {
+            self.depth = self.depth.max(depth + 1);
+            self.changes.push(change);
+        } else {
+            let instead =
+                "describe the inner nodes in a mutation of their own, or declare a property that holds \
+                           a long list as a List.";
+            self.problem.get_or_insert_with(|| too_deep("A described node", instead));
+        }
     }
 
     /// Describes a node of a [registered](crate::registry) shape that is only known by its IRI.
@@ -405,7 +441,7 @@ impl NodeData {
     }
 
     pub(crate) fn empty(shape: &'static ShapeMeta, id: Option<String>) -> Self {
-        NodeData { shape, id: id.map(NodeId::from), changes: Vec::new(), problem: None }
+        NodeData { shape, id: id.map(NodeId::from), changes: Vec::new(), problem: None, depth: 1 }
     }
 
     /// The id, unless it is a context or has a prefix to expand.
@@ -418,6 +454,7 @@ impl NodeData {
 
     /// Checks a node that is to be created as it is.
     pub(crate) fn check(&self) -> Result<()> {
+        Error::many(ErrorKind::Validation, self.problem.clone().into_iter().collect())?;
         write_data(self.shape, self.id.as_ref(), Some(&self.changes), Mode::Complete).map(drop)
     }
 
@@ -437,7 +474,7 @@ fn changes_of<S: Shape, T: Changes>(
     shape: &'static ShapeMeta,
     data: impl FnOnce(S::Fields<S, One>) -> T,
 ) -> Vec<Change> {
-    merge(data(Handle::wrap(Node::new(Trail::subject(shape)))).into_changes())
+    merge(data(Handle::wrap(Node::new(Trail::subject(shape)))).into_changes(Seal))
 }
 
 /// The last change of a property counts, in the place of the first; `add` and `remove` go together.
@@ -509,11 +546,13 @@ pub(crate) fn cells(members: Vec<Data>, base: Option<String>) -> NodeData {
     let shape = builtin::list();
     let set = |label, data| Change::of_label(shape, label, Action::Set(data));
     let end = NodeData::empty(shape, Some(NIL.to_owned()));
-    members.into_iter().enumerate().rev().fold(end, |rest, (index, member)| NodeData {
-        shape,
-        id: base.as_ref().map(|base| Iri::new(format!("{base}.{index}")).into()),
-        changes: [set("first", member), set("rest", Data::Node(rest))].into_iter().flatten().collect(),
-        problem: None,
+    members.into_iter().enumerate().rev().fold(end, |rest, (index, member)| {
+        let mut cell = NodeData::empty(shape, base.as_ref().map(|base| format!("{base}.{index}")));
+        [set("first", member), set("rest", Data::Node(rest))]
+            .into_iter()
+            .flatten()
+            .for_each(|part| cell.add(part));
+        cell
     })
 }
 
@@ -839,6 +878,7 @@ drafts! {
 impl<S: Shape> Create<S> {
     pub(crate) fn of_node(node: NodeData) -> Self {
         let mut create = Create::on(node.shape);
+        create.data.problems.extend(node.problem);
         create.data.id = node.id;
         create.data.changes = Some(node.changes);
         create
@@ -995,7 +1035,7 @@ enum Which {
 
 impl Which {
     fn ids(nodes: impl NodeIds) -> Self {
-        Which::Ids { ids: nodes.into_ids(), keep_incoming: false }
+        Which::Ids { ids: nodes.into_ids(Seal), keep_incoming: false }
     }
 }
 
@@ -1049,7 +1089,7 @@ impl Delete<Dynamic> {
 impl<S: Shape> Delete<S> {
     /// Deletes a node that is written again right after: links to it stay.
     pub(crate) fn to_replace(node: &str) -> Self {
-        Delete::new(Some(S::shape()), Which::Ids { ids: node.into_ids(), keep_incoming: true })
+        Delete::new(Some(S::shape()), Which::Ids { ids: node.into_ids(Seal), keep_incoming: true })
     }
 
     /// Deletes only the nodes that also meet this condition, besides that of

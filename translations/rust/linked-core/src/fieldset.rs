@@ -7,6 +7,7 @@ use crate::handle::{Node, One, PathFilter, Trail};
 use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::registry;
+use crate::seal::Seal;
 use crate::select::{Field, Item, Selection};
 use crate::shape::{Handle, Shape};
 
@@ -43,19 +44,19 @@ impl FieldSet {
 
     pub(crate) fn of<S: Shape, T: Selection>(fields: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let node = Handle::wrap(Node::new(Trail::subject(S::shape())));
-        FieldSet::new(S::shape(), Ok(fields(node).into_fields()))
+        FieldSet::new(S::shape(), Ok(fields(node).into_fields(Seal)))
     }
 
     /// Fields by name, dots between the steps:
     /// `FieldSet::labels::<Person>(["name", "friends.name"])`.
     pub fn labels<S: Shape>(items: impl FieldItems) -> Self {
-        FieldSet::new(S::shape(), items.resolve(S::shape()))
+        FieldSet::new(S::shape(), items.resolve(Seal, S::shape()))
     }
 
     /// Fields by name of a [registered](crate::registry) shape that is only known by its IRI.
     pub fn labels_of(shape: &str, items: impl FieldItems) -> Self {
         match registry::require(shape) {
-            Ok(shape) => FieldSet::new(shape, items.resolve(shape)),
+            Ok(shape) => FieldSet::new(shape, items.resolve(Seal, shape)),
             Err(problem) => FieldSet::new(builtin::root(), Err(problem)),
         }
     }
@@ -113,7 +114,7 @@ impl FieldSet {
 
     fn with(&self, items: impl FieldItems, combine: impl FnOnce(&[Field], Vec<Field>) -> Vec<Field>) -> Self {
         let mut set = self.clone();
-        match items.resolve(self.shape) {
+        match items.resolve(Seal, self.shape) {
             Ok(fields) => set.fields = combine(&self.fields, fields),
             Err(problem) => {
                 set.problem.get_or_insert(problem);
@@ -225,7 +226,7 @@ impl Field {
 /// [`nested`](crate::nested) under a relation.
 pub trait FieldItem {
     #[doc(hidden)]
-    fn resolve_item(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String>;
+    fn resolve_item(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String>;
 }
 
 /// A selection by name: one [`FieldItem`], or an array, a `Vec`, a slice or a tuple of them.
@@ -235,32 +236,32 @@ pub trait FieldItem {
 )]
 pub trait FieldItems {
     #[doc(hidden)]
-    fn resolve(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String>;
+    fn resolve(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String>;
 }
 
 impl FieldItem for &str {
-    fn resolve_item(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+    fn resolve_item(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
         Ok(vec![Field::path(walk(shape, self)?)])
     }
 }
 impl FieldItem for String {
-    fn resolve_item(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
-        self.as_str().resolve_item(shape)
+    fn resolve_item(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+        self.as_str().resolve_item(Seal, shape)
     }
 }
 impl FieldItem for &String {
-    fn resolve_item(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
-        self.as_str().resolve_item(shape)
+    fn resolve_item(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+        self.as_str().resolve_item(Seal, shape)
     }
 }
 impl FieldItem for &FieldSet {
-    fn resolve_item(self, _: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+    fn resolve_item(self, _: Seal, _: &'static ShapeMeta) -> Result<Vec<Field>, String> {
         self.checked().map(<[Field]>::to_vec)
     }
 }
 impl FieldItem for FieldSet {
-    fn resolve_item(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
-        (&self).resolve_item(shape)
+    fn resolve_item(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+        (&self).resolve_item(Seal, shape)
     }
 }
 
@@ -279,7 +280,7 @@ pub fn nested<T: FieldItems>(relation: &str, items: T) -> Nested<'_, T> {
 }
 
 impl<T: FieldItems> FieldItem for Nested<'_, T> {
-    fn resolve_item(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+    fn resolve_item(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
         let base = walk(shape, self.relation)?;
         let inner = base.last().and_then(|property| property.value_shape()).ok_or_else(|| {
             format!(
@@ -287,7 +288,7 @@ impl<T: FieldItems> FieldItem for Nested<'_, T> {
                 self.relation
             )
         })?;
-        let fields = self.items.resolve(inner)?;
+        let fields = self.items.resolve(Seal, inner)?;
         let nest = |field: Field| {
             let lost = |what: &str| {
                 Err(format!(
@@ -321,8 +322,8 @@ impl<T: FieldItems> FieldItem for Nested<'_, T> {
 macro_rules! items {
     ($([$($generics:tt)*] $type:ty;)*) => {$(
         impl<$($generics)*> FieldItems for $type {
-            fn resolve(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
-                self.resolve_item(shape)
+            fn resolve(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+                self.resolve_item(Seal, shape)
             }
         }
     )*};
@@ -330,28 +331,28 @@ macro_rules! items {
 items!([] &str; [] String; [] &String; [] FieldSet; [] &FieldSet; [T: FieldItems] Nested<'_, T>;);
 
 impl<T: FieldItem> FieldItems for Vec<T> {
-    fn resolve(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
-        let fields: Result<Vec<_>, _> = self.into_iter().map(|item| item.resolve_item(shape)).collect();
+    fn resolve(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+        let fields: Result<Vec<_>, _> = self.into_iter().map(|item| item.resolve_item(Seal, shape)).collect();
         Ok(fields?.concat())
     }
 }
 impl<T: FieldItem, const N: usize> FieldItems for [T; N] {
-    fn resolve(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
-        Vec::from(self).resolve(shape)
+    fn resolve(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+        Vec::from(self).resolve(Seal, shape)
     }
 }
 impl<T: FieldItem + Clone> FieldItems for &[T] {
-    fn resolve(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
-        self.to_vec().resolve(shape)
+    fn resolve(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+        self.to_vec().resolve(Seal, shape)
     }
 }
 macro_rules! item_tuples {
     ($(($($name:ident)*))*) => {$(
         impl<$($name: FieldItem),*> FieldItems for ($($name,)*) {
-            fn resolve(self, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
+            fn resolve(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<Field>, String> {
                 #[allow(non_snake_case)]
                 let ($($name,)*) = self;
-                Ok([$($name.resolve_item(shape)?),*].concat())
+                Ok([$($name.resolve_item(Seal, shape)?),*].concat())
             }
         }
     )*};

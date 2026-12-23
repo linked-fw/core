@@ -1,5 +1,6 @@
 use crate::dataset::{Dataset, QueryKind, Request};
 use crate::error::{Error, Result};
+use crate::seal::Seal;
 
 /// What every query can do, whatever it asks.
 pub trait Query: Sized {
@@ -8,6 +9,9 @@ pub trait Query: Sized {
 
     /// What kind of query it is.
     fn kind(&self) -> QueryKind;
+
+    #[doc(hidden)]
+    fn sealed(_: Seal);
 
     /// Sends the query to a dataset and gives its answer, as JSON text.
     ///
@@ -55,6 +59,7 @@ impl<Q: Query> Query for InTransaction<Q> {
     fn kind(&self) -> QueryKind {
         self.0.kind()
     }
+    fn sealed(_: Seal) {}
 }
 
 impl<Q: ShapeQuery> ShapeQuery for InTransaction<Q> {
@@ -65,6 +70,7 @@ impl<Q: ShapeQuery> ShapeQuery for InTransaction<Q> {
 
 /// Why a query gave no answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SendError<E> {
     /// The query is not valid and was not sent, or the [sync](crate::sync) it belongs to cannot go
     /// on.
@@ -120,6 +126,7 @@ macro_rules! impl_query {
             fn kind(&self) -> $crate::dataset::QueryKind {
                 $kind
             }
+            fn sealed(_: $crate::seal::Seal) {}
         }
         impl<$($generics)*> $crate::query::ShapeQuery for $type {
             fn enter(mut self, id: String) -> Self {

@@ -32,6 +32,7 @@ use crate::builtin;
 use crate::error::{Error, ErrorKind};
 use crate::handle::labels;
 use crate::meta::{PropertyMeta, ShapeMeta};
+use crate::seal::Seal;
 use crate::shape::Shape;
 use crate::sync::ShapeSync;
 
@@ -58,7 +59,7 @@ impl Registry {
     /// Adds these shapes and no others: `Registry::new().with::<(Person, Pet)>()`. Two different
     /// shapes with one IRI are an error of the sync or the Turtle that the registry is used for.
     pub fn with<T: Shapes>(mut self) -> Self {
-        for shape in T::metas() {
+        for shape in T::metas(Seal) {
             if let Err(problem) = self.insert(shape) {
                 self.problems.push(problem);
             }
@@ -193,11 +194,11 @@ fn read<T>(with: impl FnOnce(&Registry) -> T) -> T {
 )]
 pub trait Shapes {
     #[doc(hidden)]
-    fn metas() -> Vec<&'static ShapeMeta>;
+    fn metas(_: Seal) -> Vec<&'static ShapeMeta>;
 }
 
 impl<S: Shape> Shapes for S {
-    fn metas() -> Vec<&'static ShapeMeta> {
+    fn metas(_: Seal) -> Vec<&'static ShapeMeta> {
         vec![S::shape()]
     }
 }
@@ -205,8 +206,8 @@ impl<S: Shape> Shapes for S {
 macro_rules! shape_tuples {
     ($(($($name:ident)*))*) => {$(
         impl<$($name: Shapes),*> Shapes for ($($name,)*) {
-            fn metas() -> Vec<&'static ShapeMeta> {
-                [$($name::metas()),*].concat()
+            fn metas(_: Seal) -> Vec<&'static ShapeMeta> {
+                [$($name::metas(Seal)),*].concat()
             }
         }
     )*};
@@ -223,7 +224,7 @@ pub fn register<T: Shapes>() -> Result<(), Error> {
     // Every declaration is evaluated before the lock is taken.
     let mut found = Registry { shapes: Vec::new(), problems: Vec::new() };
     let mut seen = BTreeSet::new();
-    for shape in T::metas() {
+    for shape in T::metas(Seal) {
         found.add_with_relatives(shape, &mut seen);
     }
     found.check()?;

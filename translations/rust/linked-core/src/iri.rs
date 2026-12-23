@@ -1,3 +1,4 @@
+use crate::seal::Seal;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::{LazyLock, RwLock};
@@ -234,13 +235,13 @@ impl<T: Into<NodeId>> From<Option<T>> for NodeId {
 )]
 pub trait NodeIds {
     #[doc(hidden)]
-    fn into_ids(self) -> Vec<NodeId>;
+    fn into_ids(self, _: Seal) -> Vec<NodeId>;
 }
 
 macro_rules! single_ids {
     ($($id:ty),*) => {$(
         impl NodeIds for $id {
-            fn into_ids(self) -> Vec<NodeId> {
+            fn into_ids(self, _: Seal) -> Vec<NodeId> {
                 vec![self.into()]
             }
         }
@@ -249,39 +250,39 @@ macro_rules! single_ids {
 single_ids!(&str, String, &String, Iri, &Iri, NodeId);
 
 impl<T: Into<NodeId>> NodeIds for Vec<T> {
-    fn into_ids(self) -> Vec<NodeId> {
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
         self.into_iter().map(Into::into).collect()
     }
 }
 
 impl<T: Into<NodeId>, const N: usize> NodeIds for [T; N] {
-    fn into_ids(self) -> Vec<NodeId> {
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
         self.into_iter().map(Into::into).collect()
     }
 }
 
 impl<T: Clone + Into<NodeId>> NodeIds for &[T] {
-    fn into_ids(self) -> Vec<NodeId> {
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
         self.iter().cloned().map(Into::into).collect()
     }
 }
 
 impl<T: Clone + Into<NodeId>, const N: usize> NodeIds for &[T; N] {
-    fn into_ids(self) -> Vec<NodeId> {
-        self.as_slice().into_ids()
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
+        self.as_slice().into_ids(Seal)
     }
 }
 
 impl<T: Clone + Into<NodeId>> NodeIds for &Vec<T> {
-    fn into_ids(self) -> Vec<NodeId> {
-        self.as_slice().into_ids()
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
+        self.as_slice().into_ids(Seal)
     }
 }
 
 macro_rules! tuple_ids {
     ($(($($name:ident)*))*) => {$(
         impl<$($name: Into<NodeId>),*> NodeIds for ($($name,)*) {
-            fn into_ids(self) -> Vec<NodeId> {
+            fn into_ids(self, _: Seal) -> Vec<NodeId> {
                 #[allow(non_snake_case)]
                 let ($($name,)*) = self;
                 vec![$($name.into()),*]
@@ -294,41 +295,41 @@ tuple_ids!(()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G)(A B
 /// The names of the graphs to read: one, or a list of them.
 pub trait GraphNames {
     #[doc(hidden)]
-    fn into_names(self) -> Vec<String>;
+    fn into_names(self, _: Seal) -> Vec<String>;
 }
 
 impl GraphNames for &str {
-    fn into_names(self) -> Vec<String> {
+    fn into_names(self, _: Seal) -> Vec<String> {
         vec![self.to_owned()]
     }
 }
 
 impl GraphNames for String {
-    fn into_names(self) -> Vec<String> {
+    fn into_names(self, _: Seal) -> Vec<String> {
         vec![self]
     }
 }
 
 impl GraphNames for Iri {
-    fn into_names(self) -> Vec<String> {
+    fn into_names(self, _: Seal) -> Vec<String> {
         vec![self.0]
     }
 }
 
 impl GraphNames for &Iri {
-    fn into_names(self) -> Vec<String> {
+    fn into_names(self, _: Seal) -> Vec<String> {
         vec![self.0.clone()]
     }
 }
 
 impl<T: Into<String>, const N: usize> GraphNames for [T; N] {
-    fn into_names(self) -> Vec<String> {
+    fn into_names(self, _: Seal) -> Vec<String> {
         self.into_iter().map(Into::into).collect()
     }
 }
 
 impl<T: Into<String>> GraphNames for Vec<T> {
-    fn into_names(self) -> Vec<String> {
+    fn into_names(self, _: Seal) -> Vec<String> {
         self.into_iter().map(Into::into).collect()
     }
 }
@@ -336,7 +337,7 @@ impl<T: Into<String>> GraphNames for Vec<T> {
 /// Graph names as a read writes them: checked, repeats dropped, order kept.
 pub(crate) fn read_graphs(names: impl GraphNames) -> Result<Vec<String>, String> {
     let mut graphs: Vec<String> = Vec::new();
-    for name in names.into_names() {
+    for name in names.into_names(Seal) {
         if !is_absolute(&name) {
             return Err(format!("from_graph(): a graph name must be an absolute IRI; got \"{name}\"."));
         }

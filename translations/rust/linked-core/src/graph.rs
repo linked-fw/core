@@ -29,6 +29,7 @@ use crate::meta::ShapeMeta;
 use crate::mutation::{changed_property, Action, Change, Changes, Data};
 use crate::package::Package;
 use crate::query::Query;
+use crate::seal::Seal;
 use crate::select::read_id;
 use crate::shape::{Handle, Queries, Shape};
 use crate::triples::Triples;
@@ -220,6 +221,7 @@ macro_rules! graph_queries {
             fn kind(&self) -> QueryKind {
                 QueryKind::Graph
             }
+            fn sealed(_: Seal) {}
         }
     )*};
 }
@@ -240,7 +242,7 @@ macro_rules! records {
             /// the store fills in.
             pub fn set<T: Changes>(mut self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
                 let node = Handle::wrap(Node::new(Trail::subject(self.draft.shape)));
-                self.draft.record = Some(fields(node).into_changes());
+                self.draft.record = Some(fields(node).into_changes(Seal));
                 self
             }
 

@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 readme = "../README.md"
+# These tests read files that are only in the repository.
+exclude = ["tests/contract", "tests/methods.rs", "tests/readme.rs", "tests/refused", "tests/refused.rs"]
 
 [features]
 # `From` conversions between `DateTime`/`Date` and the types of these crates.

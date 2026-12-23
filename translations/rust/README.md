@@ -51,7 +51,21 @@ A shape is a declaration: the struct is never filled. The type of a field says w
 
 `T` is `String`, a number, `bool`, `DateTime`, `Date`, another shape (in a `Box` when it contains itself), `Resource` for any node, or `Anything` for nodes and literals. Options in `#[property(…)]` add to that or overrule it: `datatype`, `min_count`, `pattern`, `one_of`, `contains`, `label` and [more](FEATURES.md). A field `best_friend` has the label `bestFriend` on the wire.
 
-`path` takes an IRI or a path in SPARQL notation, checked while compiling, or an expression for constants of your own. Write IRIs in full: a prefixed name is stored as it is written, so a shape that is [synced](#shapes-in-a-store) with `path = "ex:name"` matches no data.
+A field cannot have the name of a method that every node has, such as `count`, `filter` or `any`: the compiler says so. Rename the field and keep the label, or say `hides_method` and reach the method through `this()`:
+
+```rust
+#[derive(Shape)]
+struct Survey {
+    #[property(path = "https://example.org/count", label = "count")]
+    counted: Option<i32>,
+    #[property(path = "https://example.org/filter", hides_method)]
+    filter: Vec<Survey>,
+}
+
+let query = Survey::select(|s| (s.counted(), s.filter().this().count()));
+```
+
+`path` takes an IRI or a path in SPARQL notation, checked while compiling, or an expression for constants of your own; the functions of `linked_core::path`, such as `seq` and `inv`, put paths together. Write IRIs in full: a prefixed name is stored as it is written, so a shape that is [synced](#shapes-in-a-store) with `path = "ex:name"` matches no data.
 
 `extends` inherits the properties of another shape, and their methods:
 
@@ -115,11 +129,17 @@ if let Some(name) = name {
 }
 ```
 
+An empty list in `for_nodes` reads every node, as in the other libraries: check a list that can be empty before you ask.
+
+A boolean property is compared like any other: `p.active().eq(true)`. A count stands in front of a property in a comparison or a sum, `p.friends().count().gt(p.visits())`; behind one it is refused, because the wire would lose that it is a count.
+
+`in_transaction("…")` is the last step of a query.
+
 A path inside `any`, `all`, `none` or an inner `filter` starts at the inner node. The wire has no way to point back to the outer one: in `p.friends().any(|f| f.name().eq(p.name()))` the store reads both names off the friend.
 
 `Triples` reads statements without a shape, `FieldSet` keeps selections to reuse, and `preload` takes over what a component needs.
 
-A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other.
+A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other. Compare with the context or with a property of its own: of a longer path, such as `user.best_friend().name()`, the wire keeps the last step only, and the receiver reads `name` off the user.
 
 A property of the type `Anything` can hold a node or a literal: compare it as a node, or through `literal()`, as in `n.source().literal().eq("a book")`.
 
@@ -156,7 +176,7 @@ Named graphs with their content are shapes too: `DraftGraph::create("urn:draft")
 
 ## When something is wrong
 
-The compiler refuses values of the wrong kind, properties a shape does not have and declarations that contradict themselves. What it cannot see, such as a text that is too long for its property or a filter that the format would lose, is an error of `to_json()`, which names everything that is wrong. Building a query never fails and never panics.
+The compiler refuses values of the wrong kind, properties a shape does not have and declarations that contradict themselves. What it cannot see, such as a text that is too long for its property, a filter that the format would lose or a condition that nests deeper than `MAX_DEPTH`, is an error of `to_json()`, which names everything that is wrong. Building a query never fails and never panics.
 
 ## Shapes known only at run time
 
@@ -169,9 +189,9 @@ let query = Select::from_iri("https://linked.cm/shape/people/Person")
     .filter(|p| p.value("name").eq("Moa"));
 ```
 
-Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to.
+Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to, and a tuple registers several: `registry::register::<(Person, Invoice)>()?`. Two different shapes with one IRI are an error that names both types.
 
-Queries on types need it in one case only: a condition on a relation that is declared with `class` instead of a shape. What is written depends on the shape of that class, so the condition is refused while no such shape is registered. If the class has none, say so with `registry::class_without_shape("https://example.org/Topic")`.
+Queries on types need it in one case only: a condition on a relation that is declared with `class` instead of a shape. What is written depends on the shape of that class, so the condition is refused while no such shape is registered; a cast to the shape is no registration. If the class has none, say so with `registry::class_without_shape("https://example.org/Topic")`.
 
 ## Sending
 
@@ -198,7 +218,7 @@ async fn names(store: &Endpoint) -> Result<String, Box<dyn std::error::Error>> {
 
 ## Shapes in a store
 
-`registry::shapes()` lists what is registered; `registry::current()` is a `Registry` that finds shapes by IRI, class, package and inheritance. A shape can be written as SHACL in Turtle, and has a hash that changes with what it declares. The text and the hash are the same in every library of this family.
+`registry::shapes()` lists what is registered; `registry::current()` is a `Registry` that finds shapes by IRI, class, package and inheritance. A shape can be written as SHACL in Turtle, and has a hash that changes with what it declares. The text and the hash are the same in every library of this family. `Turtle::package` gives `None` for a package that has no registered shape.
 
 ```rust
 use linked_core::{registry, ShapeData, Turtle};
@@ -208,7 +228,7 @@ let package = Turtle::new().package(&registry::current(), "@example/people")?;
 let hash = ShapeData::from(Person::shape()).hash()?;
 ```
 
-A sync writes the registered shapes to a store as data. It reads the stored hashes first and gives a task for each shape that changed:
+A sync writes the registered shapes to a store as data. It is an error when the program has registered none. It reads the stored hashes first and gives a task for each shape that changed:
 
 ```rust
 for task in registry::current().sync_shapes().tasks(&store).await? {

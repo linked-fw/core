@@ -4,6 +4,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::iri::{is_absolute, read_graphs, GraphNames, Iri};
 use crate::json::{Json, Object};
 use crate::query::Query;
+use crate::seal::Seal;
 
 /// A read below shapes: the triples that have a given subject, predicate or object.
 ///
@@ -207,6 +208,7 @@ macro_rules! queries {
             fn to_json(&self) -> Result<String, Error> {
                 self.0.write($kind).map(|json| json.to_text())
             }
+            fn sealed(_: Seal) {}
             fn kind(&self) -> QueryKind {
                 QueryKind::$type
             }

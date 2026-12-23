@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use crate::ast::{Ast, Logic};
 use crate::dataset::QueryKind;
+use crate::depth::{too_deep, MAX_DEPTH};
 use crate::encode::{self, Encoder};
 use crate::error::Result;
 use crate::expr::kind::{Any, Bool};
@@ -14,6 +15,7 @@ use crate::json::Json;
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::query::{impl_query, Transaction};
 use crate::registry;
+use crate::seal::Seal;
 use crate::shape::{AsNode, Handle, Queries, Shape};
 
 /// The direction of a sort.
@@ -61,11 +63,14 @@ pub(crate) struct Sub {
     pub order: Vec<(String, Order)>,
     /// Whether the fields come from a card, whose aggregates the envelope does not tell.
     pub card: bool,
+    /// How many levels the fields have.
+    depth: usize,
 }
 
 impl Sub {
     fn new(shape: &'static ShapeMeta, fields: Option<Vec<Field>>) -> Self {
-        Sub { shape, fields, limit: None, offset: None, order: Vec::new(), card: false }
+        let depth = 1 + fields.iter().flatten().map(Field::depth).max().unwrap_or(0);
+        Sub { shape, fields, limit: None, offset: None, order: Vec::new(), card: false, depth }
     }
 }
 
@@ -88,6 +93,15 @@ impl Field {
         Field::new(Item::Sub(trail, Sub::new(shape, Some(fields))))
     }
 
+    fn depth(&self) -> usize {
+        let filter = |trail: &Trail| trail.filter.as_ref().map_or(0, |filter| filter.condition.depth());
+        match &self.item {
+            Item::Path(trail) | Item::Count(trail) => filter(trail),
+            Item::Computed(ast) => ast.depth(),
+            Item::Sub(trail, sub) => sub.depth.max(filter(trail) + 1),
+        }
+    }
+
     /// The path of the field; empty for a computed one.
     pub(crate) fn segments(&self) -> &[&'static PropertyMeta] {
         match &self.item {
@@ -105,52 +119,52 @@ impl Field {
 )]
 pub trait Selectable: Sized {
     #[doc(hidden)]
-    fn into_field(self) -> Field;
+    fn into_field(self, _: Seal) -> Field;
 
     /// Gives the field a name in the result: `p.name().named("title")`.
     fn named(self, name: impl Into<String>) -> Field {
-        Field { name: Some(name.into()), ..self.into_field() }
+        Field { name: Some(name.into()), ..self.into_field(Seal) }
     }
 }
 
 impl Selectable for Field {
-    fn into_field(self) -> Field {
+    fn into_field(self, _: Seal) -> Field {
         self
     }
 }
 
 impl<K, C> Selectable for Prop<K, C> {
-    fn into_field(self) -> Field {
+    fn into_field(self, _: Seal) -> Field {
         Field::new(Item::Path(self.trail))
     }
 }
 
 impl<T> Selectable for ListProp<T> {
-    fn into_field(self) -> Field {
+    fn into_field(self, _: Seal) -> Field {
         Field::new(Item::Path(self.trail))
     }
 }
 
 impl<T: AsNode> Selectable for T {
-    fn into_field(self) -> Field {
+    fn into_field(self, _: Seal) -> Field {
         Field::new(Item::Path(self.as_node().trail.clone()))
     }
 }
 
 impl Selectable for Count {
-    fn into_field(self) -> Field {
+    fn into_field(self, _: Seal) -> Field {
         Field::new(Item::Count(self.trail))
     }
 }
 
 impl<K> Selectable for Expr<K> {
-    fn into_field(self) -> Field {
+    fn into_field(self, _: Seal) -> Field {
         Field::new(Item::Computed(self.ast))
     }
 }
 
 impl<S> Selectable for SubSelect<S> {
-    fn into_field(self) -> Field {
+    fn into_field(self, _: Seal) -> Field {
         Field::new(Item::Sub(self.trail, self.sub))
     }
 }
@@ -164,42 +178,42 @@ impl<S> Selectable for SubSelect<S> {
 )]
 pub trait Selection {
     #[doc(hidden)]
-    fn into_fields(self) -> Vec<Field>;
+    fn into_fields(self, _: Seal) -> Vec<Field>;
 }
 
 impl<T: Selectable> Selection for T {
-    fn into_fields(self) -> Vec<Field> {
-        vec![self.into_field()]
+    fn into_fields(self, _: Seal) -> Vec<Field> {
+        vec![self.into_field(Seal)]
     }
 }
 
 impl<T: Selectable> Selection for Option<T> {
-    fn into_fields(self) -> Vec<Field> {
-        self.map(Selectable::into_field).into_iter().collect()
+    fn into_fields(self, _: Seal) -> Vec<Field> {
+        self.map(|item| item.into_field(Seal)).into_iter().collect()
     }
 }
 
 impl<T: Selection> Selection for Vec<T> {
-    fn into_fields(self) -> Vec<Field> {
-        self.into_iter().flat_map(Selection::into_fields).collect()
+    fn into_fields(self, _: Seal) -> Vec<Field> {
+        self.into_iter().flat_map(|item| item.into_fields(Seal)).collect()
     }
 }
 
 impl<T: Selection, const N: usize> Selection for [T; N] {
-    fn into_fields(self) -> Vec<Field> {
-        self.into_iter().flat_map(Selection::into_fields).collect()
+    fn into_fields(self, _: Seal) -> Vec<Field> {
+        self.into_iter().flat_map(|item| item.into_fields(Seal)).collect()
     }
 }
 
 macro_rules! tuples {
     ($trait:ident $method:ident $item:ty; $(($($name:ident)*))*) => {$(
         impl<$($name: $trait),*> $trait for ($($name,)*) {
-            #[allow(unused_mut)]
-            fn $method(self) -> Vec<$item> {
+            #[allow(unused_mut, unused_variables)]
+            fn $method(self, seal: $crate::seal::Seal) -> Vec<$item> {
                 #[allow(non_snake_case)]
                 let ($($name,)*) = self;
                 let mut items = Vec::new();
-                $(items.extend($name.$method());)*
+                $(items.extend($name.$method(seal));)*
                 items
             }
         }
@@ -249,15 +263,20 @@ impl<S> std::fmt::Debug for SubSelect<S> {
 impl<S> SubSelect<S> {
     pub(crate) fn new(trail: Trail, fields: Option<Vec<Field>>) -> Self {
         let sub = Sub::new(trail.shape, fields.filter(|fields| !fields.is_empty()));
+        SubSelect::of(trail, sub)
+    }
+
+    fn of(trail: Trail, sub: Sub) -> Self {
+        if sub.depth > MAX_DEPTH {
+            let problem = too_deep("A sub-select", "read the inner nodes with a query of their own.");
+            return SubSelect::new(trail.fail(problem), None);
+        }
         SubSelect { trail, sub, shape: PhantomData }
     }
 
     pub(crate) fn card(trail: Trail, card: &impl Card) -> Self {
-        match card.card() {
-            Ok((shape, fields)) => {
-                let sub = Sub { card: true, ..Sub::new(shape, Some(fields)) };
-                SubSelect { trail, sub, shape: PhantomData }
-            }
+        match card.card(Seal) {
+            Ok((shape, fields)) => SubSelect::of(trail, Sub { card: true, ..Sub::new(shape, Some(fields)) }),
             Err(problem) => SubSelect::new(trail.fail(problem), None),
         }
     }
@@ -289,7 +308,7 @@ impl<S: Shape> SubSelect<S> {
     fn sorted<T: Paths>(mut self, keys: impl FnOnce(S::Fields<S, One>) -> T, order: Order) -> Self {
         let member = Handle::wrap(Node::new(Trail::subject(self.sub.shape)));
         let mut labels = Vec::new();
-        for trail in keys(member).into_trails() {
+        for trail in keys(member).into_trails(Seal) {
             let trail = trail.unfiltered("a sort key of a sub-select");
             match (trail.problem, &trail.path[..]) {
                 (Some(problem), _) => self.trail = self.trail.fail(problem),
@@ -314,17 +333,17 @@ impl<S: Shape> SubSelect<S> {
 /// Something whose fields another query can preload: a [`FieldSet`] or a [`Select`].
 pub trait Card {
     #[doc(hidden)]
-    fn card(&self) -> Result<(&'static ShapeMeta, Vec<Field>), String>;
+    fn card(&self, _: Seal) -> Result<(&'static ShapeMeta, Vec<Field>), String>;
 }
 
 impl Card for FieldSet {
-    fn card(&self) -> Result<(&'static ShapeMeta, Vec<Field>), String> {
+    fn card(&self, _: Seal) -> Result<(&'static ShapeMeta, Vec<Field>), String> {
         Ok((self.shape(), self.checked()?.to_vec()))
     }
 }
 
 impl<S> Card for Select<S> {
-    fn card(&self) -> Result<(&'static ShapeMeta, Vec<Field>), String> {
+    fn card(&self, _: Seal) -> Result<(&'static ShapeMeta, Vec<Field>), String> {
         match self.data.problems.first() {
             Some(problem) => Err(problem.clone()),
             None => Ok((self.data.shape, self.data.fields.clone().unwrap_or_default())),
@@ -343,7 +362,7 @@ impl<S> Card for Select<S> {
 )]
 pub trait Paths {
     #[doc(hidden)]
-    fn into_trails(self) -> Vec<Trail>;
+    fn into_trails(self, _: Seal) -> Vec<Trail>;
 }
 
 /// What a query is sorted by: a path, a computed value, or a tuple of them.
@@ -354,7 +373,7 @@ pub trait Paths {
 )]
 pub trait SortKeys {
     #[doc(hidden)]
-    fn into_keys(self) -> Vec<SortKey>;
+    fn into_keys(self, _: Seal) -> Vec<SortKey>;
 }
 
 /// What [`Select::minus`] leaves out: the nodes that meet a condition, or those that have all of
@@ -365,7 +384,7 @@ pub trait SortKeys {
 )]
 pub trait Exclusion {
     #[doc(hidden)]
-    fn into_minus(self) -> Minus;
+    fn into_minus(self, _: Seal) -> Minus;
 }
 
 #[doc(hidden)]
@@ -386,19 +405,19 @@ pub enum Minus {
 macro_rules! path_like {
     ($([$($generics:tt)*] $type:ty => |$value:ident| $trail:expr;)*) => {$(
         impl<$($generics)*> Paths for $type {
-            fn into_trails(self) -> Vec<Trail> {
+            fn into_trails(self, _: Seal) -> Vec<Trail> {
                 let $value = self;
                 vec![$trail]
             }
         }
         impl<$($generics)*> SortKeys for $type {
-            fn into_keys(self) -> Vec<SortKey> {
+            fn into_keys(self, _: Seal) -> Vec<SortKey> {
                 let $value = self;
                 vec![SortKey::Path($trail)]
             }
         }
         impl<$($generics)*> Exclusion for $type {
-            fn into_minus(self) -> Minus {
+            fn into_minus(self, _: Seal) -> Minus {
                 let $value = self;
                 Minus::Paths(vec![$trail])
             }
@@ -412,7 +431,7 @@ path_like! {
 }
 
 impl<K> SortKeys for Expr<K> {
-    fn into_keys(self) -> Vec<SortKey> {
+    fn into_keys(self, _: Seal) -> Vec<SortKey> {
         vec![SortKey::Computed(self.ast)]
     }
 }
@@ -420,7 +439,7 @@ impl<K> SortKeys for Expr<K> {
 macro_rules! exclusions {
     ($($type:ty),*) => {$(
         impl Exclusion for $type {
-            fn into_minus(self) -> Minus {
+            fn into_minus(self, _: Seal) -> Minus {
                 Minus::Condition(self.into_condition())
             }
         }
@@ -431,13 +450,13 @@ exclusions!(Expr<Bool>, Expr<Any>, Exists);
 macro_rules! lists {
     ($trait:ident $method:ident $item:ty) => {
         impl<T: $trait> $trait for Vec<T> {
-            fn $method(self) -> Vec<$item> {
-                self.into_iter().flat_map($trait::$method).collect()
+            fn $method(self, seal: Seal) -> Vec<$item> {
+                self.into_iter().flat_map(|item| item.$method(seal)).collect()
             }
         }
         impl<T: $trait, const N: usize> $trait for [T; N] {
-            fn $method(self) -> Vec<$item> {
-                self.into_iter().flat_map($trait::$method).collect()
+            fn $method(self, seal: Seal) -> Vec<$item> {
+                self.into_iter().flat_map(|item| item.$method(seal)).collect()
             }
         }
         tuples!($trait $method $item; (A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G)(A B C D E F G H));
@@ -447,20 +466,20 @@ lists!(Paths into_trails Trail);
 lists!(SortKeys into_keys SortKey);
 
 impl<T: Paths> Exclusion for Vec<T> {
-    fn into_minus(self) -> Minus {
-        Minus::Paths(self.into_trails())
+    fn into_minus(self, _: Seal) -> Minus {
+        Minus::Paths(self.into_trails(Seal))
     }
 }
 impl<T: Paths, const N: usize> Exclusion for [T; N] {
-    fn into_minus(self) -> Minus {
-        Minus::Paths(self.into_trails())
+    fn into_minus(self, _: Seal) -> Minus {
+        Minus::Paths(self.into_trails(Seal))
     }
 }
 macro_rules! exclusion_tuples {
     ($(($($name:ident)*))*) => {$(
         impl<$($name: Paths),*> Exclusion for ($($name,)*) {
-            fn into_minus(self) -> Minus {
-                Minus::Paths(self.into_trails())
+            fn into_minus(self, _: Seal) -> Minus {
+                Minus::Paths(self.into_trails(Seal))
             }
         }
     )*};
@@ -556,7 +575,7 @@ impl<S> Select<S> {
     /// Selects by name what a [`FieldSet`] holds, or properties given as strings, dots between the
     /// steps: `.select_fields(["name", "friends.name"])`.
     pub fn select_fields(mut self, items: impl FieldItems) -> Self {
-        let fields = items.resolve(self.data.shape);
+        let fields = items.resolve(Seal, self.data.shape);
         if let Some(fields) = self.check(fields) {
             self.data.fields = Some(fields);
         }
@@ -608,7 +627,7 @@ impl<S> Select<S> {
     /// Reads these nodes: an array, a `Vec` or a tuple. An empty list reads every node.
     pub fn for_nodes(mut self, nodes: impl NodeIds) -> Self {
         self = self.for_all();
-        for node in nodes.into_ids() {
+        for node in nodes.into_ids(Seal) {
             let id = self.check(read_id(node.0));
             self.data.subjects.extend(id);
         }
@@ -691,7 +710,7 @@ impl<S: Shape> Select<S> {
 
     /// Selects these fields instead of any selected before.
     pub fn select<T: Selection>(mut self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        self.data.fields = Some(fields(self.node()).into_fields());
+        self.data.fields = Some(fields(self.node()).into_fields(Seal));
         self
     }
 
@@ -731,14 +750,14 @@ impl<S: Shape> Select<S> {
     }
 
     fn sorted<T: SortKeys>(mut self, keys: impl FnOnce(S::Fields<S, One>) -> T, order: Order) -> Self {
-        self.data.order = keys(self.node()).into_keys().into_iter().map(|key| (key, order)).collect();
+        self.data.order = keys(self.node()).into_keys(Seal).into_iter().map(|key| (key, order)).collect();
         self
     }
 
     /// Leaves out the nodes that meet a condition, or that have a value for each of some paths:
     /// `.minus(|p| p.hobby().eq("Chess"))`, `.minus(|p| (p.hobby(), p.nick_names()))`.
     pub fn minus<T: Exclusion>(mut self, exclusion: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        self.data.minus.push(exclusion(self.node()).into_minus());
+        self.data.minus.push(exclusion(self.node()).into_minus(Seal));
         self
     }
 
@@ -749,7 +768,7 @@ impl<S: Shape> Select<S> {
         card: &impl Card,
     ) -> Self {
         let trail = relation(self.node()).as_node().trail.clone().unfiltered("preload()");
-        self.data.preloads.push(SubSelect::<S>::card(trail, card).into_field());
+        self.data.preloads.push(SubSelect::<S>::card(trail, card).into_field(Seal));
         self
     }
 }

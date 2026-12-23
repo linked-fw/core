@@ -170,7 +170,7 @@ impl Encoder {
     }
 
     fn quantified(&mut self, quantified: &Quantified, shape: &'static ShapeMeta) -> Json {
-        let Quantified { path, member, predicate, negated, chain } = quantified;
+        let Quantified { path, member, predicate, negated, chain, .. } = quantified;
         let (kind, predicate) = match (negated, predicate) {
             (true, Ast::Call("not", args)) if args.len() == 1 => ("every", &args[0]),
             (true, _) => ("none", predicate),

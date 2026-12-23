@@ -32,6 +32,7 @@ use crate::iri::{NodeId, NodeIds};
 use crate::meta::PropertyMeta;
 use crate::mutation::{Action, Change, Data, Nodes, OneOrMore};
 use crate::registry;
+use crate::seal::Seal;
 
 /// A shape that is only known when the program runs. See the [module](self).
 #[derive(Clone, Copy, Debug)]
@@ -135,7 +136,7 @@ impl DynamicProperty {
 
     /// Takes nodes away.
     pub fn remove(&self, nodes: impl NodeIds) -> Change {
-        let remove: Vec<NodeId> = nodes.into_ids();
+        let remove: Vec<NodeId> = nodes.into_ids(Seal);
         self.change(Action::Edit { add: None, remove: Some(remove) })
     }
 

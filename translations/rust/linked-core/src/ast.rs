@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use crate::date::DateTime;
+use crate::depth::{too_deep, MAX_CALLS, MAX_DEPTH};
 use crate::meta::{PropertyMeta, ShapeMeta};
 
 /// The properties of a path, from the subject on. Empty: the subject itself.
@@ -20,11 +21,55 @@ pub enum Ast {
     Context(String, Option<String>),
     Path(Segments),
     /// An operator, a function or an aggregate with its arguments.
-    Call(&'static str, Arc<[Ast]>),
+    Call(&'static str, Args),
     /// A condition on the members of a relation.
     Quantified(Arc<Quantified>),
     /// A mistake made while the query was built; it is reported when the query is written.
     Invalid(String),
+}
+
+/// The arguments of a call.
+#[derive(Clone, Debug)]
+pub struct Args {
+    items: Arc<[Ast]>,
+    size: Size,
+}
+
+impl std::ops::Deref for Args {
+    type Target = [Ast];
+    fn deref(&self) -> &[Ast] {
+        &self.items
+    }
+}
+
+/// How deep something nests and of how many calls it is made.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Size {
+    depth: usize,
+    calls: usize,
+}
+
+impl Size {
+    /// Of one thing around others.
+    fn around(parts: impl IntoIterator<Item = Size>) -> Size {
+        let inner = parts.into_iter().fold(Size::default(), |all, part| Size {
+            depth: all.depth.max(part.depth),
+            calls: all.calls.saturating_add(part.calls),
+        });
+        Size { depth: inner.depth + 1, calls: inner.calls.saturating_add(1) }
+    }
+
+    fn problem(self) -> Option<String> {
+        if self.depth > MAX_DEPTH {
+            return Some(too_deep(
+                "A condition or a computed value",
+                "ask for one of many values with is_in(), or split the query.",
+            ));
+        }
+        (self.calls > MAX_CALLS).then(|| {
+            format!("A condition or a computed value is made of more than {MAX_CALLS} operations: split it.")
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,34 +87,75 @@ pub struct Quantified {
     pub negated: bool,
     /// Conditions on the node the relation belongs to, folded from the left.
     pub chain: Vec<(Logic, Ast)>,
+    size: Size,
+}
+
+impl Quantified {
+    pub fn new(path: Segments, member: &'static ShapeMeta, predicate: Ast, negated: bool) -> Self {
+        let size = Size::around([predicate.size()]);
+        Quantified { path, member, predicate, negated, chain: Vec::new(), size }
+    }
+
+    /// The condition with one more link at its end.
+    fn link(&mut self, logic: Logic, link: Ast) {
+        self.size = Size::around([self.size, link.size()]);
+        self.chain.push((logic, link));
+    }
+
+    fn into_ast(self) -> Ast {
+        match self.size.problem() {
+            Some(problem) => Ast::Invalid(problem),
+            None => Ast::Quantified(Arc::new(self)),
+        }
+    }
+}
+
+impl From<Quantified> for Ast {
+    fn from(quantified: Quantified) -> Ast {
+        quantified.into_ast()
+    }
 }
 
 #[doc(hidden)]
 impl Ast {
     pub fn call(name: &'static str, args: impl IntoIterator<Item = Ast>) -> Ast {
-        Ast::Call(name, args.into_iter().collect())
+        let items: Arc<[Ast]> = args.into_iter().collect();
+        let size = Size::around(items.iter().map(Ast::size));
+        match size.problem() {
+            Some(problem) => Ast::Invalid(problem),
+            None => Ast::Call(name, Args { items, size }),
+        }
+    }
+
+    fn size(&self) -> Size {
+        match self {
+            Ast::Call(_, args) => args.size,
+            Ast::Quantified(quantified) => quantified.size,
+            _ => Size::default(),
+        }
+    }
+
+    /// How many levels it has.
+    pub fn depth(&self) -> usize {
+        self.size().depth
     }
 
     /// The opposite. A quantifier turns into another quantifier, anything else is wrapped.
     pub fn negated(self) -> Ast {
         match self {
             Ast::Quantified(quantified) => {
-                let quantified = Arc::unwrap_or_clone(quantified);
-                let chain = quantified.chain.into_iter().map(|(logic, link)| {
+                let Quantified { path, member, predicate, negated, chain, .. } =
+                    Arc::unwrap_or_clone(quantified);
+                let mut opposite = Quantified::new(path, member, predicate, !negated);
+                for (logic, link) in chain {
                     let logic = if logic == Logic::And { Logic::Or } else { Logic::And };
                     let link = match link {
                         Ast::Call("not", args) if args.len() == 1 => args[0].clone(),
                         link => link.negated(),
                     };
-                    (logic, link)
-                });
-                Ast::Quantified(Arc::new(Quantified {
-                    chain: chain.collect(),
-                    negated: !quantified.negated,
-                    path: quantified.path,
-                    member: quantified.member,
-                    predicate: quantified.predicate,
-                }))
+                    opposite.link(logic, link);
+                }
+                opposite.into_ast()
             }
             ast => Ast::call("not", [ast]),
         }
@@ -81,8 +167,8 @@ impl Ast {
         match (self, other) {
             (Ast::Quantified(quantified), other) => {
                 let mut quantified = Arc::unwrap_or_clone(quantified);
-                quantified.chain.push((logic, other));
-                Ast::Quantified(Arc::new(quantified))
+                quantified.link(logic, other);
+                quantified.into_ast()
             }
             (other, quantified @ Ast::Quantified(_)) => quantified.join(logic, other),
             (left, right) => Ast::call(if logic == Logic::And { "and" } else { "or" }, [left, right]),

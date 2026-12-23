@@ -66,6 +66,21 @@ fn shapes() {
 }
 
 #[test]
+fn a_method_that_is_hidden() {
+    use linked_core::prelude::*;
+    #[derive(Shape)]
+    struct Survey {
+        #[property(path = "https://example.org/count", label = "count")]
+        counted: Option<i32>,
+        #[property(path = "https://example.org/filter", hides_method)]
+        filter: Vec<Survey>,
+    }
+
+    let query = Survey::select(|s| (s.counted(), s.filter().this().count()));
+    assert!(query.to_json().is_ok());
+}
+
+#[test]
 fn reading() {
     use linked_core::prelude::*;
     #[derive(Shape)]
