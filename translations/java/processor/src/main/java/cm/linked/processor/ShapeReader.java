@@ -1,6 +1,8 @@
 package cm.linked.processor;
 
+import cm.linked.processor.PropertyModel.Option;
 import cm.linked.shape.PackageInfo;
+import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeException;
 import java.util.ArrayList;
@@ -108,12 +110,22 @@ final class ShapeReader {
                 if (property.disallowed()) {
                     builder.disallow(property.label());
                 } else {
-                    builder.property(property.define());
+                    builder.property(define(property));
                 }
             }
             return new ShapeModel(type, parent, packageInfo, name, code, properties, builder.build());
         } catch (ShapeException e) {
             throw at(e, type, properties);
+        }
+    }
+
+    private static PropertyDefinition.Builder define(PropertyModel property) throws DeclarationException {
+        try {
+            return property.define();
+        } catch (ShapeException e) {
+            throw e;
+        } catch (IllegalArgumentException e) {
+            throw new DeclarationException(property.method(), e.getMessage());
         }
     }
 
@@ -195,7 +207,10 @@ final class ShapeReader {
             if (!method.getModifiers().contains(Modifier.ABSTRACT)) {
                 continue;
             }
-            PropertyModel property = property(method, inherited.get(method.getSimpleName().toString()));
+            PropertyModel redeclared = inherited.get(method.getSimpleName().toString());
+            PropertyDefinition narrowed =
+                    redeclared == null ? null : parent.definition().findProperty(redeclared.label());
+            PropertyModel property = property(method, redeclared, narrowed);
             if (properties.putIfAbsent(property.label(), property) != null) {
                 throw new DeclarationException(
                         method, "Another method of this shape has the label '" + property.label() + "' too.");
@@ -204,7 +219,8 @@ final class ShapeReader {
         return List.copyOf(properties.values());
     }
 
-    private PropertyModel property(ExecutableElement method, PropertyModel inherited) throws DeclarationException {
+    private PropertyModel property(ExecutableElement method, PropertyModel inherited, PropertyDefinition narrowed)
+            throws DeclarationException {
         String member = method.getSimpleName().toString();
         Annotations.Values values = Annotations.find(method, Annotations.PROPERTY);
         boolean disallowed = Annotations.find(method, Annotations.DISALLOWED) != null;
@@ -233,8 +249,8 @@ final class ShapeReader {
         }
         ValueType type = ValueType.of(method, method.getReturnType());
         String text = label == null ? member : label;
-        return new PropertyModel(
-                method, member, text, type, new PropertyOptions(method, type, this).read(values), doc(method, values));
+        List<Option> options = new PropertyOptions(method, type, narrowed, this).read(values);
+        return new PropertyModel(method, member, text, type, options, doc(method, values));
     }
 
     private String doc(ExecutableElement method, Annotations.Values values) {

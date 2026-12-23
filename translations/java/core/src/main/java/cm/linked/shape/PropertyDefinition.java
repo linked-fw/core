@@ -231,7 +231,7 @@ public final class PropertyDefinition {
 
     /** Whether the values are not checked. */
     public boolean deactivated() {
-        return data.deactivated;
+        return Boolean.TRUE.equals(data.deactivated);
     }
 
     /** Whether the property reads one value at most; any other reads a set. */
@@ -289,7 +289,7 @@ public final class PropertyDefinition {
         String group;
         Double displayRank;
         boolean displayHidden;
-        boolean deactivated;
+        Boolean deactivated;
 
         private Builder(String label) {
             this.label = label;
@@ -556,6 +556,12 @@ public final class PropertyDefinition {
         /** Keeps the property without checking its values. */
         public Builder deactivated() {
             this.deactivated = true;
+            return this;
+        }
+
+        /** Checks the values again, where the inherited property is deactivated. */
+        public Builder active() {
+            this.deactivated = false;
             return this;
         }
     }

@@ -176,7 +176,9 @@ final class PropertyRules {
             property.valueShape = from.valueShape;
         }
         property.owned |= from.owned;
-        property.deactivated |= from.deactivated;
+        if (property.deactivated == null) {
+            property.deactivated = from.deactivated;
+        }
     }
 
     /** An override may only narrow: whatever is valid for the shape must be valid for the one it extends. */
@@ -200,7 +202,7 @@ final class PropertyRules {
         } else if (inherited.listMemberKind() != null && inherited.listMemberKind() != property.listMemberKind) {
             problem = "the members of the list cannot change kind (" + inherited.listMemberKind() + " -> "
                     + (property.listMemberKind == null ? "any" : property.listMemberKind) + ")";
-        } else if (property.deactivated && !inherited.deactivated()) {
+        } else if (Boolean.TRUE.equals(property.deactivated) && !inherited.deactivated()) {
             problem = "an active inherited property cannot be deactivated";
         } else if (!ShapeDefinition.samePath(property.path, inherited.path())) {
             problem = "the path cannot change (" + inherited.path() + " -> " + property.path + ")";

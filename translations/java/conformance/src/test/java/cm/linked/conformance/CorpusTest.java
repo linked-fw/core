@@ -35,6 +35,14 @@ class CorpusTest {
         Cases cases = new Cases();
         WhereCases.define(cases);
         ExpressionCases.define(cases);
+        SelectCases.define(cases);
+        FieldSetCases.define(cases);
+        GroupCases.define(cases);
+        MutationCases.define(cases);
+        RawCases.define(cases);
+        ValueCases.define(cases);
+        ShapeCases.define(cases);
+        FixtureCases.define(cases);
         return cases.entries();
     }
 

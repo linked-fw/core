@@ -288,9 +288,29 @@ public final class RdfListCell_ {
             return set("type", values);
         }
 
+        /** Sets {@code type} to one node, described here. */
+        public Data type(Function<? super cm.linked.shape.Shape_.Data, ? extends cm.linked.shape.Shape_.Data> describe) {
+            return set("type", List.of(describe.apply(cm.linked.shape.Shape_.data())));
+        }
+
         /** Clears {@code type}. */
         public Data unsetType() {
             return unset("type");
+        }
+
+        /** Adds nodes to {@code type}. */
+        public Data addType(NodeValue... nodes) {
+            return add("type", nodes);
+        }
+
+        /** Adds a node to {@code type}, described here. */
+        public Data addType(Function<? super cm.linked.shape.Shape_.Data, ? extends cm.linked.shape.Shape_.Data> describe) {
+            return add("type", describe.apply(cm.linked.shape.Shape_.data()));
+        }
+
+        /** Takes nodes away from {@code type}. */
+        public Data removeType(NodeReference... nodes) {
+            return remove("type", nodes);
         }
 
         @Override

@@ -47,6 +47,11 @@ final class Cases {
         return put(name, new Wire(() -> query.get().toJson()));
     }
 
+    /** Like {@link #query}, with the JSON that a dataset gets. */
+    Cases sent(String name, Supplier<Query> query) {
+        return put(name, new Wire(() -> query.get().run(json -> json)));
+    }
+
     Cases fields(String name, Supplier<FieldSet> fields) {
         return put(name, new Wire(() -> fields.get().toJson()));
     }

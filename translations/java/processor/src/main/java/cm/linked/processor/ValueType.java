@@ -128,7 +128,7 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             case "java.lang.Object":
                 return new ValueType(Kind.ANY, Many.ONE, null, null, null);
             case SHAPE:
-                return new ValueType(Kind.NODE, Many.ONE, null, null, null);
+                return new ValueType(Kind.NODE, Many.ONE, null, null, declaredByRoot(method));
             default:
         }
         if (type.getKind() == TypeKind.DECLARED) {
@@ -144,6 +144,12 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             }
         }
         throw new DeclarationException(method, unsupported(name, member));
+    }
+
+    /** Shape says nothing about a value, except in Shape itself, where it is a shape like any other. */
+    private static TypeElement declaredByRoot(Element method) {
+        TypeElement owner = (TypeElement) method.getEnclosingElement();
+        return owner.getQualifiedName().contentEquals(SHAPE) ? owner : null;
     }
 
     private static String unsupported(String name, boolean member) {

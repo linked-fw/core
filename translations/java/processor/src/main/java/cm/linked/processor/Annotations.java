@@ -56,6 +56,11 @@ final class Annotations {
             return Boolean.TRUE.equals(given.get(name));
         }
 
+        /** Whether a flag is given, and false. */
+        boolean denies(String name) {
+            return Boolean.FALSE.equals(given.get(name));
+        }
+
         /** A whole number, or {@code null} when it is absent. */
         Integer count(String name) {
             return (Integer) given.get(name);

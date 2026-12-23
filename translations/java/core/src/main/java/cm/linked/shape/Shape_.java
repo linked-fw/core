@@ -16,6 +16,7 @@ import cm.linked.query.StringPath;
 import cm.linked.query.StringSetPath;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.shape.Shape}. */
 public final class Shape_ {
@@ -30,7 +31,8 @@ public final class Shape_ {
                         .path("http://www.w3.org/2000/01/rdf-schema#label")
                         .single())
                 .property(PropertyDefinition.relation("type")
-                        .path("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"))
+                        .path("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
+                        .valueShape(() -> cm.linked.shape.Shape_.SHAPE.definition()))
                 .build();
     }
 
@@ -149,9 +151,29 @@ public final class Shape_ {
             return set("type", values);
         }
 
+        /** Sets {@code type} to one node, described here. */
+        public Data type(Function<? super cm.linked.shape.Shape_.Data, ? extends cm.linked.shape.Shape_.Data> describe) {
+            return set("type", List.of(describe.apply(cm.linked.shape.Shape_.data())));
+        }
+
         /** Clears {@code type}. */
         public Data unsetType() {
             return unset("type");
+        }
+
+        /** Adds nodes to {@code type}. */
+        public Data addType(NodeValue... nodes) {
+            return add("type", nodes);
+        }
+
+        /** Adds a node to {@code type}, described here. */
+        public Data addType(Function<? super cm.linked.shape.Shape_.Data, ? extends cm.linked.shape.Shape_.Data> describe) {
+            return add("type", describe.apply(cm.linked.shape.Shape_.data()));
+        }
+
+        /** Takes nodes away from {@code type}. */
+        public Data removeType(NodeReference... nodes) {
+            return remove("type", nodes);
         }
 
         @Override

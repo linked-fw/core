@@ -7,6 +7,7 @@ import cm.linked.processor.PropertyModel.Option;
 import cm.linked.processor.ValueType.Kind;
 import cm.linked.processor.ValueType.Many;
 import cm.linked.shape.NodeKind;
+import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.PropertyDefinition.Builder;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,12 +27,15 @@ final class PropertyOptions {
 
     private final Element method;
     private final ValueType type;
+    private final PropertyDefinition inherited;
     private final ShapeReader shapes;
     private final List<Option> options = new ArrayList<>();
 
-    PropertyOptions(Element method, ValueType type, ShapeReader shapes) {
+    /** Reads the options of a method, which may redeclare an inherited property. */
+    PropertyOptions(Element method, ValueType type, PropertyDefinition inherited, ShapeReader shapes) {
         this.method = method;
         this.type = type;
+        this.inherited = inherited;
         this.shapes = shapes;
     }
 
@@ -59,6 +63,9 @@ final class PropertyOptions {
         }
         if (given.flag("required") && given.count("minCount") != null) {
             throw new DeclarationException(method, "required is short for minCount = 1; give one of them.");
+        }
+        if (inherited != null && inherited.owned() && given.denies("owned")) {
+            throw new DeclarationException(method, "The inherited property owns its values, so this one does too.");
         }
         String datatype = given.text("datatype");
         if (datatype != null) {
@@ -129,6 +136,8 @@ final class PropertyOptions {
         }
         if (given.flag("required")) {
             add("minCount(1)", b -> b.minCount(1));
+        } else if (inherited != null && given.denies("required")) {
+            add("minCount(0)", b -> b.minCount(0));
         }
         count("minCount", given, Builder::minCount);
         count("maxCount", given, Builder::maxCount);
@@ -174,6 +183,9 @@ final class PropertyOptions {
         number("displayRank", given, Builder::displayRank);
         flag("displayHidden", given, Builder::displayHidden);
         flag("deactivated", given, Builder::deactivated);
+        if (inherited != null && given.denies("deactivated")) {
+            add("active()", Builder::active);
+        }
     }
 
     private record Limit(String name, BiConsumer<Builder, Double> set) {}
