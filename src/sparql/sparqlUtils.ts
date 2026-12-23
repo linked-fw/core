@@ -62,10 +62,16 @@ export interface SparqlOptions {
   /**
    * With `typeChecks: 'hierarchy'`: the graphs the `rdfs:subClassOf` triples are read from, by the
    * store's own names, for a store where a pattern outside `GRAPH` does not read every graph that
-   * holds them. Each is followed on its own: a chain of subclasses that goes on in another of the
-   * graphs is not. Unset: the hierarchy is read outside `GRAPH`.
+   * holds them. They are read as one hierarchy: a chain of subclasses may go on in another of the
+   * graphs (`SparqlDataset` asks where it does before it sends a query, `hierarchyGraphs.ts`).
+   * Unset: the hierarchy is read outside `GRAPH`.
    */
   hierarchyGraphs?: string[];
+  /**
+   * With `hierarchyGraphs`: the classes below a class where a chain of subclasses enters another of
+   * those graphs. Set by `SparqlDataset` for each query, not by a store.
+   */
+  chainClasses?: (classIri: string) => readonly string[];
   /**
    * `'default-dataset'`: the store has no name for the union of its graphs, a pattern outside
    * `GRAPH` reads it. A read of `graphs.union` is then written without `GRAPH`. Unset: `graphs.union`

@@ -82,10 +82,20 @@ type Rows = Record<string, {type: 'uri'; value: string}>[];
 class CaptureStore extends SparqlDataset {
   sent: string[] = [];
   rows: Rows = [];
+  /** The questions about chains of subclasses (`hierarchyGraphs.ts`), apart from what is sent for the query itself. */
+  asked: string[] = [];
+  /** Per class: where a chain below it enters another graph. */
+  chains: Record<string, string[]> = {};
   constructor(options: SparqlOptions = ALL) {
     super(options);
   }
   protected async executeSparqlSelect(sparql: string): Promise<SparqlQueryResults> {
+    const above = /^SELECT DISTINCT \?c WHERE \{ VALUES \?above \{ (.*?) \}/.exec(sparql)?.[1];
+    if (above) {
+      this.asked.push(compact(sparql));
+      const found = above.split(' ').flatMap((c) => this.chains[c.slice(1, -1)] ?? []);
+      return {head: {vars: ['c']}, results: {bindings: found.map((value) => ({c: {type: 'uri', value}}))}};
+    }
     this.sent.push(compact(sparql));
     if (/\bASK\b/.test(sparql)) return {head: {}, boolean: true};
     if (sparql.includes('COUNT(')) return {head: {vars: ['count']}, results: {bindings: [{count: {type: 'literal', value: '0'}}]}};
@@ -579,5 +589,54 @@ describe('a store whose graph variables never bind the default graph', () => {
     expect(await sent(Shape.delete(e('p1')), new CaptureStore(NAMED), 'deleteQuery')).toEqual([
       'DELETE { GRAPH ?g_del { ?x_del ?p_del ?o_del . ?s_del ?p2_del ?x_del . } } WHERE { VALUES ?x_del { e:p1 } { GRAPH ?g_del { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } FILTER(?g_del != <urn:store:default>) } UNION { VALUES ?g_del { <urn:store:default> } GRAPH <urn:store:default> { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } } FILTER(?g_del NOT IN (<https://linked.cm/pkg/core/graph/registry>)) FILTER(NOT EXISTS { VALUES ?structure_del { core:ShapesGraph core:OntologyGraph } GRAPH <https://linked.cm/pkg/core/graph/registry> { ?g_del rdf:type ?type_g_del . } { GRAPH <urn:store:default> { ?type_g_del rdfs:subClassOf* ?structure_del . } } UNION { GRAPH <urn:store:union> { ?type_g_del rdfs:subClassOf* ?structure_del . } } }) }',
     ]);
+  });
+
+  describe('a chain of subclasses that goes on in another of the graphs', () => {
+    const B = 'https://example.org/types/B';
+    const C = 'https://example.org/types/C';
+    const PERSON = 'https://example.org/types/Person';
+    const chained = () => {
+      const store = new CaptureStore(NAMED);
+      store.chains = {[PERSON]: [B], [B]: [C, PERSON]};
+      return store;
+    };
+
+    test('is asked for step by step, once per class, and the check leads to each class it enters at', async () => {
+      const store = chained();
+      expect(await read(names, store)).toEqual(
+        'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf* ?type_a0_in . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf* ?type_a0_in . } } VALUES ?type_a0_in { t:Person t:B t:C } } } OPTIONAL { GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } }',
+      );
+      expect(store.asked).toHaveLength(3);
+      expect(store.asked[0]).toBe(
+        'SELECT DISTINCT ?c WHERE { VALUES ?above { t:Person } { GRAPH <urn:store:default> { ?c rdfs:subClassOf+ ?above } GRAPH <urn:store:union> { ?below rdfs:subClassOf ?c } FILTER NOT EXISTS { GRAPH <urn:store:default> { ?below rdfs:subClassOf ?c } } } UNION { GRAPH <urn:store:union> { ?c rdfs:subClassOf+ ?above } GRAPH <urn:store:default> { ?below rdfs:subClassOf ?c } FILTER NOT EXISTS { GRAPH <urn:store:union> { ?below rdfs:subClassOf ?c } } } }',
+      );
+      await read(names, store);
+      expect(store.asked).toHaveLength(3);
+    });
+
+    test('a write of instances keeps what is known; one that may change the hierarchy asks again', async () => {
+      const store = chained();
+      await read(names, store);
+      await update(Person.update({hobby: 'Chess'}).for(e('p1')), store);
+      await read(names, store);
+      expect(store.asked).toHaveLength(3);
+      await store.rawQuery('INSERT DATA { <urn:a> <urn:b> <urn:c> }', 'update');
+      await read(names, store);
+      expect(store.asked).toHaveLength(6);
+    });
+
+    test('a bulk update and a delete by id check it too', async () => {
+      expect(await update(Person.update({hobby: 'Chess'}).forAll(), chained())).toContain('VALUES ?type_a0_in { t:Person t:B t:C }');
+      expect(await remove(SFSpecialItem.delete(e('i1')), Object.assign(new CaptureStore(NAMED), {chains: {[`${SF}SpecialItem`]: [B]}}))).toContain('_in { sf:SpecialItem t:B }');
+    });
+
+    test('a node linked into a contains property may be of a class only such a chain reaches', async () => {
+      const store = new CaptureStore(NAMED);
+      store.rows = [{id: {type: 'uri', value: e('i1').id}, type: {type: 'uri', value: B}}];
+      const link = () => store.createQuery(SFBox.create({items: [e('i1')]} as never) as never);
+      await expect(link()).rejects.toThrow('only owns instances of');
+      const joined = Object.assign(new CaptureStore(NAMED), {rows: store.rows, chains: {[`${SF}Item`]: [B]}});
+      await expect(joined.createQuery(SFBox.create({items: [e('i1')]} as never) as never)).resolves.toBeDefined();
+    });
   });
 });
