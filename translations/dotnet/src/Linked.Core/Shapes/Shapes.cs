@@ -21,20 +21,29 @@ public static class Shapes
         ArgumentNullException.ThrowIfNull(assembly);
         lock (Gate)
         {
-            if (!Indexed.Add(assembly))
+            if (Indexed.Contains(assembly))
             {
                 return;
             }
 
+            // All or nothing: after an error the next use of the assembly says the same again.
+            var found = new Dictionary<string, Type>(StringComparer.Ordinal);
             foreach (var type in TypesOf(assembly).Where(t => t.IsDefined(typeof(ShapeAttribute), inherit: false)))
             {
-                var identity = IdentityOf(type);
-                if (!ByIri.TryAdd(identity.Id, type))
+                var id = IdentityOf(type).Id;
+                if (!found.TryAdd(id, type) || ByIri.ContainsKey(id))
                 {
                     throw new ShapeException(
-                        $"{type} and {ByIri[identity.Id]} are both <{identity.Id}>: give one of them another Name or Package.");
+                        $"{type} and {(found[id] == type ? ByIri[id] : found[id])} are both <{id}>: give one of them another Name or Package.");
                 }
             }
+
+            foreach (var (id, type) in found)
+            {
+                ByIri.Add(id, type);
+            }
+
+            Indexed.Add(assembly);
         }
     }
 

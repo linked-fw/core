@@ -45,6 +45,11 @@ internal sealed class JsonWriter
 
     public JsonWriter Number(double value)
     {
+        if (!double.IsFinite(value))
+        {
+            throw new QueryException($"JSON has no number for {value.ToString(CultureInfo.InvariantCulture)}.");
+        }
+
         Separate();
         Numbers.Append(_json, value);
         _needsComma = true;

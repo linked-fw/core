@@ -117,6 +117,11 @@ internal sealed partial class Translator
         }
 
         var term = Translate(expression);
+        if (term is PathTerm && StripConversions(expression) is MemberExpression { Member.Name: nameof(Shape.Id) })
+        {
+            throw Unsupported(expression, "every result carries the Id of its node already. To name the node itself, select it: new { Person = p }.");
+        }
+
         switch (term)
         {
             case NothingTerm:

@@ -1,8 +1,6 @@
-using System.Collections.Immutable;
-
 namespace Linked;
 
-/// <summary>What sorting and paging mean, the same for a query and a sub-select.</summary>
+/// <summary>What paging means, the same for a query and a sub-select.</summary>
 internal static class Paging
 {
     public static int Check(int number) =>
@@ -14,9 +12,4 @@ internal static class Paging
 
     public static (int? Offset, int? Limit) Take(int? offset, int? limit, int count) =>
         (offset, limit is { } most ? Math.Min(most, count) : count);
-
-    public static ImmutableArray<SortKey> Sort(ImmutableArray<SortKey> before, SortKey key, bool isFirst) =>
-        isFirst ? [key]
-        : before.All(k => k.Descending == key.Descending) ? before.Add(key)
-        : throw new QueryException("A query sorts in one direction: all keys ascending, or all descending.");
 }

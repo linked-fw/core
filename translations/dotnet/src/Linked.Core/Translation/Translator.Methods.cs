@@ -295,6 +295,8 @@ internal sealed partial class Translator
             case PathTerm { Shape: { } shape } relation:
                 var predicate = Inner(lambda, new PathTerm(shape)).ReadCondition(lambda)
                     ?? throw Unsupported(call, "the condition is always true.");
+                // "Every one is active" cannot be told from "none is not active" later on, where core has another form.
+                predicate = every && predicate is PathTerm flag ? new CallTerm("=", flag, Terms.True) : predicate;
                 return new QuantifierTerm(relation, every ? Terms.Not(predicate) : predicate, negated: every);
             case PathTerm literals when !every
                 && Inner(lambda, literals).Translate(lambda.Body) is CallTerm { Name: "=", Arguments: [PathTerm same, _] } equal && same == literals:
@@ -366,7 +368,7 @@ internal sealed partial class Translator
         }
 
         var sort = new SortKey(key, call.Method.Name.EndsWith("Descending", StringComparison.Ordinal));
-        return relation with { Sort = Paging.Sort(relation.Sort, sort, isFirst: call.Method.Name.StartsWith("Order", StringComparison.Ordinal)) };
+        return relation with { Sort = call.Method.Name.StartsWith("Order", StringComparison.Ordinal) ? [sort] : relation.Sort.Add(sort) };
     }
 
     private static SubSelectTerm Page(Term receiver, MethodCallExpression call, Func<int?, int?, int, (int? Offset, int? Limit)> change)
@@ -417,6 +419,8 @@ internal sealed partial class Translator
                 nameof(string.Concat) => CallTerm.Of("CONCAT",
                     [.. (call.Arguments is [NewArrayExpression parts] ? parts.Expressions : call.Arguments).Select(TextOf)]),
                 nameof(string.Format) => Format(call),
+                nameof(string.IsNullOrEmpty) or nameof(string.IsNullOrWhiteSpace) =>
+                    throw Unsupported(call, "say which you mean: p.Name == null, a node without the property, or p.Name == \"\"."),
                 _ => throw Unsupported(call, "it has no counterpart in a query."),
             };
         }

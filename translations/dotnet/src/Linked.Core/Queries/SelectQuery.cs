@@ -185,7 +185,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
             throw new QueryException($"`{Local.Show(key.Body)}` cannot be sorted by: it is no single value of the node.");
         }
 
-        return With(_model with { Sort = Paging.Sort(_model.Sort, new SortKey(term, descending), isFirst) });
+        return With(_model with { Sort = isFirst ? [new SortKey(term, descending)] : _model.Sort.Add(new SortKey(term, descending)) });
     }
 }
 
