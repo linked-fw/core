@@ -9,7 +9,8 @@
  * A reachable Fuseki must infer `rdf:type` through `rdfs:subClassOf` (core relies on it): a
  * probe checks it, and a store that does not infer — a stock Fuseki left on the port — fails
  * the run, naming the image to run. Datasets a killed run left behind (core's own prefix only)
- * are deleted first.
+ * are deleted first. With `FUSEKI_STOCK=1` the run is against a stock Fuseki that does not infer:
+ * the store then declares it (`STOCK_FUSEKI` in `test-helpers/FusekiStore.ts`).
  *
  * The Fuseki URL and admin password must be set explicitly (`FUSEKI_BASE_URL`,
  * `FUSEKI_ADMIN_PASSWORD`). Without them no Fuseki is contacted or started: the live suites are
@@ -52,7 +53,7 @@ export default async function globalSetup() {
     if (reaped.length) {
       console.log(`[globalSetup] deleted ${reaped.length} dataset(s) a previous run left behind`);
     }
-    if (!(await probeInference())) {
+    if (process.env.FUSEKI_STOCK !== '1' && !(await probeInference())) {
       throw new Error(
         `[globalSetup] The Fuseki at ${FUSEKI_BASE_URL} does not infer rdf:type through ` +
           `rdfs:subClassOf, which core's live tests rely on. Run the inferring image ` +

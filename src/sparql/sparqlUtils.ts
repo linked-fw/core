@@ -41,6 +41,15 @@ export interface SparqlOptions {
    */
   defaultGraphName?: string;
   /**
+   * With `defaultGraphName`: what a graph variable binds, in a pattern whose graphs include the
+   * default graph.
+   * - `'every-graph'` (default): the default graph too, under that name.
+   * - `'named-graphs'`: never the default graph, though `GRAPH <name>` reads and writes it (Jena
+   *   over TDB2). Such a pattern is then written twice, for the named graphs and for the default
+   *   graph, both binding the variable.
+   */
+  graphVariables?: 'every-graph' | 'named-graphs';
+  /**
    * How a class check `?x a <C>` finds instances of the subclasses of `C`:
    * - `'inferred'` (default): `?x a <C>`; the store infers it, in every graph and in the WHERE of
    *   an update.
@@ -50,6 +59,13 @@ export interface SparqlOptions {
    *   use `VALUES` instead of `FROM NAMED`, which would hide the hierarchy.
    */
   typeChecks?: 'inferred' | 'hierarchy';
+  /**
+   * With `typeChecks: 'hierarchy'`: the graphs the `rdfs:subClassOf` triples are read from, by the
+   * store's own names, for a store where a pattern outside `GRAPH` does not read every graph that
+   * holds them. Each is followed on its own: a chain of subclasses that goes on in another of the
+   * graphs is not. Unset: the hierarchy is read outside `GRAPH`.
+   */
+  hierarchyGraphs?: string[];
   /**
    * `'default-dataset'`: the store has no name for the union of its graphs, a pattern outside
    * `GRAPH` reads it. A read of `graphs.union` is then written without `GRAPH`. Unset: `graphs.union`

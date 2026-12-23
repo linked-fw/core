@@ -626,6 +626,17 @@ function graphInWhere(
       return formatUri(iri);
     })
     .join(' ');
+  // The graph that holds the subject; the default graph by name where a graph variable never binds it.
+  const heldIn = (variable: string, pattern: string): string => {
+    const lookup = `VALUES ?${variable} { ${values} } GRAPH ?${variable} { ${pattern} }`;
+    const name = graphIn.unboundDefault;
+    if (!name || !graphIn.graphs.includes(name)) return lookup;
+    const iri = formatUri(name);
+    return (
+      `{ ${lookup} FILTER(?${variable} != ${iri}) } UNION ` +
+      `{ VALUES ?${variable} { ${iri} } GRAPH ${iri} { ${pattern} } }`
+    );
+  };
   const inGraph = graphIn.placed ? whereBody : `GRAPH ?${v} {\n${indent(whereBody)}\n}`;
   if (!graphIn.subject) return `VALUES ?${v} { ${values} }\n${inGraph}`;
   collectUri(collector, graphIn.subject);
@@ -640,14 +651,13 @@ function graphInWhere(
   }
   if (graphIn.fallback === undefined) {
     return (
-      `{ SELECT DISTINCT ?${v} WHERE { VALUES ?${v} { ${values} } GRAPH ?${v} { ${typed} } } }\n` +
+      `{ SELECT DISTINCT ?${v} WHERE { ${heldIn(v, typed)} } }\n` +
       inGraph
     );
   }
   collectUri(collector, graphIn.fallback);
   return (
-    `OPTIONAL { SELECT DISTINCT ?${v}_found WHERE { VALUES ?${v}_found { ${values} } ` +
-    `GRAPH ?${v}_found { ${typed} } } }\n` +
+    `OPTIONAL { SELECT DISTINCT ?${v}_found WHERE { ${heldIn(`${v}_found`, typed)} } }\n` +
     `BIND(COALESCE(?${v}_found, ${formatUri(graphIn.fallback)}) AS ?${v})\n` +
     // An upsert's WHERE is a chain of OPTIONALs: with the graph named inside them it needs no other.
     (graphIn.placed ? inGraph : `OPTIONAL {\n${indent(inGraph)}\n}`)

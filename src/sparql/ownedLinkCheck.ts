@@ -188,7 +188,9 @@ export function ownedLinkGraphTypesQuery(ids: string[], options?: SparqlOptions)
   const stored = derived.length ? ` FILTER(?g NOT IN (${derived.map((g) => `<${g}>`).join(', ')}))` : '';
   const named = `{ ${typeIn('?g')}${stored} }`;
   // Where the default graph is a named graph, `GRAPH ?g` reads it, and a pattern outside GRAPH every graph.
-  const where = options?.defaultGraphName ? named : `${named} UNION { ${typeIn(undefined)} }`;
+  const name = options?.defaultGraphName;
+  const unbound = name && options?.graphVariables === 'named-graphs' ? `<${name}>` : undefined;
+  const where = name && !unbound ? named : `${named} UNION { ${typeIn(unbound)} }`;
   return `${select} ?id ?type ?g WHERE { ${valuesOf(ids)} ${where} }`;
 }
 
@@ -208,7 +210,7 @@ function typeReading(options: SparqlOptions | undefined): {select: string; typeI
     select: 'SELECT DISTINCT',
     typeIn: (graph) => {
       const triple = `?id <${RDF_TYPE}> ?stored`;
-      return throughHierarchy(graph ? inGraph(graph, triple) : `${triple} .`, 'stored', '?type');
+      return throughHierarchy(graph ? inGraph(graph, triple) : `${triple} .`, 'stored', '?type', options);
     },
   };
 }

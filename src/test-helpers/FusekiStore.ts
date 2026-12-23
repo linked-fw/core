@@ -23,6 +23,17 @@ function jenaGraphName(iri: string): string | null {
   return null;
 }
 
+/**
+ * What a stock Fuseki declares: it infers nothing, a graph variable never binds the default graph
+ * (TDB2), and the class hierarchy is wherever an ontology was written.
+ */
+export const STOCK_FUSEKI: SparqlOptions = {
+  defaultGraphName: 'urn:x-arq:DefaultGraph',
+  graphVariables: 'named-graphs',
+  typeChecks: 'hierarchy',
+  hierarchyGraphs: ['urn:x-arq:DefaultGraph', 'urn:x-arq:UnionGraph'],
+};
+
 export class FusekiStore extends SparqlDataset {
   private readonly queryEndpoint: string;
   private readonly updateEndpoint: string;
@@ -35,7 +46,7 @@ export class FusekiStore extends SparqlDataset {
     dataset: string,
     options?: SparqlOptions & {adminPassword?: string},
   ) {
-    super({mapGraphName: jenaGraphName, ...options});
+    super({mapGraphName: jenaGraphName, ...(process.env.FUSEKI_STOCK === '1' ? STOCK_FUSEKI : {}), ...options});
     this.baseUrl = baseUrl;
     this.dataset = dataset;
     this.queryEndpoint = `${baseUrl}/${dataset}/sparql`;

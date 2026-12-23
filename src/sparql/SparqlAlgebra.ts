@@ -296,6 +296,8 @@ export type SparqlDeleteInsertPlan = {
     untyped?: true;
     /** The WHERE names the graph variable itself, so it is not put in `GRAPH ?variable { … }`. */
     placed?: true;
+    /** The default graph's name when `?variable` never binds it: the lookup of the subject names it too. */
+    unboundDefault?: string;
   };
   /** INSERT template blocks in other graphs (see {@link SparqlGraphTriples}). */
   insertElsewhere?: SparqlGraphTriples[];

@@ -387,7 +387,7 @@ function recordPattern(graph: string, recordClass: string | undefined, options: 
   const named = `${g} ${iri(sd.name.id)} ${g}`;
   if (!recordClass) return `GRAPH ${registry} { ${named} }`;
   if (options?.typeChecks !== 'hierarchy') return `GRAPH ${registry} { ${named} ; a ${iri(recordClass)} }`;
-  const typed = throughHierarchy(`GRAPH ${registry} { ${g} a ?type_r }`, 'type_r', iri(recordClass));
+  const typed = throughHierarchy(`GRAPH ${registry} { ${g} a ?type_r }`, 'type_r', iri(recordClass), options);
   return `GRAPH ${registry} { ${named} } FILTER EXISTS { ${typed} }`;
 }
 

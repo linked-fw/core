@@ -26,6 +26,13 @@
  * - the same after `VALUES ?x { … }`, where the group's filter names the nodes (`?x = <id>`);
  * - `{ SELECT DISTINCT ?x WHERE { … } }`, where the check is what finds `?x`;
  * - the two patterns as they are inside EXISTS and MINUS, where a repeated solution changes nothing.
+ *
+ * **Graph variables.** With `graphVariables: 'named-graphs'`, a `GRAPH ?g { … }` that may range over
+ * the default graph becomes `{ GRAPH ?g { … } FILTER(?g != <default>) } UNION { VALUES ?g { <default> }
+ * GRAPH <default> { … } }`. The filter is for a store that does match it when the variable is bound.
+ *
+ * With `hierarchyGraphs` the hierarchy is `{ GRAPH <a> { … } } UNION { GRAPH <b> { … } }` instead of
+ * a pattern outside `GRAPH`.
  */
 import type {
   SparqlAlgebraNode,
@@ -41,6 +48,7 @@ import type {
   SparqlTriple,
 } from './SparqlAlgebra.js';
 import type {SparqlOptions} from './sparqlUtils.js';
+import {assertSafeIri} from './sparqlUtils.js';
 import {graphs} from '../ontologies/graphs.js';
 import {rdf} from '../ontologies/rdf.js';
 import {rdfs} from '../ontologies/rdfs.js';
@@ -60,9 +68,15 @@ const SUB_CLASS_STAR: SparqlTerm = {
 /**
  * The text of `typed` (a pattern binding `?<stored>` to stored types, its `GRAPH` included) with the
  * classes above them as `target`, for the queries written as text. `target` is a variable or `<C>`.
+ * With `SparqlOptions.hierarchyGraphs` a class found in two of them is two solutions.
  */
-export const throughHierarchy = (typed: string, stored: string, target: string): string =>
-  `${typed} ?${stored} <${rdfs.subClassOf.id}>* ${target}`;
+export function throughHierarchy(typed: string, stored: string, target: string, options?: SparqlOptions): string {
+  const above = `?${stored} <${rdfs.subClassOf.id}>* ${target}`;
+  const names = options?.hierarchyGraphs;
+  if (!names?.length) return `${typed} ${above}`;
+  names.forEach(assertSafeIri);
+  return `${typed} ${names.map((name) => `{ GRAPH <${name}> { ${above} } }`).join(' UNION ')}`;
+}
 
 const EMPTY: SparqlBGP = {type: 'bgp', triples: []};
 
@@ -245,7 +259,20 @@ class StoreForm {
       return {subject: triple.subject, predicate: triple.predicate, object: type};
     });
     const inGraph = inRef(ref, {type: 'bgp', triples: stored});
-    return above.length ? join(inGraph, {type: 'bgp', triples: above}) : inGraph;
+    return above.length ? join(inGraph, this.hierarchy(above)) : inGraph;
+  }
+
+  /** The `rdfs:subClassOf*` triples where the store holds them (`SparqlOptions.hierarchyGraphs`). */
+  private hierarchy(above: SparqlTriple[]): SparqlAlgebraNode {
+    const names = this.options.hierarchyGraphs;
+    if (!names?.length) return {type: 'bgp', triples: above};
+    return above
+      .map((triple) =>
+        names
+          .map((iri): SparqlAlgebraNode => ({type: 'graph', iri, inner: {type: 'bgp', triples: [triple]}}))
+          .reduce((left, right) => ({type: 'union', left, right})),
+      )
+      .reduce(join);
   }
 
   /** A name no other pattern uses: inside EXISTS a shared name would be a constraint. */
@@ -321,6 +348,45 @@ class StoreForm {
       }
     }
   }
+}
+
+/** The default graph's name when a graph variable never binds it (`SparqlOptions.graphVariables`). */
+const unboundDefault = (options: SparqlOptions): string | undefined =>
+  options.graphVariables === 'named-graphs' ? options.defaultGraphName : undefined;
+
+/** `value` (algebra or expressions of one plan) with its graph variables ranging over the default graph too. */
+function overDefaultGraph<T>(value: T, options: SparqlOptions, graphIn?: {variable: string; graphs: string[]}): T {
+  const name = unboundDefault(options);
+  if (!name) return value;
+  // A variable whose graphs are listed, the default graph not among them, needs no second pattern.
+  const listed = new Map<string, boolean>(graphIn ? [[graphIn.variable, graphIn.graphs.includes(name)]] : []);
+  some(value, (v) => {
+    if (isObject(v) && v.type === 'values') {
+      const {variable, iris} = v as {variable: string; iris: string[]};
+      listed.set(variable, !!listed.get(variable) || iris.includes(name));
+    }
+    return false;
+  });
+  const write = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(write);
+    if (!isObject(v)) return v;
+    const copy = Object.fromEntries(Object.entries(v).map(([key, child]) => [key, write(child)]));
+    if (v.type !== 'graph' || typeof v.variable !== 'string' || listed.get(v.variable) === false) return copy;
+    const inner = copy.inner as SparqlAlgebraNode;
+    const variable = v.variable;
+    const differs: SparqlExpression = {
+      kind: 'binary_expr',
+      op: '!=',
+      left: {kind: 'variable_expr', name: variable},
+      right: {kind: 'iri_expr', value: name},
+    };
+    return {
+      type: 'union',
+      left: {type: 'filter', expression: differs, inner: {type: 'graph', variable, inner}},
+      right: join({type: 'values', variable, iris: [name]}, {type: 'graph', iri: name, inner}),
+    } satisfies SparqlAlgebraNode;
+  };
+  return write(value) as T;
 }
 
 /** The variables the required triples of `node` name, type checks included. */
@@ -418,8 +484,7 @@ function variableNames(value: unknown, into = new Set<string>()): Set<string> {
 export function selectPlanForStore(plan: SparqlSelectPlan, options: SparqlOptions): SparqlSelectPlan {
   const form = new StoreForm(plan, options);
   const expression = <T extends SparqlExpression>(e: T): T => form.expression(e, form.defaultRef) as T;
-  return {
-    ...plan,
+  const written = {
     algebra: form.group(plan.algebra, form.defaultRef),
     projection: plan.projection.map((item) => {
       if (item.kind === 'variable') return item;
@@ -430,12 +495,15 @@ export function selectPlanForStore(plan: SparqlSelectPlan, options: SparqlOption
     ...(plan.having ? {having: expression(plan.having)} : {}),
     ...(plan.orderBy ? {orderBy: plan.orderBy.map((o) => ({...o, expression: expression(o.expression)}))} : {}),
   };
+  // A dataset clause lists named graphs only.
+  return {...plan, ...(plan.dataset ? written : overDefaultGraph(written, options))};
 }
 
 /** An ask plan as the store of `options` reads it. */
 export function askPlanForStore(plan: SparqlAskPlan, options: SparqlOptions): SparqlAskPlan {
   const form = new StoreForm(plan, options);
-  return {...plan, algebra: form.group(plan.algebra, form.defaultRef)};
+  const algebra = form.group(plan.algebra, form.defaultRef);
+  return {...plan, algebra: plan.dataset ? algebra : overDefaultGraph(algebra, options)};
 }
 
 function namedBlocks(blocks: SparqlGraphTriples[] | undefined, options: SparqlOptions): SparqlGraphTriples[] | undefined {
@@ -466,10 +534,10 @@ export function deleteInsertPlanForStore(plan: SparqlDeleteInsertPlan, options: 
     return {
       ...rest,
       insertElsewhere,
-      ...(form.hasTypeCheck(plan.whereAlgebra)
+      ...(form.hasTypeCheck(plan.whereAlgebra) || unboundDefault(options)
         ? {
-            whereAlgebra: form.group(plan.whereAlgebra, {variable: graphIn.variable}, graphIn),
-            graphIn: {...graphIn, placed: true as const},
+            whereAlgebra: overDefaultGraph(form.group(plan.whereAlgebra, {variable: graphIn.variable}, graphIn), options, graphIn),
+            graphIn: {...graphIn, placed: true as const, ...(unboundDefault(options) ? {unboundDefault: unboundDefault(options)} : {})},
           }
         : {graphIn}),
     };
@@ -479,6 +547,6 @@ export function deleteInsertPlanForStore(plan: SparqlDeleteInsertPlan, options: 
     ...rest,
     insertElsewhere,
     ...(templateGraph ? {templateGraph} : {}),
-    whereAlgebra: form.group(plan.whereAlgebra, templateGraph ? {iri: templateGraph} : null),
+    whereAlgebra: overDefaultGraph(form.group(plan.whereAlgebra, templateGraph ? {iri: templateGraph} : null), options),
   };
 }
