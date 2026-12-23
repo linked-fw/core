@@ -29,7 +29,8 @@ import {graphs} from '../ontologies/graphs.js';
 import {coreOntology} from '../ontologies/linked-core.js';
 import {sd} from '../ontologies/sd.js';
 import {xsd} from '../ontologies/xsd.js';
-import {assertSafeIri, escapeSparqlString} from './sparqlUtils.js';
+import {assertSafeIri, escapeSparqlString, type SparqlOptions} from './sparqlUtils.js';
+import {throughHierarchy} from './storeForm.js';
 
 type N3Term = {termType: string; value: string; datatype?: N3Term; language?: string};
 type N3Quad = {subject: N3Term; predicate: N3Term; object: N3Term; graph: N3Term};
@@ -251,6 +252,7 @@ export function graphQueryToSparql(
   bodies: GraphQueryBodies,
   now: string,
   claim?: string,
+  options?: SparqlOptions,
 ): string | undefined {
   const g = iri(query.graph);
   const registry = iri(graphs.registry);
@@ -302,9 +304,11 @@ export function graphQueryToSparql(
     }
     case 'graph_replace':
     case 'graph_patch': {
-      const typed =
-        query.recordClass === sd.NamedGraph.id ? '' : ` ; a ${iri(query.recordClass)}`;
-      const recorded = inRegistry(`${named}${typed}`);
+      const recorded = recordPattern(
+        query.graph,
+        query.recordClass === sd.NamedGraph.id ? undefined : query.recordClass,
+        options,
+      );
       // An insert's WHERE gives at most one solution, so a body's blank nodes are written once
       // even by a store that derives the record pattern more than one way.
       const onlyIfRecorded = `FILTER EXISTS { ${recorded} }`;
@@ -374,10 +378,23 @@ export function graphCreateClaimRemoval(graph: string, claim: string): string {
 }
 
 /**
- * `ASK` whether `graph` has a record in the registry, and with `recordClass` whether that record
- * is of the class (the store's inference answers a subclass record for a superclass).
+ * The registry's record of `graph`, with `recordClass` of that class or one below it: the store
+ * infers it, or the pattern follows the hierarchy (`SparqlOptions.typeChecks`).
  */
-export function graphRegisteredAsk(graph: string, recordClass?: string): string {
-  const typed = recordClass ? ` ; a ${iri(recordClass)}` : '';
-  return `ASK { GRAPH ${iri(graphs.registry)} { ${iri(graph)} ${iri(sd.name.id)} ${iri(graph)}${typed} } }`;
+function recordPattern(graph: string, recordClass: string | undefined, options: SparqlOptions | undefined): string {
+  const registry = iri(graphs.registry);
+  const g = iri(graph);
+  const named = `${g} ${iri(sd.name.id)} ${g}`;
+  if (!recordClass) return `GRAPH ${registry} { ${named} }`;
+  if (options?.typeChecks !== 'hierarchy') return `GRAPH ${registry} { ${named} ; a ${iri(recordClass)} }`;
+  const typed = throughHierarchy(`GRAPH ${registry} { ${g} a ?type_r }`, 'type_r', iri(recordClass));
+  return `GRAPH ${registry} { ${named} } FILTER EXISTS { ${typed} }`;
+}
+
+/**
+ * `ASK` whether `graph` has a record in the registry, and with `recordClass` whether that record
+ * is of the class (a subclass record answers for a superclass, see {@link recordPattern}).
+ */
+export function graphRegisteredAsk(graph: string, recordClass?: string, options?: SparqlOptions): string {
+  return `ASK { ${recordPattern(graph, recordClass, options)} }`;
 }
