@@ -1,0 +1,71 @@
+---
+summary: >
+  The `shapes` layer of `translations/contract/`: the shape registry, shapes as Turtle, the sync hash
+  and the exact envelopes a shape sync sends, as 164 cases with their specification. Contract
+  version 1.10.1; the `dsl` layer is unchanged. No runtime change.
+packages: [core]
+---
+
+# 123 — The shapes layer of the wire contract
+
+## PR
+
+### Summary
+
+The contract covered queries. It now also covers what core does with the shapes themselves: finding them, writing them as Turtle, and syncing them to a store with the skip for unchanged ones. A library that passes the cases reads and writes the same shapes as core, including the hash, so two libraries can sync to one store without rewriting each other's shapes.
+
+A plain sync can be expressed completely as DSL-JSON. The store interface is select, delete and create, each given one envelope; only the select's answer is used.
+
+### Changes
+
+- `translations/contract/cases/shapes/`, `CASES-SHAPES.md`: 164 cases in 16 features. Registry 37, Turtle 46, hash 36, sync 45.
+- `shapes-layer.json`: the six built-in shapes `shapes.json` lacks, six more fixtures, one shape given as data, and the order of registration.
+- `SPEC.md` sections 20–24: registry, shapes as create data, Turtle, hash, sync. `README.md`: the second layer and its case format.
+- `COVERAGE.md`: also the functions of the registry, Turtle and sync modules.
+- `version.json`: contract version 1.10.1 with a new digest.
+- `src/test-helpers/wire-contract/`: `shapesLayer.ts` (runs these cases), `moreShapes.ts`, `cases/registry.ts`, `cases/turtle.ts`, `cases/sync.ts`; the generator writes both layers.
+- `src/tests/wire-contract.test.ts`: two more tests. One fails when core has another built-in shape, one when a sync writes metadata no case has.
+- `docs/backlog/121-dsl-json-encoder-findings.md`: eight findings about Turtle and sync.
+
+### Verification
+
+`npm run compile && npm test`, without a Fuseki:
+
+```
+Tests:       624 skipped, 2938 passed, 3562 total
+```
+
+- `cases/dsl/`, `CASES.md`, `shapes.json` and the schema are byte for byte those of 1.10.0.
+- `npm run contract:update` changes nothing when run again, also with `TZ=Asia/Tokyo`. The digest computed with the README's shell command is the one in `version.json`. `npm pack --dry-run` lists nothing under `translations/`.
+- A second implementation, in Python and written from `SPEC.md` and the two shape files only, gives the same bytes: `159 compared, 0 different` (canonical texts, hashes, every create envelope, the Turtle of every shape, package and constraint). It was a throwaway script. It found one trap, now in the specification: `name` in the shape files is not the metadata key `name`.
+- Changing `SHAPE_HASH_VERSION` in core makes the contract test fail, naming the changed files.
+
+### Deviations
+
+- The added shapes are in `shapes-layer.json`, not in `shapes.json`. The built-in `PathNode` has the IRI of the `PathNode` fixture already in `shapes.json`, and a separate file leaves the `dsl` suites alone.
+- One digest for both layers. A library that locked 1.10.0 updates `contract.lock.json`; its `dsl` cases do not change.
+- The graph-routed sync (`syncShapeGraph` and its kind) and the ontology sync are left out, as planned.
+- No changeset: nothing a user of the package gets has changed.
+
+### Follow-ups
+
+- Findings 23–30 of the backlog entry. The two that matter most: prefixed names in a path are stored unexpanded, and pattern flags are lost. Fixing them changes the hash of the shapes concerned.
+
+## Details
+
+### How the cases run
+
+`withRegistered` empties the registry, registers the built-in shapes in the order of `builtInShapeIris()` and then the fixtures a case names, and puts everything back afterwards. Without it the result would depend on what the test process happened to load. A sync runs against a store that records each envelope and gives scripted answers; the tasks are run one by one, so the order is fixed. The canonical text comes from a copy of core's private `canonicalize` in the test helper; every use compares its hash with the one core gives.
+
+### Cases per feature
+
+| Feature | Cases |
+| --- | --- |
+| `registry.lookup`, `.inheritance`, `.target-class`, `.properties`, `.packages` | 6, 9, 8, 8, 6 |
+| `turtle.shapes`, `.options`, `.single-owner`, `.packages` | 17, 18, 6, 5 |
+| `shape-hash.values`, `.shapes` | 11, 25 |
+| `shape-sync.data`, `.one`, `.all`, `.orphans`, `.failures` | 11, 8, 7, 5, 14 |
+
+### A fixture that changed queries
+
+The first version of the fixture `IndexCard` had the target class of `Topic`. That changed two `dsl` envelopes, since a relation with only a `class` reads its members through the first shape for that class (finding 30). It now shares the class of `Trail`, which no relation names. A library that registers fixtures of both layers in one process is safe, except for `PathNode`.

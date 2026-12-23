@@ -5,7 +5,7 @@ packages: [core]
 
 # DSL-JSON encoder findings
 
-Found while writing `translations/contract/` (report 122). The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
+Found while writing `translations/contract/` (reports 122 and 123). The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
 
 ## Envelopes core writes and cannot read back
 
@@ -40,3 +40,16 @@ Found while writing `translations/contract/` (report 122). The cases named here 
 ## Documentation
 
 22. `documentation/dsl-json.md` and the README differ from the wire in places (`as`, `minus`, `$ctx`, `singleResult`, the old create envelope). `translations/contract/SPEC.md` describes the current one; the older document could become a pointer to it.
+
+## Shapes: Turtle and sync
+
+Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
+
+23. **Prefixed names in a path stay unexpanded.** `path: 'field:next*'` gives `sh:zeroOrMorePath <field:next>` in Turtle and `{"@id":"field:next"}` in the sync envelope: an IRI nobody means (`turtle.shapes/Trail`). A single-owner constraint takes over the same IRI.
+24. **One negated property set blocks a package.** SHACL has no form for it, so `syncShapes` refuses to plan at all and `packageShapesTurtle` writes nothing, without naming the shape (`shape-sync.failures/negated-path-all`, `turtle.packages/negated-path`). With `force` only that task fails.
+25. **Pattern flags are lost**: `/^a$/i` is stored as `sh:pattern "^a$"` without `sh:flags`, which is another constraint (`turtle.shapes/Entry`).
+26. **Constraint values are not typed by the property's datatype.** An `xsd:decimal` limit of 0.5 is written as `xsd:double`, an `xsd:date` default as `xsd:dateTime`, an `xsd:time` default as a plain string; `in` and `hasValue` compare terms, so a decimal property never matches a double member. `1e21` becomes `"1e+21"^^xsd:integer`, which is no integer (`turtle.shapes/Specimen`).
+27. A path chain in Turtle has cells without `rdf:type`, while the cells of `in` have it; both are valid.
+28. `getSubShapes(Shape)` is empty, while `isSubShapeOf(x, Shape)` is true (`registry.inheritance/sub-root`).
+29. The message of a failed read holds the stack trace of the store's error (`Error while executing query: …`).
+30. Registering a second shape for a class changes the JSON of queries through a relation that names only that `class`: `topics.some` becomes `topics.as(Topic).some`. The same query then differs between two apps.
