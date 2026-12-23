@@ -52,6 +52,12 @@ use syn::{parse_macro_input, DeriveInput};
 /// | `deactivated` | declared and not checked |
 /// | `disallow` | the shape does without this inherited property (a `Vec` that no `max_count` limits is kept: give the inherited one a `max_count`) |
 ///
+/// Write the IRIs of paths in full. A prefixed name stays as it is written, so a shape with
+/// `path = "ex:name"` that is synced to a store matches no data.
+///
+/// A property that is declared again in an extending shape takes nothing over from the inherited
+/// one: repeat the pattern, lengths, ranges and `one_of` that should still hold.
+///
 /// # What it writes
 ///
 /// For `Person` a type `PersonFields`, the handle that the closures of queries get, with a method

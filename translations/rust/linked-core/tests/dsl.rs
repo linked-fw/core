@@ -444,3 +444,13 @@ fn time_converts() {
     let day = time::Date::from_ordinal_date(2024, 60).expect("a day");
     assert_eq!(Date::try_from(day).expect("a day"), Date::new(2024, 2, 29).expect("a day"));
 }
+
+#[test]
+fn of_two_properties_with_one_label_the_first_counts() {
+    use linked_core::{PropertyData, ShapeData};
+    let property = |path: &str| PropertyData::new("name", iri(path));
+    let shape = |properties| ShapeData { properties, ..ShapeData::new("https://example.org/shape/S") };
+    let once = shape(vec![property("https://example.org/a")]);
+    let twice = shape(vec![property("https://example.org/a"), property("https://example.org/b")]);
+    assert_eq!(once.hash().unwrap(), twice.hash().unwrap());
+}

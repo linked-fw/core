@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::ast::Ast;
 use crate::canonical::Canonical;
 use crate::error::{Error, Result};
@@ -312,9 +314,9 @@ impl ShapeData {
     /// The description of the shape that a store holds.
     pub(crate) fn to_node(&self, generated: Generated) -> Result<NodeData> {
         let mut out = Description::new::<NodeShape>(Some(self.id.clone()));
-        out.put_some("targetClass", filled(&self.target_class).map(node));
+        out.put_some("targetClass", self.target_class.as_deref().map(node));
         out.put_some("description", filled(&self.description).map(text));
-        out.put_some("extends", filled(&self.extends).map(node));
+        out.put_some("extends", self.extends.as_deref().map(node));
         out.put_some("dependent", self.dependent.then(|| flag(true)));
         out.put_some("sharedTargetClass", self.shared_target_class.then(|| flag(true)));
         out.put_some("closed", self.closed.map(flag));
@@ -323,7 +325,7 @@ impl ShapeData {
         out.put_any("targetSubjectsOf", self.target_subjects_of.iter().map(|id| node(id)));
         out.put_some("deactivated", self.deactivated.map(flag));
         out.put_any("message", self.messages.iter().map(|message| text(message)));
-        out.put_some("severity", filled(&self.severity).map(node));
+        out.put_some("severity", self.severity.as_deref().map(node));
         for (label, key, shapes) in
             [("andShapes", "and", &self.and_shapes), ("xoneShapes", "xone", &self.xone_shapes)]
         {
@@ -331,9 +333,12 @@ impl ShapeData {
                 out.put(label, list(format!("{}.{key}", self.id), shapes.iter().map(|id| node(id))));
             }
         }
-        out.put_some("notShape", filled(&self.not_shape).map(node));
-        let properties = self.properties.iter().map(|property| property.to_node(&self.id));
-        let properties: Vec<_> = properties.map(|node| node.map(Data::Node)).collect::<Result<_>>()?;
+        out.put_some("notShape", self.not_shape.as_deref().map(node));
+        // Of two properties with one label the first counts.
+        let mut labels = BTreeSet::new();
+        let properties = self.properties.iter().filter(|property| labels.insert(property.label.as_str()));
+        let properties = properties.map(|property| property.to_node(&self.id).map(Data::Node));
+        let properties: Vec<_> = properties.collect::<Result<_>>()?;
         out.put_all("properties", properties);
         if generated == Generated::Included {
             out.put_any("generatedShapes", self.generated().map(Data::Node));
@@ -375,7 +380,7 @@ impl ShapeData {
             .filter(|property| property.contains && property.value_shape.is_some())
             .filter_map(move |property| {
                 let id = format!("{}.{}.singleOwner", self.id, property.label);
-                Some((id, class?, property.path.as_iri()?))
+                Some((id, class?, property.path.as_iri().filter(|iri| !iri.is_empty())?))
             })
     }
 }
@@ -387,24 +392,24 @@ impl PropertyData {
         out.put("path", step(self.path.step())?);
         out.put_some("label", Some(self.label.as_str()).filter(|label| !label.is_empty()).map(text));
         out.put_some("nodeKind", self.node_kind.map(|kind| node(kind.iri())));
-        out.put_some("datatype", filled(&self.datatype).map(node));
+        out.put_some("datatype", self.datatype.as_deref().map(node));
         out.put_some("minCount", self.min_count.map(number));
         out.put_some("maxCount", self.max_count.map(number));
         out.put_some("name", filled(&self.name).map(text));
         out.put_some("description", filled(&self.description).map(text));
         out.put_some("order", self.order.map(number));
-        out.put_some("group", filled(&self.group).map(node));
+        out.put_some("group", self.group.as_deref().map(node));
         out.put_some("displayRank", self.display_rank.map(number));
         out.put_some("displayHidden", self.display_hidden.map(flag));
-        out.put_some("class", filled(&self.class).map(node));
+        out.put_some("class", self.class.as_deref().map(node));
         out.put_some(
             "in",
             self.one_of.as_ref().map(|values| Data::List(values.iter().map(constant).collect())),
         );
-        out.put_some("equalsConstraint", filled(&self.equals).map(node));
-        out.put_some("disjoint", filled(&self.disjoint).map(node));
-        out.put_some("lessThan", filled(&self.less_than).map(node));
-        out.put_some("lessThanOrEquals", filled(&self.less_than_or_equals).map(node));
+        out.put_some("equalsConstraint", self.equals.as_deref().map(node));
+        out.put_some("disjoint", self.disjoint.as_deref().map(node));
+        out.put_some("lessThan", self.less_than.as_deref().map(node));
+        out.put_some("lessThanOrEquals", self.less_than_or_equals.as_deref().map(node));
         out.put_some("minInclusive", self.min_inclusive.map(number));
         out.put_some("maxInclusive", self.max_inclusive.map(number));
         out.put_some("minExclusive", self.min_exclusive.map(number));
@@ -414,7 +419,7 @@ impl PropertyData {
         out.put_some("pattern", self.pattern.as_deref().map(|pattern| text(&escape_pattern(pattern))));
         out.put_some("hasValue", self.has_value.as_ref().map(constant));
         out.put_some("defaultValue", self.default_value.as_ref().map(constant));
-        out.put_some("valueShape", filled(&self.value_shape).map(node));
+        out.put_some("valueShape", self.value_shape.as_deref().map(node));
         out.put_some("contains", self.contains.then(|| flag(true)));
         out.put_some("flags", filled(&self.flags).map(text));
         let languages =
@@ -424,7 +429,7 @@ impl PropertyData {
         out.put_some("qualifiedMinCount", self.qualified_min_count.map(number));
         out.put_some("deactivated", self.deactivated.map(flag));
         out.put_any("message", self.messages.iter().map(|message| text(message)));
-        out.put_some("severity", filled(&self.severity).map(node));
+        out.put_some("severity", self.severity.as_deref().map(node));
         out.put_any("properties", self.properties.iter().map(|id| node(id)));
         Ok(out.0)
     }

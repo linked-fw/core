@@ -3,8 +3,12 @@
 //! Most properties name one IRI or a path in SPARQL notation, checked while your program compiles:
 //!
 //! ```text
-//! #[property(path = "ex:knows/ex:name")]
+//! #[property(path = "https://example.org/name")]
+//! #[property(path = "<https://example.org/knows>/<https://example.org/name>")]
 //! ```
+//!
+//! Prefixed names (`ex:knows/ex:name`) are paths as well. They stay as they are written, also when
+//! a shape is synced to a store, where they match no data.
 //!
 //! `path = ` also takes an expression. The functions of this module are in scope there, so a path
 //! can be put together from constants and functions of your own:

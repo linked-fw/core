@@ -36,7 +36,7 @@ linked-core = { path = "translations/rust/linked-core" }
 
 One crate is all you add; it brings the derive. Rust 1.88 or later. The features `chrono` and `time` convert the dates of those crates.
 
-This library builds queries. It does not send them and does not turn answers into values; see [Sending](#sending).
+This library builds queries and [keeps the shapes of a store up to date](#shapes-in-a-store). It does not bring an HTTP client and does not turn answers into values; see [Sending](#sending).
 
 ## Shapes
 
@@ -51,7 +51,7 @@ A shape is a declaration: the struct is never filled. The type of a field says w
 
 `T` is `String`, a number, `bool`, `DateTime`, `Date`, another shape (in a `Box` when it contains itself), `Resource` for any node, or `Anything` for nodes and literals. Options in `#[property(…)]` add to that or overrule it: `datatype`, `min_count`, `pattern`, `one_of`, `contains`, `label` and [more](FEATURES.md). A field `best_friend` has the label `bestFriend` on the wire.
 
-`path` takes an IRI, a prefixed name or a path in SPARQL notation, checked while compiling, or an expression for constants of your own.
+`path` takes an IRI or a path in SPARQL notation, checked while compiling, or an expression for constants of your own. Write IRIs in full: a prefixed name is stored as it is written, so a shape that is [synced](#shapes-in-a-store) with `path = "ex:name"` matches no data.
 
 `extends` inherits the properties of another shape, and their methods:
 
@@ -65,6 +65,10 @@ struct Employee {
 
 let query = Employee::select(|e| (e.name(), e.salary()));
 ```
+
+A shape can declare an inherited property again, to say more about it. The new declaration stands alone: repeat the pattern, lengths, ranges and `one_of` that should still hold.
+
+A `pattern` means what it means in JavaScript, because that is what the other libraries check, and it is written without delimiters.
 
 ## Reading
 
@@ -102,11 +106,22 @@ Person::select(|p| fields! { hobby: p.hobby(), n: linked_core::expr::count() })
     .order_by_desc(["n"]);
 ```
 
-Selects are values: clone them, pass them on, add to them. A second `filter` or `order_by` replaces the first.
+Selects are values: clone them, pass them on, add to them. Each `filter` adds a condition, and the nodes meet them all, on updates and deletes as well. (In TypeScript core a second `.where` replaces the first.) A second `order_by` replaces the first.
+
+```rust
+let mut query = Person::query().filter(|p| p.hobby().is_defined());
+if let Some(name) = name {
+    query = query.filter(|p| p.name().contains(name));
+}
+```
 
 A path inside `any`, `all`, `none` or an inner `filter` starts at the inner node. The wire has no way to point back to the outer one: in `p.friends().any(|f| f.name().eq(p.name()))` the store reads both names off the friend.
 
-`Triples` reads statements without a shape, `FieldSet` keeps selections to reuse, and `preload` takes over what a component needs. A `Context` such as `Person::context("user")` stands for a node that is known where the query runs.
+`Triples` reads statements without a shape, `FieldSet` keeps selections to reuse, and `preload` takes over what a component needs.
+
+A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other.
+
+A property of the type `Anything` can hold a node or a literal: compare it as a node, or through `literal()`, as in `n.source().literal().eq("a book")`.
 
 ## Writing
 
@@ -133,13 +148,15 @@ Person::upsert(|p| p.name().set("Moa")).for_node("https://example.org/moa");
 Person::delete_where(|p| p.visits().lt(1));
 ```
 
-An id in a target may use a prefix registered with `register_prefix`. An id inside the data is written as given.
+An update or a delete has a target or a condition. With both it is refused, whichever comes first, so that a condition is never lost.
+
+Ids are written as they are given, in targets, conditions and data. `prefixed("ex:moa")` makes the full IRI, with a prefix that you gave to `register_prefix`.
 
 Named graphs with their content are shapes too: `DraftGraph::create("urn:draft").with_content(Content::turtle("…"))`.
 
 ## When something is wrong
 
-The compiler refuses values of the wrong kind, properties a shape does not have and declarations that contradict themselves. What it cannot see, such as a text that is too long for its property or an unknown prefix, is an error of `to_json()`, which names everything that is wrong. Building a query never fails and never panics.
+The compiler refuses values of the wrong kind, properties a shape does not have and declarations that contradict themselves. What it cannot see, such as a text that is too long for its property or a filter that the format would lose, is an error of `to_json()`, which names everything that is wrong. Building a query never fails and never panics.
 
 ## Shapes known only at run time
 
@@ -152,7 +169,9 @@ Select::from_iri("https://linked.cm/shape/people/Person")
     .filter(|p| p.value("name").eq("Moa"));
 ```
 
-Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to. Queries on types need it in one case only: a relation declared with `class` finds the shape of that class among the registered ones.
+Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to.
+
+Queries on types need it in one case only: a condition on a relation that is declared with `class` instead of a shape. What is written depends on the shape of that class, so the condition is refused while no such shape is registered. If the class has none, say so with `registry::class_without_shape("https://example.org/Topic")`.
 
 ## Sending
 
@@ -174,6 +193,44 @@ impl Dataset for Endpoint {
 
 async fn names(store: &Endpoint) -> Result<String, Box<dyn std::error::Error>> {
     Ok(Person::select(|p| p.name()).send(store).await?)
+}
+```
+
+## Shapes in a store
+
+`registry::shapes()` lists what is registered; `registry::current()` is a `Registry` that finds shapes by IRI, class, package and inheritance. A shape can be written as SHACL in Turtle, and has a hash that changes with what it declares. The text and the hash are the same in every library of this family.
+
+```rust
+use linked_core::{registry, ShapeData, Turtle};
+
+let turtle = Turtle::new().prefix("ex", "https://example.org/").shapes([Person::shape()])?;
+let package = Turtle::new().package(&registry::current(), "@example/people")?;
+let hash = ShapeData::from(Person::shape()).hash()?;
+```
+
+A sync writes the registered shapes to a store as data. It reads the stored hashes first and gives a task for each shape that changed:
+
+```rust
+for task in registry::current().sync_shapes().tasks(&store).await? {
+    println!("{}", task.shape());
+    task.run(&store).await?;
+}
+```
+
+`sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::DeleteInOwnNamespaces)` or `DeleteAll` says otherwise. Use those only in a program that registers every shape concerned.
+
+Without `async`, `plan()` gives the queries to send, and takes the answers:
+
+```rust
+let mut plan = registry::current().sync_shapes().plan()?;
+while let Some(read) = plan.request() {
+    let answer = post(&read.json);
+    plan.answer(&answer)?;
+}
+for task in plan.into_tasks() {
+    for write in task.requests()? {
+        post(&write.json);
+    }
 }
 ```
 

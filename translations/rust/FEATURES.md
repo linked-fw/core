@@ -21,7 +21,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `shape.constraints` | done | `one_of`, `has_value`, `pattern`, `min_length`, `max_inclusive`, `less_than`, `disjoint`, … | `metadata` |
 | `shape.display` | done | `name`, `description`, `order`, `group`, `display_rank`, `display_hidden`, `sort_by`, `deactivated` | `metadata` |
 | `shape.lists` | done | `keywords: List<String>` | `shape::shape_lists`, 4 |
-| `shape.paths` | done | `path = "^ex:knows/ex:name"`, `path = [inv(iri("…")), iri("…").into()]` | `shape::shape_paths`, 3 |
+| `shape.paths` | done | `path = "^<https://…/knows>/<https://…/name>"`, `path = [inv(iri("…")), iri("…").into()]` | `shape::shape_paths`, 3 |
 | `shape.inheritance` | done | `#[shape(extends = Person)]`, `disallow`; checked by `ShapeMeta::check` and by every query | `shape::shape_inheritance`, 10 |
 | `shape.labels` | done | field names in camel case, or `label = "…"` | `shape::shape_labels`, 2 |
 | `shape.owned-refusals` | done | `contains` needs a shape as the type | `shape::shape_owned_refusals`, 1 |

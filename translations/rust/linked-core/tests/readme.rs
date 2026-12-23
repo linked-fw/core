@@ -118,6 +118,13 @@ fn reading() {
         .group_by(["hobby"])
         .having("n", |n| n.gt(1))
         .order_by_desc(["n"]);
+
+    let name = Some("Moa");
+    let mut query = Person::query().filter(|p| p.hobby().is_defined());
+    if let Some(name) = name {
+        query = query.filter(|p| p.name().contains(name));
+    }
+    assert!(query.to_json().unwrap().contains("CONTAINS"));
 }
 
 #[test]
@@ -196,5 +203,54 @@ fn sending() {
 
     async fn names(store: &Endpoint) -> Result<String, Box<dyn std::error::Error>> {
         Ok(Person::select(|p| p.name()).send(store).await?)
+    }
+}
+
+mod in_a_store {
+    use linked_core::{prelude::*, Dataset, SendError};
+
+    #[derive(Shape)]
+    #[shape(package = "@example/people")]
+    struct Person {
+        #[property(path = "https://example.org/name")]
+        name: String,
+    }
+
+    #[test]
+    fn as_text() -> Result<(), linked_core::Error> {
+        use linked_core::{registry, ShapeData, Turtle};
+
+        let turtle = Turtle::new().prefix("ex", "https://example.org/").shapes([Person::shape()])?;
+        let package = Turtle::new().package(&registry::current(), "@example/people")?;
+        let hash = ShapeData::from(Person::shape()).hash()?;
+        assert!(turtle.contains("ex:name"));
+        assert_eq!(hash.len(), 64);
+        Ok(())
+    }
+
+    async fn sync<D: Dataset>(store: D) -> Result<(), SendError<D::Error>> {
+        use linked_core::registry;
+        for task in registry::current().sync_shapes().tasks(&store).await? {
+            println!("{}", task.shape());
+            task.run(&store).await?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn step_by_step() -> Result<(), linked_core::Error> {
+        use linked_core::registry;
+        let post = |json: &str| "[]".to_owned();
+        let mut plan = registry::current().sync_shapes().plan()?;
+        while let Some(read) = plan.request() {
+            let answer = post(&read.json);
+            plan.answer(&answer)?;
+        }
+        for task in plan.into_tasks() {
+            for write in task.requests()? {
+                post(&write.json);
+            }
+        }
+        Ok(())
     }
 }
