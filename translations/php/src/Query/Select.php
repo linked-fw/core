@@ -286,10 +286,10 @@ final class Select extends Query
         return $this->toAsk()->exec($dataset);
     }
 
-    /** The answer: a list of rows, or for one node its row or null. */
+    /** The answer: a list of rows, or for one node its row or null. For null, or a context without a value, nothing is sent. */
     public function exec(?Dataset $dataset = null): mixed
     {
-        return $this->send($dataset);
+        return $this->query->hasNoSubject() ? null : $this->send($dataset);
     }
 
     /**

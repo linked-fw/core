@@ -76,6 +76,9 @@ final class Fields
             // An item may be left out with a condition: `$details ? $p->hobby : null`.
             return array_values(array_map(self::one(...), array_filter($result, static fn(mixed $item) => $item !== null)));
         }
+        if (\array_key_exists(0, $result)) {
+            throw new QueryException("Some fields of this selection have a name and some have none. Name them all, or none: fn (\$p) => ['name' => \$p->name, 'friends' => \$p->friends->count()].");
+        }
         $fields = [];
         foreach ($result as $name => $item) {
             if ($item !== null) {

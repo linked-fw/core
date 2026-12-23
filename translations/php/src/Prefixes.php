@@ -33,8 +33,8 @@ final class Prefixes
         if (str_contains($name, '://') || preg_match(self::IRI_SCHEMES, $name) === 1) {
             return $name;
         }
-        [$prefix, $local] = explode(':', $name, 2) + [1 => null];
-        if ($local === null) {
+        [$prefix, $local] = self::split($name);
+        if ($prefix === null) {
             throw new QueryException(\sprintf('"%s" is no IRI and no prefixed name (`ex:%s`).', $name, $name));
         }
 
@@ -52,9 +52,9 @@ final class Prefixes
     /** The IRI of a prefixed name whose prefix is known; any other string as it is. */
     public static function expand(string $name): string
     {
-        [$prefix, $local] = explode(':', $name, 2) + [1 => null];
+        [$prefix, $local] = self::split($name);
 
-        return $local !== null && isset(self::$namespaces[$prefix]) && !str_starts_with($local, '//')
+        return $prefix !== null && isset(self::$namespaces[$prefix]) && !str_starts_with($local, '//')
             ? self::$namespaces[$prefix] . $local
             : $name;
     }
@@ -63,5 +63,13 @@ final class Prefixes
     public static function tolerateUnknown(bool $tolerates): void
     {
         self::$toleratesUnknown = $tolerates;
+    }
+
+    /** @return array{string, string}|array{null, string} the prefix, if there is one, and the rest */
+    private static function split(string $name): array
+    {
+        $colon = strpos($name, ':');
+
+        return $colon === false ? [null, $name] : [substr($name, 0, $colon), substr($name, $colon + 1)];
     }
 }

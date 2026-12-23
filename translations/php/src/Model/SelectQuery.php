@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Model;
 
 use Linked\Meta\NodeShape;
+use Linked\Query\QueryContext;
 
 /** A select as data. Builders change their own copy of it only. */
 final class SelectQuery
@@ -50,4 +51,10 @@ final class SelectQuery
     public array $groupOrderBy = [];
 
     public function __construct(public readonly NodeShape $shape) {}
+
+    /** Whether there is no node to ask about: it was null, or is a context without a value. The answer is known then. */
+    public function hasNoSubject(): bool
+    {
+        return $this->isForNobody || $this->subject instanceof ContextId && QueryContext::idOf($this->subject->name) === null;
+    }
 }

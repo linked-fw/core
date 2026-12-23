@@ -47,7 +47,12 @@ abstract class Query
     /** Sends the query and gives the decoded answer. */
     final protected function send(?Dataset $dataset): mixed
     {
-        return json_decode(($dataset ?? Datasets::default())->send($this->toJson()), true, flags: \JSON_THROW_ON_ERROR);
+        $answer = ($dataset ?? Datasets::default())->send($this->toJson());
+        try {
+            return json_decode($answer, true, flags: \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
+            throw new QueryException(\sprintf('The dataset did not answer with JSON (%s).', $error->getMessage()), previous: $error);
+        }
     }
 
     /** For a query made from this one. */

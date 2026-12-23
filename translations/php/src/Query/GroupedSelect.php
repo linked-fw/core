@@ -40,8 +40,8 @@ final class GroupedSelect extends Query
     /**
      * Only the groups that meet a condition on one of the fields; several calls all have to hold.
      *
-     * Written with a closure that is given the field, `having('n', fn ($n) => $n->gt(1))`, or as
-     * `having('n', '>', 1)`.
+     * Written with a closure that is given the field, `having('n', fn (NumberExpression $n) => $n->gt(1))`,
+     * or as `having('n', '>', 1)`.
      *
      * @param mixed ...$condition a closure, an operator and a value, or a value
      */

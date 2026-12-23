@@ -3,6 +3,9 @@ includes:
     - vendor/phpstan/phpstan-phpunit/extension.neon
 
 parameters:
+    phpVersion:
+        min: 80200
+        max: 80599
     level: max
     paths:
         - src

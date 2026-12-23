@@ -35,7 +35,7 @@ final class AskQuery extends Query
 
     public function exec(?Dataset $dataset = null): bool
     {
-        if ($this->query->isForNobody) {
+        if ($this->query->hasNoSubject()) {
             return false;
         }
         $answer = $this->send($dataset);

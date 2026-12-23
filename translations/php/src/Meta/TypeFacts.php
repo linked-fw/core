@@ -45,7 +45,11 @@ final readonly class TypeFacts
                 $where,
             ));
         }
-        $facts = $type instanceof \ReflectionNamedType ? self::ofOne($type) : null;
+        $facts = $type instanceof \ReflectionNamedType ? self::ofOne(match ($type->getName()) {
+            'self' => $property->class,
+            'parent' => (string) get_parent_class($property->class),
+            default => $type->getName(),
+        }) : null;
         if ($facts === null && !$saysWhatValuesAre) {
             throw new ShapeException(\sprintf(
                 '%s has %s, which does not say what its values are. Use a scalar, DateTimeInterface, a backed enum, a shape class, `array` or `mixed`, or give `datatype`, `shape`, `class` or `nodeKind`.',
@@ -68,9 +72,8 @@ final readonly class TypeFacts
         );
     }
 
-    private static function ofOne(\ReflectionNamedType $type): ?self
+    private static function ofOne(string $name): ?self
     {
-        $name = $type->getName();
         if (is_a($name, \DateTimeInterface::class, true)) {
             return self::literal(Datatype::DateTime, LiteralType::Date);
         }

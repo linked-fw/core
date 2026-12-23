@@ -26,9 +26,12 @@ final class CountQuery extends Query
 
     public function exec(?Dataset $dataset = null): int
     {
+        if ($this->query->hasNoSubject()) {
+            return 0;
+        }
         $answer = $this->send($dataset);
 
-        return \is_int($answer) ? $answer : throw new QueryException(\sprintf('The dataset answered a count with %s.', get_debug_type($answer)));
+        return \is_int($answer) && $answer >= 0 ? $answer : throw new QueryException(\sprintf('The dataset answered a count with %s.', get_debug_type($answer)));
     }
 
     /** @internal */

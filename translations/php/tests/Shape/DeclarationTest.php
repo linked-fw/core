@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Tests\Shape;
+
+use Linked\Exception\QueryException;
+use Linked\Exception\ShapeException;
+use Linked\NodeKind;
+use Linked\Package;
+use Linked\Prefixes;
+use Linked\Shapes;
+use Linked\Tests\Fixtures\Declared;
+use Linked\Tests\Fixtures\People\Dog;
+use Linked\Tests\Fixtures\People\Person;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/** What a shape takes from the PHP it is written in, and where it is found. */
+final class DeclarationTest extends TestCase
+{
+    #[Test]
+    #[DataProvider('types')]
+    public function the_type_of_a_property_says_what_its_values_are(string $label, ?int $min, ?int $max, ?string $datatype, NodeKind $kind): void
+    {
+        $property = Shapes::of(Declared::class)->member($label);
+
+        self::assertNotNull($property);
+        self::assertSame([$min, $max, $datatype, $kind], [$property->minCount, $property->maxCount, $property->datatype, $property->nodeKind]);
+    }
+
+    /** @return iterable<string, array{string, ?int, ?int, ?string, NodeKind}> */
+    public static function types(): iterable
+    {
+        $xsd = 'http://www.w3.org/2001/XMLSchema#';
+        yield 'string' => ['string', 1, 1, $xsd . 'string', NodeKind::Literal];
+        yield 'int' => ['integer', null, 1, $xsd . 'integer', NodeKind::Literal];
+        yield 'float' => ['double', null, 1, $xsd . 'double', NodeKind::Literal];
+        yield 'another datatype' => ['decimal', null, 1, $xsd . 'decimal', NodeKind::Literal];
+        yield 'bool' => ['boolean', null, 1, $xsd . 'boolean', NodeKind::Literal];
+        yield 'date' => ['when', null, 1, $xsd . 'dateTime', NodeKind::Literal];
+        yield 'enum' => ['colour', null, 1, null, NodeKind::Literal];
+        yield 'self' => ['self', null, 1, null, NodeKind::Iri];
+        yield 'Node' => ['node', null, 1, null, NodeKind::Iri];
+        yield 'array' => ['tags', 1, null, $xsd . 'string', NodeKind::Literal];
+        yield 'another name' => ['and-more', null, 1, $xsd . 'string', NodeKind::Literal];
+    }
+
+    #[Test]
+    public function only_properties_with_the_attribute_count(): void
+    {
+        self::assertNull(Shapes::of(Declared::class)->member('plain'));
+        self::assertSame(Declared::class, Shapes::of(Declared::class)->member('self')?->valueNodeShape()->class);
+    }
+
+    #[Test]
+    public function shapes_are_found_by_iri_and_by_class(): void
+    {
+        $person = Shapes::of(Person::class);
+
+        self::assertSame($person, Shapes::byIri($person->id));
+        self::assertSame($person, Shapes::describing((string) $person->effectiveTargetClass()));
+        self::assertNull(Shapes::tryByIri('https://example.org/none'));
+        self::assertContains(Shapes::of(Dog::class), Shapes::all());
+
+        $this->expectException(ShapeException::class);
+        Shapes::byIri('https://example.org/none');
+    }
+
+    #[Test]
+    public function a_package_gives_its_shapes_their_iris(): void
+    {
+        $package = Package::register('@acme/Field Work', namespace: 'Acme\Nothing\Here', baseUri: 'https://acme.example');
+
+        self::assertSame('https://acme.example/shape/field-work/Tent', $package->shapeIri('Tent'));
+        self::assertSame('https://acme.example/pkg/field-work/graph/shapes', $package->shapesGraph());
+        self::assertSame('https://linked.cm/shape/acme-declared/Declared', Shapes::iriOf(Declared::class));
+    }
+
+    #[Test]
+    public function prefixes_are_expanded_and_iris_are_not(): void
+    {
+        self::assertSame('https://data.example.org/a:b', Prefixes::resolve('ex:a:b'));
+        self::assertSame('urn:x:y', Prefixes::resolve('urn:x:y'));
+        self::assertSame('https://x.org/a', Prefixes::resolve('https://x.org/a'));
+
+        $this->expectException(QueryException::class);
+        $this->expectExceptionMessage("Prefixes::add('none', ");
+        Prefixes::resolve('none:x');
+    }
+}
