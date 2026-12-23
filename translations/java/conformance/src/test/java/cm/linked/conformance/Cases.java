@@ -38,6 +38,14 @@ final class Cases {
      */
     record DoesNotCompile(String reason, String code, String error) implements Entry {}
 
+    /**
+     * A query that core refuses, and this library writes as core writes another case.
+     *
+     * @param other the case with the same meaning
+     * @param json builds it and gives its JSON
+     */
+    record SameAs(String other, Supplier<String> json) implements Entry {}
+
     Cases feature(String id) {
         this.feature = id;
         return this;
@@ -45,6 +53,10 @@ final class Cases {
 
     Cases query(String name, Supplier<Query> query) {
         return put(name, new Wire(() -> query.get().toJson()));
+    }
+
+    Cases queryLike(String name, String other, Supplier<Query> query) {
+        return put(name, new SameAs(other, () -> query.get().toJson()));
     }
 
     /** Like {@link #query}, with the JSON that a dataset gets. */

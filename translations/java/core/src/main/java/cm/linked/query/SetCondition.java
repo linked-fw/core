@@ -5,9 +5,8 @@ import cm.linked.wire.Term;
 /**
  * A condition on the members of a set, such as {@code p.friends().any(f -> f.name.eq("Moa"))}.
  *
- * <p>Further conditions follow it: {@code p.friends().any(…).and(p.name.eq("Semmy"))}. The other order is not a query:
- * the JSON has no form for a computed condition that is followed by one on a set, so {@code
- * p.name.eq("Semmy").and(p.friends().any(…))} does not compile.
+ * <p>It combines with other conditions in either order. The JSON only has a form with the set first, so {@code
+ * p.name.eq("Semmy").and(p.friends().any(…))} is written as {@code p.friends().any(…).and(p.name.eq("Semmy"))}.
  */
 public final class SetCondition implements Condition {
 

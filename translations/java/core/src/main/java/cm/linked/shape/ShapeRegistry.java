@@ -41,7 +41,7 @@ public final class ShapeRegistry {
                 .findFirst();
     }
 
-    /** Adds a shape that was built by hand. A generated model needs no call. */
+    /** Adds a shape that was built by hand, unless there is one with its IRI. A generated model needs no call. */
     public static void register(ShapeDefinition shape) {
         synchronized (SHAPES) {
             SHAPES.putIfAbsent(shape.id(), shape);

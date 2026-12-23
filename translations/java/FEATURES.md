@@ -1,0 +1,98 @@
+# Features
+
+Every feature of the wire contract, how it reads in Java, and what tests it.
+
+- `done`: every case of the feature gives the exact JSON of the contract, or is refused as the case says.
+- `todo`: not there yet.
+
+`FeaturesTest` compares this table with `features.json` of the contract. A refused case may be refused by the compiler: those are marked with `doesNotCompile` in the tests, each with its reason, and `NotExpressibleTest` checks that they really do not compile. In the examples `p` is a person and `Linked.*` is imported statically.
+
+| Feature | Status | In Java | Tests |
+| --- | --- | --- | --- |
+| `shape.iri` | done | `@LinkedPackage(name = "@acme/crm", baseUri = "…")` in `package-info.java`; `@LinkedShape(name = "…")` | `ShapeCases`, `ShapesTest` |
+| `shape.options` | done | `@LinkedShape(targetClass = "…", description = "…", closed = true, dependent = true)` | `ShapesTest` |
+| `shape.cardinality` | done | `String name()`, `Set<String> tags()`, `required = true`, `minCount = 1`, `maxCount = 3` | `ShapesTest`, `ProcessorTest` |
+| `shape.literal` | done | from the Java type; `datatype = XSD.TIME` for another one | `ShapesTest`, `ProcessorTest` |
+| `shape.relation` | done | `Person author()`, `Set<Shape> topics()` with `valueClass = "…"`, `Shape license()` | `ShapesTest` |
+| `shape.node-kind` | done | `nodeKind = {NodeKind.IRI, NodeKind.LITERAL}`; `Set<Object>` for anything | `ShapesTest` |
+| `shape.owned` | done | `owned = true` | `ShapesTest` |
+| `shape.constraints` | done | `minLength`, `maxInclusive`, `pattern`, `in`, `hasValue`, `lessThan`, … | `ShapesTest`, `ValueCases` |
+| `shape.display` | done | `name`, `description`, `order`, `group`, `displayRank`, `displayHidden` | `ShapesTest` |
+| `shape.lists` | done | `List<String> keywords()`, `List<Shape>`, `List<Object>` | `ShapeCases`, `ShapesTest` |
+| `shape.paths` | done | `path = "^ex:knows/ex:name"` | `ShapeCases`, `ShapesTest`, `PathExpressionTest` |
+| `shape.inheritance` | done | `interface Employee extends Person`, `@Override`, `@Disallowed` | `ShapeCases`, `ShapesTest`, `ProcessorTest` |
+| `shape.labels` | done | the processor refuses `$…`, `and`, `or` and `not` | `ShapeCases` |
+| `shape.owned-refusals` | done | the processor refuses `owned` without a value shape | `ShapeCases` |
+| `select.fields` | done | `Person_.select(p -> fields(p.name, p.friends().name))` | `SelectCases` |
+| `select.object` | done | `p.name.as("title")` | `SelectCases` |
+| `select.subselect` | done | `p.friends().select(f -> fields(f.name, f.hobby))` | `SelectCases` |
+| `select.class-relation` | done | `a.topics().label`, `a.topics().as(Topic_.SHAPE).name` | `SelectCases` |
+| `select.all` | done | `Person_.selectAll()`, `p.friends().selectAll()` | `SelectCases` |
+| `select.inline-filter` | done | `p.friends().filter(f -> f.name.eq("Moa")).name` | `SelectCases` |
+| `select.size` | done | `p.friends().size().as("n")` | `SelectCases` |
+| `select.nested-paging` | done | `p.friends().select(…).orderBy("name", DESC).limit(5)` | `SelectCases` |
+| `select.cast` | done | `p.pets().as(Dog_.SHAPE).guardDogLevel` | `SelectCases` |
+| `select.type` | done | `p.rdfType()` | `SelectCases` |
+| `select.preload` | done | `p.bestFriend().preload(card)`, `select.preload("bestFriend", card)` | `SelectCases` |
+| `select.target` | done | `.forId("ex:p1")`, `.forIds(…)`, `.forAll()`, `.one()` | `SelectCases` |
+| `select.paging` | done | `.limit(10).offset(20)` | `SelectCases` |
+| `select.sort` | done | `.orderBy(p -> fields(p.hobby, p.name), DESC)` | `SelectCases` |
+| `select.minus` | done | `.minus(Employee_.SHAPE)`, `.minus(p -> p.hobby)`, `.minus(p -> p.hobby.eq("Chess"))` | `SelectCases` |
+| `select.graphs` | done | `.from("urn:graph:a", Graphs.DEFAULT)` | `SelectCases` |
+| `select.builder` | done | `Person_.select("name", "friends.name")`, `DynamicShape.of(iri).select(p -> p.string("name"))` | `SelectCases`, `DynamicShapeTest` |
+| `select.combinations` | done | all of these together | `SelectCases` |
+| `select.list-refusals` | done | the path of a list has no operations, so they do not compile | `SelectCases` |
+| `transactions` | done | `.inTransaction("t-1")` | `RawCases` |
+| `where.equals` | done | `p.name.eq("Semmy")`, `p.bestFriend().eq(ref)` | `WhereCases` |
+| `where.implicit-some` | done | `p.friends().name.has("Moa")` | `WhereCases` |
+| `where.compare` | done | `eq`, `ne`, `lt`, `le`, `gt`, `ge` | `WhereCases` |
+| `where.one-of` | done | `p.hobby.in("Chess", "Go")`, `notIn` | `WhereCases` |
+| `where.logic` | done | `a.and(b).or(c)`, `a.not()`, `not(a)` | `WhereCases` |
+| `where.quantifiers` | done | `p.friends().any(f -> …)`, `all`, `none` | `WhereCases` |
+| `where.quantifier-nesting` | done | `p.friends().any(f -> f.friends().all(g -> …))` | `WhereCases` |
+| `where.quantifier-logic` | done | `p.friends().any(…).and(p.name.eq("Semmy"))`, in either order | `WhereCases` |
+| `where.cast` | done | `p.pets().as(Dog_.SHAPE).any(d -> d.guardDogLevel.gt(2))` | `WhereCases` |
+| `where.existence` | done | `p.hobby.isNotNull()`, `isNull()` | `WhereCases` |
+| `where.terms` | done | `p.isIri()`, `p.isBlank()`, `p.str()` | `WhereCases` |
+| `where.size` | done | `p.friends().size().gt(2)` | `WhereCases` |
+| `where.special-labels` | done | properties called `label`, `type` or `count` | `WhereCases` |
+| `context` | done | `Context.named("user")`, `.withValue(ref)`, `user.as(Person_.SHAPE).name` | `RawCases` |
+| `expr.arithmetic` | done | `plus`, `minus`, `times`, `divide`, `abs`, `round`, `ceil`, `floor`, `power` | `ExpressionCases` |
+| `expr.compare` | done | `p.name.eq("Moa").as("isMoa")` | `ExpressionCases` |
+| `expr.string` | done | `concat`, `contains`, `substr`, `replaceAll`, `likeRegex`, `upper`, `lower`, `length`, … | `ExpressionCases` |
+| `expr.date` | done | `year()`, `month()`, `day()`, `hour()`, `minute()`, `second()`, `timezone()`, `tz()` | `ExpressionCases` |
+| `expr.null` | done | `p.hobby.coalesce("none")` | `ExpressionCases` |
+| `expr.type` | done | `str`, `iri`, `isLiteral`, `isNumeric`, `lang`, `datatype` | `ExpressionCases` |
+| `expr.hash` | done | `md5`, `sha256`, `sha512` | `ExpressionCases` |
+| `expr.functions` | done | `now()`, `concat(…)`, `coalesce(…)`, `ifThenElse(…)`, `count()`, `not(…)` | `ExpressionCases` |
+| `expr.aggregates` | done | `m.scores.max()`, `min()`, `countDistinct()` | `ExpressionCases` |
+| `expr.fields` | done | `p.name.length().as("len")` | `ExpressionCases` |
+| `expr.where` | done | `p.name.length().gt(5)` | `ExpressionCases` |
+| `values.numbers` | done | any `Number`, checked against the datatype | `ValueCases`, `JsonTest` |
+| `values.strings` | done | `String` | `ValueCases`, `JsonTest` |
+| `values.dates` | done | `Instant`, `OffsetDateTime`, `ZonedDateTime`, `LocalDate` | `ValueCases` |
+| `values.booleans` | done | `boolean` | `ValueCases` |
+| `create` | done | `Person_.create(p -> p.name("Moa").hobby("Chess"))` | `MutationCases` |
+| `create.nested` | done | `.bestFriend(f -> f.name("Jinx"))`, `.pets(Dog_.data().guardDogLevel(3))` | `MutationCases` |
+| `mutation.lists` | done | `.keywords("b", "a")`, `RdfList.of("a", ref)` | `MutationCases` |
+| `update` | done | `Person_.update(p -> p.hobby("Chess")).forId(id)`, `.unsetHobby()` | `MutationCases` |
+| `update.set-change` | done | `.addFriends(ref)`, `.removeFriends(ref)` | `MutationCases` |
+| `update.expression` | done | `Dog_.update((d, dog) -> d.guardDogLevel(dog.guardDogLevel.plus(1)))` | `MutationCases` |
+| `update.bulk` | done | `.forAll()`, `.where(p -> …)` | `MutationCases` |
+| `upsert` | done | `Person_.upsert(p -> p.name("Moa")).forId(id)` | `MutationCases` |
+| `delete` | done | `Person_.delete(ref)`, `deleteAll()`, `deleteWhere(p -> …)` | `MutationCases` |
+| `delete.shapeless` | done | `Shape_.delete(ref)` | `MutationCases` |
+| `validation` | done | `InvalidDataException`, with every problem | `ValueCases`, `InvalidDataTest` |
+| `count` | done | `Person_.count()`, `select.count()` | `RawCases` |
+| `ask` | done | `Person_.exists(id)`, `select.exists()`, `Ask.node(ref)` | `RawCases` |
+| `group-by` | done | `.groupBy("hobby").having("n", n -> n.gt(1)).orderBy("n", DESC)` | `GroupCases` |
+| `group-by.refusals` | done | refused by `groupBy` and by what follows it | `GroupCases` |
+| `triples` | done | `Triples.forNode(ref).withPredicate(ref).limit(10)` | `RawCases` |
+| `triples.terms` | done | `TripleTerms.objects(a, b).from("urn:graph:a")` | `RawCases` |
+| `graph-queries` | done | `OntologyGraph_.update(iri, g -> g.version("1.1.0")).replaceContent(turtle)` | `RawCases` |
+| `fieldset` | done | `FieldSet.of(Person_.SHAPE, "name", "friends.name")` | `FieldSetCases` |
+| `fieldset.all` | done | `FieldSet.all(Person_.SHAPE, 2)` | `FieldSetCases` |
+| `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet.merge(…)` | `FieldSetCases` |
+| `fixtures.queries` | done | the queries that stores are tested with | `FixtureCases` |
+| `fixtures.counts` | done | the same, for counts | `FixtureCases` |
+| `fixtures.asks` | done | the same, for asks | `FixtureCases` |

@@ -1,0 +1,227 @@
+package cm.linked.processor;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import cm.linked.processor.Compiler.Problem;
+import cm.linked.processor.Compiler.Result;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/** What the annotation processor generates, and what it says about wrong declarations. */
+class ProcessorTest {
+
+    private static final String START =
+            """
+            package acme.crm;
+            import cm.linked.*;
+            import cm.linked.shape.*;
+            import java.util.*;
+            import java.time.*;
+            """;
+
+    private static final Map<String, String> PACKAGE = Map.of(
+            "acme.crm.package-info", "@cm.linked.shape.LinkedPackage(name = \"@acme/crm\") package acme.crm;");
+
+    private static Result compile(String declarations) {
+        Map<String, String> files = new java.util.TreeMap<>(PACKAGE);
+        files.put("acme.crm.Shapes", START + declarations);
+        return Compiler.compile(files);
+    }
+
+    private static String shape(String member) {
+        return "@LinkedShape interface Thing extends Shape { " + member + " }";
+    }
+
+    private static String errorOf(String declarations) {
+        List<Problem> errors = compile(declarations).errors();
+        assertTrue(!errors.isEmpty(), "No error");
+        return errors.get(0).message();
+    }
+
+    @Test
+    void generatesAModelWithoutWarnings() {
+        Result result = compile(shape(
+                """
+                @Property(path = "https://acme.example/name") String name();
+                @Property(path = "https://acme.example/born") LocalDate born();
+                @Property(path = "https://acme.example/parts") Set<Thing> parts();
+                @Property(path = "https://acme.example/tags") List<String> tags();
+                """));
+        assertEquals(List.of(), result.problems());
+        assertEquals(
+                "acme.crm.Thing_$Provider\n", result.generated().get("META-INF/services/cm.linked.shape.ShapeProvider"));
+        String model = result.generated().get("acme.crm.Thing_");
+        assertTrue(model.contains("public final StringPath name;"), model);
+        assertTrue(model.contains("public final DateTimePath<LocalDate> born;"), model);
+        assertTrue(model.contains("public final ListPath tags;"), model);
+        assertTrue(model.contains("Thing_.NodeSet parts()"), model);
+    }
+
+    @Test
+    void keepsShapesThatNameEachOther() {
+        Result result = compile(
+                """
+                @LinkedShape interface Person extends Shape {
+                    @Property(path = "https://acme.example/employer") Company employer();
+                }
+                @LinkedShape interface Company extends Shape {
+                    @Property(path = "https://acme.example/staff") Set<Person> staff();
+                    @Property(path = "https://acme.example/parent") Company parent();
+                }
+                """);
+        assertEquals(List.of(), result.problems());
+    }
+
+    /** Labels that are also methods of every node, of every object, or words of Java. */
+    @Test
+    void keepsClashingNamesApart() {
+        Result result = compile(shape(
+                """
+                @Property(path = "https://acme.example/a") Set<Thing> size();
+                @Property(path = "https://acme.example/b") Thing select();
+                @Property(path = "https://acme.example/c") String str();
+                @Property(path = "https://acme.example/d", label = "class") String clazz();
+                @Property(path = "https://acme.example/e") Set<Thing> selectAll();
+                @Property(path = "https://acme.example/f") Integer eq();
+                @Property(path = "https://acme.example/g") Thing rdfType();
+                @Property(path = "https://acme.example/h") Thing unset();
+                @Property(path = "https://acme.example/i", label = "toString") Thing text();
+                @Property(path = "https://acme.example/j", label = "hashCode") Set<Thing> hash();
+                @Property(path = "https://acme.example/k", label = "getClass") Thing kind();
+                """));
+        assertEquals(List.of(), result.problems());
+        assertTrue(result.generated().get("acme.crm.Thing_").contains("\"hashCode\""));
+    }
+
+    @Test
+    void readsShapesInOtherShapes() {
+        Result result = compile(
+                """
+                interface Shapes {
+                    @LinkedShape interface Order extends Shape {
+                        @Property(path = "https://acme.example/line", owned = true) Set<Line> lines();
+                    }
+                    @LinkedShape interface Line extends Shape {
+                        @Property(path = "https://acme.example/amount") int amount();
+                    }
+                }
+                """);
+        assertEquals(List.of(), result.problems());
+        assertTrue(result.generated().containsKey("acme.crm.Shapes_Order_"), result.generated()::toString);
+    }
+
+    @Test
+    void findsThePackageAbove() {
+        Result result = Compiler.compile(Map.of(
+                "acme.crm.package-info", PACKAGE.get("acme.crm.package-info"),
+                "acme.crm.sales.Deal",
+                        "package acme.crm.sales; import cm.linked.shape.*;"
+                                + " @LinkedShape public interface Deal extends Shape {}"));
+        assertEquals(List.of(), result.problems());
+        assertTrue(result.generated().get("acme.crm.sales.Deal_").contains("@acme/crm"));
+    }
+
+    @Test
+    void allowsMethodsWithABody() {
+        assertEquals(
+                List.of(),
+                compile(shape("@Property(path = \"https://acme.example/n\") String name();"
+                                + " default String shout() { return name() + \"!\"; }"))
+                        .problems());
+    }
+
+    @Test
+    void reportsEveryWrongShape() {
+        List<Problem> errors = compile(
+                        """
+                        @LinkedShape interface A extends Shape { String name(); }
+                        @LinkedShape interface B extends Shape { @Property(path = "nope") String name(); }
+                        """)
+                .errors();
+        assertEquals(List.of(6L, 7L), errors.stream().map(Problem::line).toList());
+    }
+
+    @Test
+    void takesBackADeactivation() {
+        Result result = compile(
+                """
+                @LinkedShape interface Old extends Shape {
+                    @Property(path = "https://acme.example/n", deactivated = true) String note();
+                }
+                @LinkedShape interface New extends Old {
+                    @Override @Property(path = "https://acme.example/n", deactivated = false) String note();
+                }
+                """);
+        assertEquals(List.of(), result.problems());
+        assertTrue(result.generated().get("acme.crm.New_").contains(".active()"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            quoteCharacter = '\0',
+            textBlock =
+                    """
+                    String name();                                                          | needs @Property(path = "…")
+                    @Property(path = "https://a.example/n") String name(int x);             | without parameters
+                    @Property(path = "nope") String name();                                 | full IRI or a prefixed name
+                    @Property(path = "https://a.example/n") Optional<String> name();        | Declare the value itself
+                    @Property(path = "https://a.example/n") LocalDateTime at();             | Declare Instant, OffsetDateTime or ZonedDateTime
+                    @Property(path = "https://a.example/n") Set tags();                     | Say what is in it: Set<String>
+                    @Property(path = "https://a.example/n") Thread worker();                | Annotate it with @LinkedShape
+                    @Property(path = "https://a.example/n") DayOfWeek day();                | An enum has no IRI
+                    @Property(path = "https://a.example/n") List<Thing> parts();            | members of a list have no shape
+                    @Property(path = "https://a.example/n") Set<Set<String>> tags();        | collection of collections
+                    @Property(path = "https://a.example/n", maxCount = 1) Set<String> a();  | declare it without the Set
+                    @Property(path = "https://a.example/n", maxCount = 3) String a();       | declare a Set
+                    @Property(path = "https://a.example/n", maxCount = 0) String a();       | @Disallowed
+                    @Property(path = "https://a.example/n", required = true, minCount = 1) String a(); | give one of them
+                    @Property(path = "https://a.example/n", datatype = XSD.INTEGER) String a(); | not of the declared type
+                    @Property(path = "https://a.example/n", datatype = "xsd:string") String a(); | takes a full IRI
+                    @Property(path = "https://a.example/n", valueClass = "https://a.example/C") String a(); | valueClass is for relations
+                    @Property(path = "https://a.example/n", in = {"1", "x"}) Integer a();   | "x" is none
+                    @Property(path = "https://a.example/n", pattern = "(") String a();      | pattern
+                    @Disallowed String a();                                                 | inherits no such property
+                    """)
+    void explains(String member, String message) {
+        String error = errorOf(shape(member));
+        assertTrue(error.contains(message), error);
+    }
+
+    @Test
+    void explainsWrongForms() {
+        assertTrue(errorOf("@LinkedShape class Thing {}").contains("A shape is an interface"));
+        assertTrue(errorOf("@LinkedShape interface Thing {}").contains("extends Shape, or another shape"));
+        assertTrue(errorOf("interface Odd extends Shape {} @LinkedShape interface Thing extends Odd {}")
+                .contains("Odd is no @LinkedShape"));
+        assertTrue(errorOf("@LinkedShape interface Thing<T> extends Shape {}").contains("type parameters"));
+        assertTrue(errorOf("@LinkedShape(targetClass = \"Thing\") interface Thing extends Shape {}")
+                .contains("targetClass takes a full IRI"));
+        assertTrue(errorOf(shape("@Property(path = \"https://a.example/n\") String a();"
+                        + " @Property(path = \"https://a.example/m\", label = \"a\") String b();"))
+                .contains("label 'a' too"));
+        assertTrue(errorOf("interface Plain { @Property(path = \"https://a.example/n\") String a(); }")
+                .contains("only means something in an interface with @LinkedShape"));
+        assertTrue(Compiler.compile(Map.of(
+                        "lost.Thing", "package lost; @cm.linked.shape.LinkedShape interface Thing"
+                                + " extends cm.linked.shape.Shape {}"))
+                .errors()
+                .get(0)
+                .message()
+                .contains("@LinkedPackage(name = \"@acme/crm\") to lost"));
+    }
+
+    @Test
+    void refusesThePathOfAnotherProperty() {
+        String error = errorOf(shape(
+                """
+                @Property(path = "https://acme.example/n") String a();
+                @Property(path = "https://acme.example/n") String b();
+                """));
+        assertTrue(error.contains("path"), error);
+    }
+}

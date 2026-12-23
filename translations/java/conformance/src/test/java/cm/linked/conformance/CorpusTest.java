@@ -12,6 +12,7 @@ import cm.linked.Prefixes;
 import cm.linked.conformance.Cases.DoesNotCompile;
 import cm.linked.conformance.Cases.Entry;
 import cm.linked.conformance.Cases.Refused;
+import cm.linked.conformance.Cases.SameAs;
 import cm.linked.conformance.Cases.Wire;
 import cm.linked.fixtures.notes.Field;
 import java.util.LinkedHashMap;
@@ -77,6 +78,16 @@ class CorpusTest {
                             || refusal instanceof UnsupportedOperationException,
                     () -> "Not a deliberate refusal: " + refusal);
             assertTrue(refusal.getMessage().length() > 20, () -> "Says too little: " + refusal.getMessage());
+        }
+        if (entry instanceof SameAs query) {
+            assertNull(one.wire());
+            String wire = Contract.cases().stream()
+                    .filter(other -> other.id().equals(query.other()))
+                    .findFirst()
+                    .orElseThrow()
+                    .wire();
+            assertNotNull(wire);
+            assertEquals(wire, query.json().get());
         }
         // What does not compile is checked in one go, by NotExpressibleTest.
     }

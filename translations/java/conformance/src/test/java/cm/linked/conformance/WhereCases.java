@@ -323,18 +323,15 @@ final class WhereCases {
                         "not-chain-three",
                         people(p -> hasJinx(p).and(p.name.eq("Semmy")).or(p.hobby.eq("Go")).not()))
                 .query("not-twice", people(p -> not(hasJinx(p).and(p.name.eq("Semmy"))).not()))
-                .doesNotCompile(
+                // Core refuses this order. Here it is written the way core writes the other one.
+                .queryLike(
                         "condition-first",
-                        "a computed condition takes no condition on a set after it; the set goes first",
-                        "Person_.select(p -> p.name)"
-                                + ".where(p -> p.name.eq(\"Semmy\").and(p.friends().any(f -> f.name.eq(\"Jinx\"))))",
-                        "SetCondition cannot be converted to BooleanExpression")
-                .doesNotCompile(
+                        "where.quantifier-logic/and-condition",
+                        people(p -> p.name.eq("Semmy").and(hasJinx(p))))
+                .queryLike(
                         "condition-first-or",
-                        "a computed condition takes no condition on a set after it; the set goes first",
-                        "Person_.select(p -> p.name)"
-                                + ".where(p -> p.name.eq(\"Semmy\").or(p.friends().any(f -> f.name.eq(\"Jinx\"))))",
-                        "SetCondition cannot be converted to BooleanExpression");
+                        "where.quantifier-logic/or-condition",
+                        people(p -> p.name.eq("Semmy").or(hasJinx(p))));
     }
 
     private static SetCondition hasJinx(Person_.Node p) {
