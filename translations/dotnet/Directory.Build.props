@@ -7,6 +7,5 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
 </Project>

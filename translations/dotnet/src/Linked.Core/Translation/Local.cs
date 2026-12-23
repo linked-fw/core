@@ -40,10 +40,11 @@ internal static partial class Local
     }
 
     /// <summary>The expression as the developer wrote it, more or less: captured variables by their name.</summary>
-    public static string Show(Expression expression) => Closure().Replace(expression.ToString(), "");
+    public static string Show(Expression expression) => CompilerNames().Replace(expression.ToString(), "");
 
-    [GeneratedRegex(@"value\([^()]*\)\.")]
-    private static partial Regex Closure();
+    /// <summary>The names the compiler gives to closures and anonymous types.</summary>
+    [GeneratedRegex(@"value\([^()]*\)\.|<>\w+(`\d+)?")]
+    private static partial Regex CompilerNames();
 
     private sealed class QueryPartFinder(IReadOnlyDictionary<ParameterExpression, Term> scope) : ExpressionVisitor
     {

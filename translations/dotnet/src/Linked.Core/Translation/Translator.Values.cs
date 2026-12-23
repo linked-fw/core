@@ -47,7 +47,7 @@ internal sealed partial class Translator
                 continue;
             }
 
-            if (!binding.Member.IsDefined(typeof(PropertyAttribute), inherit: true))
+            if (!ShapeReader.IsProperty(binding.Member))
             {
                 throw Unsupported(description, $"{binding.Member.Name} is no property of the shape: it has no [Property(…)].");
             }

@@ -55,6 +55,10 @@ internal static class ShapeReader
         return new ShapeMetadata(identity, parent, properties);
     }
 
+    /// <summary>Whether a member of a shape class is a property of the shape, allowed or not.</summary>
+    public static bool IsProperty(MemberInfo member) =>
+        member.IsDefined(typeof(PropertyAttribute)) || member.IsDefined(typeof(DisallowedAttribute));
+
     /// <summary>The label a C# property has in queries.</summary>
     public static string LabelOf(MemberInfo member) =>
         member.GetCustomAttribute<PropertyAttribute>()?.Label ?? CamelCase(member.Name);

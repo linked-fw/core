@@ -218,7 +218,7 @@ internal static class MutationCases
         ["number-for-string"] = () => Linked<Article>.Update(new NodeData { { "title", 1 } }).For(Entity("a1")),
         ["nan"] = () => Linked<Metric>.Create(new NodeData { { "score", double.NaN } }),
         ["infinity"] = () => Linked<Metric>.Create(new NodeData { { "rating", double.PositiveInfinity } }),
-        ["bad-time"] = () => Linked<Article>.Update(p => new Article { Embargo = new TimeOnly(25, 0, 0) }).For(Entity("a1")),
+        ["bad-time"] = () => Linked<Article>.Update(new NodeData { { "embargo", "25:00:00" } }).For(Entity("a1")),
         ["min-inclusive"] = () => Linked<Article>.Update(p => new Article { Rating = -1 }).For(Entity("a1")),
         ["max-inclusive"] = () => Linked<Article>.Update(p => new Article { Rating = 5.1m }).For(Entity("a1")),
         ["min-exclusive"] = () => Linked<Article>.Update(p => new Article { WordCount = 0 }).For(Entity("a1")),

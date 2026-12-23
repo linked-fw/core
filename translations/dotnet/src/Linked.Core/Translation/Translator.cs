@@ -130,6 +130,8 @@ internal sealed partial class Translator
                 return new Field(term, name);
             case QuantifierTerm:
                 throw Unsupported(expression, "a condition on the members of a relation cannot be a field. Use it in Where.");
+            case GroupValuesTerm:
+                throw Unsupported(expression, "a row holds keys and aggregates only: Count, Min, Max, or a value of g.Key.");
             default:
                 throw Unsupported(expression, "a field must read the node.");
         }
@@ -234,7 +236,7 @@ internal sealed partial class Translator
 
     private static Term ReadProperty(Term receiver, MemberExpression member)
     {
-        if (!member.Member.IsDefined(typeof(PropertyAttribute)) && !member.Member.IsDefined(typeof(DisallowedAttribute)))
+        if (!ShapeReader.IsProperty(member.Member))
         {
             throw Unsupported(member, "it is no property of the shape: only members with [Property(…)] can be queried.");
         }

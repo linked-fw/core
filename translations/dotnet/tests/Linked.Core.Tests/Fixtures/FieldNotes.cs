@@ -134,7 +134,7 @@ public class PressReleaseShape : Article
 [Shape(Ns.Field + "Route", Package = Packages.FieldNotes)]
 public class Route : Shape
 {
-    [Property("field:iri")]
+    [Property(Ns.Field + "iri")]
     public string? Iri { get; set; }
 
     [Property("field:prefixed")]
@@ -164,7 +164,7 @@ public class Route : Shape
     [Property("!(field:next|^field:next)")]
     public IReadOnlyList<Route> Negated { get; set; } = [];
 
-    [Property("(field:a|^field:b)/field:c+")]
+    [Property($"(field:a|^field:b)/<{Ns.Field}c>+")]
     public IReadOnlyList<string> Grouped { get; set; } = [];
 
     [Property("<urn:field:d>")]

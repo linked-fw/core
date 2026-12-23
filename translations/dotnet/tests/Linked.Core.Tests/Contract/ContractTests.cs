@@ -7,7 +7,10 @@ namespace Linked.Tests.Contract;
 /// <summary>Every case of the contract, byte for byte.</summary>
 public class ContractTests(ITestOutputHelper output)
 {
-    static ContractTests()
+    static ContractTests() => Prepare();
+
+    /// <summary>The prefixes and shapes the contract is written with.</summary>
+    internal static void Prepare()
     {
         Prefixes.Add("field", Fixtures.Ns.Field);
         Prefixes.Add("ex", "https://data.example.org/");
