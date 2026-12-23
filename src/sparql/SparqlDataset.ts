@@ -97,7 +97,9 @@ import {inProduction} from '../utils/inProduction.js';
 import {lower} from '../queries/lower.js';
 import {attachCatalog, catalogOf} from '../utils/ShapeClass.js';
 import {graphs} from '../ontologies/graphs.js';
-import {throughHierarchy} from './storeForm.js';
+import {coreOntology} from '../ontologies/linked-core.js';
+import {throughHierarchy, withChainedClasses} from './storeForm.js';
+import {cachedChainClasses, findChainClasses, invalidateChainClasses} from './hierarchyGraphs.js';
 import {sharedState} from '../utils/sharedState.js';
 import {reserveGraphPrefixes} from '../utils/graphTargets.js';
 import type {DefaultGraphTermsReplace} from '../queries/defaultGraphTerms.js';
@@ -179,7 +181,7 @@ export abstract class SparqlDataset implements IDataset {
    */
   async replaceDefaultGraphTerms(request: DefaultGraphTermsReplace): Promise<void> {
     const sparql = defaultGraphTermsToSparql(request, undefined, this.options?.defaultGraphName);
-    if (sparql) await this.executeSparqlUpdate(sparql);
+    if (sparql) await this.sendHierarchyUpdate(sparql);
   }
 
   /**
@@ -217,6 +219,62 @@ export abstract class SparqlDataset implements IDataset {
    */
   protected graphRouting(): ShapeGraphRouting | undefined {
     return graphRoutingFor(this);
+  }
+
+  /**
+   * What `build` writes, with the chains of subclasses across `SparqlOptions.hierarchyGraphs`: it is
+   * built once to learn which classes it checks, and again with what was found of them. Without
+   * those graphs it is built once and nothing is asked.
+   */
+  private async compiled<T>(options: SparqlCompileOptions | undefined, build: (options: SparqlCompileOptions | undefined) => T): Promise<T> {
+    const names = options?.typeChecks === 'hierarchy' ? options.hierarchyGraphs : undefined;
+    if (!names || names.length < 2) return build(options);
+    const found = new Map<string, readonly string[]>();
+    for (;;) {
+      const missing = new Set<string>();
+      const out = build({
+        ...options,
+        chainClasses: (classIri) => {
+          const known = found.get(classIri);
+          if (!known) missing.add(classIri);
+          return known ?? [];
+        },
+      });
+      if (missing.size === 0) return out;
+      await Promise.all([...missing].map(async (c) => found.set(c, await this.chainClasses(c, names))));
+    }
+  }
+
+  private chainClasses(classIri: string, names: readonly string[]): Promise<readonly string[]> {
+    return cachedChainClasses(this.graphRegistryKey(), classIri, () =>
+      findChainClasses(classIri, names, async (sparql) => {
+        const json = await this.executeSparqlSelect(sparql);
+        if (!isSparqlSelectResults(json)) throw new Error('Expected a SPARQL SELECT result set when reading the class hierarchy.');
+        return json.results.bindings.flatMap((b) => (b.c ? [b.c.value] : []));
+      }),
+    );
+  }
+
+  /**
+   * Forget what is known of this dataset's class hierarchy (`SparqlOptions.hierarchyGraphs`): the
+   * next query asks again. For a store that writes besides the methods here; they call it themselves.
+   */
+  protected invalidateClassHierarchy(): void {
+    invalidateChainClasses(this.graphRegistryKey());
+  }
+
+  /** Send an update that may change the class hierarchy. */
+  private async sendHierarchyUpdate(sparql: string): Promise<void> {
+    try {
+      await this.executeSparqlUpdate(sparql);
+    } finally {
+      this.invalidateClassHierarchy();
+    }
+  }
+
+  /** Send a create or update of instances: it changes the hierarchy only when it names `rdfs:subClassOf`. */
+  private sendInstanceUpdate(sparql: string): Promise<void> {
+    return sparql.includes('subClassOf') ? this.sendHierarchyUpdate(sparql) : this.executeSparqlUpdate(sparql);
   }
 
   /** The compile options of a read: routed unless the read names its graphs (`.from()`). */
@@ -266,15 +324,12 @@ export abstract class SparqlDataset implements IDataset {
     options: SparqlCompileOptions | undefined,
   ): Promise<SparqlQueryResults> {
     if (!this.options?.namedGraphUriParameter) {
-      const sparql =
-        ir.kind === 'count'
-          ? countToSparql(ir, options)
-          : ir.kind === 'ask'
-            ? askToSparql(ir, options)
-            : selectToSparql(ir, options);
+      const sparql = await this.compiled(options, (o) =>
+        ir.kind === 'count' ? countToSparql(ir, o) : ir.kind === 'ask' ? askToSparql(ir, o) : selectToSparql(ir, o),
+      );
       return this.executeSparqlSelect(sparql);
     }
-    const compile = () => {
+    const compile = (options: SparqlCompileOptions | undefined) => {
       const plan: SparqlSelectPlan | SparqlAskPlan =
         ir.kind === 'count'
           ? countToAlgebra(ir, options)
@@ -290,7 +345,9 @@ export abstract class SparqlDataset implements IDataset {
       return {sparql: text, namedGraphs: named};
     };
     const catalog = catalogOf(ir);
-    const {sparql, namedGraphs} = catalog === undefined ? compile() : withShapeCatalog(catalog, compile);
+    const {sparql, namedGraphs} = await this.compiled(options, (o) =>
+      catalog === undefined ? compile(o) : withShapeCatalog(catalog, () => compile(o)),
+    );
     return namedGraphs && namedGraphs.length > 0
       ? this.executeSparqlSelectWithNamedGraphs(sparql, namedGraphs)
       : this.executeSparqlSelect(sparql);
@@ -307,13 +364,16 @@ export abstract class SparqlDataset implements IDataset {
     if (!isSparqlSelectResults(json)) {
       throw new Error('Expected a SPARQL SELECT result set when reading the graph registry.');
     }
-    const rows: GraphRegistryRow[] = [];
+    const classes = new Map<string, Set<string>>();
     for (const binding of json.results.bindings) {
       const graph = binding.g?.value;
       const recordClass = binding.c?.value;
-      if (graph && recordClass) rows.push({graph, recordClass});
+      if (graph && recordClass) classes.set(graph, (classes.get(graph) ?? new Set()).add(recordClass));
     }
-    return rows;
+    const kinds = [coreOntology.OntologyGraph.id, coreOntology.ShapesGraph.id];
+    return this.compiled(this.options, (options) =>
+      [...classes].flatMap(([graph, found]) => [...withChainedClasses(found, kinds, options)].map((recordClass) => ({graph, recordClass}))),
+    );
   }
 
   /**
@@ -585,8 +645,8 @@ export abstract class SparqlDataset implements IDataset {
     ir.data.id = uri;
     mintNestedIds(ir, this.options);
     await this.checkOwnedLinks(ir);
-    const sparql = createToSparql(ir, this.writeOptions());
-    await this.executeSparqlUpdate(sparql);
+    const sparql = await this.compiled(this.writeOptions(), (o) => createToSparql(ir, o));
+    await this.sendInstanceUpdate(sparql);
     return mapSparqlCreateResult(uri, ir);
   }
 
@@ -595,15 +655,12 @@ export abstract class SparqlDataset implements IDataset {
     mintNestedIds(ir, this.options);
     await this.checkOwnedLinks(ir);
     if (ir.kind === 'update_where') {
-      const sparql = updateWhereToSparql(ir, this.writeOptions());
-      await this.executeSparqlUpdate(sparql);
+      const sparql = await this.compiled(this.writeOptions(), (o) => updateWhereToSparql(ir, o));
+      await this.sendInstanceUpdate(sparql);
       return {id: ''} as UpdateResult;
     }
-    const sparql =
-      ir.kind === 'upsert'
-        ? upsertToSparql(ir, this.writeOptions())
-        : updateToSparql(ir, this.writeOptions());
-    await this.executeSparqlUpdate(sparql);
+    const sparql = await this.compiled(this.writeOptions(), (o) => (ir.kind === 'upsert' ? upsertToSparql(ir, o) : updateToSparql(ir, o)));
+    await this.sendInstanceUpdate(sparql);
     if (ir.kind === 'update') await this.warnWhenUpdateMatchedNoNode(ir);
     return mapSparqlUpdateResult(ir);
   }
@@ -656,7 +713,7 @@ export abstract class SparqlDataset implements IDataset {
     const routing = this.graphRouting();
     if (!routing) {
       const json = await this.executeSparqlSelect(ownedLinkTypesQuery(ids, this.options));
-      assertOwnedLinkTypes(links, ownedLinkTypesFromResults(json));
+      assertOwnedLinkTypes(links, await this.withClassesOf(links, ownedLinkTypesFromResults(json)));
       return;
     }
     if (ir.kind === 'update_where' && ir.writeGraphs && links.some((link) => !link.nestedIn)) {
@@ -678,7 +735,8 @@ export abstract class SparqlDataset implements IDataset {
     const json = await this.executeSparqlSelect(
       ownedLinkGraphTypesQuery(owner ? [...ids, owner] : ids, this.options),
     );
-    const byGraph = ownedLinkGraphTypesFromResults(json, this.options);
+    const byGraph = new Map<string, Map<string, Set<string>>>();
+    for (const [graph, types] of ownedLinkGraphTypesFromResults(json, this.options)) byGraph.set(graph, await this.withClassesOf(links, types));
     const ownerGraphs = new Set<string>();
     if (ir.kind === 'create') ownerGraphs.add(ir.graph ?? graphs.default);
     else if (!ir.writeGraphs) ownerGraphs.add(ir.graph ?? graphs.default);
@@ -700,6 +758,12 @@ export abstract class SparqlDataset implements IDataset {
   }
 
 
+  /** The classes per node, with the ones the links accept that only a chain through several graphs reaches. */
+  private withClassesOf(links: OwnedLink[], types: Map<string, Set<string>>): Promise<Map<string, Set<string>>> {
+    const accepted = new Set(links.flatMap((link) => link.acceptedClasses));
+    return this.compiled(this.options, (options) => new Map([...types].map(([id, found]) => [id, withChainedClasses(found, accepted, options)])));
+  }
+
   async deleteQuery(query: DeleteQuery): Promise<DeleteResponse> {
     const lowered = lower(query);
     if (lowered.kind === 'delete_shapeless') return this.deleteShapeless(lowered);
@@ -709,17 +773,17 @@ export abstract class SparqlDataset implements IDataset {
     // hold one.
     const options = this.writeOptions();
     if (ir.kind === 'delete_all') {
-      const sparql = deleteAllToSparql(ir, options);
-      await this.executeSparqlUpdate(sparql);
+      const sparql = await this.compiled(options, (o) => deleteAllToSparql(ir, o));
+      await this.sendHierarchyUpdate(sparql);
       return {deleted: [], count: 0};
     }
     if (ir.kind === 'delete_where') {
-      const sparql = deleteWhereToSparql(ir, options);
-      await this.executeSparqlUpdate(sparql);
+      const sparql = await this.compiled(options, (o) => deleteWhereToSparql(ir, o));
+      await this.sendHierarchyUpdate(sparql);
       return {deleted: [], count: 0};
     }
-    const sparql = deleteToSparql(ir, options);
-    await this.executeSparqlUpdate(sparql);
+    const sparql = await this.compiled(options, (o) => deleteToSparql(ir, o));
+    await this.sendHierarchyUpdate(sparql);
     return {
       deleted: ir.ids,
       count: ir.ids.length,
@@ -733,8 +797,8 @@ export abstract class SparqlDataset implements IDataset {
    * does.
    */
   protected async deleteShapeless(ir: IRDeleteShapelessMutation): Promise<DeleteResponse> {
-    const sparql = deleteShapelessToSparql(ir, this.writeOptions());
-    await this.executeSparqlUpdate(sparql);
+    const sparql = await this.compiled(this.writeOptions(), (o) => deleteShapelessToSparql(ir, o));
+    await this.sendHierarchyUpdate(sparql);
     return {deleted: ir.ids, count: ir.ids.length};
   }
 
@@ -791,7 +855,7 @@ export abstract class SparqlDataset implements IDataset {
       // update carries the same condition, so one that loses a race with a drop writes nothing.
       const classCheck = query.recordClass !== sd.NamedGraph.id ? query.recordClass : undefined;
       const registered = mapSparqlAskResult(
-        await this.executeSparqlSelect(graphRegisteredAsk(query.graph, classCheck, this.options)),
+        await this.executeSparqlSelect(await this.compiled(this.options, (o) => graphRegisteredAsk(query.graph, classCheck, o))),
       );
       if (!registered) {
         throw new GraphQueryError(
@@ -805,8 +869,9 @@ export abstract class SparqlDataset implements IDataset {
     }
     const modified = new Date().toISOString();
     const claim = query.kind === 'graph_create' ? newCreateClaim() : undefined;
-    const sparql = graphQueryToSparql(query, await graphQueryBodies(query), modified, claim, this.options);
-    if (sparql) await this.executeSparqlUpdate(sparql);
+    const bodies = await graphQueryBodies(query);
+    const sparql = await this.compiled(this.options, (o) => graphQueryToSparql(query, bodies, modified, claim, o));
+    if (sparql) await this.sendHierarchyUpdate(sparql);
     if (claim) await this.confirmGraphCreate(query.graph, claim);
     noteGraphQuery(this.graphRegistryKey(), query);
     const contentHash = graphContentHash(query);
@@ -863,7 +928,7 @@ export abstract class SparqlDataset implements IDataset {
     mode?: 'query' | 'update',
   ): Promise<SparqlQueryResults | void> {
     if (mode === 'update') {
-      return this.executeSparqlUpdate(sparql);
+      return this.sendHierarchyUpdate(sparql);
     }
     return this.executeSparqlSelect(sparql);
   }

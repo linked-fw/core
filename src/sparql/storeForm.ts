@@ -32,7 +32,8 @@
  * GRAPH <default> { … } }`. The filter is for a store that does match it when the variable is bound.
  *
  * With `hierarchyGraphs` the hierarchy is `{ GRAPH <a> { … } } UNION { GRAPH <b> { … } }` instead of
- * a pattern outside `GRAPH`.
+ * a pattern outside `GRAPH`. Where a chain below `<C>` goes from one of them into another
+ * (`chainClasses`), the path leads to `?in` with `VALUES ?in { <C> … }`.
  */
 import type {
   SparqlAlgebraNode,
@@ -68,14 +69,28 @@ const SUB_CLASS_STAR: SparqlTerm = {
 /**
  * The text of `typed` (a pattern binding `?<stored>` to stored types, its `GRAPH` included) with the
  * classes above them as `target`, for the queries written as text. `target` is a variable or `<C>`.
- * With `SparqlOptions.hierarchyGraphs` a class found in two of them is two solutions.
+ * With `SparqlOptions.hierarchyGraphs` a class found in two of them is two solutions; a variable
+ * `target` is bound to the classes a chain within one of them reaches (`withChainedClasses` adds the rest).
  */
 export function throughHierarchy(typed: string, stored: string, target: string, options?: SparqlOptions): string {
-  const above = `?${stored} <${rdfs.subClassOf.id}>* ${target}`;
+  const chained = target.startsWith('<') ? (options?.chainClasses?.(target.slice(1, -1)) ?? []) : [];
+  const above = `?${stored} <${rdfs.subClassOf.id}>* ${chained.length ? `?${stored}_in` : target}`;
   const names = options?.hierarchyGraphs;
   if (!names?.length) return `${typed} ${above}`;
   names.forEach(assertSafeIri);
-  return `${typed} ${names.map((name) => `{ GRAPH <${name}> { ${above} } }`).join(' UNION ')}`;
+  chained.forEach(assertSafeIri);
+  const targets = chained.length ? ` VALUES ?${stored}_in { ${[target, ...chained.map((c) => `<${c}>`)].join(' ')} }` : '';
+  return `${typed} ${names.map((name) => `{ GRAPH <${name}> { ${above} } }`).join(' UNION ')}${targets}`;
+}
+
+/**
+ * `found`, the classes above a node's stored types as {@link throughHierarchy} answers them, with
+ * those of `classes` that only a chain through several graphs reaches.
+ */
+export function withChainedClasses(found: ReadonlySet<string>, classes: Iterable<string>, options: SparqlOptions | undefined): Set<string> {
+  const out = new Set(found);
+  for (const c of classes) if (options?.chainClasses?.(c).some((chained) => found.has(chained))) out.add(c);
+  return out;
 }
 
 const EMPTY: SparqlBGP = {type: 'bgp', triples: []};
@@ -266,18 +281,27 @@ class StoreForm {
   private hierarchy(above: SparqlTriple[]): SparqlAlgebraNode {
     const names = this.options.hierarchyGraphs;
     if (!names?.length) return {type: 'bgp', triples: above};
+    const inEach = (triple: SparqlTriple) =>
+      names
+        .map((iri): SparqlAlgebraNode => ({type: 'graph', iri, inner: {type: 'bgp', triples: [triple]}}))
+        .reduce((left, right) => ({type: 'union', left, right}));
     return above
-      .map((triple) =>
-        names
-          .map((iri): SparqlAlgebraNode => ({type: 'graph', iri, inner: {type: 'bgp', triples: [triple]}}))
-          .reduce((left, right) => ({type: 'union', left, right})),
-      )
+      .map((triple) => {
+        const target = triple.object.kind === 'iri' ? triple.object.value : undefined;
+        const chained = target === undefined ? [] : (this.options.chainClasses?.(target) ?? []);
+        if (target === undefined || !chained.length) return inEach(triple);
+        const variable = this.freeName(`${triple.subject.kind === 'variable' ? triple.subject.name : 'type'}_in`);
+        return join(inEach({...triple, object: {kind: 'variable', name: variable}}), {type: 'values', variable, iris: [target, ...chained]});
+      })
       .reduce(join);
   }
 
-  /** A name no other pattern uses: inside EXISTS a shared name would be a constraint. */
   private typeVariable(subject: SparqlTerm): string {
-    const base = `type_${subject.kind === 'variable' ? subject.name : 's'}`;
+    return this.freeName(`type_${subject.kind === 'variable' ? subject.name : 's'}`);
+  }
+
+  /** `base`, or it with a number: a name no other pattern uses, since inside EXISTS a shared name would be a constraint. */
+  private freeName(base: string): string {
     let name = base;
     for (let n = 2; this.used.has(name); n++) name = `${base}_${n}`;
     this.used.add(name);
