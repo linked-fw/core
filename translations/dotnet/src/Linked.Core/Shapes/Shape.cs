@@ -13,7 +13,7 @@ public class Shape
     }
 
     /// <summary>
-    /// The IRI of the node. In a query it stands for the node itself: <c>p.Id == "ex:moa"</c> compares the node.
+    /// The IRI of the node. In a query it stands for the node itself: <c>p.Id == "https://example.org/moa"</c> compares the node.
     /// </summary>
     public string? Id { get; set; }
 

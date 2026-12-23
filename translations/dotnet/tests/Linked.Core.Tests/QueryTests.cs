@@ -104,6 +104,16 @@ public class QueryTests
     }
 
     [Fact]
+    public void Only_the_id_a_query_is_about_can_use_a_prefix()
+    {
+        Prefixes.Add("ex", "https://data.example.org/");
+        Expect(Linked<Person>.All.For("ex:moa"), "\"subject\":\"https://data.example.org/moa\",\"one\":true}");
+        Expect(Linked<Person>.All.For(Node.Ref("ex:moa")), "\"subject\":\"ex:moa\",\"one\":true}");
+        Expect(p => p.BestFriend!.Id == "ex:moa", """{"bestFriend":{"@id":"ex:moa"}}""");
+        Expect(p => p.BestFriend == Node.Ref("ex:moa"), """{"bestFriend":{"@id":"ex:moa"}}""");
+    }
+
+    [Fact]
     public void Paging_follows_LINQ()
     {
         Expect(Linked<Person>.All.Skip(10).Take(5), "\"limit\":5,\"offset\":10}");

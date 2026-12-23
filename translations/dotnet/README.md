@@ -77,7 +77,7 @@ The C# type says most of the rest:
 
 `Name` is `name` in the JSON. Where the type is not enough, `[Property]` has the options of SHACL: `Label`, `MinCount`, `MaxCount`, `Datatype`, `Pattern`, `MinInclusive`, `Class`, `Contains`, `List` and more. A subclass inherits properties and may narrow them, with `new`. A property without `[Property]` is yours, and unknown to queries.
 
-`LinkedPackage` names your package; the IRIs of your shapes start with it. Property paths can use prefixes, `[Property("schema:name")]`, and SPARQL's operators, `[Property("schema:knows/schema:name")]`. So can the ids you give a query: after `Prefixes.Add("ex", "https://example.org/")`, `For("ex:moa")` is the full IRI.
+`LinkedPackage` names your package; the IRIs of your shapes start with it. Property paths can use prefixes, `[Property("schema:name")]`, and SPARQL's operators, `[Property("schema:knows/schema:name")]`. So can the id a query is about: after `Prefixes.Add("ex", "https://example.org/")`, `For("ex:moa")` is the full IRI. So do `ForAll`, `Exists` and `Delete`; an id in data or in a condition is taken as it is.
 
 ## Queries
 

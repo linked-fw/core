@@ -114,7 +114,7 @@ internal static class Values
             case TimeOnly time:
                 return new LiteralTerm(time.ToString(time.Ticks % TimeSpan.TicksPerSecond == 0 ? "HH:mm:ss" : "HH:mm:ss.fff", CultureInfo.InvariantCulture));
             case NodeId node:
-                return node.ToTerm(Iris.Resolve);
+                return node.ToTerm(iri => iri);
             case Shape { ContextName: { } context }:
                 return new ContextTerm(context);
             case Shape { IsReference: true, Id: { } id }:

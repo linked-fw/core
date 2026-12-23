@@ -91,10 +91,10 @@ internal sealed partial class Translator
         };
     }
 
-    /// <summary><c>p.Id</c> is the node, so the string it is compared with is the id of one.</summary>
+    /// <summary><c>p.Id</c> is the node, so the string it is compared with is the id of one, taken as it is.</summary>
     private static Term AsNode(Term term) => term switch
     {
-        LiteralTerm { Value: string id } => new ReferenceTerm(Iris.Resolve(id)),
+        LiteralTerm { Value: string id } => new ReferenceTerm(id),
         // An instance the program has loaded stands for its node, whatever values it holds.
         DescriptionTerm { Id: { } id } => new ReferenceTerm(id),
         _ => term,

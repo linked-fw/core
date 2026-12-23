@@ -55,9 +55,9 @@ public sealed record NodeId
         : new ContextTerm(ContextName);
 
     /// <summary>The node as a value: a context stays a context.</summary>
-    internal Term ToTerm(Func<string, string>? resolve = null) =>
+    internal Term ToTerm(Func<string, string> resolve) =>
         ContextName is not null ? new ContextTerm(ContextName)
-        : new ReferenceTerm(IsReference || resolve is null ? Value : resolve(Value));
+        : new ReferenceTerm(IsReference ? Value : resolve(Value));
 
     /// <summary>The IRI of the node, where the wire has no place for a context.</summary>
     internal string ToIri(Func<string, string> resolve) =>

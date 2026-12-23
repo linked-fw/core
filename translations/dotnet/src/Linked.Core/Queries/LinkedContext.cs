@@ -17,7 +17,7 @@ public static class LinkedContext
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(node);
         var before = Values.Value;
-        Values.Value = (before ?? ImmutableDictionary<string, string>.Empty).SetItem(name, node.ToIri(Iris.Resolve));
+        Values.Value = (before ?? ImmutableDictionary<string, string>.Empty).SetItem(name, node.ToIri(iri => iri));
         return new Scope(before);
     }
 
