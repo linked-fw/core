@@ -28,6 +28,20 @@ suite::features! {
     "select.combinations" => select::select_combinations;
     "select.list-refusals" => select::select_list_refusals;
     "transactions" => select::transactions;
+    "where.equals" => where_::where_equals;
+    "where.implicit-some" => where_::where_implicit_some;
+    "where.compare" => where_::where_compare;
+    "where.one-of" => where_::where_one_of;
+    "where.logic" => where_::where_logic;
+    "where.quantifiers" => where_::where_quantifiers;
+    "where.quantifier-nesting" => where_::where_quantifier_nesting;
+    "where.quantifier-logic" => where_::where_quantifier_logic;
+    "where.cast" => where_::where_cast;
+    "where.existence" => where_::where_existence;
+    "where.terms" => where_::where_terms;
+    "where.size" => where_::where_size;
+    "where.special-labels" => where_::where_special_labels;
+    "context" => context::context;
 }
 
 #[test]

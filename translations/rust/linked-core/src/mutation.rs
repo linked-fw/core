@@ -124,6 +124,11 @@ impl<L, T: Storable<L> + Clone> Values<L> for &[T] {
         self.iter().cloned().map(Storable::into_data).collect()
     }
 }
+impl<L, T: Storable<L> + Clone, const N: usize> Values<L> for &[T; N] {
+    fn into_list(self) -> Vec<Data> {
+        self.as_slice().into_list()
+    }
+}
 impl<L, T: Storable<L> + Clone> Values<L> for &Vec<T> {
     fn into_list(self) -> Vec<Data> {
         self.as_slice().into_list()
@@ -179,6 +184,7 @@ one_or_more! {
     [T, const N: usize] [T; N];
     [T] Vec<T>;
     [T] & [T];
+    [T, const N: usize] & [T; N];
     [T] & Vec<T>;
     [A] (A,);
     [A, B] (A, B);

@@ -207,6 +207,11 @@ impl<T: Into<NodeId>> From<Option<T>> for NodeId {
 }
 
 /// One or several node ids: a single id, an array, a `Vec`, a slice, or a tuple that mixes kinds.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not name nodes",
+    label = "expected an id, or a list of ids such as `[a, b]`",
+    note = "an id is a string, an `Iri` or a `Context`"
+)]
 pub trait NodeIds {
     #[doc(hidden)]
     fn into_ids(self) -> Vec<NodeId>;
@@ -221,7 +226,7 @@ macro_rules! single_ids {
         }
     )*};
 }
-single_ids!(&str, String, Iri, &Iri, NodeId);
+single_ids!(&str, String, &String, Iri, &Iri, NodeId);
 
 impl<T: Into<NodeId>> NodeIds for Vec<T> {
     fn into_ids(self) -> Vec<NodeId> {
@@ -238,6 +243,12 @@ impl<T: Into<NodeId>, const N: usize> NodeIds for [T; N] {
 impl<T: Clone + Into<NodeId>> NodeIds for &[T] {
     fn into_ids(self) -> Vec<NodeId> {
         self.iter().cloned().map(Into::into).collect()
+    }
+}
+
+impl<T: Clone + Into<NodeId>, const N: usize> NodeIds for &[T; N] {
+    fn into_ids(self) -> Vec<NodeId> {
+        self.as_slice().into_ids()
     }
 }
 

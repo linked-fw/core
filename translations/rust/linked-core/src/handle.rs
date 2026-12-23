@@ -8,7 +8,7 @@ use crate::ast::{Ast, Quantified, Segments};
 use crate::builtin::{self, Resource};
 use crate::expr::kind::{Bool, Number, Text};
 use crate::expr::{Condition, Expr, Operand, Operands};
-use crate::iri::{IdSource, Iri, NodeId};
+use crate::iri::{IdSource, Iri, NodeId, NodeIds};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::registry;
 use crate::select::{Card, Field, Selection, SubSelect};
@@ -478,6 +478,18 @@ impl<S: Shape> From<&Context<S>> for NodeId {
 impl<S: Shape> From<Context<S>> for NodeId {
     fn from(context: Context<S>) -> Self {
         (&context).into()
+    }
+}
+
+impl<S: Shape> NodeIds for &Context<S> {
+    fn into_ids(self) -> Vec<NodeId> {
+        vec![self.into()]
+    }
+}
+
+impl<S: Shape> NodeIds for Context<S> {
+    fn into_ids(self) -> Vec<NodeId> {
+        vec![self.into()]
     }
 }
 

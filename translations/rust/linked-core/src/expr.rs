@@ -137,6 +137,12 @@ impl<K, T: Operand<K> + Clone> Operands<K> for &[T] {
     }
 }
 
+impl<K, T: Operand<K> + Clone, const N: usize> Operands<K> for &[T; N] {
+    fn into_asts(self) -> Vec<Ast> {
+        self.as_slice().into_asts()
+    }
+}
+
 impl<K, T: Operand<K> + Clone> Operands<K> for &Vec<T> {
     fn into_asts(self) -> Vec<Ast> {
         self.as_slice().into_asts()
