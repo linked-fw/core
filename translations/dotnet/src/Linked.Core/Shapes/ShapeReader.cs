@@ -1,0 +1,346 @@
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Text.Json;
+
+namespace Linked;
+
+/// <summary>Reads the metadata of a shape from its class.</summary>
+internal static class ShapeReader
+{
+    private const string RdfsLabel = "http://www.w3.org/2000/01/rdf-schema#label";
+    private const string RdfType = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+
+    public static ShapeMetadata Read(ShapeIdentity identity)
+    {
+        if (identity.Type == typeof(Shape))
+        {
+            return Root(identity);
+        }
+
+        var parent = Shapes.Get(identity.Type.BaseType!);
+        var properties = new List<PropertyMetadata>();
+
+        // Declaration order is part of the contract (it is the order of SelectAll); the runtime returns members in
+        // that order, and the token makes it independent of its cache.
+        var members = identity.Type
+            .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .OrderBy(p => p.MetadataToken);
+        foreach (var member in members)
+        {
+            var disallowed = member.IsDefined(typeof(DisallowedAttribute));
+            var option = member.GetCustomAttribute<PropertyAttribute>();
+            if (option is null && !disallowed)
+            {
+                continue;
+            }
+
+            var label = LabelOf(member);
+            CheckLabel(label);
+            if (properties.Any(p => p.Label == label))
+            {
+                throw new ShapeException($"{identity.Type.Name} declares the label '{label}' twice.");
+            }
+
+            var inherited = parent.Find(label);
+            properties.Add((disallowed
+                ? Disallow(identity, label, inherited)
+                : new PropertyReader(identity, parent, member, option!, label, inherited).Read()) with
+            {
+                Id = $"{identity.Id}.{label}",
+                Label = label,
+                Member = member,
+            });
+        }
+
+        return new ShapeMetadata(identity, parent, properties);
+    }
+
+    /// <summary>The label a C# property has in queries.</summary>
+    public static string LabelOf(MemberInfo member) =>
+        member.GetCustomAttribute<PropertyAttribute>()?.Label ?? CamelCase(member.Name);
+
+    public static string CamelCase(string name) => JsonNamingPolicy.CamelCase.ConvertName(name);
+
+    /// <summary>The text of an enum member: its <see cref="EnumMemberAttribute"/>, else its name in camel case.</summary>
+    public static string EnumText(Type type, string name) =>
+        type.GetField(name)!.GetCustomAttribute<EnumMemberAttribute>()?.Value ?? CamelCase(name);
+
+    // The root declares two properties every node has. They are no C# members, which leaves the names Label and Type
+    // to the shapes: p.Get<string>("label"), p.Types().
+    private static ShapeMetadata Root(ShapeIdentity identity) => new(identity, null,
+    [
+        new PropertyMetadata
+        {
+            Id = identity.Id + ".label", Label = "label", Path = PropertyPath.Parse(RdfsLabel), MaxCount = 1, NodeKind = NodeKind.Literal,
+        },
+        new PropertyMetadata
+        {
+            Id = identity.Id + ".type", Label = "type", Path = PropertyPath.Parse(RdfType), NodeKind = NodeKind.Iri, ValueShapeType = typeof(Shape),
+        },
+    ]);
+
+    private static void CheckLabel(string label)
+    {
+        if (label.StartsWith('$') || label is "and" or "or" or "not")
+        {
+            throw new ShapeException(
+                $"The label '{label}' is reserved: names with '$' are facts about a node, and 'and', 'or' and 'not' combine conditions in the JSON. " +
+                "Give the property another Label; its path can stay.");
+        }
+    }
+
+    private static PropertyMetadata Disallow(ShapeIdentity identity, string label, PropertyMetadata? inherited) =>
+        inherited is null
+            ? throw new ShapeException($"{identity.Type.Name}.{label} is [Disallowed], but no base shape declares it.")
+            : new PropertyMetadata
+            {
+                Path = inherited.Path,
+                NodeKind = inherited.NodeKind,
+                Datatype = inherited.Datatype,
+                Class = inherited.Class,
+                ValueShapeType = inherited.ValueShapeType,
+                MaxCount = 0,
+            };
+}
+
+/// <summary>Reads one property: what its C# type says, what its attribute says, and what it inherits.</summary>
+internal sealed class PropertyReader(
+    ShapeIdentity shape, ShapeMetadata parent, PropertyInfo member, PropertyAttribute option, string label, PropertyMetadata? inherited)
+{
+    private string Name => $"{shape.Type.Name}.{label}";
+
+    public PropertyMetadata Read()
+    {
+        var type = ValueType.Of(member);
+        var path = PropertyPath.Parse(option.Path);
+        var kind = option.NodeKind != NodeKind.Any ? option.NodeKind : type.Kind;
+        var valueShape = option.ValueShape ?? type.ValueShape;
+        if (valueShape is not null)
+        {
+            // Fails here, with the name of the class, when it is no shape.
+            Shapes.IriOf(valueShape);
+        }
+
+        var property = new PropertyMetadata
+        {
+            Path = path,
+            Name = option.Name,
+            Description = option.Description,
+            Class = option.Class,
+            EqualTo = option.EqualTo,
+            Disjoint = option.Disjoint,
+            LessThan = option.LessThan,
+            LessThanOrEquals = option.LessThanOrEquals,
+            Pattern = option.Pattern,
+            PatternFlags = option.PatternFlags,
+            MinLength = option.GivenMinLength,
+            MaxLength = option.GivenMaxLength,
+            MinInclusive = option.GivenMinInclusive,
+            MaxInclusive = option.GivenMaxInclusive,
+            MinExclusive = option.GivenMinExclusive,
+            MaxExclusive = option.GivenMaxExclusive,
+            LanguageIn = option.LanguageIn,
+            UniqueLang = option.UniqueLang,
+            Order = option.GivenOrder,
+            Group = option.Group,
+            DisplayRank = option.GivenDisplayRank,
+            DisplayHidden = option.DisplayHidden,
+            DefaultValue = option.DefaultValue,
+            HasValue = option.HasValue is null ? null : ConstraintValue(option.HasValue, type.IsRelation),
+            In = option.In?.Select(v => ConstraintValue(v, type.IsRelation)).ToArray() ?? type.EnumTexts,
+            SortBy = option.SortBy is null ? null : PropertyPath.Parse(option.SortBy),
+            MinCount = option.GivenMinCount ?? (type is { IsMany: false, IsNullable: false } ? 1 : null),
+            Deactivated = option.GivenDeactivated ?? inherited?.Deactivated ?? false,
+        };
+        property = option.List || inherited?.List == true
+            ? ReadList(property, type)
+            : property with
+            {
+                MaxCount = option.GivenMaxCount ?? (type.IsMany ? null : 1),
+                NodeKind = kind,
+                Datatype = option.Datatype ?? type.Datatype,
+                ValueShapeType = valueShape,
+                Contains = option.Contains,
+            };
+        if (option.Contains && valueShape is null && !property.List && inherited?.ValueShapeType is null)
+        {
+            throw new ShapeException(
+                $"{Name} owns its values (Contains), so it must name their shape: use a shape class as the C# type, or ValueShape.");
+        }
+
+        if (inherited is not null)
+        {
+            return Narrow(property, inherited);
+        }
+
+        var other = parent.AllProperties.FirstOrDefault(p => p.Path.ToString() == path.ToString());
+        return other is null
+            ? property
+            : throw Invalid($"the path {path} is already declared as the inherited property '{other.Label}'; redeclare it under that label.");
+    }
+
+    private PropertyMetadata ReadList(PropertyMetadata property, ValueType type)
+    {
+        string?[] stated =
+        [
+            type.ValueShape is not null || option.ValueShape is not null ? "a value shape" : null,
+            option.Class is not null ? "Class" : null,
+            option.Datatype is not null ? "Datatype" : null,
+            option.NodeKind != NodeKind.Any ? "NodeKind" : null,
+            option.GivenContains is not null ? "Contains" : null,
+            option.GivenMaxCount is not null ? "MaxCount" : null,
+        ];
+        if (stated.Any(s => s is not null))
+        {
+            throw new ShapeException(
+                $"The list {Name} cannot also declare {string.Join(", ", stated.OfType<string>())}: its value is one rdf:List it owns, " +
+                "and its members are literals (IReadOnlyList<string>), nodes (IReadOnlyList<Shape>) or both (IReadOnlyList<object>).");
+        }
+
+        if (!type.IsMany)
+        {
+            throw new ShapeException($"The list {Name} needs a list type, such as IReadOnlyList<string>.");
+        }
+
+        return property with
+        {
+            List = true,
+            ListMemberKind = type.Kind,
+            MaxCount = 1,
+            Contains = true,
+            ValueShapeType = typeof(List),
+        };
+    }
+
+    /// <summary>Takes over what the override leaves out, and refuses whatever would widen the inherited property.</summary>
+    private PropertyMetadata Narrow(PropertyMetadata own, PropertyMetadata from)
+    {
+        if (own.List && !from.List)
+        {
+            throw Invalid("a property that is not a list cannot become one.");
+        }
+
+        // What only the C# type says is a default: it gives way to what the inherited property states.
+        var statesDatatype = option.Datatype is not null;
+        var statesOther = option.Class is not null || own.ValueShapeType is not null;
+        var narrowed = own with
+        {
+            MinCount = own.MinCount ?? from.MinCount,
+            MaxCount = own.MaxCount ?? from.MaxCount,
+            NodeKind = option.NodeKind != NodeKind.Any ? option.NodeKind : from.NodeKind,
+            Datatype = statesDatatype || statesOther ? own.Datatype : from.Datatype ?? own.Datatype,
+            Class = own.Class ?? (statesDatatype ? null : from.Class),
+            ValueShapeType = own.ValueShapeType ?? (statesDatatype ? null : from.ValueShapeType),
+            Contains = option.GivenContains ?? from.Contains,
+        };
+        if (narrowed.MinCount < from.MinCount)
+        {
+            throw Invalid($"MinCount cannot be lowered ({from.MinCount} -> {narrowed.MinCount}).");
+        }
+
+        if (narrowed.MaxCount > from.MaxCount)
+        {
+            throw Invalid($"MaxCount cannot be raised ({from.MaxCount} -> {narrowed.MaxCount}).");
+        }
+
+        if (narrowed.NodeKind != NodeKind.Any && !NodeKinds.Narrows(from.NodeKind, narrowed.NodeKind))
+        {
+            throw Invalid($"NodeKind cannot be widened ({from.NodeKind} -> {narrowed.NodeKind}).");
+        }
+
+        if (from.Datatype is not null && narrowed.Datatype is not null && from.Datatype != narrowed.Datatype)
+        {
+            throw Invalid($"the datatype cannot change ({from.Datatype} -> {narrowed.Datatype}).");
+        }
+
+        if (from.ValueShapeType is not null && narrowed.ValueShapeType is not null
+            && !from.ValueShapeType.IsAssignableFrom(narrowed.ValueShapeType))
+        {
+            throw Invalid($"the value shape {narrowed.ValueShape} is not {from.ValueShape} or a sub-shape of it.");
+        }
+
+        if (from.Contains && !narrowed.Contains)
+        {
+            throw Invalid("Contains cannot be dropped: the inherited property owns its values.");
+        }
+
+        if (from.List && from.ListMemberKind != NodeKind.Any && from.ListMemberKind != narrowed.ListMemberKind)
+        {
+            throw Invalid($"the members of the list cannot change kind ({from.ListMemberKind} -> {narrowed.ListMemberKind}).");
+        }
+
+        if (!from.Deactivated && narrowed.Deactivated)
+        {
+            throw Invalid("an inherited active property cannot be deactivated: its constraints still apply to the sub-shape.");
+        }
+
+        return from.Path.ToString() == own.Path.ToString()
+            ? narrowed
+            : throw Invalid($"the path cannot change ({from.Path} -> {own.Path}).");
+    }
+
+    private ShapeException Invalid(string reason) => new($"{Name} cannot override the inherited property: {reason}");
+
+    private static object ConstraintValue(object value, bool isNode) =>
+        isNode && value is string iri ? new NodeId(iri, isReference: true)
+        : value is string or bool ? value
+        : Numbers.TryRead(value, out var number) ? number
+        : throw new ShapeException($"{value} is no string, number or boolean.");
+}
+
+/// <summary>What the C# type of a property says about its values.</summary>
+internal sealed record ValueType(Type Element, bool IsMany, bool IsNullable)
+{
+    public static ValueType Of(PropertyInfo member)
+    {
+        var type = member.PropertyType;
+        var element = SetElement(type);
+        if (element is not null)
+        {
+            return new ValueType(Nullable.GetUnderlyingType(element) ?? element, IsMany: true, IsNullable: true).Checked(member);
+        }
+
+        var underlying = Nullable.GetUnderlyingType(type);
+        var nullable = underlying is not null
+            || (!type.IsValueType && new NullabilityInfoContext().Create(member).ReadState != NullabilityState.NotNull);
+        return new ValueType(underlying ?? type, IsMany: false, nullable).Checked(member);
+    }
+
+    /// <summary>The element type of a list type; null for anything else, a string included.</summary>
+    public static Type? SetElement(Type type) =>
+        type == typeof(string) ? null
+        : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>) ? type.GetGenericArguments()[0]
+        : type.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>))?.GetGenericArguments()[0];
+
+    public bool IsRelation => typeof(Shape).IsAssignableFrom(Element);
+
+    public NodeKind Kind => IsRelation ? NodeKind.Iri : Element == typeof(object) ? NodeKind.Any : NodeKind.Literal;
+
+    public Type? ValueShape => IsRelation && Element != typeof(Shape) ? Element : null;
+
+    public IReadOnlyList<object>? EnumTexts =>
+        Element.IsEnum ? [.. Enum.GetNames(Element).Select(name => ShapeReader.EnumText(Element, name))] : null;
+
+    public string? Datatype => Type.GetTypeCode(Element) switch
+    {
+        _ when Element.IsEnum => null,
+        TypeCode.Boolean => Xsd.Boolean,
+        TypeCode.Int64 => Xsd.Long,
+        TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 => Xsd.Integer,
+        TypeCode.Decimal => Xsd.Decimal,
+        TypeCode.Double => Xsd.Double,
+        TypeCode.Single => Xsd.Float,
+        TypeCode.DateTime => Xsd.DateTime,
+        _ when Element == typeof(DateTimeOffset) => Xsd.DateTime,
+        _ when Element == typeof(DateOnly) => Xsd.Date,
+        _ when Element == typeof(TimeOnly) => Xsd.Time,
+        _ => null,
+    };
+
+    private ValueType Checked(PropertyInfo member) =>
+        IsRelation || Element == typeof(object) || Element == typeof(string) || Element.IsEnum || Datatype is not null
+            ? this
+            : throw new ShapeException(
+                $"{member.DeclaringType!.Name}.{member.Name} has the type {Element.Name}, which holds no RDF value. Use a string, number, " +
+                "boolean, date, enum or shape class, a list of one, or object.");
+}

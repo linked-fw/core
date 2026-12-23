@@ -1,0 +1,185 @@
+namespace Linked.Tests.Fixtures;
+
+public enum ArticleStatus
+{
+    Draft,
+    Published,
+    Archived,
+}
+
+[Shape(Ns.Field + "Topic", Package = Packages.FieldNotes, Description = "A subject a note is about.")]
+public class Topic : Shape
+{
+    [Property(Ns.Field + "topicName")]
+    public string? Name { get; set; }
+
+    [Property(Ns.Field + "broader")]
+    public IReadOnlyList<Topic> Broader { get; set; } = [];
+}
+
+[Shape(Ns.Field + "Section", Package = Packages.FieldNotes, Dependent = true)]
+public class Section : Shape
+{
+    [Property(Ns.Field + "heading", Datatype = Xsd.String)]
+    public string Heading { get; set; } = "";
+
+    [Property(Ns.Field + "position")]
+    public int? Position { get; set; }
+
+    [Property(Ns.Field + "subsection", Contains = true)]
+    public IReadOnlyList<Section> Subsections { get; set; } = [];
+}
+
+[Shape(Ns.Field + "Entry", Package = Packages.FieldNotes, Description = "Anything with a code.", SharedTargetClass = true)]
+public class Entry : Shape
+{
+    [Property("field:code", Name = "Code", Description = "The code printed on the label.", Datatype = Xsd.String,
+        MinLength = 4, MaxLength = 12, Pattern = @"^[a-z]{2}-\d+$", PatternFlags = "i",
+        Order = 1, Group = Ns.Field + "IdentityGroup", DisplayRank = 1)]
+    public string Code { get; set; } = "";
+
+    [Property(Ns.Field + "createdAt", DisplayHidden = true)]
+    public DateTime? CreatedAt { get; set; }
+
+    [Property(Ns.Field + "remark", Deactivated = true)]
+    public IReadOnlyList<string> Remarks { get; set; } = [];
+
+    [Property(Ns.Field + "legacyId")]
+    public string? LegacyId { get; set; }
+}
+
+[Shape(Ns.Field + "Article", Package = Packages.FieldNotes, Closed = true, IgnoredProperties = [Ns.Field + "importedFrom"])]
+public class Article : Entry
+{
+    [Property(Ns.Field + "title", Datatype = Xsd.String, MinLength = 1)]
+    public string Title { get; set; } = "";
+
+    [Property(Ns.Field + "status", DefaultValue = "draft")]
+    public ArticleStatus? Status { get; set; }
+
+    [Property(Ns.Field + "rating", MinInclusive = 0, MaxInclusive = 5)]
+    public decimal? Rating { get; set; }
+
+    [Property(Ns.Field + "wordCount", MinExclusive = 0, MaxExclusive = 1_000_000)]
+    public int? WordCount { get; set; }
+
+    [Property(Ns.Field + "tag", Disjoint = Ns.Field + "title")]
+    public IReadOnlyList<string> Tags { get; set; } = [];
+
+    [Property(Ns.Field + "published")]
+    public bool? Published { get; set; }
+
+    [Property(Ns.Field + "publishedOn", LessThan = Ns.Field + "expiresAt", LessThanOrEquals = Ns.Field + "updatedAt")]
+    public DateOnly? PublishedOn { get; set; }
+
+    [Property(Ns.Field + "updatedAt")]
+    public DateTime? UpdatedAt { get; set; }
+
+    [Property(Ns.Field + "embargo")]
+    public TimeOnly? Embargo { get; set; }
+
+    [Property(Ns.Field + "author")]
+    public Person? Author { get; set; }
+
+    [Property(Ns.Field + "section", Contains = true, SortBy = Ns.Field + "position")]
+    public IReadOnlyList<Section> Sections { get; set; } = [];
+
+    [Property(Ns.Field + "related")]
+    public IReadOnlyList<Article> Related { get; set; } = [];
+
+    [Property(Ns.Field + "topic", Class = Ns.Field + "Topic")]
+    public IReadOnlyList<Shape> Topics { get; set; } = [];
+
+    [Property(Ns.Field + "mainTopic", Class = Ns.Field + "Topic")]
+    public Shape? MainTopic { get; set; }
+
+    [Property(Ns.Field + "license", In = [Ns.Field + "CC0", Ns.Field + "CC-BY"])]
+    public Shape? License { get; set; }
+
+    [Property(Ns.Field + "publisher", HasValue = Ns.Field + "FieldPress")]
+    public Shape? Publisher { get; set; }
+
+    [Property(Ns.Field + "source", NodeKind = NodeKind.IriOrLiteral)]
+    public IReadOnlyList<object> Sources { get; set; } = [];
+
+    [Property(Ns.Field + "location", NodeKind = NodeKind.BlankNodeOrIri)]
+    public Shape? Location { get; set; }
+
+    [Property(Ns.Field + "extra")]
+    public IReadOnlyList<object> Extra { get; set; } = [];
+
+    [Property(Ns.Field + "keyword", List = true)]
+    public IReadOnlyList<string>? Keywords { get; set; }
+
+    [Property(Ns.Field + "contributor", List = true)]
+    public IReadOnlyList<Shape>? Contributors { get; set; }
+
+    [Property(Ns.Field + "reference", List = true)]
+    public IReadOnlyList<object>? References { get; set; }
+}
+
+[Shape(Ns.Field + "PressRelease", Name = "PressRelease", Package = Packages.FieldNotes)]
+public class PressReleaseShape : Article
+{
+    [Property(Ns.Field + "title", MaxLength = 80)]
+    public new string Title { get; set; } = "";
+
+    [Property(Ns.Field + "contact", Datatype = Xsd.String, MinCount = 1, MaxCount = 3)]
+    public IReadOnlyList<string> Contacts { get; set; } = [];
+
+    [Disallowed]
+    public new string? LegacyId { get; set; }
+}
+
+[Shape(Ns.Field + "Route", Package = Packages.FieldNotes)]
+public class Route : Shape
+{
+    [Property("field:iri")]
+    public string? Iri { get; set; }
+
+    [Property("field:prefixed")]
+    public string? Prefixed { get; set; }
+
+    [Property("field:a/field:b")]
+    public IReadOnlyList<string> Sequence { get; set; } = [];
+
+    [Property($"<{Ns.Field}a>/<{Ns.Field}b>/<{Ns.Field}c>")]
+    public IReadOnlyList<string> SequenceList { get; set; } = [];
+
+    [Property("field:a|field:b/field:c")]
+    public IReadOnlyList<string> Alternative { get; set; } = [];
+
+    [Property("^field:next")]
+    public IReadOnlyList<Route> Previous { get; set; } = [];
+
+    [Property("field:next*")]
+    public IReadOnlyList<Route> ZeroOrMore { get; set; } = [];
+
+    [Property("field:next+")]
+    public IReadOnlyList<Route> OneOrMore { get; set; } = [];
+
+    [Property("field:next?")]
+    public IReadOnlyList<Route> ZeroOrOne { get; set; } = [];
+
+    [Property("!(field:next|^field:next)")]
+    public IReadOnlyList<Route> Negated { get; set; } = [];
+
+    [Property("(field:a|^field:b)/field:c+")]
+    public IReadOnlyList<string> Grouped { get; set; } = [];
+
+    [Property("<urn:field:d>")]
+    public string? Bracketed { get; set; }
+
+    [Property($"^<{Ns.Field}a>|(<{Ns.Field}b>/<{Ns.Field}c>)?")]
+    public IReadOnlyList<string> Structured { get; set; } = [];
+
+    [Property(Ns.Field + "alias", EqualTo = Ns.Field + "iri")]
+    public IReadOnlyList<string> Aliases { get; set; } = [];
+}
+
+[Shape(Package = Packages.Inventory)]
+public class Part : Shape
+{
+    [Property(Ns.Field + "sku")]
+    public string? Sku { get; set; }
+}

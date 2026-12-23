@@ -1,0 +1,606 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Linq.Expressions;
+using System.Text.RegularExpressions;
+
+namespace Linked;
+
+/// <content>Method calls.</content>
+internal sealed partial class Translator
+{
+    private Term Method(MethodCallExpression call)
+    {
+        var declaring = call.Method.DeclaringType!;
+        var name = call.Method.Name;
+        if (declaring == typeof(Expr))
+        {
+            return Function(call);
+        }
+
+        if (declaring == typeof(NodeExtensions))
+        {
+            return OnNode(call);
+        }
+
+        if (name is nameof(Equals) && call.Type == typeof(bool))
+        {
+            return EqualsMethod(call);
+        }
+
+        if (name == nameof(Enumerable.Contains) && declaring != typeof(string))
+        {
+            return ContainsMethod(call);
+        }
+
+        if (declaring == typeof(Enumerable))
+        {
+            return OnSet(call);
+        }
+
+        if (declaring == typeof(string))
+        {
+            return OnString(call);
+        }
+
+        if (declaring == typeof(Math) || declaring == typeof(MathF))
+        {
+            return OnNumber(call);
+        }
+
+        if (declaring == typeof(decimal) && name is nameof(Math.Round) or nameof(Math.Floor) or nameof(Math.Ceiling))
+        {
+            return OnNumber(call);
+        }
+
+        if (declaring == typeof(Regex))
+        {
+            return OnRegex(call);
+        }
+
+        if (name == nameof(ToString) && call is { Object: { } value, Arguments.Count: 0 })
+        {
+            return new CallTerm("STR", Translate(value));
+        }
+
+        if (declaring == typeof(Uri) && name == nameof(Uri.EscapeDataString))
+        {
+            return new CallTerm("ENCODE_FOR_URI", Text(Translate(call.Arguments[0])));
+        }
+
+        if (Nullable.GetUnderlyingType(declaring) is not null && call.Arguments.Count == 1)
+        {
+            // GetValueOrDefault(other)
+            return new CallTerm("COALESCE", Translate(call.Object!), Translate(call.Arguments[0]));
+        }
+
+        throw Unsupported(call, name == nameof(string.CompareTo)
+            ? "compare its result with 0: a.CompareTo(b) > 0."
+            : "it has no counterpart in a query. Call it before the query, on values of your own.");
+    }
+
+    private Term EqualsMethod(MethodCallExpression call)
+    {
+        var (left, right) = call.Object is { } instance ? (instance, call.Arguments[0]) : (call.Arguments[0], call.Arguments[1]);
+        if (call.Arguments.Count > (call.Object is null ? 2 : 1))
+        {
+            CheckComparison(call);
+        }
+
+        (left, right) = (StripConversions(left), StripConversions(right));
+        return Compare("=", Operand(left, right), Operand(right, left), call);
+    }
+
+    /// <summary><c>set.Contains(value)</c>, in every form it has: on a set of the node, or on a list of the program.</summary>
+    private Term ContainsMethod(MethodCallExpression call)
+    {
+        IReadOnlyList<Expression> parts = call.Object is null ? call.Arguments : call.Arguments.Prepend(call.Object).ToArray();
+        if (parts.Count > 2 && Local.Evaluate(parts[2]) is not null)
+        {
+            throw Unsupported(call, "a query compares by value; it takes no comparer.");
+        }
+
+        var set = StripSpan(parts[0]);
+        if (Local.IsLocal(set, _scope))
+        {
+            return OneOf("in", Translate(parts[1]), Members(set), call);
+        }
+
+        if (StripConversions(set) is NewArrayExpression or ListInitExpression)
+        {
+            return OneOf("in", Translate(parts[1]), Members(set), call);
+        }
+
+        return Compare("=", Translate(set), Operand(parts[1], set), call);
+    }
+
+    private ImmutableArray<Term> Members(Expression list) =>
+        Translate(list) is ListTerm { Items: var items }
+            ? items
+            : throw Unsupported(list, "a list of values is expected here.");
+
+    private Term Function(MethodCallExpression call)
+    {
+        var arguments = call.Arguments;
+        switch (call.Method.Name)
+        {
+            case nameof(Expr.Now):
+                return new CallTerm("NOW");
+            case nameof(Expr.Count):
+                return new CallTerm("count", new PathTerm(Shapes.Root));
+            case nameof(Expr.CountDistinct):
+                return Aggregate("count", arguments[0], call);
+            case nameof(Expr.Min):
+                return Aggregate("min", arguments[0], call);
+            case nameof(Expr.Max):
+                return Aggregate("max", arguments[0], call);
+            case nameof(Expr.Concat):
+                return CallTerm.Of("CONCAT", [.. AtLeastTwo(Items(arguments[0]).Select(TextOf))]);
+            case nameof(Expr.FirstDefined):
+                return CallTerm.Of("COALESCE", [.. AtLeastTwo(Items(arguments[0]).Select(Translate))]);
+            case nameof(Expr.NotOneOf):
+                return OneOf("not-in", Translate(arguments[0]), Members(arguments[1]), call);
+            case nameof(Expr.Where):
+                return Filter(Translate(arguments[0]), Lambda(arguments[1]), call);
+            case nameof(Expr.Unset):
+                return new NothingTerm(IsExplicit: true);
+        }
+
+        var function = call.Method.Name switch
+        {
+            nameof(Expr.Before) => "STRBEFORE",
+            nameof(Expr.After) => "STRAFTER",
+            nameof(Expr.Md5) => "MD5",
+            nameof(Expr.Sha256) => "SHA256",
+            nameof(Expr.Sha512) => "SHA512",
+            nameof(Expr.Lang) => "LANG",
+            nameof(Expr.Datatype) => "DATATYPE",
+            nameof(Expr.Iri) => "IRI",
+            nameof(Expr.IsIri) => "isIRI",
+            nameof(Expr.IsBlank) => "isBlank",
+            nameof(Expr.IsLiteral) => "isLiteral",
+            nameof(Expr.IsNumeric) => "isNumeric",
+            nameof(Expr.Timezone) => "TIMEZONE",
+            nameof(Expr.Tz) => "TZ",
+            _ => throw Unsupported(call, "it is unknown."),
+        };
+        var terms = arguments.Select(Translate).ToImmutableArray();
+        RejectLists(call, [.. terms]);
+        return new CallTerm(function, terms);
+
+        ImmutableArray<Term> AtLeastTwo(IEnumerable<Term> parts) =>
+            parts.ToImmutableArray() is { Length: >= 2 } enough ? enough : throw Unsupported(call, "it needs at least two values.");
+    }
+
+    private static IEnumerable<Expression> Items(Expression array) => array is NewArrayExpression { NodeType: ExpressionType.NewArrayInit } items
+        ? items.Expressions
+        : throw Unsupported(array, "write the values as separate arguments.");
+
+    private CallTerm Aggregate(string name, Expression argument, Expression call)
+    {
+        var term = Translate(argument);
+        RejectLists(call, term);
+        if (name != "count" && term is PathTerm { IsNode: true })
+        {
+            throw Unsupported(call, "nodes have no lowest or highest. Use one of their properties: p.Friends.Max(f => f.Age).");
+        }
+
+        return Terms.Contains(term, Terms.IsAggregate)
+            ? throw Unsupported(call, "an aggregate cannot hold another.")
+            : new CallTerm(name, term);
+    }
+
+    private Term OnNode(MethodCallExpression call)
+    {
+        var receiver = Translate(call.Arguments[0]);
+        switch (call.Method.Name)
+        {
+            case nameof(NodeExtensions.Each):
+                return receiver;
+            case nameof(NodeExtensions.Types):
+                return receiver is PathTerm { IsNode: true } node
+                    ? node.Append(PropertyMetadata.Types)
+                    : throw Unsupported(call, "only a node has types.");
+            case nameof(NodeExtensions.Get) or nameof(NodeExtensions.GetAll):
+                return ReadProperty(receiver, (string)Local.Evaluate(call.Arguments[1])!, call);
+            case nameof(NodeExtensions.Select):
+                return SubSelect(receiver, call, relation => Fields(Lambda(call.Arguments[1]), relation.Shape));
+            case nameof(NodeExtensions.SelectAll):
+                return SubSelect(receiver, call, relation => Selections.All(relation.Shape));
+            case nameof(NodeExtensions.PreloadFor):
+                return Selections.Preload(receiver, Local.Evaluate(call.Arguments[1]) as IFieldSource
+                    ?? throw Unsupported(call, "it needs a query or a field set."));
+            case nameof(NodeExtensions.Add):
+                return Change(receiver, call) with { Added = Combined(Change(receiver, call).Added, Members(call.Arguments[1])) };
+            case nameof(NodeExtensions.Remove):
+                return Change(receiver, call) with { Removed = Combined(Change(receiver, call).Removed, Members(call.Arguments[1])) };
+            default:
+                throw Unsupported(call, "it is unknown.");
+        }
+
+        ImmutableArray<Field> Fields(LambdaExpression lambda, ShapeMetadata shape) => Inner(lambda, new PathTerm(shape)).ReadFields(lambda.Body);
+
+        static ImmutableArray<Term> Combined(ImmutableArray<Term>? before, ImmutableArray<Term> more) => (before ?? []).AddRange(more);
+    }
+
+    private static SetChangeTerm Change(Term receiver, Expression call) => receiver switch
+    {
+        SetChangeTerm change => change,
+        PathTerm { Shape: not null, Filter: null, Segments: [_] } path => new SetChangeTerm(null, null) { Source = path },
+        _ => throw Unsupported(call, "Add and Remove change a relation of the node itself: Friends = p.Friends.Add(…)."),
+    };
+
+    private Term OnSet(MethodCallExpression call)
+    {
+        var name = call.Method.Name;
+        var receiver = Translate(call.Arguments[0]);
+        if (name is nameof(Enumerable.ToList) or nameof(Enumerable.ToArray) or nameof(Enumerable.AsEnumerable) or nameof(Enumerable.Cast)
+            && call.Method.GetGenericArguments()[0] == (ValueType.SetElement(call.Arguments[0].Type) ?? typeof(object)))
+        {
+            return receiver;
+        }
+
+        if (receiver is GroupTerm or GroupValuesTerm)
+        {
+            return OnGroup(receiver, call);
+        }
+
+        RejectLists(call, receiver);
+        var lambda = call.Arguments.Count > 1 && call.Arguments[1] is LambdaExpression or UnaryExpression { NodeType: ExpressionType.Quote }
+            ? Lambda(call.Arguments[1])
+            : null;
+        switch (name)
+        {
+            case nameof(Enumerable.Where) when lambda is not null:
+                return Filter(receiver, lambda, call);
+            case nameof(Enumerable.Any) when lambda is null:
+                return new CallTerm(">", Size(receiver, call), new LiteralTerm(0d));
+            case nameof(Enumerable.Any):
+                return Quantifier(receiver, lambda!, every: false, call);
+            case nameof(Enumerable.All):
+                return Quantifier(receiver, lambda!, every: true, call);
+            case nameof(Enumerable.Count) or nameof(Enumerable.LongCount) when lambda is null:
+                return Size(receiver, call);
+            case nameof(Enumerable.Min) or nameof(Enumerable.Max):
+                var values = lambda is null ? receiver : Inner(lambda, receiver).Translate(lambda.Body);
+                return values is PathTerm { IsNode: false }
+                    ? new CallTerm(name == nameof(Enumerable.Min) ? "min" : "max", values)
+                    : throw Unsupported(call, "it needs a property with literals, such as p.Friends.Max(f => f.Age).");
+            case nameof(Enumerable.OfType) or nameof(Enumerable.Cast):
+                return Cast(receiver, call.Method.GetGenericArguments()[0], call);
+            case nameof(Enumerable.SelectMany) when lambda is not null && call.Arguments.Count == 2:
+                return receiver is PathTerm { IsNode: true }
+                    ? Inner(lambda, receiver).Translate(lambda.Body)
+                    : throw Unsupported(call, "it goes on from a relation. Put sorting and paging after it.");
+            case nameof(Enumerable.Select) when lambda is { Parameters.Count: 1 }:
+                return SubSelect(receiver, call, relation => Inner(lambda, new PathTerm(relation.Shape)).ReadFields(lambda.Body));
+            case nameof(Enumerable.OrderBy) or nameof(Enumerable.OrderByDescending) or nameof(Enumerable.ThenBy) or nameof(Enumerable.ThenByDescending)
+                when lambda is not null && call.Arguments.Count == 2:
+                return Sort(receiver, lambda, call);
+            case nameof(Enumerable.Take) when call.Arguments[1].Type == typeof(int):
+                return Page(receiver, call, Paging.Take);
+            case nameof(Enumerable.Skip):
+                return Page(receiver, call, Paging.Skip);
+            default:
+                throw Unsupported(call, "of LINQ, a set inside a query has Where, Select, SelectMany, SelectAll, OfType, Each, Any, All, Contains, " +
+                    "Count, Min, Max, OrderBy, ThenBy, Skip and Take.");
+        }
+    }
+
+    private Term Quantifier(Term receiver, LambdaExpression lambda, bool every, Expression call)
+    {
+        switch (receiver)
+        {
+            case PathTerm { Filter: not null }:
+                throw Unsupported(call, "put the filter in the condition: p.Friends.Any(f => a && b).");
+            case PathTerm { Shape: { } shape } relation:
+                var predicate = Inner(lambda, new PathTerm(shape)).ReadCondition(lambda)
+                    ?? throw Unsupported(call, "the condition is always true.");
+                return new QuantifierTerm(relation, every ? Terms.Not(predicate) : predicate, negated: every);
+            case PathTerm literals when !every
+                && Inner(lambda, literals).Translate(lambda.Body) is CallTerm { Name: "=", Arguments: [PathTerm same, _] } equal && same == literals:
+                return equal;
+            default:
+                throw Unsupported(call, "of a set of literals, a query can only ask whether it holds a value: p.NickNames.Contains(\"Moa\").");
+        }
+    }
+
+    private Term Filter(Term receiver, LambdaExpression lambda, Expression call)
+    {
+        if (receiver is not PathTerm { Segments.Length: > 0 } path)
+        {
+            throw Unsupported(call, "filter a set before sorting, paging or selecting from it.");
+        }
+
+        var condition = Inner(lambda, path.Shape is { } shape ? new PathTerm(shape) : new PathTerm([], null)).ReadCondition(lambda);
+        if (condition is null)
+        {
+            return path;
+        }
+
+        var segment = path.Segments.Length - 1;
+        return path.Filter switch
+        {
+            null => path with { Filter = new PathFilter(segment, condition) },
+            { } first when first.Segment == segment => path with { Filter = first with { Condition = Terms.And(first.Condition, condition) } },
+            _ => throw Unsupported(call, "a path takes one filter. Filter the inner set in a sub-select: p.Friends.Select(f => f.Friends.Where(…))."),
+        };
+    }
+
+    private static CallTerm Size(Term receiver, Expression expression) => receiver switch
+    {
+        PathTerm { Last.List: true } => throw ListIsWhole(receiver, expression),
+        PathTerm { Segments.Length: > 0 } path => new CallTerm("count", path) { IsSize = true },
+        _ => throw Unsupported(expression, "count a set of the node itself, before sorting, paging or selecting from it."),
+    };
+
+    private static SubSelectTerm Relation(Term receiver, Expression call) => receiver switch
+    {
+        SubSelectTerm relation => relation,
+        PathTerm { Shape: { } shape, Segments.Length: > 0 } path => new SubSelectTerm(path, shape, null, [], null, null),
+        PathTerm { Last.List: true } => throw ListIsWhole(receiver, call),
+        _ => throw Unsupported(call, "it needs a relation: a property that holds nodes."),
+    };
+
+    private static SubSelectTerm SubSelect(Term receiver, Expression call, Func<SubSelectTerm, ImmutableArray<Field>> fields)
+    {
+        var relation = Relation(receiver, call);
+        return relation.Fields is null
+            ? relation with { Fields = fields(relation) }
+            : throw Unsupported(call, "select once, with all fields in it.");
+    }
+
+    private SubSelectTerm Sort(Term receiver, LambdaExpression lambda, MethodCallExpression call)
+    {
+        var relation = Relation(receiver, call);
+        if (relation.Fields is not null || relation.Limit is not null || relation.Offset is not null)
+        {
+            throw Unsupported(call, "sort before selecting and paging.");
+        }
+
+        var key = Inner(lambda, new PathTerm(relation.Shape)).Translate(lambda.Body);
+        if (key is not PathTerm { Segments.Length: 1, Filter: null, Last.List: false })
+        {
+            // The wire keeps only the last label of a nested sort key (SPEC section 8), so a longer path would sort by
+            // something else than what is written here.
+            throw Unsupported(call, "a sub-select sorts by a property of its own members, not by a longer path or a computed value.");
+        }
+
+        var sort = new SortKey(key, call.Method.Name.EndsWith("Descending", StringComparison.Ordinal));
+        return relation with { Sort = Paging.Sort(relation.Sort, sort, isFirst: call.Method.Name.StartsWith("Order", StringComparison.Ordinal)) };
+    }
+
+    private static SubSelectTerm Page(Term receiver, MethodCallExpression call, Func<int?, int?, int, (int? Offset, int? Limit)> change)
+    {
+        var relation = Relation(receiver, call);
+        var number = (int)Local.Evaluate(call.Arguments[1])!;
+        var (offset, limit) = change(relation.Offset, relation.Limit, Paging.Check(number));
+        return relation with { Offset = offset, Limit = limit };
+    }
+
+    private Term OnGroup(Term receiver, MethodCallExpression call)
+    {
+        var lambda = call.Arguments.Count > 1 ? Lambda(call.Arguments[1]) : null;
+        switch (receiver, call.Method.Name)
+        {
+            case (GroupTerm, nameof(Enumerable.Count) or nameof(Enumerable.LongCount)) when lambda is null:
+                return new CallTerm("count", new PathTerm(Shapes.Root));
+            case (GroupTerm group, nameof(Enumerable.Min) or nameof(Enumerable.Max)) when lambda is not null:
+                return Extreme(Inner(lambda, new PathTerm(group.Shape)).Translate(lambda.Body));
+            case (GroupTerm group, nameof(Enumerable.Select)) when lambda is { Parameters.Count: 1 }:
+                return new GroupValuesTerm(Inner(lambda, new PathTerm(group.Shape)).Translate(lambda.Body), IsDistinct: false);
+            case (GroupTerm group, nameof(Enumerable.SelectMany)) when lambda is { Parameters.Count: 1 } && call.Arguments.Count == 2:
+                return Inner(lambda, new PathTerm(group.Shape)).Translate(lambda.Body);
+            case (GroupValuesTerm values, nameof(Enumerable.Distinct)) when lambda is null:
+                return values with { IsDistinct = true };
+            case (GroupValuesTerm { IsDistinct: true } values, nameof(Enumerable.Count) or nameof(Enumerable.LongCount)) when lambda is null:
+                RejectLists(call, values.Value);
+                return new CallTerm("count", values.Value);
+            case (GroupValuesTerm values, nameof(Enumerable.Min) or nameof(Enumerable.Max)) when lambda is null:
+                return Extreme(values.Value);
+            default:
+                throw Unsupported(call, "a group has Key, Count(), Min(p => …), Max(p => …), Select(p => …).Distinct().Count() and " +
+                    "SelectMany(p => p.Friends).Count().");
+        }
+
+        CallTerm Extreme(Term value) => value is PathTerm { IsNode: false, Last.List: false } or CallTerm
+            ? new CallTerm(call.Method.Name == nameof(Enumerable.Min) ? "min" : "max", value)
+            : throw Unsupported(call, "it needs a literal, such as p.Age.");
+    }
+
+    private Term OnString(MethodCallExpression call)
+    {
+        var name = call.Method.Name;
+        if (call.Object is null)
+        {
+            return name switch
+            {
+                nameof(string.Concat) => CallTerm.Of("CONCAT",
+                    [.. (call.Arguments is [NewArrayExpression parts] ? parts.Expressions : call.Arguments).Select(TextOf)]),
+                nameof(string.Format) => Format(call),
+                _ => throw Unsupported(call, "it has no counterpart in a query."),
+            };
+        }
+
+        var text = Text(Translate(call.Object));
+        switch (name)
+        {
+            case nameof(string.ToUpper) or nameof(string.ToUpperInvariant) when call.Arguments.Count == 0:
+                return new CallTerm("UCASE", text);
+            case nameof(string.ToLower) or nameof(string.ToLowerInvariant) when call.Arguments.Count == 0:
+                return new CallTerm("LCASE", text);
+            case nameof(string.Contains) or nameof(string.StartsWith) or nameof(string.EndsWith):
+                CheckComparison(call);
+                return new CallTerm(
+                    name == nameof(string.Contains) ? "CONTAINS" : name == nameof(string.StartsWith) ? "STRSTARTS" : "STRENDS",
+                    text,
+                    TextOf(call.Arguments[0]));
+            case nameof(string.Substring):
+                // C# counts from 0, SPARQL from 1.
+                var start = Whole(call.Arguments[0]) + 1;
+                return call.Arguments.Count == 1
+                    ? new CallTerm("SUBSTR", text, new LiteralTerm(start))
+                    : new CallTerm("SUBSTR", text, new LiteralTerm(start), new LiteralTerm(Whole(call.Arguments[1])));
+            case nameof(string.Replace):
+                CheckComparison(call);
+                // The wire replaces a regular expression, so the plain text is written as one; `$` and `\` are special in the replacement.
+                return new CallTerm("REPLACE", text,
+                    new LiteralTerm(EscapePattern(LocalText(call.Arguments[0]))),
+                    new LiteralTerm(LocalText(call.Arguments[1]).Replace("\\", "\\\\", StringComparison.Ordinal).Replace("$", "\\$", StringComparison.Ordinal)));
+            default:
+                throw Unsupported(call, "of a string, a query has Length, ToUpper, ToLower, Contains, StartsWith, EndsWith, Substring, Replace and Regex.");
+        }
+
+        double Whole(Expression argument) => Local.IsLocal(argument, _scope)
+            ? (int)Local.Evaluate(argument)! is >= 0 and var number ? number : throw Unsupported(call, "a position cannot be negative.")
+            : throw Unsupported(call, "the wire takes only plain numbers as positions, not computed ones.");
+    }
+
+    /// <summary>An interpolated string the compiler turned into string.Format.</summary>
+    private CallTerm Format(MethodCallExpression call)
+    {
+        if (call.Arguments[0].Type != typeof(string))
+        {
+            throw Unsupported(call, "a query cannot format with a culture.");
+        }
+
+        var format = LocalText(call.Arguments[0]);
+        IReadOnlyList<Expression> arguments = call.Arguments is [_, NewArrayExpression array] ? array.Expressions : call.Arguments.Skip(1).ToArray();
+        var parts = new List<Term>();
+        var position = 0;
+        foreach (Match hole in Holes().Matches(format))
+        {
+            AddText(format[position..hole.Index]);
+            position = hole.Index + hole.Length;
+            if (hole.Value is "{{" or "}}")
+            {
+                AddText(hole.Value[..1]);
+            }
+            else if (hole.Groups[2].Length > 0)
+            {
+                throw Unsupported(call, $"a query cannot format as {hole.Value}.");
+            }
+            else
+            {
+                parts.Add(TextOf(arguments[int.Parse(hole.Groups[1].Value, CultureInfo.InvariantCulture)]));
+            }
+        }
+
+        AddText(format[position..]);
+        return CallTerm.Of("CONCAT", [.. parts]);
+
+        void AddText(string text)
+        {
+            if (text.Length == 0)
+            {
+                return;
+            }
+
+            if (parts.Count > 0 && parts[^1] is LiteralTerm { Value: string before })
+            {
+                parts[^1] = new LiteralTerm(before + text);
+            }
+            else
+            {
+                parts.Add(new LiteralTerm(text));
+            }
+        }
+    }
+
+    private Term OnRegex(MethodCallExpression call)
+    {
+        var name = call.Method.Name;
+        var isMatch = name == nameof(Regex.IsMatch);
+        var fixedCount = isMatch ? 2 : 3;
+        if (call.Object is not null || name is not (nameof(Regex.IsMatch) or nameof(Regex.Replace))
+            || call.Arguments.Count > fixedCount + 1 || call.Arguments.Skip(1).Any(a => a.Type != typeof(string) && a.Type != typeof(RegexOptions)))
+        {
+            throw Unsupported(call, "a query has Regex.IsMatch(text, pattern) and Regex.Replace(text, pattern, replacement), both with RegexOptions.");
+        }
+
+        var arguments = new List<Term> { Text(Translate(call.Arguments[0])), new LiteralTerm(LocalText(call.Arguments[1])) };
+        if (!isMatch)
+        {
+            arguments.Add(new LiteralTerm(LocalText(call.Arguments[2])));
+        }
+
+        if (call.Arguments.Count > fixedCount)
+        {
+            var options = (RegexOptions)Local.Evaluate(call.Arguments[fixedCount])!;
+            const RegexOptions known = RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Singleline;
+            const RegexOptions noEffect = RegexOptions.CultureInvariant | RegexOptions.Compiled;
+            if ((options & ~known & ~noEffect) != 0)
+            {
+                throw Unsupported(call, "the options a query knows are IgnoreCase, Multiline and Singleline.");
+            }
+
+            var flags = (options.HasFlag(RegexOptions.IgnoreCase) ? "i" : "")
+                + (options.HasFlag(RegexOptions.Multiline) ? "m" : "")
+                + (options.HasFlag(RegexOptions.Singleline) ? "s" : "");
+            if (flags.Length > 0)
+            {
+                arguments.Add(new LiteralTerm(flags));
+            }
+        }
+
+        return CallTerm.Of(isMatch ? "REGEX" : "REPLACE", [.. arguments]);
+    }
+
+    private Term OnNumber(MethodCallExpression call)
+    {
+        var term = Translate(call.Arguments[0]);
+        switch (call.Method.Name)
+        {
+            case nameof(Math.Abs) when call.Arguments.Count == 1:
+                return new CallTerm("ABS", term);
+            case nameof(Math.Round) when call.Arguments.Count == 1:
+                return new CallTerm("ROUND", term);
+            case nameof(Math.Ceiling):
+                return new CallTerm("CEIL", term);
+            case nameof(Math.Floor):
+                return new CallTerm("FLOOR", term);
+            case nameof(Math.Pow):
+                var power = Local.IsLocal(call.Arguments[1], _scope) ? Local.Evaluate(call.Arguments[1]) : null;
+                if (power is not double exponent || exponent is < 1 or > 20 || exponent % 1 != 0)
+                {
+                    throw Unsupported(call, "the exponent must be a whole number from 1 to 20.");
+                }
+
+                // The wire has no power: x to the third is (x * x) * x.
+                return exponent is 1 && term is PathTerm path ? new ComputedPathTerm(path)
+                    : Enumerable.Repeat(term, (int)exponent - 1).Aggregate(term, (product, x) => new CallTerm("*", product, x));
+            default:
+                throw Unsupported(call, "of Math, a query has Abs, Round, Ceiling, Floor and Pow.");
+        }
+    }
+
+    private static void CheckComparison(MethodCallExpression call)
+    {
+        foreach (var argument in call.Arguments.Where(a => a.Type == typeof(StringComparison) || a.Type == typeof(bool)))
+        {
+            if (Local.Evaluate(argument) is not (StringComparison.Ordinal or false))
+            {
+                throw Unsupported(call, "a query compares text exactly. To ignore case, compare ToLower() of both.");
+            }
+        }
+    }
+
+    private string LocalText(Expression argument) =>
+        Local.IsLocal(argument, _scope) && Local.Evaluate(argument) is { } value
+            ? value.ToString()!
+            : throw Unsupported(argument, "the wire takes only plain text here, not a value of the node.");
+
+    private static string EscapePattern(string text) => Special().Replace(text, @"\$0");
+
+    private static LambdaExpression Lambda(Expression expression) => expression switch
+    {
+        LambdaExpression lambda => lambda,
+        UnaryExpression { NodeType: ExpressionType.Quote, Operand: LambdaExpression quoted } => quoted,
+        _ => throw Unsupported(expression, "write the lambda in place."),
+    };
+
+    [GeneratedRegex(@"\{\{|\}\}|\{(\d+)([^}]*)\}")]
+    private static partial Regex Holes();
+
+    [GeneratedRegex(@"[\\^$.|?*+()\[\]{}\-]")]
+    private static partial Regex Special();
+}

@@ -1,0 +1,343 @@
+using System.Collections.Immutable;
+
+namespace Linked;
+
+/// <summary>Writes the envelopes of selects, counts and asks (SPEC sections 7 to 12).</summary>
+internal static class QueryEncoder
+{
+    public static string Select(SelectModel model)
+    {
+        var requires = Requires(model);
+        var grouping = model.Grouping;
+        var json = new JsonWriter();
+        return json.Object(w =>
+        {
+            w.Key("v").String(Wire.Version).Key("shape").String(model.Shape.Id);
+            if (requires.Length > 0)
+            {
+                Requirements(w, grouping is null ? requires : requires.Insert(0, "groupBy"));
+            }
+
+            if (model.Fields is not null || !model.Preloads.IsEmpty)
+            {
+                w.Key("fields");
+                Fields(w, (model.Fields ?? []).AddRange(model.Preloads), model.Shape);
+            }
+
+            Paging(w, model.Limit, model.Offset);
+            Subjects(w, model);
+            if (model.One)
+            {
+                w.Key("one").Boolean(true);
+            }
+
+            Where(w, model);
+            if (!model.Sort.IsEmpty)
+            {
+                w.Key("sortBy").Array(model.Sort, (x, key) => Sort(x, key, model.Shape));
+            }
+
+            Tail(w, model);
+            if (grouping is not null)
+            {
+                // Without min or max, op and requires come after the select instead of at its front (SPEC section 11).
+                if (requires.IsEmpty)
+                {
+                    Requirements(w, ["groupBy"]);
+                }
+
+                Groups(w, grouping, model.Shape);
+            }
+
+            Transaction(w, model.TransactionId);
+        }).ToString();
+    }
+
+    public static string Count(SelectModel model) => Aggregate("count", model.Shape, model);
+
+    /// <param name="shape">Null for an ask about a node of any type.</param>
+    /// <param name="model">What to ask about.</param>
+    public static string Ask(ShapeMetadata? shape, SelectModel model) => Aggregate("ask", shape, model);
+
+    public static string FieldSet(ShapeMetadata shape, ImmutableArray<Field> fields) =>
+        new JsonWriter().Object(w =>
+        {
+            w.Key("shape").String(shape.Id).Key("fields");
+            Fields(w, fields, shape);
+        }).ToString();
+
+    public static void Transaction(JsonWriter json, string? id)
+    {
+        if (id is not null)
+        {
+            json.Key("txId").String(id);
+        }
+    }
+
+    // A count and an ask never name what they require, also when their condition holds an aggregate (SPEC section 19).
+    private static string Aggregate(string operation, ShapeMetadata? shape, SelectModel model) =>
+        new JsonWriter().Object(w =>
+        {
+            w.Key("v").String(Wire.Version).Key("op").String(operation);
+            if (shape is not null)
+            {
+                w.Key("shape").String(shape.Id);
+            }
+
+            Subjects(w, model);
+            Where(w, model);
+            Tail(w, model);
+            Transaction(w, model.TransactionId);
+        }).ToString();
+
+    private static void Requirements(JsonWriter json, ImmutableArray<string> names) =>
+        json.Key("op").String("select").Key("requires").Array(names, (w, name) => w.String(name));
+
+    private static void Paging(JsonWriter json, int? limit, int? offset)
+    {
+        if (limit is { } most)
+        {
+            json.Key("limit").Number(most);
+        }
+
+        if (offset is { } skipped)
+        {
+            json.Key("offset").Number(skipped);
+        }
+    }
+
+    private static void Subjects(JsonWriter json, SelectModel model)
+    {
+        if (model.Subject is { } subject)
+        {
+            json.Key("subject");
+            Target(json, subject);
+        }
+
+        if (!model.Subjects.IsEmpty)
+        {
+            json.Key("subjects").Array(model.Subjects, (w, id) => w.String(id));
+        }
+    }
+
+    /// <summary>A node an envelope is about: its IRI as a plain string, or a context.</summary>
+    public static void Target(JsonWriter json, Term target)
+    {
+        if (target is ReferenceTerm node)
+        {
+            json.String(node.Id);
+        }
+        else
+        {
+            TermEncoder.Value(json, target, null);
+        }
+    }
+
+    private static void Where(JsonWriter json, SelectModel model)
+    {
+        if (model.Where is { } condition)
+        {
+            json.Key("where");
+            TermEncoder.Condition(json, condition, model.Shape);
+        }
+    }
+
+    private static void Tail(JsonWriter json, SelectModel model)
+    {
+        if (!model.Minus.IsEmpty)
+        {
+            json.Key("minusEntries").Array(model.Minus, (w, entry) => Minus(w, entry, model.Shape));
+        }
+
+        if (model.NullSubject)
+        {
+            json.Key("nullSubject").Boolean(true);
+        }
+
+        if (!model.Graphs.IsEmpty)
+        {
+            json.Key("graphs").Array(model.Graphs, (w, graph) => w.String(graph));
+        }
+    }
+
+    private static void Minus(JsonWriter json, Exclusion entry, ShapeMetadata shape) => json.Object(w =>
+    {
+        if (entry.Shape is { } other)
+        {
+            w.Key("shapeId").String(other.Id);
+        }
+        else if (entry.Where is { } condition)
+        {
+            w.Key("where");
+            TermEncoder.Condition(w, condition, shape);
+        }
+        else
+        {
+            w.Key("propertyPaths")
+                .Array(entry.Having!.Value, (x, path) => x.Array(path.Segments, (y, segment) => y.String(segment.Id)));
+        }
+    });
+
+    private static void Groups(JsonWriter json, Grouping grouping, ShapeMetadata shape)
+    {
+        json.Key("groupBy").Array(grouping.Keys, (w, key) => w.String(key));
+        if (grouping.Having is { } having)
+        {
+            json.Key("having");
+            TermEncoder.Condition(json, having, shape);
+        }
+
+        if (!grouping.Order.IsEmpty)
+        {
+            json.Key("groupOrderBy").Array(grouping.Order, (w, key) =>
+                w.Object(x => x.Key("field").String(key.Field).Key("direction").String(Direction(key.Descending))));
+        }
+    }
+
+    private static string Direction(bool descending) => descending ? "DESC" : "ASC";
+
+    private static void Sort(JsonWriter json, SortKey key, ShapeMetadata shape) => json.Object(w =>
+    {
+        if (key.Value is not PathTerm path)
+        {
+            w.Key("value");
+            TermEncoder.Value(w, key.Value, null);
+            w.Key("direction").String(Direction(key.Descending));
+            return;
+        }
+
+        w.Key(TermEncoder.Path(path.Segments, shape));
+        if (path.Filter is null)
+        {
+            w.String(Direction(key.Descending));
+        }
+        else
+        {
+            w.Object(x =>
+            {
+                x.Key("direction").String(Direction(key.Descending));
+                Filter(x, path, shape);
+            });
+        }
+    });
+
+    private static void Fields(JsonWriter json, ImmutableArray<Field> fields, ShapeMetadata shape) =>
+        json.Array(fields, (w, field) => Field(w, field, shape));
+
+    private static void Field(JsonWriter json, Field field, ShapeMetadata shape)
+    {
+        var (path, subSelect, isSize) = field.Value switch
+        {
+            PathTerm p => (p, null, false),
+            SubSelectTerm s => (s.Path, s, false),
+            CallTerm { IsSize: true } size => ((PathTerm)size.Arguments[0], null, true),
+            _ => ((PathTerm?)null, (SubSelectTerm?)null, false),
+        };
+        if (path is null)
+        {
+            // Computed values are written without the casts of their paths (SPEC section 19).
+            json.Object(w =>
+            {
+                w.Key("value");
+                TermEncoder.Value(w, field.Value, null);
+                CustomKey(w, field.Name);
+            });
+            return;
+        }
+
+        // The size of a filtered relation is written without the filter (SPEC section 19).
+        var filter = isSize ? null : path.Filter;
+        var fields = subSelect?.Fields ?? [];
+        var shapeId = subSelect is null || fields.IsEmpty || subSelect.Shape.Id == path.Last?.ValueShape ? null : subSelect.Shape.Id;
+        var hasPaging = subSelect is not null && (subSelect.Limit is not null || subSelect.Offset is not null || !subSelect.Sort.IsEmpty);
+        var key = TermEncoder.Path(path.Segments, shape);
+        if (!isSize && field.Name is null && filter is null && !hasPaging && shapeId is null)
+        {
+            if (fields.IsEmpty)
+            {
+                json.String(key);
+            }
+            else
+            {
+                json.Object(w =>
+                {
+                    w.Key(key);
+                    Fields(w, fields, subSelect!.Shape);
+                });
+            }
+
+            return;
+        }
+
+        json.Object(w => w.Key(key).Object(x =>
+        {
+            if (shapeId is not null)
+            {
+                x.Key("shape").String(shapeId);
+            }
+
+            if (isSize)
+            {
+                x.Key("aggregation").String("count");
+            }
+
+            CustomKey(x, field.Name);
+            if (filter is not null)
+            {
+                Filter(x, path, shape);
+            }
+
+            if (hasPaging)
+            {
+                Paging(x, subSelect!.Limit, subSelect.Offset);
+                if (!subSelect.Sort.IsEmpty)
+                {
+                    // Only the last label of each path (SPEC section 8).
+                    x.Key("orderBy").Array(subSelect.Sort, (y, sort) =>
+                        y.Object(z => z.Key(((PathTerm)sort.Value).Last!.Label).String(Direction(sort.Descending))));
+                }
+            }
+
+            if (!fields.IsEmpty)
+            {
+                x.Key("fields");
+                Fields(x, fields, subSelect!.Shape);
+            }
+        }));
+    }
+
+    private static void CustomKey(JsonWriter json, string? name)
+    {
+        if (name is not null)
+        {
+            json.Key("customKey").String(name);
+        }
+    }
+
+    /// <summary>
+    /// A filter inside a path. Its own paths start from the value shape of the filtered segment, not from the shape it was
+    /// cast to, so a cast member shows in them (SPEC section 8).
+    /// </summary>
+    private static void Filter(JsonWriter json, PathTerm path, ShapeMetadata shape)
+    {
+        var filter = path.Filter!;
+        var valueShape = path.Segments[filter.Segment].ValueShapeType;
+        json.Key("where");
+        TermEncoder.Condition(json, filter.Condition, valueShape is null ? shape : Shapes.Get(valueShape));
+        json.Key("whereIndex").Number(filter.Segment);
+    }
+
+    /// <summary>The features a store must have: only <c>min</c> and <c>max</c>, and only in computed fields and the condition.</summary>
+    private static ImmutableArray<string> Requires(SelectModel model)
+    {
+        var fields = (model.Fields ?? []).AddRange(model.Preloads);
+        return [.. new[] { "min", "max" }.Where(name => Uses(fields, name) || Terms.Contains(model.Where, t => t is CallTerm call && call.Name == name))];
+    }
+
+    private static bool Uses(ImmutableArray<Field> fields, string aggregate) => fields.Any(field => field.Value switch
+    {
+        SubSelectTerm s => Uses(s.Fields ?? [], aggregate),
+        CallTerm call => Terms.Contains(call, t => t is CallTerm c && c.Name == aggregate),
+        _ => false,
+    });
+}

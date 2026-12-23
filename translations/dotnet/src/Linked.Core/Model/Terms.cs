@@ -1,0 +1,202 @@
+using System.Collections.Immutable;
+
+namespace Linked;
+
+/// <summary>
+/// A value in a query: the one model the C# expressions, the string-based selections and the data of mutations all
+/// become, and the only thing the encoder reads.
+/// </summary>
+internal abstract record Term;
+
+/// <summary>A string, a double or a boolean.</summary>
+internal sealed record LiteralTerm(object Value) : Term;
+
+/// <summary>A date and time, in UTC.</summary>
+internal sealed record DateTerm(DateTime Utc) : Term;
+
+/// <summary>A node known by its IRI.</summary>
+internal sealed record ReferenceTerm(string Id) : Term;
+
+/// <summary>A node known by name where the query runs.</summary>
+internal sealed record ContextTerm(string Name) : Term;
+
+/// <summary>A property read off a context.</summary>
+internal sealed record ContextPathTerm(string Name, PropertyMetadata Property, Type ValueType) : Term;
+
+/// <summary>
+/// The properties read from a node, one after the other; none is the node itself. <paramref name="Shape"/> is the shape the
+/// path has arrived at, after casts, and null once it reads a literal.
+/// </summary>
+internal sealed record PathTerm(ImmutableArray<PropertyMetadata> Segments, ShapeMetadata? Shape, PathFilter? Filter = null) : Term
+{
+    public PathTerm(ShapeMetadata start)
+        : this([], start)
+    {
+    }
+
+    public bool IsNode => Shape is not null;
+
+    public bool IsMany => Segments.Any(s => s.IsMany);
+
+    public PropertyMetadata? Last => Segments.IsEmpty ? null : Segments[^1];
+
+    public PathTerm Append(PropertyMetadata property) =>
+        this with { Segments = Segments.Add(property), Shape = Relations.ShapeOfMembers(property) };
+}
+
+/// <summary>
+/// A path that is written as a computed value although nothing is computed: what a power of 1 becomes on the wire.
+/// </summary>
+internal sealed record ComputedPathTerm(PathTerm Path) : Term;
+
+/// <summary>A condition on the members of one segment of a path.</summary>
+internal sealed record PathFilter(int Segment, Term Condition);
+
+/// <summary>An operator, function or aggregate: written <c>[name, …arguments]</c>.</summary>
+internal sealed record CallTerm(string Name, ImmutableArray<Term> Arguments) : Term
+{
+    public CallTerm(string name, params Term[] arguments)
+        : this(name, arguments.ToImmutableArray())
+    {
+    }
+
+    public static CallTerm Of(string name, ImmutableArray<Term> arguments) => new(name, arguments);
+
+    /// <summary>The number of values of a path. In a selection it has a form of its own.</summary>
+    public bool IsSize { get; init; }
+}
+
+/// <summary>
+/// A condition on the members of a relation, and the conditions chained to it. "Every member is" is kept as
+/// "no member is not" (SPEC section 6).
+/// </summary>
+internal sealed record QuantifierTerm(PathTerm Path, Term Predicate, bool Negated, ImmutableArray<ChainLink> Chain) : Term
+{
+    public QuantifierTerm(PathTerm path, Term predicate, bool negated)
+        : this(path, predicate, negated, [])
+    {
+    }
+}
+
+/// <summary>One <c>and</c> or <c>or</c> after a quantifier.</summary>
+internal sealed record ChainLink(bool IsAnd, Term Condition);
+
+/// <summary>A relation with fields, sorting and paging of its own. Without <paramref name="Fields"/> it is not selected yet.</summary>
+internal sealed record SubSelectTerm(
+    PathTerm Path, ShapeMetadata Shape, ImmutableArray<Field>? Fields, ImmutableArray<SortKey> Sort, int? Offset, int? Limit) : Term;
+
+/// <summary>Several values.</summary>
+internal sealed record ListTerm(ImmutableArray<Term> Items) : Term;
+
+/// <summary>No value. Written as an unset; <paramref name="IsExplicit"/> ones are not checked against the shape.</summary>
+internal sealed record NothingTerm(bool IsExplicit) : Term;
+
+/// <summary>A node described by its properties.</summary>
+internal sealed record DescriptionTerm(ShapeMetadata? Shape, string? Id, ImmutableArray<KeyValuePair<string, Term>> Properties) : Term;
+
+/// <summary>Values to add to and remove from a property; null when that part is not given.</summary>
+internal sealed record SetChangeTerm(ImmutableArray<Term>? Added, ImmutableArray<Term>? Removed) : Term
+{
+    private readonly ImmutableArray<Term>? _removed = Resolve(Removed);
+
+    /// <summary>A context among them becomes its node here: the wire has no context in this place (SPEC section 15).</summary>
+    public ImmutableArray<Term>? Removed
+    {
+        get => _removed;
+        init => _removed = Resolve(value);
+    }
+
+    /// <summary>The property the change was written on, to compare with the one it is assigned to.</summary>
+    public PathTerm? Source { get; init; }
+
+    private static ImmutableArray<Term>? Resolve(ImmutableArray<Term>? nodes) => nodes is not { } known ? null
+        : [.. known.Select(node => node is ContextTerm context && LinkedContext.Find(context.Name) is { } id ? new ReferenceTerm(id) : node)];
+}
+
+/// <summary>One selected field: a path, a sub-select, a size or a computed value.</summary>
+internal sealed record Field(Term Value, string? Name = null);
+
+/// <summary>One sort key.</summary>
+internal sealed record SortKey(Term Value, bool Descending);
+
+/// <summary>Questions about terms and conditions.</summary>
+internal static class Terms
+{
+    public static readonly LiteralTerm True = new(true);
+
+    public static readonly LiteralTerm False = new(false);
+
+    public static bool Contains(Term? term, Func<Term, bool> match) => term is not null && (match(term) || term switch
+    {
+        CallTerm call => call.Arguments.Any(a => Contains(a, match)),
+        QuantifierTerm q => Contains(q.Path, match) || Contains(q.Predicate, match) || q.Chain.Any(l => Contains(l.Condition, match)),
+        ListTerm list => list.Items.Any(i => Contains(i, match)),
+        ComputedPathTerm computed => Contains(computed.Path, match),
+        _ => false,
+    });
+
+    public static bool IsAggregate(Term term) => term is CallTerm { Name: "count" or "min" or "max" };
+
+    public static bool ReadsShape(Term term) =>
+        Contains(term, t => t is PathTerm or ComputedPathTerm or QuantifierTerm or SubSelectTerm);
+
+    /// <summary>The negation of a condition. A quantifier turns around, with everything chained to it.</summary>
+    public static Term Not(Term condition) => condition switch
+    {
+        LiteralTerm { Value: bool value } => value ? False : True,
+        QuantifierTerm q => q with
+        {
+            Negated = !q.Negated,
+            Chain = [.. q.Chain.Select(link => new ChainLink(!link.IsAnd, NotLink(link.Condition)))],
+        },
+        _ => new CallTerm("not", condition),
+    };
+
+    public static Term And(Term left, Term right) => Join(left, right, isAnd: true);
+
+    public static Term Or(Term left, Term right) => Join(left, right, isAnd: false);
+
+    private static Term NotLink(Term condition) =>
+        condition is CallTerm { Name: "not" } not ? not.Arguments[0] : Not(condition);
+
+    private static Term Join(Term left, Term right, bool isAnd)
+    {
+        // A side whose value is known decides, or falls away.
+        if (left is LiteralTerm { Value: bool known })
+        {
+            return known == isAnd ? right : left;
+        }
+
+        if (right is LiteralTerm { Value: bool alsoKnown })
+        {
+            return alsoKnown == isAnd ? left : right;
+        }
+
+        // The wire has a condition after a quantifier, not before one; the order of && and || carries no meaning.
+        return left is QuantifierTerm first ? first with { Chain = first.Chain.Add(new ChainLink(isAnd, right)) }
+            : right is QuantifierTerm second ? second with { Chain = second.Chain.Add(new ChainLink(isAnd, left)) }
+            : new CallTerm(isAnd ? "and" : "or", left, right);
+    }
+}
+
+/// <summary>How relations lead from shape to shape.</summary>
+internal static class Relations
+{
+    /// <summary>
+    /// The shape members are read as: the value shape, else the root. Null when the property holds no nodes to go through.
+    /// </summary>
+    public static ShapeMetadata? ShapeOfMembers(PropertyMetadata property) =>
+        property.List ? null
+        : property.ValueShapeType is { } type ? Shapes.Get(type)
+        : property.IsRelation ? Shapes.Root
+        : null;
+
+    /// <summary>
+    /// The shape a reader of the JSON finds for the members: the value shape, else the first shape for the class, else the root.
+    /// </summary>
+    public static ShapeMetadata ShapeOnTheWire(PropertyMetadata? property, ShapeMetadata start) =>
+        property is null ? start
+        : property.ValueShapeType is { } type ? Shapes.Get(type)
+        : property.Class is { } targetClass && Shapes.ForClass(targetClass) is { } found ? found
+        : Shapes.Root;
+}

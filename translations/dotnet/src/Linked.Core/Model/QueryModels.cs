@@ -1,0 +1,72 @@
+using System.Collections.Immutable;
+
+namespace Linked;
+
+/// <summary>Everything a select says. A count and an ask are made from the same model.</summary>
+internal sealed record SelectModel(ShapeMetadata Shape)
+{
+    /// <summary>The selected fields; null when nothing was selected, which is not the same as an empty selection.</summary>
+    public ImmutableArray<Field>? Fields { get; init; }
+
+    public ImmutableArray<Field> Preloads { get; init; } = [];
+
+    public int? Limit { get; init; }
+
+    public int? Offset { get; init; }
+
+    /// <summary>The one node to read: a reference or a context.</summary>
+    public Term? Subject { get; init; }
+
+    public ImmutableArray<string> Subjects { get; init; } = [];
+
+    public bool One { get; init; }
+
+    public bool NullSubject { get; init; }
+
+    public Term? Where { get; init; }
+
+    public ImmutableArray<SortKey> Sort { get; init; } = [];
+
+    public ImmutableArray<Exclusion> Minus { get; init; } = [];
+
+    public ImmutableArray<string> Graphs { get; init; } = [];
+
+    public Grouping? Grouping { get; init; }
+
+    public string? TransactionId { get; init; }
+}
+
+/// <summary>What a grouped select adds.</summary>
+internal sealed record Grouping(ImmutableArray<string> Keys)
+{
+    public Term? Having { get; init; }
+
+    public ImmutableArray<(string Field, bool Descending)> Order { get; init; } = [];
+}
+
+/// <summary>One <c>Minus</c>: exactly one of the three is given.</summary>
+internal sealed record Exclusion(ShapeMetadata? Shape = null, Term? Where = null, ImmutableArray<PathTerm>? Having = null);
+
+/// <summary>A create, update or upsert.</summary>
+internal sealed record WriteModel(string Operation, ShapeMetadata Shape, DescriptionTerm Data)
+{
+    public Term? Target { get; init; }
+
+    public bool All { get; init; }
+
+    public Term? Where { get; init; }
+
+    public string? TransactionId { get; init; }
+}
+
+/// <summary>A delete. Without a shape it deletes nodes of any type.</summary>
+internal sealed record DeleteModel(ShapeMetadata? Shape)
+{
+    public ImmutableArray<Term> Ids { get; init; } = [];
+
+    public Term? Where { get; init; }
+
+    public bool All { get; init; }
+
+    public string? TransactionId { get; init; }
+}

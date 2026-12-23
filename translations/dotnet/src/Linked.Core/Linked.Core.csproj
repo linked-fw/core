@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Linked</RootNamespace>
+    <PackageId>Linked.Core</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Declare SHACL shapes as C# classes and write linked-data queries in C# expressions; every query becomes DSL-JSON.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="Linked.Core.Tests" />
+  </ItemGroup>
+</Project>

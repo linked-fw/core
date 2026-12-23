@@ -1,0 +1,452 @@
+using System.Collections.Immutable;
+using System.Linq.Expressions;
+using System.Reflection;
+
+namespace Linked;
+
+/// <summary>
+/// Turns C# expressions into terms. This is the only place that knows how the compiler writes them down: closures, the
+/// conversions it adds, enums as integers, and the overloads it prefers.
+/// </summary>
+internal sealed partial class Translator
+{
+    private readonly ImmutableDictionary<ParameterExpression, Term> _scope;
+
+    private Translator(ImmutableDictionary<ParameterExpression, Term> scope) => _scope = scope;
+
+    /// <summary>Translates a condition. Null when it holds for every node, whatever its values.</summary>
+    public static Term? Condition(LambdaExpression lambda, ShapeMetadata shape) => Condition(lambda, new PathTerm(shape));
+
+    public static Term? Condition(LambdaExpression lambda, Term argument) => Within(lambda, argument).ReadCondition(lambda);
+
+    public static ImmutableArray<Field> Fields(LambdaExpression lambda, ShapeMetadata shape) => Fields(lambda, new PathTerm(shape));
+
+    public static ImmutableArray<Field> Fields(LambdaExpression lambda, Term argument) => Within(lambda, argument).ReadFields(lambda.Body);
+
+    /// <summary>Translates one value, such as a sort or group key.</summary>
+    public static Term Value(LambdaExpression lambda, Term argument) => Within(lambda, argument).Translate(lambda.Body);
+
+    /// <summary>Translates the key of a group; one with several parts, <c>new { p.Hobby, p.Name }</c>, becomes a row of them.</summary>
+    public static Term GroupKey(LambdaExpression lambda, ShapeMetadata shape)
+    {
+        var translator = Within(lambda, new PathTerm(shape));
+        return lambda.Body is NewExpression { Members: { } members } parts
+            ? new RowTerm([.. members.Select((m, i) => (ShapeReader.CamelCase(m.Name), translator.Translate(parts.Arguments[i])))])
+            : translator.Translate(lambda.Body);
+    }
+
+    /// <summary>Translates the data of a create (no parameter) or an update (the node as it is).</summary>
+    public static DescriptionTerm Data(LambdaExpression lambda, ShapeMetadata shape)
+    {
+        var translator = lambda.Parameters.Count == 0
+            ? new Translator(ImmutableDictionary<ParameterExpression, Term>.Empty)
+            : Within(lambda, new PathTerm(shape));
+        var body = lambda.Body is UnaryExpression { NodeType: ExpressionType.Convert } conversion ? conversion.Operand : lambda.Body;
+        return body switch
+        {
+            MemberInitExpression description => translator.Describe(description),
+            ListInitExpression data when data.Type == typeof(NodeData) => translator.Describe(data),
+            _ when Local.IsLocal(body, translator._scope) => Local.Evaluate(body) switch
+            {
+                Shape node => Values.Describe(node),
+                NodeData data => Values.Describe(data),
+                _ => throw Unsupported(body, "it describes no node."),
+            },
+            _ => throw Unsupported(body, $"describe the node in place: new {shape.Name} {{ … }}."),
+        };
+    }
+
+    private static Translator Within(LambdaExpression lambda, Term argument) =>
+        new(ImmutableDictionary<ParameterExpression, Term>.Empty.Add(lambda.Parameters[0], argument));
+
+    private Translator Inner(LambdaExpression lambda, Term argument) => new(_scope.SetItem(lambda.Parameters[0], argument));
+
+    private Term? ReadCondition(LambdaExpression lambda)
+    {
+        var term = Translate(lambda.Body);
+        if (term is LiteralTerm { Value: bool known })
+        {
+            return known && !Local.IsLocal(lambda.Body, _scope)
+                ? null
+                : throw Unsupported(lambda.Body, "as a condition it is the same for every node. Leave it out, or compare a property.");
+        }
+
+        if (!Terms.ReadsShape(term) && !Terms.Contains(term, Terms.IsAggregate))
+        {
+            throw Unsupported(lambda.Body, "the condition reads no property of the node.");
+        }
+
+        RejectFilters(term, lambda.Body);
+        return term;
+    }
+
+    private ImmutableArray<Field> ReadFields(Expression body)
+    {
+        body = StripConversions(body);
+        switch (body)
+        {
+            case NewExpression { Arguments.Count: > 0 } row when !Local.IsLocal(row, _scope):
+                // An anonymous type, a record or a class whose constructor takes the fields.
+                var names = row.Members?.Select(m => m.Name) ?? row.Constructor!.GetParameters().Select(p => p.Name!);
+                return Named(names.Select(ShapeReader.CamelCase).Zip(row.Arguments));
+            case MemberInitExpression row when !typeof(Shape).IsAssignableFrom(row.Type):
+                return Named(row.Bindings.Select(binding => binding is MemberAssignment assignment
+                    ? (ShapeReader.CamelCase(binding.Member.Name), assignment.Expression)
+                    : throw Unsupported(row, "write each field as `Name = value`.")));
+            case ListInitExpression { Initializers: var entries } when entries.All(e => e.Arguments.Count == 2):
+                return Named(entries.Select(e => ((string)Local.Evaluate(e.Arguments[0])!, e.Arguments[1])));
+            case NewArrayExpression { NodeType: ExpressionType.NewArrayInit } or ListInitExpression:
+                var items = body is ListInitExpression list ? list.Initializers.Select(i => i.Arguments[0]) : ((NewArrayExpression)body).Expressions;
+                return [.. items.Select(item => ReadField(item, null)).OfType<Field>()];
+            case var _ when Local.IsLocal(body, _scope) && Local.Evaluate(body) is Array { Length: 0 }:
+                return [];
+            default:
+                return ReadField(body, null) is { } field ? [field] : [];
+        }
+
+        ImmutableArray<Field> Named(IEnumerable<(string Name, Expression Value)> fields) =>
+            [.. fields.Select(f => ReadField(f.Value, f.Name)).OfType<Field>()];
+    }
+
+    /// <summary>Reads one selected field; null for a <c>null</c>, which is left out.</summary>
+    private Field? ReadField(Expression expression, string? name)
+    {
+        if (StripConversions(expression) is NewExpression or NewArrayExpression or MemberInitExpression or ListInitExpression)
+        {
+            throw Unsupported(expression, "a field is a value of the node. For fields of a related node, use p.Friends.Select(f => new { … }).");
+        }
+
+        var term = Translate(expression);
+        switch (term)
+        {
+            case NothingTerm:
+                return null;
+            case SubSelectTerm { Fields: null }:
+                throw Unsupported(expression, "sorting and paging apply to a sub-select: end with .Select(…) or .SelectAll().");
+            case CallTerm { IsSize: true } or PathTerm or SubSelectTerm:
+                return new Field(term, name);
+            case CallTerm or ComputedPathTerm:
+                RejectFilters(term, expression);
+                return new Field(term, name);
+            case QuantifierTerm:
+                throw Unsupported(expression, "a condition on the members of a relation cannot be a field. Use it in Where.");
+            default:
+                throw Unsupported(expression, "a field must read the node.");
+        }
+    }
+
+    /// <summary>A filter inside a path belongs to a selection or a sort key; a condition would lose it.</summary>
+    private static void RejectFilters(Term term, Expression expression)
+    {
+        if (Terms.Contains(term, t => t is PathTerm { Filter: not null }))
+        {
+            throw Unsupported(expression, "it reads a filtered set. In a condition, put the filter in Any(…) or All(…).");
+        }
+    }
+
+    private Term Translate(Expression expression)
+    {
+        if (expression is ParameterExpression parameter && _scope.TryGetValue(parameter, out var argument))
+        {
+            return argument;
+        }
+
+        // Spans cannot be boxed, so they are looked through and never evaluated.
+        expression = StripSpan(expression);
+        if (Local.IsLocal(expression, _scope))
+        {
+            return FromValue(Local.Evaluate(expression), expression);
+        }
+
+        return expression switch
+        {
+            MemberExpression member => Member(member),
+            MethodCallExpression call => Method(call),
+            BinaryExpression binary => Binary(binary),
+            UnaryExpression unary => Unary(unary),
+            ConditionalExpression conditional => Conditional(conditional),
+            TypeBinaryExpression test => throw Unsupported(test, "to test the class of a node, use p.Types().Contains(Node.Ref(classIri))."),
+            MemberInitExpression description => Values.AsMember(Describe(description)),
+            ListInitExpression data when data.Type == typeof(NodeData) => Describe(data),
+            NewArrayExpression { NodeType: ExpressionType.NewArrayInit } array => new ListTerm([.. array.Expressions.Select(Translate)]),
+            ListInitExpression list when list.Initializers.All(i => i.Arguments.Count == 1) =>
+                new ListTerm([.. list.Initializers.Select(i => Translate(i.Arguments[0]))]),
+            _ => throw Unsupported(expression, "it has no counterpart in a query."),
+        };
+    }
+
+    private Term Member(MemberExpression member)
+    {
+        if (member.Expression is null)
+        {
+            throw Unsupported(member, "it has no counterpart in a query.");
+        }
+
+        var name = member.Member.Name;
+        var receiver = Translate(member.Expression);
+        var type = member.Expression.Type;
+        if (Nullable.GetUnderlyingType(type) is not null)
+        {
+            return name == nameof(Nullable<int>.HasValue) ? Bound(receiver, member) : receiver;
+        }
+
+        switch (receiver)
+        {
+            case RowTerm row:
+                return row.Members.First(m => m.Name == ShapeReader.CamelCase(name)).Value;
+            case GroupTerm group when name == "Key":
+                return group.Key;
+        }
+
+        if (typeof(Shape).IsAssignableFrom(type))
+        {
+            return name == nameof(Shape.Id) ? receiver : ReadProperty(receiver, member);
+        }
+
+        if (ValueType.SetElement(type) is not null && name is "Count" or "Length" && type != typeof(string))
+        {
+            return Size(receiver, member);
+        }
+
+        if (type == typeof(string) && name == nameof(string.Length))
+        {
+            return new CallTerm("STRLEN", Text(receiver));
+        }
+
+        if (type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(DateOnly) || type == typeof(TimeOnly))
+        {
+            return name switch
+            {
+                nameof(DateTime.Year) => new CallTerm("YEAR", receiver),
+                nameof(DateTime.Month) => new CallTerm("MONTH", receiver),
+                nameof(DateTime.Day) => new CallTerm("DAY", receiver),
+                nameof(DateTime.Hour) => new CallTerm("HOURS", receiver),
+                nameof(DateTime.Minute) => new CallTerm("MINUTES", receiver),
+                nameof(DateTime.Second) => new CallTerm("SECONDS", receiver),
+                nameof(DateTimeOffset.Offset) => new CallTerm("TIMEZONE", receiver),
+                nameof(DateTimeOffset.DateTime) or nameof(DateTimeOffset.UtcDateTime) => receiver,
+                _ => throw Unsupported(member, "of a date, a query can read Year, Month, Day, Hour, Minute, Second and Offset."),
+            };
+        }
+
+        throw Unsupported(member, "it has no counterpart in a query.");
+    }
+
+    private static Term ReadProperty(Term receiver, MemberExpression member)
+    {
+        if (!member.Member.IsDefined(typeof(PropertyAttribute)) && !member.Member.IsDefined(typeof(DisallowedAttribute)))
+        {
+            throw Unsupported(member, "it is no property of the shape: only members with [Property(…)] can be queried.");
+        }
+
+        return ReadProperty(receiver, ShapeReader.LabelOf(member.Member), member, member.Member.DeclaringType);
+    }
+
+    private static Term ReadProperty(Term receiver, string label, Expression expression, Type? declaring = null)
+    {
+        switch (receiver)
+        {
+            case PathTerm { Shape: { } shape } path:
+                return path.Append(shape.Find(label) ?? throw Unsupported(expression, $"the shape {shape.Name} has no property '{label}'."));
+            case PathTerm { Last.List: true }:
+                throw ListIsWhole(receiver, expression);
+            case ContextTerm context when declaring is not null:
+                return ContextPath(context.Name, declaring);
+            case ContextPathTerm context when declaring is not null:
+                // Only the last label reaches the wire (SPEC section 15).
+                return ContextPath(context.Name, declaring);
+            default:
+                throw Unsupported(expression, "its properties cannot be read here.");
+        }
+
+        ContextPathTerm ContextPath(string context, Type shape) =>
+            new(context, Shapes.Get(shape).Find(label) ?? throw Unsupported(expression, $"the shape has no property '{label}'."), expression.Type);
+    }
+
+    private Term Unary(UnaryExpression unary)
+    {
+        switch (unary.NodeType)
+        {
+            case ExpressionType.Not when unary.Type == typeof(bool) || unary.Type == typeof(bool?):
+                return Terms.Not(Translate(unary.Operand));
+            case ExpressionType.Convert or ExpressionType.ConvertChecked or ExpressionType.TypeAs:
+                return Convert(unary);
+            case ExpressionType.ArrayLength:
+                return Size(Translate(unary.Operand), unary);
+            case ExpressionType.Negate or ExpressionType.NegateChecked:
+                throw Unsupported(unary, "a query has no unary minus. Write 0 - x.");
+            default:
+                throw Unsupported(unary, "it has no counterpart in a query.");
+        }
+    }
+
+    private Term Convert(UnaryExpression conversion)
+    {
+        var term = Translate(conversion.Operand);
+        var from = Nullable.GetUnderlyingType(conversion.Operand.Type) ?? conversion.Operand.Type;
+        var to = Nullable.GetUnderlyingType(conversion.Type) ?? conversion.Type;
+        if (typeof(Shape).IsAssignableFrom(to))
+        {
+            return Cast(term, to, conversion);
+        }
+
+        if (IsInteger(to) && !from.IsEnum && !IsInteger(from) && from != typeof(object) && !IsWhole(term))
+        {
+            throw Unsupported(conversion, "a query does not cut off fractions. Use Math.Floor, Math.Round or Math.Ceiling.");
+        }
+
+        // The conversions C# needs between number types, nullables, dates and object say nothing about the value.
+        return term;
+    }
+
+    private static bool IsInteger(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.UInt64;
+
+    private static bool IsWhole(Term term) => term is CallTerm
+    {
+        Name: "STRLEN" or "ROUND" or "CEIL" or "FLOOR" or "YEAR" or "MONTH" or "DAY" or "HOURS" or "MINUTES" or "count",
+    };
+
+    private static Term Cast(Term term, Type to, Expression expression)
+    {
+        if (term is PathTerm { Shape: { } shape } path)
+        {
+            // A cast to a base class reads the same node with fewer properties; it is no cast in the query.
+            return to.IsAssignableFrom(shape.Type) ? term : path with { Shape = Shapes.Get(to) };
+        }
+
+        return term is PathTerm { Last.List: true } ? throw ListIsWhole(term, expression)
+            : term is ContextTerm or ContextPathTerm or CallTerm ? term
+            : throw Unsupported(expression, "only a relation can be read as another shape.");
+    }
+
+    private Term Conditional(ConditionalExpression conditional)
+    {
+        var test = Translate(conditional.Test);
+        return test is LiteralTerm { Value: bool known }
+            ? Translate(known ? conditional.IfTrue : conditional.IfFalse)
+            : new CallTerm("IF", test, Translate(conditional.IfTrue), Translate(conditional.IfFalse));
+    }
+
+    private Term Binary(BinaryExpression binary)
+    {
+        switch (binary.NodeType)
+        {
+            case ExpressionType.AndAlso or ExpressionType.And when IsCondition(binary):
+                return Terms.And(Translate(binary.Left), Translate(binary.Right));
+            case ExpressionType.OrElse or ExpressionType.Or when IsCondition(binary):
+                return Terms.Or(Translate(binary.Left), Translate(binary.Right));
+            case ExpressionType.Coalesce:
+                return CallTerm.Of("COALESCE", [Translate(binary.Left), .. Alternatives(binary.Right)]);
+            case ExpressionType.Equal:
+                return Compare("=", binary);
+            case ExpressionType.NotEqual:
+                return Compare("!=", binary);
+            case ExpressionType.GreaterThan:
+                return Compare(">", binary);
+            case ExpressionType.GreaterThanOrEqual:
+                return Compare(">=", binary);
+            case ExpressionType.LessThan:
+                return Compare("<", binary);
+            case ExpressionType.LessThanOrEqual:
+                return Compare("<=", binary);
+            case ExpressionType.Add or ExpressionType.AddChecked when binary.Type == typeof(string):
+                return CallTerm.Of("CONCAT", [.. Parts(binary)]);
+            case ExpressionType.Add or ExpressionType.AddChecked:
+                return Arithmetic("+", binary);
+            case ExpressionType.Subtract or ExpressionType.SubtractChecked:
+                return Arithmetic("-", binary);
+            case ExpressionType.Multiply or ExpressionType.MultiplyChecked:
+                return Arithmetic("*", binary);
+            case ExpressionType.Divide when IsInteger(Nullable.GetUnderlyingType(binary.Type) ?? binary.Type):
+                throw Unsupported(binary, "C# would cut off the fraction, a query does not. Divide decimals: (decimal)p.Count / 2.");
+            case ExpressionType.Divide:
+                return Arithmetic("/", binary);
+            default:
+                throw Unsupported(binary, "a query has the operators == != < <= > >= && || ! + - * / ?? and ?:.");
+        }
+
+        static bool IsCondition(BinaryExpression e) => e.Type == typeof(bool) || e.Type == typeof(bool?);
+
+        IEnumerable<Term> Alternatives(Expression right) =>
+            StripConversions(right) is BinaryExpression { NodeType: ExpressionType.Coalesce } more
+                ? Alternatives(more.Right).Prepend(Translate(more.Left))
+                : [Translate(right)];
+    }
+
+    private CallTerm Arithmetic(string name, BinaryExpression binary)
+    {
+        var type = Nullable.GetUnderlyingType(binary.Type) ?? binary.Type;
+        return Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal
+            ? new CallTerm(name, Translate(binary.Left), Translate(binary.Right))
+            : throw Unsupported(binary, "a query calculates with numbers only.");
+    }
+
+    /// <summary>The parts of <c>a + b + c</c>, from the left; every part that is no text is made one.</summary>
+    private IEnumerable<Term> Parts(Expression expression) =>
+        expression is BinaryExpression { NodeType: ExpressionType.Add } sum && sum.Type == typeof(string) && !Local.IsLocal(sum, _scope)
+            ? Parts(sum.Left).Append(TextOf(sum.Right))
+            : [TextOf(expression)];
+
+    private Term TextOf(Expression expression)
+    {
+        expression = StripConversions(expression);
+        return AsText(Translate(expression), expression.Type);
+    }
+
+    private static Term AsText(Term term, Type type) => term switch
+    {
+        NothingTerm => new LiteralTerm(""),
+        LiteralTerm { Value: string } => term,
+        LiteralTerm { Value: bool flag } => new LiteralTerm(flag ? "True" : "False"),
+        LiteralTerm { Value: double number } => new LiteralTerm(new JsonWriter().Number(number).ToString()),
+        _ when type == typeof(string) => Text(term),
+        _ => new CallTerm("STR", term),
+    };
+
+    /// <summary>A value that text functions can take: the IRI of a node counts as text only after <c>STR</c>.</summary>
+    private static Term Text(Term term) => term is PathTerm { IsNode: true } ? new CallTerm("STR", term) : term;
+
+    private static Term Bound(Term term, Expression expression) => term switch
+    {
+        PathTerm { IsMany: true } => throw Unsupported(expression, "a set is never null. Use Any() to ask whether it has members."),
+        PathTerm { Last.List: true } => throw ListIsWhole(term, expression),
+        _ => new CallTerm("BOUND", term),
+    };
+
+    private static Expression StripConversions(Expression expression)
+    {
+        while (expression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } conversion
+            && !typeof(Shape).IsAssignableFrom(conversion.Type))
+        {
+            expression = conversion.Operand;
+        }
+
+        return expression;
+    }
+
+    /// <summary>C# 14 turns <c>array.Contains(x)</c> into a call on a span, with a conversion around the array.</summary>
+    private static Expression StripSpan(Expression expression) => expression switch
+    {
+        MethodCallExpression { Method.Name: "op_Implicit", Arguments: [var array] } call when IsSpan(call.Type) => array,
+        UnaryExpression { NodeType: ExpressionType.Convert } conversion when IsSpan(conversion.Type) => conversion.Operand,
+        _ => expression,
+    };
+
+    private static bool IsSpan(Type type) => type.IsGenericType
+        && (type.GetGenericTypeDefinition() == typeof(ReadOnlySpan<>) || type.GetGenericTypeDefinition() == typeof(Span<>));
+
+    private static QueryException Unsupported(Expression expression, string reason) =>
+        new($"`{Local.Show(expression)}` cannot be used in a query: {reason}");
+
+    private static QueryException ListIsWhole(Term list, Expression expression) =>
+        Unsupported(expression, $"the list '{((PathTerm)list).Last!.Label}' is read whole, its members in order. Select it, and work with the result.");
+}
+
+/// <summary>The object a composite group key is: each member with the path it stands for.</summary>
+internal sealed record RowTerm(ImmutableArray<(string Name, Term Value)> Members) : Term;
+
+/// <summary>A group: its key, and the members it holds.</summary>
+internal sealed record GroupTerm(Term Key, ShapeMetadata Shape) : Term;
+
+/// <summary>A value of each member of a group, before it is counted.</summary>
+internal sealed record GroupValuesTerm(Term Value, bool IsDistinct) : Term;

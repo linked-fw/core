@@ -1,0 +1,121 @@
+using System.Linq.Expressions;
+
+namespace Linked;
+
+/// <content>Comparisons and membership.</content>
+internal sealed partial class Translator
+{
+    private Term Compare(string name, BinaryExpression binary)
+    {
+        var (left, right) = (binary.Left, binary.Right);
+
+        // a.CompareTo(b) > 0 and string.Compare(a, b) > 0 are how C# orders strings.
+        if (ComparedStrings(left) is { } pair && Local.IsLocal(right, _scope) && Local.Evaluate(right) is 0)
+        {
+            return Compare(name, Translate(pair.Left), Translate(pair.Right), binary);
+        }
+
+        return Compare(name, Operand(left, right), Operand(right, left), binary);
+    }
+
+    private static (Expression Left, Expression Right)? ComparedStrings(Expression expression) => expression switch
+    {
+        MethodCallExpression { Method.Name: nameof(string.CompareTo), Object: { } left, Arguments: [var right] } => (left, right),
+        MethodCallExpression { Method.Name: nameof(string.Compare), Object: null, Arguments: [var left, var right] } => (left, right),
+        MethodCallExpression { Method.Name: nameof(string.CompareOrdinal), Object: null, Arguments: [var left, var right] } => (left, right),
+        _ => null,
+    };
+
+    /// <summary>The compiler compares enums as integers: the constant gets its name back from the type of the other side.</summary>
+    private Term Operand(Expression side, Expression other)
+    {
+        var enumType = StripConversions(other).Type;
+        enumType = Nullable.GetUnderlyingType(enumType) ?? enumType;
+        if (enumType.IsEnum && Local.IsLocal(side, _scope) && Local.Evaluate(side) is { } value)
+        {
+            return FromValue(Enum.ToObject(enumType, value), side);
+        }
+
+        return Translate(side);
+    }
+
+    private static Term Compare(string name, Term left, Term right, Expression expression)
+    {
+        RejectLists(expression, left, right);
+        if (IsGiven(left) && !IsGiven(right))
+        {
+            (left, right, name) = (right, left, Mirror(name));
+        }
+
+        if (right is NothingTerm)
+        {
+            return name switch
+            {
+                "=" => Terms.Not(Bound(left, expression)),
+                "!=" => Bound(left, expression),
+                _ => throw Unsupported(expression, "null is neither greater nor smaller."),
+            };
+        }
+
+        if (right is LiteralTerm { Value: bool expected } && left is QuantifierTerm && name is "=" or "!=")
+        {
+            return expected == (name == "=") ? left : Terms.Not(left);
+        }
+
+        if (left is not PathTerm { Shape: { } shape } node)
+        {
+            return new CallTerm(name, left, right);
+        }
+
+        if (name is not ("=" or "!="))
+        {
+            throw Unsupported(expression, "nodes have no order. Compare one of their properties.");
+        }
+
+        // A set is compared through its members: one of them is the node (SPEC section 6).
+        var isSet = node.IsMany;
+        var equal = new CallTerm("=", isSet ? new PathTerm(shape) : node, AsNode(right));
+        var condition = name == "=" ? equal : Terms.Not(equal);
+        return isSet ? new QuantifierTerm(node, condition, negated: false) : condition;
+    }
+
+    private static Term OneOf(string name, Term value, IEnumerable<Term> members, Expression expression)
+    {
+        RejectLists(expression, value);
+        return value switch
+        {
+            PathTerm { Shape: { } shape } node when node.IsMany =>
+                new QuantifierTerm(node, CallTerm.Of(name, [new PathTerm(shape), .. members.Select(AsNode)]), negated: false),
+            PathTerm { IsNode: true } => CallTerm.Of(name, [value, .. members.Select(AsNode)]),
+            _ => CallTerm.Of(name, [value, .. members]),
+        };
+    }
+
+    /// <summary><c>p.Id</c> is the node, so the string it is compared with is the id of one.</summary>
+    private static Term AsNode(Term term) => term switch
+    {
+        LiteralTerm { Value: string id } => new ReferenceTerm(Iris.Resolve(id)),
+        // An instance the program has loaded stands for its node, whatever values it holds.
+        DescriptionTerm { Id: { } id } => new ReferenceTerm(id),
+        _ => term,
+    };
+
+    private static bool IsGiven(Term term) => term is LiteralTerm or DateTerm or ReferenceTerm or ContextTerm or NothingTerm or DescriptionTerm;
+
+    private static string Mirror(string name) => name switch
+    {
+        ">" => "<",
+        ">=" => "<=",
+        "<" => ">",
+        "<=" => ">=",
+        _ => name,
+    };
+
+    private static void RejectLists(Expression expression, params Term[] terms)
+    {
+        if (terms.FirstOrDefault(t => t is PathTerm { Last.List: true }) is { } list)
+        {
+            throw ListIsWhole(list, expression);
+        }
+    }
+}

@@ -1,0 +1,67 @@
+using System.Text;
+using System.Text.Json;
+using Xunit.Abstractions;
+
+namespace Linked.Tests.Contract;
+
+/// <summary>Every case of the contract, byte for byte.</summary>
+public class ContractTests(ITestOutputHelper output)
+{
+    static ContractTests()
+    {
+        Prefixes.Add("field", Fixtures.Ns.Field);
+        Prefixes.Add("ex", "https://data.example.org/");
+        Shapes.Register(typeof(ContractTests).Assembly);
+    }
+
+    public static TheoryData<string> Written() => [.. Corpus.Cases.Keys];
+
+    [Theory]
+    [MemberData(nameof(Written))]
+    public void Case(string id)
+    {
+        Assert.True(ContractFiles.Cases.TryGetValue(id, out var expected), $"The contract has no case {id}.");
+        if (expected.Wire is { } wire)
+        {
+            var json = Corpus.Run(id);
+            Assert.Equal(wire, json);
+            Assert.Equal(Encoding.UTF8.GetBytes(wire), Encoding.UTF8.GetBytes(json));
+        }
+        else
+        {
+            var error = Assert.ThrowsAny<InvalidOperationException>(() => Corpus.Run(id));
+            Assert.True(
+                error is QueryException or ShapeException or ShapeValidationException,
+                $"Core refuses this with \"{expected.Error}\"; here it fails with {error}");
+        }
+    }
+
+    [Fact]
+    public void Every_case_is_written_or_listed_as_not_expressible()
+    {
+        var missing = ContractFiles.Cases.Keys.Except(Corpus.Cases.Keys).Except(NotExpressible.Reasons.Keys);
+        var unknown = Corpus.Cases.Keys.Concat(NotExpressible.Reasons.Keys).Except(ContractFiles.Cases.Keys);
+        var both = Corpus.Cases.Keys.Intersect(NotExpressible.Reasons.Keys);
+
+        output.WriteLine($"{Corpus.Cases.Count} of {ContractFiles.Cases.Count} cases written; {NotExpressible.Reasons.Count} not expressible:");
+        foreach (var (id, reason) in NotExpressible.Reasons)
+        {
+            output.WriteLine($"  {id}: {reason.Why}");
+        }
+
+        Assert.Empty(missing);
+        Assert.Empty(unknown);
+        Assert.Empty(both);
+    }
+
+    [Fact]
+    public void The_contract_is_the_one_in_the_lock_file()
+    {
+        using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(ContractFiles.Library, "contract.lock.json")));
+        var version = ContractFiles.Read("version.json");
+
+        Assert.Equal(file.RootElement.GetProperty("contractVersion").GetString(), version.GetProperty("contractVersion").GetString());
+        Assert.Equal(file.RootElement.GetProperty("digest").GetString(), ContractFiles.Digest());
+        Assert.Equal(Wire.Version, version.GetProperty("wireVersion").GetString());
+    }
+}

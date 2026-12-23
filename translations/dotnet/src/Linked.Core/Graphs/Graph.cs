@@ -1,0 +1,230 @@
+using System.Linq.Expressions;
+
+namespace Linked;
+
+/// <summary>
+/// Reads and writes whole named graphs, with their record in the graph registry. The type parameter says what kind of graph it is:
+/// <see cref="NamedGraph"/>, <see cref="OntologyGraph"/>, <see cref="ShapesGraph"/>, <see cref="ComponentsGraph"/> or <see cref="DraftGraph"/>.
+/// The records are read like any shape: <c>Linked&lt;NamedGraph&gt;.Select(…)</c>.
+/// </summary>
+public static class Graph
+{
+    /// <summary>Creates a graph. The Id of the record is the name of the graph.</summary>
+    public static CreateGraphQuery Create<T>(Expression<Func<T>> record)
+        where T : NamedGraph
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        var shape = Shapes.Get<T>();
+        var data = Translator.Data(record, shape);
+        return new(new GraphModel("graph_create", data.Id ?? throw new QueryException("A new graph needs a name: set the Id of its record."), shape)
+        {
+            Record = data,
+        });
+    }
+
+    /// <summary>Changes the record of a graph: <c>Update&lt;OntologyGraph&gt;(iri, g =&gt; new OntologyGraph { Version = "2" })</c>. <c>null</c> clears a field.</summary>
+    public static UpdateGraphQuery Update<T>(NodeId graph, Expression<Func<T, T>> changes)
+        where T : NamedGraph
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(changes);
+        var shape = Shapes.Get<T>();
+        var data = Translator.Data(changes, shape);
+        return data.Id is null
+            ? new(new GraphModel("graph_patch", Name(graph), shape) { Record = data })
+            : throw new QueryException("The changes cannot hold an Id: the graph is named already.");
+    }
+
+    /// <summary>Replaces the content of a graph.</summary>
+    public static GraphQuery Replace<T>(NodeId graph, GraphContent content, string? contentHash = null)
+        where T : NamedGraph
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(content);
+        return new(new GraphModel("graph_replace", Name(graph), Shapes.Get<T>()) { Content = content, ContentHash = contentHash });
+    }
+
+    /// <summary>Adds triples to a graph and removes others.</summary>
+    public static GraphQuery Patch<T>(NodeId graph, GraphContent? insert = null, GraphContent? delete = null, string? contentHash = null)
+        where T : NamedGraph
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        return new(new GraphModel("graph_patch", Name(graph), Shapes.Get<T>()) { Patch = new(insert, delete), ContentHash = contentHash });
+    }
+
+    /// <summary>Deletes a graph, with its content and its record.</summary>
+    public static GraphQuery Drop<T>(NodeId graph)
+        where T : NamedGraph
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        return new(new GraphModel("graph_drop", Name(graph), Shapes.Get<T>()));
+    }
+
+    /// <summary>Reads the triples of one graph.</summary>
+    public static TriplesQuery Read<T>(NodeId graph)
+        where T : NamedGraph
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        return new(new TriplesModel { Graphs = GraphNames.Read([graph]), RecordClass = Shapes.Get<T>().TargetClass });
+    }
+
+    private static string Name(NodeId graph) => graph.ToIri(iri => iri);
+}
+
+/// <summary>Triples, written out.</summary>
+/// <param name="MediaType">The notation.</param>
+/// <param name="Text">The triples.</param>
+public sealed record GraphContent(string MediaType, string Text)
+{
+    /// <summary>Content in Turtle.</summary>
+    public static GraphContent Turtle(string text) => new("text/turtle", text);
+
+    /// <summary>Content in N-Triples.</summary>
+    public static GraphContent NTriples(string text) => new("application/n-triples", text);
+}
+
+/// <summary>Writes a graph.</summary>
+public class GraphQuery : LinkedQuery
+{
+    internal GraphQuery(GraphModel model) => Model = model;
+
+    private protected GraphModel Model { get; }
+
+    /// <inheritdoc/>
+    public override string ToJson() => GraphEncoder.Write(Model);
+
+    private protected static GraphModel WithContent(GraphModel model, GraphContent content, string? contentHash)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return model with { Content = content, Patch = null, ContentHash = contentHash };
+    }
+}
+
+/// <summary>Creates a graph.</summary>
+public sealed class CreateGraphQuery : GraphQuery
+{
+    internal CreateGraphQuery(GraphModel model)
+        : base(model)
+    {
+    }
+
+    /// <summary>Gives the graph its content.</summary>
+    /// <param name="content">The triples.</param>
+    /// <param name="contentHash">A hash of them, to see later whether they changed.</param>
+    public CreateGraphQuery WithContent(GraphContent content, string? contentHash = null) => new(WithContent(Model, content, contentHash));
+}
+
+/// <summary>Changes the record of a graph, and its content where asked.</summary>
+public sealed class UpdateGraphQuery : GraphQuery
+{
+    internal UpdateGraphQuery(GraphModel model)
+        : base(model)
+    {
+    }
+
+    /// <summary>Replaces the content as well.</summary>
+    public UpdateGraphQuery Replace(GraphContent content, string? contentHash = null) =>
+        new(WithContent(Model, content, contentHash) with { Kind = "graph_replace" });
+
+    /// <summary>Adds and removes triples as well.</summary>
+    public UpdateGraphQuery Patch(GraphContent? insert = null, GraphContent? delete = null, string? contentHash = null) =>
+        new(Model with { Kind = "graph_patch", Content = null, Patch = new(insert, delete), ContentHash = contentHash });
+}
+
+internal sealed record GraphPatch(GraphContent? Insert, GraphContent? Delete);
+
+internal sealed record GraphModel(string Kind, string Graph, ShapeMetadata Shape)
+{
+    public DescriptionTerm? Record { get; init; }
+
+    public GraphContent? Content { get; init; }
+
+    public GraphPatch? Patch { get; init; }
+
+    public string? ContentHash { get; init; }
+}
+
+/// <summary>Writes graph queries (SPEC section 17). A record in them is plain JSON, without the tags of a mutation.</summary>
+internal static class GraphEncoder
+{
+    public static string Write(GraphModel model)
+    {
+        Iris.RequireAbsolute(model.Graph, "A graph name");
+        if (Graphs.IsPortable(model.Graph))
+        {
+            throw new QueryException($"<{model.Graph}> is a name every store has; it can be read, never written.");
+        }
+
+        return new JsonWriter().Object(w =>
+        {
+            w.Key("kind").String(model.Kind).Key("graph").String(model.Graph).Key("recordClass").String(model.Shape.TargetClass!);
+            if (model.Record is { } record)
+            {
+                w.Key("record").Object(x =>
+                {
+                    foreach (var (label, value) in record.Properties.Where(p => p.Value is not NothingTerm { IsExplicit: true }))
+                    {
+                        x.Key(label);
+                        Value(x, value);
+                    }
+                });
+            }
+
+            if (model.Content is { } content)
+            {
+                w.Key("content");
+                Content(w, content);
+            }
+
+            if (model.Patch is { } patch)
+            {
+                w.Key("patch").Object(x =>
+                {
+                    if (patch.Insert is { } insert)
+                    {
+                        x.Key("insert");
+                        Content(x, insert);
+                    }
+
+                    if (patch.Delete is { } delete)
+                    {
+                        x.Key("delete");
+                        Content(x, delete);
+                    }
+                });
+            }
+
+            if (model.ContentHash is { } hash)
+            {
+                w.Key("contentHash").String(hash);
+            }
+        }).ToString();
+    }
+
+    private static void Content(JsonWriter json, GraphContent content) =>
+        json.Object(w => w.Key("mediaType").String(content.MediaType).Key("text").String(content.Text));
+
+    private static void Value(JsonWriter json, Term value)
+    {
+        switch (value)
+        {
+            case NothingTerm:
+                json.Null();
+                break;
+            case LiteralTerm:
+                TermEncoder.Value(json, value, null);
+                break;
+            case DateTerm date:
+                json.Date(date.Utc);
+                break;
+            case ReferenceTerm node:
+                json.Object(w => w.Key("id").String(node.Id));
+                break;
+            case ListTerm list:
+                json.Array(list.Items, Value);
+                break;
+            default:
+                throw new QueryException("The record of a graph holds plain values and references: a graph query computes nothing.");
+        }
+    }
+}

@@ -1,0 +1,181 @@
+using System.Collections.Immutable;
+using System.Linq.Expressions;
+
+namespace Linked;
+
+/// <summary>Creates a node.</summary>
+public sealed class CreateQuery : TransactionalQuery
+{
+    private readonly WriteModel _model;
+
+    private CreateQuery(WriteModel model) => _model = model;
+
+    private protected override string? TransactionId => _model.TransactionId;
+
+    /// <summary>Gives the new node an IRI of your choice. Without one, the store makes it.</summary>
+    public CreateQuery WithId(string id)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        return new(_model with { Data = _model.Data with { Id = id } });
+    }
+
+    /// <inheritdoc/>
+    public override string ToJson()
+    {
+        Validation.Check(_model.Data, _model.Shape, isComplete: true);
+        return MutationEncoder.Write(_model);
+    }
+
+    internal static CreateQuery Of(ShapeMetadata shape, LambdaExpression node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return Of(shape, Translator.Data(node, shape));
+    }
+
+    internal static CreateQuery Of(ShapeMetadata shape, DescriptionTerm data) =>
+        new(new WriteModel("create", shape, WriteData.Checked(shape, data)));
+
+    private protected override TransactionalQuery WithTransaction(string transactionId) =>
+        new CreateQuery(_model with { TransactionId = transactionId });
+}
+
+/// <summary>Changes nodes: one, those that meet a condition, or all. The last target given counts.</summary>
+/// <typeparam name="T">The shape.</typeparam>
+public sealed class UpdateQuery<T> : TransactionalQuery
+    where T : Shape
+{
+    private readonly WriteModel _model;
+
+    internal UpdateQuery(WriteModel model) => _model = model;
+
+    private protected override string? TransactionId => _model.TransactionId;
+
+    /// <summary>Changes one node.</summary>
+    public UpdateQuery<T> For(NodeId node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return new(_model with { Target = node.ToSubject(Iris.ResolveTarget), All = false, Where = null });
+    }
+
+    /// <summary>Changes every instance.</summary>
+    public UpdateQuery<T> ForAll() => new(_model with { Target = null, All = true, Where = null });
+
+    /// <summary>Changes the instances that meet a condition, and those given just before.</summary>
+    public UpdateQuery<T> Where(Expression<Func<T, bool>> condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        var term = Translator.Condition(condition, _model.Shape)
+            ?? throw new QueryException("This condition holds for every node. To change them all, say so with ForAll().");
+        return new(_model with { Target = null, All = false, Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
+    }
+
+    /// <inheritdoc/>
+    public override string ToJson()
+    {
+        if (_model is { Target: null, All: false, Where: null })
+        {
+            throw new QueryException("An update needs a target: For(node), Where(condition) or ForAll().");
+        }
+
+        Validation.Check(_model.Data, _model.Shape, isComplete: false);
+        return MutationEncoder.Write(_model);
+    }
+
+    private protected override TransactionalQuery WithTransaction(string transactionId) =>
+        new UpdateQuery<T>(_model with { TransactionId = transactionId });
+}
+
+/// <summary>Changes a node, or creates it when it does not exist.</summary>
+public sealed class UpsertQuery : TransactionalQuery
+{
+    private readonly WriteModel _model;
+
+    internal UpsertQuery(WriteModel model) => _model = model;
+
+    private protected override string? TransactionId => _model.TransactionId;
+
+    /// <summary>The node.</summary>
+    public UpsertQuery For(NodeId node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return new(_model with { Target = node.ToSubject(Iris.ResolveTarget) });
+    }
+
+    /// <inheritdoc/>
+    public override string ToJson()
+    {
+        if (_model.Target is null)
+        {
+            throw new QueryException("An upsert needs its node: For(node).");
+        }
+
+        Validation.Check(_model.Data, _model.Shape, isComplete: false);
+        return MutationEncoder.Write(_model);
+    }
+
+    private protected override TransactionalQuery WithTransaction(string transactionId) =>
+        new UpsertQuery(_model with { TransactionId = transactionId });
+}
+
+/// <summary>Deletes nodes.</summary>
+public sealed class DeleteQuery : TransactionalQuery
+{
+    private readonly DeleteModel _model;
+
+    private DeleteQuery(DeleteModel model) => _model = model;
+
+    private protected override string? TransactionId => _model.TransactionId;
+
+    /// <inheritdoc/>
+    public override string ToJson() => MutationEncoder.Write(_model);
+
+    /// <param name="shape">Null for nodes of any type.</param>
+    /// <param name="nodes">At least one.</param>
+    internal static DeleteQuery OfNodes(ShapeMetadata? shape, NodeId[] nodes)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        return nodes.Length == 0
+            ? throw new QueryException("Delete needs at least one node. To delete them all, use DeleteAll().")
+            : new(new DeleteModel(shape?.Type == typeof(Shape) ? null : shape) { Ids = [.. nodes.Select(n => n.ToTerm(Iris.ResolveTarget))] });
+    }
+
+    internal static DeleteQuery OfAll(ShapeMetadata shape) => new(new DeleteModel(WriteData.Writable(shape)) { All = true });
+
+    internal static DeleteQuery OfMatches(ShapeMetadata shape, LambdaExpression condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return new(new DeleteModel(WriteData.Writable(shape))
+        {
+            Where = Translator.Condition(condition, shape)
+                ?? throw new QueryException("This condition holds for every node. To delete them all, say so with DeleteAll()."),
+        });
+    }
+
+    private protected override TransactionalQuery WithTransaction(string transactionId) =>
+        new DeleteQuery(_model with { TransactionId = transactionId });
+}
+
+/// <summary>The data of creates, updates and upserts.</summary>
+internal static class WriteData
+{
+    public static WriteModel Update(string operation, ShapeMetadata shape, LambdaExpression changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        return Update(operation, shape, Translator.Data(changes, shape));
+    }
+
+    public static WriteModel Update(string operation, ShapeMetadata shape, DescriptionTerm data) =>
+        data.Id is null
+            ? new WriteModel(operation, shape, Checked(shape, data))
+            : throw new QueryException("The changes cannot hold an Id: name the node with For(node).");
+
+    public static DescriptionTerm Checked(ShapeMetadata shape, DescriptionTerm data) =>
+        Writable(shape) == (data.Shape ?? shape)
+            ? data with { Shape = shape }
+            : throw new QueryException($"The data is a {data.Shape!.Name}, but this is a query on {shape.Name}. Use Linked<{data.Shape.Type.Name}>.");
+
+    public static ShapeMetadata Writable(ShapeMetadata shape) =>
+        typeof(NamedGraph).IsAssignableFrom(shape.Type)
+            ? throw new QueryException("The record of a graph changes with the graph: use Graph.Create, Graph.Update or Graph.Drop.")
+            : shape;
+}

@@ -1,0 +1,224 @@
+namespace Linked;
+
+/// <summary>What the library knows about a shape class: the SHACL node shape its declaration stands for.</summary>
+public sealed class ShapeMetadata
+{
+    private readonly Dictionary<string, PropertyMetadata> _byLabel;
+
+    internal ShapeMetadata(ShapeIdentity identity, ShapeMetadata? parent, IReadOnlyList<PropertyMetadata> properties)
+    {
+        Type = identity.Type;
+        Id = identity.Id;
+        Name = identity.Name;
+        Package = identity.Package;
+        TargetClass = identity.TargetClass;
+        Description = identity.Attribute.Description;
+        Closed = identity.Attribute.Closed;
+        IgnoredProperties = identity.Attribute.IgnoredProperties ?? [];
+        Dependent = identity.Attribute.Dependent;
+        SharedTargetClass = identity.Attribute.SharedTargetClass;
+        Parent = parent;
+        Properties = properties;
+        AllProperties = parent is null
+            ? properties
+            : [.. properties, .. parent.AllProperties.Where(p => properties.All(own => own.Label != p.Label))];
+        _byLabel = AllProperties.ToDictionary(p => p.Label, StringComparer.Ordinal);
+    }
+
+    /// <summary>The C# class.</summary>
+    public Type Type { get; }
+
+    /// <summary>The IRI of the shape.</summary>
+    public string Id { get; }
+
+    /// <summary>The name of the shape, the last part of its IRI.</summary>
+    public string Name { get; }
+
+    /// <summary>The name of the package the shape belongs to.</summary>
+    public string Package { get; }
+
+    /// <summary>The IRI of the class the shape describes.</summary>
+    public string? TargetClass { get; }
+
+    /// <summary>What the shape describes.</summary>
+    public string? Description { get; }
+
+    /// <summary>Whether undeclared properties make a node invalid.</summary>
+    public bool Closed { get; }
+
+    /// <summary>The IRIs a closed shape allows besides its own.</summary>
+    public IReadOnlyList<string> IgnoredProperties { get; }
+
+    /// <summary>Whether the nodes exist only as part of another node.</summary>
+    public bool Dependent { get; }
+
+    /// <summary>Whether the shape shares its target class on purpose.</summary>
+    public bool SharedTargetClass { get; }
+
+    /// <summary>The shape of the base class; <see cref="Shape"/> itself has none.</summary>
+    public ShapeMetadata? Parent { get; }
+
+    /// <summary>The properties the class declares itself, in declaration order.</summary>
+    public IReadOnlyList<PropertyMetadata> Properties { get; }
+
+    /// <summary>Every property, one per label: its own first, then those it inherits.</summary>
+    public IReadOnlyList<PropertyMetadata> AllProperties { get; }
+
+    /// <summary>The property with this label, or null. <c>$type</c>, the types of a node, is found on every shape.</summary>
+    public PropertyMetadata? Find(string label) =>
+        label == PropertyMetadata.TypesLabel ? PropertyMetadata.Types : _byLabel.GetValueOrDefault(label);
+
+    internal bool IsOrExtends(ShapeMetadata other) => other.Type.IsAssignableFrom(Type);
+
+    /// <inheritdoc/>
+    public override string ToString() => Name;
+}
+
+/// <summary>What the library knows about one property: the SHACL property shape its declaration stands for.</summary>
+public sealed record PropertyMetadata
+{
+    internal const string TypesLabel = "$type";
+
+    /// <summary>The types of a node: readable on every shape, declared by none.</summary>
+    internal static readonly PropertyMetadata Types = new()
+    {
+        Id = "https://linked.cm/shape/core/Shape.$type",
+        Label = TypesLabel,
+        Path = PropertyPath.Parse("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
+        NodeKind = NodeKind.Iri,
+    };
+
+    internal PropertyMetadata()
+    {
+    }
+
+    /// <summary>The IRI of the property shape: the shape that declares it, a dot and the label.</summary>
+    public string Id { get; internal init; } = "";
+
+    /// <summary>The name of the property in queries and JSON.</summary>
+    public string Label { get; internal init; } = "";
+
+    /// <summary>The path from the node to the values.</summary>
+    public required PropertyPath Path { get; init; }
+
+    /// <summary>A name for people.</summary>
+    public string? Name { get; internal init; }
+
+    /// <summary>What the property means.</summary>
+    public string? Description { get; internal init; }
+
+    /// <summary>The fewest values.</summary>
+    public int? MinCount { get; internal init; }
+
+    /// <summary>The most values.</summary>
+    public int? MaxCount { get; internal init; }
+
+    /// <summary>The kind of the values.</summary>
+    public NodeKind NodeKind { get; internal init; }
+
+    /// <summary>The IRI of the datatype.</summary>
+    public string? Datatype { get; internal init; }
+
+    /// <summary>The IRI of the class of the values.</summary>
+    public string? Class { get; internal init; }
+
+    /// <summary>The IRI of the shape of the values.</summary>
+    public string? ValueShape => ValueShapeType is null ? null : Shapes.IriOf(ValueShapeType);
+
+    /// <summary>The class of the shape of the values.</summary>
+    public Type? ValueShapeType { get; internal init; }
+
+    /// <summary>Whether the node owns the values.</summary>
+    public bool Contains { get; internal init; }
+
+    /// <summary>Whether the value is one ordered list.</summary>
+    public bool List { get; internal init; }
+
+    /// <summary>The kind of the members of a list.</summary>
+    public NodeKind ListMemberKind { get; internal init; }
+
+    /// <summary>The allowed values: strings, numbers and booleans, or <see cref="NodeId"/>s.</summary>
+    public IReadOnlyList<object>? In { get; internal init; }
+
+    /// <summary>The value a form starts with.</summary>
+    public object? DefaultValue { get; internal init; }
+
+    /// <summary>A value every node must have.</summary>
+    public object? HasValue { get; internal init; }
+
+    /// <summary>The IRI of a property with the same values.</summary>
+    public string? EqualTo { get; internal init; }
+
+    /// <summary>The IRI of a property that shares no value with this one.</summary>
+    public string? Disjoint { get; internal init; }
+
+    /// <summary>The IRI of a property whose values are all greater.</summary>
+    public string? LessThan { get; internal init; }
+
+    /// <summary>The IRI of a property whose values are all greater or equal.</summary>
+    public string? LessThanOrEquals { get; internal init; }
+
+    /// <summary>The regular expression of strings, in JavaScript's syntax.</summary>
+    public string? Pattern { get; internal init; }
+
+    /// <summary>The flags of the pattern.</summary>
+    public string? PatternFlags { get; internal init; }
+
+    /// <summary>The fewest characters.</summary>
+    public int? MinLength { get; internal init; }
+
+    /// <summary>The most characters.</summary>
+    public int? MaxLength { get; internal init; }
+
+    /// <summary>The lowest number allowed.</summary>
+    public double? MinInclusive { get; internal init; }
+
+    /// <summary>The highest number allowed.</summary>
+    public double? MaxInclusive { get; internal init; }
+
+    /// <summary>The number every value is above.</summary>
+    public double? MinExclusive { get; internal init; }
+
+    /// <summary>The number every value is below.</summary>
+    public double? MaxExclusive { get; internal init; }
+
+    /// <summary>The languages allowed.</summary>
+    public IReadOnlyList<string>? LanguageIn { get; internal init; }
+
+    /// <summary>Whether there is at most one value per language.</summary>
+    public bool UniqueLang { get; internal init; }
+
+    /// <summary>The place among the other properties.</summary>
+    public int? Order { get; internal init; }
+
+    /// <summary>The IRI of the group.</summary>
+    public string? Group { get; internal init; }
+
+    /// <summary>How important the property is to show, 1 first.</summary>
+    public int? DisplayRank { get; internal init; }
+
+    /// <summary>Whether generated views leave the property out.</summary>
+    public bool DisplayHidden { get; internal init; }
+
+    /// <summary>Whether nothing about the property is checked.</summary>
+    public bool Deactivated { get; internal init; }
+
+    /// <summary>The path the values are sorted by.</summary>
+    public PropertyPath? SortBy { get; internal init; }
+
+    /// <summary>The C# property; the two every node has are none.</summary>
+    internal System.Reflection.PropertyInfo? Member { get; init; }
+
+    /// <summary>Whether a node may have several values.</summary>
+    internal bool IsMany => MaxCount is not 1;
+
+    /// <summary>Whether the values are nodes a query can go through.</summary>
+    internal bool IsRelation => !List && (ValueShapeType is not null || Class is not null
+        || NodeKind is NodeKind.Iri or NodeKind.BlankNode or NodeKind.BlankNodeOrIri);
+
+    /// <summary>The IRI of the shape that declares the property.</summary>
+    internal string DeclaringShape => Id[..Id.LastIndexOf('.')];
+
+    /// <inheritdoc/>
+    public override string ToString() => Label;
+}
