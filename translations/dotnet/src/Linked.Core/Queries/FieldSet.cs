@@ -56,18 +56,20 @@ public sealed class FieldSet : IFieldSource
     }
 
     /// <summary>The fields of several sets of one shape, each once.</summary>
+    /// <remarks>One computed field at most, and one filter per path: more cannot be told apart.</remarks>
     public static FieldSet Merge(params FieldSet[] sets)
     {
         ArgumentNullException.ThrowIfNull(sets);
         return sets.Length == 0
             ? throw new QueryException("There is nothing to merge.")
-            : sets.Skip(1).Aggregate(sets[0], (merged, set) => merged.Add(set));
+            : sets.Aggregate(new FieldSet(sets[0].Shape, []), (merged, set) => merged.Add(set));
     }
 
     /// <summary>Also these fields, by label or dotted path. What is there already is not repeated.</summary>
     public FieldSet Add(params string[] labels) => Add(Of(Shape, labels));
 
     /// <summary>Also the fields of another set of the same shape. What is there already is not repeated.</summary>
+    /// <remarks>One computed field at most, and one filter per path: more cannot be told apart.</remarks>
     public FieldSet Add(FieldSet other)
     {
         ArgumentNullException.ThrowIfNull(other);
@@ -76,14 +78,35 @@ public sealed class FieldSet : IFieldSource
             throw new QueryException($"The fields of {other.Shape.Name} do not fit in a field set of {Shape.Name}.");
         }
 
-        var known = Fields.Select(Identity).ToHashSet();
-        return new(Shape, [.. Fields, .. other.Fields.Where(f => Identity(f) is not { } identity || known.Add(identity))]);
+        var fields = Fields.ToBuilder();
+        foreach (var field in other.Fields)
+        {
+            if (fields.FirstOrDefault(f => Identity(f) == Identity(field)) is not { } known)
+            {
+                fields.Add(field);
+            }
+            else if (PathOf(field) is null && Text(known) != Text(field))
+            {
+                // Core keeps the first and says nothing (SPEC section 19); so for a filter.
+                throw new QueryException($"Both sets have a computed field, {Text(known)} and {Text(field)}: put them in one FieldSet.For.");
+            }
+            else if ((HasFilter(known) || HasFilter(field)) && Text(known) != Text(field))
+            {
+                throw new QueryException($"Both sets have the field {Text(field)}, but not with the same filter. Keep one of them.");
+            }
+        }
+
+        return new(Shape, fields.ToImmutable());
+
+        static bool HasFilter(Field field) => PathOf(field) is { Filter: not null };
+
+        string Text(Field field) => QueryEncoder.FieldSet(Shape, [field]);
     }
 
     /// <summary>Also these fields of a related node: <c>Under("bestFriend", "name", "hobby")</c>.</summary>
     public FieldSet Under(string relation, params string[] labels) => Under(relation, Of(MembersOf(relation), labels));
 
-    /// <summary>Also the fields of a set, read from a related node. Only properties can be moved like this, not computed fields.</summary>
+    /// <summary>Also the fields of a set, read from a related node. Only plain properties can be moved like this.</summary>
     public FieldSet Under(string relation, FieldSet fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
@@ -94,13 +117,12 @@ public sealed class FieldSet : IFieldSource
 
         Field Moved(Field field)
         {
-            if (field.Value is not PathTerm inner)
-            {
-                throw new QueryException($"Only properties can be put under '{relation}', not a computed field or a sub-select.");
-            }
-
-            var filter = inner.Filter is { } f ? f with { Segment = f.Segment + path.Segments.Length } : null;
-            return new Field(inner with { Segments = path.Segments.AddRange(inner.Segments), Filter = filter });
+            // Core writes anything else as another field than it is (SPEC section 19).
+            return field is { Name: null, Value: PathTerm { Filter: null } inner }
+                ? new Field(inner with { Segments = path.Segments.AddRange(inner.Segments) })
+                : throw new QueryException(
+                    $"Only plain properties can be put under '{relation}': no name, filter, count, computed field or sub-select. " +
+                    "In a query, write p.BestFriend.Select(f => new { … }).");
         }
     }
 
@@ -148,9 +170,9 @@ public sealed class FieldSet : IFieldSource
         _ => null,
     };
 
-    /// <summary>What makes two fields the same: their path, and whether it is counted. A computed field is like no other.</summary>
-    private static (string Path, bool IsSize)? Identity(Field field) =>
-        PathOf(field) is { } path ? (TermEncoder.Path(path.Segments, null), field.Value is CallTerm) : null;
+    /// <summary>What makes two fields the same: their path, and whether it is counted. All computed fields are one.</summary>
+    private static (string? Path, bool IsSize) Identity(Field field) =>
+        PathOf(field) is { } path ? (TermEncoder.Path(path.Segments, null), field.Value is CallTerm) : (null, false);
 
     private static bool EndsIn(Field field, string[] labels) => PathOf(field)?.Last is { } last && labels.Contains(last.Label);
 

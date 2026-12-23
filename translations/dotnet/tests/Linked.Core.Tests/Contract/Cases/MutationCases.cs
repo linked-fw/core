@@ -12,6 +12,14 @@ internal static class MutationCases
         ["order"] = () => Linked<Person>.Create(() => new Person { Hobby = "Chess", Name = "Test Create" }),
         ["every-kind"] = () => Linked<Person>.Create(() => new Person { Name = "Moa", BirthDate = new DateTime(1990, 5, 17, 0, 0, 0, DateTimeKind.Utc), IsRealPerson = true, NickNames = new[] { "Mo", "M" } }),
         ["reference"] = () => Linked<Person>.Create(() => new Person { Name = "Moa", BestFriend = Entity<Person>("p2") }),
+        ["prefixed-ids"] = () => Linked<Person>.Create(() => new Person
+        {
+            Id = "ex:moa",
+            Name = "Moa",
+            BestFriend = Node.Ref<Person>("ex:jinx"),
+            Friends = new[] { new Person { Id = "ex:quinn", Name = "Quinn" } },
+        }),
+        ["with-prefixed-id"] = () => Linked<Person>.Create(() => new Person { Name = "Moa" }).WithId("ex:moa"),
         ["references"] = () => Linked<Person>.Create(() => new Person { Friends = new Person[] { Entity<Person>("p2"), Entity<Person>("p3") } }),
         ["single-in-list"] = () => Linked<Person>.Create(new NodeData { { "nickNames", "Mo" } }),
         ["empty-list"] = () => Linked<Person>.Create(() => new Person { Name = "Moa", Friends = Array.Empty<Person>() }),
@@ -95,6 +103,11 @@ internal static class MutationCases
         ["string-id"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For("https://data.example.org/p1"),
         ["prefixed-id"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For("ex:p1"),
         ["blank-id"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For("_:b1"),
+        ["prefixed-references"] = () => Linked<Person>.Update(p => new Person
+        {
+            BestFriend = Node.Ref<Person>("ex:p2"),
+            Friends = p.Friends.Add(Node.Ref<Person>("ex:p3")).Remove(Node.Ref<Person>("ex:p4")),
+        }).For(Node.Ref("ex:p1")),
         ["plain-id"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For("p1"),
         ["several"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess", Name = "Moa", IsRealPerson = false })
             .For(Entity("p1")),
@@ -112,7 +125,8 @@ internal static class MutationCases
         ["nothing"] = () => Linked<Person>.Update(p => new Person { }).For(Entity("p1")),
         ["partial"] = () => Linked<Article>.Update(p => new Article { Status = ArticleStatus.Published }).For(Entity("a1")),
         ["builder"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Entity("p1")),
-        ["last-target-wins"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Entity("p1")).For(Entity("p2")),
+        // An update takes one target here, so this is the query that results (see also update.bulk).
+        ["last-target-wins"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Entity("p2")),
         ["no-target"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }),
         ["top-level-id"] = () => Linked<Person>.Update(p => new Person { Id = "https://data.example.org/p1", Hobby = "Chess" })
             .For(Entity("p1")),
@@ -159,8 +173,9 @@ internal static class MutationCases
             .Where(p => p.Hobby == "Chess" && p.IsRealPerson == false),
         ["where-quantifier"] = () => Linked<Person>.Update(p => new Person { Hobby = "Social" }).Where(p => p.Friends.Any(f => f.Name == "Moa")),
         ["where-computed"] = () => Linked<Person>.Update(p => new Person { Hobby = "Archived" }).Where(p => p.Name!.Length > 3),
-        ["all-after-one"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Entity("p1")).ForAll(),
-        ["one-after-where"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).Where(p => p.Name == "Moa").For(Entity("p1")),
+        // Two targets in core, of which the last counts. Here an update takes one, so these are the queries that result.
+        ["all-after-one"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).ForAll(),
+        ["one-after-where"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Entity("p1")),
     };
 
     public static readonly Feature UpsertCases = new("upsert")
@@ -177,6 +192,7 @@ internal static class MutationCases
     public static readonly Feature DeleteCases = new("delete")
     {
         ["one"] = () => Linked<Person>.Delete(Entity("p1")),
+        ["prefixed-reference"] = () => Linked<Person>.Delete(Node.Ref("ex:p1")),
         ["several"] = () => Linked<Person>.Delete(Entity("p1"), Entity("p2")),
         ["strings"] = () => Linked<Person>.Delete("ex:p1", "https://data.example.org/p2"),
         ["string"] = () => Linked<Person>.Delete("ex:p1"),

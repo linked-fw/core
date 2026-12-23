@@ -157,7 +157,7 @@ internal static class TermEncoder
         {
             json.Object(w =>
             {
-                foreach (var part in and.Arguments)
+                foreach (var part in JavaScriptKeys.InOrder(and.Arguments, part => SingleKey(part, shape)!))
                 {
                     w.Key(SingleKey(part, shape)!);
                     if (part is CallTerm comparison)
@@ -200,7 +200,7 @@ internal static class TermEncoder
 
         var members = quantifier.Path.Shape!;
         var key = Path(quantifier.Path.Segments, shape);
-        if (members.Id != Relations.ShapeOnTheWire(quantifier.Path.Last, shape).Id)
+        if (members.Id != (quantifier.Path.Last is { } last ? Relations.ShapeOnTheWire(last) : shape)?.Id)
         {
             key += $".as({members.Name})";
         }

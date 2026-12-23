@@ -48,7 +48,7 @@ public sealed class GroupQuery<TKey, T>
             }
         }
 
-        return new(model, new GroupTerm(term, model.Shape), null, []);
+        return new(model, new GroupTerm(Rows.AsKey(term), model.Shape), null, []);
     }
 
     /// <summary>Keeps the groups that meet a condition on their key or an aggregate that is selected as well.</summary>
@@ -94,6 +94,7 @@ public sealed class GroupQuery<TKey, T>
             }
         }
 
+        fields = [.. fields.Select(f => keys.Contains(f.Name!) ? f with { Value = Rows.AsKey(f.Value) } : f)];
         var model = _model with { Fields = fields, Grouping = new Grouping(keys) };
         var grouped = new GroupedQuery<TRow>(model);
         grouped = _having is null ? grouped : grouped.Having(_having);
@@ -189,6 +190,14 @@ public sealed class GroupedQuery<TRow> : TransactionalQuery
 internal static class Rows
 {
     public static bool Same(Term one, Term other) => Text(one) == Text(other);
+
+    /// <summary>A key, or a row of them. A group has one value for it, so it is compared as one.</summary>
+    public static Term AsKey(Term key) => key switch
+    {
+        PathTerm path => path with { IsKey = true },
+        RowTerm row => new RowTerm([.. row.Members.Select(m => (m.Name, AsKey(m.Value)))]),
+        _ => key,
+    };
 
     /// <summary>Whether a value of a single member is read, outside an aggregate.</summary>
     public static bool ReadsMember(Term term) => term switch

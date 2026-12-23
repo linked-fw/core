@@ -125,6 +125,12 @@ internal sealed class PropertyReader(
             Shapes.IriOf(valueShape);
         }
 
+        var pattern = option.Pattern is null ? null : JavaScriptPattern.Source(option.Pattern);
+        if (pattern is not null)
+        {
+            JavaScriptPattern.Check(pattern, option.PatternFlags);
+        }
+
         var property = new PropertyMetadata
         {
             Path = path,
@@ -135,8 +141,8 @@ internal sealed class PropertyReader(
             Disjoint = option.Disjoint,
             LessThan = option.LessThan,
             LessThanOrEquals = option.LessThanOrEquals,
-            Pattern = option.Pattern,
-            PatternFlags = option.PatternFlags,
+            Pattern = pattern,
+            PatternFlags = pattern is null ? null : JavaScriptPattern.Flags(option.PatternFlags),
             MinLength = option.GivenMinLength,
             MaxLength = option.GivenMaxLength,
             MinInclusive = option.GivenMinInclusive,

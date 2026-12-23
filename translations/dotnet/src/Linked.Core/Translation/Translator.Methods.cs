@@ -70,7 +70,7 @@ internal sealed partial class Translator
         if (Nullable.GetUnderlyingType(declaring) is not null && call.Arguments.Count == 1)
         {
             // GetValueOrDefault(other)
-            return new CallTerm("COALESCE", Translate(call.Object!), Translate(call.Arguments[0]));
+            return Called("COALESCE", call, Translate(call.Object!), Translate(call.Arguments[0]));
         }
 
         throw Unsupported(call, name == nameof(string.CompareTo)
@@ -136,7 +136,7 @@ internal sealed partial class Translator
             case nameof(Expr.Concat):
                 return CallTerm.Of("CONCAT", [.. AtLeastTwo(Items(arguments[0]).Select(TextOf))]);
             case nameof(Expr.FirstDefined):
-                return CallTerm.Of("COALESCE", [.. AtLeastTwo(Items(arguments[0]).Select(Translate))]);
+                return Called("COALESCE", call, [.. AtLeastTwo(Items(arguments[0]).Select(NoNode))]);
             case nameof(Expr.NotOneOf):
                 return OneOf("not-in", Translate(arguments[0]), Members(arguments[1]), call);
             case nameof(Expr.Where):

@@ -31,6 +31,7 @@ internal static class WhereCases
     public static readonly Feature WhereImplicitSomeCases = new("where.implicit-some")
     {
         ["literal-set"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.NickNames.Contains("Sem")),
+        ["untyped-relation"] = () => Linked<Article>.Select(a => a.Title).Where(a => a.Sources.Contains(Node.Ref(Field("Archive")))),
         ["through-relation"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Each().Name == "Moa"),
         ["through-two"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Each().Friends.Each().Name == "Moa"),
         ["relation-set"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Contains(Entity<Person>("p2"))),
@@ -62,6 +63,7 @@ internal static class WhereCases
     public static readonly Feature WhereOneOfCases = new("where.one-of")
     {
         ["strings"] = () => Linked<Person>.Select(p => p.Name).Where(p => new[] { "Chess", "Go" }.Contains(p.Hobby!)),
+        ["node-paths"] = () => Linked<Person>.Select(p => p.Name).Where(p => new Shape?[] { p.FirstPet, p }.Contains(p.BestFriend)),
         ["not-strings"] = () => Linked<Person>.Select(p => p.Name).Where(p => Expr.NotOneOf(p.Hobby, "Golf")),
         ["numbers"] = () => Linked<Metric>.Select(m => m.Count).Where(m => new double?[] { 1, 2, 3.5 }.Contains(m.Count)),
         ["dates"] = () => Linked<Person>.Select(p => p.Name)
@@ -110,6 +112,10 @@ internal static class WhereCases
     public static readonly Feature WhereQuantifiersCases = new("where.quantifiers")
     {
         ["some"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == "Moa")),
+        ["untyped-relation"] = () => Linked<Article>.Select(a => a.Title)
+            .Where(a => a.Sources.OfType<Shape>().Any(s => s.Get<string>("label") == "Archive")),
+        ["untyped-relation-none"] = () => Linked<Article>.Select(a => a.Title)
+            .Where(a => !a.Sources.OfType<Shape>().Any(s => s.Get<string>("label") == "Archive")),
         ["every"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Friends.All(f => f.Name == "Moa")),
         ["none"] = () => Linked<Person>.Select(p => p.Name).Where(p => !p.Friends.Any(f => f.Hobby == "Chess")),
         ["some-and"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == "Moa" && f.Hobby == "Go")),
@@ -156,6 +162,8 @@ internal static class WhereCases
 
     public static readonly Feature WhereQuantifierLogicCases = new("where.quantifier-logic")
     {
+        ["condition-first"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Name == "Semmy" && p.Friends.Any(f => f.Name == "Jinx")),
+        ["condition-first-or"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Name == "Semmy" || p.Friends.Any(f => f.Name == "Jinx")),
         ["and-condition"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == "Jinx") && p.Name == "Semmy"),
         ["or-condition"] = () => Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == "Jinx") || p.Name == "Semmy"),
         ["and-quantifier"] = () => Linked<Person>.Select(p => p.Name)

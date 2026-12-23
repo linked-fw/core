@@ -197,6 +197,7 @@ internal static class SelectCases
         ["builder"] = () => Linked<Person>.Select(p => new object?[] { p.Name }).Preload(p => p.BestFriend, PersonCard),
         ["builder-two"] = () => Linked<Person>.All.Preload(p => p.Friends, PersonCard).Preload(p => p.BestFriend, PersonCard).Select("name"),
         ["builder-alone"] = () => Linked<Person>.All.Preload(p => p.BestFriend, PersonCard),
+        ["field-min"] = () => Linked<Person>.Select(p => p.BestFriend.PreloadFor(Linked<Person>.Select(f => new { First = f.NickNames.Min() }))),
     };
 
     public static readonly Feature SelectTargetCases = new("select.target")
@@ -246,6 +247,8 @@ internal static class SelectCases
             .OrderByDescending(p => p.BestFriend!.Friends.Where(f => f.Name == "Anna").Each().Hobby),
         ["filtered-and"] = () => Linked<Person>.Select(p => p.Name)
             .OrderBy(p => p.Friends.Where(f => f.Name == "Anna" && f.Hobby == "Chess").Each().BirthDate),
+        ["filtered-class-relation"] = () => Linked<Article>.Select(a => a.Title)
+            .OrderBy(a => a.Topics.OfType<Topic>().Where(t => t.Name == "Birds").Each().Name),
         ["filtered-cast"] = () => Linked<Person>.Select(p => p.Name)
             .OrderBy(p => p.Pets.OfType<Dog>().Where(d => d.GuardDogLevel > 1).Each().GuardDogLevel),
         ["cast"] = () => Linked<Person>.Select(p => p.Name).OrderBy(p => ((Dog)p.FirstPet!).GuardDogLevel),

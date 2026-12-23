@@ -62,9 +62,10 @@ internal sealed partial class Translator
             return expected == (name == "=") ? left : Terms.Not(left);
         }
 
+        left = IsNode(right) ? AsNodes(left) : left;
         if (left is not PathTerm { Shape: { } shape } node)
         {
-            return new CallTerm(name, left, right);
+            return Called(name, expression, left, right);
         }
 
         if (name is not ("=" or "!="))
@@ -73,6 +74,11 @@ internal sealed partial class Translator
         }
 
         // A set is compared through its members: one of them is the node (SPEC section 6).
+        if (node.IsKey)
+        {
+            return new CallTerm(name, node, AsNode(right));
+        }
+
         var isSet = node.IsMany;
         var equal = new CallTerm("=", isSet ? new PathTerm(shape) : node, AsNode(right));
         var condition = name == "=" ? equal : Terms.Not(equal);
@@ -82,6 +88,13 @@ internal sealed partial class Translator
     private static Term OneOf(string name, Term value, IEnumerable<Term> members, Expression expression)
     {
         RejectLists(expression, value);
+        if (value is CallTerm { IsSize: true })
+        {
+            throw Unsupported(expression, "the size of a set cannot be looked up in a list. Compare it with each value: p.Friends.Count == 1 || p.Friends.Count == 2.");
+        }
+
+        members = [.. members];
+        value = members.All(IsNode) ? AsNodes(value) : value;
         return value switch
         {
             PathTerm { Shape: { } shape } node when node.IsMany =>
@@ -99,6 +112,8 @@ internal sealed partial class Translator
         DescriptionTerm { Id: { } id } => new ReferenceTerm(id),
         _ => term,
     };
+
+    private static bool IsNode(Term term) => term is ReferenceTerm or ContextTerm or DescriptionTerm or PathTerm { IsNode: true };
 
     private static bool IsGiven(Term term) => term is LiteralTerm or DateTerm or ReferenceTerm or ContextTerm or NothingTerm or DescriptionTerm;
 

@@ -3,14 +3,14 @@ namespace Linked.Tests.Contract;
 /// <summary>Queries the C# compiler refuses, so that nobody can write them.</summary>
 public class CompilerTests
 {
-    public static TheoryData<string> Refused() => [.. NotExpressible.Reasons.Where(r => r.Value.Code is not null).Select(r => r.Key)];
+    public static TheoryData<string> Refused() => [.. NotExpressible.Reasons.Keys];
 
     [Theory]
     [MemberData(nameof(Refused))]
     public void The_compiler_refuses(string id)
     {
         var reason = NotExpressible.Reasons[id];
-        Assert.Contains(reason.Error, Errors(reason.Code!));
+        Assert.Contains(reason.Error, Errors(reason.Code));
     }
 
     [Theory]
@@ -25,6 +25,10 @@ public class CompilerTests
     [InlineData("Linked<Person>.Create(() => new Person { Name = 3 })", "CS0029")]
     [InlineData("Linked<Person>.Create(() => new Person { BestFriend = new Topic() })", "CS0029")]
     [InlineData("Linked<Person>.All.GroupBy(p => p.Hobby).Select(g => new { g.Hobby })", "CS1061")]
+    [InlineData("Linked<Person>.All.Count > 3", "CS0019")]
+    [InlineData("Linked<Person>.Where(p => p.Name == \"Moa\") ? 1 : 0", "CS0029")]
+    [InlineData("Linked<Person>.All.First()", "CS1061")]
+    [InlineData("new List<object>(Linked<Person>.All)", "CS1503")]
     public void Mistakes_with_names_and_types_do_not_compile(string code, string error) => Assert.Contains(error, Errors(code));
 
     private static IEnumerable<string> Errors(string expression)

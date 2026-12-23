@@ -162,7 +162,8 @@ internal static class GraphEncoder
             {
                 w.Key("record").Object(x =>
                 {
-                    foreach (var (label, value) in record.Properties.Where(p => p.Value is not NothingTerm { IsExplicit: true }))
+                    foreach (var (label, value) in JavaScriptKeys.InOrder(record.Properties, p => p.Key)
+                        .Where(p => p.Value is not NothingTerm { IsExplicit: true }))
                     {
                         x.Key(label);
                         Value(x, value);

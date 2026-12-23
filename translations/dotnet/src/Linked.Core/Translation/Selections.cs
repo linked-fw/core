@@ -44,6 +44,6 @@ internal static class Selections
             throw new QueryException("PreloadFor loads the whole relation. Filter in the query of the component instead.");
         }
 
-        return new SubSelectTerm(path, source.FieldShape, source.SelectedFields, [], null, null);
+        return new SubSelectTerm(path, source.FieldShape, source.SelectedFields, [], null, null) { IsPreload = true };
     }
 }

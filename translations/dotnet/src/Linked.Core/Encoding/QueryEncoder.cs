@@ -216,7 +216,7 @@ internal static class QueryEncoder
             w.Object(x =>
             {
                 x.Key("direction").String(Direction(key.Descending));
-                Filter(x, path, shape);
+                Filter(x, path, Relations.ShapeOnTheWire(path.Segments[path.Filter.Segment]) ?? shape);
             });
         }
     });
@@ -284,7 +284,7 @@ internal static class QueryEncoder
             CustomKey(x, field.Name);
             if (filter is not null)
             {
-                Filter(x, path, shape);
+                Filter(x, path, path.Segments[filter.Segment].ValueShapeType is { } valueShape ? Shapes.Get(valueShape) : shape);
             }
 
             if (hasPaging)
@@ -315,28 +315,30 @@ internal static class QueryEncoder
     }
 
     /// <summary>
-    /// A filter inside a path. Its own paths start from the value shape of the filtered segment, not from the shape it was
-    /// cast to, so a cast member shows in them (SPEC section 8).
+    /// A filter inside a path. Its own paths start from the shape the filtered segment declares, not from the one it was cast
+    /// to, so a cast member shows in them (SPEC section 8). A sort key also knows the shape for a class, a field does not.
     /// </summary>
-    private static void Filter(JsonWriter json, PathTerm path, ShapeMetadata shape)
+    private static void Filter(JsonWriter json, PathTerm path, ShapeMetadata members)
     {
         var filter = path.Filter!;
-        var valueShape = path.Segments[filter.Segment].ValueShapeType;
         json.Key("where");
-        TermEncoder.Condition(json, filter.Condition, valueShape is null ? shape : Shapes.Get(valueShape));
+        TermEncoder.Condition(json, filter.Condition, members);
         json.Key("whereIndex").Number(filter.Segment);
     }
 
-    /// <summary>The features a store must have: only <c>min</c> and <c>max</c>, and only in computed fields and the condition.</summary>
+    /// <summary>
+    /// The features a store must have: only <c>min</c> and <c>max</c>, and only in computed fields and the condition. What a
+    /// component needs is left out.
+    /// </summary>
     private static ImmutableArray<string> Requires(SelectModel model)
     {
-        var fields = (model.Fields ?? []).AddRange(model.Preloads);
+        var fields = model.Fields ?? [];
         return [.. new[] { "min", "max" }.Where(name => Uses(fields, name) || Terms.Contains(model.Where, t => t is CallTerm call && call.Name == name))];
     }
 
     private static bool Uses(ImmutableArray<Field> fields, string aggregate) => fields.Any(field => field.Value switch
     {
-        SubSelectTerm s => Uses(s.Fields ?? [], aggregate),
+        SubSelectTerm { IsPreload: false } s => Uses(s.Fields ?? [], aggregate),
         CallTerm call => Terms.Contains(call, t => t is CallTerm c && c.Name == aggregate),
         _ => false,
     });

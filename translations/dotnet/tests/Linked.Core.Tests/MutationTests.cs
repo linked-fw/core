@@ -50,6 +50,22 @@ public class MutationTests
     }
 
     [Fact]
+    public void An_update_has_one_target()
+    {
+        var update = Linked<Person>.Update(p => new Person { Hobby = "Go" });
+        Func<UpdateQuery<Person>>[] mistakes =
+        [
+            () => update.For("urn:moa").Where(p => p.Name == "Moa"), () => update.Where(p => p.Name == "Moa").For("urn:moa"),
+            () => update.ForAll().Where(p => p.Name == "Moa"), () => update.Where(p => p.Name == "Moa").ForAll(),
+            () => update.For("urn:moa").ForAll(), () => update.For("urn:moa").For("urn:jinx"),
+        ];
+        Assert.All(mistakes, mistake => Assert.Contains("one target", Assert.Throws<QueryException>(mistake).Message, StringComparison.Ordinal));
+        Assert.Contains(
+            """where":{"":{"@id":"urn:moa"},"name":"Moa"}""",
+            update.Where(p => p.Id == "urn:moa" && p.Name == "Moa").ToJson(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Removing_a_context_needs_its_value() => Assert.Throws<QueryException>(
         () => Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(Node.Context<Person>("user")) }).For("urn:moa").ToJson());
 }

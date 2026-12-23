@@ -216,6 +216,9 @@ public sealed record PropertyMetadata
     internal bool IsRelation => !List && (ValueShapeType is not null || Class is not null
         || NodeKind is NodeKind.Iri or NodeKind.BlankNode or NodeKind.BlankNodeOrIri);
 
+    /// <summary>Whether the values can be nodes although the property is not only for them.</summary>
+    internal bool HoldsNodes => !List && Datatype is null && NodeKind is NodeKind.Any or NodeKind.IriOrLiteral or NodeKind.BlankNodeOrLiteral;
+
     /// <summary>The IRI of the shape that declares the property.</summary>
     internal string DeclaringShape => Id[..Id.LastIndexOf('.')];
 

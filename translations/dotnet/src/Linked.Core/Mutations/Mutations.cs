@@ -39,7 +39,7 @@ public sealed class CreateQuery : TransactionalQuery
         new CreateQuery(_model with { TransactionId = transactionId });
 }
 
-/// <summary>Changes nodes: one, those that meet a condition, or all. The last target given counts.</summary>
+/// <summary>Changes nodes: one, those that meet a condition, or all.</summary>
 /// <typeparam name="T">The shape.</typeparam>
 public sealed class UpdateQuery<T> : TransactionalQuery
     where T : Shape
@@ -54,19 +54,25 @@ public sealed class UpdateQuery<T> : TransactionalQuery
     public UpdateQuery<T> For(NodeId node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return new(_model with { Target = node.ToSubject(Iris.ResolveTarget), All = false, Where = null });
+        RequireNoTarget();
+        return new(_model with { Target = node.ToSubject(Iris.ResolveTarget) });
     }
 
     /// <summary>Changes every instance.</summary>
-    public UpdateQuery<T> ForAll() => new(_model with { Target = null, All = true, Where = null });
+    public UpdateQuery<T> ForAll()
+    {
+        RequireNoTarget();
+        return new(_model with { All = true });
+    }
 
-    /// <summary>Changes the instances that meet a condition, and those given just before.</summary>
+    /// <summary>Changes the instances that meet a condition, and those given before.</summary>
     public UpdateQuery<T> Where(Expression<Func<T, bool>> condition)
     {
         ArgumentNullException.ThrowIfNull(condition);
         var term = Translator.Condition(condition, _model.Shape)
             ?? throw new QueryException("This condition holds for every node. To change them all, say so with ForAll().");
-        return new(_model with { Target = null, All = false, Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
+        RequireNoTarget(besides: _model.Where);
+        return new(_model with { Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
     }
 
     /// <inheritdoc/>
@@ -83,6 +89,15 @@ public sealed class UpdateQuery<T> : TransactionalQuery
 
     private protected override TransactionalQuery WithTransaction(string transactionId) =>
         new UpdateQuery<T>(_model with { TransactionId = transactionId });
+
+    // In core the last target replaces the others, so a condition written first would vanish and more nodes would change.
+    private void RequireNoTarget(Term? besides = null)
+    {
+        if (_model.Target is not null || _model.All || _model.Where != besides)
+        {
+            throw new QueryException("An update has one target: For(node), Where(…) or ForAll(). To check a node first, use Where(p => p.Id == node && …).");
+        }
+    }
 }
 
 /// <summary>Changes a node, or creates it when it does not exist.</summary>

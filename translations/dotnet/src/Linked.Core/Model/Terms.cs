@@ -34,14 +34,17 @@ internal sealed record PathTerm(ImmutableArray<PropertyMetadata> Segments, Shape
     {
     }
 
+    /// <summary>The key of a group: one value, also when the property has many.</summary>
+    public bool IsKey { get; init; }
+
     public bool IsNode => Shape is not null;
 
-    public bool IsMany => Segments.Any(s => s.IsMany);
+    public bool IsMany => !IsKey && Segments.Any(s => s.IsMany);
 
     public PropertyMetadata? Last => Segments.IsEmpty ? null : Segments[^1];
 
     public PathTerm Append(PropertyMetadata property) =>
-        this with { Segments = Segments.Add(property), Shape = Relations.ShapeOfMembers(property) };
+        this with { Segments = Segments.Add(property), Shape = Relations.ShapeOfMembers(property), IsKey = false };
 }
 
 /// <summary>
@@ -83,7 +86,11 @@ internal sealed record ChainLink(bool IsAnd, Term Condition);
 
 /// <summary>A relation with fields, sorting and paging of its own. Without <paramref name="Fields"/> it is not selected yet.</summary>
 internal sealed record SubSelectTerm(
-    PathTerm Path, ShapeMetadata Shape, ImmutableArray<Field>? Fields, ImmutableArray<SortKey> Sort, int? Offset, int? Limit) : Term;
+    PathTerm Path, ShapeMetadata Shape, ImmutableArray<Field>? Fields, ImmutableArray<SortKey> Sort, int? Offset, int? Limit) : Term
+{
+    /// <summary>The fields are those of a component.</summary>
+    public bool IsPreload { get; init; }
+}
 
 /// <summary>Several values.</summary>
 internal sealed record ListTerm(ImmutableArray<Term> Items) : Term;
@@ -192,11 +199,12 @@ internal static class Relations
         : null;
 
     /// <summary>
-    /// The shape a reader of the JSON finds for the members: the value shape, else the first shape for the class, else the root.
+    /// The shape a reader of the JSON finds for the members: the value shape, else the first shape for the class. Null when the
+    /// property names neither.
     /// </summary>
-    public static ShapeMetadata ShapeOnTheWire(PropertyMetadata? property, ShapeMetadata start) =>
-        property is null ? start
-        : property.ValueShapeType is { } type ? Shapes.Get(type)
-        : property.Class is { } targetClass && Shapes.ForClass(targetClass) is { } found ? found
-        : Shapes.Root;
+    public static ShapeMetadata? ShapeOnTheWire(PropertyMetadata property) =>
+        property.ValueShapeType is { } type ? Shapes.Get(type)
+        : property.Class is { } targetClass ? Shapes.ForClass(targetClass)
+        : property == PropertyMetadata.Types ? Shapes.Root
+        : null;
 }

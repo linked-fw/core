@@ -7,6 +7,16 @@ namespace Linked.Tests.Contract;
 /// <summary>Every case of the contract, byte for byte.</summary>
 public class ContractTests(ITestOutputHelper output)
 {
+    /// <summary>
+    /// What only core's builder refuses, with the case whose JSON it must give here: a quantifier is written first, whichever
+    /// side of <c>&amp;&amp;</c> or <c>||</c> it stands on (contract README, "Where a case is silent").
+    /// </summary>
+    private static readonly Dictionary<string, string> AcceptedHere = new()
+    {
+        ["where.quantifier-logic/condition-first"] = "where.quantifier-logic/and-condition",
+        ["where.quantifier-logic/condition-first-or"] = "where.quantifier-logic/or-condition",
+    };
+
     static ContractTests() => Prepare();
 
     /// <summary>The prefixes and shapes the contract is written with.</summary>
@@ -24,7 +34,7 @@ public class ContractTests(ITestOutputHelper output)
     public void Case(string id)
     {
         Assert.True(ContractFiles.Cases.TryGetValue(id, out var expected), $"The contract has no case {id}.");
-        if (expected.Wire is { } wire)
+        if ((AcceptedHere.TryGetValue(id, out var same) ? ContractFiles.Cases[same] : expected).Wire is { } wire)
         {
             var json = Corpus.Run(id);
             Assert.Equal(wire, json);

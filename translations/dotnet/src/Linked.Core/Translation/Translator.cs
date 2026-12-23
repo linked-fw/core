@@ -105,7 +105,7 @@ internal sealed partial class Translator
         }
 
         ImmutableArray<Field> Named(IEnumerable<(string Name, Expression Value)> fields) =>
-            [.. fields.Select(f => ReadField(f.Value, f.Name)).OfType<Field>()];
+            [.. JavaScriptKeys.InOrder([.. fields], f => f.Name).Select(f => ReadField(f.Value, f.Name)).OfType<Field>()];
     }
 
     /// <summary>Reads one selected field; null for a <c>null</c>, which is left out.</summary>
@@ -315,10 +315,10 @@ internal sealed partial class Translator
 
     private static Term Cast(Term term, Type to, Expression expression)
     {
-        if (term is PathTerm { Shape: { } shape } path)
+        if (AsNodes(term) is PathTerm { Shape: { } shape } path)
         {
             // A cast to a base class reads the same node with fewer properties; it is no cast in the query.
-            return to.IsAssignableFrom(shape.Type) ? term : path with { Shape = Shapes.Get(to) };
+            return to.IsAssignableFrom(shape.Type) ? path : path with { Shape = Shapes.Get(to) };
         }
 
         return term is PathTerm { Last.List: true } ? throw ListIsWhole(term, expression)
@@ -326,12 +326,15 @@ internal sealed partial class Translator
             : throw Unsupported(expression, "only a relation can be read as another shape.");
     }
 
+    /// <summary>A property that can hold nodes as well as literals, read as nodes. Anything else stays what it is.</summary>
+    private static Term AsNodes(Term term) => term is PathTerm { Shape: null, Last.HoldsNodes: true } path ? path with { Shape = Shapes.Root } : term;
+
     private Term Conditional(ConditionalExpression conditional)
     {
         var test = Translate(conditional.Test);
         return test is LiteralTerm { Value: bool known }
             ? Translate(known ? conditional.IfTrue : conditional.IfFalse)
-            : new CallTerm("IF", test, Translate(conditional.IfTrue), Translate(conditional.IfFalse));
+            : new CallTerm("IF", test, NoNode(conditional.IfTrue), NoNode(conditional.IfFalse));
     }
 
     private Term Binary(BinaryExpression binary)
@@ -343,7 +346,7 @@ internal sealed partial class Translator
             case ExpressionType.OrElse or ExpressionType.Or when IsCondition(binary):
                 return Terms.Or(Translate(binary.Left), Translate(binary.Right));
             case ExpressionType.Coalesce:
-                return CallTerm.Of("COALESCE", [Translate(binary.Left), .. Alternatives(binary.Right)]);
+                return Called("COALESCE", binary, [NoNode(binary.Left), .. Alternatives(binary.Right)]);
             case ExpressionType.Equal:
                 return Compare("=", binary);
             case ExpressionType.NotEqual:
@@ -384,9 +387,23 @@ internal sealed partial class Translator
     {
         var type = Nullable.GetUnderlyingType(binary.Type) ?? binary.Type;
         return Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal
-            ? new CallTerm(name, Translate(binary.Left), Translate(binary.Right))
+            ? Called(name, binary, Translate(binary.Left), Translate(binary.Right))
             : throw Unsupported(binary, "a query calculates with numbers only.");
     }
+
+    /// <summary>
+    /// A call whose first operand is no size cannot have one further on: core writes such a query without the count, as if
+    /// the relation itself were meant (SPEC section 19).
+    /// </summary>
+    private static CallTerm Called(string name, Expression expression, params Term[] arguments) =>
+        arguments[0] is not CallTerm { IsSize: true } && arguments.Skip(1).Any(a => a is CallTerm { IsSize: true })
+            ? throw Unsupported(expression, "the size of a set must come first: write p.Friends.Count > p.Age, not p.Age < p.Friends.Count.")
+            : new CallTerm(name, arguments);
+
+    /// <summary>A value to choose from. Core writes a relation in this place as an empty object (SPEC section 19).</summary>
+    private Term NoNode(Expression expression) => Translate(expression) is var term && term is PathTerm { IsNode: true }
+        ? throw Unsupported(expression, "a query cannot choose between nodes. Choose between their properties, or select both.")
+        : term;
 
     /// <summary>The parts of <c>a + b + c</c>, from the left; every part that is no text is made one.</summary>
     private IEnumerable<Term> Parts(Expression expression) =>

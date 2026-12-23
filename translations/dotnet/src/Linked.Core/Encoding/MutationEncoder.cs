@@ -68,7 +68,7 @@ internal static class MutationEncoder
                 w.Key("__shape").String(shape);
             }
 
-            foreach (var (label, value) in node.Properties)
+            foreach (var (label, value) in JavaScriptKeys.InOrder(node.Properties, p => p.Key))
             {
                 w.Key(label);
                 Value(w, value, Shapes.Get(shape).Find(label)!);

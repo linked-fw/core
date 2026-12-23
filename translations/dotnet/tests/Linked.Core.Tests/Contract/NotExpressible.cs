@@ -9,16 +9,12 @@ internal static class NotExpressible
     private const string NoInto = "The library has no way to name the graph a write goes to, as the wire has none.";
     private const string NoUpsertOfMany = "An upsert has one target: the query has For(id) and nothing else.";
     private const string DeletesByIdOnly = "Deleting nodes without a shape gives a finished query, which takes no conditions.";
-    private const string QuantifierLast =
-        "Not refused here: && and || take conditions in any order, and the library writes the quantifier first, as the wire needs it.";
 
     public static readonly IReadOnlyDictionary<string, Reason> Reasons = new Dictionary<string, Reason>
     {
         ["select.inline-filter/not-a-condition"] = new("Where takes a condition.", "Linked<Person>.Select(p => p.Friends.Where(f => f.Name))", "CS1662"),
         ["where.equals/node-invalid"] = new("A node is compared with a node.", "Linked<Person>.Where(p => p.BestFriend == \"p3\")", "CS0019"),
         ["where.quantifiers/not-a-condition"] = new("Any takes a condition.", "Linked<Person>.Where(p => p.Friends.Any(f => f.Name))", "CS1662"),
-        ["where.quantifier-logic/condition-first"] = new(QuantifierLast),
-        ["where.quantifier-logic/condition-first-or"] = new(QuantifierLast),
         ["create/no-data"] = new("Create takes the data.", "Linked<Person>.Create()", "CS1501"),
         ["create/into"] = new(NoInto, "Linked<Person>.Create(new Person()).Into(\"urn:graph:a\")", "CS1061"),
         ["create/into-empty"] = new(NoInto, "Linked<Person>.Create(new Person()).Into(\"\")", "CS1061"),
@@ -39,5 +35,5 @@ internal static class NotExpressible
         ["triples.terms/one-term"] = new("And the other way around.", "(TermsQuery)Triples.ToNode(\"ex:a\")", "CS0030"),
     };
 
-    internal sealed record Reason(string Why, string? Code = null, string? Error = null);
+    internal sealed record Reason(string Why, string Code, string Error);
 }

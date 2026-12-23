@@ -186,6 +186,116 @@ public class QueryTests
     }
 
     [Fact]
+    public void A_context_is_read_when_the_query_is_built()
+    {
+        var user = Node.Context<Person>("reader");
+        var query = Linked<Person>.All.For(user);
+        var update = Linked<Person>.Update(p => new Person { Hobby = "Go" }).For(user);
+        var upsert = Linked<Person>.Upsert(p => new Person { Hobby = "Go" }).For(user);
+        using (LinkedContext.Set("reader", "urn:moa"))
+        {
+            var later = Linked<Person>.All.For(user);
+            var several = Linked<Person>.All.ForAll(user);
+            var removal = Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(user) }).For(user);
+            using (LinkedContext.Set("reader", "urn:jinx"))
+            {
+                Assert.All([query.ToJson(), update.ToJson(), upsert.ToJson()], json => Assert.Contains("""{"@ctx":"reader"}""", json, StringComparison.Ordinal));
+                Assert.All([later.ToJson(), several.ToJson(), removal.ToJson()], json => Assert.DoesNotContain("jinx", json, StringComparison.Ordinal));
+            }
+
+            // As a value, and to delete, it stays the name, as in core.
+            Expect(p => p.BestFriend == user, """{"bestFriend":{"@ctx":"reader"}}""");
+            Assert.Contains("""[{"@ctx":"reader"}]""", Linked<Person>.Delete(user).ToJson(), StringComparison.Ordinal);
+        }
+
+        Assert.Throws<QueryException>(() => Linked<Person>.All.ForAll(user));
+    }
+
+    [Fact]
+    public void A_built_query_does_not_change_with_the_lists_it_was_given()
+    {
+        var names = new List<string> { "Moa" };
+        var nodes = new List<string> { "urn:moa" };
+        var friend = new Person { Name = "Jinx" };
+        var data = new NodeData { { "nickNames", names }, { "friends", new[] { friend } } };
+        LinkedQuery[] queries =
+        [
+            Linked<Person>.Where(p => names.Contains(p.Name!)), Linked<Person>.All.ForAll(nodes), Linked<Person>.Create(data),
+            Linked<Person>.Create(() => new Person { NickNames = names, BestFriend = friend }),
+        ];
+        var before = queries.Select(q => q.ToJson()).ToArray();
+        names.Add("Quinn");
+        nodes.Add("urn:quinn");
+        friend.Name = "Quinn";
+        data["name"] = "Quinn";
+        Assert.Equal(before, queries.Select(q => q.ToJson()));
+    }
+
+    [Fact]
+    public void The_key_of_a_group_is_one_value()
+    {
+        var byFriend = Linked<Person>.All.GroupBy(p => p.Friends.Each()).Where(g => g.Key == Entity("p2")).Select(g => new { Friend = g.Key, Count = g.Count() });
+        Assert.Contains("""having":{"friends":{"@id":"linked://tmp/entities/p2"}}""", byFriend.ToJson(), StringComparison.Ordinal);
+        var otherFriend = Linked<Person>.All.GroupBy(p => p.Friends.Each()).Select(g => new { Friend = g.Key, Count = g.Count() }).Where(r => r.Friend != Entity("p2"));
+        Assert.Contains("""having":{"friends":{"!=":{"@id":"linked://tmp/entities/p2"}}}""", otherFriend.ToJson(), StringComparison.Ordinal);
+        var byType = Linked<Article>.All.GroupBy(a => a.Types().Each()).Where(g => g.Key == Entity("t")).Select(g => new { Type = g.Key, Count = g.Count() });
+        Assert.Contains("""having":{"$type":{"@id":"linked://tmp/entities/t"}}""", byType.ToJson(), StringComparison.Ordinal);
+        var byTopic = Linked<Article>.All.GroupBy(a => a.Topics).Where(g => g.Key.Contains(Entity("t"))).Select(g => new { Topic = g.Key, Count = g.Count() });
+        Assert.Contains("""having":{"topics":{"@id":"linked://tmp/entities/t"}}""", byTopic.ToJson(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Names_that_are_whole_numbers_come_first_as_in_a_JavaScript_object()
+    {
+        var json = Linked<Person>.Select(p => new Dictionary<string, object?> { { "b", p.Name }, { "10", p.Hobby }, { "01", p.Name }, { "2", p.BirthDate } }).ToJson();
+        Assert.EndsWith(
+            """fields":[{"birthDate":{"customKey":"2"}},{"hobby":{"customKey":"10"}},{"name":{"customKey":"b"}},{"name":{"customKey":"01"}}]}""",
+            json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_property_for_nodes_and_literals_is_compared_with_either()
+    {
+        const string Head = """{"v":"1.10","shape":"https://linked.cm/shape/field-notes/Article","where":""";
+        Assert.Equal(Head + """{"sources":"Archive"}}""", Linked<Article>.Where(a => a.Sources.Contains("Archive")).ToJson());
+        Assert.Equal(
+            Head + """{"sources.as(Shape).some":{"":{"@id":"https://example.org/field/Archive"}}}}""",
+            Linked<Article>.Where(a => a.Sources.Contains(Node.Ref(Field("Archive")))).ToJson());
+        Assert.Equal(
+            Head + """{"sources.as(Person).some":{"name":"Moa"}}}""",
+            Linked<Article>.Where(a => a.Sources.OfType<Person>().Any(p => p.Name == "Moa")).ToJson());
+    }
+
+    [Fact]
+    public void What_core_would_garble_is_refused()
+    {
+        Refuses(() => Linked<Article>.Where(a => a.WordCount > a.Sections.Count), "must come first");
+        Refuses(() => Linked<Article>.Select(a => new { Sum = a.WordCount + a.Sections.Count }), "must come first");
+        Refuses(() => Linked<Article>.Update(a => new Article { WordCount = a.WordCount + a.Sections.Count }).ForAll(), "must come first");
+        Refuses(() => Linked<Article>.Select(a => new { Any = a.WordCount ?? a.Sections.Count }), "must come first");
+        Refuses(() => Linked<Person>.Where(p => new[] { 1, 2 }.Contains(p.Friends.Count)), "each value");
+        Refuses(() => Linked<Person>.Where(p => Expr.NotOneOf(p.Friends.Count, 1, 2)), "each value");
+        Refuses(() => Linked<Person>.Select(p => new { Friend = p.Name == "Moa" ? p.BestFriend : null }), "between nodes");
+        Refuses(() => Linked<Person>.Select(p => new { Any = p.FirstPet ?? (Shape?)p.BestFriend }), "between nodes");
+        Refuses(() => Linked<Person>.Select(p => new { Any = Expr.FirstDefined<Shape>(p.FirstPet, p.BestFriend) }), "between nodes");
+    }
+
+    [Fact]
+    public void Field_sets_refuse_what_core_would_garble()
+    {
+        var name = FieldSet.For<Person>("name");
+        var upper = FieldSet.For<Person>(p => p.Name!.ToUpper());
+        var chess = FieldSet.For<Person>(p => p.Friends.Where(f => f.Hobby == "Chess"));
+        Assert.EndsWith("""["name",{"value":["UCASE",{"@path":"name"}]}]}""", FieldSet.Merge(name, upper, upper).ToJson(), StringComparison.Ordinal);
+        Assert.Throws<QueryException>(() => upper.Add(FieldSet.For<Person>(p => p.Name!.ToLower())));
+        Assert.Throws<QueryException>(() => FieldSet.Merge(FieldSet.For<Person>("friends"), chess));
+        Assert.Throws<QueryException>(() => name.Under("bestFriend", upper));
+        Assert.Throws<QueryException>(() => name.Under("bestFriend", chess));
+        Assert.Throws<QueryException>(() => name.Under("bestFriend", FieldSet.For<Person>(p => new { Called = p.Name })));
+        Assert.Throws<QueryException>(() => name.Under("bestFriend", FieldSet.For<Person>(p => p.Friends.Count)));
+    }
+
+    [Fact]
     public async Task A_dataset_receives_the_envelope()
     {
         var dataset = new RecordingDataset();
