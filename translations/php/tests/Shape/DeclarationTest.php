@@ -60,7 +60,7 @@ final class DeclarationTest extends TestCase
         $person = Shapes::of(Person::class);
 
         self::assertSame($person, Shapes::byIri($person->id));
-        self::assertSame($person, Shapes::describing((string) $person->effectiveTargetClass()));
+        self::assertSame([$person], Shapes::describing((string) $person->targetClass));
         self::assertNull(Shapes::tryByIri('https://example.org/none'));
         self::assertContains(Shapes::of(Dog::class), Shapes::all());
 

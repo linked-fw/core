@@ -34,14 +34,15 @@ final readonly class Property
      * @param NodeKind|non-empty-list<NodeKind>|null $nodeKind
      * @param ListOf|null                            $list             the value is one ordered `rdf:List` of these
      * @param bool|null                              $contains         the values belong to this node, and go with it
-     * @param list<scalar|Node|\BackedEnum>|null     $in               the values allowed
+     * @param list<scalar|Node|\BackedEnum>|null     $in               the values allowed, in order
      * @param string|Node|null                       $equals           the property whose values must be the same
      * @param string|Node|null                       $disjoint         the property that may not share a value
      * @param string|Node|null                       $lessThan         the property whose values must be greater
      * @param string|Node|null                       $lessThanOrEquals the property whose values may not be less
-     * @param scalar|Node|null                       $hasValue         a value there must be
-     * @param scalar|null                            $defaultValue
+     * @param scalar|Node|\DateTimeInterface|null    $hasValue         a value there must be
+     * @param scalar|Node|\DateTimeInterface|null    $defaultValue     what holds when there is no value; the store does not fill it in
      * @param string|null                            $pattern          a regular expression as SPARQL and JavaScript write it, without delimiters
+     *                                                                 and with `/` as `\/`, which is how other Linked libraries store it
      * @param string|null                            $patternFlags     `i`, `m`, `s`
      * @param string|null                            $name             the name people read
      * @param string|Node|array<mixed>|null          $sortBy           the property of the values they are sorted by
@@ -63,8 +64,8 @@ final readonly class Property
         public string|Node|null $disjoint = null,
         public string|Node|null $lessThan = null,
         public string|Node|null $lessThanOrEquals = null,
-        public string|int|float|bool|Node|null $hasValue = null,
-        public string|int|float|bool|null $defaultValue = null,
+        public string|int|float|bool|Node|\DateTimeInterface|null $hasValue = null,
+        public string|int|float|bool|Node|\DateTimeInterface|null $defaultValue = null,
         public int|float|null $minInclusive = null,
         public int|float|null $maxInclusive = null,
         public int|float|null $minExclusive = null,

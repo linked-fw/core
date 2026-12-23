@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Tests\Shape;
+
+use Linked\Exception\ShapeException;
+use Linked\Graph\DraftGraph;
+use Linked\Shacl;
+use Linked\Shape;
+use Linked\Shapes;
+use Linked\Tests\Fixtures\FieldNotes;
+use Linked\Tests\Fixtures\People;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+final class RegistryTest extends TestCase
+{
+    #[Test]
+    public function a_directory_of_shapes_is_registered(): void
+    {
+        [$found, $registered] = Shapes::with([], static fn() => [
+            Shapes::discover(__DIR__ . '/../Fixtures/FieldNotes', namespace: 'Linked\Tests\Fixtures\FieldNotes'),
+            Shapes::ofPackage('@example/Field_Notes'),
+        ]);
+
+        // Field.php is a class but no shape; that one is passed over.
+        self::assertSame(
+            ['Article', 'Clash', 'Entry', 'IndexCard', 'PressReleaseShape', 'Route', 'Section', 'Specimen', 'SubTopic', 'Topic', 'Trail'],
+            array_map(static fn(string $class) => substr($class, \strlen('Linked\Tests\Fixtures\FieldNotes\\')), $found),
+        );
+        self::assertCount(\count($found), $registered);
+    }
+
+    #[Test]
+    public function subdirectories_are_subnamespaces(): void
+    {
+        $found = Shapes::with([], static fn() => Shapes::discover(\dirname(__DIR__, 2) . '/src/', namespace: '\Linked\\'));
+
+        self::assertContains(DraftGraph::class, $found);
+        self::assertContains(Shacl\PathList::class, $found);
+        self::assertNotContains(Shape::class, $found);
+    }
+
+    #[Test]
+    public function a_directory_that_is_not_there_is_an_error(): void
+    {
+        $this->expectException(ShapeException::class);
+        $this->expectExceptionMessage('There is no directory');
+
+        Shapes::discover(__DIR__ . '/nothing', namespace: 'Nothing');
+    }
+
+    #[Test]
+    public function what_a_shape_extends_is_registered_behind_what_was_asked_for(): void
+    {
+        $registered = Shapes::with(
+            [FieldNotes\PressReleaseShape::class, FieldNotes\Topic::class],
+            static fn() => array_values(array_filter(Shapes::all(), static fn($shape) => !Shapes::isBuiltIn($shape))),
+        );
+
+        self::assertSame(['PressRelease', 'Topic', 'Article', 'Entry'], array_column($registered, 'name'));
+    }
+
+    #[Test]
+    public function using_a_shape_registers_it(): void
+    {
+        $found = Shapes::with([], static function () {
+            FieldNotes\Topic::select('name');
+
+            return Shapes::describing('field:Topic');
+        });
+
+        self::assertSame([Shapes::of(FieldNotes\Topic::class)], $found);
+    }
+
+    #[Test]
+    public function what_was_registered_before_a_scope_is_there_after_it(): void
+    {
+        $before = Shapes::all();
+        try {
+            Shapes::with([People\Dog::class], static fn() => throw new \DomainException());
+        } catch (\DomainException) {
+        }
+
+        self::assertSame($before, Shapes::all());
+    }
+
+    #[Test]
+    public function a_shape_with_the_iri_of_a_built_in_one_takes_its_place(): void
+    {
+        [$class, $count] = Shapes::with([People\PathNode::class], static fn() => [
+            Shapes::byIri('https://linked.cm/shape/core/PathNode')->class,
+            \count(Shapes::all()),
+        ]);
+
+        self::assertSame(People\PathNode::class, $class);
+        self::assertSame(Shapes::with([], static fn() => \count(Shapes::all())), $count);
+    }
+}

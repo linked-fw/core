@@ -19,6 +19,7 @@ use Linked\Model\Operation;
 use Linked\Model\Path;
 use Linked\Model\Quantifier;
 use Linked\Model\Value;
+use Linked\Node;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -168,7 +169,7 @@ final class ExpressionEncoder
 
         return match (true) {
             $property?->valueShape !== null => Shapes::of($property->valueShape),
-            $property?->class !== null => Shapes::describing($property->class) ?? Shapes::of(Shape::class),
+            $property?->class !== null => Shapes::describing(new Node($property->class))[0] ?? Shapes::of(Shape::class),
             default => Shapes::of(Shape::class),
         };
     }

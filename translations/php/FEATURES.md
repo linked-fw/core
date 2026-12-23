@@ -1,14 +1,17 @@
 # What this library can express
 
-Every feature of the wire contract, version 1.10.0, and how it reads in PHP. `done` means that every case of
-the feature gives the same JSON, byte for byte, or is refused where core refuses it.
+Every feature of the wire contract, version 1.10.1, and how it reads in PHP. `done` means that every case of
+the feature gives the same text, byte for byte, or is refused where core refuses it.
+
+## Shapes and queries
 
 The tests are `tests/Corpus/cases/<feature>.php` and `tests/Corpus/refused/<feature>.php`. The features of shapes
 are tested by `tests/Contract/ShapesTest.php`, which compares the metadata of the fixtures in `tests/Fixtures` with the
 contract.
 
 One case is not expressible: `select.size/label`. Core has a second way to name a count, whose name is not written to
-the JSON.
+the JSON. Two cases that core refuses are written here, as the contract asks: a condition on related nodes may come second
+in `and()` and `or()`.
 
 | Feature | Status | In PHP | Tests |
 | --- | --- | --- | --- |
@@ -99,3 +102,27 @@ the JSON.
 | fixtures.queries | done | the queries of core's tests | [cases](tests/Corpus/cases/fixtures.queries.php) |
 | fixtures.counts | done | the counts of core's tests | [cases](tests/Corpus/cases/fixtures.counts.php) |
 | fixtures.asks | done | the asks of core's tests | [cases](tests/Corpus/cases/fixtures.asks.php) |
+
+## The registry, Turtle, hashes and syncs
+
+The tests are `tests/Corpus/shapes/<feature>.php`, run by `tests/Corpus/ShapesLayerTest.php`. `ShapeTurtle`, `ShapeHash`,
+`ShapeSync` and `OrphanScope` are in the namespace `Linked\Shacl`.
+
+| Feature | Status | In PHP | Tests |
+| --- | --- | --- | --- |
+| registry.lookup | done | `Shapes::register(Person::class)`, `Shapes::discover($directory, 'Acme\Shapes')`; `Shapes::all()`, `Shapes::byIri('https://…')` | [cases](tests/Corpus/shapes/registry.lookup.php) |
+| registry.inheritance | done | `Shapes::extending(Entry::class)`, `$shape->superShapes()`, `$shape->isSubShapeOf($other)` | [cases](tests/Corpus/shapes/registry.inheritance.php) |
+| registry.target-class | done | `$shape->targetClass`, `Shapes::describing('ex:Person')` | [cases](tests/Corpus/shapes/registry.target-class.php) |
+| registry.properties | done | `$shape->properties`, `$shape->propertiesOfLineage()`, `$shape->allProperties()`, `$shape->property('name')`, `$shape->ownProperty('name')` | [cases](tests/Corpus/shapes/registry.properties.php) |
+| registry.packages | done | `Shapes::packages()`, `Shapes::ofPackage('acme')` | [cases](tests/Corpus/shapes/registry.packages.php) |
+| turtle.shapes | done | `ShapeTurtle::of([Person::class])` | [cases](tests/Corpus/shapes/turtle.shapes.php) |
+| turtle.options | done | `ShapeTurtle::of($shapes, ['ex' => 'https://…'], ownNamespace: 'https://…')`; shapes as data: `Shacl\NodeShape::node(['id' => '…', 'properties' => […]])` | [cases](tests/Corpus/shapes/turtle.options.php) |
+| turtle.single-owner | done | `ShapeTurtle::ofSingleOwners([Section::class])` | [cases](tests/Corpus/shapes/turtle.single-owner.php) |
+| turtle.packages | done | `ShapeTurtle::ofPackage('acme')` | [cases](tests/Corpus/shapes/turtle.packages.php) |
+| shape-hash.values | done | `ShapeHash::of(Shacl\NodeShape::node(['id' => '…', …]))` | [cases](tests/Corpus/shapes/shape-hash.values.php) |
+| shape-hash.shapes | done | `ShapeHash::of(Person::class)` | [cases](tests/Corpus/shapes/shape-hash.shapes.php) |
+| shape-sync.data | done | `ShapeSync::one(Person::class, force: true)` | [cases](tests/Corpus/shapes/shape-sync.data.php) |
+| shape-sync.one | done | `ShapeSync::one(Person::class)`, `ShapeSync::one('https://…/shape/acme/Person', $dataset)` | [cases](tests/Corpus/shapes/shape-sync.one.php) |
+| shape-sync.all | done | `foreach (ShapeSync::all() as $task) { $task->run(); }` | [cases](tests/Corpus/shapes/shape-sync.all.php) |
+| shape-sync.orphans | done | `ShapeSync::all(orphans: OrphanScope::OwnedNamespaces)` | [cases](tests/Corpus/shapes/shape-sync.orphans.php) |
+| shape-sync.failures | done | exceptions, those of the dataset as they are | [cases](tests/Corpus/shapes/shape-sync.failures.php) |

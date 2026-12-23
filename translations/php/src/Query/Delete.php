@@ -28,6 +28,7 @@ class Delete extends Query
 
     private ?ModelCondition $where = null;
     private bool $isAll = false;
+    private bool $keepsIncoming = false;
 
     /**
      * @internal
@@ -88,6 +89,19 @@ class Delete extends Query
         return $next;
     }
 
+    /**
+     * Leaves the links that other nodes have to these: they are written anew right after.
+     *
+     * @internal
+     */
+    final public function keepingIncoming(): static
+    {
+        $next = clone $this;
+        $next->keepsIncoming = true;
+
+        return $next;
+    }
+
     /** The answer: what was deleted. */
     public function exec(?Dataset $dataset = null): mixed
     {
@@ -100,7 +114,7 @@ class Delete extends Query
         return match (true) {
             $this->where !== null => MutationEncoder::deleteWhere($this->shape, $this->where),
             $this->isAll => MutationEncoder::deleteAll($this->shape),
-            $this->ids !== [] => MutationEncoder::deleteIds($this->shape, $this->ids),
+            $this->ids !== [] => MutationEncoder::deleteIds($this->shape, $this->ids, $this->keepsIncoming),
             default => throw new QueryException('A delete needs to know which nodes: delete($node), deleteWhere(…) or deleteAll().'),
         };
     }

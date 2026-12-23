@@ -68,7 +68,7 @@ final class ShapeReader
         $attribute = self::attribute($class);
         $parentClass = get_parent_class($class);
         \assert($parentClass !== false && is_a($parentClass, Shape::class, true));
-        $parent = Shapes::of($parentClass);
+        $parent = Shapes::read($parentClass);
         $id = self::iri($class);
 
         $properties = [];
@@ -90,7 +90,7 @@ final class ShapeReader
             self::package($class),
             $parent,
             $properties,
-            self::iriOf($attribute->targetClass),
+            self::iriOf($attribute->targetClass) ?? $parent->targetClass,
             $attribute->description,
             $attribute->dependent,
             $attribute->sharedTargetClass,

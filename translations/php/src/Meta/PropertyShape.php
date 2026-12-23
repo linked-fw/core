@@ -40,8 +40,8 @@ final readonly class PropertyShape
         public ?string $disjoint = null,
         public ?string $lessThan = null,
         public ?string $lessThanOrEquals = null,
-        public string|int|float|bool|Node|null $hasValue = null,
-        public string|int|float|bool|null $defaultValue = null,
+        public string|int|float|bool|Node|\DateTimeInterface|null $hasValue = null,
+        public string|int|float|bool|Node|\DateTimeInterface|null $defaultValue = null,
         public int|float|null $minInclusive = null,
         public int|float|null $maxInclusive = null,
         public int|float|null $minExclusive = null,
@@ -116,7 +116,7 @@ final readonly class PropertyShape
             'lessThan' => self::reference($this->lessThan),
             'lessThanOrEquals' => self::reference($this->lessThanOrEquals),
             'hasValueConstraint' => self::term($this->hasValue),
-            'defaultValue' => $this->defaultValue,
+            'defaultValue' => self::term($this->defaultValue),
             'minInclusive' => $this->minInclusive,
             'maxInclusive' => $this->maxInclusive,
             'minExclusive' => $this->minExclusive,
@@ -140,8 +140,8 @@ final readonly class PropertyShape
         return $iri === null ? null : ['id' => $iri];
     }
 
-    /** @return scalar|array{id: string}|null */
-    private static function term(string|int|float|bool|Node|null $value): string|int|float|bool|array|null
+    /** @return scalar|\DateTimeInterface|array{id: string}|null */
+    private static function term(string|int|float|bool|Node|\DateTimeInterface|null $value): string|int|float|bool|\DateTimeInterface|array|null
     {
         return $value instanceof Node ? ['id' => $value->id] : $value;
     }

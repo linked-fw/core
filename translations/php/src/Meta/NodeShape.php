@@ -18,6 +18,7 @@ final readonly class NodeShape
      * @param class-string<TShape> $class
      * @param self<Shape>|null     $parent            the shape it extends; null only for the root shape
      * @param list<PropertyShape>  $properties        its own properties, in declaration order
+     * @param string|null          $targetClass       the class its instances have: its own, else that of its parent
      * @param list<string>         $ignoredProperties
      */
     public function __construct(
@@ -31,7 +32,7 @@ final readonly class NodeShape
         public ?string $description = null,
         public bool $dependent = false,
         public bool $sharedTargetClass = false,
-        public bool $closed = false,
+        public ?bool $closed = null,
         public array $ignoredProperties = [],
     ) {}
 
@@ -40,27 +41,27 @@ final readonly class NodeShape
         return $this->parent === null;
     }
 
-    /** @return non-empty-list<self> the shape, its parent, and so on up to the root */
+    /** @return non-empty-list<self<Shape>> the shape, its parent, and so on up to the root */
     public function lineage(): array
     {
         return [$this, ...($this->parent?->lineage() ?? [])];
     }
 
-    public function isSameOrSubShapeOf(self $other): bool
+    /** @return list<self<Shape>> the shapes it extends, nearest first, the root shape last */
+    public function superShapes(): array
     {
-        foreach ($this->lineage() as $shape) {
-            if ($shape->id === $other->id) {
-                return true;
-            }
-        }
-
-        return false;
+        return \array_slice($this->lineage(), 1);
     }
 
-    /** The class its instances have: its own, else that of the nearest parent that names one. */
-    public function effectiveTargetClass(): ?string
+    /** Whether it extends the other, directly or not. No shape is a sub-shape of itself. */
+    public function isSubShapeOf(self $other): bool
     {
-        return $this->targetClass ?? $this->parent?->effectiveTargetClass();
+        return $this->id !== $other->id && $this->isSameOrSubShapeOf($other);
+    }
+
+    public function isSameOrSubShapeOf(self $other): bool
+    {
+        return \in_array($other->id, array_column($this->lineage(), 'id'), true);
     }
 
     /** A property by its label, its own first, then its parents'. `$type` is found on every shape. */
@@ -68,6 +69,12 @@ final readonly class NodeShape
     {
         return $this->first(static fn(PropertyShape $property) => $property->label === $label)
             ?? ($label === RootShape::TYPES ? RootShape::types() : null);
+    }
+
+    /** One of its own properties by label; {@see property()} looks in its parents too. */
+    public function ownProperty(string $label): ?PropertyShape
+    {
+        return array_column($this->properties, null, 'label')[$label] ?? null;
     }
 
     /** A property by its PHP name, or else by its label. */
@@ -79,25 +86,27 @@ final readonly class NodeShape
     /** @param \Closure(PropertyShape): bool $matches */
     private function first(\Closure $matches): ?PropertyShape
     {
-        foreach ($this->lineage() as $shape) {
-            foreach ($shape->properties as $property) {
-                if ($matches($property)) {
-                    return $property;
-                }
+        foreach ($this->propertiesOfLineage() as $property) {
+            if ($matches($property)) {
+                return $property;
             }
         }
 
         return null;
     }
 
+    /** @return list<PropertyShape> its own properties, then those of each parent, also where a nearer shape redeclares one */
+    public function propertiesOfLineage(): array
+    {
+        return array_merge(...array_map(static fn(self $shape) => $shape->properties, $this->lineage()));
+    }
+
     /** @return list<PropertyShape> every property once, its own first */
     public function allProperties(): array
     {
         $byLabel = [];
-        foreach ($this->lineage() as $shape) {
-            foreach ($shape->properties as $property) {
-                $byLabel[$property->label] ??= $property;
-            }
+        foreach ($this->propertiesOfLineage() as $property) {
+            $byLabel[$property->label] ??= $property;
         }
 
         return array_values($byLabel);
@@ -123,7 +132,7 @@ final readonly class NodeShape
             'description' => $this->description,
             'dependent' => $this->dependent ?: null,
             'sharedTargetClass' => $this->sharedTargetClass ?: null,
-            'closed' => $this->closed ?: null,
+            'closed' => $this->closed,
             'ignoredProperties' => $this->ignoredProperties === [] ? null : array_map(static fn(string $id) => ['id' => $id], $this->ignoredProperties),
             'extends' => $this->parent === null || $this->parent->isRoot() ? null : ['id' => $this->parent->id],
             'targetClass' => $this->targetClass === null ? null : ['id' => $this->targetClass],

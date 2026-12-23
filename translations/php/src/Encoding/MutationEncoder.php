@@ -45,12 +45,13 @@ final class MutationEncoder
     }
 
     /** @param list<NodeId|ContextId> $ids */
-    public static function deleteIds(NodeShape $shape, array $ids): JsonObject
+    public static function deleteIds(NodeShape $shape, array $ids, bool $keepsIncoming = false): JsonObject
     {
         // On the root shape: nodes of whatever type.
         return self::envelope('delete', $shape->isRoot() ? null : $shape, [
             'mode' => $shape->isRoot() ? 'shapeless' : 'ids',
             'ids' => array_map(static fn(NodeId|ContextId $id) => $id instanceof NodeId ? $id->id : ExpressionEncoder::value($id, null), $ids),
+            'keepIncoming' => $keepsIncoming ?: null,
         ]);
     }
 

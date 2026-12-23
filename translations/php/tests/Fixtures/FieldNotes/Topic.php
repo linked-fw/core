@@ -11,7 +11,7 @@ use Linked\Node;
 use Linked\Shape;
 
 #[LinkedShape(targetClass: 'field:Topic', description: 'A subject a note is about.')]
-final class Topic extends Shape
+class Topic extends Shape
 {
     #[Property(path: new Node(Field::NS . 'topicName'), datatype: Datatype::Any)]
     public ?string $name;

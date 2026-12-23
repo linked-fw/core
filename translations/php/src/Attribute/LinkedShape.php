@@ -21,7 +21,7 @@ final readonly class LinkedShape
      * @param string|null       $package           the package the shape belongs to, when its namespace does not tell
      * @param bool              $dependent         instances exist only as part of what owns them
      * @param bool              $sharedTargetClass another shape may target the same class
-     * @param bool              $closed            instances have no other properties
+     * @param bool|null         $closed            instances have no other properties
      * @param list<string|Node> $ignoredProperties what a closed shape allows besides
      */
     public function __construct(
@@ -31,7 +31,7 @@ final readonly class LinkedShape
         public ?string $description = null,
         public bool $dependent = false,
         public bool $sharedTargetClass = false,
-        public bool $closed = false,
+        public ?bool $closed = null,
         public array $ignoredProperties = [],
     ) {}
 }
