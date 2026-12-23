@@ -1,18 +1,8 @@
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-
 namespace Linked.Tests.Contract;
 
 /// <summary>Queries the C# compiler refuses, so that nobody can write them.</summary>
 public class CompilerTests
 {
-    private static readonly MetadataReference[] References =
-    [
-        .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Select(path => MetadataReference.CreateFromFile(path)),
-    ];
-
     public static TheoryData<string> Refused() => [.. NotExpressible.Reasons.Where(r => r.Value.Code is not null).Select(r => r.Key)];
 
     [Theory]
@@ -61,12 +51,6 @@ public class CompilerTests
                 public static object Build() => {{expression}};
             }
             """;
-        return CSharpCompilation
-            .Create("Query", [CSharpSyntaxTree.ParseText(source)], References,
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable))
-            .GetDiagnostics()
-            .Where(d => d.Severity == DiagnosticSeverity.Error)
-            .Select(d => d.Id)
-            .ToList();
+        return Compiler.Compile(source, "Query").Errors.Select(d => d.Id);
     }
 }

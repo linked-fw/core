@@ -97,10 +97,10 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     /// <summary>Sorts by a value, highest first, instead of the sorting given before.</summary>
     public SelectQuery<T> OrderByDescending<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: true, isFirst: true);
 
-    /// <summary>Sorts equal instances by another value, in the same direction.</summary>
+    /// <summary>Sorts equal instances by another value, ascending.</summary>
     public SelectQuery<T> ThenBy<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: false, isFirst: false);
 
-    /// <summary>Sorts equal instances by another value, in the same direction.</summary>
+    /// <summary>Sorts equal instances by another value, descending.</summary>
     public SelectQuery<T> ThenByDescending<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: true, isFirst: false);
 
     /// <summary>Reads at most this many.</summary>
