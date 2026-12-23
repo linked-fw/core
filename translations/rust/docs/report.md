@@ -40,7 +40,7 @@ To try it: `cd translations/rust && cargo test --all-features`.
 | Features | 87 of 87 |
 | Shapes | the metadata of every shape in `shapes.json` is identical |
 
-Besides the corpus, 76 queries that combine features were run against core. 73 gave the same bytes or the same refusal in other words. The others: `count` in an update, which is refused here on purpose, a cast after a filter, on which core crashes, and a create with several mistakes, of which core names the first and this library all.
+Besides the corpus, more than 130 queries that combine features were run against core. Core and this library give the same bytes or both refuse in all but the queries of the two sections below: what is refused here on purpose, and what core's builder cannot express.
 
 ### How it is built
 
@@ -63,12 +63,13 @@ Besides the corpus, 76 queries that combine features were run against core. 73 g
 | 9 ⚠ | filter inside a path | core drops it in conditions, counts of conditions and computed values | refused, with the fix in the message | write what core writes | a lost filter gives wrong answers (K-g 2) |
 | 10 | count in an update | core writes the path in place of the count | refused | core's bytes | the stored value would be wrong (K-g 1) |
 | 11 | nested field sets | core drops computed values, counts, sub-selects and names, and misplaces a filter | refused, with a sub-select as the fix | core's bytes | K-g 1 and 2 |
-| 12 | set and add at once | an object cannot have both in core | refused | the last wins | silent loss of data |
-| 13 | boolean property alone | `filter(\|p\| p.retired())` | written as `retired = true` | compile error | reads naturally, and core reads it back |
-| 14 | ids in data | prefixes | written as given | expanded | rule K-g 1 |
-| 15 | reserved names | a property called `filter` or `count` | the property wins; `p.this().count()` is the method | an error | the data decides its names |
-| 16 | compiler | oldest version | 1.88 | 1.85 for the library alone | the tests run on it with all features |
-| 17 | compiler messages | they differ between versions | tested on one, 1.97.0 | on all | a new compiler must not break the build |
+| 12 | merged field sets | core keeps one computed value or sub-select per path and drops the others | refused when what is dropped differs | core's bytes | K-g 2 |
+| 13 | set and add at once | an object cannot have both in core | refused | the last wins | silent loss of data |
+| 14 | boolean property alone | `filter(\|p\| p.retired())` | written as `retired = true` | compile error | reads naturally, and core reads it back |
+| 15 | ids in data | prefixes | written as given | expanded | rule K-g 1 |
+| 16 | reserved names | a property called `filter` or `count` | the property wins; `p.this().count()` is the method | an error | the data decides its names |
+| 17 | compiler | oldest version | 1.88 | 1.85 for the library alone | the tests run on it with all features |
+| 18 | compiler messages | they differ between versions | tested on one, 1.97.0 | on all | a new compiler must not break the build |
 
 ### Beyond core
 
@@ -87,6 +88,7 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 - `fromJSON` cannot read `{"@path":"isRealPerson"}` as a condition ("Property '@path' not found"), which core writes for `p.isRealPerson.not()` and which `where.logic/boolean-property-not` and `boolean-property-or` record.
 - `p.friends.pets.as(Dog).some(…)` and `p.pluralTestProp.where(…).pets.as(Dog)` fail with "Cannot read properties of null (reading 'getLeastSpecificShape')".
 - `FieldSet.for(Person, [{friends: FieldSet.for(Person, (p) => [p.friends.where(…).name])}])` writes `"whereIndex":2`, the segment `name`; the filter is on 1. Computed values, counts, sub-selects and names in the inner set are dropped. Both are refused here.
+- `FieldSet.merge` and `.add` tell fields apart by path, so of `name.strlen()` and `name.ucase()`, or of two sub-selects on `friends`, the second is dropped.
 - Computed fields leave `as(Dog)` out of the path (`expr.fields/cast`), conditions keep it (`where.cast/computed`).
 - `select.size/label`: the label given with `.size().as('howMany')` is dropped.
 - A context path of two steps, `user.bestFriend.name`, is written as `"@path":"name"`.

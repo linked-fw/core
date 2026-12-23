@@ -194,6 +194,26 @@ fn what_a_nested_field_set_would_lose_is_refused() {
 }
 
 #[test]
+fn what_a_merge_would_lose_is_refused() {
+    let length = || Person::fields(|p| p.name().len());
+    let upper = || Person::fields(|p| p.name().to_uppercase());
+    let friends = |name: bool| match name {
+        true => Person::fields(|p| p.friends().select(|f| f.name())),
+        false => Person::fields(|p| p.friends().select(|f| f.height())),
+    };
+    assert!(FieldSet::merge(&[length(), length()]).to_json().is_ok());
+    assert!(friends(true).add(friends(true)).to_json().is_ok());
+    for set in [
+        FieldSet::merge(&[length(), upper()]),
+        FieldSet::merge(&[friends(true), friends(false)]),
+        length().add(upper()),
+        friends(true).add(friends(false)),
+    ] {
+        assert!(set.to_json().expect_err("a refusal").to_string().contains("would be lost"));
+    }
+}
+
+#[test]
 fn a_mutation_says_all_that_is_wrong() {
     let text = refusal(Person::create(|p| {
         (p.name().set(""), p.friends().set([Person::node(|f| f.height().set(1.7))]))

@@ -100,7 +100,13 @@ impl FieldSet {
             if merged.problem.is_none() {
                 merged.problem.clone_from(&set.problem);
             }
-            merged.fields.extend(set.fields.iter().filter(|field| seen.insert(key(field))).cloned());
+            for field in &set.fields {
+                if seen.insert(key(field)) {
+                    merged.fields.push(field.clone());
+                } else if let Some(problem) = lost(&merged.fields, field, first.shape) {
+                    merged.problem.get_or_insert(problem);
+                }
+            }
         }
         merged
     }
@@ -118,11 +124,21 @@ impl FieldSet {
 
     /// The set with these fields added, but for paths it has already.
     pub fn add(&self, items: impl FieldItems) -> Self {
-        self.with(items, |known, fields| {
+        let mut problem = None;
+        let mut set = self.with(items, |known, fields| {
             let paths: BTreeSet<_> = known.iter().map(Field::path_text).collect();
-            let added = fields.into_iter().filter(|field| !paths.contains(&field.path_text()));
-            known.iter().cloned().chain(added).collect()
-        })
+            let mut all = known.to_vec();
+            for field in fields {
+                if !paths.contains(&field.path_text()) {
+                    all.push(field);
+                } else if problem.is_none() {
+                    problem = lost(known, &field, self.shape);
+                }
+            }
+            all
+        });
+        set.problem = set.problem.or(problem);
+        set
     }
 
     /// A set with these fields instead.
@@ -170,6 +186,21 @@ impl FieldSet {
         encoder.finish()?;
         Ok(out.into_json().to_text())
     }
+}
+
+/// Sets tell fields apart by their paths. A computed value or a sub-select with the path of
+/// another field would vanish, unless the set has that very field.
+fn lost(known: &[Field], field: &Field, shape: &'static ShapeMeta) -> Option<String> {
+    let what = match field.item {
+        Item::Computed(_) => "computed value",
+        Item::Sub(..) => "sub-select",
+        Item::Path(_) | Item::Count(_) => return None,
+    };
+    let json = |field: &Field| Encoder::default().fields(std::slice::from_ref(field), shape).to_text();
+    let wanted = json(field);
+    (!known.iter().any(|known| json(known) == wanted)).then(|| {
+        format!("A set of fields has one {what} for each path, and this one would be lost: {wanted}. Select them together.")
+    })
 }
 
 fn every(shape: &'static ShapeMeta, depth: u32, seen: &mut BTreeSet<&'static str>) -> Vec<Field> {
