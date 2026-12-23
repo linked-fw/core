@@ -17,7 +17,8 @@ final readonly class Selection
     /**
      * @param NodeShape<TShape>                 $shape
      * @param list<Field>                       $fields
-     * @param list<array{string, 'ASC'|'DESC'}> $orderBy label and direction
+     * @param list<array{string, 'ASC'|'DESC'}> $orderBy       label and direction
+     * @param bool                              $isOfComponent whether a component says so, with preloadFor()
      */
     public function __construct(
         public NodeShape $shape,
@@ -25,5 +26,25 @@ final readonly class Selection
         public ?int $limit = null,
         public ?int $offset = null,
         public array $orderBy = [],
+        public bool $isOfComponent = false,
     ) {}
+
+    /**
+     * The same with some of it changed; what is null stays.
+     *
+     * @param list<array{string, 'ASC'|'DESC'}>|null $orderBy
+     *
+     * @return self<TShape>
+     */
+    public function with(?int $limit = null, ?int $offset = null, ?array $orderBy = null, bool $isOfComponent = false): self
+    {
+        return new self(
+            $this->shape,
+            $this->fields,
+            $limit ?? $this->limit,
+            $offset ?? $this->offset,
+            $orderBy ?? $this->orderBy,
+            $isOfComponent || $this->isOfComponent,
+        );
+    }
 }

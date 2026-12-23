@@ -6,6 +6,7 @@ namespace Linked\Query;
 
 use Linked\Exception\QueryException;
 use Linked\Meta\NodeShape;
+use Linked\Model\ContextId;
 use Linked\Node;
 use Linked\Shape;
 use Linked\Shapes;
@@ -13,8 +14,14 @@ use Linked\Shapes;
 /**
  * Nodes that queries call by a name, such as the user who is signed in.
  *
- * A query holds the name, not the node, so it can be written before the node is known, and be sent to a
- * place that has its own node by that name.
+ * In conditions and data a query holds the name, so it can be written before the node is known, and be sent
+ * to a place that has its own node by that name. In `for()`, `forAll()` and `remove` it holds the node that
+ * the context was when the query was written; `for()` holds the name while there is none.
+ *
+ * The contexts are static: they last as long as the PHP process. That is one request in a classic setup, but
+ * a worker (FrankenPHP, RoadRunner, Swoole, a queue) serves many. There, use {@see with()} for each request
+ * or job, or {@see clear()} at its end; and where requests run at the same time in one process, in
+ * coroutines, pass the node itself instead.
  */
 final class QueryContext
 {
@@ -30,6 +37,36 @@ final class QueryContext
         self::$nodes[$name] = [\is_string($node) ? new Node($node) : $node, $shape === null ? null : Shapes::of($shape)];
     }
 
+    /**
+     * Runs a function in which the names stand for these nodes, and puts back what there was before.
+     *
+     * ```php
+     * QueryContext::with(['user' => [$user, Person::class]], fn () => $kernel->handle($request));
+     * ```
+     *
+     * @template T
+     *
+     * @param array<string, Node|string|array{Node|string, class-string<Shape>}> $nodes by name; as a pair, with
+     *                                                                                  what the node is
+     * @param \Closure(): T                                                      $run
+     *
+     * @return T
+     */
+    public static function with(array $nodes, \Closure $run): mixed
+    {
+        $before = self::$nodes;
+        try {
+            foreach ($nodes as $name => $node) {
+                self::set((string) $name, ...\is_array($node) ? $node : [$node]);
+            }
+
+            return $run();
+        } finally {
+            self::$nodes = $before;
+        }
+    }
+
+    /** Forgets the node of a name, or of every name. */
     public static function clear(?string $name = null): void
     {
         if ($name === null) {
@@ -40,7 +77,7 @@ final class QueryContext
     }
 
     /**
-     * The node of a name in a query, whether it has a value by now or not.
+     * The node of a name for in a query, whether it has a value by now or not.
      *
      * @template TShape of Shape
      *
@@ -57,7 +94,7 @@ final class QueryContext
         /** @var NodeShape<TShape>|null $known without a class, TShape is no more than Shape */
         $known = $shape === null ? self::$nodes[$name][1] ?? null : Shapes::of($shape);
 
-        return new ContextNode($name, $known);
+        return new ContextNode(new ContextId($name, id: self::idOf($name)), $known);
     }
 
     /** The IRI of the node a name has now. */

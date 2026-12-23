@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Linked\Clear;
+use Linked\Node;
 use Linked\Query\Create;
 use Linked\Query\Expr;
 use Linked\Shapes;
@@ -32,6 +33,13 @@ return [
     'id' => fn() => Person::create(['name' => 'Moa', 'id' => 'https://data.example.org/moa']),
     'id-reserved-key' => fn() => Person::create(['name' => 'Moa', '__id' => 'https://data.example.org/moa']),
     'with-id' => fn() => Person::create(['name' => 'Moa'])->withId('https://data.example.org/moa'),
+    'with-prefixed-id' => fn() => Create::of(Person::class)->set(['name' => 'Moa'])->withId('ex:moa'),
+    'prefixed-ids' => fn() => Person::create([
+        'id' => 'ex:moa',
+        'name' => 'Moa',
+        'bestFriend' => new Node('ex:jinx'),
+        'friends' => [['id' => 'ex:quinn', 'name' => 'Quinn']],
+    ]),
     'undefined' => fn() => Person::create(['name' => 'Moa', 'hobby' => Clear::EvenIfRequired]),
     'null' => fn() => Person::create(['name' => 'Moa', 'hobby' => null]),
     'expression' => fn() => Person::create(['name' => 'Moa', 'birthDate' => Expr::now()]),

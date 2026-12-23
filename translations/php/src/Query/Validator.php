@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Datatype;
-use Linked\Exception\ShapeException;
 use Linked\Exception\ValidationException;
 use Linked\Json\JsonWriter;
 use Linked\Meta\PropertyShape;
@@ -18,6 +17,7 @@ use Linked\Model\SetChange;
 use Linked\Model\Value;
 use Linked\Node;
 use Linked\NodeKind;
+use Linked\Text\JavaScriptPattern;
 
 /**
  * Checks the data of a mutation against its shape.
@@ -174,7 +174,7 @@ final class Validator
         return match (true) {
             $property->minLength !== null && $length < $property->minLength => \sprintf('must be at least %d character(s) long, not %d.', $property->minLength, $length),
             $property->maxLength !== null && $length > $property->maxLength => \sprintf('must be at most %d character(s) long, not %d.', $property->maxLength, $length),
-            $property->pattern !== null && !self::matches($property, $property->pattern, $value) => \sprintf('must match /%s/%s; %s does not.', $property->pattern, $property->patternFlags ?? '', self::show($value)),
+            $property->pattern !== null && !JavaScriptPattern::of($property->pattern, $property->patternFlags ?? '')->matches($value) => \sprintf('must match /%s/%s; %s does not.', $property->pattern, $property->patternFlags ?? '', self::show($value)),
             default => null,
         };
     }
@@ -186,19 +186,6 @@ final class Validator
         $supplementary = preg_match_all('/[\xF0-\xF7]/', $value);
 
         return \strlen($value) - (int) $continuations + (int) $supplementary;
-    }
-
-    /** Runs a JavaScript pattern with PCRE. */
-    private static function matches(PropertyShape $property, string $pattern, string $value): bool
-    {
-        // JavaScript writes a character as \uXXXX, lets `[^]` stand for any, and ends lines at \r too.
-        $translated = preg_replace(['/\\\\u([0-9A-Fa-f]{4})/', '/\[\^\]/', '/(?<!\\\\)~/'], ['\\x{$1}', '[\s\S]', '\~'], $pattern);
-        // (*UTF) and not the `u` flag, which would let \d and \w match digits and letters of every script.
-        $matched = @preg_match('~(*UTF)(*ANYCRLF)' . $translated . '~D' . $property->patternFlags, $value);
-
-        return $matched === false
-            ? throw new ShapeException(\sprintf('The pattern of %s cannot be used: %s.', $property->describe(), preg_last_error_msg()))
-            : $matched === 1;
     }
 
     private static function choiceProblem(PropertyShape $property, Value|NodeData $value): ?string

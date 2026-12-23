@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Linked\Node;
 use Linked\Query\Delete;
 
 use function Linked\Tests\Corpus\entity;
@@ -13,6 +14,7 @@ return [
     'several' => fn() => Person::delete(entity('p1'), entity('p2')),
     'strings' => fn() => Person::delete('ex:p1', 'https://data.example.org/p2'),
     'string' => fn() => Person::delete('ex:p1'),
+    'prefixed-reference' => fn() => Person::delete(new Node('ex:p1')),
     'duplicate' => fn() => Person::delete(entity('p1'), entity('p1')),
     'all' => fn() => Person::deleteAll(),
     'all-builder' => fn() => Delete::of(Person::class)->all(),

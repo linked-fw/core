@@ -21,12 +21,30 @@ trait ExplainsMistakes
     {
         $available = [];
         foreach ((new \ReflectionClass($this))->getMethods(\ReflectionMethod::IS_PUBLIC) as $candidate) {
-            if (!$candidate->isStatic() && !str_starts_with($candidate->name, '__') && !str_starts_with($candidate->name, 'to')) {
+            if (!$candidate->isStatic() && !str_starts_with($candidate->name, '__') && !str_starts_with($candidate->name, 'to') && $candidate->name !== 'getIterator') {
                 $available[] = $candidate->name . '()';
             }
         }
 
-        throw new QueryException(\sprintf('%s has no method %s(). It has: %s.', ucfirst($this->describe()), $method, $available === [] ? 'none' : implode(', ', $available)));
+        throw new QueryException(\sprintf('%s has no method %s(). It has: %s.%s', ucfirst($this->describe()), $method, $available === [] ? 'none' : implode(', ', $available), $this->advise($method)));
+    }
+
+    /** How else to do what a method that is not there was meant for; starts with a space. */
+    protected function advise(string $method): string
+    {
+        return '';
+    }
+
+    /** @internal */
+    public function getIterator(): never
+    {
+        throw new QueryException(\sprintf('%s cannot be looped over: a query only describes what to read. %s', ucfirst($this->describe()), $this->insteadOfLoop()));
+    }
+
+    /** What to write instead of a loop. */
+    protected function insteadOfLoop(): string
+    {
+        return 'Say what each node has to give with ->select(…), or which condition one has to meet with ->some(…).';
     }
 
     public function __set(string $name, mixed $value): never

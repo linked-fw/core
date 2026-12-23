@@ -11,7 +11,9 @@ use Linked\PackageRegistry;
 use Linked\Prefixes;
 use Linked\Query\AnyExpression;
 use Linked\Query\BooleanExpression;
+use Linked\Query\ContextLiterals;
 use Linked\Query\ContextNode;
+use Linked\Query\ContextNodes;
 use Linked\Query\DateExpression;
 use Linked\Query\ListValue;
 use Linked\Query\LiteralSet;
@@ -40,7 +42,7 @@ use PHPStan\Type\UnionType;
  */
 final class ShapePropertiesExtension implements PropertiesClassReflectionExtension
 {
-    private const NODES = [One::class, Many::class, ContextNode::class];
+    private const NODES = [One::class, Many::class, ContextNode::class, ContextNodes::class];
 
     public function hasProperty(ClassReflection $classReflection, string $propertyName): bool
     {
@@ -94,20 +96,23 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
         if ($property->list !== null) {
             return new ObjectType(ListValue::class);
         }
+        $isContext = $owner === ContextNode::class || $owner === ContextNodes::class;
+        $isMany = $property->isMany() || $owner === Many::class || $owner === ContextNodes::class;
         if ($property->isRelation()) {
             $class = match (true) {
-                $owner !== One::class => $owner,
-                $property->isMany() => Many::class,
-                default => One::class,
+                $isContext => $isMany ? ContextNodes::class : ContextNode::class,
+                default => $isMany ? Many::class : One::class,
             };
 
             return new GenericObjectType($class, [new ObjectType($property->valueShape ?? Shape::class)]);
         }
         $expression = new ObjectType(self::expression($property->literalType));
 
-        return $owner === Many::class || $owner === One::class && $property->isMany()
-            ? new GenericObjectType(LiteralSet::class, [self::value($property->literalType), $expression])
-            : $expression;
+        return match (true) {
+            !$isMany => $expression,
+            $isContext => new ObjectType(ContextLiterals::class),
+            default => new GenericObjectType(LiteralSet::class, [self::value($property->literalType), $expression]),
+        };
     }
 
     /** @return class-string */

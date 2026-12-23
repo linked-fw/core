@@ -35,6 +35,12 @@ final class Conditions
         return $condition instanceof Operation && $condition->name === 'not' ? $condition->arguments[0] : null;
     }
 
+    /** A condition added to what has to hold already. */
+    public static function and(?Condition $already, Condition $condition): Condition
+    {
+        return $already === null ? $condition : self::join('and', $already, $condition);
+    }
+
     /** `a and b` or `a or b`; a quantifier among them comes first, as the wire format needs. */
     public static function join(string $operator, Condition $a, Condition $b): Condition
     {

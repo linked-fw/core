@@ -10,6 +10,7 @@ use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Condition as ModelCondition;
+use Linked\Model\Conditions;
 use Linked\Node;
 use Linked\Shape;
 use Linked\Shapes;
@@ -46,7 +47,9 @@ class Update extends Query
      */
     public function for(Node|ContextNode|string $node): static
     {
-        $next = $this->withoutTarget();
+        $this->refuseBoth($this->where !== null);
+        $next = clone $this;
+        $next->isForAll = false;
         $next->target = Ids::ofTarget($node);
 
         return $next;
@@ -55,21 +58,24 @@ class Update extends Query
     /** Every node of the shape. */
     public function forAll(): static
     {
-        $next = $this->withoutTarget();
+        $this->refuseBoth($this->where !== null);
+        $next = clone $this;
+        $next->target = null;
         $next->isForAll = true;
 
         return $next;
     }
 
     /**
-     * Every node that meets a condition; written like {@see Select::where()}.
+     * Every node that meets a condition, written like {@see Select::where()}. With several calls, all have to hold.
      *
      * @param \Closure(One<TShape>): Condition|string $condition
      */
     public function where(\Closure|string $condition, mixed ...$comparison): static
     {
-        $next = $this->withoutTarget();
-        $next->where = Comparison::condition($condition, array_values($comparison), $this->shape);
+        $this->refuseBoth($this->target !== null || $this->isForAll);
+        $next = clone $this;
+        $next->where = Conditions::and($this->where, Comparison::condition($condition, array_values($comparison), $this->shape));
 
         return $next;
     }
@@ -93,13 +99,11 @@ class Update extends Query
         };
     }
 
-    private function withoutTarget(): static
+    /** Core would leave out the target or the condition without a word. */
+    private function refuseBoth(bool $hasOther): void
     {
-        $next = clone $this;
-        $next->target = null;
-        $next->where = null;
-        $next->isForAll = false;
-
-        return $next;
+        if ($hasOther) {
+            throw new QueryException('An update is either for the nodes named with for() or forAll(), or for those that meet a where(); not both. For one node under a condition, look first whether it meets it.');
+        }
     }
 }

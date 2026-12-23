@@ -35,7 +35,7 @@ final class ShapesTest extends TestCase
     public static function shapes(): iterable
     {
         // The first file has a fixture with the IRI of the built-in PathNode of the second.
-        foreach (['shapes.json' => Fixtures::DSL, 'shapes-layer.json' => [...Fixtures::SHAPES, Fixtures\FieldNotes\Clash::class]] as $file => $fixtures) {
+        foreach (['shapes.json' => Fixtures::DSL, 'shapes-layer.json' => [...Fixtures::SHAPES, ...Fixtures::SEPARATE]] as $file => $fixtures) {
             /** @var array{shapes: list<array{id: string, labels: list<string>}>} $data */
             $data = Contract::read($file);
             foreach ($data['shapes'] as $shape) {

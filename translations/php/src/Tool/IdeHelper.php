@@ -6,8 +6,10 @@ namespace Linked\Tool;
 
 use Linked\Meta\NodeShape;
 use Linked\Meta\RootShape;
+use Linked\Model\ContextId;
 use Linked\Model\Path;
 use Linked\Query\ContextNode;
+use Linked\Query\ContextNodes;
 use Linked\Query\LiteralSet;
 use Linked\Query\Many;
 use Linked\Query\Members;
@@ -34,7 +36,8 @@ final class IdeHelper
         $owners = [
             One::class => static fn(NodeShape $shape, string $name): object => Members::read($shape, new Path(), $name),
             Many::class => static fn(NodeShape $shape, string $name): object => Members::read($shape, $several, $name),
-            ContextNode::class => static fn(NodeShape $shape, string $name): object => (new ContextNode('context', $shape))->__get($name),
+            ContextNode::class => static fn(NodeShape $shape, string $name): object => (new ContextNode(new ContextId('context'), $shape))->__get($name),
+            ContextNodes::class => static fn(NodeShape $shape, string $name): object => (new ContextNodes(new ContextId('context'), $shape))->__get($name),
         ];
         $file = "<?php\n\n// Written by linked-ide-helper, for editors only. Do not load it, and do not commit it.\n\nnamespace Linked\\Query;\n";
         foreach ($owners as $owner => $read) {
@@ -72,7 +75,7 @@ final class IdeHelper
     private static function type(object $value): string
     {
         return match (true) {
-            $value instanceof NodePath, $value instanceof ContextNode => self::shortName($value::class) . '<\\' . $value->toShape()?->class . '>',
+            $value instanceof NodePath, $value instanceof ContextNode, $value instanceof ContextNodes => self::shortName($value::class) . '<\\' . $value->toShape()?->class . '>',
             $value instanceof LiteralSet => self::shortName($value::class) . '<mixed, ' . self::shortName($value->min()::class) . '>',
             default => self::shortName($value::class),
         };

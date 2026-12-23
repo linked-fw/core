@@ -144,8 +144,8 @@ final class Triples extends Query
     protected function encode(): JsonObject
     {
         $isAboutTerms = $this->isAboutTerms();
-        if ($this->graphs === [] && $this->subject === null && ($isAboutTerms || $this->object === null)) {
-            throw new QueryException('A read by predicate, or of a list of terms, has to say in which graphs: ->from($graph).');
+        if ($this->graphs === [] && $this->subject === null && $this->object === null) {
+            throw new QueryException('A read by predicate has to say in which graphs: ->from($graph).');
         }
         if ($this->subject !== null && $this->predicate !== null && $this->object !== null) {
             throw new QueryException('A read of triples has to leave something open.');

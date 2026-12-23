@@ -7,8 +7,10 @@ namespace Linked\Tests\Query;
 use Linked\Exception\LinkedException;
 use Linked\Exception\ValidationException;
 use Linked\Query\Expr;
+use Linked\Query\FieldSet;
 use Linked\Query\GroupedSelect;
 use Linked\Query\NumberExpression;
+use Linked\Query\QueryContext;
 use Linked\Query\Select;
 use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\Declared;
@@ -58,6 +60,30 @@ final class MistakesTest extends TestCase
         yield 'nothing to compare with' => [static fn() => Metric::select('count')->where('count'), 'needs a value'];
         yield 'null in a condition' => [static fn() => Metric::select('count')->where('count', null), 'isNotDefined()'];
         yield 'a condition that is no condition' => [static fn() => self::call(Metric::select('count'), 'where', static fn() => true), 'needs a condition', 'it got bool'];
+        yield 'a method on the literals of many nodes' => [static fn() => Person::select(static fn($p) => ['x' => self::call($p->friends->name, 'contains', 'a')]), 'Person.name (many literals) has no method contains()', '$p->friends->some(fn ($x) => $x->name->contains(…))'];
+        yield 'a loop over nodes' => [static function () {
+            Person::select(static fn($p) => iterator_to_array($p->friends));
+        }, 'Person.friends (many of Person) cannot be looped over', '->select(…)'];
+        yield 'a loop over literals' => [static fn() => Person::select(static fn($p) => iterator_to_array($p->nickNames)), 'cannot be looped over'];
+        yield 'a loop over a value' => [static fn() => Person::select(static fn($p) => iterator_to_array($p->name)), 'cannot be looped over'];
+        yield 'a loop over a list' => [static fn() => Article::select(static fn($a) => iterator_to_array($a->keywords)), 'Article.keywords is an ordered list'];
+        yield 'a loop over a sub-select' => [static fn() => Person::select(static fn($p) => iterator_to_array($p->friends->select('name'))), 'cannot be looped over'];
+        yield 'a loop over a context' => [static fn() => iterator_to_array(QueryContext::get('user', Person::class)->friends), 'cannot be looped over'];
+        yield 'a loop over a query' => [static fn() => iterator_to_array(Person::select('name')), 'Send it first: ->exec()'];
+        yield 'a count in a list' => [static fn() => Person::select('name')->where(static fn($p) => $p->friends->count()->oneOf([1, 2])), 'oneOf()', '->equals(1)->or(…)'];
+        yield 'a count as an argument' => [static fn() => Metric::select('count')->where(static fn($m) => $m->count->gt($m->scores->count())), 'does not take a count', '$p->scores->count()'];
+        yield 'a node in a computation' => [static fn() => Person::select(static fn($p) => ['x' => Expr::concat($p->bestFriend, 'x')]), 'write ->str()'];
+        yield 'a node beside a computed value' => [static fn() => Person::select('name')->where(static fn($p) => $p->bestFriend->str()->equals($p->bestFriend)), 'write ->str()'];
+        yield 'a filter before preloadFor()' => [static fn() => Person::select(static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->preloadFor(FieldSet::of(Person::class, 'name'))), 'would forget the where()'];
+        yield 'a filter in nested fields' => [static fn() => FieldSet::of(Person::class, ['bestFriend' => FieldSet::of(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->name)]), 'Only properties can be nested under "bestFriend"'];
+        yield 'one path with two filters' => [static fn() => FieldSet::merge(
+            FieldSet::of(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->name),
+            FieldSet::of(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('b'))->name),
+        ), 'only the first would be kept'];
+        yield 'a property of a context as a field' => [static fn() => Person::select(static fn($p) => QueryContext::get('user', Person::class)->name), 'context "user" cannot be selected'];
+        yield 'an order of a sub-select further on' => [static fn() => Person::select(static fn($p) => $p->friends->select('name')->orderBy('bestFriend.name')), 'properties of its own nodes'];
+        yield 'a negative limit' => [static fn() => Person::select('name')->limit(-1), 'limit() takes a number of 0 or more'];
+        yield 'a negative offset' => [static fn() => Person::select(static fn($p) => $p->friends->select('name')->offset(-1)), 'offset() takes a number of 0 or more'];
         yield 'an unknown direction' => [static fn() => Person::select('name')->orderBy('name', 'down'), 'ASC or DESC, not "down"'];
         yield 'data without names' => [static fn() => self::call(Person::class, 'create', ['Moa']), "['name' => …]"];
         yield 'NAN' => [static fn() => Metric::select('count')->where('count', \NAN), 'Metric.count (a number)'];

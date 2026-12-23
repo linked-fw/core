@@ -19,4 +19,21 @@ final readonly class JsonObject
     {
         return new self(array_filter($members, static fn(mixed $value) => $value !== null));
     }
+
+    /**
+     * Members in the order JavaScript keeps them: names that are whole numbers first, by their value.
+     *
+     * @template T
+     *
+     * @param array<array-key, T> $members
+     *
+     * @return array<array-key, T>
+     */
+    public static function inOrder(array $members): array
+    {
+        $indexes = array_filter($members, static fn(int|string $name) => \is_int($name) && $name >= 0 && $name < 0xFFFFFFFF, \ARRAY_FILTER_USE_KEY);
+        ksort($indexes);
+
+        return $indexes + $members;
+    }
 }

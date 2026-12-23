@@ -22,6 +22,6 @@ final class One extends NodePath
 
     protected function operand(mixed $value, string $method): Value
     {
-        return Values::node($value, $method);
+        return Values::node($value, $method, $this->path->last());
     }
 }

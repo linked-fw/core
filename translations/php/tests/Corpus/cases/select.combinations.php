@@ -50,8 +50,8 @@ return [
         'best' => $a->rating->max(),
     ])
         ->where('status', 'in', [Status::Draft, Status::Published])
-        ->andWhere('author.name', 'Moa')
-        ->andWhere(fn($a) => $a->title->contains('delta'))
+        ->where('author.name', 'Moa')
+        ->where(fn($a) => $a->title->contains('delta'))
         ->minus(fn($a) => $a->published->equals(false))
         ->orderBy(fn($a) => [$a->publishedOn, $a->title->lower()], 'DESC')
         ->limit(10)

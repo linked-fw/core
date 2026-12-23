@@ -6,6 +6,7 @@ namespace Linked\Query;
 
 use Linked\Exception\QueryException;
 use Linked\Meta\LiteralType;
+use Linked\Meta\PropertyShape;
 use Linked\Model\Count;
 use Linked\Model\Field;
 use Linked\Model\Operation;
@@ -39,7 +40,7 @@ final class LiteralSet implements Operand, Selectable
     {
         $method = 'equals() on ' . $this->describe();
 
-        return new BooleanExpression(new Operation('=', [Values::usable($this->path, $method), Values::of($value, $method)]));
+        return new BooleanExpression(new Operation('=', [Values::usable($this->path, $method), Values::besideComputed($value, $method)]));
     }
 
     /** How many there are. */
@@ -82,6 +83,20 @@ final class LiteralSet implements Operand, Selectable
     {
         // @phpstan-ignore return.type (the literal type says which class it is)
         return LiteralExpression::typed($this->type, new Operation($name, [Values::usable($this->path, $name . '() on ' . $this->describe())]));
+    }
+
+    protected function advise(string $method): string
+    {
+        $segments = $this->path->segments;
+        $last = array_pop($segments);
+        $names = array_map(static fn(PropertyShape $segment) => $segment->member, $segments);
+
+        return $last === null || $last->isMany() || !(new Path($segments))->isMany() ? '' : \sprintf(
+            ' To ask it of each node, write $p->%s->some(fn ($x) => $x->%s->%s(…)).',
+            implode('->', $names),
+            $last->member,
+            $method,
+        );
     }
 
     protected function describe(): string

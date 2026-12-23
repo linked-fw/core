@@ -21,7 +21,9 @@ use function Linked\Tests\Corpus\extendedShape;
 use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
+use Linked\Tests\Fixtures\FieldNotes\Patterns;
 use Linked\Tests\Fixtures\FieldNotes\PressReleaseShape;
+use Linked\Tests\Fixtures\FieldNotes\Sealed;
 use Linked\Tests\Fixtures\FieldNotes\Section;
 use Linked\Tests\Fixtures\FieldNotes\Specimen;
 use Linked\Tests\Fixtures\FieldNotes\SubTopic;
@@ -42,6 +44,8 @@ return [
     'Trail' => fn() => Trail::class,
     'Specimen' => fn() => Specimen::class,
     'Crate' => fn() => Crate::class,
+    'Patterns' => fn() => Patterns::class,
+    'Sealed' => fn() => Sealed::class,
     'Extended' => fn() => extendedShape(),
     'core-Shape' => fn() => Shape::class,
     'core-NodeShape' => fn() => NodeShape::class,

@@ -109,8 +109,7 @@ return [
         ->where(fn($p) => $p->name->equals('Semmy')->or($p->name->equals('Moa')))
         ->limit(1),
     'outer-where-different-props-or' => fn() => Person::select(fn($p) => [$p->name, $p->hobby])
-        ->where('name', 'Jinx')
-        ->orWhere('hobby', 'Jogging'),
+        ->where(fn($p) => $p->name->equals('Jinx')->or($p->hobby->equals('Jogging'))),
     'count-equals' => fn() => Person::select()->where(fn($p) => $p->friends->count()->equals(2)),
 
     // Order
@@ -228,7 +227,7 @@ return [
         ->where(fn($p) => $p->name->length()->gt(5)->and($p->name->length()->lt(20))),
     'where-expr-mixed' => fn() => Person::select(fn($p) => ['name' => $p->name])
         ->where('name', 'Bob')
-        ->andWhere(fn($p) => $p->name->length()->gt(3)),
+        ->where(fn($p) => $p->name->length()->gt(3)),
     'where-expr-update-builder' => fn() => Person::update(['hobby' => 'Archived'])->where(fn($p) => $p->name->length()->gt(3)),
     'where-expr-delete-builder' => fn() => Delete::of(Person::class)->where(fn($p) => $p->name->length()->gt(3)),
     'where-expr-nested-path' => fn() => Person::select(fn($p) => ['name' => $p->name])->where(fn($p) => $p->bestFriend->name->length()->gt(3)),

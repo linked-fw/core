@@ -72,25 +72,28 @@ final class SelectionEncoder
     }
 
     /**
-     * @param NodeShape $shape the shape the path starts at
+     * @param NodeShape $shape   the shape that the condition starts at when the relation names none
+     * @param bool      $isOrder whether it is of a sort key; there the shape for the relation's class comes first
      *
      * @return array{where?: mixed, whereIndex?: int}
      */
-    public static function filter(Path $path, NodeShape $shape): array
+    public static function filter(Path $path, NodeShape $shape, bool $isOrder = false): array
     {
         if (!$path->filter instanceof Filter) {
             return [];
         }
-        $valueShape = $path->segments[$path->filter->index]->valueShape;
+        $property = $path->segments[$path->filter->index];
+        $start = $property->valueShape !== null || $isOrder ? $property->describedShape() : null;
 
         return [
-            'where' => ExpressionEncoder::condition($path->filter->condition, $valueShape === null ? $shape : Shapes::of($valueShape)),
+            'where' => ExpressionEncoder::condition($path->filter->condition, $start ?? $shape),
             'whereIndex' => $path->filter->index,
         ];
     }
 
     /**
-     * The aggregates that computed fields use, those of sub-selections included.
+     * The aggregates that computed fields use, those of sub-selections included. Core does not count those of
+     * a component.
      *
      * @param list<Field> $fields
      *
@@ -100,7 +103,7 @@ final class SelectionEncoder
     {
         return array_merge([], ...array_map(static fn(Field $field) => match (true) {
             $field instanceof ComputedField => Conditions::aggregates($field->value),
-            $field instanceof PathField && $field->selection !== null => self::aggregates($field->selection->fields),
+            $field instanceof PathField && $field->selection !== null && !$field->selection->isOfComponent => self::aggregates($field->selection->fields),
             default => [],
         }, $fields));
     }

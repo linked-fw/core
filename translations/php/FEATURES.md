@@ -1,6 +1,6 @@
 # What this library can express
 
-Every feature of the wire contract, version 1.10.1, and how it reads in PHP. `done` means that every case of
+Every feature of the wire contract, version 1.10.2, and how it reads in PHP. `done` means that every case of
 the feature gives the same text, byte for byte, or is refused where core refuses it.
 
 ## Shapes and queries
@@ -22,11 +22,11 @@ in `and()` and `or()`.
 | shape.relation | done | `public ?Person $author;`, `#[Property(shape: Topic::class)] public array $topics;`, `class: 'ex:Topic'` | [metadata](tests/Contract/ShapesTest.php) |
 | shape.node-kind | done | `nodeKind: NodeKind::Iri`, `nodeKind: [NodeKind::Iri, NodeKind::Literal]` | [metadata](tests/Contract/ShapesTest.php) |
 | shape.owned | done | `contains: true`; `#[LinkedShape(dependent: true)]` | [metadata](tests/Contract/ShapesTest.php) |
-| shape.constraints | done | `pattern:`, `minLength:`, `minInclusive:`, `in:` (or a backed enum as the type), `hasValue:`, `lessThan:`, … | [metadata](tests/Contract/ShapesTest.php) |
+| shape.constraints | done | `pattern:` (a JavaScript pattern, written plainly), `minLength:`, `minInclusive:`, `in:` (or a backed enum as the type), `hasValue:`, `lessThan:`, … | [metadata](tests/Contract/ShapesTest.php) |
 | shape.display | done | `name:`, `description:`, `order:`, `group:`, `displayRank:`, `displayHidden:`, `sortBy:` | [metadata](tests/Contract/ShapesTest.php) |
 | shape.lists | done | `#[Property(path: 'ex:keyword', list: ListOf::Literals)] public array $keywords;` | [refused](tests/Corpus/refused/shape.lists.php), [metadata](tests/Contract/ShapesTest.php) |
 | shape.paths | done | `path: '^ex:parent/ex:name'`, `path: ['alt' => ['ex:a', 'ex:b']]` | [refused](tests/Corpus/refused/shape.paths.php), [metadata](tests/Contract/ShapesTest.php) |
-| shape.inheritance | done | `class Employee extends Person`, with redeclared properties that may only narrow | [refused](tests/Corpus/refused/shape.inheritance.php), [metadata](tests/Contract/ShapesTest.php) |
+| shape.inheritance | done | `class Employee extends Person`, with redeclared properties that may only narrow, and `#[Disallow]` | [refused](tests/Corpus/refused/shape.inheritance.php), [metadata](tests/Contract/ShapesTest.php) |
 | shape.labels | done | refused with a `ShapeException`; `label:` gives another name | [refused](tests/Corpus/refused/shape.labels.php) |
 | shape.owned-refusals | done | refused with a `ShapeException` | [refused](tests/Corpus/refused/shape.owned-refusals.php) |
 | select.fields | done | `Person::select(fn ($p) => [$p->name, $p->friends->name])`, `Person::select('name', 'friends.name')` | [cases](tests/Corpus/cases/select.fields.php) |
@@ -53,7 +53,7 @@ in `and()` and `or()`.
 | where.implicit-some | done | `->where('friends.name', 'Moa')` | [cases](tests/Corpus/cases/where.implicit-some.php) |
 | where.compare | done | `->where('birthDate', '<', $date)`, `$p->birthDate->lt($date)` | [cases](tests/Corpus/cases/where.compare.php) |
 | where.one-of | done | `->where('hobby', 'in', ['Chess', 'Go'])`, `$p->hobby->oneOf([…])` | [cases](tests/Corpus/cases/where.one-of.php) |
-| where.logic | done | `$a->and($b)`, `->or(…)`, `->not()`; `->andWhere(…)`, `->orWhere(…)` | [cases](tests/Corpus/cases/where.logic.php) |
+| where.logic | done | `$a->and($b)`, `->or(…)`, `->not()`; every `->where(…)` adds a condition | [cases](tests/Corpus/cases/where.logic.php) |
 | where.quantifiers | done | `$p->friends->some(fn ($f) => …)`, `->every(…)`, `->none(…)` | [cases](tests/Corpus/cases/where.quantifiers.php), [refused](tests/Corpus/refused/where.quantifiers.php) |
 | where.quantifier-nesting | done | `$p->friends->some(fn ($f) => $f->friends->none(fn ($g) => …))` | [cases](tests/Corpus/cases/where.quantifier-nesting.php) |
 | where.quantifier-logic | done | `$p->friends->some(…)->and($p->name->equals('Moa'))`: the quantifier comes first | [cases](tests/Corpus/cases/where.quantifier-logic.php), [either order](tests/Corpus/either-order.php) |
@@ -62,7 +62,7 @@ in `and()` and `or()`.
 | where.terms | done | `$p->isIri()`, `$p->bestFriend->isBlank()`, `$p->str()->startsWith('https://')` | [cases](tests/Corpus/cases/where.terms.php) |
 | where.size | done | `$p->friends->count()->gt(2)` | [cases](tests/Corpus/cases/where.size.php) |
 | where.special-labels | done | `$p->label`, `$p->type`, `$m->count` | [cases](tests/Corpus/cases/where.special-labels.php) |
-| context | done | `QueryContext::get('user', Person::class)`, set with `QueryContext::set('user', $node)` | [cases](tests/Corpus/cases/context.php) |
+| context | done | `QueryContext::get('user', Person::class)`, set with `QueryContext::set('user', $node)`, or for one request with `QueryContext::with(['user' => $node], $run)` | [cases](tests/Corpus/cases/context.php) |
 | expr.arithmetic | done | `$m->count->plus(1)->times(2)`, `->round()`, `->power(3)` | [cases](tests/Corpus/cases/expr.arithmetic.php), [refused](tests/Corpus/refused/expr.arithmetic.php) |
 | expr.compare | done | `['isMoa' => $p->name->equals('Moa')]` | [cases](tests/Corpus/cases/expr.compare.php) |
 | expr.string | done | `$p->name->concat('!')`, `->substr(1, 3)`, `->matches('^S', 'i')`, `->upper()`, `->length()` | [cases](tests/Corpus/cases/expr.string.php), [refused](tests/Corpus/refused/expr.string.php) |

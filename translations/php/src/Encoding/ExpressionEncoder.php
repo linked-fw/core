@@ -19,7 +19,6 @@ use Linked\Model\Operation;
 use Linked\Model\Path;
 use Linked\Model\Quantifier;
 use Linked\Model\Value;
-use Linked\Node;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -152,25 +151,12 @@ final class ExpressionEncoder
             $condition = $negated;
         }
         $path = self::path($quantifier->path, $from);
-        if ($quantifier->member->id !== self::expectedMember($quantifier->path)->id) {
+        // What a reader takes them for when the query does not say. Reading a relation that only names a `class`
+        // through the root shape is therefore written as a cast to `Shape`.
+        if ($quantifier->member->id !== $quantifier->path->last()?->describedShape()?->id) {
             $path .= '.as(' . $quantifier->member->name . ')';
         }
 
         return new JsonObject([$path . '.' . $kind => self::condition($condition, $quantifier->member)]);
-    }
-
-    /**
-     * The shape a reader takes the values of a path for when the query does not say. Reading a relation
-     * that only names a `class` through the root shape is therefore written as a cast to `Shape`.
-     */
-    private static function expectedMember(Path $path): NodeShape
-    {
-        $property = $path->last();
-
-        return match (true) {
-            $property?->valueShape !== null => Shapes::of($property->valueShape),
-            $property?->class !== null => Shapes::describing(new Node($property->class))[0] ?? Shapes::of(Shape::class),
-            default => Shapes::of(Shape::class),
-        };
     }
 }

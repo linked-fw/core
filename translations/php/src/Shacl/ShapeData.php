@@ -15,6 +15,7 @@ use Linked\Query\MutationData;
 use Linked\Query\Validator;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\Text\JavaScriptPattern;
 
 /**
  * A shape as the data of a create of {@see NodeShape}: what a store gets of it.
@@ -107,7 +108,32 @@ final readonly class ShapeData
         unset($data['id'], $data['__id']);
 
         /** @var Data $data */
-        return new self($iri, $data, []);
+        return new self($iri, self::withSources($data), []);
+    }
+
+    /**
+     * The patterns of the properties as a declaration would have them.
+     *
+     * @template TKey of array-key
+     *
+     * @param array<TKey, mixed> $data
+     *
+     * @return array<TKey, mixed>
+     */
+    private static function withSources(array $data): array
+    {
+        if (\is_string($data['pattern'] ?? null)) {
+            $data['pattern'] = JavaScriptPattern::source($data['pattern']);
+        }
+        if (\is_array($data['properties'] ?? null)) {
+            $data['properties'] = array_map(static fn(mixed $item) => match (true) {
+                \is_array($item) => self::withSources($item),
+                $item instanceof NodeDescription => new NodeDescription($item->shape, self::withSources($item->data)),
+                default => $item,
+            }, $data['properties']);
+        }
+
+        return $data;
     }
 
     /** @return Data */

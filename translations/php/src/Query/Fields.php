@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Exception\QueryException;
+use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
+use Linked\Model\ContextId;
 use Linked\Model\Field;
-use Linked\Model\Filter;
 use Linked\Model\Path;
 use Linked\Model\PathField;
 use Linked\Model\Selection;
@@ -59,7 +60,7 @@ final class Fields
             $component = $component::query();
         }
 
-        return $component->selection();
+        return $component->selection()->with(isOfComponent: true);
     }
 
     /**
@@ -80,7 +81,7 @@ final class Fields
             throw new QueryException("Some fields of this selection have a name and some have none. Name them all, or none: fn (\$p) => ['name' => \$p->name, 'friends' => \$p->friends->count()].");
         }
         $fields = [];
-        foreach ($result as $name => $item) {
+        foreach (JsonObject::inOrder($result) as $name => $item) {
             if ($item !== null) {
                 $fields[] = self::one($item)->named((string) $name);
             }
@@ -129,18 +130,17 @@ final class Fields
         return $fields;
     }
 
-    /** A field of related nodes as a longer path; the path and its filter are all that is kept. */
+    /** A field of related nodes as a longer path; that is all core keeps of it. */
     private static function below(Path $relation, Field $field): Field
     {
-        if (!$field instanceof PathField) {
-            throw new QueryException(\sprintf('A computed field cannot be nested under "%s". Select it in a closure: $p->%1$s->select(…).', $relation->labels()));
+        if (!$field instanceof PathField || $field->name !== null || $field->isCount || $field->selection !== null || $field->path->filter !== null || $relation->filter !== null) {
+            throw new QueryException(\sprintf(
+                'Only properties can be nested under "%s"; names, counts, filters, computed values and selections would be lost. Select them in a closure: $p->%1$s->select(…).',
+                $relation->labels(),
+            ));
         }
-        $filter = $field->path->filter;
 
-        return new PathField(new Path(
-            [...$relation->segments, ...$field->path->segments],
-            $filter === null ? null : new Filter(\count($relation->segments) + $filter->index, $filter->condition),
-        ));
+        return new PathField(new Path([...$relation->segments, ...$field->path->segments]));
     }
 
     /** @return list<Value> paths and computed values */
@@ -156,7 +156,9 @@ final class Fields
                 $key = Members::path($shape, $key);
             }
 
-            return $key instanceof Operand && $key instanceof Selectable ? $key->toValue() : throw new QueryException(\sprintf(
+            $value = $key instanceof Operand && $key instanceof Selectable ? $key->toValue() : null;
+
+            return $value !== null && !$value instanceof ContextId ? $value : throw new QueryException(\sprintf(
                 'orderBy() sorts by properties and computed values: fn ($p) => $p->name. It got %s.',
                 \is_string($key) ? '"' . $key . '"' : get_debug_type($key),
             ));

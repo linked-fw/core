@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
+use Linked\Exception\QueryException;
+use Linked\Model\Count;
 use Linked\Model\Operation;
 use Linked\Model\Value;
 use Linked\Node;
@@ -26,13 +28,13 @@ trait ComparesTerms
     /** @param iterable<TValue> $values */
     public function oneOf(iterable $values): BooleanExpression
     {
-        return new BooleanExpression($this->operation('in', 'oneOf', ...$values));
+        return new BooleanExpression($this->membership('in', 'oneOf', $values));
     }
 
     /** @param iterable<TValue> $values */
     public function notOneOf(iterable $values): BooleanExpression
     {
-        return new BooleanExpression($this->operation('not-in', 'notOneOf', ...$values));
+        return new BooleanExpression($this->membership('not-in', 'notOneOf', $values));
     }
 
     public function isDefined(): BooleanExpression
@@ -67,6 +69,16 @@ trait ComparesTerms
         return new NumberExpression($this->operation('count', 'countDistinct'));
     }
 
+    /** @param iterable<TValue> $values */
+    private function membership(string $operation, string $method, iterable $values): Operation
+    {
+        if ($this->toValue() instanceof Count) {
+            throw new QueryException(\sprintf('A count has no %s(): core would compare the values, not how many there are. Compare it with each number: ->equals(1)->or(…).', $method));
+        }
+
+        return $this->operation($operation, $method, ...$values);
+    }
+
     abstract protected function operand(mixed $value, string $method): Value;
 
     abstract protected function method(string $name): string;
@@ -75,9 +87,12 @@ trait ComparesTerms
     protected function operation(string $operation, string $method, mixed ...$arguments): Operation
     {
         $method = $this->method($method);
-        $operands = [Values::usable($this->toValue(), $method)];
+        $value = Values::usable($this->toValue(), $method);
+        $operands = [$value];
         foreach ($arguments as $argument) {
-            $operands[] = $this->operand($argument, $method);
+            // Core can compute with a count only as the first value, so what follows one is written as it is meant.
+            $isCount = $argument instanceof Operand && $argument->toValue() instanceof Count && Values::startsFromCount($value);
+            $operands[] = $isCount ? $argument->toValue() : $this->operand($argument, $method);
         }
 
         return new Operation($operation, $operands);

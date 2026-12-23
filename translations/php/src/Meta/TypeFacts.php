@@ -72,6 +72,20 @@ final readonly class TypeFacts
         );
     }
 
+    /**
+     * What the type of a redeclared property says again. PHP keeps the type, so the rest is inherited; but
+     * the cases of an enum and the number of values are read off each declaration itself.
+     */
+    public static function repeated(\ReflectionProperty $property): self
+    {
+        $type = $property->getType();
+        if (!$type instanceof \ReflectionNamedType || \in_array($type->getName(), ['mixed', 'array'], true)) {
+            return new self();
+        }
+
+        return new self(maxCount: 1, in: self::ofOne($type->getName())?->in);
+    }
+
     private static function ofOne(string $name): ?self
     {
         if (is_a($name, \DateTimeInterface::class, true)) {

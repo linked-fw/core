@@ -59,53 +59,69 @@ use Linked\Shape;
 Prefixes::add('ex', 'https://example.org/');
 Package::register('acme', namespace: 'Acme\Shapes');
 
+const EX = 'https://example.org/';
+
 #[LinkedShape(targetClass: 'ex:Person')]
 class Person extends Shape
 {
-    #[Property(path: 'ex:name', maxLength: 80)]
+    #[Property(path: EX . 'name', maxLength: 80)]
     public string $name;                        // required, one value
 
-    #[Property(path: 'ex:age')]
+    #[Property(path: EX . 'age')]
     public ?int $age;                           // optional
 
-    #[Property(path: 'ex:birthDate')]
+    #[Property(path: EX . 'birthDate')]
     public ?\DateTimeImmutable $birthDate;
 
-    #[Property(path: 'ex:city')]
+    #[Property(path: EX . 'city')]
     public ?string $city;
 
-    #[Property(path: 'ex:nickname', datatype: Datatype::String)]
+    #[Property(path: EX . 'nickname', datatype: Datatype::String)]
     public array $nicknames;                    // any number: say of what
 
-    #[Property(path: 'ex:employer')]
+    #[Property(path: EX . 'employer')]
     public ?Company $employer;                  // one node
 
-    #[Property(path: 'ex:knows', shape: Person::class)]
+    #[Property(path: EX . 'knows', shape: Person::class)]
     public array $friends;                      // any number of nodes
 }
 
 #[LinkedShape(targetClass: 'ex:Company')]
 class Company extends Shape
 {
-    #[Property(path: 'ex:name')]
+    #[Property(path: EX . 'name')]
     public string $name;
 
-    #[Property(path: '^ex:employer', shape: Person::class)]
+    #[Property(path: '^<' . EX . 'employer>', shape: Person::class)]
     public array $staff;                        // a property path: the other way around
 }
 
 #[LinkedShape(targetClass: 'ex:Employee')]
 class Employee extends Person
 {
-    #[Property(path: 'ex:salary', datatype: Datatype::Decimal, minExclusive: 0)]
+    #[Property(path: EX . 'salary', datatype: Datatype::Decimal, minExclusive: 0)]
     public ?float $salary;
 }
 ```
 
 What the attribute says wins over the type. The other options are those of SHACL: `in`, `pattern`, `minCount`,
 `hasValue`, `lessThan`, … A backed enum as the type is an `in`. `list: ListOf::Literals` makes the value one ordered
-`rdf:List`, and `contains: true` makes the values part of the node. A subclass may redeclare a property with narrower
-constraints, or `#[Disallow]` it. Every shape also has `label` and `type`.
+`rdf:List`, and `contains: true` makes the values part of the node. Every shape also has `label` and `type`.
+
+Paths are full IRIs here, because a path is stored as it stands when you [sync](#the-shapes-themselves-list-print-sync)
+the shape. Everywhere else `ex:name` does.
+
+A subclass may redeclare a property with narrower constraints. The path, the cardinality, `shape`, `class`,
+`datatype`, `nodeKind`, `list` and `contains` are inherited; everything else, like `pattern`, `maxLength`, `in` and the
+ranges, holds only where it is written, so repeat it. `#[Disallow]` forbids an
+inherited property, if the nearest declaration of it says how many values there may be at most.
+
+A `pattern` is a regular expression with the meaning it has in JavaScript, because every program that uses the shape has
+to agree on it: `\s` includes the no-break space, `$` is only the very end, `\d` and `\w` are ASCII, and an emoji counts as
+two characters. Write it plainly, without delimiters: `'^a/b$'`. PHP and JavaScript still differ in this: with
+`patternFlags: 'i'`, PHP also takes `ſ` for `s` and the Kelvin sign for `k`; what a group matched in an earlier round of a
+repetition stays known; and a pattern that PCRE cannot run (a lookbehind of unlimited length, more than 65535
+repetitions, or more steps than `pcre.backtrack_limit`) is an error, never a match or a mismatch.
 
 ## Selecting
 
@@ -139,7 +155,7 @@ Every step gives a new query. The one it was called on stays what it was, so a q
 
 ```php
 Person::select('name')->where('city', 'Oslo');
-Person::select('name')->where('age', '>=', 18)->andWhere('city', 'in', ['Oslo', 'Bergen']);
+Person::select('name')->where('age', '>=', 18)->where('city', 'in', ['Oslo', 'Bergen']);
 Person::select('name')->where(fn($p) => $p->city->equals('Oslo')->or($p->city->isNotDefined()));
 Person::select('name')->where(fn($p) => $p->employer->name->equals('Acme')->not());
 
@@ -150,8 +166,9 @@ Person::select('name')->where(fn($p) => $p->friends
     ->and($p->age->gt(18)));
 ```
 
-`where()` replaces an earlier `where()`; `andWhere()` and `orWhere()` add to it. A condition with `some`, `every` or
-`none` may be joined to others in either order; in the JSON it comes first.
+Every `where()` adds a condition, and a node has to meet them all; so it is on updates and deletes. (In TypeScript core a
+second `where()` replaces the first.) An "or" is written inside one: `->or(…)`. A condition with `some`, `every` or `none`
+may be joined to others in either order; in the JSON it comes first.
 
 ## Expressions
 
@@ -224,11 +241,14 @@ use Linked\Shapes;
 // A node that the place where the query runs knows by name.
 Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->equals(QueryContext::get('user'))));
 
+QueryContext::set('user', 'https://example.org/moa');
+Person::select('name')->for(QueryContext::get('user'));
+
 // A shape and properties that are not known until run time.
 Shapes::register(Person::class, Company::class, Employee::class);
 $query = Select::of(Shapes::byIri('https://linked.cm/shape/acme/Person'))->select('name');
 foreach (['city' => 'Oslo', 'age' => 30] as $property => $value) {
-    $query = $query->andWhere($property, $value);
+    $query = $query->where($property, $value);
 }
 
 // Fields to share between queries.
@@ -236,6 +256,23 @@ $card = FieldSet::of(Person::class, 'name', ['employer' => ['name']]);
 Person::select($card->add('city'));
 Person::select(fn($p) => [$p->name, $p->friends->select($card)]);
 ```
+
+In conditions and data a query holds the name of a context, and whoever runs it fills in the node. `for()`, `forAll()` and
+`remove` take the node that the context has when you write the query; `for()` holds the name when there is none yet.
+
+Contexts are static, so they last as long as the PHP process. With PHP-FPM that is one request. A worker (FrankenPHP,
+RoadRunner, a queue) serves many, and there the user of one request would still be there in the next. Give each request or
+job its own, which are gone at the end, also after an exception:
+
+```php
+$rows = QueryContext::with(
+    ['user' => ['https://example.org/moa', Person::class]],
+    fn() => Person::select('name')->where(fn($p) => $p->city->equals(QueryContext::get('user')->city))->toJson(),
+);
+```
+
+Or call `QueryContext::clear()` when it ends. Where requests run at the same time in one process, in coroutines, pass the
+node itself.
 
 ## Graphs and triples
 
@@ -331,8 +368,8 @@ reads as a JSON list of `{"id": …, "shapeHash": …}`; what it answers to writ
 reaches you and nothing more is sent for that shape.
 
 **Write the paths of shapes that you sync as full IRIs.** A path is stored as it stands in the attribute, so `'ex:name'`
-becomes the IRI `<ex:name>` in the store and in Turtle, as in core. A constant keeps it short:
-`path: Ex::NS . 'name'`. (`targetClass` and the other options are expanded.)
+becomes the IRI `<ex:name>` in the store and in Turtle, as in core. The constant in [Shapes](#shapes) keeps it short.
+(`targetClass` and the other options are expanded.)
 
 Stored shapes are nodes like any other: `Linked\Shacl\NodeShape::select('name', 'properties.path')` reads them. In tests,
 `Shapes::with([Person::class], fn() => …)` runs something with only those shapes registered.

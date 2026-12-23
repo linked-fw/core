@@ -51,10 +51,19 @@ final class Fixtures
         Inventory\Crate::class,
     ];
 
+    /** @var list<class-string<Shape>> those that only the cases that name them have */
+    public const SEPARATE = [
+        FieldNotes\Clash::class,
+        FieldNotes\Patterns::class,
+        FieldNotes\Unsealed::class,
+        FieldNotes\HalfSealed::class,
+        FieldNotes\Sealed::class,
+    ];
+
     /** @return class-string<Shape> a fixture by the name the contract has for it */
     public static function named(string $name): string
     {
-        foreach ([...self::SHAPES, FieldNotes\Clash::class] as $class) {
+        foreach ([...self::SHAPES, ...self::SEPARATE] as $class) {
             if (str_ends_with(Shapes::iriOf($class), '/' . $name)) {
                 return $class;
             }

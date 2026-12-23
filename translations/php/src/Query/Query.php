@@ -10,8 +10,12 @@ use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Json\JsonWriter;
 
-/** Anything that can be written as DSL-JSON and sent. No method changes a query: each gives a new one. */
-abstract class Query
+/**
+ * Anything that can be written as DSL-JSON and sent. No method changes a query: each gives a new one.
+ *
+ * @implements \IteratorAggregate<never, never>
+ */
+abstract class Query implements \IteratorAggregate
 {
     use ExplainsMistakes;
 
@@ -59,6 +63,11 @@ abstract class Query
     final protected function inSameTransaction(self $query): void
     {
         $query->transaction = $this->transaction;
+    }
+
+    protected function insteadOfLoop(): string
+    {
+        return 'Send it first: ->exec().';
     }
 
     protected function describe(): string

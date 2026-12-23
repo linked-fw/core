@@ -13,6 +13,9 @@ namespace Linked;
  */
 final readonly class NodeDescription
 {
+    /** @var array<array-key, mixed> */
+    public array $data;
+
     /**
      * @internal
      *
@@ -21,6 +24,24 @@ final readonly class NodeDescription
      */
     public function __construct(
         public string $shape,
-        public array $data,
-    ) {}
+        array $data,
+    ) {
+        $this->data = self::fixed($data);
+    }
+
+    /**
+     * The data as it is now: what is changed afterwards, a date or a reference, does not change the node.
+     *
+     * @param array<array-key, mixed> $data
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function fixed(array $data): array
+    {
+        return array_map(static fn(mixed $value) => match (true) {
+            \is_array($value) => self::fixed($value),
+            $value instanceof \DateTimeInterface => \DateTimeImmutable::createFromInterface($value),
+            default => $value,
+        }, $data);
+    }
 }

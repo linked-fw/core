@@ -48,6 +48,6 @@ final class RootShape
 
     public static function types(): PropertyShape
     {
-        return new PropertyShape(PackageRegistry::core()->shapeIri('Shape') . '.' . self::TYPES, self::TYPES, self::TYPES, nodeKind: NodeKind::Iri);
+        return new PropertyShape(PackageRegistry::core()->shapeIri('Shape') . '.' . self::TYPES, self::TYPES, self::TYPES, nodeKind: NodeKind::Iri, valueShape: Shape::class);
     }
 }

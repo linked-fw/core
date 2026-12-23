@@ -7,6 +7,7 @@ namespace Linked\Query;
 use Linked\Exception\QueryException;
 use Linked\Meta\LiteralType;
 use Linked\Model\ComputedField;
+use Linked\Model\ContextId;
 use Linked\Model\Count;
 use Linked\Model\Field;
 use Linked\Model\Path;
@@ -29,7 +30,7 @@ abstract class LiteralExpression implements Operand, Selectable
     /**
      * @internal
      *
-     * @param bool $isComputed whether to select it as a computed value even when it is a property as it is
+     * @param bool $isComputed whether it is a computed value even when it is a property as it is
      */
     final public function __construct(
         protected Value $value,
@@ -41,14 +42,14 @@ abstract class LiteralExpression implements Operand, Selectable
      *
      * @return StringExpression|NumberExpression|BooleanExpression|DateExpression|AnyExpression
      */
-    public static function typed(LiteralType $type, Value $value): self
+    public static function typed(LiteralType $type, Value $value, bool $isComputed = false): self
     {
         return match ($type) {
-            LiteralType::String => new StringExpression($value),
-            LiteralType::Number => new NumberExpression($value),
-            LiteralType::Boolean => new BooleanExpression($value),
-            LiteralType::Date => new DateExpression($value),
-            LiteralType::Any => new AnyExpression($value),
+            LiteralType::String => new StringExpression($value, $isComputed),
+            LiteralType::Number => new NumberExpression($value, $isComputed),
+            LiteralType::Boolean => new BooleanExpression($value, $isComputed),
+            LiteralType::Date => new DateExpression($value, $isComputed),
+            LiteralType::Any => new AnyExpression($value, $isComputed),
         };
     }
 
@@ -153,6 +154,7 @@ abstract class LiteralExpression implements Operand, Selectable
         return match (true) {
             $this->isComputed => new ComputedField($this->value, $this->type()),
             $this->value instanceof Path => new PathField($this->value),
+            $this->value instanceof ContextId => throw new QueryException(\sprintf('A property of the context "%s" cannot be selected as it is: core would read it off every node instead. Compute with it, or read it with a query for that node.', $this->value->name)),
             $this->value instanceof Count => new PathField($this->value->path, isCount: true),
             default => new ComputedField($this->value, $this->type()),
         };
@@ -181,7 +183,9 @@ abstract class LiteralExpression implements Operand, Selectable
 
     protected function operand(mixed $value, string $method): Value
     {
-        return Values::of($value, $method);
+        $isProperty = !$this->isComputed && ($this->value instanceof ContextId || $this->value instanceof Path && $this->value->segments !== []);
+
+        return $isProperty ? Values::of($value, $method) : Values::besideComputed($value, $method);
     }
 
     /** Another value of the same type. */

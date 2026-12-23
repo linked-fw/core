@@ -9,7 +9,9 @@ use function Linked\Tests\Corpus\extendedShape;
 use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
+use Linked\Tests\Fixtures\FieldNotes\Patterns;
 use Linked\Tests\Fixtures\FieldNotes\PressReleaseShape;
+use Linked\Tests\Fixtures\FieldNotes\Sealed;
 use Linked\Tests\Fixtures\FieldNotes\Section;
 use Linked\Tests\Fixtures\FieldNotes\Specimen;
 use Linked\Tests\Fixtures\FieldNotes\SubTopic;
@@ -40,5 +42,7 @@ return [
     'Trail' => fn() => ShapeTurtle::of([Trail::class], ['field' => 'https://example.org/field/']),
     'Specimen' => fn() => ShapeTurtle::of([Specimen::class], ['field' => 'https://example.org/field/']),
     'Crate' => fn() => ShapeTurtle::of([Crate::class], ['field' => 'https://example.org/field/']),
+    'Patterns' => fn() => ShapeTurtle::of([Patterns::class], ['field' => 'https://example.org/field/']),
+    'Sealed' => fn() => ShapeTurtle::of([Sealed::class], ['field' => 'https://example.org/field/']),
     'Extended' => fn() => ShapeTurtle::of([extendedShape()], ['field' => 'https://example.org/field/']),
 ];

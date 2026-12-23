@@ -185,13 +185,16 @@ final class MutationData
         return new SetChange($add, \array_key_exists('remove', $value) ? self::removed($value['remove'], $property) : null);
     }
 
-    /** @return list<NodeId|ContextId> */
+    /** @return list<NodeId> */
     private static function removed(mixed $nodes, PropertyShape $property): array
     {
         $removed = [];
         foreach (\is_array($nodes) && array_is_list($nodes) ? $nodes : [$nodes] as $node) {
             $value = $node === null || \is_scalar($node) ? null : self::item($node, $property);
-            if (!$value instanceof NodeId && !$value instanceof ContextId) {
+            if ($value instanceof ContextId) {
+                $value = Ids::needed($value, \sprintf('`remove` on %s', $property->describe()));
+            }
+            if (!$value instanceof NodeId) {
                 throw new QueryException(\sprintf('`remove` on %s takes the nodes to take away: new Node(\'https://…\').', $property->describe()));
             }
             $removed[] = $value;

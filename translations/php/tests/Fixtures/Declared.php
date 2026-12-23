@@ -8,6 +8,7 @@ use Linked\Attribute\LinkedShape;
 use Linked\Attribute\Property;
 use Linked\Datatype;
 use Linked\Node;
+use Linked\NodeKind;
 use Linked\Shape;
 
 enum Colour: string
@@ -18,7 +19,7 @@ enum Colour: string
 
 /** One property for each PHP type, to see what is read from it. */
 #[LinkedShape(targetClass: 'ex:Declared', package: 'acme/declared')]
-final class Declared extends Shape
+class Declared extends Shape
 {
     public const PLAIN = 'not a property';
 
@@ -27,6 +28,9 @@ final class Declared extends Shape
 
     #[Property(path: 'ex:string')]
     public string $string;
+
+    #[Property(path: 'ex:code', required: false, pattern: '^[a-z]+$', maxLength: 9)]
+    public string $code;
 
     #[Property(path: 'ex:integer')]
     public ?int $integer;
@@ -58,4 +62,12 @@ final class Declared extends Shape
 
     #[Property(path: 'ex:renamed', label: 'and-more')]
     public ?string $renamed;
+
+    /** @var list<Node|string> one literal or node */
+    #[Property(path: 'ex:mixed', nodeKind: NodeKind::IriOrLiteral, maxCount: 1)]
+    public array $mixed;
+
+    /** @var list<Node|string> */
+    #[Property(path: 'ex:mixedMany', nodeKind: NodeKind::BlankNodeOrLiteral)]
+    public array $mixedMany;
 }

@@ -95,7 +95,7 @@ final class MutationEncoder
             $value instanceof Cleared => new JsonObject(['@unset' => true]),
             $value instanceof SetChange => JsonObject::ofPresent([
                 '@add' => $value->add === null ? null : array_map(self::value(...), $value->add),
-                '@remove' => $value->remove === null ? null : array_map(SelectEncoder::idOf(...), $value->remove),
+                '@remove' => $value->remove === null ? null : array_map(static fn(NodeId $node) => $node->id, $value->remove),
             ]),
             // Casts are left out of computed values here too.
             default => ExpressionEncoder::value($value, null),

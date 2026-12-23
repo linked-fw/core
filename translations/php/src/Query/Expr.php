@@ -7,6 +7,7 @@ namespace Linked\Query;
 use Linked\Exception\QueryException;
 use Linked\Model\Operation;
 use Linked\Model\Path;
+use Linked\Model\Value;
 use Linked\Node;
 
 /** Values that do not start from a property. */
@@ -41,7 +42,7 @@ final class Expr
         string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand $then,
         string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand $else,
     ): AnyExpression {
-        return new AnyExpression(new Operation('IF', Values::each([$condition, $then, $else], 'Expr::ifThen()')));
+        return new AnyExpression(new Operation('IF', self::values([$condition, $then, $else], 'Expr::ifThen()')));
     }
 
     /**
@@ -66,6 +67,16 @@ final class Expr
             throw new QueryException(\sprintf('%s needs at least two values.', $method));
         }
 
-        return new Operation($operation, Values::each($values, $method));
+        return new Operation($operation, self::values($values, $method));
+    }
+
+    /**
+     * @param list<mixed> $values
+     *
+     * @return list<Value>
+     */
+    private static function values(array $values, string $method): array
+    {
+        return array_map(static fn(mixed $value) => Values::besideComputed($value, $method), $values);
     }
 }

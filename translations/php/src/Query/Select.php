@@ -99,7 +99,7 @@ final class Select extends Query
     }
 
     /**
-     * Which nodes. Replaces an earlier condition; {@see andWhere()} adds one.
+     * Which nodes. Every call adds a condition, and a node has to meet them all.
      *
      * Give a closure, or a name with a value, `where('name', 'Semmy')`, or with an operator between,
      * `where('birthDate', '<', $date)`: `=`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not in`.
@@ -113,32 +113,8 @@ final class Select extends Query
         $where = Comparison::condition($condition, array_values($comparison), $this->shape);
 
         return $this->with(static function (SelectQuery $query) use ($where): void {
-            $query->where = $where;
+            $query->where = Conditions::and($query->where, $where);
         });
-    }
-
-    /**
-     * Nodes that also meet this condition; written like {@see where()}.
-     *
-     * @param \Closure(One<TShape>): Condition|string $condition
-     *
-     * @return self<TShape>
-     */
-    public function andWhere(\Closure|string $condition, mixed ...$comparison): self
-    {
-        return $this->joinWhere('and', Comparison::condition($condition, array_values($comparison), $this->shape));
-    }
-
-    /**
-     * Nodes that meet the condition so far, or this one; written like {@see where()}.
-     *
-     * @param \Closure(One<TShape>): Condition|string $condition
-     *
-     * @return self<TShape>
-     */
-    public function orWhere(\Closure|string $condition, mixed ...$comparison): self
-    {
-        return $this->joinWhere('or', Comparison::condition($condition, array_values($comparison), $this->shape));
     }
 
     /**
@@ -185,7 +161,7 @@ final class Select extends Query
     public function limit(int $limit): self
     {
         return $this->with(static function (SelectQuery $query) use ($limit): void {
-            $query->limit = $limit;
+            $query->limit = Values::amount($limit, 'limit()');
         });
     }
 
@@ -193,7 +169,7 @@ final class Select extends Query
     public function offset(int $offset): self
     {
         return $this->with(static function (SelectQuery $query) use ($offset): void {
-            $query->offset = $offset;
+            $query->offset = Values::amount($offset, 'offset()');
         });
     }
 
@@ -306,18 +282,6 @@ final class Select extends Query
     protected function encode(): JsonObject
     {
         return SelectEncoder::select($this->query);
-    }
-
-    /**
-     * @param 'and'|'or' $operator
-     *
-     * @return self<TShape>
-     */
-    private function joinWhere(string $operator, \Linked\Model\Condition $condition): self
-    {
-        return $this->with(static function (SelectQuery $query) use ($operator, $condition): void {
-            $query->where = $query->where === null ? $condition : Conditions::join($operator, $query->where, $condition);
-        });
     }
 
     /** @return \Linked\Model\Condition|list<Path> */

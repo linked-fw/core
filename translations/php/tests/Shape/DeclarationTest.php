@@ -11,6 +11,8 @@ use Linked\Package;
 use Linked\Prefixes;
 use Linked\Shapes;
 use Linked\Tests\Fixtures\Declared;
+use Linked\Tests\Fixtures\DeclaredAgain;
+use Linked\Tests\Fixtures\DeclaredClosed;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Person;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,6 +47,26 @@ final class DeclarationTest extends TestCase
         yield 'Node' => ['node', null, 1, null, NodeKind::Iri];
         yield 'array' => ['tags', 1, null, $xsd . 'string', NodeKind::Literal];
         yield 'another name' => ['and-more', null, 1, $xsd . 'string', NodeKind::Literal];
+    }
+
+    #[Test]
+    public function constraints_hold_where_they_are_written(): void
+    {
+        $code = Shapes::of(DeclaredAgain::class)->property('code');
+        $colour = Shapes::of(DeclaredAgain::class)->property('colour');
+
+        self::assertNotNull($code);
+        self::assertSame(['ex:code', 1, 'narrowed'], [$code->path?->term, $code->maxCount, $code->description]);
+        self::assertSame([null, null], [$code->pattern, $code->maxLength]);
+        self::assertSame(['red', 'blue'], $colour?->in, 'The type is written again, and says it.');
+    }
+
+    #[Test]
+    public function disallow_needs_a_number_to_replace(): void
+    {
+        $maxCount = static fn(string $label) => Shapes::of(DeclaredClosed::class)->property($label)?->maxCount;
+
+        self::assertSame([0, 0, null], [$maxCount('integer'), $maxCount('boolean'), $maxCount('tags')]);
     }
 
     #[Test]

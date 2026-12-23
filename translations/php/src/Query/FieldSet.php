@@ -212,17 +212,18 @@ final class FieldSet
     }
 
     /**
-     * Core knows fields by their path, and computed ones have none: of two, it keeps the first without a
-     * word. Here that is an error.
+     * Core knows fields by their path, which says nothing of a filter, and computed ones have none: of two, it
+     * keeps the first without a word. Here that is an error.
      */
     private static function refuseLoss(?Field $kept, Field $dropped, NodeShape $shape): void
     {
-        if ($kept === null || $kept instanceof PathField && $dropped instanceof PathField) {
+        $isFiltered = static fn(Field $field) => $field instanceof PathField && $field->path->filter !== null;
+        if ($kept === null || $kept instanceof PathField && $dropped instanceof PathField && !$isFiltered($kept) && !$isFiltered($dropped)) {
             return;
         }
         if (JsonWriter::write(SelectionEncoder::fields([$kept], $shape)) !== JsonWriter::write(SelectionEncoder::fields([$dropped], $shape))) {
             throw new QueryException(\sprintf(
-                'Field sets of %s with computed fields cannot be put together: only the first one would be kept. Select them in one closure: fn ($p) => [\'a\' => …, \'b\' => …].',
+                'These field sets of %s cannot be put together: of two computed fields, or two fields with one path of which one has a where(), only the first would be kept. Select them in one closure: fn ($p) => [\'a\' => …, \'b\' => …].',
                 $shape->name,
             ));
         }

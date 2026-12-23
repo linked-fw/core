@@ -19,8 +19,12 @@ use Linked\Shape;
  *  - `array`: many values, of the `datatype`, `shape`, `class` or `nodeKind` given here;
  *  - nullable: optional. A type without `?` (and not an array) is required.
  *
- * What is given here wins over the type. On a property redeclared from a parent shape, everything left
- * out is taken from the parent. IRIs are written in full or as a prefixed name (`ex:name`).
+ * What is given here wins over the type. IRIs are written in full or as a prefixed name (`ex:name`).
+ *
+ * A property redeclared from a parent shape takes from the parent what is left out of: the path, the label,
+ * the cardinality, `nodeKind`, `datatype`, `class`, `shape`, `list`, `contains` and `deactivated`. Everything
+ * else holds only where it is written: repeat `pattern`, `minLength`, `maxLength`, `in`, the ranges, `equals`
+ * and the like, `name`, `description`, `order` and so on, or this shape is without them.
  */
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
 final readonly class Property
@@ -42,8 +46,8 @@ final readonly class Property
      * @param string|Node|null                       $lessThanOrEquals the property whose values may not be less
      * @param scalar|Node|\DateTimeInterface|null    $hasValue         a value there must be
      * @param scalar|Node|\DateTimeInterface|null    $defaultValue     what holds when there is no value; the store does not fill it in
-     * @param string|null                            $pattern          a regular expression as SPARQL and JavaScript write it, without delimiters
-     *                                                                 and with `/` as `\/`, which is how other Linked libraries store it
+     * @param string|null                            $pattern          a regular expression with the meaning it has in JavaScript, which is also
+     *                                                                 what a store checks: no delimiters, nothing escaped for them
      * @param string|null                            $patternFlags     `i`, `m`, `s`
      * @param string|null                            $name             the name people read
      * @param string|Node|array<mixed>|null          $sortBy           the property of the values they are sorted by

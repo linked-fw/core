@@ -13,10 +13,6 @@ trait StringMethods
 {
     public function concat(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand ...$others): StringExpression
     {
-        if ($others === []) {
-            throw new QueryException(\sprintf('%s needs something to append.', $this->method('concat')));
-        }
-
         return new StringExpression($this->operation('CONCAT', 'concat', ...$others));
     }
 

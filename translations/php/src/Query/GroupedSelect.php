@@ -10,7 +10,6 @@ use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Model\ComputedField;
 use Linked\Model\Conditions;
-use Linked\Model\Count;
 use Linked\Model\Field;
 use Linked\Model\Operation;
 use Linked\Model\Path;
@@ -56,7 +55,7 @@ final class GroupedSelect extends Query
             : Comparison::compare($expression, $condition, $method);
 
         return $this->with(static function (SelectQuery $query) use ($having): void {
-            $query->having = $query->having === null ? $having : Conditions::join('and', $query->having, $having);
+            $query->having = Conditions::and($query->having, $having);
         });
     }
 
@@ -85,14 +84,14 @@ final class GroupedSelect extends Query
     public function limit(int $limit): self
     {
         return $this->with(static function (SelectQuery $query) use ($limit): void {
-            $query->limit = $limit;
+            $query->limit = Values::amount($limit, 'limit()');
         });
     }
 
     public function offset(int $offset): self
     {
         return $this->with(static function (SelectQuery $query) use ($offset): void {
-            $query->offset = $offset;
+            $query->offset = Values::amount($offset, 'offset()');
         });
     }
 
@@ -108,19 +107,21 @@ final class GroupedSelect extends Query
         return SelectEncoder::select($this->query);
     }
 
-    /** What a condition on a field is about. */
-    private static function expression(Field $field): Selectable
+    /** What a condition on a field is about: in a group it has one value, also when nodes have many. */
+    private static function expression(Field $field): Operand
     {
         if ($field instanceof ComputedField) {
             return LiteralExpression::typed($field->type, $field->value);
         }
         \assert($field instanceof PathField);
         if ($field->isCount) {
-            return new NumberExpression(new Count(new Path($field->path->segments)));
+            return new NumberExpression(new Operation('count', [$field->path]));
         }
-        $property = $field->path->last() ?? throw new QueryException('having() cannot compare the node itself. Use where() before groupBy().');
+        $property = $field->path->last();
 
-        return Members::proxy($property, new Path(\array_slice($field->path->segments, 0, -1)));
+        return $property === null || $property->isRelation()
+            ? new GroupNode($field->path)
+            : LiteralExpression::typed($property->literalType, $field->path, isComputed: true);
     }
 
     /** @param list<string> $keys */

@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Tests\Query;
+
+use Linked\Exception\QueryException;
+use Linked\Node;
+use Linked\Query\Condition;
+use Linked\Query\ContextNode;
+use Linked\Query\Expr;
+use Linked\Query\Query;
+use Linked\Query\QueryContext;
+use Linked\Query\Upsert;
+use Linked\Tests\Fixtures\People\Person;
+use PHPUnit\Framework\Attributes\After;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/** What a query keeps of a context: the node it was at the call, or its name. */
+final class ContextTest extends TestCase
+{
+    #[After]
+    protected function forget(): void
+    {
+        QueryContext::clear();
+    }
+
+    /** @param \Closure(ContextNode<Person>): Query $write */
+    #[Test]
+    #[DataProvider('places')]
+    public function a_query_does_not_follow_the_context(\Closure $write, string $known, ?string $unknown): void
+    {
+        QueryContext::set('user', new Node('urn:first'));
+        $query = $write(QueryContext::get('user', Person::class));
+        QueryContext::set('user', new Node('urn:second'));
+        self::assertStringContainsString($known, $query->toJson());
+        QueryContext::clear();
+        self::assertStringContainsString($known, $query->toJson());
+
+        if ($unknown === null) {
+            $this->expectException(QueryException::class);
+        }
+        $query = $write(QueryContext::get('user', Person::class));
+        QueryContext::set('user', new Node('urn:first'));
+        self::assertStringContainsString((string) $unknown, $query->toJson());
+    }
+
+    /** @return iterable<string, array{\Closure(ContextNode<Person>): Query, string, ?string}> with a value, and without; null is refused */
+    public static function places(): iterable
+    {
+        $name = '{"@ctx":"user"}';
+        $select = Person::select('name');
+        $update = Person::update(['hobby' => 'Go']);
+        yield 'select for' => [static fn(ContextNode $user) => $select->for($user), '"subject":"urn:first"', '"subject":' . $name];
+        yield 'select forAll' => [static fn(ContextNode $user) => $select->forAll([$user]), '"subjects":["urn:first"]', null];
+        yield 'update for' => [static fn(ContextNode $user) => $update->for($user), '"targetId":"urn:first"', '"targetId":' . $name];
+        yield 'upsert' => [static fn(ContextNode $user) => Upsert::of(Person::class)->set(['hobby' => 'Go'])->for($user), '"targetId":"urn:first"', '"targetId":' . $name];
+        yield 'delete' => [static fn(ContextNode $user) => Person::delete($user), '"ids":[' . $name . ']', '"ids":[' . $name . ']'];
+        yield 'data' => [static fn(ContextNode $user) => Person::create(['bestFriend' => $user]), '"bestFriend":' . $name, '"bestFriend":' . $name];
+        yield 'remove' => [static fn(ContextNode $user) => Person::update(['friends' => ['remove' => [$user]]])->for('ex:p'), '"@remove":["urn:first"]', null];
+        yield 'condition' => [static fn(ContextNode $user) => $select->where('bestFriend', $user), '{"bestFriend":' . $name . '}', '{"bestFriend":' . $name . '}'];
+        yield 'its property' => [static fn(ContextNode $user) => $select->where('name', QueryContext::get('user', Person::class)->name), '{"name":{"@ctx":"user","@path":"name"}}', '{"@ctx":"user","@path":"name"}'];
+        yield 'argument' => [static fn(ContextNode $user) => Person::select(static fn($p) => ['x' => Expr::concat($user, 'x')]), '["CONCAT",{"@id":"urn:first"},"x"]', '["CONCAT",' . $name . ',"x"]'];
+    }
+
+    #[Test]
+    public function the_context_can_be_compared_itself(): void
+    {
+        $where = static fn(Condition $condition) => strstr(Person::select('name')->where(static fn($p) => $condition)->toJson(), '"where"');
+        $user = QueryContext::get('user', Person::class);
+
+        self::assertSame('"where":["=",{"@ctx":"user"},{"@ctx":"user","@path":"bestFriend"}]}', $where($user->equals($user->bestFriend)));
+        self::assertSame('"where":["in",{"@ctx":"user"},{"@id":"urn:a"}]}', $where($user->oneOf([new Node('urn:a')])));
+        self::assertSame('"where":["BOUND",{"@ctx":"user"}]}', $where($user->isDefined()));
+        self::assertSame('"where":["=",{"@ctx":"user","@path":"bestFriend"},{"@id":"urn:a"}]}', $where($user->bestFriend->equals(new Node('urn:a'))));
+        self::assertSame('"where":["=",{"@ctx":"user","@path":"nickNames"},"Mo"]}', $where($user->nickNames->equals('Mo')));
+    }
+
+    #[Test]
+    public function contexts_can_last_for_one_function(): void
+    {
+        QueryContext::set('user', 'urn:outer');
+        $inside = QueryContext::with(
+            ['user' => ['urn:inner', Person::class], 'team' => 'urn:team'],
+            static fn() => [QueryContext::idOf('user'), QueryContext::idOf('team'), QueryContext::get('user')->toShape()?->class],
+        );
+
+        self::assertSame(['urn:inner', 'urn:team', Person::class], $inside);
+        self::assertSame('urn:outer', QueryContext::idOf('user'));
+        self::assertNull(QueryContext::idOf('team'));
+    }
+
+    #[Test]
+    public function what_was_before_comes_back_after_an_exception(): void
+    {
+        $this->expectException(\DomainException::class);
+        try {
+            QueryContext::with(['user' => 'urn:inner'], static function (): void {
+                throw new \DomainException();
+            });
+        } finally {
+            self::assertNull(QueryContext::idOf('user'));
+        }
+    }
+}

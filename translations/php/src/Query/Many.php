@@ -52,7 +52,7 @@ final class Many extends NodePath
         return new QuantifierCondition(new Quantifier(
             $this->usablePath($method),
             $this->shape,
-            new Operation('=', [new Path(), Values::node($node, $method)]),
+            new Operation('=', [new Path(), Values::node($node, $method, $this->path->last())]),
         ));
     }
 

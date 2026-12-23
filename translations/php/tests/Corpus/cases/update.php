@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Linked\Clear;
+use Linked\Node;
 use Linked\Query\Update;
 
 use function Linked\Tests\Corpus\entity;
@@ -27,6 +28,10 @@ return [
     'nested' => fn() => Person::update(['bestFriend' => ['name' => 'Bestie']])->for(entity('p1')),
     'nested-id' => fn() => Person::update(['bestFriend' => ['id' => 'https://data.example.org/bestie', 'name' => 'Bestie']])->for(entity('p1')),
     'reference' => fn() => Person::update(['bestFriend' => entity('p2')])->for(entity('p1')),
+    'prefixed-references' => fn() => Person::update([
+        'bestFriend' => new Node('ex:p2'),
+        'friends' => ['add' => [new Node('ex:p3')], 'remove' => [new Node('ex:p4')]],
+    ])->for(new Node('ex:p1')),
     'date' => fn() => Person::update(['birthDate' => new DateTimeImmutable('2020-01-01 UTC')])->for(entity('p1')),
     'nothing' => fn() => Person::update([])->for(entity('p1')),
     'partial' => fn() => Article::update(['status' => Status::Published])->for(entity('a1')),

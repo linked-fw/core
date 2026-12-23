@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Linked\Encoding;
 
-use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Condition;
@@ -14,7 +13,6 @@ use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Model\SelectQuery;
 use Linked\Model\Value;
-use Linked\Query\QueryContext;
 use Linked\Wire;
 
 /**
@@ -91,7 +89,7 @@ final class SelectEncoder
     {
         return [
             'subject' => $query->subject === null ? null : self::subject($query->subject),
-            'subjects' => $query->subjects === [] ? null : array_map(self::idOf(...), $query->subjects),
+            'subjects' => $query->subjects === [] ? null : array_map(static fn(NodeId $node) => $node->id, $query->subjects),
             'where' => $query->where === null ? null : ExpressionEncoder::condition($query->where, $query->shape),
             'minusEntries' => $query->minus === [] ? null : array_map(static fn(mixed $entry) => self::minus($entry, $query->shape), $query->minus),
             'nullSubject' => $query->isForNobody ? true : null,
@@ -99,21 +97,9 @@ final class SelectEncoder
         ];
     }
 
-    /** A context that has a value is written as that node, one that has none by its name. */
     public static function subject(NodeId|ContextId $subject): string|JsonObject
     {
-        return $subject instanceof NodeId
-            ? $subject->id
-            : QueryContext::idOf($subject->name) ?? new JsonObject(['@ctx' => $subject->name]);
-    }
-
-    /** The IRI of one of several subjects: there a context that has no value yet has no form. */
-    public static function idOf(NodeId|ContextId $node): string
-    {
-        return $node instanceof NodeId ? $node->id : QueryContext::idOf($node->name) ?? throw new QueryException(\sprintf(
-            'The context "%s" has no value yet, and this place needs its IRI. Set it first: QueryContext::set(\'%1$s\', …).',
-            $node->name,
-        ));
+        return $subject instanceof NodeId ? $subject->id : new JsonObject(['@ctx' => $subject->name]);
     }
 
     /**
@@ -127,7 +113,7 @@ final class SelectEncoder
             if (!$key instanceof Path) {
                 return new JsonObject(['value' => ExpressionEncoder::value($key, null), 'direction' => $query->direction]);
             }
-            $filter = SelectionEncoder::filter($key, $query->shape);
+            $filter = SelectionEncoder::filter($key, $query->shape, isOrder: true);
 
             return new JsonObject([
                 ExpressionEncoder::path($key, $query->shape) => $filter === [] ? $query->direction : new JsonObject(['direction' => $query->direction, ...$filter]),

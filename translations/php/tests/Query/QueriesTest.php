@@ -8,12 +8,16 @@ use Linked\Clear;
 use Linked\Datasets;
 use Linked\Exception\QueryException;
 use Linked\Node;
+use Linked\Query\Expr;
 use Linked\Query\FieldSet;
+use Linked\Query\Query;
 use Linked\Query\QueryContext;
+use Linked\Query\Select;
 use Linked\Query\Triples;
 use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\Colour;
 use Linked\Tests\Fixtures\Declared;
+use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Section;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
@@ -48,8 +52,8 @@ final class QueriesTest extends TestCase
     public function the_short_form_of_where_is_the_closure(): void
     {
         self::assertSame(
-            Metric::select('count')->where(static fn($m) => $m->count->gte(3))->andWhere(static fn($m) => $m->count->notEquals(5))->orWhere(static fn($m) => $m->count->oneOf([9]))->toJson(),
-            Metric::select('count')->where('count', '>=', 3)->andWhere('count', '<>', 5)->orWhere('count', 'in', [9])->toJson(),
+            Metric::select('count')->where(static fn($m) => $m->count->gte(3))->where(static fn($m) => $m->count->notEquals(5))->toJson(),
+            Metric::select('count')->where('count', '>=', 3)->where('count', '<>', 5)->toJson(),
         );
     }
 
@@ -58,7 +62,7 @@ final class QueriesTest extends TestCase
     {
         $query = Person::select('name');
         foreach (['name' => 'Moa', 'hobby' => 'Chess'] as $property => $value) {
-            $query = $query->andWhere($property, $value);
+            $query = $query->where($property, $value);
         }
 
         self::assertStringEndsWith('"where":{"name":"Moa","hobby":"Chess"}}', $query->toJson());
@@ -160,16 +164,82 @@ final class QueriesTest extends TestCase
     }
 
     #[Test]
-    public function a_context_is_read_when_it_has_to_be(): void
+    public function fields_named_by_numbers_are_in_the_order_of_core(): void
     {
-        $query = Person::select('name')->for(QueryContext::get('user'));
-        $before = $query->toJson();
-        QueryContext::set('user', Node::of('ex:p3'));
+        $names = static function (Query $query, string $where = '/"customKey":"([^"]*)"/'): array {
+            preg_match_all($where, $query->toJson(), $matches);
 
-        self::assertStringContainsString('"subject":{"@ctx":"user"}', $before);
-        self::assertStringContainsString('"subject":"https://data.example.org/p3"', $query->toJson());
-        self::assertSame('https://data.example.org/p3', QueryContext::idOf('user'));
-        QueryContext::clear('user');
-        self::assertNull(QueryContext::idOf('user'));
+            return $matches[1];
+        };
+        self::assertSame(
+            ['2', '10', 'b', '01'],
+            $names(Person::select(static fn($p) => ['b' => $p->name, '10' => $p->hobby, '01' => $p->birthDate, '2' => $p->isRealPerson])),
+        );
+        self::assertSame(['1', 'n'], $names(Person::select(static fn($p) => $p->friends->select(static fn($f) => ['n' => $f->name, '1' => $f->hobby]))));
+        self::assertSame(['1', 'n'], $names(Person::select(static fn($p) => ['n' => Expr::count(), '1' => $p->hobby])->groupBy('1')));
+    }
+
+    #[Test]
+    public function having_compares_a_key_as_it_is(): void
+    {
+        $having = static fn(Select $query, mixed $value) => strstr($query->groupBy('k')->having('k', $value)->toJson(), '"having"');
+        $node = new Node('urn:a');
+
+        self::assertSame('"having":{"sections":{"@id":"urn:a"}}}', $having(Article::select(static fn($a) => ['k' => $a->sections, 'n' => Expr::count()]), $node));
+        self::assertSame('"having":{"topics":{"@id":"urn:a"}}}', $having(Article::select(static fn($a) => ['k' => $a->topics, 'n' => Expr::count()]), $node));
+        self::assertSame('"having":{"$type":{"@id":"urn:a"}}}', $having(Article::select(static fn($a) => ['k' => $a->types(), 'n' => Expr::count()]), $node));
+        self::assertSame('"having":{"tags":"x"}}', $having(Article::select(static fn($a) => ['k' => $a->tags, 'n' => Expr::count()]), 'x'));
+    }
+
+    #[Test]
+    public function what_is_given_can_change_afterwards(): void
+    {
+        $date = new \DateTime('2020-01-01T00:00:00Z');
+        $queries = [
+            Person::select('name')->where('birthDate', '<', $date),
+            Person::create(['birthDate' => $date]),
+            Person::create(['friends' => [['birthDate' => $date]]]),
+            Person::create(['bestFriend' => Person::node(['birthDate' => $date])]),
+            Person::select(static fn($p) => ['x' => Expr::ifThen($p->name->isDefined(), $date, $p->birthDate)]),
+        ];
+        $description = Person::node(['birthDate' => $date]);
+        $date->modify('+1 year');
+        $queries[] = Person::create(['bestFriend' => $description]);
+
+        foreach ($queries as $query) {
+            self::assertStringContainsString('2020-01-01T00:00:00.000Z', $query->toJson());
+            self::assertStringNotContainsString('2021', $query->toJson());
+        }
+    }
+
+    #[Test]
+    public function what_may_be_a_literal_compares_with_literals_and_nodes(): void
+    {
+        $where = static fn(mixed $value) => strstr(Declared::select('string')->where('mixed', $value)->toJson(), '"where"');
+
+        self::assertSame('"where":{"mixed":"x"}}', $where('x'));
+        self::assertSame('"where":{"mixed":3}}', $where(3));
+        self::assertSame('"where":{"mixed":{"@id":"urn:a"}}}', $where(new Node('urn:a')));
+        self::assertSame(
+            '"where":{"mixed":{"oneOf":["x",{"@id":"urn:a"}]}}}',
+            strstr(Declared::select('string')->where('mixed', 'in', ['x', new Node('urn:a')])->toJson(), '"where"'),
+        );
+        self::assertStringContainsString('"where":{"mixedMany":"x"}', Declared::select('string')->where('mixedMany', 'x')->toJson());
+    }
+
+    #[Test]
+    public function triples_need_no_graph(): void
+    {
+        self::assertSame('{"kind":"triples","subject":"urn:a"}', Triples::forNode(new Node('urn:a'))->toJson());
+    }
+
+    #[Test]
+    public function the_types_of_a_node_are_read_as_the_root_shape(): void
+    {
+        self::assertStringEndsWith('"fields":[{"$type":["label"]}]}', Person::select(static fn($p) => $p->types()->select('label'))->toJson());
+        self::assertStringEndsWith(
+            '"where":{"$type.some":{"label":"Person"}}}',
+            Person::select('name')->where(static fn($p) => $p->types()->some(static fn($t) => $t->label->equals('Person')))->toJson(),
+        );
     }
 }

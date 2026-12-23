@@ -1,5 +1,5 @@
 ---
-summary: Core's query DSL and shapes layer for PHP, with shapes as attributed classes and output that is byte-identical to the wire contract 1.10.1.
+summary: Core's query DSL and shapes layer for PHP, with shapes as attributed classes and output that is byte-identical to the wire contract 1.10.2.
 packages: [core]
 ---
 
@@ -11,8 +11,8 @@ packages: [core]
 
 `translations/php` holds a Composer package, `linked-fw/core`, that lets PHP developers declare shapes, write every query of core's DSL, and list, print and sync those shapes. What it writes is the same as what core writes, byte for byte:
 
-- **Queries:** 922 of the 923 queries of the wire contract; the last one has no counterpart in PHP. Of the 152 queries that core refuses, 150 are refused here too, and 2 are written in the form that the contract asks for.
-- **Shapes:** all 164 cases about the registry, Turtle, hashes and syncs.
+- **Queries:** 932 of the 933 queries of the wire contract; the last one has no counterpart in PHP. Of the 152 queries that core refuses, 150 are refused here too, and 2 are written in the form that the contract asks for.
+- **Shapes:** all 168 cases about the registry, Turtle, hashes and syncs.
 
 Nothing outside the folder changes, except for one new workflow.
 
@@ -22,10 +22,10 @@ A shape is a class with typed properties and attributes. A query is a chain that
 #[LinkedShape(targetClass: 'ex:Person')]
 class Person extends Shape
 {
-    #[Property(path: 'ex:name')]
+    #[Property(path: EX . 'name')]
     public string $name;
 
-    #[Property(path: 'ex:knows', shape: Person::class)]
+    #[Property(path: EX . 'knows', shape: Person::class)]
     public array $friends;
 }
 
@@ -46,12 +46,13 @@ foreach (ShapeSync::all() as $task) {
 - `extension.neon`: a PHPStan extension, so `$p->nmae` or a text method on a date is an error before the program runs. `bin/linked-ide-helper` writes a file that lets editors complete the properties of your shapes.
 - `tests/`: every case of the contract in PHP, the metadata of its shapes, the lock on its version, PHPStan's inferred types, and what is specific to PHP.
 - `FEATURES.md`: each feature of the contract and how it reads in PHP. `README.md`: the guide.
-- `.github/workflows/translations-php.yml`: tests and PHPStan on PHP 8.2 to 8.5. The one third-party action is pinned to a commit.
+- `.github/workflows/translations-php.yml`: tests and PHPStan on PHP 8.2 to 8.5. All actions are pinned to commits.
 
 ### Where it differs from core
 
 - **It brings no store or client.** A `Dataset` interface with one method takes the JSON and returns the answer; the only implementation is a recording for tests.
-- **It refuses where core loses something without a word.** A filtered path in a condition, whose filter core drops; `forAll()` with a context that has no value, for which core writes `null`; field sets with computed fields put together, of which core keeps the first; integers that JSON numbers cannot hold.
+- **A second `where()` adds a condition**, on selects, updates and deletes. In core it replaces the first.
+- **It refuses where core loses something without a word**: a target and a filter on one update or delete, a filter that core drops, a node or a count in a place where core writes `{}` or only its path. All of them are listed under "Refused here only".
 - **It writes a few queries that core's builder cannot.** They are listed under "Beyond core"; core reads each of them and writes the same JSON again.
 
 ### Not in this package yet
@@ -63,14 +64,16 @@ The package is not published.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source and tests, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (1393 tests, 2313 assertions)`, with `922 cases produce the same JSON, 150 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `164 cases give the same`.
+- PHPUnit: `OK (1522 tests, 2534 assertions)`, with `932 cases produce the same JSON, 150 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `168 cases give the same`.
 
 The workflow passes on PHP 8.2, 8.3, 8.4 and 8.5.
 
 Cases that are not in the contract were written in TypeScript and in PHP and compared:
 
-- 114 queries that combine features: 94 give the same JSON, 11 are refused by both, 8 are beyond core and 1 is refused here only.
-- 4 new shapes and one given as data, made to be difficult (numbers at the edge, characters outside the basic plane, nested paths, names Turtle cannot shorten): hashes, Turtle, constraints, and the syncs of one shape and of all with both kinds of orphans. All 25 results are the same, but for the order of the built-in shapes, which in core follows the order in which its modules load; PHP has that of the contract.
+- 307 queries and shapes made for a review, with shapes that no fixture has: 226 give the same, 51 are refused by both, 23 are beyond core and 6 are refused here only. One differs, because it has two `where()`.
+- 128 queries on contexts, casts, filters and the arguments of every kind of method: nothing but equal results, queries beyond core and refusals from the list below. Two update a context after the query was written; see decision 25.
+- 114 more queries that combine features, and 5 difficult shapes with their hashes, Turtle and syncs: the same, but for the order of the built-in shapes, which in core follows the order in which its modules load; PHP has that of the contract.
+- 210,000 generated patterns, each against texts, in Node and in PHP: what is stored is always the same, and what matches is the same but for the differences under "Limits".
 
 The examples of the README were run.
 
@@ -90,28 +93,54 @@ For the shapes layer, `Shacl\ShapeData` turns metadata into the data of a create
 
 ### Beyond core
 
-Core's builder fails on these or has no way to say them. Core's `fromJSON` reads what PHP writes and gives the same bytes again, checked for each of them and for 5 variations.
+Core's builder fails on these or has no way to say them. Core's own reader takes what PHP writes and gives the same bytes again, checked for a query of every row (`fromJSON`, and `parseGraphQuery` and `parseTriplesQuery` for the last two).
 
 | Query | What core's builder does |
 | --- | --- |
-| A path that is filtered, then goes through a cast: `friends.where(…).pets.as(Dog).guardDogLevel`, selected, through `firstPet`, and as sort key (3 queries) | fails with a `TypeError` |
-| A relation compared with another path: `bestFriend.equals(firstPet)`, also inside `some` (2) | fails, "circular structure" |
-| Methods on the literal in its own filter: `name.where(n => n.strlen()…)`, also on a date (2) | has no such method |
-| A count compared with a count (1) | refuses it |
-| Field sets nested in nested field sets, as arrays | refuses it |
+| A path that is filtered, then goes through a cast; casts one after the other | fails with a `TypeError` |
+| A relation, or the node itself, compared with another path or with a relation of a context: `bestFriend.equals(firstPet)` | fails, "circular structure" |
+| A property as it is as an argument of a computed value, of `Expr`, or of a comparison with many literals: `Expr.concat(p.name, 'x')`, `nickNames.equals(p.name)`; the same with a property of a context | fails, "Invalid expression input" |
+| Methods on the literal in its own filter: `name.where(n => n.strlen()…)`, and comparing it with another property there | has no such method, or fails |
+| `Expr.not` and `.not()` of `some`, `every` and `none`; a condition on related nodes inside another one, in either order | fails, or has no such method |
+| A count in arithmetic, compared with a count, and `isDefined()` on it | has no such method |
+| `having()` with every method and operator, also on a minimum, and on keys that are relations or many literals | has `equals` and the like only |
+| A literal compared with a relation that may hold literals (`IriOrLiteral`) and has many values | refuses it |
+| Field sets nested in nested field sets, as arrays; paths as names with dots, `$type` among them; a component of fields that is a function | refuses it |
+| A `Node` as the name of a graph, also in `from()` | refuses it |
+| A graph update for a context; triples of a node by its prefixed name | fails |
 
-One more query differs: `forAll([context without a value])` is refused, where core writes `null`.
+### Refused here only
+
+Core writes something for each of these, but not what was asked. The message says what to write instead.
+
+| Query | What core writes |
+| --- | --- |
+| `for()`, `forAll()` or nodes to delete together with `where()`, in either order | only the last |
+| A filtered path in a condition, or before `preloadFor()` | the path without its filter |
+| A filter, a name, a count, a computed value or a selection in fields nested under a relation | the path, or a filter on the wrong step |
+| Two computed fields, or one path with and without a filter, put together with `add()` or `merge()` | the first |
+| A relation or a node as the argument of a computed value, `Expr.concat(p.bestFriend, 'x')` | `{}` |
+| A count as an argument, `m.count.gt(p.scores.size())` | the path, which compares with the values |
+| `oneOf()` and `notOneOf()` on a count | the same on the related nodes |
+| A property of a context as a field or a sort key | the property of the nodes that are selected |
+| Methods on a relation of a context, and the number of its values | the same on the nodes that are selected |
+| `orderBy()` on a sub-select by a property further on, or by a filtered one | the last name of the path |
+| `oneOf(['x'])` on a relation | a literal, which no node is; core's `equals('x')` is refused too |
+| `forAll([context without a value])` | `null` |
+| A negative `limit` or `offset` | the number, which a store refuses |
+| The time of change of a graph record | it, although its own check refuses it when it is sent |
 
 ### Findings about core and the contract
 
-- **`@disallowProperty` has no effect on a property without a `maxCount`.** The copy keeps the mark that says "no `maxCount` was given", so the inherited one, which is none, replaces the 0. The contract's section 2 says 0 is written, and PHP does that. The contract's fixture has a `maxCount: 1` and does not show it.
+- **`@disallowProperty` has no effect on a property whose nearest declaration states no `maxCount`.** The contract settles it so since 1.10.2, and PHP does the same. A PHP type of one value states a `maxCount` of 1.
 - **Prefixed paths are stored as they are written.** `path: 'ex:name'` becomes `sh:path <ex:name>` in the store and in Turtle, and `sh:targetObjectsOf <ex:name>` in a constraint, which match no data. PHP writes the same; the README tells people to write full IRIs in shapes that they sync.
 - **Case `fixtures.counts/count-by-context-subject`**: its JSON has the id of a context that core's fixture file sets. Neither `ts` nor a note says so; the PHP case sets it.
 - **SPEC section 15** says that `.from()` takes "a string or {id}". Core takes strings only.
 - **`FieldSet.merge` and `add` lose fields.** All computed fields count as the same path, so `merge([{a: strlen(name)}, {b: strlen(hobby)}])` keeps `a` only. No case shows it.
 - **A filter disappears without a word** when the filtered path is used in a condition: `friends.where(…).some(…)` writes only the `some`.
+- **A count in `oneOf`** loses the count, and a filter in a nested field set gets the wrong `whereIndex`.
+- **A node in a computed value** (`Expr.concat(p.bestFriend, 'x')`) is written as `{}`.
 - **A filter followed by a cast** fails with "Cannot read properties of null (reading 'getLeastSpecificShape')".
-- **`limit(-1)`** is written as it is by core. PHP does the same.
 
 ### Decisions
 
@@ -122,8 +151,8 @@ One more query differs: `forAll([context without a value])` is refused, where co
 | 3 | Shapes | Where a shape's IRI comes from | A package registered for a namespace, or named on the shape | Always written out | Matches core's packages |
 | 4 | Select | List and map are one type | A list has no names, string keys are names, a mix is refused | Name the rest `0`, `1` | A field called `0` is never meant |
 | 5 | Select | Closure or strings | Both; `where('age', '>=', 18)` too | Closures only | Eloquent users expect the short form, and dynamic queries need it |
-| 6 | Conditions | `where()` twice | Replaces, as in core; `andWhere()` and `orWhere()` add | `where()` adds, as in Eloquent | The same words as core and Doctrine; documented |
-| 7 | Conditions | Quantifiers come first on the wire | Written in either order, in `and()`, `or()` and `andWhere()` | Refuse the other order | The rule for every translation; the meaning is the same |
+| 6 | Conditions | `where()` twice | Adds; there is no `andWhere()`, and no `orWhere()` | Replace, as in core | The rule for every translation. After two conditions, an `orWhere()` could mean two things; `->or(…)` inside the closure means one |
+| 7 | Conditions | Quantifiers come first on the wire | Written in either order, in `and()`, `or()` and a second `where()` | Refuse the other order | The rule for every translation; the meaning is the same |
 | 8 | Conditions | A string where a node is meant | A string is a literal, a node is `Node`; `for()` and `delete()` take both | Guess from the prefix | A guess would write another query without a word |
 | 9 | Ids | Prefixed names | Expanded where core expands them. A new node, a graph or a term of a triple is written as given; `Node::of('ex:moa')` expands | Expand everywhere | The same bytes as core for the same text |
 | 10 | Naming | Core has two names for many methods | One name each | Aliases | One way to read a query |
@@ -141,10 +170,19 @@ One more query differs: `forAll([context without a value])` is refused, where co
 | 22 | Sync | What a plan is | A list of `SyncTask`, run one by one; `ShapeSync::one()` runs at once and says whether it wrote | Run everything | Progress and errors per shape stay with the app |
 | 23 | Sync | The answers to writes | Not read | Decode them like others | A store may answer a write with anything |
 | 24 | Sync | Shapes of one's own as data | `Shacl\NodeShape::node([…])`, with the labels of the metamodel | A second form with the names of the metadata | One vocabulary for what is stored |
+| 25 | Contexts | When a context is read | At the call, in `for()`, `forAll()`, upserts and `remove`; without a value, `for()` keeps the name | When the query is serialized | A worker may set the next user in between. Core reads `remove` when it serializes; the result is the same unless the context changes in between |
+| 26 | Contexts | They are static, and a worker lives long | `QueryContext::with([…], fn)`, and `clear()` | A context object to pass along | A query needs none anywhere; the README warns of workers and coroutines |
+| 27 | Mutations | `for()` after `forAll()`, or the other way | The last one counts, as the contract's `update.bulk/all-after-one` has it | Refuse | Only a filter that is lost can change more nodes than was meant |
+| 28 | Fields | Names that are whole numbers | Written first, in ascending order, as JavaScript does | Refuse | The same bytes for the same names |
+| 29 | Shapes | What a `pattern` means | What it means in JavaScript, translated for PCRE | PCRE's own meaning | Data that core takes must not be refused here |
+| 30 | Shapes | How a `pattern` is written | Plainly; stored as `RegExp.source` gives it | As it is stored | A developer need not know the stored form, and hashes agree |
+| 31 | Shapes | A redeclared property with an enum, or with a type of one value | The type counts again, for `in` and for `#[Disallow]` | Only what the attribute says | It is written there |
+| 32 | Queries | `foreach` over a property or a query | Throws, with what to write instead | PHP loops over nothing | A mistake that nobody sees |
 
 ### Limits
 
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.
 - PHPStan does not know the type of the field that `having()` gives its closure; write it: `fn(NumberExpression $n) => …`.
 - The sync was compared with core's by its queries, not run against a live store.
-- `pattern` is stored as it is written. JavaScript stores `/` as `\/`, so a pattern has to have it that way for both to give the same hash.
+- Patterns still differ from JavaScript in this: with the flag `i`, PCRE also takes `ſ` for `s` and the Kelvin sign for `k`; what a group matched in an earlier round of a repetition stays known; and patterns that PCRE cannot run are an error: a lookbehind of unlimited length, more than 65535 repetitions, more steps than `pcre.backtrack_limit`.
+- `count()` and string interpolation of a property give PHP's own `TypeError` and `Error`, without advice.

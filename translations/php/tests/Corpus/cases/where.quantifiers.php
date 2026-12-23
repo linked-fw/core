@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use function Linked\Tests\Corpus\entity;
 
+use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\People\Person;
 
 return [
@@ -35,5 +36,7 @@ return [
     'some-of-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->hobby->equals('Chess')->not())),
     'none-of-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->none(fn($f) => $f->hobby->equals('Chess')->not())),
     'every-of-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->every(fn($f) => $f->hobby->equals('Chess')->not())),
+    'untyped-relation' => fn() => Article::select('title')->where(fn($a) => $a->sources->some(fn($s) => $s->label->equals('Archive'))),
+    'untyped-relation-none' => fn() => Article::select('title')->where(fn($a) => $a->sources->none(fn($s) => $s->label->equals('Archive'))),
     'in-expression' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->name->length()->gt(3))),
 ];

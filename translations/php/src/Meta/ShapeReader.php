@@ -16,6 +16,7 @@ use Linked\Prefixes;
 use Linked\RdfList;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\Text\JavaScriptPattern;
 
 /**
  * Turns a shape class and its attributes into a {@see NodeShape}.
@@ -107,7 +108,11 @@ final class ShapeReader
             $property->name,
         ));
 
-        return self::with($inherited, ['id' => $shapeId . '.' . $inherited->label, 'maxCount' => 0]);
+        return self::with($inherited, [
+            'id' => $shapeId . '.' . $inherited->label,
+            // What core does: without a number of its own to replace, the property stays as it is.
+            'maxCount' => $inherited->statesMaxCount ? 0 : $inherited->maxCount,
+        ]);
     }
 
     private static function property(string $shapeId, \ReflectionProperty $property, Property $given, NodeShape $parent): PropertyShape
@@ -129,8 +134,7 @@ final class ShapeReader
                 }
             }
         }
-        // PHP keeps the type of a redeclared property, so there it adds nothing to what is inherited.
-        $type = $inherited === null ? TypeFacts::of($property, $given, $where) : new TypeFacts();
+        $type = $inherited === null ? TypeFacts::of($property, $given, $where) : TypeFacts::repeated($property);
         $datatype = $given->datatype instanceof Datatype ? $given->datatype->value : ($given->datatype === null ? null : Prefixes::resolve($given->datatype));
         $datatype ??= $given->shape === null && $given->class === null ? $type->datatype : null;
         $isLiteral = $datatype !== null;
@@ -175,15 +179,15 @@ final class ShapeReader
             self::iriOf($given->disjoint),
             self::iriOf($given->lessThan),
             self::iriOf($given->lessThanOrEquals),
-            $given->hasValue,
-            $given->defaultValue,
+            self::fixed($given->hasValue),
+            self::fixed($given->defaultValue),
             $given->minInclusive,
             $given->maxInclusive,
             $given->minExclusive,
             $given->maxExclusive,
             $given->minLength,
             $given->maxLength,
-            $given->pattern,
+            $given->pattern === null ? null : self::pattern($given->pattern, $given->patternFlags ?? ''),
             $given->patternFlags,
             $given->order,
             self::iriOf($given->group),
@@ -192,10 +196,25 @@ final class ShapeReader
             $given->deactivated ?? $inherited?->deactivated,
             $given->sortBy === null ? null : PropertyPath::from($given->sortBy),
             LiteralType::ofDatatype($datatype) ?? $type->literalType ?? $inherited->literalType ?? LiteralType::Any,
+            $given->list === null && ($given->maxCount ?? $type->maxCount) !== null,
         );
         Overrides::check($shape, $parent, $where);
 
         return $shape;
+    }
+
+    /** The pattern as every library stores it, when it is one that can be used. */
+    private static function pattern(string $pattern, string $flags): string
+    {
+        JavaScriptPattern::of($pattern, $flags);
+
+        return JavaScriptPattern::source($pattern);
+    }
+
+    /** The value, and of a date that may change a copy that does not. */
+    private static function fixed(string|int|float|bool|Node|\DateTimeInterface|null $value): string|int|float|bool|Node|\DateTimeImmutable|null
+    {
+        return $value instanceof \DateTimeInterface ? \DateTimeImmutable::createFromInterface($value) : $value;
     }
 
     /** @param array<string, mixed> $changes */

@@ -57,7 +57,7 @@ final class ShapesLayerTest extends TestCase
         if (isset($expected['error'])) {
             $this->expectException(LinkedException::class);
         }
-        $result = Shapes::with(Fixtures::SHAPES, $case);
+        $result = Shapes::with(self::registered($expected), $case);
 
         self::assertTrue(\array_key_exists('result', $expected) || \array_key_exists('turtle', $expected));
         self::assertSame($expected['result'] ?? $expected['turtle'] ?? null, self::plain($result));
@@ -69,19 +69,21 @@ final class ShapesLayerTest extends TestCase
     public function it_has_the_same_hash(string $id, \Closure $case): void
     {
         $expected = self::contract()[$id];
-        $given = $case();
-        if (\is_array($given)) {
-            $iri = 'https://example.org/T';
-            $data = $given;
-            $hash = ShapeHash::ofData($given, $iri);
-        } else {
-            $iri = ShapeData::of($given)->iri;
-            $data = ShapeData::of($given)->complete();
-            $hash = ShapeHash::of($given);
-        }
+        Shapes::with(self::registered($expected), static function () use ($case, $expected): void {
+            $given = $case();
+            if (\is_array($given)) {
+                $iri = 'https://example.org/T';
+                $data = $given;
+                $hash = ShapeHash::ofData($given, $iri);
+            } else {
+                $iri = ShapeData::of($given)->iri;
+                $data = ShapeData::of($given)->complete();
+                $hash = ShapeHash::of($given);
+            }
 
-        self::assertSame($expected['canonical'] ?? null, ShapeHash::canonical($data, $iri));
-        self::assertSame($expected['hash'] ?? null, $hash);
+            self::assertSame($expected['canonical'] ?? null, ShapeHash::canonical($data, $iri));
+            self::assertSame($expected['hash'] ?? null, $hash);
+        });
     }
 
     /** @param \Closure(ScriptedStore): (bool|list<SyncTask>) $case */
@@ -91,8 +93,7 @@ final class ShapesLayerTest extends TestCase
     {
         $expected = self::contract()[$id];
         $store = new ScriptedStore();
-        $registered = isset($expected['registered']) ? array_map(Fixtures::named(...), $expected['registered']) : Fixtures::SHAPES;
-        Shapes::with($registered, function () use ($case, $store, $expected): void {
+        Shapes::with(self::registered($expected), function () use ($case, $store, $expected): void {
             $tasks = $expected['tasks'] ?? [];
             // To sync one shape is one task, that is run at once.
             $isOne = !isset($expected['plan'][0]) && \count($tasks) === 1;
@@ -134,6 +135,16 @@ final class ShapesLayerTest extends TestCase
             return null;
         }
         self::fail('This should have failed.');
+    }
+
+    /**
+     * @param ContractCase $case
+     *
+     * @return list<class-string<Shape>>
+     */
+    private static function registered(array $case): array
+    {
+        return isset($case['registered']) ? array_map(Fixtures::named(...), $case['registered']) : Fixtures::SHAPES;
     }
 
     /** Shapes and properties as their IRIs. */

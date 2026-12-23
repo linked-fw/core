@@ -61,6 +61,7 @@ final class TurtleWriter
             $all[''] = $ownNamespace;
         }
         foreach ($all as $name => $namespace) {
+            self::utf8($namespace, 'A namespace');
             if (!Iri::isAbsolute($namespace)) {
                 throw new QueryException(\sprintf('The namespace of the prefix "%s" is no absolute IRI: "%s".', $name, $namespace));
             }
@@ -193,7 +194,7 @@ final class TurtleWriter
     private function literal(string|int|float|bool|\DateTimeInterface $value, ?string $datatype): string
     {
         if (\is_string($value)) {
-            return '"' . strtr($value, self::ESCAPES) . '"';
+            return '"' . strtr(self::utf8($value, 'A string'), self::ESCAPES) . '"';
         }
         [$text, $type] = match (true) {
             \is_bool($value) => [$value ? 'true' : 'false', self::XSD . 'boolean'],
@@ -206,6 +207,12 @@ final class TurtleWriter
         };
 
         return \sprintf('"%s"^^%s', $text, $this->iri($type));
+    }
+
+    /** The text itself; other bytes would not make Turtle. */
+    private static function utf8(string $text, string $what): string
+    {
+        return preg_match('//u', $text) === 1 ? $text : throw new QueryException(\sprintf('%s for Turtle is not valid UTF-8 (%s…).', $what, substr(json_encode($text, \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_THROW_ON_ERROR), 0, 40)));
     }
 
     private function statement(string $predicate, string $object): string
@@ -234,6 +241,7 @@ final class TurtleWriter
     /** Shortened with the longest namespace that leaves a name Turtle can write. */
     private function iri(string $iri): string
     {
+        self::utf8($iri, 'An IRI');
         $best = null;
         foreach ($this->prefixes as [$name, $namespace]) {
             if (\strlen($namespace) > \strlen($best[1] ?? '') && str_starts_with($iri, $namespace) && preg_match(self::LOCAL_NAME, substr($iri, \strlen($namespace))) === 1) {

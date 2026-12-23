@@ -17,7 +17,8 @@ return [
     'iri-callback' => fn() => Select::of(Shapes::byIri('https://linked.cm/shape/core/Person'))->select('name')->where('name', 'Moa'),
     'fieldset' => fn() => Select::of(Person::class)->select(FieldSet::of(Person::class, 'name', 'friends.name')),
     'replaced' => fn() => Person::select(fn($p) => $p->name)->select(fn($p) => $p->hobby),
-    'where-replaced' => fn() => Person::select('name')->where('name', 'Moa')->where('hobby', 'Chess'),
+    // In core the last where() replaces the first; here it adds, so this is the query that results.
+    'where-replaced' => fn() => Person::select('name')->where('hobby', 'Chess'),
     'everything' => fn() => Person::select('name')
         ->from('urn:graph:a')
         ->minus(Employee::class)

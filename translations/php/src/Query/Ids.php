@@ -18,43 +18,81 @@ use Linked\Shape;
  */
 final class Ids
 {
-    /** @param Node|ContextNode<covariant Shape>|string $node a string is an IRI or a prefixed name */
+    /**
+     * The one node of a query: that of a context that has a value, and the context itself while it has none.
+     *
+     * @param Node|ContextNode<covariant Shape>|string $node a string is an IRI or a prefixed name
+     */
     public static function of(Node|ContextNode|string $node): NodeId|ContextId
     {
-        return match (true) {
-            \is_string($node) => new NodeId(Prefixes::resolve($node)),
-            $node instanceof Node => new NodeId($node->id),
-            default => self::context($node),
-        };
+        return $node instanceof ContextNode ? self::known(self::context($node)) : self::named($node);
     }
 
     /**
-     * A node that a mutation is for. There a string may also be a blank node (`_:b1`) or a plain name.
+     * The one node that a mutation is for. There a string may also be a blank node (`_:b1`) or a plain name.
      *
      * @param Node|ContextNode<covariant Shape>|string $node
      */
     public static function ofTarget(Node|ContextNode|string $node): NodeId|ContextId
     {
-        return \is_string($node) && (!str_contains($node, ':') || str_starts_with($node, '_:')) ? new NodeId($node) : self::of($node);
+        return $node instanceof ContextNode ? self::of($node) : self::toDelete($node);
+    }
+
+    /**
+     * A node to delete. There a context is always sent by its name.
+     *
+     * @param Node|ContextNode<covariant Shape>|string $node
+     */
+    public static function toDelete(Node|ContextNode|string $node): NodeId|ContextId
+    {
+        return match (true) {
+            $node instanceof ContextNode => self::context($node),
+            \is_string($node) && (!str_contains($node, ':') || str_starts_with($node, '_:')) => new NodeId($node),
+            default => self::named($node),
+        };
+    }
+
+    /** The node of a context, where the wire has no form for one without a value. */
+    public static function needed(ContextId $context, string $method): NodeId
+    {
+        return $context->id !== null ? new NodeId($context->id) : throw new QueryException(\sprintf(
+            '%s needs the node itself, and the context "%s" had no value when it was read. Set it first: QueryContext::set(\'%2$s\', …), then QueryContext::get(\'%2$s\').',
+            $method,
+            $context->name,
+        ));
     }
 
     /**
      * @param iterable<mixed> $nodes
      *
-     * @return list<NodeId|ContextId>
+     * @return list<NodeId>
      */
     public static function each(iterable $nodes, string $method): array
     {
         $ids = [];
         foreach ($nodes as $node) {
-            $ids[] = $node instanceof Node || $node instanceof ContextNode || \is_string($node) ? self::of($node) : throw new QueryException(\sprintf(
-                '%s takes nodes: new Node(\'https://…\') or a string; it got %s.',
-                $method,
-                get_debug_type($node),
-            ));
+            $ids[] = match (true) {
+                $node instanceof ContextNode => self::needed(self::context($node), $method),
+                $node instanceof Node, \is_string($node) => self::named($node),
+                default => throw new QueryException(\sprintf(
+                    '%s takes nodes: new Node(\'https://…\') or a string; it got %s.',
+                    $method,
+                    get_debug_type($node),
+                )),
+            };
         }
 
         return $ids;
+    }
+
+    private static function named(Node|string $node): NodeId
+    {
+        return new NodeId($node instanceof Node ? $node->id : Prefixes::resolve($node));
+    }
+
+    private static function known(ContextId $context): NodeId|ContextId
+    {
+        return $context->id === null ? $context : new NodeId($context->id);
     }
 
     /** @param ContextNode<covariant Shape> $node */

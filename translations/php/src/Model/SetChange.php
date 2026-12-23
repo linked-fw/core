@@ -8,8 +8,8 @@ namespace Linked\Model;
 final readonly class SetChange
 {
     /**
-     * @param list<Value|NodeData>|null   $add
-     * @param list<NodeId|ContextId>|null $remove
+     * @param list<Value|NodeData>|null $add
+     * @param list<NodeId>|null         $remove
      */
     public function __construct(
         public ?array $add,

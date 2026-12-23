@@ -27,6 +27,12 @@ final class ListValue implements Selectable
         $this->refuse($name . '()');
     }
 
+    /** @internal */
+    public function getIterator(): never
+    {
+        $this->refuse('loop');
+    }
+
     public function __get(string $name): never
     {
         $this->refuse('"' . $name . '"');

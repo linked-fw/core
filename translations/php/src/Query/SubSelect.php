@@ -33,17 +33,13 @@ final class SubSelect implements Selectable
     /** @return self<TShape> */
     public function limit(int $limit): self
     {
-        $now = $this->selection;
-
-        return new self($this->path, new Selection($now->shape, $now->fields, $limit, $now->offset, $now->orderBy));
+        return new self($this->path, $this->selection->with(limit: Values::amount($limit, 'limit()')));
     }
 
     /** @return self<TShape> */
     public function offset(int $offset): self
     {
-        $now = $this->selection;
-
-        return new self($this->path, new Selection($now->shape, $now->fields, $now->limit, $offset, $now->orderBy));
+        return new self($this->path, $this->selection->with(offset: Values::amount($offset, 'offset()')));
     }
 
     /**
@@ -55,18 +51,16 @@ final class SubSelect implements Selectable
      */
     public function orderBy(\Closure|string|array $properties, string $direction = 'ASC'): self
     {
-        $now = $this->selection;
         $direction = Direction::of($direction);
         $keys = [];
-        foreach (Fields::sortKeys($properties, $now->shape) as $key) {
-            $property = $key instanceof Path ? $key->last() : null;
-            if ($property === null) {
-                throw new QueryException('orderBy() on a sub-select sorts by properties of its nodes, not by computed values or the node itself.');
+        foreach (Fields::sortKeys($properties, $this->selection->shape) as $key) {
+            if (!$key instanceof Path || \count($key->segments) !== 1 || $key->filter !== null) {
+                throw new QueryException('orderBy() on a sub-select sorts by properties of its own nodes: not by those of nodes further on, a filtered one, a computed value or the node itself.');
             }
-            $keys[] = [$property->label, $direction];
+            $keys[] = [$key->segments[0]->label, $direction];
         }
 
-        return new self($this->path, new Selection($now->shape, $now->fields, $now->limit, $now->offset, $keys));
+        return new self($this->path, $this->selection->with(orderBy: $keys));
     }
 
     /** @internal */

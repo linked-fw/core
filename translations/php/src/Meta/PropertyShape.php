@@ -58,6 +58,8 @@ final readonly class PropertyShape
         public ?PropertyPath $sortBy = null,
         /** What kind of literal queries take the value for. */
         public LiteralType $literalType = LiteralType::Any,
+        /** Whether the declaration itself says how many values at most, by its type or its options. */
+        public bool $statesMaxCount = false,
     ) {}
 
     /** Whether it may have more than one value. */
@@ -69,13 +71,33 @@ final readonly class PropertyShape
     /** Whether queries follow it to nodes, rather than read literals. */
     public function isRelation(): bool
     {
-        return $this->nodeKind !== NodeKind::Literal && ($this->nodeKind !== null || $this->datatype === null);
+        return $this->datatype === null
+            && ($this->valueShape !== null || $this->nodeKind !== NodeKind::Literal && $this->nodeKind !== NodeKind::BlankNodeOrLiteral);
+    }
+
+    /** Whether a relation may lead to literals too. */
+    public function mayLeadToLiterals(): bool
+    {
+        return $this->nodeKind === NodeKind::IriOrLiteral || $this->nodeKind === NodeKind::BlankNodeOrLiteral;
     }
 
     /** The shape its values are read as; the root shape when it does not say. */
     public function valueNodeShape(): NodeShape
     {
         return Shapes::of($this->valueShape ?? Shape::class);
+    }
+
+    /**
+     * The shape that the property says its values have: its value shape, or the first one for its class. Null
+     * when it names neither; for a class without a shape, the root shape.
+     */
+    public function describedShape(): ?NodeShape
+    {
+        return match (true) {
+            $this->valueShape !== null => Shapes::of($this->valueShape),
+            $this->class !== null => Shapes::describing(new Node($this->class))[0] ?? Shapes::of(Shape::class),
+            default => null,
+        };
     }
 
     /** `Person.name`, for messages. */

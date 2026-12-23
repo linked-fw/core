@@ -10,6 +10,7 @@ use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Condition as ModelCondition;
+use Linked\Model\Conditions;
 use Linked\Model\ContextId;
 use Linked\Model\NodeId;
 use Linked\Node;
@@ -57,10 +58,10 @@ class Delete extends Query
      */
     public function nodes(Node|ContextNode|string ...$nodes): static
     {
+        $this->refuseBoth($this->where !== null);
         $next = clone $this;
-        $next->ids = array_map(Ids::ofTarget(...), array_values($nodes));
-        $next->where = null;
         $next->isAll = false;
+        $next->ids = array_map(Ids::toDelete(...), array_values($nodes));
 
         return $next;
     }
@@ -68,23 +69,26 @@ class Delete extends Query
     /** Every node of the shape. */
     public function all(): static
     {
-        $next = $this->nodes();
         $this->refuseWithoutShape('all()');
+        $this->refuseBoth($this->where !== null);
+        $next = clone $this;
+        $next->ids = [];
         $next->isAll = true;
 
         return $next;
     }
 
     /**
-     * Every node that meets a condition; written like {@see Select::where()}.
+     * Every node that meets a condition, written like {@see Select::where()}. With several calls, all have to hold.
      *
      * @param \Closure(One<TShape>): Condition|string $condition
      */
     public function where(\Closure|string $condition, mixed ...$comparison): static
     {
         $this->refuseWithoutShape('where()');
-        $next = $this->nodes();
-        $next->where = Comparison::condition($condition, array_values($comparison), $this->shape);
+        $this->refuseBoth($this->ids !== [] || $this->isAll);
+        $next = clone $this;
+        $next->where = Conditions::and($this->where, Comparison::condition($condition, array_values($comparison), $this->shape));
 
         return $next;
     }
@@ -117,6 +121,14 @@ class Delete extends Query
             $this->ids !== [] => MutationEncoder::deleteIds($this->shape, $this->ids, $this->keepsIncoming),
             default => throw new QueryException('A delete needs to know which nodes: delete($node), deleteWhere(…) or deleteAll().'),
         };
+    }
+
+    /** Core would leave out the nodes or the condition without a word. */
+    private function refuseBoth(bool $hasOther): void
+    {
+        if ($hasOther) {
+            throw new QueryException('A delete is either of the nodes it is given (or all of them), or of those that meet a where(); not both.');
+        }
     }
 
     private function refuseWithoutShape(string $method): void
