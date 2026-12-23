@@ -176,7 +176,7 @@ def planning(*, force: bool, orphans: Orphans) -> Steps[list[Planned]]:
     if orphans == "none":
         return plan
     known |= {str(shape.id) for info in declared for shape in single_owner_shapes(info)}
-    owned = {_namespace(shape.__iri__) for shape in classes if not registry.is_built_in(shape)}
+    owned = {_namespace(shape.__shape__.id) for shape in classes if not registry.is_built_in(shape)}
     rows: Rows = yield NodeShape.select().from_graphs(graphs.default)
     for row in rows or ():
         iri = row["id"]

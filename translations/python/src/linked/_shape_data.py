@@ -87,7 +87,7 @@ def _property(shape: ShapeInfo, prop: PropertyInfo) -> Any:
         max_exclusive=prop.max_exclusive,
         min_length=prop.min_length,
         max_length=prop.max_length,
-        pattern=prop.pattern or None,
+        pattern=prop.pattern_source,
         has_value=prop.has_value,
         default_value=prop.default,
         value_shape=_node(prop.value_shape),

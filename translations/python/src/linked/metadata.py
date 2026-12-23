@@ -24,6 +24,9 @@ Term: TypeAlias = "str | bool | int | float | Node"
 NODE_KINDS = frozenset({sh.IRI, sh.BlankNode, sh.BlankNodeOrIRI})
 
 
+_LINE_ENDS = {"\n": "n", "\r": "r", "\u2028": "u2028", "\u2029": "u2029"}
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PropertyInfo:
     """One property of a shape: a SHACL property shape."""
@@ -77,6 +80,25 @@ class PropertyInfo:
     python_type: type = field(default=object, compare=False)
 
     @property
+    def pattern_source(self) -> str | None:
+        """The pattern as JavaScript, which reads it, writes it back: with `/` and the ends of
+        lines escaped."""
+        if self.pattern is None:
+            return None
+        text, escaped, in_class = [], False, False
+        for char in self.pattern:
+            if char in _LINE_ENDS:
+                text.append(_LINE_ENDS[char] if escaped else f"\\{_LINE_ENDS[char]}")
+            elif char == "/" and not escaped and not in_class:
+                text.append("\\/")
+            else:
+                text.append(char)
+            if not escaped and char in "[]":
+                in_class = char == "["
+            escaped = char == "\\" and not escaped
+        return "".join(text) or "(?:)"
+
+    @property
     def is_single(self) -> bool:
         """Whether the property reads as one value rather than a set."""
         return self.max_count is not None and self.max_count <= 1
@@ -122,7 +144,7 @@ class PropertyInfo:
             "maxExclusive": self.max_exclusive,
             "minLength": self.min_length,
             "maxLength": self.max_length,
-            "pattern": self.pattern,
+            "pattern": self.pattern_source,
             "patternFlags": self.pattern_flags or None,
             "defaultValue": _term(self.default),
             "sortBy": None if self.sort_by is None else path_data(self.sort_by),
