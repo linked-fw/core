@@ -1,7 +1,7 @@
 //! Named graphs as a whole: creating them, replacing or changing what is in them, and the record
 //! that the graph registry keeps of each.
 //!
-//! The kinds of graphs are shapes: [`OntologyGraph`](crate::OntologyGraph) and its siblings. Their
+//! The kinds of graphs are shapes: [`OntologyGraph`] and its siblings. Their
 //! records are read like any shape, and written with [`GraphShape`].
 //!
 //! ```

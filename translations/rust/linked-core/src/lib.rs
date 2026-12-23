@@ -109,6 +109,7 @@ pub mod prelude {
 /// What the derive writes calls to. Not for use by hand.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::ast::Ast;
     pub use crate::field_type::FieldType;
     pub use crate::handle::Trail;
     pub use crate::meta::{FieldSpec, PropertyDef, ShapeDef, ShapeMeta, ValueSpec};
@@ -117,6 +118,11 @@ pub mod __private {
 
     use crate::handle::{Cardinality, Node};
     use crate::shape::Handle;
+
+    /// Whatever stands for a path, as one.
+    pub fn to_path(path: impl Into<crate::Path>) -> crate::Path {
+        path.into()
+    }
 
     /// The handle on the node at the end of a path.
     pub fn handle<S, C, H: Handle<S, C>>(trail: Trail) -> H {

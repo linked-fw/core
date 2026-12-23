@@ -12,10 +12,10 @@ pub fn shape_iri(t: &mut Feature) {
 }
 
 pub fn shape_lists(t: &mut Feature) {
-    t.cannot("with-shape", "a list names one type, of its members: `List<Person>`");
-    t.cannot("with-datatype", COMPILER);
-    t.cannot("with-max-count", COMPILER);
-    t.cannot("with-node-kind", COMPILER);
+    t.no_compile("with-shape", "a list names one type, of its members: `List<Person>`");
+    t.no_compile("with-datatype", COMPILER);
+    t.no_compile("with-max-count", COMPILER);
+    t.no_compile("with-node-kind", COMPILER);
 }
 
 #[derive(Shape)]
@@ -26,9 +26,9 @@ struct RelativePath {
 }
 
 pub fn shape_paths(t: &mut Feature) {
-    t.cannot("empty-step", COMPILER);
+    t.no_compile("empty-step", COMPILER);
     t.shape::<RelativePath>("no-iri");
-    t.cannot("unclosed", COMPILER);
+    t.no_compile("unclosed", COMPILER);
 }
 
 #[derive(Shape)]
@@ -115,10 +115,10 @@ pub fn shape_inheritance(t: &mut Feature) {
 }
 
 pub fn shape_labels(t: &mut Feature) {
-    t.cannot("dollar", COMPILER);
-    t.cannot("and", COMPILER);
+    t.no_compile("dollar", COMPILER);
+    t.no_compile("and", COMPILER);
 }
 
 pub fn shape_owned_refusals(t: &mut Feature) {
-    t.cannot("without-shape", COMPILER);
+    t.no_compile("without-shape", COMPILER);
 }

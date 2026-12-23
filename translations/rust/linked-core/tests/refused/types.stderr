@@ -1,0 +1,103 @@
+error[E0277]: a shape cannot have a property of the type `List<Person>`
+  --> tests/refused/types.rs:12:5
+   |
+12 |     items: List<Person>,
+   |     ^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
+   |
+   = help: the trait `FieldType` is not implemented for `List<Person>`
+   = note: value types are `String`, the numbers, `bool`, `DateTime`, `Date`, `Resource` and structs with `#[derive(Shape)]`
+help: the trait `FieldType` is implemented for `List<T>`
+  --> src/field_type.rs
+   |
+   | impl<T: ListMember> FieldType for List<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0277]: a shape cannot have a property of the type `Option<NoShape>`
+  --> tests/refused/types.rs:48:5
+   |
+48 |     other: Option<NoShape>,
+   |     ^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
+   |
+   = help: the trait `FieldType` is not implemented for `Option<NoShape>`
+   = note: value types are `String`, the numbers, `bool`, `DateTime`, `Date`, `Resource` and structs with `#[derive(Shape)]`
+help: the trait `FieldType` is implemented for `Option<T>`
+  --> src/field_type.rs
+   |
+   | impl<T: ValueType> FieldType for Option<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0277]: a shape cannot have a property of the type `List<Person>`
+ --> tests/refused/types.rs:8:10
+  |
+8 | #[derive(Shape)]
+  |          ^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
+  |
+  = help: the trait `FieldType` is not implemented for `List<Person>`
+  = note: value types are `String`, the numbers, `bool`, `DateTime`, `Date`, `Resource` and structs with `#[derive(Shape)]`
+help: the trait `FieldType` is implemented for `List<T>`
+ --> src/field_type.rs
+  |
+  | impl<T: ListMember> FieldType for List<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: this error originates in the derive macro `Shape` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: a shape cannot have a property of the type `List<Person>`
+  --> tests/refused/types.rs:12:12
+   |
+12 |     items: List<Person>,
+   |            ^^^^^^^^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
+   |
+   = help: the trait `FieldType` is not implemented for `List<Person>`
+   = note: value types are `String`, the numbers, `bool`, `DateTime`, `Date`, `Resource` and structs with `#[derive(Shape)]`
+help: the trait `FieldType` is implemented for `List<T>`
+  --> src/field_type.rs
+   |
+   | impl<T: ListMember> FieldType for List<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0080]: evaluation panicked: `datatype` does not go with a `List`: a list has its own, and its members have the type `List` names
+  --> tests/refused/types.rs:18:35
+   |
+18 |     #[property(path = "field:x2", datatype = xsd::STRING)]
+   |                                   ^^^^^^^^ evaluation of `_::_` failed here
+
+error[E0080]: evaluation panicked: `max_count` does not go with a `List`: a list has its own, and its members have the type `List` names
+  --> tests/refused/types.rs:25:35
+   |
+25 |     #[property(path = "field:x3", max_count = 3)]
+   |                                   ^^^^^^^^^ evaluation of `_::_` failed here
+
+error[E0080]: evaluation panicked: `node_kind` does not go with a `List`: a list has its own, and its members have the type `List` names
+  --> tests/refused/types.rs:32:35
+   |
+32 |     #[property(path = "field:x4", node_kind = Iri)]
+   |                                   ^^^^^^^^^ evaluation of `_::_` failed here
+
+error[E0277]: a shape cannot have a property of the type `Option<NoShape>`
+  --> tests/refused/types.rs:45:10
+   |
+45 | #[derive(Shape)]
+   |          ^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
+   |
+   = help: the trait `FieldType` is not implemented for `Option<NoShape>`
+   = note: value types are `String`, the numbers, `bool`, `DateTime`, `Date`, `Resource` and structs with `#[derive(Shape)]`
+help: the trait `FieldType` is implemented for `Option<T>`
+  --> src/field_type.rs
+   |
+   | impl<T: ValueType> FieldType for Option<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the derive macro `Shape` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: a shape cannot have a property of the type `Option<NoShape>`
+  --> tests/refused/types.rs:48:12
+   |
+48 |     other: Option<NoShape>,
+   |            ^^^^^^^^^^^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
+   |
+   = help: the trait `FieldType` is not implemented for `Option<NoShape>`
+   = note: value types are `String`, the numbers, `bool`, `DateTime`, `Date`, `Resource` and structs with `#[derive(Shape)]`
+help: the trait `FieldType` is implemented for `Option<T>`
+  --> src/field_type.rs
+   |
+   | impl<T: ValueType> FieldType for Option<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -2,6 +2,7 @@
 //! gives is compared with the bytes in the contract. A case without a query fails its feature.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 
 use linked_core::{Error, FieldSet, Query, Shape};
 use serde_json::Value;
@@ -33,6 +34,7 @@ pub struct Feature {
     /// The cases of the feature: the JSON, or nothing for one that is refused.
     expected: BTreeMap<String, Option<String>>,
     seen: BTreeSet<String>,
+    refused_by_compiler: usize,
     impossible: Vec<(String, &'static str)>,
     failures: Vec<String>,
 }
@@ -53,6 +55,7 @@ impl Feature {
             id,
             expected: expected.collect(),
             seen: BTreeSet::new(),
+            refused_by_compiler: 0,
             impossible: Vec::new(),
             failures: Vec::new(),
         }
@@ -93,7 +96,38 @@ impl Feature {
         self.compare(case, S::shape().check().map(|()| String::new()));
     }
 
-    /// A case that does not compile. Those that the contract refuses are in `tests/refused`.
+    /// A case that core refuses because of the order of `condition & quantifier`. Here both orders
+    /// work and give the JSON of the quantifier first.
+    pub fn either_order(&mut self, case: &str, query: impl ToJson, quantifier_first: impl ToJson) {
+        let id = format!("{}/{case}", self.id);
+        match self.expect(case) {
+            Some(None) => {
+                let (json, first) = (query.json(), quantifier_first.json());
+                if json.is_err() || json.as_ref().ok() != first.as_ref().ok() {
+                    self.failures.push(format!("{id}\n  got  {json:?}\n  want {first:?}"));
+                }
+            }
+            Some(Some(_)) => self.failures.push(format!("{id}: has JSON of its own")),
+            None => {}
+        }
+    }
+
+    /// A case that the contract refuses and the compiler too. `tests/refused` shows it, under
+    /// its id.
+    pub fn no_compile(&mut self, case: &str, reason: &'static str) {
+        let id = format!("{}/{case}", self.id);
+        match self.expect(case) {
+            Some(None) if shown_to_be_refused(&id) => {
+                println!("refused by the compiler: {id}: {reason}");
+                self.refused_by_compiler += 1;
+            }
+            Some(None) => self.failures.push(format!("{id}: no example in tests/refused")),
+            Some(Some(_)) => self.failures.push(format!("{id}: has JSON, so it must be expressible")),
+            None => {}
+        }
+    }
+
+    /// A case with JSON that cannot be written in Rust.
     pub fn cannot(&mut self, case: &str, reason: &'static str) {
         if self.expect(case).is_some() {
             self.impossible.push((format!("{}/{case}", self.id), reason));
@@ -106,10 +140,29 @@ impl Feature {
         for (case, reason) in &self.impossible {
             println!("not expressible: {case}: {reason}");
         }
-        let passed = self.expected.len() - self.impossible.len();
-        println!("{}: {passed} cases, {} not expressible", self.id, self.impossible.len());
+        println!(
+            "{}: {} cases, {} of them refused by the compiler, {} not expressible",
+            self.id,
+            self.expected.len(),
+            self.refused_by_compiler,
+            self.impossible.len()
+        );
         assert!(self.failures.is_empty(), "{} failures\n{}", self.failures.len(), self.failures.join("\n"));
     }
+}
+
+fn shown_to_be_refused(id: &str) -> bool {
+    static EXAMPLES: OnceLock<String> = OnceLock::new();
+    let examples = EXAMPLES.get_or_init(|| {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/refused");
+        let files = std::fs::read_dir(dir).expect("tests/refused");
+        let paths = files.map(|file| file.expect("a file").path());
+        paths
+            .filter(|path| path.extension().is_some_and(|kind| kind == "rs"))
+            .map(|path| contract::read(&path))
+            .collect()
+    });
+    examples.lines().any(|line| line.trim().strip_prefix("// ") == Some(id))
 }
 
 pub fn run(id: &'static str, cases: fn(&mut Feature)) {

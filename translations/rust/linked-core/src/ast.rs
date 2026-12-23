@@ -9,6 +9,7 @@ use crate::meta::{PropertyMeta, ShapeMeta};
 pub type Segments = Vec<&'static PropertyMeta>;
 
 #[derive(Clone, Debug)]
+#[doc(hidden)]
 pub enum Ast {
     Text(String),
     Number(f64),
@@ -43,13 +44,14 @@ pub struct Quantified {
     pub chain: Vec<(Logic, Ast)>,
 }
 
+#[doc(hidden)]
 impl Ast {
     pub fn call(name: &'static str, args: impl IntoIterator<Item = Ast>) -> Ast {
         Ast::Call(name, args.into_iter().collect())
     }
 
     /// The opposite. A quantifier turns into another quantifier, anything else is wrapped.
-    pub fn not(self) -> Ast {
+    pub fn negated(self) -> Ast {
         match self {
             Ast::Quantified(quantified) => {
                 let quantified = Arc::unwrap_or_clone(quantified);
@@ -57,7 +59,7 @@ impl Ast {
                     let logic = if logic == Logic::And { Logic::Or } else { Logic::And };
                     let link = match link {
                         Ast::Call("not", args) if args.len() == 1 => args[0].clone(),
-                        link => link.not(),
+                        link => link.negated(),
                     };
                     (logic, link)
                 });
@@ -73,7 +75,8 @@ impl Ast {
         }
     }
 
-    /// `self` and/or `other`; a quantifier keeps a chain, anything else nests.
+    /// `self` and/or `other`; anything but a quantifier nests. The wire has quantifiers only in
+    /// front, so one on the right changes places with what it follows.
     pub fn join(self, logic: Logic, other: Ast) -> Ast {
         match (self, other) {
             (Ast::Quantified(quantified), other) => {
@@ -81,11 +84,7 @@ impl Ast {
                 quantified.chain.push((logic, other));
                 Ast::Quantified(Arc::new(quantified))
             }
-            (_, Ast::Quantified(_)) => Ast::Invalid(
-                "A condition on the members of a relation (any, all, none) must come first: \
-                 write `quantifier & condition`."
-                    .to_owned(),
-            ),
+            (other, quantified @ Ast::Quantified(_)) => quantified.join(logic, other),
             (left, right) => Ast::call(if logic == Logic::And { "and" } else { "or" }, [left, right]),
         }
     }
@@ -98,6 +97,15 @@ impl Ast {
                 quantified.predicate.calls(names)
                     || quantified.chain.iter().any(|(_, link)| link.calls(names))
             }
+            _ => false,
+        }
+    }
+
+    /// Whether it holds the number of values of a property.
+    pub fn counts_a_path(&self) -> bool {
+        match self {
+            Ast::Call("count", args) => matches!(&args[..], [Ast::Path(path)] if !path.is_empty()),
+            Ast::Call(_, args) => args.iter().any(Ast::counts_a_path),
             _ => false,
         }
     }

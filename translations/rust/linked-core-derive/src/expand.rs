@@ -303,7 +303,7 @@ fn read_path(setting: &Setting) -> Result<TokenStream> {
     let value = setting.value()?;
     match as_text(value) {
         Some(text) => path::parse(&text).map_err(|problem| Error::new(value.span(), problem)),
-        None => Ok(quote_spanned!(value.span()=> Path::from(#value))),
+        None => Ok(quote_spanned!(value.span()=> to_path(#value))),
     }
 }
 
@@ -416,6 +416,12 @@ fn write(
                 }
             }
 
+            impl<S: #krate::Shape, C: #krate::Cardinality> #krate::expr::Member<#krate::expr::kind::Ref> for #handle<S, C> {
+                fn into_member(self) -> #krate::__private::Ast {
+                    #krate::expr::Member::into_member(#krate::AsNode::as_node(&self).clone())
+                }
+            }
+
             impl<S: #krate::Shape, C: #krate::Cardinality> #krate::Handle<S, C> for #handle<S, C> {
                 fn wrap(node: #krate::Node<S, C>) -> Self {
                     #handle(#krate::Handle::wrap(node))
@@ -433,6 +439,7 @@ fn write(
                             #(.property({
                                 #[allow(unused_imports)]
                                 use #krate::{path::*, NodeKind, Path};
+                                use #krate::__private::to_path;
                                 #krate::__private::PropertyDef::new(#labels, #paths, <#types as #krate::FieldType>::spec())
                                     #property_calls
                             }))*

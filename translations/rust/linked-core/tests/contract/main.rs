@@ -3,6 +3,7 @@
 mod cases;
 mod contract;
 mod lock;
+mod matrix;
 mod metadata;
 mod shapes;
 mod suite;

@@ -119,31 +119,83 @@ pub trait Operands<K> {
     fn into_asts(self) -> Vec<Ast>;
 }
 
-impl<K, T: Operand<K>, const N: usize> Operands<K> for [T; N] {
-    fn into_asts(self) -> Vec<Ast> {
-        self.into_iter().map(Operand::into_ast).collect()
+/// One of several values of the kind `K`: what can be compared, and paths to nodes, which have no
+/// form on the wire outside a list.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a `{K}` value",
+    label = "expected a list of `{K}` values",
+    note = "text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, \
+            and nodes take an `Iri` (`iri(\"https://…\")`), a `Context` or a path, never a plain string"
+)]
+pub trait Member<K> {
+    #[doc(hidden)]
+    fn into_member(self) -> Ast;
+}
+
+impl<K, T: Operand<K>> Member<K> for T {
+    fn into_member(self) -> Ast {
+        self.into_ast()
     }
 }
 
-impl<K, T: Operand<K>> Operands<K> for Vec<T> {
-    fn into_asts(self) -> Vec<Ast> {
-        self.into_iter().map(Operand::into_ast).collect()
+impl<S, C> Member<Ref> for Node<S, C> {
+    fn into_member(self) -> Ast {
+        self.trail.to_ast()
     }
 }
 
-impl<K, T: Operand<K> + Clone> Operands<K> for &[T] {
-    fn into_asts(self) -> Vec<Ast> {
-        self.iter().cloned().map(Operand::into_ast).collect()
+/// What [`concat()`] and the method of the same name add up: one text or several.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not text to put together",
+    label = "expected a text, or several: `[a, b]` or `(a, b)`"
+)]
+pub trait TextParts {
+    #[doc(hidden)]
+    fn into_parts(self) -> Vec<Ast>;
+}
+
+impl<T: Operands<Text>> TextParts for T {
+    fn into_parts(self) -> Vec<Ast> {
+        self.into_asts()
     }
 }
 
-impl<K, T: Operand<K> + Clone, const N: usize> Operands<K> for &[T; N] {
+macro_rules! one_text {
+    ($($type:ty)*) => {$(
+        impl TextParts for $type {
+            fn into_parts(self) -> Vec<Ast> {
+                vec![Operand::<Text>::into_ast(self)]
+            }
+        }
+    )*};
+}
+one_text!(&str String &String Expr<Text> Prop<Text, One>);
+
+impl<K, T: Member<K>, const N: usize> Operands<K> for [T; N] {
+    fn into_asts(self) -> Vec<Ast> {
+        self.into_iter().map(Member::into_member).collect()
+    }
+}
+
+impl<K, T: Member<K>> Operands<K> for Vec<T> {
+    fn into_asts(self) -> Vec<Ast> {
+        self.into_iter().map(Member::into_member).collect()
+    }
+}
+
+impl<K, T: Member<K> + Clone> Operands<K> for &[T] {
+    fn into_asts(self) -> Vec<Ast> {
+        self.iter().cloned().map(Member::into_member).collect()
+    }
+}
+
+impl<K, T: Member<K> + Clone, const N: usize> Operands<K> for &[T; N] {
     fn into_asts(self) -> Vec<Ast> {
         self.as_slice().into_asts()
     }
 }
 
-impl<K, T: Operand<K> + Clone> Operands<K> for &Vec<T> {
+impl<K, T: Member<K> + Clone> Operands<K> for &Vec<T> {
     fn into_asts(self) -> Vec<Ast> {
         self.as_slice().into_asts()
     }
@@ -151,11 +203,11 @@ impl<K, T: Operand<K> + Clone> Operands<K> for &Vec<T> {
 
 macro_rules! operand_tuples {
     ($(($($name:ident)*))*) => {$(
-        impl<K, $($name: Operand<K>),*> Operands<K> for ($($name,)*) {
+        impl<K, $($name: Member<K>),*> Operands<K> for ($($name,)*) {
             fn into_asts(self) -> Vec<Ast> {
                 #[allow(non_snake_case)]
                 let ($($name,)*) = self;
-                vec![$($name.into_ast()),*]
+                vec![$($name.into_member()),*]
             }
         }
     )*};
@@ -259,16 +311,9 @@ impl<S: Shape> Operand<Any> for Context<S> {
     }
 }
 
-/// Paths to nodes can be members of a list, `is_in([p.first_pet().this(), …])`; comparing two
-/// paths to nodes has no form on the wire.
 impl<S, C> Operands<Ref> for Node<S, C> {
     fn into_asts(self) -> Vec<Ast> {
         vec![self.trail.to_ast()]
-    }
-}
-impl<S, C, const N: usize> Operands<Ref> for [Node<S, C>; N] {
-    fn into_asts(self) -> Vec<Ast> {
-        self.iter().map(|node| node.trail.to_ast()).collect()
     }
 }
 
@@ -394,7 +439,7 @@ macro_rules! literal_methods {
             /// There is a value.
             is_defined() -> Bool = |x| Ast::call("BOUND", [x]);
             /// There is no value.
-            is_not_defined() -> Bool = |x| Ast::call("BOUND", [x]).not();
+            is_not_defined() -> Bool = |x| Ast::call("BOUND", [x]).negated();
             /// The value, or this one where there is none.
             default_to(value: impl Operand<$kind>) -> $kind = |x| Ast::call("COALESCE", [x, value.into_ast()]);
             /// The value as text.
@@ -454,7 +499,7 @@ macro_rules! text_methods {
     () => {
         methods! {
             /// The text followed by these, a tuple or a list: `name.concat((" (", p.hobby(), ")"))`.
-            concat(parts: impl Operands<Text>) -> Text = |x| membership("CONCAT", x, parts);
+            concat(parts: impl TextParts) -> Text = |x| Ast::call("CONCAT", std::iter::once(x).chain(parts.into_parts()));
             /// Whether this text occurs in it.
             contains(text: impl Operand<Text>) -> Bool = |x| Ast::call("CONTAINS", [x, text.into_ast()]);
             /// Whether it starts with this text.
@@ -596,20 +641,20 @@ pub trait Condition {
     fn into_condition(self) -> Ast;
 }
 
-/// A condition on single values: every [`Condition`] but one on the members of a relation, which
-/// has to come first when conditions are combined.
+/// A condition on single values: every [`Condition`] but one on the members of a relation.
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot follow this condition",
-    label = "put `any`, `all`, `none` first: `quantifier & condition`",
-    note = "the wire has no form for `condition & quantifier`; the order does not change the meaning"
+    message = "`{Self}` is no condition on single values",
+    label = "expected a comparison or a boolean property",
+    note = "`any`, `all` and `none` ask about the members of a relation; only a filter can do that"
 )]
 pub trait SingleCondition: Condition {}
 
 macro_rules! conditions {
-    ($($type:ty),*) => {$(
+    ($($type:ty => |$x:ident| $condition:expr;)*) => {$(
         impl Condition for $type {
             fn into_condition(self) -> Ast {
-                self.as_ast()
+                let $x = self.as_ast();
+                $condition
             }
         }
         impl SingleCondition for $type {}
@@ -625,15 +670,33 @@ macro_rules! conditions {
                 Expr::new(self.as_ast().join(Logic::Or, other.into_condition()))
             }
         }
+        impl ops::BitAnd<Exists> for $type {
+            type Output = Exists;
+            fn bitand(self, other: Exists) -> Exists {
+                other & self
+            }
+        }
+        impl ops::BitOr<Exists> for $type {
+            type Output = Exists;
+            fn bitor(self, other: Exists) -> Exists {
+                other | self
+            }
+        }
         impl ops::Not for $type {
             type Output = Expr<Bool>;
             fn not(self) -> Expr<Bool> {
-                Expr::new(self.as_ast().not())
+                Expr::new(self.as_ast().negated())
             }
         }
     )*};
 }
-conditions!(Expr<Bool>, Prop<Bool, One>, Expr<Any>, Prop<Any, One>);
+conditions! {
+    Expr<Bool> => |x| x;
+    Expr<Any> => |x| x;
+    // A property on its own asks whether it is true. Core cannot read a path without a comparison.
+    Prop<Bool, One> => |x| Ast::call("=", [x, Ast::Bool(true)]);
+    Prop<Any, One> => |x| Ast::call("=", [x, Ast::Bool(true)]);
+}
 
 impl Condition for Exists {
     fn into_condition(self) -> Ast {
@@ -658,7 +721,7 @@ impl<T: Condition> ops::BitOr<T> for Exists {
 impl ops::Not for Exists {
     type Output = Exists;
     fn not(self) -> Exists {
-        Exists { ast: self.ast.not() }
+        Exists { ast: self.ast.negated() }
     }
 }
 
@@ -677,8 +740,8 @@ pub fn count() -> Expr<Number> {
 }
 
 /// Texts one after the other, at least two: `concat((p.name(), " & ", p.hobby()))`.
-pub fn concat(parts: impl Operands<Text>) -> Expr<Text> {
-    at_least_two("CONCAT", "concat", parts.into_asts())
+pub fn concat(parts: impl TextParts) -> Expr<Text> {
+    at_least_two("CONCAT", "concat", parts.into_parts())
 }
 
 /// The first of these that has a value, at least two: `first_defined((p.hobby(), p.name(), "none"))`.

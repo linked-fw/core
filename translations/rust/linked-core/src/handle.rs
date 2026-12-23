@@ -63,15 +63,27 @@ impl Trail {
         self
     }
 
-    /// The path as a value. A filter inside it has no place there and is left out.
+    /// The path as a value. The wire has no place for a filter inside it.
     pub(crate) fn to_ast(&self) -> Ast {
-        if let Some(problem) = &self.problem {
-            return Ast::Invalid(problem.clone());
+        if let Some(problem) = self.no_value() {
+            return Ast::Invalid(problem);
         }
         match &self.context {
             Some(name) => Ast::Context(name.clone(), self.path.last().map(|property| property.label.clone())),
             None => Ast::Path(self.path.clone()),
         }
+    }
+
+    fn no_value(&self) -> Option<String> {
+        self.problem.clone().or_else(|| {
+            self.filter.as_ref().map(|_| {
+                format!(
+                    "The filter() inside '{}' would be lost in a condition or a computed value: put its \
+                     condition into any(), all() or none() of the relation.",
+                    self.labels()
+                )
+            })
+        })
     }
 
     pub(crate) fn labels(&self) -> String {
@@ -90,8 +102,8 @@ impl Trail {
     }
 
     pub(crate) fn quantified(&self, predicate: Ast, negated: bool) -> Ast {
-        if let Some(problem) = &self.problem {
-            return Ast::Invalid(problem.clone());
+        if let Some(problem) = self.no_value() {
+            return Ast::Invalid(problem);
         }
         if self.context.is_some() {
             return Ast::Invalid(context_problem("asked about its members"));
@@ -199,7 +211,7 @@ impl Deref for Count {
 
 /// A condition on the members of a relation, made by `any`, `all` or `none`.
 ///
-/// When it is combined with other conditions, it goes first: `quantifier & condition`.
+/// It combines with other conditions in either order; the wire has it first.
 #[derive(Clone, Debug)]
 #[must_use = "a condition does nothing until a query uses it"]
 pub struct Exists {
@@ -317,7 +329,7 @@ impl<S: Shape> Node<S, One> {
 
     /// Whether there is no node.
     pub fn is_not_defined(&self) -> Expr<Bool> {
-        Expr::new(self.call("BOUND", []).not())
+        Expr::new(self.call("BOUND", []).negated())
     }
 
     /// The IRI of the node as text.
@@ -356,7 +368,7 @@ impl<S: Shape> Node<S, Many> {
 
     /// Holds when every node meets the condition, also when there is none.
     pub fn all<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        let predicate = condition(self.member()).into_condition().not();
+        let predicate = condition(self.member()).into_condition().negated();
         Exists { ast: self.trail.quantified(predicate, true) }
     }
 

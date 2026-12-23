@@ -398,7 +398,8 @@ impl NodeData {
         NodeData { problem, ..NodeData::of::<Dynamic, T>(shape, data) }
     }
 
-    /// Names the node. Without a name the store gives it one.
+    /// Names the node. Without a name the store gives it one. The id is written as it is given: a
+    /// prefix in it stays.
     pub fn with_id(mut self, id: impl Into<NodeId>) -> Self {
         self.id = Some(id.into());
         self
@@ -440,6 +441,12 @@ fn merge(changes: Vec<Change>) -> Vec<Change> {
                 if let Some(less) = less {
                     remove.get_or_insert_with(Vec::new).extend(less);
                 }
+            }
+            (Action::Edit { .. }, _) | (_, Action::Edit { .. }) => {
+                known.trail.problem = Some(format!(
+                    "'{}' is replaced and also added to or removed from: do one of them.",
+                    known.trail.path[0].label()
+                ));
             }
             (known, action) => *known = action,
         }
@@ -502,6 +509,15 @@ pub(crate) fn stored_id(source: IdSource) -> Result<String, String> {
     }
 }
 
+/// The IRI of a node inside the data, written as it was given.
+fn given_id(source: IdSource) -> Result<String, String> {
+    match source {
+        IdSource::Text(text) if text.is_empty() => Err("The id of a node cannot be empty.".to_owned()),
+        IdSource::Text(text) => Ok(text),
+        source => read_id(source),
+    }
+}
+
 /// A target or an id to delete: a name, or a context by its own name.
 fn target_json(source: IdSource, context_by_value: bool) -> Result<Json, String> {
     match source {
@@ -557,7 +573,7 @@ impl Encoder {
     ) -> Json {
         let mut out = Object::new();
         if let Some(id) = id {
-            let id = stored_id(id.0.clone());
+            let id = given_id(id.0.clone());
             out.put_some("__id", self.take(id).map(Json::String));
         }
         if named {
@@ -593,7 +609,7 @@ impl Encoder {
                 }
                 if let Some(remove) = remove {
                     let ids = remove.iter().filter_map(|id| {
-                        let id = stored_id(id.0.clone());
+                        let id = given_id(id.0.clone());
                         self.take(id).map(Json::String)
                     });
                     out.put("@remove", ids.collect());
@@ -605,7 +621,15 @@ impl Encoder {
 
     fn datum(&mut self, property: &'static PropertyMeta, value: &Data) -> Json {
         match value {
-            Data::Value(ast) => self.computed(ast),
+            Data::Value(ast) => {
+                if ast.counts_a_path() {
+                    self.problem(format!(
+                        "'{}' cannot be set to something computed from a count: read the count first and set the number.",
+                        property.label()
+                    ));
+                }
+                self.computed(ast)
+            }
             Data::List(_) => {
                 self.problem(format!("A list inside a list is no value of '{}'.", property.label()));
                 Json::Null
@@ -615,7 +639,7 @@ impl Encoder {
                     self.problem(problem.clone());
                 }
                 if let Some(id) = node.reference() {
-                    let id = stored_id(id.0.clone());
+                    let id = given_id(id.0.clone());
                     return self.take(id).map_or(Json::Null, |id| Json::single("@id", Json::String(id)));
                 }
                 let expected = property.value_shape();

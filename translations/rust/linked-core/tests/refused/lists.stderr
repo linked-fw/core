@@ -1,0 +1,107 @@
+error[E0599]: `ListProp<String>` is not an iterator
+  --> tests/refused/lists.rs:11:54
+   |
+11 |     let _ = Article::query().filter(|a| a.keywords().eq("x"));
+   |                                                      ^^ `ListProp<String>` is not an iterator
+   |
+  ::: src/handle.rs
+   |
+   | pub struct ListProp<T> {
+   | ---------------------- doesn't satisfy `ListProp<String>: Iterator`
+   |
+   = note: the following trait bounds were not satisfied:
+           `ListProp<String>: Iterator`
+           which is required by `&mut ListProp<String>: Iterator`
+
+error[E0599]: no method named `is_in` found for struct `ListProp<T>` in the current scope
+  --> tests/refused/lists.rs:13:54
+   |
+13 |     let _ = Article::query().filter(|a| a.keywords().is_in(["x"]));
+   |                                         -            ^^^^^ method not found in `ListProp<String>`
+   |                                         |
+   |                                         method `is_in` is available on `&ArticleFields`
+
+error[E0599]: no method named `count_distinct` found for struct `ListProp<T>` in the current scope
+  --> tests/refused/lists.rs:15:50
+   |
+15 |     let _ = Article::select(|a| a.contributors().count_distinct());
+   |                                 -                ^^^^^^^^^^^^^^ method not found in `ListProp<Resource>`
+   |                                 |
+   |                                 method `count_distinct` is available on `&ArticleFields`
+
+error[E0599]: no method named `select` found for struct `ListProp<T>` in the current scope
+  --> tests/refused/lists.rs:17:50
+   |
+17 |     let _ = Article::select(|a| a.contributors().select(|c| c.label()));
+   |                                 -                ^^^^^^ this is an associated function, not a method
+   |                                 |
+   |                                 method `select` is available on `&ArticleFields`
+   |
+   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter
+note: the candidate is defined in the trait `linked_core::Queries`
+  --> src/shape.rs
+   |
+   |     fn select<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> Select<Self> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: use associated function syntax instead
+   |
+17 -     let _ = Article::select(|a| a.contributors().select(|c| c.label()));
+17 +     let _ = Article::select(|a| ListProp<Resource>::select(|c| c.label()));
+   |
+help: there is a method `set` with a similar name
+   |
+17 -     let _ = Article::select(|a| a.contributors().select(|c| c.label()));
+17 +     let _ = Article::select(|a| a.contributors().set(|c| c.label()));
+   |
+
+error[E0599]: `ListProp<Resource>` is not an iterator
+  --> tests/refused/lists.rs:19:50
+   |
+19 |     let _ = Article::select(|a| a.contributors().filter(|c| c.is_iri()));
+   |                                                  ^^^^^^ `ListProp<Resource>` is not an iterator
+   |
+  ::: src/handle.rs
+   |
+   | pub struct ListProp<T> {
+   | ---------------------- doesn't satisfy `ListProp<Resource>: Iterator`
+   |
+   = note: the following trait bounds were not satisfied:
+           `ListProp<Resource>: Iterator`
+           which is required by `&mut ListProp<Resource>: Iterator`
+
+error[E0599]: no method named `cast` found for struct `ListProp<T>` in the current scope
+  --> tests/refused/lists.rs:21:50
+   |
+21 |     let _ = Article::select(|a| a.contributors().cast::<Person>());
+   |                                 -                ^^^^ method not found in `ListProp<Resource>`
+   |                                 |
+   |                                 method `cast` is available on `&ArticleFields`
+
+error[E0277]: `&str` is not a list of values for this property
+  --> tests/refused/lists.rs:23:50
+   |
+23 |     let _ = Article::update(|a| a.keywords().set("a"));
+   |                                              --- ^^^ expected a list, such as `[a, b]`
+   |                                              |
+   |                                              required by a bound introduced by this call
+   |
+   = help: the trait `linked_core::Values<Literals<linked_core::expr::kind::Text>>` is not implemented for `&str`
+   = help: the following other types implement trait `linked_core::Values<Slot>`:
+             `&Vec<T>` implements `linked_core::Values<L>`
+             `&[T; N]` implements `linked_core::Values<L>`
+             `&[T]` implements `linked_core::Values<L>`
+             `()` implements `linked_core::Values<Slot>`
+             `(A, B)` implements `linked_core::Values<Slot>`
+             `(A, B, C)` implements `linked_core::Values<Slot>`
+             `(A, B, C, D)` implements `linked_core::Values<Slot>`
+             `(A, B, C, D, E)` implements `linked_core::Values<Slot>`
+           and $N others
+note: required by a bound in `linked_core::mutation::<impl ListProp<T>>::set`
+  --> src/mutation.rs
+   |
+   |     pub fn set(&self, members: impl Values<T::Slot>) -> Change {
+   |                                     ^^^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl ListProp<T>>::set`
+help: use a unary tuple instead
+   |
+23 |     let _ = Article::update(|a| a.keywords().set(("a",)));
+   |                                                  +   ++

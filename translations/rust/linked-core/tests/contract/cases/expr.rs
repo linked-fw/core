@@ -30,7 +30,7 @@ pub fn expr_arithmetic(t: &mut Feature) {
     t.case("nested-argument", Metric::select(|m| (m.score() * (m.rating() + 1)).named("x")));
     t.case("nested-path", Article::select(|a| (a.word_count() + a.author().name().len()).named("x")));
     t.case("power-zero", Metric::select(|m| m.count().pow(0).named("x")));
-    t.cannot("power-fraction", "an exponent is a whole number, `u32`");
+    t.no_compile("power-fraction", "an exponent is a whole number, `u32`");
     t.case("power-large", Metric::select(|m| m.count().pow(21).named("x")));
 }
 

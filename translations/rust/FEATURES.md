@@ -1,0 +1,113 @@
+# Features
+
+What the contract asks of a library, and how it reads here. The rows are those of `features.json`; the suite fails when they differ. The queries of every feature are in `linked-core/tests/contract/cases`, one test per feature: `cargo test --test contract features::select_fields`.
+
+| Status | Meaning |
+| --- | --- |
+| `done` | every case gives the JSON of the contract, or is refused where the contract refuses it |
+| `done, 1 n/a` | the same, but for a case that Rust cannot express |
+| `todo` | not there yet |
+
+## Layer `dsl`
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `shape.iri` | done | `#[shape(package = "@example/notes", name = "Article")]`, `Package::new("acme").base_uri("…")` | `shape::shape_iri`, 3 |
+| `shape.options` | done | `#[shape(target_class = "…", description = "…", closed, ignored_properties = […], dependent, shared_target_class)]` | `metadata` |
+| `shape.cardinality` | done | the type: `T`, `Option<T>`, `Vec<T>`; `min_count`, `max_count`, `required` | `metadata` |
+| `shape.literal` | done | the type: `String`, numbers, `bool`, `DateTime`, `Date`; `datatype = xsd::DECIMAL` | `metadata` |
+| `shape.relation` | done | `Option<Box<Person>>`, `Vec<Person>`, `Resource`; `class = "…"` | `metadata` |
+| `shape.node-kind` | done | `node_kind = IriOrLiteral`; `Anything` for nodes and literals | `metadata` |
+| `shape.owned` | done | `contains` on the property, `dependent` on the shape | `metadata` |
+| `shape.constraints` | done | `one_of`, `has_value`, `pattern`, `min_length`, `max_inclusive`, `less_than`, `disjoint`, … | `metadata` |
+| `shape.display` | done | `name`, `description`, `order`, `group`, `display_rank`, `display_hidden`, `sort_by`, `deactivated` | `metadata` |
+| `shape.lists` | done | `keywords: List<String>` | `shape::shape_lists`, 4 |
+| `shape.paths` | done | `path = "^ex:knows/ex:name"`, `path = [inv(iri("…")), iri("…").into()]` | `shape::shape_paths`, 3 |
+| `shape.inheritance` | done | `#[shape(extends = Person)]`, `disallow`; checked by `ShapeMeta::check` and by every query | `shape::shape_inheritance`, 10 |
+| `shape.labels` | done | field names in camel case, or `label = "…"` | `shape::shape_labels`, 2 |
+| `shape.owned-refusals` | done | `contains` needs a shape as the type | `shape::shape_owned_refusals`, 1 |
+| `select.fields` | done | `Person::select(\|p\| (p.name(), p.friends().name()))` | `select::select_fields`, 22 |
+| `select.object` | done | `p.name().named("title")`, `fields! { title: p.name() }` | `select::select_object`, 7 |
+| `select.subselect` | done | `p.friends().select(\|f\| (f.name(), f.hobby()))` | `select::select_subselect`, 14 |
+| `select.class-relation` | done | `a.topics().cast::<Topic>().name()` | `select::select_class_relation`, 12 |
+| `select.all` | done | `Person::select_all()`, `p.friends().select_all()` | `select::select_all`, 9 |
+| `select.inline-filter` | done | `p.friends().filter(\|f\| f.name().eq("Moa")).hobby()` | `select::select_inline_filter`, 17 |
+| `select.size` | done | `p.friends().count()` | `select::select_size`, 7 |
+| `select.nested-paging` | done | `p.friends().select(…).order_by(\|f\| f.name()).limit(3)` | `select::select_nested_paging`, 10 |
+| `select.cast` | done | `p.pets().cast::<Dog>().guard_dog_level()` | `select::select_cast`, 13 |
+| `select.type` | done | `p.types()` | `select::select_type`, 13 |
+| `select.preload` | done | `p.best_friend().preload(&card)`, `.preload(\|p\| p.best_friend(), &card)` | `select::select_preload`, 6 |
+| `select.target` | done | `.for_node("ex:moa")`, `.for_nodes([…])`, `.for_all()`, `.one()`, `Person::get("ex:moa")` | `select::select_target`, 17 |
+| `select.paging` | done | `.limit(10).offset(20)` | `select::select_paging`, 5 |
+| `select.sort` | done | `.order_by(\|p\| (p.hobby(), p.name()))`, `.order_by_desc(…)` | `select::select_sort`, 19 |
+| `select.minus` | done | `.minus(\|p\| p.hobby().eq("Chess"))`, `.minus(\|p\| p.friends())`, `.minus_shape::<Employee>()` | `select::select_minus`, 12 |
+| `select.graphs` | done | `.from_graph("urn:graph:a")`, `.from_graph([a, graph::names::DEFAULT])` | `select::select_graphs`, 9 |
+| `select.builder` | done | `Person::query().select_fields(["name", "friends.name"])`, `Select::from_iri("…")` | `select::select_builder`, 11 |
+| `select.combinations` | done | all of the above | `select::select_combinations`, 17 |
+| `select.list-refusals` | done | a `ListProp` has no methods to compare, count or walk it | `select::select_list_refusals`, 6 |
+| `transactions` | done | `.in_transaction("t-1")` | `select::transactions`, 8 |
+| `where.equals` | done | `.filter(\|p\| p.name().eq("Moa"))` | `where_::where_equals`, 18 |
+| `where.implicit-some` | done | `p.friends().name().eq("Moa")` | `where_::where_implicit_some`, 6 |
+| `where.compare` | done | `ne`, `gt`, `ge`, `lt`, `le` | `where_::where_compare`, 17 |
+| `where.one-of` | done | `is_in(["Chess", "Go"])`, `not_in([…])` | `where_::where_one_of`, 13 |
+| `where.logic` | done | `a & b`, `a \| b`, `!a` | `where_::where_logic`, 21 |
+| `where.quantifiers` | done | `p.friends().any(\|f\| …)`, `all`, `none` | `where_::where_quantifiers`, 22 |
+| `where.quantifier-nesting` | done | `p.friends().any(\|f\| f.friends().none(\|g\| …))` | `where_::where_quantifier_nesting`, 13 |
+| `where.quantifier-logic` | done | `p.friends().any(…) & p.name().eq("Moa")`, in either order | `where_::where_quantifier_logic`, 18 |
+| `where.cast` | done | `p.pets().cast::<Dog>().any(\|d\| d.guard_dog_level().gt(2))` | `where_::where_cast`, 12 |
+| `where.existence` | done | `is_defined()`, `is_not_defined()` | `where_::where_existence`, 7 |
+| `where.terms` | done | `is_iri()`, `is_blank()`, `str()` | `where_::where_terms`, 7 |
+| `where.size` | done | `p.friends().count().gt(2)` | `where_::where_size`, 16 |
+| `where.special-labels` | done | `p.label()`, `p.type_()` | `where_::where_special_labels`, 3 |
+| `context` | done | `let user = Person::context("user"); p.best_friend().eq(&user)`, `with_value(…)` | `context::context`, 22 |
+| `expr.arithmetic` | done | `(m.count() + 1) * 2`, `abs`, `round`, `ceil`, `floor`, `pow(3)` | `expr::expr_arithmetic`, 18 |
+| `expr.compare` | done | `p.name().eq("Moa").named("isMoa")` | `expr::expr_compare`, 11 |
+| `expr.string` | done | `concat`, `contains`, `starts_with`, `substr`, `replace`, `matches`, `to_uppercase`, `len`, … | `expr::expr_string`, 21 |
+| `expr.date` | done | `year`, `month`, `day`, `hours`, `minutes`, `seconds`, `timezone`, `tz` | `expr::expr_date`, 10 |
+| `expr.null` | done | `default_to("none")`, `is_defined()` | `expr::expr_null`, 6 |
+| `expr.type` | done | `str`, `iri`, `lang`, `datatype`, `is_literal`, `is_numeric`, … | `expr::expr_type`, 10 |
+| `expr.hash` | done | `md5`, `sha256`, `sha512` | `expr::expr_hash`, 3 |
+| `expr.functions` | done | `expr::now`, `count`, `concat`, `first_defined`, `if_then` | `expr::expr_functions`, 11 |
+| `expr.aggregates` | done | `m.scores().max()`, `min()`, `count_distinct()` | `expr::expr_aggregates`, 10 |
+| `expr.fields` | done | `(m.score() * 2).named("double")` | `expr::expr_fields`, 9 |
+| `expr.where` | done | `.filter(\|p\| p.name().len().gt(5))` | `expr::expr_where`, 10 |
+| `values.numbers` | done | integers and floats of Rust | `values::values_numbers`, 12 |
+| `values.strings` | done, 1 n/a | `&str`, `String` | `values::values_strings`, 10 |
+| `values.dates` | done | `DateTime`, `Date`; from `SystemTime`, and from `chrono` and `time` with a feature | `values::values_dates`, 7 |
+| `values.booleans` | done | `bool` | `values::values_booleans`, 2 |
+| `create` | done | `Person::create(\|p\| (p.name().set("Moa"), p.friends().set([…])))`, `.with_id(…)` | `mutation::create`, 22 |
+| `create.nested` | done | `p.best_friend().set(Person::node(\|f\| f.name().set("Jinx")))` | `mutation::create_nested`, 15 |
+| `mutation.lists` | done | `a.keywords().set(["b", "a"])`, `rdf_list(["a", "b"])` | `mutation::mutation_lists`, 14 |
+| `update` | done | `Person::update(\|p\| p.hobby().unset()).for_node("ex:moa")` | `mutation::update`, 25 |
+| `update.set-change` | done | `p.friends().add(…)`, `p.friends().remove(…)` | `mutation::update_set_change`, 10 |
+| `update.expression` | done | `m.count().set(m.count() + 1)` | `mutation::update_expression`, 10 |
+| `update.bulk` | done | `.for_all()`, `.filter(\|p\| …)` | `mutation::update_bulk`, 7 |
+| `upsert` | done | `Person::upsert(…).for_node("ex:moa")` | `mutation::upsert`, 8 |
+| `delete` | done | `Person::delete(["ex:a", "ex:b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 14 |
+| `delete.shapeless` | done | `Resource::delete("ex:a")` | `mutation::delete_shapeless`, 7 |
+| `validation` | done | errors of `to_json()`: all that is wrong at once | `mutation::validation`, 34 |
+| `count` | done | `Person::count()`, `query.count()` | `answers::count`, 15 |
+| `ask` | done | `Person::exists("ex:moa")`, `query.exists()`, `Resource::exists("ex:moa")` | `answers::ask`, 12 |
+| `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 29 |
+| `group-by.refusals` | done | errors of `to_json()` | `group::group_by_refusals`, 17 |
+| `triples` | done | `Triples::of_subject(…)`, `to_object`, `of_predicate`, `DraftGraph::read_content(…)` | `graphs::triples`, 17 |
+| `triples.terms` | done | `Triples::to_any_of([…])`, `of_any_predicate([…])` | `graphs::triples_terms`, 11 |
+| `graph-queries` | done | `OntologyGraph::create("…").set(\|g\| …).with_content(Content::turtle("…"))`, `update`, `delete` | `graphs::graph_queries`, 23 |
+| `fieldset` | done | `Person::fields(\|p\| …)`, `FieldSet::labels::<Person>(["name"])`, `nested("friends", […])` | `fieldset::fieldset`, 16 |
+| `fieldset.all` | done | `FieldSet::all::<Person>()`, `all_to_depth::<Person>(2)` | `fieldset::fieldset_all`, 6 |
+| `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet::merge(&[a, b])` | `fieldset::fieldset_compose`, 12 |
+| `fixtures.queries` | done | as above | `fixtures::queries`, 136 |
+| `fixtures.counts` | done | as above | `fixtures::counts`, 9 |
+| `fixtures.asks` | done | as above | `fixtures::asks`, 4 |
+
+`values.strings/lone-surrogate` is the case that is not expressible: a Rust string is valid Unicode, so it cannot hold half a character.
+
+Of the 152 cases that the contract refuses, 103 are errors of `to_json()` here and 47 do not compile: `linked-core/tests/refused` shows each of those with what the compiler says. The other two, `where.quantifier-logic/condition-first` and `condition-first-or`, work and give the JSON of the quantifier first.
+
+## Layer `shapes`
+
+| Feature | Status | What is there for it |
+| --- | --- | --- |
+| Listing shapes | `todo` | `registry::register`, `registry::shapes`, `ShapeMeta` |
+| Shapes as Turtle | `todo` | `ShapeMeta::to_json`, `Content::turtle` |
+| Syncing shapes to a dataset | `todo` | `Dataset`, `ShapesGraph`, `ShapesGraph::iri_for` |

@@ -36,7 +36,7 @@ pub fn count(t: &mut Feature) {
             .count(),
     );
     t.case("aggregate-where", Metric::query().filter(|m| m.scores().max().gt(10)).count());
-    t.cannot("root-shape", "`Resource` is no shape to query: it can ask for and delete known nodes");
+    t.no_compile("root-shape", "`Resource` is no shape to query: it can ask for and delete known nodes");
 }
 
 pub fn ask(t: &mut Feature) {

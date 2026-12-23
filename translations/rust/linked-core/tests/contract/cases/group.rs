@@ -157,5 +157,5 @@ pub fn group_by_refusals(t: &mut Feature) {
     t.case("aggregate-where", hobbies().filter(|p| p.friends().count().gt(1)).group_by(["hobby"]));
     t.case("order-unknown", hobbies().group_by(["hobby"]).order_by(["nope"]));
     t.case("having-unknown", hobbies().group_by(["hobby"]).having("nope", |n| n.gt(1)));
-    t.cannot("having-not-a-condition", "`true` is no condition");
+    t.no_compile("having-not-a-condition", "`true` is no condition");
 }

@@ -111,6 +111,9 @@ pub(crate) fn expand(text: &str) -> Result<String, String> {
     if is_full(text) {
         return Ok(text.to_owned());
     }
+    if text.is_empty() {
+        return Err("An IRI cannot be empty.".to_owned());
+    }
     let (prefix, local) = text.split_once(':').unwrap_or((text, ""));
     match namespace_of(prefix) {
         Some(namespace) => Ok(namespace + local),

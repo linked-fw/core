@@ -66,8 +66,8 @@ pub fn create(t: &mut Feature) {
     t.case("last-set-wins", Person::create(|p| p.name().set("Moa")).set(|p| p.hobby().set("Go")));
     t.case("no-data", Create::<Person>::new());
     t.case("unknown-property", Create::from_iri(iri_of::<Person>()).set(|p| p.property("nope").set(1)));
-    t.cannot("into", NO_GRAPH);
-    t.cannot("into-empty", NO_GRAPH);
+    t.no_compile("into", NO_GRAPH);
+    t.no_compile("into-empty", NO_GRAPH);
 }
 
 pub fn create_nested(t: &mut Feature) {
@@ -113,7 +113,7 @@ pub fn create_nested(t: &mut Feature) {
         })
         .for_node(entity("a1")),
     );
-    t.cannot("unshaped", "a new node is made by a shape, so it always has one");
+    t.no_compile("unshaped", "a new node is made by a shape, so it always has one");
     t.case(
         "foreign-shape",
         Person::create(|p| (p.name().set("Moa"), p.first_pet().set(Metric::node(|m| m.count().set(1))))),
@@ -124,7 +124,7 @@ pub fn create_nested(t: &mut Feature) {
             p.best_friend().set(NodeData::from_iri(iri_of::<Person>(), |f| f.property("nope").set(1)))
         }),
     );
-    t.cannot("nested-list", "a list is no value inside a list");
+    t.no_compile("nested-list", "a list is no value inside a list");
 }
 
 pub fn mutation_lists(t: &mut Feature) {
@@ -185,9 +185,9 @@ pub fn update(t: &mut Feature) {
     t.case("last-target-wins", chess().for_node(p1()).for_node(entity("p2")));
     t.case("no-target", chess());
     t.case("no-data", Update::<Person>::new().for_node(p1()));
-    t.cannot("top-level-id", TOP_LEVEL_ID);
+    t.no_compile("top-level-id", TOP_LEVEL_ID);
     t.case("unknown-prefix", chess().for_node("nope:p1"));
-    t.cannot("into", NO_GRAPH);
+    t.no_compile("into", NO_GRAPH);
 }
 
 pub fn update_set_change(t: &mut Feature) {
@@ -214,7 +214,7 @@ pub fn update_set_change(t: &mut Feature) {
     // Literals have no `add` and `remove` with `Person`; by name they are refused.
     t.case("add-literals", by_name().set(|p| p.property("nickNames").add(["Mo"])));
     t.case("remove-literals", by_name().set(|p| p.property("nickNames").remove(["Mo"])));
-    t.cannot("other-key", "a change is made by a method: there are no keys to mix up");
+    t.no_compile("other-key", "a change is made by a method: there are no keys to mix up");
 }
 
 pub fn update_expression(t: &mut Feature) {
@@ -280,9 +280,9 @@ pub fn upsert(t: &mut Feature) {
     t.case("builder", Upsert::<Person>::new().set(|p| p.name().set("Moa")).for_node("ex:p1"));
     t.case("no-target", moa());
     let one = "an upsert is about one known node: it has `for_node` only";
-    t.cannot("for-all", one);
-    t.cannot("where", one);
-    t.cannot("top-level-id", TOP_LEVEL_ID);
+    t.no_compile("for-all", one);
+    t.no_compile("where", one);
+    t.no_compile("top-level-id", TOP_LEVEL_ID);
 }
 
 pub fn delete(t: &mut Feature) {
@@ -298,8 +298,8 @@ pub fn delete(t: &mut Feature) {
     t.case("where-quantifier", Person::delete_where(|p| p.friends().none(|f| f.name().is_defined())));
     t.case("builder-ids", Delete::from_iri(iri_of::<Person>(), [entity("p1")]));
     t.case("none", Person::delete(Vec::<Iri>::new()));
-    t.cannot("no-mode", "every way to make a delete says which nodes");
-    t.cannot("into", NO_GRAPH);
+    t.no_compile("no-mode", "every way to make a delete says which nodes");
+    t.no_compile("into", NO_GRAPH);
 }
 
 pub fn delete_shapeless(t: &mut Feature) {
@@ -308,9 +308,9 @@ pub fn delete_shapeless(t: &mut Feature) {
     t.case("builder", Resource::delete(["ex:p1"]));
     t.case("none", Resource::delete(Vec::<Iri>::new()));
     let ids = "a delete without a shape takes ids and has no other target";
-    t.cannot("where", ids);
-    t.cannot("all", ids);
-    t.cannot("into", NO_GRAPH);
+    t.no_compile("where", ids);
+    t.no_compile("all", ids);
+    t.no_compile("into", NO_GRAPH);
 }
 
 pub fn validation(t: &mut Feature) {

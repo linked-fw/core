@@ -1,0 +1,162 @@
+error[E0599]: no method named `name` found for struct `linked_core::Node<S, C>` in the current scope
+  --> tests/refused/selections.rs:11:44
+   |
+11 |     let _ = Article::select(|a| a.topics().name());
+   |                                            ^^^^
+   |
+help: there is a method `named` with a similar name, but with different arguments
+  --> src/select.rs
+   |
+   |     fn named(self, name: impl Into<String>) -> Field {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0277]: a query cannot be sorted by `linked_core::Count`
+  --> tests/refused/selections.rs:13:29
+   |
+13 |     let _ = Person::query().order_by(|p| p.friends().count());
+   |                             ^^^^^^^^ expected a property, a node or a computed value, or a tuple of them
+   |
+   = help: the trait `AsNode` is not implemented for `linked_core::Count`
+   = note: a select does not sort by a count; group it, or read the count and sort the result
+   = help: the following other types implement trait `AsNode`:
+             ArticleFields<S, C>
+             DogFields<S, C>
+             EmployeeFields<S, C>
+             EntryFields<S, C>
+             MetricFields<S, C>
+             PartFields<S, C>
+             PathNodeFields<S, C>
+             PersonFields<S, C>
+           and $N others
+   = note: required for `linked_core::Count` to implement `SortKeys`
+note: required by a bound in `linked_core::Select::<S>::order_by`
+  --> src/select.rs
+   |
+   |     pub fn order_by<T: SortKeys>(self, keys: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+   |                        ^^^^^^^^ required by this bound in `Select::<S>::order_by`
+
+error[E0277]: a query cannot be sorted by `&str`
+  --> tests/refused/selections.rs:15:29
+   |
+15 |     let _ = Person::query().order_by(|_| "name");
+   |                             ^^^^^^^^ expected a property, a node or a computed value, or a tuple of them
+   |
+   = help: the trait `AsNode` is not implemented for `&str`
+   = note: a select does not sort by a count; group it, or read the count and sort the result
+   = help: the following other types implement trait `AsNode`:
+             ArticleFields<S, C>
+             DogFields<S, C>
+             EmployeeFields<S, C>
+             EntryFields<S, C>
+             MetricFields<S, C>
+             PartFields<S, C>
+             PathNodeFields<S, C>
+             PersonFields<S, C>
+           and $N others
+   = note: required for `&str` to implement `SortKeys`
+note: required by a bound in `linked_core::Select::<S>::order_by`
+  --> src/select.rs
+   |
+   |     pub fn order_by<T: SortKeys>(self, keys: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+   |                        ^^^^^^^^ required by this bound in `Select::<S>::order_by`
+
+error[E0277]: a query cannot be sorted by `()`
+  --> tests/refused/selections.rs:17:29
+   |
+17 |     let _ = Person::query().order_by(|_| ());
+   |                             ^^^^^^^^ expected a property, a node or a computed value, or a tuple of them
+   |
+   = help: the trait `AsNode` is not implemented for `()`
+   = note: a select does not sort by a count; group it, or read the count and sort the result
+   = help: the following other types implement trait `AsNode`:
+             ArticleFields<S, C>
+             DogFields<S, C>
+             EmployeeFields<S, C>
+             EntryFields<S, C>
+             MetricFields<S, C>
+             PartFields<S, C>
+             PathNodeFields<S, C>
+             PersonFields<S, C>
+           and $N others
+   = note: required for `()` to implement `SortKeys`
+note: required by a bound in `linked_core::Select::<S>::order_by`
+  --> src/select.rs
+   |
+   |     pub fn order_by<T: SortKeys>(self, keys: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+   |                        ^^^^^^^^ required by this bound in `Select::<S>::order_by`
+
+error[E0308]: mismatched types
+  --> tests/refused/selections.rs:19:46
+   |
+19 |     let _ = Metric::select(|m| m.count().pow(1.5));
+   |                                          --- ^^^ expected `u32`, found floating-point number
+   |                                          |
+   |                                          arguments to this method are incorrect
+   |
+note: method defined here
+  --> src/expr.rs
+   |
+   |               pow(exponent: u32) -> Number = |x| power(x, exponent);
+   |               ^^^
+...
+   | /     all_methods! {
+   | |         Expr<Text> => Text { ordered text }
+   | |         Prop<Text, One> => Text { ordered text }
+   | |         Expr<Number> => Number { ordered number }
+...  |
+   | |         Prop<Any, One> => Any { ordered text number moment }
+   | |     }
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `number_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: `Resource` is not an iterator
+  --> tests/refused/selections.rs:21:23
+   |
+21 |     let _ = Resource::count();
+   |                       ^^^^^ `Resource` is not an iterator
+   |
+  ::: src/builtin.rs
+   |
+   | pub enum Resource {}
+   | ----------------- doesn't satisfy `Resource: Iterator`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Resource: Iterator`
+           which is required by `&mut Resource: Iterator`
+
+error[E0277]: `&str` cannot be selected
+  --> tests/refused/selections.rs:23:13
+   |
+23 |     let _ = Person::select(|_| "name");
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a property, a node, a count, a computed value, a sub-select, or a tuple of those
+   |
+   = help: the trait `AsNode` is not implemented for `&str`
+   = note: several fields go in a tuple: `|p| (p.name(), p.friends().name())`
+   = help: the following other types implement trait `AsNode`:
+             ArticleFields<S, C>
+             DogFields<S, C>
+             EmployeeFields<S, C>
+             EntryFields<S, C>
+             MetricFields<S, C>
+             PartFields<S, C>
+             PathNodeFields<S, C>
+             PersonFields<S, C>
+           and $N others
+   = note: required for `&str` to implement `Selectable`
+   = note: required for `&str` to implement `Selection`
+note: required by a bound in `linked_core::Queries::select`
+  --> src/shape.rs
+   |
+   |     fn select<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> Select<Self> {
+   |                  ^^^^^^^^^ required by this bound in `Queries::select`
+
+error[E0599]: no method named `nope` found for struct `PersonFields` in the current scope
+  --> tests/refused/selections.rs:25:34
+   |
+25 |     let _ = Person::select(|p| p.nope());
+   |                                  ^^^^ method not found in `PersonFields`
+   |
+  ::: tests/refused/../contract/shapes.rs
+   |
+   | #[derive(Shape)]
+   |          ----- method `nope` not found for this struct

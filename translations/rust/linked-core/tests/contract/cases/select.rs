@@ -153,7 +153,7 @@ pub fn select_class_relation(t: &mut Feature) {
     );
     t.case("equals", Article::select(|a| a.title()).filter(|a| a.topics().eq(field("Topic1"))));
     t.case("sort", Article::select(|a| a.title()).order_by(|a| a.topics().cast::<Topic>().name()));
-    t.cannot("own-property", "a node without a shape has no method for the property");
+    t.no_compile("own-property", "a node without a shape has no method for the property");
 }
 
 pub fn select_all(t: &mut Feature) {
@@ -214,7 +214,7 @@ pub fn select_inline_filter(t: &mut Feature) {
             moas.friends().filter(|f| f.name().eq("Jinx"))
         }),
     );
-    t.cannot("not-a-condition", "a text property is no condition");
+    t.no_compile("not-a-condition", "a text property is no condition");
 }
 
 pub fn select_size(t: &mut Feature) {
@@ -415,9 +415,9 @@ pub fn select_sort(t: &mut Feature) {
     );
     t.case("cast", names().order_by(|p| p.first_pet().cast::<Dog>().guard_dog_level()));
     t.case("replaced", names().order_by(|p| p.hobby()).order_by(|p| p.name()));
-    t.cannot("aggregate", "a count is no sort key of a select");
-    t.cannot("string", "a sort key is a path or an expression");
-    t.cannot("nothing", "a sort key is a path or an expression");
+    t.no_compile("aggregate", "a count is no sort key of a select");
+    t.no_compile("string", "a sort key is a path or an expression");
+    t.no_compile("nothing", "a sort key is a path or an expression");
 }
 
 pub fn select_minus(t: &mut Feature) {
@@ -575,7 +575,7 @@ fn report() -> Select<Article> {
 pub fn select_list_refusals(t: &mut Feature) {
     let reason = "a list is read as a whole: it has no methods to compare, count or walk it";
     for case in ["equals", "one-of", "count-distinct", "select", "where", "as"] {
-        t.cannot(case, reason);
+        t.no_compile(case, reason);
     }
 }
 

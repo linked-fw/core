@@ -30,7 +30,7 @@ pub fn where_equals(t: &mut Feature) {
     t.case("eq", counts().filter(|m| m.count().eq(42)));
     t.case("complex-path", PathNode::select(|n| n.friend_name()).filter(|n| n.friend_name().eq("Bea")));
     t.case("cast", names().filter(|p| p.first_pet().cast::<Dog>().guard_dog_level().eq(3)));
-    t.cannot("node-invalid", "a node is compared with an IRI or a context, not with text");
+    t.no_compile("node-invalid", "a node is compared with an IRI or a context, not with text");
 }
 
 pub fn where_implicit_some(t: &mut Feature) {
@@ -160,7 +160,7 @@ pub fn where_quantifiers(t: &mut Feature) {
     t.case("none-of-not", names().filter(|p| p.friends().none(|f| !f.hobby().eq("Chess"))));
     t.case("every-of-not", names().filter(|p| p.friends().all(|f| !f.hobby().eq("Chess"))));
     t.case("in-expression", names().filter(|p| p.friends().any(|f| f.name().len().gt(3))));
-    t.cannot("not-a-condition", "a text property is no condition");
+    t.no_compile("not-a-condition", "a text property is no condition");
 }
 
 pub fn where_quantifier_nesting(t: &mut Feature) {
@@ -265,9 +265,16 @@ pub fn where_quantifier_logic(t: &mut Feature) {
         "not-twice",
         names().filter(|p| !!(p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy"))),
     );
-    let first = "a condition on members has to come first; the other order does not compile";
-    t.cannot("condition-first", first);
-    t.cannot("condition-first-or", first);
+    t.either_order(
+        "condition-first",
+        names().filter(|p| p.name().eq("Semmy") & p.friends().any(|f| f.name().eq("Jinx"))),
+        names().filter(|p| p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy")),
+    );
+    t.either_order(
+        "condition-first-or",
+        names().filter(|p| p.name().eq("Semmy") | p.friends().any(|f| f.name().eq("Jinx"))),
+        names().filter(|p| p.friends().any(|f| f.name().eq("Jinx")) | p.name().eq("Semmy")),
+    );
 }
 
 pub fn where_cast(t: &mut Feature) {

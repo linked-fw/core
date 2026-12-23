@@ -21,7 +21,7 @@ pub fn triples(t: &mut Feature) {
     t.case("exists", p1().limit(10).exists());
     t.case("relative", Triples::of_subject(iri("p1")));
     t.case("limit-zero", p1().limit(0));
-    t.cannot("limit-fraction", "a limit is a whole number, `u64`");
+    t.no_compile("limit-fraction", "a limit is a whole number, `u64`");
     t.case("predicate-alone", Triples::of_predicate(field("tag")));
     t.case("graph-from", draft().from_graph("urn:graph:a"));
     t.case("empty-graphs", p1().from_graph(Vec::<String>::new()));
@@ -41,9 +41,9 @@ pub fn triples_terms(t: &mut Feature) {
     t.case("repeats", Triples::to_any_of([field("A"), field("A")]).from_graph("urn:graph:a"));
     t.case("which-exist", a());
     t.case("exists", a());
-    t.cannot("two-lists", "a read that lists objects takes one predicate");
-    t.cannot("exec", "a read of terms has a type of its own, and one way to send it");
-    t.cannot("one-term", "a read of terms is made from a list");
+    t.no_compile("two-lists", "a read that lists objects takes one predicate");
+    t.no_compile("exec", "a read of terms has a type of its own, and one way to send it");
+    t.no_compile("one-term", "a read of terms is made from a list");
 }
 
 pub fn graph_queries(t: &mut Feature) {
@@ -103,7 +103,7 @@ pub fn graph_queries(t: &mut Feature) {
     t.case("portable", DraftGraph::delete(names::DEFAULT));
     t.case("registry", NamedGraph::update(names::REGISTRY).set(|_| ()));
     let each = "a graph is created, changed and deleted by name; its shape has no other mutations";
-    t.cannot("upsert", each);
-    t.cannot("delete-all", each);
-    t.cannot("delete-where", each);
+    t.no_compile("upsert", each);
+    t.no_compile("delete-all", each);
+    t.no_compile("delete-where", each);
 }

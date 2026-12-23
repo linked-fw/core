@@ -238,7 +238,8 @@ fn datatype_problem(datatype: &str, value: &Ast) -> Option<String> {
 fn range_problem(property: &PropertyMeta, value: &Ast) -> Option<String> {
     let Ast::Number(value) = value else { return None };
     let details = &property.details;
-    let checks: [(Option<f64>, fn(f64, f64) -> bool, &str); 4] = [
+    type Check = (Option<f64>, fn(f64, f64) -> bool, &'static str);
+    let checks: [Check; 4] = [
         (details.min_inclusive, |value, limit| value < limit, "at least"),
         (details.max_inclusive, |value, limit| value > limit, "at most"),
         (details.min_exclusive, |value, limit| value <= limit, "greater than"),

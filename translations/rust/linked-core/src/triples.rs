@@ -63,7 +63,7 @@ impl Pattern {
         Some(terms)
     }
 
-    fn from_graph(&mut self, graphs: impl GraphNames) {
+    fn read_from(&mut self, graphs: impl GraphNames) {
         if self.record_class.is_some() {
             self.problems
                 .push("A graph read names its graph already; from_graph() is for other reads.".to_owned());
@@ -144,7 +144,7 @@ impl Triples {
 
     pub(crate) fn of_graph(graph: String, record_class: &str) -> Self {
         let mut pattern = Pattern::default();
-        pattern.from_graph(graph);
+        pattern.read_from(graph);
         pattern.record_class = Some(record_class.to_owned());
         Triples(pattern)
     }
@@ -168,7 +168,7 @@ impl Triples {
 
     /// Reads from this graph or from these graphs.
     pub fn from_graph(mut self, graphs: impl GraphNames) -> Self {
-        self.0.from_graph(graphs);
+        self.0.read_from(graphs);
         self
     }
 
@@ -196,7 +196,7 @@ impl TriplesTerms {
 
     /// Reads from this graph or from these graphs.
     pub fn from_graph(mut self, graphs: impl GraphNames) -> Self {
-        self.0.from_graph(graphs);
+        self.0.read_from(graphs);
         self
     }
 }
