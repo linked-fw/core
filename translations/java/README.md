@@ -121,6 +121,8 @@ Person_.select(p -> p.name)
 Person_.select().where(p -> p.friends().all(f -> f.birthDate.lt(LocalDate.of(2000, 1, 1)))).count();
 ```
 
+A second `where` adds to the first, here and on updates and deletes; in `@_linked/core` it replaces it.
+
 Inside `any`, `all`, `none` and `filter`, a path always starts at the member: the JSON cannot tell a path of the outer
 node apart. `p.friends().any(f -> f.name.eq(p.name))` compares the friend's name with itself.
 

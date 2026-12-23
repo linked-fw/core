@@ -4,7 +4,6 @@ import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.MutationModel;
 import cm.linked.wire.MutationModel.Data;
 import cm.linked.wire.SelectModel.NodeId;
-import cm.linked.wire.Term;
 import java.util.function.Function;
 
 /**
@@ -26,7 +25,7 @@ public final class UpdateTarget<N extends NodePath<N>> {
 
     /** Changes one node. */
     public Update forId(NodeReference id) {
-        return update("for", Ids.target(Checks.given(id, "The id")), null);
+        return update("for", Ids.target(Checks.given(id, "The id")));
     }
 
     /** Changes one node; the id is a full IRI or a prefixed name. */
@@ -35,16 +34,16 @@ public final class UpdateTarget<N extends NodePath<N>> {
     }
 
     /** Changes every node that meets a condition. */
-    public Update where(Function<? super N, ? extends Condition> condition) {
-        return update("where", null, Terms.of(condition.apply(model.apply(Route.start(shape)))));
+    public ConditionalMutation<N> where(Function<? super N, ? extends Condition> condition) {
+        return ConditionalMutation.of("update", shape, changes, model, condition);
     }
 
     /** Changes every node of the shape. */
     public Update forAll() {
-        return update("forAll", null, null);
+        return update("forAll", null);
     }
 
-    private Update update(String mode, NodeId id, Term where) {
-        return new Update(new MutationModel("update", shape, mode, changes, id, null, where, null));
+    private Update update(String mode, NodeId id) {
+        return new Update(new MutationModel("update", shape, mode, changes, id, null, null, null));
     }
 }

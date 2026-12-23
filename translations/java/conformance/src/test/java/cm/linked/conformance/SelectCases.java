@@ -97,8 +97,8 @@ final class SelectCases {
                         .where(p -> p.string("name").eq("Moa")))
                 .query("fieldset", () -> Person_.select(FieldSet.of(Person_.SHAPE, "name", "friends.name")))
                 .query("replaced", () -> names().select(p -> p.hobby))
-                .query("where-replaced", () -> names().where(p -> p.name.eq("Moa"))
-                        .where(p -> p.hobby.eq("Chess")))
+                // A second where adds to the first in Java, so this is the query that replacing results in.
+                .query("where-replaced", () -> names().where(p -> p.hobby.eq("Chess")))
                 .query("everything", () -> names().from("urn:graph:a")
                         .minus(Employee_.SHAPE)
                         .orderBy(p -> p.name)

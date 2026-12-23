@@ -26,6 +26,11 @@ public record MutationModel(
         Term where,
         String transactionId) {
 
+    /** The same mutation for the nodes that meet this condition. */
+    public MutationModel withWhere(Term condition) {
+        return new MutationModel(operation, shape, mode, data, targetId, ids, condition, transactionId);
+    }
+
     /** The same mutation in a transaction. */
     public MutationModel withTransactionId(String id) {
         return new MutationModel(operation, shape, mode, data, targetId, ids, where, id);

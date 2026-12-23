@@ -80,7 +80,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `update.expression` | done | `Dog_.update((d, dog) -> d.guardDogLevel(dog.guardDogLevel.plus(1)))` | `MutationCases` |
 | `update.bulk` | done | `.forAll()`, `.where(p -> …)` | `MutationCases` |
 | `upsert` | done | `Person_.upsert(p -> p.name("Moa")).forId(id)` | `MutationCases` |
-| `delete` | done | `Person_.delete(ref)`, `deleteAll()`, `deleteWhere(p -> …)` | `MutationCases` |
+| `delete` | done | `Person_.delete(ref)`, `deleteAll()`, `deleteWhere(p -> …)`, with more `.where(…)` | `MutationCases` |
 | `delete.shapeless` | done | `Shape_.delete(ref)` | `MutationCases` |
 | `validation` | done | `InvalidDataException`, with every problem | `ValueCases`, `InvalidDataTest` |
 | `count` | done | `Person_.count()`, `select.count()` | `RawCases` |

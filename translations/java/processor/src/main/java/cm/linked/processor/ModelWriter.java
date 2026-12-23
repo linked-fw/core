@@ -208,7 +208,7 @@ final class ModelWriter {
         operation("Deletes every node of this shape.", delete, "deleteAll()", "deleteAll()");
         operation(
                 "Deletes the nodes that meet a condition.",
-                delete,
+                query("ConditionalMutation") + "<Node>",
                 "deleteWhere(Function<? super Node, ? extends " + query("Condition") + "> condition)",
                 "deleteWhere(condition)");
     }

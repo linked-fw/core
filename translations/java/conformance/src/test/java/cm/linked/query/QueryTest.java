@@ -111,6 +111,42 @@ class QueryTest {
     }
 
     @Test
+    void addsASecondWhere() {
+        Function<Person_.Node, BooleanExpression> name = p -> p.name.eq("a");
+        Function<Person_.Node, BooleanExpression> either = p -> p.hobby.eq("b").or(p.hobby.isNull());
+        Function<Person_.Node, SetCondition> set = p -> p.friends().any(f -> f.name.eq("c"));
+        Function<Person_.Node, SetCondition> none = p -> p.pets().none(x -> x.isBlank());
+        assertAdds(name, either, p -> name.apply(p).and(either.apply(p)));
+        assertAdds(name, set, p -> name.apply(p).and(set.apply(p)));
+        assertAdds(set, name, p -> set.apply(p).and(name.apply(p)));
+        assertAdds(set, none, p -> set.apply(p).and(none.apply(p)));
+        assertEquals(
+                Person_.select()
+                        .where(p -> name.apply(p).and(either.apply(p)).and(set.apply(p)))
+                        .toJson(),
+                Person_.select().where(name).where(either).where(set).toJson());
+    }
+
+    private static void assertAdds(
+            Function<Person_.Node, ? extends Condition> first,
+            Function<Person_.Node, ? extends Condition> second,
+            Function<Person_.Node, ? extends Condition> both) {
+        assertEquals(
+                Person_.select(p -> p.name).where(both).limit(1).toJson(),
+                Person_.select(p -> p.name).where(first).limit(1).where(second).toJson());
+        assertEquals(
+                Person_.update(p -> p.name("x")).where(both).inTransaction("t").toJson(),
+                Person_.update(p -> p.name("x"))
+                        .where(first)
+                        .inTransaction("t")
+                        .where(second)
+                        .toJson());
+        assertEquals(
+                Person_.deleteWhere(both).toJson(),
+                Person_.deleteWhere(first).where(second).toJson());
+    }
+
+    @Test
     void refusesWhatWouldBeLost() {
         assertTrue(message(IllegalArgumentException.class, () -> Person_.select()
                         .minus(p -> p.friends().filter(f -> f.name.eq("Moa")).name))

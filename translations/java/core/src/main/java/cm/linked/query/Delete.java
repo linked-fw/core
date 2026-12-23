@@ -4,7 +4,6 @@ import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.MutationModel;
 import cm.linked.wire.SelectModel.NodeId;
-import cm.linked.wire.Term;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -33,10 +32,6 @@ public final class Delete implements Query {
 
     static Delete all(ShapeDefinition shape) {
         return new Delete(new MutationModel("delete", shape, "all", null, null, null, null, null));
-    }
-
-    static Delete where(ShapeDefinition shape, Term condition) {
-        return new Delete(new MutationModel("delete", shape, "where", null, null, null, condition, null));
     }
 
     /** Deletes nodes whatever their shape. */

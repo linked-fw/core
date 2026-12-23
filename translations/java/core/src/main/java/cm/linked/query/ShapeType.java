@@ -145,8 +145,8 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
     }
 
     /** Deletes the nodes that meet a condition. */
-    public Delete deleteWhere(Function<? super N, ? extends Condition> condition) {
-        return Delete.where(checkMutable(), Terms.of(condition.apply(node(Route.start(definition)))));
+    public ConditionalMutation<N> deleteWhere(Function<? super N, ? extends Condition> condition) {
+        return ConditionalMutation.of("delete", checkMutable(), null, this::node, condition);
     }
 
     /** Refuses the records of graphs, which change with the graph they are about. */

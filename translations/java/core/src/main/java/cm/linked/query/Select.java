@@ -71,9 +71,9 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
         return with(query.withPreload(SubSelect.preload(route, component).toField()));
     }
 
-    /** Reads only nodes that meet a condition, in place of an earlier one. */
+    /** Reads only nodes that meet a condition. A second one is added: {@code where(a).where(b)} is {@code where(a.and(b))}. */
     public Select<N> where(Function<? super N, ? extends Condition> condition) {
-        return with(query.withWhere(Terms.of(condition.apply(subject()))));
+        return with(query.withWhere(Terms.both(query.where(), Terms.of(condition.apply(subject())))));
     }
 
     /** Leaves out the nodes that also have another shape. */

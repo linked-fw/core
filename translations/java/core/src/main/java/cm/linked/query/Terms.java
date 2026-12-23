@@ -53,6 +53,22 @@ final class Terms {
         throw new IllegalArgumentException("A condition is needed, such as p.name.eq(\"Moa\"); got " + condition + ".");
     }
 
+    /** Both conditions, as {@code first.and(second)} gives them: one on a set goes first. The first may be missing. */
+    static Term both(Term first, Term second) {
+        if (first == null) {
+            return second;
+        } else if (isOnSet(first)) {
+            return new Term.Chain("and", first, second);
+        } else if (isOnSet(second)) {
+            return new Term.Chain("and", second, first);
+        }
+        return new Term.Binary("and", first, second);
+    }
+
+    private static boolean isOnSet(Term condition) {
+        return condition instanceof Term.Quantifier || condition instanceof Term.Chain;
+    }
+
     private static Instant instant(Object value) {
         Instant instant;
         if (value instanceof Instant exact) {

@@ -56,8 +56,12 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
   a typed `null`, or `set("name", null)`.
 - **A quantifier may come second**: `p.name.eq("a").and(p.friends().any(…))` writes the quantifier first, the only form
   the JSON has.
+- **A second `where` adds** to the first, as in jOOQ and Querydsl, on selects, updates and deletes. The core replaces it.
+  The case about that, `select.builder/where-replaced`, is written as the query it results in. An update or delete with
+  a condition has its own type, `ConditionalMutation`, because only there a `where` can follow.
 - **The registry** is filled by `ServiceLoader`, with one provider for each shape. That works across jars
-  and needs no central class; an application with a `module-info.java` lists the providers there. The processor merges the services file, so incremental builds keep the other shapes.
+  and needs no central class; an application with a `module-info.java` lists the
+  providers there. The processor merges the services file, so incremental builds keep the other shapes.
 - **IRIs in annotations are full**; only `path` takes prefixed names. Prefixes in the ids of data are not expanded, as in
   the core.
 - **There is no `into`**: the graph a mutation writes to never is in the JSON.
@@ -83,8 +87,8 @@ The core cannot build these, but its `fromJSON` reads them and writes the same b
 
 ### Beyond the contract
 
-More than 100 queries that combine features in ways no case does were compared with the output of the core, and what Java gives for
-them was sent through the core's `fromJSON`. What came out different is refused now, and listed under "Refused" above;
+More than 100 queries that combine features in ways no case does were compared with the output of the core, and what
+Java gives for them was sent through the core's `fromJSON`. What came out different is refused now, and listed under "Refused" above;
 the rest gives the same bytes or is listed under "Beyond core". 300,000 numbers were compared with `JSON.stringify`: no
 difference.
 

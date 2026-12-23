@@ -3,6 +3,7 @@ package cm.linked.shape;
 
 import cm.linked.query.Ask;
 import cm.linked.query.Condition;
+import cm.linked.query.ConditionalMutation;
 import cm.linked.query.Count;
 import cm.linked.query.Create;
 import cm.linked.query.Delete;
@@ -156,7 +157,7 @@ public final class RdfListCell_ {
     }
 
     /** Deletes the nodes that meet a condition. */
-    public static Delete deleteWhere(Function<? super Node, ? extends Condition> condition) {
+    public static ConditionalMutation<Node> deleteWhere(Function<? super Node, ? extends Condition> condition) {
         return SHAPE.deleteWhere(condition);
     }
 
