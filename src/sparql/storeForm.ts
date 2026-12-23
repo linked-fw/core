@@ -33,7 +33,9 @@
  *
  * With `hierarchyGraphs` the hierarchy is `{ GRAPH <a> { … } } UNION { GRAPH <b> { … } }` instead of
  * a pattern outside `GRAPH`. Where a chain below `<C>` goes from one of them into another
- * (`chainClasses`), the path leads to `?in` with `VALUES ?in { <C> … }`.
+ * (`chainClasses`), the path leads to `?in` with `FILTER(!(?in NOT IN (<C>, …)))`. Written that way so a
+ * store follows the hierarchy up from each stored type, a few steps, and then compares: Jena takes
+ * `VALUES` and a plain `IN` apart into one path per class, which costs as many paths as there are classes.
  */
 import type {
   SparqlAlgebraNode,
@@ -79,7 +81,7 @@ export function throughHierarchy(typed: string, stored: string, target: string, 
   if (!names?.length) return `${typed} ${above}`;
   names.forEach(assertSafeIri);
   chained.forEach(assertSafeIri);
-  const targets = chained.length ? ` VALUES ?${stored}_in { ${[target, ...chained.map((c) => `<${c}>`)].join(' ')} }` : '';
+  const targets = chained.length ? ` FILTER(!(?${stored}_in NOT IN (${[target, ...chained.map((c) => `<${c}>`)].join(', ')})))` : '';
   return `${typed} ${names.map((name) => `{ GRAPH <${name}> { ${above} } }`).join(' UNION ')}${targets}`;
 }
 
@@ -286,12 +288,19 @@ class StoreForm {
         .map((iri): SparqlAlgebraNode => ({type: 'graph', iri, inner: {type: 'bgp', triples: [triple]}}))
         .reduce((left, right) => ({type: 'union', left, right}));
     return above
-      .map((triple) => {
+      .map((triple): SparqlAlgebraNode => {
         const target = triple.object.kind === 'iri' ? triple.object.value : undefined;
         const chained = target === undefined ? [] : (this.options.chainClasses?.(target) ?? []);
         if (target === undefined || !chained.length) return inEach(triple);
         const variable = this.freeName(`${triple.subject.kind === 'variable' ? triple.subject.name : 'type'}_in`);
-        return join(inEach({...triple, object: {kind: 'variable', name: variable}}), {type: 'values', variable, iris: [target, ...chained]});
+        return {
+          type: 'filter' as const,
+          expression: {
+            kind: 'not_expr' as const,
+            inner: {kind: 'in_expr' as const, negated: true, value: {kind: 'variable_expr' as const, name: variable}, list: [target, ...chained].map((value) => ({kind: 'iri_expr' as const, value}))},
+          },
+          inner: inEach({...triple, object: {kind: 'variable', name: variable}}),
+        };
       })
       .reduce(join);
   }
