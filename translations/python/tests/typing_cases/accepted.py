@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import assert_type
+from typing import Literal, assert_type
 
 from linked import Many, Namespace, Node, One, Ordered, Shape, change, fn, prop
 from linked.expressions import (
@@ -30,6 +30,7 @@ class Person(Shape, target_class=ex.Person):
     best_friend: One[Person] = prop(ex.bestFriend)
     friends: Many[Person] = prop(ex.friend)
     pets: Many[Pet] = prop(ex.pet)
+    status: One[Literal["draft", "done"]] = prop(ex.status)
     homepage: One[Node] = prop(ex.homepage)
     keywords: Ordered[str] = prop(ex.keyword)
 
@@ -45,6 +46,7 @@ class Dog(Pet, target_class=ex.Dog):
 # Properties on the class are expressions of their type, relations read as the class they lead to.
 assert_type(Person.name, StrExpr)
 assert_type(Person.age, NumExpr)
+assert_type(Person.status, StrExpr)
 assert_type(Person.born, DateExpr)
 assert_type(Person.member, BoolExpr)
 assert_type(Person.id, NodeExpr)

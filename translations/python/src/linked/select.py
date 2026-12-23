@@ -7,14 +7,13 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, TypeAlias
 
 from . import _model as m
 from . import registry
-from ._fields import field_of, fields_of, path_by_labels
+from ._fields import field_of, fields_of, is_property, path_by_labels
 from .errors import QueryError
 from .expressions import (
     Expr,
     ListExpr,
     LiteralSet,
     Predicate,
-    SizeExpr,
     condition_model,
     operand,
 )
@@ -288,10 +287,11 @@ def _sort_key(key: object, descending: bool) -> m.SortKey:
     if isinstance(key, (Relation, Expr, LiteralSet)):
         if isinstance(key, Relation):
             return m.SortKey(key._path, descending, key._filter)
-        if isinstance(key._expression, m.PathValue):
+        if is_property(key):
+            assert isinstance(key._expression, m.PathValue)
             return m.SortKey(key._expression.path, descending, key._filter)
         expression = operand(key)
-        if isinstance(key, SizeExpr) or any(m.aggregates_in(expression)):
+        if any(m.aggregates_in(expression)):
             raise QueryError(
                 "order_by() cannot sort by an aggregate (.size(), .min(), .max(), "
                 ".count_distinct()); group first, then sort the groups"

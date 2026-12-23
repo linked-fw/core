@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -186,6 +186,16 @@ def test_disallowed_values() -> None:
     info = Anonymous.__shape__.find("fullName")
     assert info is not None
     assert info.max_count == 0
+
+
+def test_choices_in_the_type_are_the_allowed_values() -> None:
+    class Draft(Shape):
+        status: One[Literal["draft", "done"]] = prop(ex.status)
+
+    info = Draft.__shape__.find("status")
+    assert info is not None
+    assert info.in_ == ("draft", "done")
+    assert Draft.create(status="done").to_json()
 
 
 def test_a_list_has_one_value() -> None:

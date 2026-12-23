@@ -11,7 +11,17 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from functools import reduce
-from typing import TYPE_CHECKING, Any, Generic, NoReturn, Self, TypeAlias, TypeVar, overload
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Generic,
+    Literal,
+    NoReturn,
+    Self,
+    TypeAlias,
+    TypeVar,
+    overload,
+)
 
 from . import _model as m
 from ._values import LITERAL_TYPES, constant
@@ -29,7 +39,7 @@ if TYPE_CHECKING:
     StrLike: TypeAlias = "str | StrExpr | TermExpr"
     NumLike: TypeAlias = "int | float | Decimal | NumExpr | TermExpr"
     DateLike: TypeAlias = "date | DateExpr | TermExpr"
-    BoolLike: TypeAlias = "bool | Condition | TermExpr"
+    BoolLike: TypeAlias = "bool | Condition | BoolExpr | TermExpr"
     NodeLike: TypeAlias = "Node | Context | NodeExpr"
 
 
@@ -106,15 +116,23 @@ class Expr:
     __iter__ = None
 
 
+# No class below is the base of another one that queries meet: Python would ask the subclass
+# first, and turn `count > size` around into `size < count`. The JSON would no longer be the one
+# of the query as written.
+
+
 class NodeExpr(Expr):
     """A node: the subject (`Person.id`), or what a relation leads to (`Person.friends.id`)."""
 
     __slots__ = ()
 
-    if TYPE_CHECKING:
+    def in_(self, values: Iterable[NodeLike]) -> Condition:
+        self._refuse_set("in_()")
+        return super().in_(values)
 
-        def in_(self, values: Iterable[NodeLike]) -> Condition: ...
-        def not_in(self, values: Iterable[NodeLike]) -> Condition: ...
+    def not_in(self, values: Iterable[NodeLike]) -> Condition:
+        self._refuse_set("not_in()")
+        return super().not_in(values)
 
     @overload  # type: ignore[override]
     def __eq__(self, other: NodeLike) -> Predicate: ...  # type: ignore[overload-overlap]
@@ -141,7 +159,7 @@ class NodeExpr(Expr):
     __hash__ = object.__hash__
 
     def _call(self, name: str, *args: object) -> m.Call:
-        self._refuse_set(name)
+        self._refuse_set(_IN_WORDS.get(name, "this question"))
         return super()._call(name, *args)
 
     def _refuse_set(self, what: str) -> None:
@@ -151,6 +169,16 @@ class NodeExpr(Expr):
                 f"{value.path} holds several nodes, so {what} has no single answer; ask it of the "
                 f"members with .any(), .all() or .none()"
             )
+
+
+#: What a developer calls the functions a node has.
+_IN_WORDS = {
+    "BOUND": "is_defined()",
+    "STR": "to_str()",
+    "isIRI": "is_iri()",
+    "isBlank": "is_blank()",
+    "count": "count_distinct()",
+}
 
 
 def _node_operand(value: object) -> m.Expression:
@@ -328,7 +356,18 @@ def _regex_flags(flags: str) -> list[str]:
 class NumExpr(LiteralExpr):
     """A number."""
 
-    __slots__ = ()
+    __slots__ = ("_form",)
+
+    def __init__(
+        self,
+        expression: m.Expression,
+        filter_: m.Filter | None = None,
+        form: Literal["size", "computed"] | None = None,
+    ) -> None:
+        super().__init__(expression, filter_)
+        # `.size()` is selected as a count of its path, and `x ** 1` as a computed value even
+        # though it is a property by itself.
+        self._form = form
 
     if TYPE_CHECKING:
 
@@ -363,7 +402,7 @@ class NumExpr(LiteralExpr):
         if not isinstance(exponent, int) or not 1 <= exponent <= 20:
             raise QueryError(f"the exponent must be a whole number from 1 to 20, got {exponent!r}")
         if exponent == 1:
-            return ComputedNumExpr(operand(self))
+            return NumExpr(operand(self), form="computed")
         return reduce(operator.mul, [self] * (exponent - 1), NumExpr(operand(self)))
 
     def __abs__(self) -> NumExpr:
@@ -380,18 +419,6 @@ class NumExpr(LiteralExpr):
 
     def floor(self) -> NumExpr:
         return NumExpr(self._call("FLOOR"))
-
-
-class ComputedNumExpr(NumExpr):
-    """Selected as a computed value even though it is a property by itself (`x ** 1`)."""
-
-    __slots__ = ()
-
-
-class SizeExpr(NumExpr):
-    """How many values a property has. As a field it is a count of the path."""
-
-    __slots__ = ()
 
 
 class DateExpr(LiteralExpr):
@@ -446,8 +473,8 @@ class DateExpr(LiteralExpr):
         return StrExpr(self._call("TZ"))
 
 
-class Condition(LiteralExpr):
-    """True or false. Combine conditions with `&`, `|` and `~`."""
+class _TruthExpr(LiteralExpr):
+    """What `&`, `|` and `~` combine."""
 
     __slots__ = ()
 
@@ -456,17 +483,23 @@ class Condition(LiteralExpr):
         def __eq__(self, other: BoolLike) -> Condition: ...  # type: ignore[override]
         def __ne__(self, other: BoolLike) -> Condition: ...  # type: ignore[override]
 
-    def __and__(self, other: Predicate) -> Condition:
+    def __and__(self, other: Predicate | BoolExpr) -> Condition:
         return Condition(m.Logic("and", operand(self), _right_condition(other)))
 
-    def __or__(self, other: Predicate) -> Condition:
+    def __or__(self, other: Predicate | BoolExpr) -> Condition:
         return Condition(m.Logic("or", operand(self), _right_condition(other)))
 
     def __invert__(self) -> Condition:
         return Condition(m.Not(operand(self)))
 
 
-class BoolExpr(Condition):
+class Condition(_TruthExpr):
+    """True or false. Combine conditions with `&`, `|` and `~`."""
+
+    __slots__ = ()
+
+
+class BoolExpr(_TruthExpr):
     """A boolean property. Inside `&`, `|` and `~` it is a condition by itself."""
 
     __slots__ = ()
@@ -482,7 +515,7 @@ def _right_condition(other: object) -> m.Expression:
             "a condition on the members of a relation (.any(), .all(), .none(), or a relation == "
             "a node) must come first: write `quantifier & condition`"
         )
-    if not isinstance(other, (Condition, TermExpr)):
+    if not isinstance(other, (_TruthExpr, TermExpr)):
         raise QueryError(f"& and | combine conditions, got {other!r}")
     return operand(other)
 
@@ -525,7 +558,7 @@ class LiteralSet(Generic[ExprT_co]):
     ) -> None:
         self._expression = expression
         self._filter = filter_
-        self._member = member or LiteralExpr
+        self._member = member or TermExpr
 
     def __repr__(self) -> str:
         return f"<LiteralSet {path_of(self)}>"
@@ -687,7 +720,7 @@ def condition_model(value: object) -> m.Condition:
 
 def size_of(value: object) -> NumExpr:
     # The count is of the whole path: a filter on it is not written (SPEC 8 and 19).
-    return SizeExpr(m.Call("count", (m.PathValue(path_of(value)),)))
+    return NumExpr(m.Call("count", (m.PathValue(path_of(value)),)), form="size")
 
 
 def filter_on(path: m.Path, existing: m.Filter | None, condition: Predicate) -> m.Filter:
@@ -697,4 +730,5 @@ def filter_on(path: m.Path, existing: m.Filter | None, condition: Predicate) -> 
             "a path can hold one .where(); put the second condition on the members with "
             ".any() or .all() inside the first, or in a nested .select()"
         )
-    return m.Filter(len(path.steps) - 1, condition_model(condition)).rooted_on(path)
+    model = condition_model(condition)
+    return m.Filter(len(path.steps) - 1, model, path.cast).rooted_on(path)

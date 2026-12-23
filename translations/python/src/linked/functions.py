@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from . import _model as m
 from .errors import QueryError
-from .expressions import Condition, DateExpr, NumExpr, StrExpr, TermExpr, operand
+from .expressions import BoolExpr, Condition, DateExpr, NumExpr, StrExpr, TermExpr, operand
 from .metadata import ROOT_SHAPE
 
 if TYPE_CHECKING:
@@ -40,9 +40,9 @@ def _joined(name: str, values: tuple[object, ...]) -> m.Call:
     return m.Call(name, tuple(map(operand, values)))
 
 
-def if_else(condition: Condition, then: object, otherwise: object) -> TermExpr:
+def if_else(condition: Condition | BoolExpr, then: object, otherwise: object) -> TermExpr:
     """One value or the other: `fn.if_else(Metric.count > 10, "many", "few")`."""
-    if not isinstance(condition, (Condition, TermExpr)):
+    if not isinstance(condition, (Condition, BoolExpr, TermExpr)):
         raise QueryError(
             f"if_else() needs a condition on the node itself, got {condition!r}; "
             "for the members of a relation use .size() > 0"

@@ -21,6 +21,7 @@ Person.name.name  # E: attr-defined
 Person.create(nme="Moa")  # E: call-arg
 Person.create(name=1)  # E: arg-type
 Person.create(age="8")  # E: arg-type
+Person.create(status="lost")  # E: arg-type
 Person.create(best_friend="moa")  # E: arg-type
 Person.create(best_friend=Pet())  # E: arg-type
 Person.create(friends=[Dog()])  # E: list-item

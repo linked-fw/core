@@ -57,12 +57,6 @@ class Path:
     def child(self, prop: PropertyInfo) -> Path:
         return Path(self.root, (*self.steps, Step(prop, self.cast)))
 
-    def member_shape_at(self, segment: int) -> str:
-        """The shape the values of one segment are read as."""
-        if segment == len(self.steps) - 1:
-            return self.member_shape
-        return self.steps[segment + 1].cast or self.steps[segment].prop.value_shape or ROOT_SHAPE
-
     def rooted_at(self, scope: str) -> Path:
         """The same labels followed from another shape, which must extend this path's root."""
         if self.root == scope:
@@ -272,17 +266,20 @@ def parts_of(expression: Expression) -> tuple[Expression, ...]:
 
 @dataclass(frozen=True, slots=True)
 class Filter:
-    """A condition on the values of one segment of a path."""
+    """A condition on the values of one segment of a path, read as the shape `cast` when the
+    filter was written after a cast. A cast after the filter does not touch it."""
 
     segment: int
     condition: Condition
+    cast: str | None = None
 
     def rooted_on(self, path: Path) -> Filter:
         """The same filter, with its condition starting at the members of `path`."""
-        if path.steps[self.segment].prop.is_literal:
+        prop = path.steps[self.segment].prop
+        if prop.is_literal:
             return self
-        scope = path.member_shape_at(self.segment)
-        return Filter(self.segment, rooted_at(self.condition, scope))
+        scope = self.cast or prop.value_shape or ROOT_SHAPE
+        return replace(self, condition=rooted_at(self.condition, scope))
 
 
 @dataclass(frozen=True, slots=True)

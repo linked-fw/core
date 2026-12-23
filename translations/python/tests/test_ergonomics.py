@@ -24,6 +24,15 @@ from linked import (
     fn,
     set_context,
 )
+from linked.expressions import (
+    BoolExpr,
+    Condition,
+    DateExpr,
+    NodeExpr,
+    NumExpr,
+    StrExpr,
+    TermExpr,
+)
 
 
 def wire(query: Any) -> Any:
@@ -78,6 +87,25 @@ def test_expressions_work_in_sets_and_dicts() -> None:
 
 def test_reversed_comparison() -> None:
     assert wire(Metric.select().where(5 < Metric.count))["where"] == {"count": {">": 5}}  # noqa: SIM300
+
+
+def test_no_comparison_is_turned_around() -> None:
+    # Python asks the right side first when its class extends that of the left side.
+    size = ["count", {"@path": "scores"}]
+    for condition, operator in (
+        (Metric.count > Metric.scores.size(), ">"),
+        (Metric.count <= Metric.scores.size(), "<="),
+        (Metric.count**2 >= Metric.scores.size(), ">="),
+    ):
+        text = Metric.select().where(condition).to_json()
+        assert text.index('"count"') < text.index(json.dumps(size, separators=(",", ":")))
+        assert f'"{operator}"' in text
+
+
+def test_expression_classes_do_not_extend_each_other() -> None:
+    kinds = [StrExpr, NumExpr, DateExpr, Condition, BoolExpr, TermExpr, NodeExpr]
+    for kind in kinds:
+        assert not any(issubclass(kind, other) for other in kinds if other is not kind)
 
 
 def test_membership_with_in_is_refused() -> None:

@@ -30,6 +30,8 @@ class Package:
     base_uri: str = DEFAULT_BASE_URI
 
     def __post_init__(self) -> None:
+        if not self.slug:
+            raise ShapeError(f"a package needs a name with letters or digits, got {self.name!r}")
         known = _packages.setdefault(self.name, self)
         if known.base_uri != self.base_uri:
             raise ShapeError(

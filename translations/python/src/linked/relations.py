@@ -111,7 +111,10 @@ class Relation:
 
     def as_(self, shape: type[Shape]) -> Relation:
         """Reads the nodes as another shape: `Person.pets.as_(Dog).guard_dog_level`."""
-        return Relation(replace(self._path, cast=shape.__iri__), self._filter)
+        iri = getattr(shape, "__iri__", None)
+        if not isinstance(iri, str):
+            raise QueryError(f"as_() takes a shape class, got {shape!r}")
+        return Relation(replace(self._path, cast=iri), self._filter)
 
     def any(self, condition: MemberCondition) -> Quantifier:
         """Whether at least one member meets the condition."""
@@ -213,8 +216,9 @@ def expression_for(path: m.Path, filter_: m.Filter | None) -> object:
 
 
 def unknown_property(shape: ShapeInfo, name: str) -> UnknownPropertyError:
-    close = get_close_matches(name, [*shape.by_attribute, *shape.labels], 1)
-    hint = f"; did you mean {close[0]}?" if close else ""
+    attributes = {prop.label: attribute for attribute, prop in shape.by_attribute.items()}
+    close = get_close_matches(name, [*attributes.values(), *attributes], 1)
+    hint = f"; did you mean {attributes.get(close[0], close[0])}?" if close else ""
     if not close and shape.id == ROOT_SHAPE:
         hint = "; the relation declares no shape for its values, read them as one with .as_(Shape)"
     return UnknownPropertyError(f"{shape.name} has no property {name}{hint}")

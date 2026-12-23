@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from . import _model as m
 from . import registry
 from .errors import QueryError, UnknownPropertyError
-from .expressions import ComputedNumExpr, Expr, ListExpr, LiteralSet, Quantifier, SizeExpr, operand
+from .expressions import Expr, ListExpr, LiteralSet, NumExpr, Quantifier, operand
 from .relations import Relation
 
 if TYPE_CHECKING:
@@ -44,13 +45,14 @@ def _field(scope: str, item: object, name: str | None) -> m.Field:
         return item._as_field(name)
     if isinstance(item, Relation):
         return m.PathField(item._path, name, item._filter)
-    if isinstance(item, SizeExpr):
+    if isinstance(item, NumExpr) and item._form == "size":
         call = item._expression
         assert isinstance(call, m.Call)
         assert isinstance(call.args[0], m.PathValue)
         return m.PathField(call.args[0].path, name, count=True)
     if isinstance(item, (Expr, LiteralSet, ListExpr)):
-        if isinstance(item._expression, m.PathValue) and not isinstance(item, ComputedNumExpr):
+        if is_property(item):
+            assert isinstance(item._expression, m.PathValue)
             return m.PathField(item._expression.path, name, item._filter)
         return m.ComputedField(operand(item), name)
     if isinstance(item, Quantifier):
@@ -61,6 +63,12 @@ def _field(scope: str, item: object, name: str | None) -> m.Field:
     if isinstance(item, type):
         raise QueryError(f"{item.__name__} is a class; select the node itself with .id")
     raise QueryError(f"{item!r} cannot be selected; give a property, an expression or a label")
+
+
+def is_property(item: Expr | LiteralSet[Any] | ListExpr) -> bool:
+    """Whether an expression is a property itself, rather than something computed."""
+    computed = isinstance(item, NumExpr) and item._form is not None
+    return isinstance(item._expression, m.PathValue) and not computed
 
 
 def path_by_labels(scope: str, dotted: str) -> m.Path:
@@ -97,8 +105,8 @@ def nested_fields(relation: m.Path, fields: FieldSet) -> tuple[m.Field, ...]:
         for step in inner.steps:
             path = m.Path(path.root, (*path.steps, m.Step(step.prop, step.cast or path.cast)))
         path = m.Path(path.root, path.steps, inner.cast)
-        filter_ = field.filter and m.Filter(
-            field.filter.segment + len(relation.steps), field.filter.condition
+        filter_ = field.filter and replace(
+            field.filter, segment=field.filter.segment + len(relation.steps)
         )
         nested.append(m.PathField(path, filter=filter_))
     return tuple(nested)

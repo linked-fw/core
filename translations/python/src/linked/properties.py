@@ -314,6 +314,8 @@ class Declared:
 
     count: type  # One, Many or Ordered
     of: Any
+    #: The values of a `Literal[...]`.
+    choices: tuple[Any, ...] = ()
 
     @classmethod
     def read(cls, annotation: object) -> Declared | None:
@@ -322,7 +324,8 @@ class Declared:
             return None
         (of,) = get_args(annotation) or (Any,)
         if get_origin(of) is Literal:
-            of = type(get_args(of)[0])
+            choices = get_args(of)
+            return cls(origin, type(choices[0]), choices)
         return cls(origin, of)
 
     @property
@@ -358,6 +361,10 @@ class Declared:
         return _MIXED_KINDS.get(frozenset(kinds))
 
 
+def _is_value_type(value_type: object) -> bool:
+    return value_type in (Any, object) or _kind_of(value_type) is not None
+
+
 def _kind_of(value_type: object) -> Node | None:
     from .shape import Shape
 
@@ -378,7 +385,17 @@ def property_info(
         return replace(
             inherited, id=f"{owner.id}.{label}", max_count=0, attribute=property_.attribute
         )
+    unknown = [member for member in declared.value_types if not _is_value_type(member)]
+    if unknown:
+        raise ShapeError(
+            f"{owner.name}.{label} cannot have values of the type {unknown[0]!r}; use str, bool, "
+            "int, float, Decimal, date, datetime, Node, a shape or Any"
+        )
     given = dict(options.given)
+    if declared.count is One and (given.get("max_count") or 0) > 1:
+        raise ShapeError(f"{owner.name}.{label} is One, which is one value at most; use Many")
+    if declared.choices:
+        given.setdefault("in_", declared.choices)
     shape, owned = given.pop("shape", None), given.pop("owned", None)
     if options.path is not None:
         path = to_path(options.path)
