@@ -20,15 +20,15 @@
       "id": "delete/strings",
       "title": "ids as strings, prefixes expanded",
       "kind": "delete",
-      "ts": "Person.delete(['data:p1', 'https://data.example.org/p2'])",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"data:p1\",\"https://data.example.org/p2\"]}"
+      "ts": "Person.delete(['ex:p1', 'https://data.example.org/p2'])",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/p1\",\"https://data.example.org/p2\"]}"
     },
     {
       "id": "delete/string",
       "title": "one string",
       "kind": "delete",
-      "ts": "Person.delete('data:p1')",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"data:p1\"]}"
+      "ts": "Person.delete('ex:p1')",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/p1\"]}"
     },
     {
       "id": "delete/duplicate",

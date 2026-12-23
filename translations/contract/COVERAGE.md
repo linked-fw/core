@@ -14,14 +14,14 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 534 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 536 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 6 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/where` and 6 more |
 | `count` | `expr.functions/count`, `update.expression/aggregate`, `count/shape` and 26 more |
-| `update` | `context/update-target`, `context/update-value`, `context/add` and 46 more |
+| `update` | `context/update-target`, `context/update-target-set`, `context/update-value-set` and 48 more |
 | `upsert` | `context/upsert-target`, `upsert/one`, `upsert/nested` and 1 more |
 | `create` | `context/create-value`, `create/literals`, `create/order` and 21 more |
-| `delete` | `context/delete`, `delete/one`, `delete/several` and 5 more |
+| `delete` | `context/delete-set`, `context/delete`, `delete/one` and 6 more |
 | `deleteAll` | `delete/all` |
 | `deleteWhere` | `delete/where`, `delete/where-quantifier` |
 | `mapPropertyShapes` | none: internal to core |
@@ -32,7 +32,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `from` | `select.fields/root-shape-properties`, `select.all/builder`, `select.type/label` and 22 more |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 410 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 412 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 6 more |
 | `where` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 223 more |
 | `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 17 more |
@@ -40,7 +40,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `sortBy` | `select.sort/old-name` |
 | `limit` | `select.nested-paging/limit`, `select.nested-paging/limit-offset`, `select.nested-paging/everything` and 15 more |
 | `offset` | `select.nested-paging/limit-offset`, `select.nested-paging/everything`, `select.paging/offset` and 8 more |
-| `for` | `select.preload/fieldset-component`, `select.target/reference`, `select.target/string` and 10 more |
+| `for` | `select.preload/fieldset-component`, `select.target/reference`, `select.target/string` and 12 more |
 | `hasPendingContext` | none: reads the query back, no JSON of its own |
 | `forAll` | `select.target/several`, `select.target/several-strings`, `select.target/several-none` and 7 more |
 | `groupBy` | `group-by/count`, `group-by/two-keys`, `group-by/key-only` and 26 more |
@@ -255,11 +255,11 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `innerOffset` | none: internal to core |
 | `innerOrderBy` | none: internal to core |
 | `catalog` | none: reads the query back, no JSON of its own |
-| `for` | `select.preload/fieldset-component`, `select.target/reference`, `select.target/string` and 28 more |
+| `for` | `select.preload/fieldset-component`, `select.target/reference`, `select.target/string` and 30 more |
 | `forSubSelect` | none: internal to core |
 | `all` | `fieldset.all/all`, `fieldset.all/subclass`, `fieldset.all/depth-one` and 2 more |
 | `merge` | `fieldset.compose/merge`, `fieldset.compose/merge-aggregate` |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 197 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 199 more |
 | `limit` | `select.nested-paging/limit`, `select.nested-paging/limit-offset`, `select.nested-paging/everything` and 11 more |
 | `offset` | `select.nested-paging/limit-offset`, `select.nested-paging/everything`, `select.paging/offset` and 4 more |
 | `orderBy` | `select.class-relation/sort`, `select.nested-paging/order-label`, `select.nested-paging/order-direction` and 24 more |
@@ -300,7 +300,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `countDistinct` | `expr.aggregates/count-distinct`, `expr.aggregates/count-distinct-relation`, `group-by/count-distinct` |
 | `oneOf` | `select.inline-filter/member-one-of`, `select.type/where-some`, `select.combinations/report` and 11 more |
 | `notOneOf` | `where.one-of/not-strings`, `where.one-of/not-nodes`, `where.one-of/subject-not` and 2 more |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 506 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 508 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 6 more |
 
 ## Query proxy: a set of nodes
@@ -319,7 +319,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 149 more |
 | `size` | `select.inline-filter/count`, `select.size/relation`, `select.size/literal` and 23 more |
 | `where` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 234 more |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 474 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 476 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 6 more |
 | `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 44 more |
 | `every` | `select.class-relation/nested-quantifier`, `where.quantifiers/every`, `where.quantifiers/every-or` and 12 more |

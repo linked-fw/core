@@ -20,15 +20,23 @@
       "id": "select.target/prefixed",
       "title": "a prefixed name in a string is expanded",
       "kind": "select",
-      "ts": "Person.select((p) => p.name).for('data:p1')",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"data:p1\",\"one\":true}"
+      "ts": "Person.select((p) => p.name).for('ex:p1')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
+    },
+    {
+      "id": "select.target/scheme",
+      "title": "a known scheme is no prefix",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for('urn:person:p1')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"urn:person:p1\",\"one\":true}"
     },
     {
       "id": "select.target/reference-not-expanded",
       "title": "an `{id}` is taken as it is",
       "kind": "select",
-      "ts": "Person.select((p) => p.name).for({id: 'data:p1'})",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"data:p1\",\"one\":true}"
+      "ts": "Person.select((p) => p.name).for({id: 'ex:p1'})",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"ex:p1\",\"one\":true}",
+      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
     },
     {
       "id": "select.target/null",
@@ -48,8 +56,8 @@
       "id": "select.target/several-strings",
       "title": "strings and references mixed",
       "kind": "select",
-      "ts": "Person.select((p) => p.name).forAll(['data:p1', entity('p2')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"data:p1\",\"linked://tmp/entities/p2\"]}"
+      "ts": "Person.select((p) => p.name).forAll(['ex:p1', entity('p2')])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"https://data.example.org/p1\",\"linked://tmp/entities/p2\"]}"
     },
     {
       "id": "select.target/several-none",
@@ -71,6 +79,13 @@
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p2\",\"one\":true}"
+    },
+    {
+      "id": "select.target/after-null",
+      "title": "`.for(id)` after `.for(null)` still says nobody",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(null).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true,\"nullSubject\":true}"
     },
     {
       "id": "select.target/one",

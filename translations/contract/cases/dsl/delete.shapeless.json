@@ -20,8 +20,8 @@
       "id": "delete.shapeless/builder",
       "title": "on the builder",
       "kind": "delete",
-      "ts": "DeleteBuilder.forNodes(['data:p1'])",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"data:p1\"]}"
+      "ts": "DeleteBuilder.forNodes(['ex:p1'])",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"https://data.example.org/p1\"]}"
     },
     {
       "id": "delete.shapeless/none",

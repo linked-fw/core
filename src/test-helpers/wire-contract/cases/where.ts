@@ -433,6 +433,18 @@ export const whereFeatures = [
       Person.select((p) => p.friends.where((f) => f.bestFriend.equals(getQueryContext('user'))).name),
     ),
     wire('update-target', 'as the target of an update', () => Person.update({hobby: 'Chess'}).for(getQueryContext('user'))),
+    wire('update-target-set', 'a context that is set gives its id', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.update({hobby: 'Chess'}).for(getQueryContext('user'));
+    }),
+    wire('update-value-set', 'as a value it stays a reference', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(entity('p1'));
+    }),
+    wire('delete-set', 'and among the ids of a delete', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.delete(getQueryContext('user') as any);
+    }),
     wire('upsert-target', 'as the target of an upsert', () => Person.upsert({hobby: 'Chess'}).for(getQueryContext('user'))),
     wire('update-value', 'as a value', () => Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(entity('p1'))),
     wire('create-value', 'as a value in a list', () => Person.create({friends: [entity('p2'), getQueryContext<Person>('user') as any]})),

@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1069 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1074 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -27,7 +27,7 @@ Generated from core by `npm run contract:update`; do not edit. 1069 cases. The J
 - [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (13)
 - [`select.type`](#selecttype) The types of a node (`$type()`) (13)
 - [`select.preload`](#selectpreload) Preloading what a component needs (6)
-- [`select.target`](#selecttarget) Reading named nodes (15)
+- [`select.target`](#selecttarget) Reading named nodes (17)
 - [`select.paging`](#selectpaging) Limit and offset (5)
 - [`select.sort`](#selectsort) Sorting (19)
 - [`select.minus`](#selectminus) Leaving instances out (`minus`) (12)
@@ -49,7 +49,7 @@ Generated from core by `npm run contract:update`; do not edit. 1069 cases. The J
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
 - [`where.size`](#wheresize) Conditions on the number of values (16)
 - [`where.special-labels`](#wherespecial-labels) Labels that read like something else (3)
-- [`context`](#context) Values that are known only when the query runs (19)
+- [`context`](#context) Values that are known only when the query runs (22)
 - [`expr.arithmetic`](#exprarithmetic) Arithmetic (18)
 - [`expr.compare`](#exprcompare) Comparisons as values (11)
 - [`expr.string`](#exprstring) Text (21)
@@ -3990,7 +3990,7 @@ Person.select((p) => p.name).for('https://data.example.org/p1')
 A prefixed name in a string is expanded.
 
 ```ts
-Person.select((p) => p.name).for('data:p1')
+Person.select((p) => p.name).for('ex:p1')
 ```
 
 ```json
@@ -4000,7 +4000,27 @@ Person.select((p) => p.name).for('data:p1')
   "fields": [
     "name"
   ],
-  "subject": "data:p1",
+  "subject": "https://data.example.org/p1",
+  "one": true
+}
+```
+
+#### `select.target/scheme`
+
+A known scheme is no prefix.
+
+```ts
+Person.select((p) => p.name).for('urn:person:p1')
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subject": "urn:person:p1",
   "one": true
 }
 ```
@@ -4010,7 +4030,7 @@ Person.select((p) => p.name).for('data:p1')
 An `{id}` is taken as it is.
 
 ```ts
-Person.select((p) => p.name).for({id: 'data:p1'})
+Person.select((p) => p.name).for({id: 'ex:p1'})
 ```
 
 ```json
@@ -4020,10 +4040,12 @@ Person.select((p) => p.name).for({id: 'data:p1'})
   "fields": [
     "name"
   ],
-  "subject": "data:p1",
+  "subject": "ex:p1",
   "one": true
 }
 ```
+
+Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"subject":"https://data.example.org/p1","one":true}`.
 
 #### `select.target/null`
 
@@ -4072,7 +4094,7 @@ Person.select((p) => p.name).forAll([entity('p1'), entity('p2')])
 Strings and references mixed.
 
 ```ts
-Person.select((p) => p.name).forAll(['data:p1', entity('p2')])
+Person.select((p) => p.name).forAll(['ex:p1', entity('p2')])
 ```
 
 ```json
@@ -4083,7 +4105,7 @@ Person.select((p) => p.name).forAll(['data:p1', entity('p2')])
     "name"
   ],
   "subjects": [
-    "data:p1",
+    "https://data.example.org/p1",
     "linked://tmp/entities/p2"
   ]
 }
@@ -4142,6 +4164,27 @@ Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))
   ],
   "subject": "linked://tmp/entities/p2",
   "one": true
+}
+```
+
+#### `select.target/after-null`
+
+`.for(id)` after `.for(null)` still says nobody.
+
+```ts
+Person.select((p) => p.name).for(null).for(entity('p1'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subject": "linked://tmp/entities/p1",
+  "one": true,
+  "nullSubject": true
 }
 ```
 
@@ -11428,6 +11471,75 @@ Person.update({hobby: 'Chess'}).for(getQueryContext('user'))
 }
 ```
 
+#### `context/update-target-set`
+
+A context that is set gives its id.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+return Person.update({hobby: 'Chess'}).for(getQueryContext('user'));
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "hobby": "Chess"
+  },
+  "targetId": "linked://tmp/entities/p3"
+}
+```
+
+#### `context/update-value-set`
+
+As a value it stays a reference.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+return Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(entity('p1'));
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "bestFriend": {
+      "@ctx": "user"
+    }
+  },
+  "targetId": "linked://tmp/entities/p1"
+}
+```
+
+#### `context/delete-set`
+
+And among the ids of a delete.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+return Person.delete(getQueryContext('user') as any);
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "delete",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "ids",
+  "ids": [
+    {
+      "@ctx": "user"
+    }
+  ]
+}
+```
+
 #### `context/upsert-target`
 
 As the target of an upsert.
@@ -16963,7 +17075,7 @@ Person.update({hobby: 'Chess'}).for('https://data.example.org/p1')
 A prefixed name is expanded.
 
 ```ts
-Person.update({hobby: 'Chess'}).for('data:p1')
+Person.update({hobby: 'Chess'}).for('ex:p1')
 ```
 
 ```json
@@ -16975,7 +17087,7 @@ Person.update({hobby: 'Chess'}).for('data:p1')
   "data": {
     "hobby": "Chess"
   },
-  "targetId": "data:p1"
+  "targetId": "https://data.example.org/p1"
 }
 ```
 
@@ -18207,7 +18319,7 @@ Person.upsert({friends: {add: [entity('p2')]}}).for(entity('p1'))
 On the builder.
 
 ```ts
-UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('data:p1')
+UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('ex:p1')
 ```
 
 ```json
@@ -18219,7 +18331,7 @@ UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('data:p1')
   "data": {
     "name": "Moa"
   },
-  "targetId": "data:p1"
+  "targetId": "https://data.example.org/p1"
 }
 ```
 
@@ -18329,7 +18441,7 @@ Person.delete([entity('p1'), entity('p2')])
 Ids as strings, prefixes expanded.
 
 ```ts
-Person.delete(['data:p1', 'https://data.example.org/p2'])
+Person.delete(['ex:p1', 'https://data.example.org/p2'])
 ```
 
 ```json
@@ -18339,7 +18451,7 @@ Person.delete(['data:p1', 'https://data.example.org/p2'])
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
   "ids": [
-    "data:p1",
+    "https://data.example.org/p1",
     "https://data.example.org/p2"
   ]
 }
@@ -18350,7 +18462,7 @@ Person.delete(['data:p1', 'https://data.example.org/p2'])
 One string.
 
 ```ts
-Person.delete('data:p1')
+Person.delete('ex:p1')
 ```
 
 ```json
@@ -18360,7 +18472,7 @@ Person.delete('data:p1')
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
   "ids": [
-    "data:p1"
+    "https://data.example.org/p1"
   ]
 }
 ```
@@ -18602,7 +18714,7 @@ Shape.delete([entity('p1'), entity('p2')])
 On the builder.
 
 ```ts
-DeleteBuilder.forNodes(['data:p1'])
+DeleteBuilder.forNodes(['ex:p1'])
 ```
 
 ```json
@@ -18611,7 +18723,7 @@ DeleteBuilder.forNodes(['data:p1'])
   "op": "delete",
   "mode": "shapeless",
   "ids": [
-    "data:p1"
+    "https://data.example.org/p1"
   ]
 }
 ```
@@ -19565,7 +19677,7 @@ Person.exists(entity('p1'))
 The id as a string.
 
 ```ts
-Person.exists('data:p1')
+Person.exists('ex:p1')
 ```
 
 ```json
@@ -19573,7 +19685,7 @@ Person.exists('data:p1')
   "v": "1.10",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
-  "subject": "data:p1"
+  "subject": "https://data.example.org/p1"
 }
 ```
 

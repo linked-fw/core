@@ -20,8 +20,8 @@
       "id": "update/prefixed-id",
       "title": "a prefixed name is expanded",
       "kind": "update",
-      "ts": "Person.update({hobby: 'Chess'}).for('data:p1')",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"data:p1\"}"
+      "ts": "Person.update({hobby: 'Chess'}).for('ex:p1')",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"https://data.example.org/p1\"}"
     },
     {
       "id": "update/blank-id",

@@ -94,6 +94,27 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":{\"@ctx\":\"user\"}}"
     },
     {
+      "id": "context/update-target-set",
+      "title": "a context that is set gives its id",
+      "kind": "update",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.update({hobby: 'Chess'}).for(getQueryContext('user'));",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p3\"}"
+    },
+    {
+      "id": "context/update-value-set",
+      "title": "as a value it stays a reference",
+      "kind": "update",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(entity('p1'));",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "context/delete-set",
+      "title": "and among the ids of a delete",
+      "kind": "delete",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.delete(getQueryContext('user') as any);",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[{\"@ctx\":\"user\"}]}"
+    },
+    {
       "id": "context/upsert-target",
       "title": "as the target of an upsert",
       "kind": "upsert",

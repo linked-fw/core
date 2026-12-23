@@ -38,7 +38,7 @@ export const readFeatures = [
 
   feature('ask', 'Whether something exists', [
     sent('by-id', '`Person.exists(id)`', () => Person.exists(entity('p1'))),
-    sent('by-string', 'the id as a string', () => Person.exists('data:p1')),
+    sent('by-string', 'the id as a string', () => Person.exists('ex:p1')),
     sent('where', 'whether anything matches', () => Person.select().where((p) => p.name.equals('Semmy')).exists()),
     sent('projection-dropped', 'fields, sorting and paging are dropped', () =>
       Person.select((p) => p.friends.name).orderBy((p) => p.name).for(entity('p1')).offset(10).limit(50).exists(),

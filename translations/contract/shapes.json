@@ -1,7 +1,7 @@
 {
   "prefixes": {
     "field": "https://example.org/field/",
-    "data": "https://data.example.org/"
+    "ex": "https://data.example.org/"
   },
   "packages": [
     {

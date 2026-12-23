@@ -109,7 +109,7 @@ export const mutationFeatures = [
   feature('update', 'Updating nodes', [
     wire('one', 'one node', () => Person.update({hobby: 'Chess'}).for(entity('p1'))),
     wire('string-id', 'the node as a string', () => Person.update({hobby: 'Chess'}).for('https://data.example.org/p1')),
-    wire('prefixed-id', 'a prefixed name is expanded', () => Person.update({hobby: 'Chess'}).for('data:p1')),
+    wire('prefixed-id', 'a prefixed name is expanded', () => Person.update({hobby: 'Chess'}).for('ex:p1')),
     wire('blank-id', 'a blank node label stays as it is', () => Person.update({hobby: 'Chess'}).for('_:b1')),
     wire('plain-id', 'an id without a colon too', () => Person.update({hobby: 'Chess'}).for('p1')),
     wire('several', 'several properties', () => Person.update({hobby: 'Chess', name: 'Moa', isRealPerson: false}).for(entity('p1'))),
@@ -186,7 +186,7 @@ export const mutationFeatures = [
     wire('one', 'the same envelope as an update, with `op: "upsert"`', () => Person.upsert({name: 'Moa'}).for(entity('p1'))),
     wire('nested', 'with nested nodes', () => Person.upsert({name: 'Moa', bestFriend: {name: 'Jinx'}}).for(entity('p1'))),
     wire('set-change', 'with a set change', () => Person.upsert({friends: {add: [entity('p2')]}}).for(entity('p1'))),
-    wire('builder', 'on the builder', () => UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('data:p1')),
+    wire('builder', 'on the builder', () => UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('ex:p1')),
     refused('no-target', 'without a target', () => Person.upsert({name: 'Moa'})),
     refused('for-all', 'on every instance', () => Person.upsert({name: 'Moa'}).forAll()),
     refused('where', 'on those that match', () => Person.upsert({name: 'Moa'}).where((p) => p.name.equals('Moa'))),
@@ -196,8 +196,8 @@ export const mutationFeatures = [
   feature('delete', 'Deleting nodes', [
     wire('one', 'one node: `ids` is a list', () => Person.delete(entity('p1'))),
     wire('several', 'several nodes', () => Person.delete([entity('p1'), entity('p2')])),
-    wire('strings', 'ids as strings, prefixes expanded', () => Person.delete(['data:p1', 'https://data.example.org/p2'])),
-    wire('string', 'one string', () => Person.delete('data:p1')),
+    wire('strings', 'ids as strings, prefixes expanded', () => Person.delete(['ex:p1', 'https://data.example.org/p2'])),
+    wire('string', 'one string', () => Person.delete('ex:p1')),
     wire('duplicate', 'repeats are kept', () => Person.delete([entity('p1'), entity('p1')])),
     wire('all', 'every instance', () => Person.deleteAll()),
     wire('all-builder', 'the same on the builder', () => DeleteBuilder.from(Person).all()),
@@ -213,7 +213,7 @@ export const mutationFeatures = [
   feature('delete.shapeless', 'Deleting nodes of unknown type', [
     wire('one', 'on the root shape: no `shape`', () => Shape.delete(entity('p1'))),
     wire('several', 'several nodes', () => Shape.delete([entity('p1'), entity('p2')])),
-    wire('builder', 'on the builder', () => DeleteBuilder.forNodes(['data:p1'])),
+    wire('builder', 'on the builder', () => DeleteBuilder.forNodes(['ex:p1'])),
     refused('none', 'an empty list', () => Shape.delete([])),
     refused('where', 'a condition has nothing to read', () => Shape.delete(entity('p1')).where((p) => p.isIri())),
     refused('all', 'everything', () => Shape.delete(entity('p1')).all()),

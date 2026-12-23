@@ -14,7 +14,7 @@ import {Person} from '../query-fixtures';
 /** The prefix map the cases assume, loaded as an app loads its own. */
 export const CONTRACT_PREFIXES = {
   field: 'https://example.org/field/',
-  data: 'https://data.example.org/',
+  ex: 'https://data.example.org/',
 } as const;
 Prefix.load(CONTRACT_PREFIXES);
 

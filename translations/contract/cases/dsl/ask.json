@@ -13,8 +13,8 @@
       "id": "ask/by-string",
       "title": "the id as a string",
       "kind": "ask",
-      "ts": "Person.exists('data:p1')",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"data:p1\"}"
+      "ts": "Person.exists('ex:p1')",
+      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"https://data.example.org/p1\"}"
     },
     {
       "id": "ask/where",

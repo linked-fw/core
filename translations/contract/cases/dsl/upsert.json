@@ -27,8 +27,8 @@
       "id": "upsert/builder",
       "title": "on the builder",
       "kind": "upsert",
-      "ts": "UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('data:p1')",
-      "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"data:p1\"}"
+      "ts": "UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('ex:p1')",
+      "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"https://data.example.org/p1\"}"
     },
     {
       "id": "upsert/no-target",
