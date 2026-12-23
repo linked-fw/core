@@ -41,7 +41,7 @@ Person::select(fn($p) => ['title' => $p->name, 'friendCount' => $p->friends->cou
 ### Where it differs from core
 
 - **It sends nothing itself.** A small `Dataset` interface takes the JSON; the only implementation is a recording for tests.
-- **It is stricter in one place.** `forAll()` with a context that has no value is refused; core writes `null` in the list.
+- **It refuses what core changes without a word.** A filtered path in a condition, whose filter core drops; `forAll()` with a context that has no value, for which core writes `null`; integers that JSON numbers cannot hold.
 - **Prefixed names are expanded for new nodes.** `withId('ex:moa')` and `['id' => 'ex:moa']` give the full IRI, as `for()` does. Core writes `ex:moa` as it stands.
 - **Field sets keep every computed field.** `FieldSet::merge()` and `add()` in core lose the second one.
 
@@ -87,7 +87,7 @@ Shape metadata (`Meta`) feeds the typed DSL (`Query`, `Graph`). The DSL builds a
 
 - **Case `fixtures.counts/count-by-context-subject`**: its JSON has the id of a context that core's fixture file sets. Neither `ts` nor a note says so; the PHP case sets it.
 - **SPEC section 15** says that `.from()` takes "a string or {id}". Core takes strings only.
-- **SPEC section 14** does not say that an `id` in data and `withId` are written as given, without expanding prefixes.
+- **SPEC section 13** does not say that an `id` in data and `withId` are written as given, without expanding prefixes.
 - **`FieldSet.merge` and `add` lose fields.** All computed fields count as the same path, so `merge([{a: strlen(name)}, {b: strlen(hobby)}])` keeps `a` only. No case shows it.
 - **A filter disappears without a word** when the filtered path is used in a condition: `friends.where(…).some(…)` writes only the `some`. PHP refuses it and says to put both in one condition.
 - **A filter followed by a cast** fails with "Cannot read properties of null (reading 'getLeastSpecificShape')".
