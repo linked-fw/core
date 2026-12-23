@@ -21,7 +21,6 @@ use Linked\Model\SetChange;
 use Linked\Model\Value;
 use Linked\Node;
 use Linked\NodeDescription;
-use Linked\Prefixes;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -71,7 +70,7 @@ final class MutationData
     private static function id(mixed $id): string
     {
         return match (true) {
-            \is_string($id) => Prefixes::expand($id),
+            \is_string($id) => $id,
             $id instanceof Node => $id->id,
             default => throw new QueryException(\sprintf('An id is an IRI, not %s.', get_debug_type($id))),
         };

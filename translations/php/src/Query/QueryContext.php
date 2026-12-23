@@ -21,10 +21,13 @@ final class QueryContext
     /** @var array<string, array{Node, NodeShape|null}> */
     private static array $nodes = [];
 
-    /** @param class-string<Shape>|null $shape what the node is, to read its properties in queries */
+    /**
+     * @param Node|string              $node  a string is the IRI, exactly as given
+     * @param class-string<Shape>|null $shape what the node is, to read its properties in queries
+     */
     public static function set(string $name, Node|string $node, ?string $shape = null): void
     {
-        self::$nodes[$name] = [\is_string($node) ? Node::of($node) : $node, $shape === null ? null : Shapes::of($shape)];
+        self::$nodes[$name] = [\is_string($node) ? new Node($node) : $node, $shape === null ? null : Shapes::of($shape)];
     }
 
     public static function clear(?string $name = null): void

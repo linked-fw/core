@@ -6,7 +6,9 @@ namespace Linked\Tests\Query;
 
 use Linked\Clear;
 use Linked\Datasets;
+use Linked\Exception\QueryException;
 use Linked\Node;
+use Linked\Query\FieldSet;
 use Linked\Query\QueryContext;
 use Linked\Query\Triples;
 use Linked\Testing\RecordingDataset;
@@ -78,11 +80,25 @@ final class QueriesTest extends TestCase
     }
 
     #[Test]
-    public function the_name_of_a_new_node_may_have_a_prefix(): void
+    public function an_id_in_data_is_written_as_given(): void
     {
-        $json = Person::create(['name' => 'Moa', 'bestFriend' => ['id' => 'ex:jinx', 'name' => 'Jinx']])->withId('ex:moa')->toJson();
+        $asGiven = Person::create(['name' => 'Moa', 'bestFriend' => ['id' => 'ex:jinx', 'name' => 'Jinx']])->withId('ex:moa');
+        $expanded = Person::create(['name' => 'Moa', 'bestFriend' => ['id' => Node::of('ex:jinx'), 'name' => 'Jinx']])->withId(Node::of('ex:moa'));
 
-        self::assertStringContainsString('{"__id":"https://data.example.org/moa","name":"Moa","bestFriend":{"__id":"https://data.example.org/jinx"', $json);
+        self::assertStringContainsString('{"__id":"ex:moa","name":"Moa","bestFriend":{"__id":"ex:jinx"', $asGiven->toJson());
+        self::assertStringContainsString('{"__id":"https://data.example.org/moa","name":"Moa","bestFriend":{"__id":"https://data.example.org/jinx"', $expanded->toJson());
+    }
+
+    #[Test]
+    public function computed_fields_of_two_sets_are_not_lost(): void
+    {
+        $length = FieldSet::of(Person::class, static fn($p) => ['a' => $p->name->length()]);
+        $upper = FieldSet::of(Person::class, static fn($p) => ['b' => $p->name->upper()]);
+
+        self::assertSame($length->toJson(), FieldSet::merge($length, $length)->toJson());
+        $this->expectException(QueryException::class);
+        $this->expectExceptionMessage('Select them in one closure');
+        FieldSet::merge($length, $upper);
     }
 
     #[Test]
@@ -148,7 +164,7 @@ final class QueriesTest extends TestCase
     {
         $query = Person::select('name')->for(QueryContext::get('user'));
         $before = $query->toJson();
-        QueryContext::set('user', 'ex:p3');
+        QueryContext::set('user', Node::of('ex:p3'));
 
         self::assertStringContainsString('"subject":{"@ctx":"user"}', $before);
         self::assertStringContainsString('"subject":"https://data.example.org/p3"', $query->toJson());

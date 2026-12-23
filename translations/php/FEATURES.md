@@ -53,7 +53,7 @@ the JSON.
 | where.logic | done | `$a->and($b)`, `->or(…)`, `->not()`; `->andWhere(…)`, `->orWhere(…)` | [cases](tests/Corpus/cases/where.logic.php) |
 | where.quantifiers | done | `$p->friends->some(fn ($f) => …)`, `->every(…)`, `->none(…)` | [cases](tests/Corpus/cases/where.quantifiers.php), [refused](tests/Corpus/refused/where.quantifiers.php) |
 | where.quantifier-nesting | done | `$p->friends->some(fn ($f) => $f->friends->none(fn ($g) => …))` | [cases](tests/Corpus/cases/where.quantifier-nesting.php) |
-| where.quantifier-logic | done | `$p->friends->some(…)->and($p->name->equals('Moa'))`: the quantifier comes first | [cases](tests/Corpus/cases/where.quantifier-logic.php), [refused](tests/Corpus/refused/where.quantifier-logic.php) |
+| where.quantifier-logic | done | `$p->friends->some(…)->and($p->name->equals('Moa'))`: the quantifier comes first | [cases](tests/Corpus/cases/where.quantifier-logic.php), [either order](tests/Corpus/either-order.php) |
 | where.cast | done | `$p->pets->as(Dog::class)->some(fn ($d) => $d->guardDogLevel->gt(2))` | [cases](tests/Corpus/cases/where.cast.php) |
 | where.existence | done | `$p->hobby->isDefined()`, `->isNotDefined()` | [cases](tests/Corpus/cases/where.existence.php) |
 | where.terms | done | `$p->isIri()`, `$p->bestFriend->isBlank()`, `$p->str()->startsWith('https://')` | [cases](tests/Corpus/cases/where.terms.php) |

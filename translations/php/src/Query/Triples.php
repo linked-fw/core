@@ -34,7 +34,7 @@ final class Triples extends Query
 
     private function __construct() {}
 
-    /** The triples about a node. */
+    /** The triples about a node. Here a string is an IRI exactly as given; for a prefixed name, write `Node::of('ex:moa')`. */
     public static function forNode(Node|string $subject): self
     {
         $query = new self();
@@ -186,7 +186,7 @@ final class Triples extends Query
 
     private static function term(Node|string $term): string
     {
-        $iri = \is_string($term) ? Node::of($term)->id : $term->id;
+        $iri = \is_string($term) ? $term : $term->id;
 
         return Iri::isAbsolute($iri) ? $iri : throw new QueryException(\sprintf('Triples are read by absolute IRIs; "%s" is none.', $iri));
     }

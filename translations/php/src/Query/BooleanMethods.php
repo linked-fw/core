@@ -9,16 +9,24 @@ use Linked\Model\Operation;
 /** @internal */
 trait BooleanMethods
 {
-    /** A condition on related nodes (`some`, `every`, `none`) has to come first: `$quantifier->and($this)`. */
-    public function and(bool|BooleanExpression|AnyExpression|QuantifierCondition $condition): BooleanExpression
+    /**
+     * With a condition on related nodes (`some`, `every`, `none`), in either order, that one is written first.
+     *
+     * @return ($condition is QuantifierCondition ? QuantifierCondition : BooleanExpression)
+     */
+    public function and(bool|BooleanExpression|AnyExpression|QuantifierCondition $condition): BooleanExpression|QuantifierCondition
     {
-        return new BooleanExpression($this->operation('and', 'and', $condition));
+        return $condition instanceof QuantifierCondition ? $condition->and(new BooleanExpression($this->toValue())) : new BooleanExpression($this->operation('and', 'and', $condition));
     }
 
-    /** A condition on related nodes (`some`, `every`, `none`) has to come first: `$quantifier->or($this)`. */
-    public function or(bool|BooleanExpression|AnyExpression|QuantifierCondition $condition): BooleanExpression
+    /**
+     * With a condition on related nodes (`some`, `every`, `none`), in either order, that one is written first.
+     *
+     * @return ($condition is QuantifierCondition ? QuantifierCondition : BooleanExpression)
+     */
+    public function or(bool|BooleanExpression|AnyExpression|QuantifierCondition $condition): BooleanExpression|QuantifierCondition
     {
-        return new BooleanExpression($this->operation('or', 'or', $condition));
+        return $condition instanceof QuantifierCondition ? $condition->or(new BooleanExpression($this->toValue())) : new BooleanExpression($this->operation('or', 'or', $condition));
     }
 
     public function not(): BooleanExpression

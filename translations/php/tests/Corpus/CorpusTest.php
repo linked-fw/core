@@ -17,8 +17,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Every case of the contract, written in this library.
  *
- * `cases/` has the queries, `refused/` what must fail, `not-expressible.php` what PHP has no way to say. The
- * expected JSON is read from the contract, here and nowhere else.
+ * `cases/` has the queries, `refused/` what must fail, `either-order.php` what core refuses for the order only,
+ * `not-expressible.php` what PHP has no way to say. The expected JSON is read from the contract, here and nowhere else.
  *
  * @phpstan-type ContractCase array{id: string, wire?: string, error?: array<string, string>}
  */
@@ -44,12 +44,20 @@ final class CorpusTest extends TestCase
         sort($ids);
         self::assertSame($ids, $all, 'The cases with JSON are not the ones written in cases/.');
 
+        $eitherOrder = array_keys(self::eitherOrder());
+        $refused = [...$refused, ...$eitherOrder];
         sort($refused);
         $ids = array_keys($errors);
         sort($ids);
-        self::assertSame($ids, $refused, 'The refused cases are not the ones written in refused/.');
+        self::assertSame($ids, $refused, 'The refused cases are not the ones written in refused/ and either-order.php.');
 
-        fwrite(\STDERR, \sprintf("\nContract: %d cases produce the same JSON, %d are refused, %d not expressible.\n", \count($written), \count($refused), \count($notExpressible)));
+        fwrite(\STDERR, \sprintf(
+            "\nContract, layer dsl: %d cases produce the same JSON, %d are refused, %d refusals are met by taking either order, %d not expressible.\n",
+            \count($written),
+            \count($refused) - \count($eitherOrder),
+            \count($eitherOrder),
+            \count($notExpressible),
+        ));
         foreach (self::notExpressible() as $id => $reason) {
             fwrite(\STDERR, "  not expressible: {$id}: {$reason}\n");
         }
@@ -76,6 +84,14 @@ final class CorpusTest extends TestCase
             return;
         }
         self::fail(\sprintf('%s was written as %s.', $id, $json));
+    }
+
+    /** @param \Closure(): mixed $query */
+    #[Test]
+    #[DataProvider('eitherOrder')]
+    public function a_quantifier_may_come_second(string $sameAs, \Closure $query): void
+    {
+        self::assertSame(self::contract()[$sameAs]['wire'] ?? null, self::json($query()));
     }
 
     /** @return iterable<string, array{string, \Closure(): mixed}> */
@@ -143,6 +159,13 @@ final class CorpusTest extends TestCase
     {
         /** @var array<string, string> */
         return require __DIR__ . '/not-expressible.php';
+    }
+
+    /** @return array<string, array{string, \Closure(): mixed}> the case with the same JSON, and the query, by the id of the case */
+    public static function eitherOrder(): array
+    {
+        /** @var array<string, array{string, \Closure(): mixed}> */
+        return require __DIR__ . '/either-order.php';
     }
 
     /** @return array<string, ContractCase> by id */

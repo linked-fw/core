@@ -29,7 +29,7 @@ final class Values
             \is_scalar($value), $value instanceof \DateTimeInterface => new Literal($value),
             $value === null => throw new QueryException(\sprintf('%s does not take null. To ask whether there is a value, use isDefined() or isNotDefined().', $method)),
             $value instanceof QuantifierCondition => throw new QueryException(\sprintf(
-                '%s does not take a condition on related nodes (some, every, none). Put that one first: $p->friends->some(…)->and($p->name->equals(…)).',
+                '%s does not take a condition on related nodes (some, every, none). Such a one can only be joined to others, with and() and or(), or turned around with not().',
                 $method,
             )),
             default => throw new QueryException(\sprintf('%s does not take %s.', $method, get_debug_type($value))),

@@ -88,7 +88,9 @@ final class FieldSet
                 throw new QueryException(\sprintf('Field sets of different shapes cannot be merged: %s and %s.', $first->shape->name, $set->shape->name));
             }
             foreach ($set->fields as $field) {
-                $fields[self::key($field) . ($field instanceof PathField && $field->isCount ? ':count' : '')] ??= $field;
+                $key = self::key($field) . ($field instanceof PathField && $field->isCount ? ':count' : '');
+                self::refuseLoss($fields[$key] ?? null, $field, $first->shape);
+                $fields[$key] ??= $field;
             }
         }
 
@@ -116,13 +118,20 @@ final class FieldSet
      */
     public function add(\Closure|self|array|string ...$fields): self
     {
-        $paths = array_map(self::key(...), $this->fields);
-        $new = array_filter(
-            Fields::from(array_values($fields), $this->shape),
-            static fn(Field $field) => !\in_array(self::key($field), $paths, true),
-        );
+        $known = [];
+        foreach ($this->fields as $field) {
+            $known[self::key($field)] ??= $field;
+        }
+        $added = [];
+        foreach (Fields::from(array_values($fields), $this->shape) as $field) {
+            $same = $known[self::key($field)] ?? null;
+            self::refuseLoss($same, $field, $this->shape);
+            if ($same === null) {
+                $added[] = $field;
+            }
+        }
 
-        return new self($this->shape, [...$this->fields, ...array_values($new)]);
+        return new self($this->shape, [...$this->fields, ...$added]);
     }
 
     /**
@@ -199,8 +208,24 @@ final class FieldSet
     /** By what a field is known to be here already. */
     private static function key(Field $field): string
     {
-        // A computed field has no path, so nothing tells whether two are the same: each is its own.
-        return $field instanceof PathField ? $field->path->labels() : 'computed ' . spl_object_id($field);
+        return $field instanceof PathField ? $field->path->labels() : '';
+    }
+
+    /**
+     * Core knows fields by their path, and computed ones have none: of two, it keeps the first without a
+     * word. Here that is an error.
+     */
+    private static function refuseLoss(?Field $kept, Field $dropped, NodeShape $shape): void
+    {
+        if ($kept === null || $kept instanceof PathField && $dropped instanceof PathField) {
+            return;
+        }
+        if (JsonWriter::write(SelectionEncoder::fields([$kept], $shape)) !== JsonWriter::write(SelectionEncoder::fields([$dropped], $shape))) {
+            throw new QueryException(\sprintf(
+                'Field sets of %s with computed fields cannot be put together: only the first one would be kept. Select them in one closure: fn ($p) => [\'a\' => …, \'b\' => …].',
+                $shape->name,
+            ));
+        }
     }
 
     /**

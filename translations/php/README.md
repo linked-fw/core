@@ -149,9 +149,8 @@ Person::select('name')->where(fn($p) => $p->friends
     ->and($p->age->gt(18)));
 ```
 
-`where()` replaces an earlier `where()`; `andWhere()` and `orWhere()` add to it. In `and()` and `or()`, a condition with
-`some`, `every` or `none` comes first; written the other way around it is refused, and the message says so. (`andWhere()`
-and `orWhere()` put it first for you.)
+`where()` replaces an earlier `where()`; `andWhere()` and `orWhere()` add to it. A condition with `some`, `every` or
+`none` may be joined to others in either order; in the JSON it comes first.
 
 ## Expressions
 
@@ -194,7 +193,7 @@ Person::create([
         new Node('https://example.org/jinx'),                     // a node that is there
         Employee::node(['name' => 'Quinn', 'salary' => 1000.5]),  // a new one of a more specific shape
     ],
-])->withId('ex:moa');
+])->withId(Node::of('ex:moa'));
 
 Person::update(['city' => 'Oslo', 'age' => null])->for('ex:moa'); // null clears
 Person::update(['friends' => ['add' => Node::of('ex:quinn'), 'remove' => [Node::of('ex:jinx')]]])->for('ex:moa');
@@ -210,7 +209,8 @@ Data is checked against the shape when it is given. A `ValidationException` has 
 `$violations`.
 
 A plain string is a literal, also where a node is meant: in data and conditions a node is a `Node`. Where only a node
-can stand, as in `for()` and `delete()`, a string is its IRI or prefixed name.
+can stand, as in `for()` and `delete()`, a string is its IRI or prefixed name. The IRI that you give a new node, a graph
+or a term of a triple is written exactly as it is: `Node::of('ex:moa')` expands the prefix there.
 
 ## Contexts, dynamic queries, field sets
 
@@ -250,7 +250,7 @@ OntologyGraph::update(['version' => '1.1.0'])
     ->for('https://example.org/graph/ontology')
     ->replaceContent(Content::turtle('<urn:a> <urn:b> <urn:c> .'));
 
-Triples::toNode('ex:moa')->limit(100);
+Triples::toNode(Node::of('ex:moa'))->limit(100);
 ```
 
 ## Sending queries, and testing

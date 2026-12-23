@@ -6,7 +6,10 @@ namespace Linked\Graph;
 
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
+use Linked\Node;
+use Linked\Query\ContextNode;
 use Linked\Query\Delete;
+use Linked\Shape;
 
 /**
  * Deletes a graph with its record: `DraftGraph::delete('https://…')`.
@@ -17,6 +20,12 @@ use Linked\Query\Delete;
  */
 final class GraphDelete extends Delete
 {
+    /** @param Node|ContextNode<covariant Shape>|string ...$nodes the graph; a string is its name exactly as given */
+    public function nodes(Node|ContextNode|string ...$nodes): static
+    {
+        return parent::nodes(...array_map(static fn(Node|ContextNode|string $node) => \is_string($node) ? new Node($node) : $node, $nodes));
+    }
+
     public function all(): never
     {
         self::refuse();
