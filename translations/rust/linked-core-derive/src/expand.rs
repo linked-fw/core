@@ -379,7 +379,7 @@ fn write(
 
     quote! {
         #[doc = #title]
-        #vis struct #handle<S: #krate::Shape, C: #krate::Cardinality>(<#parent as #krate::Shape>::Fields<S, C>);
+        #vis struct #handle<S: #krate::Shape = #shape, C: #krate::Cardinality = #krate::One>(<#parent as #krate::Shape>::Fields<S, C>);
 
         #[automatically_derived]
         impl<S: #krate::Shape, C: #krate::Cardinality> #handle<S, C> {

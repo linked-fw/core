@@ -2,8 +2,13 @@
 
 use linked_core::{iri, Date, DateTime, Iri};
 
+pub mod answers;
 pub mod context;
+pub mod expr;
+pub mod group;
+pub mod mutation;
 pub mod select;
+pub mod values;
 pub mod where_;
 
 /// A node of the data the contract's queries are about.

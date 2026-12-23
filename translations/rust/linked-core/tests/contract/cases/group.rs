@@ -1,0 +1,161 @@
+use linked_core::{expr, fields, prelude::*, Select};
+
+use super::{day, entity};
+use crate::shapes::*;
+use crate::suite::Feature;
+
+/// How many people there are per hobby, before it is grouped.
+fn hobbies() -> Select<Person> {
+    Person::select(|p| fields! { hobby: p.hobby(), n: expr::count() })
+}
+
+pub fn group_by(t: &mut Feature) {
+    t.case("count", hobbies().group_by(["hobby"]));
+    t.case(
+        "two-keys",
+        Person::select(|p| fields! { hobby: p.hobby(), real: p.is_real_person(), n: expr::count() })
+            .group_by(["real", "hobby"]),
+    );
+    t.case("key-only", Person::select(|p| p.hobby().named("hobby")).group_by(["hobby"]));
+    t.case(
+        "relation-key",
+        Person::select(|p| fields! { friend: p.best_friend(), n: expr::count() }).group_by(["friend"]),
+    );
+    t.case(
+        "nested-key",
+        Person::select(|p| fields! { hobby: p.best_friend().hobby(), n: expr::count() }).group_by(["hobby"]),
+    );
+    t.case(
+        "set-key",
+        Person::select(|p| fields! { nick: p.nick_names(), n: expr::count() }).group_by(["nick"]),
+    );
+    t.case(
+        "subject-key",
+        Person::select(|p| fields! { person: p.clone(), n: p.friends().count() }).group_by(["person"]),
+    );
+    t.case("type-key", Person::select(|p| fields! { kind: p.types(), n: expr::count() }).group_by(["kind"]));
+    t.case(
+        "cast-key",
+        Person::select(|p| {
+            fields! { level: p.first_pet().cast::<Dog>().guard_dog_level(), n: expr::count() }
+        })
+        .group_by(["level"]),
+    );
+    t.case(
+        "count-distinct",
+        Person::select(|p| fields! { hobby: p.hobby(), names: p.name().count_distinct() })
+            .group_by(["hobby"]),
+    );
+    t.case(
+        "size",
+        Person::select(|p| fields! { hobby: p.hobby(), friends: p.friends().count() }).group_by(["hobby"]),
+    );
+    t.case(
+        "min-max",
+        Person::select(|p| {
+            fields! { hobby: p.hobby(), first: p.birth_date().min(), last: p.birth_date().max() }
+        })
+        .group_by(["hobby"]),
+    );
+    let last = || Person::select(|p| fields! { hobby: p.hobby(), last: p.birth_date().max() });
+    t.case("max", last().group_by(["hobby"]));
+    t.case(
+        "arithmetic",
+        Person::select(|p| fields! { hobby: p.hobby(), n: (expr::count() + 1) * 2 }).group_by(["hobby"]),
+    );
+    t.case("having", hobbies().group_by(["hobby"]).having("n", |n| n.gt(1)));
+    t.case("having-key", hobbies().group_by(["hobby"]).having("hobby", |h| h.ne("Chess")));
+    t.case(
+        "having-size",
+        Person::select(|p| fields! { hobby: p.hobby(), f: p.friends().count() })
+            .group_by(["hobby"])
+            .having("f", |f| f.ge(2)),
+    );
+    t.case(
+        "having-two",
+        hobbies().group_by(["hobby"]).having("n", |n| n.gt(1)).having("hobby", |h| h.eq("Chess")),
+    );
+    t.case("having-or", hobbies().group_by(["hobby"]).having("n", |n| n.gt(10) | n.eq(1)));
+    t.case(
+        "having-names",
+        hobbies()
+            .group_by(["hobby"])
+            .having("n", |n| n.gt(1) & n.ge(2) & n.lt(9) & n.le(8) & n.ne(5) & n.eq(6) & n.lt(7) & n.le(7)),
+    );
+    t.case(
+        "having-date",
+        Person::select(|p| fields! { friend: p.best_friend(), last: p.birth_date().max() })
+            .group_by(["friend"])
+            .having("last", |l| l.gt(day("2000-01-01"))),
+    );
+    t.case("order", hobbies().group_by(["hobby"]).order_by_desc(["n"]));
+    t.case("order-list", hobbies().group_by(["hobby"]).order_by(["n", "hobby"]));
+    t.case("paging", hobbies().group_by(["hobby"]).limit(10).offset(20));
+    t.case("where", hobbies().filter(|p| p.name().is_defined()).group_by(["hobby"]));
+    t.case("graphs", hobbies().group_by(["hobby"]).from_graph("urn:graph:a"));
+    t.case("subjects", hobbies().for_nodes([entity("p1"), entity("p2")]).group_by(["hobby"]));
+    t.case(
+        "everything",
+        hobbies()
+            .filter(|p| p.name().is_defined())
+            .minus_shape::<Employee>()
+            .from_graph("urn:graph:a")
+            .group_by(["hobby"])
+            .having("n", |n| n.gt(1))
+            .order_by_desc(["n"])
+            .limit(10)
+            .offset(5),
+    );
+    t.case(
+        "everything-max",
+        last()
+            .filter(|p| p.name().is_defined())
+            .group_by(["hobby"])
+            .having("last", |l| l.lt(day("2020-01-01")))
+            .order_by(["last"])
+            .limit(10),
+    );
+}
+
+pub fn group_by_refusals(t: &mut Feature) {
+    t.case("no-keys", hobbies().group_by([]));
+    t.case("unknown-key", hobbies().group_by(["nope"]));
+    t.case("list-form", Person::select(|p| p.hobby()).group_by(["hobby"]));
+    t.case(
+        "field-not-key",
+        Person::select(|p| fields! { hobby: p.hobby(), name: p.name(), n: expr::count() })
+            .group_by(["hobby"]),
+    );
+    t.case("aggregate-key", hobbies().group_by(["hobby", "n"]));
+    t.case(
+        "computed-key",
+        Person::select(|p| fields! { len: p.name().len(), n: expr::count() }).group_by(["len"]),
+    );
+    t.case(
+        "subselect-field",
+        Person::select(|p| {
+            fields! { hobby: p.hobby(), f: p.friends().select(|f| f.name().named("name")) }
+        })
+        .group_by(["hobby"]),
+    );
+    t.case(
+        "filtered-field",
+        Person::select(|p| {
+            fields! { x: p.friends().filter(|f| f.name().eq("Moa")).name(), n: expr::count() }
+        })
+        .group_by(["x"]),
+    );
+    t.case(
+        "mixed-aggregate",
+        Metric::select(|m| fields! { c: m.count(), x: m.score().max() + m.rating().abs() }).group_by(["c"]),
+    );
+    t.case("after-for", hobbies().for_node(entity("p1")).group_by(["hobby"]));
+    t.case("after-one", hobbies().one().group_by(["hobby"]));
+    t.case("after-order", hobbies().order_by(|p| p.name()).group_by(["hobby"]));
+    let card = Person::fields(|p| (p.name(), p.hobby()));
+    t.case("after-preload", hobbies().preload(|p| p.best_friend(), &card).group_by(["hobby"]));
+    t.case("aggregate-where", hobbies().filter(|p| p.friends().count().gt(1)).group_by(["hobby"]));
+    t.case("order-unknown", hobbies().group_by(["hobby"]).order_by(["nope"]));
+    t.case("having-unknown", hobbies().group_by(["hobby"]).having("nope", |n| n.gt(1)));
+    t.cannot("having-not-a-condition", "`true` is no condition");
+}

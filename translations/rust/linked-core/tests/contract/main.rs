@@ -42,6 +42,36 @@ suite::features! {
     "where.size" => where_::where_size;
     "where.special-labels" => where_::where_special_labels;
     "context" => context::context;
+    "expr.arithmetic" => expr::expr_arithmetic;
+    "expr.compare" => expr::expr_compare;
+    "expr.string" => expr::expr_string;
+    "expr.date" => expr::expr_date;
+    "expr.null" => expr::expr_null;
+    "expr.type" => expr::expr_type;
+    "expr.hash" => expr::expr_hash;
+    "expr.functions" => expr::expr_functions;
+    "expr.aggregates" => expr::expr_aggregates;
+    "expr.fields" => expr::expr_fields;
+    "expr.where" => expr::expr_where;
+    "values.numbers" => values::values_numbers;
+    "values.strings" => values::values_strings;
+    "values.dates" => values::values_dates;
+    "values.booleans" => values::values_booleans;
+    "create" => mutation::create;
+    "create.nested" => mutation::create_nested;
+    "mutation.lists" => mutation::mutation_lists;
+    "update" => mutation::update;
+    "update.set-change" => mutation::update_set_change;
+    "update.expression" => mutation::update_expression;
+    "update.bulk" => mutation::update_bulk;
+    "upsert" => mutation::upsert;
+    "delete" => mutation::delete;
+    "delete.shapeless" => mutation::delete_shapeless;
+    "validation" => mutation::validation;
+    "count" => answers::count;
+    "ask" => answers::ask;
+    "group-by" => group::group_by;
+    "group-by.refusals" => group::group_by_refusals;
 }
 
 #[test]
