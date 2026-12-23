@@ -171,7 +171,7 @@ also expressible dynamically (shape IRI or class plus label strings).
 | RS1, RS2 | Rust | K1, K2 | dsl done, shapes in progress | `31f15c4..54f0b1a`, translations/rust/docs/report.md | 922 same, 1 not expressible (lone surrogate); 103 refused, 47 do not compile, 2 met by K-g(4); CI green, MSRV 1.88; held-out 130+ |
 | JV1, JV2 | Java | K1, K2 | in progress (1) | | |
 | NT1, NT2 | .NET | K1, K2 | in progress (1) | | |
-| PH1, PH2 | PHP | K1, K2 | dsl done, shapes in progress | `31f15c4..af450d4`, translations/php/docs/report.md | 922 same + 152 refused, 1 not expressible; 1209 tests; CI green on 8.2 to 8.5; held-out 114 |
+| PH1, PH2 | PHP | K1, K2 | both layers done, in review | `31f15c4..`, translations/php/docs/report.md | 922 same + 152 refused, 1 not expressible; shapes 164 of 164; 1393 tests; CI green on 8.2 to 8.5; held-out 114 |
 
 ## Autonomous decisions
 
