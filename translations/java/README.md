@@ -80,7 +80,8 @@ public interface Employee extends Person {
 ```
 
 The interfaces only declare; you do not implement them. For each, the processor generates a model, `Person_`, and
-registers the shape. A declaration that makes no sense is a compile error at the line that causes it. `@Property` lists
+registers the shape. (In a project with a `module-info.java`, add `provides cm.linked.shape.ShapeProvider with
+com.acme.crm.Person_.Provider;`.) A declaration that makes no sense is a compile error at the line that causes it. `@Property` lists
 what each Java type means and all other options.
 
 ## Queries
