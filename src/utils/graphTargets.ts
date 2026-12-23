@@ -62,6 +62,27 @@ export const DEFAULT_GRAPH_TARGETS: Readonly<GraphTargets> = Object.freeze({
 /** An absolute IRI: a scheme, a colon, then no character that would break out of `<…>`. */
 const ABSOLUTE_IRI = /^[A-Za-z][A-Za-z0-9+.-]*:[^\x00-\x20<>"{}|^`\\]+$/;
 
+const reservedState = sharedState('@_linked/core', 'reservedGraphPrefixes', () => ({
+  prefixes: ['urn:x-arq:'],
+}));
+
+/** Whether `iri` starts with a prefix some store of this process keeps for its own graphs. */
+function isReservedGraphTarget(iri: string): boolean {
+  return reservedState.prefixes.some((prefix) => iri.startsWith(prefix));
+}
+
+/**
+ * Refuse graph targets under `prefixes`, names a store keeps for its own graphs
+ * (`SparqlOptions.reservedGraphPrefixes`; `SparqlDataset` calls it for its options). The host sets
+ * the targets before its stores load, so a target already set under one of them throws here.
+ */
+export function reserveGraphPrefixes(prefixes: readonly string[]): void {
+  for (const prefix of prefixes) {
+    if (prefix && !reservedState.prefixes.includes(prefix)) reservedState.prefixes.push(prefix);
+  }
+  parseGraphTargetOptions(getGraphTargets());
+}
+
 /** Whether `target` names a shared graph (an IRI), not `'package'` or `'default'`. */
 export function isSharedGraphTarget(target: GraphTarget): boolean {
   return target !== 'package' && target !== 'default';
@@ -70,7 +91,8 @@ export function isSharedGraphTarget(target: GraphTarget): boolean {
 /**
  * Check one setting. `undefined` and `''` mean unset (`undefined`); `'package'` and `'default'`
  * are kept; any other string must be an absolute IRI that is not a portable graph name
- * (`graphs.*`, the registry included) and not a store-native name (`urn:x-arq:`). Anything else
+ * (`graphs.*`, the registry included) and not a store-native name (`urn:x-arq:`, or a prefix a
+ * store reserves, {@link reserveGraphPrefixes}). Anything else
  * throws an error naming the setting, the value and `from` (where it came from).
  */
 export function parseGraphTarget(
@@ -90,7 +112,7 @@ export function parseGraphTarget(
   if (!ABSOLUTE_IRI.test(value)) {
     throw new Error(`Invalid ${setting} ${JSON.stringify(value)}${where}: ${expected}.`);
   }
-  if (PORTABLE_GRAPH_NAMES.has(value) || value.startsWith('urn:x-arq:')) {
+  if (PORTABLE_GRAPH_NAMES.has(value) || isReservedGraphTarget(value)) {
     throw new Error(
       `Invalid ${setting} <${value}>${where}: that name stands for graphs the store resolves ` +
         `itself and cannot be written; name a graph of its own.`,

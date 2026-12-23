@@ -36,7 +36,7 @@ import type {SparqlAlgebraNode, SparqlBGP, SparqlProjectionItem, SparqlSelectPla
 import {triplesTermsOf, triplesTermsPosition} from '../queries/triplesQuery.js';
 import {scopeAlgebraToGraphs, type ReadGraphScope} from './graphScope.js';
 import {selectPlanToSparql} from './algebraToString.js';
-import type {SparqlCompileOptions} from './sparqlUtils.js';
+import {storeGraphName, type SparqlCompileOptions} from './sparqlUtils.js';
 import {isSparqlSelectResults, type SparqlBinding, type SparqlQueryResults} from './resultMapping.js';
 import type {LiteralTerm, Triple, TripleObject, TriplesQuery, TriplesTermsQuery} from '../queries/triplesQuery.js';
 import type {NodeReferenceValue} from '../queries/QueryFactory.js';
@@ -217,7 +217,7 @@ export function mapSparqlTriplesResult(
   if (!isSparqlSelectResults(json)) {
     throw new Error('Expected a SPARQL SELECT result set for a triples read, got an ASK response.');
   }
-  const defaultName = options?.mapGraphName?.(graphs.default) ?? undefined;
+  const defaultName = storeGraphName(options, graphs.default) ?? undefined;
   const triples: Triple[] = [];
   for (const row of json.results.bindings) {
     const fixed = (value: string | undefined, name: string) =>

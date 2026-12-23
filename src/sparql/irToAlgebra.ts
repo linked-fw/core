@@ -43,7 +43,7 @@ import type {
   SparqlFilter,
   SparqlGraphTriples,
 } from './SparqlAlgebra.js';
-import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars} from './sparqlUtils.js';
+import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars, storeGraphName} from './sparqlUtils.js';
 import {referringGraphsForShape, sortGraphSet, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
   selectPlanToSparql,
@@ -2607,7 +2607,7 @@ function defaultGraphStoreName(
   options: SparqlCompileOptions | undefined,
   what = 'This write may find its subject in the default graph or in named graphs',
 ): string {
-  const name = options?.mapGraphName ? options.mapGraphName(graphs.default) : null;
+  const name = storeGraphName(options, graphs.default);
   if (!name) {
     throw new GraphQueryError(
       'unsupported-query-kind',

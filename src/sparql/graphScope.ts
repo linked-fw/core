@@ -37,7 +37,7 @@ import type {
   SparqlTerm,
   SparqlTriple,
 } from './SparqlAlgebra.js';
-import type {SparqlOptions} from './sparqlUtils.js';
+import {storeGraphName, type SparqlOptions} from './sparqlUtils.js';
 import {graphs} from '../ontologies/graphs.js';
 import {GraphQueryError} from '../queries/graphQuery.js';
 
@@ -231,7 +231,7 @@ class SubjectGraphScoper {
     const subject = scope.subjectGraph;
     const storeName = (graph: string): string => {
       if (graph !== graphs.default) return graph;
-      const name = options?.mapGraphName ? options.mapGraphName(graphs.default) : null;
+      const name = storeGraphName(options, graphs.default);
       if (!name) {
         throw new GraphQueryError(
           'unsupported-query-kind',
@@ -294,7 +294,7 @@ class SubjectGraphScoper {
     const storeName = (graph: string): string => {
       if (graph !== graphs.default) return graph;
       if (defaultName === undefined) {
-        defaultName = options?.mapGraphName ? options.mapGraphName(graphs.default) : null;
+        defaultName = storeGraphName(options, graphs.default);
       }
       if (!defaultName) {
         throw new GraphQueryError(

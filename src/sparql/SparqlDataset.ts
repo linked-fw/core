@@ -84,6 +84,7 @@ import {
 } from './resultMapping.js';
 import {
   generateEntityUri,
+  storeGraphName,
   type SparqlCompileOptions,
   type SparqlOptions,
 } from './sparqlUtils.js';
@@ -97,6 +98,7 @@ import {lower} from '../queries/lower.js';
 import {attachCatalog, catalogOf} from '../utils/ShapeClass.js';
 import {graphs} from '../ontologies/graphs.js';
 import {sharedState} from '../utils/sharedState.js';
+import {reserveGraphPrefixes} from '../utils/graphTargets.js';
 import type {DefaultGraphTermsReplace} from '../queries/defaultGraphTerms.js';
 import {defaultGraphTermsToSparql} from './defaultGraphTerms.js';
 import {ALL_QUERY_FEATURES, type QueryFeature} from '../queries/queryFeatures.js';
@@ -164,6 +166,7 @@ export abstract class SparqlDataset implements IDataset {
 
   constructor(options?: SparqlOptions) {
     this.options = options;
+    if (options?.reservedGraphPrefixes?.length) reserveGraphPrefixes(options.reservedGraphPrefixes);
   }
 
   /** SPARQL expresses every query feature: grouping (GROUP BY/HAVING), MIN and MAX. */
@@ -321,7 +324,8 @@ export abstract class SparqlDataset implements IDataset {
     if (!ir.graphs) return ir;
     const expanded = await expandReadGraphs(ir.graphs, {
       registry: () => readGraphRegistry(this.graphRegistryKey(), () => this.loadGraphRegistry()),
-      mapGraphName: this.options?.mapGraphName,
+      mapGraphName: (iri) => storeGraphName(this.options, iri),
+      unionGraph: this.options?.unionGraph,
     });
     if (!('graphs' in expanded)) {
       const {graphs: _named, ...rest} = ir;
@@ -485,7 +489,8 @@ export abstract class SparqlDataset implements IDataset {
     if (!checked.graphs) return checked;
     const expanded = await expandReadGraphs(checked.graphs, {
       registry: () => readGraphRegistry(this.graphRegistryKey(), () => this.loadGraphRegistry()),
-      mapGraphName: this.options?.mapGraphName,
+      mapGraphName: (iri) => storeGraphName(this.options, iri),
+      unionGraph: this.options?.unionGraph,
     });
     const names = 'graphs' in expanded ? expanded.graphs : [graphs.default];
     if (names.length === 0) return null;
@@ -753,10 +758,16 @@ export abstract class SparqlDataset implements IDataset {
    * Whether `iri` names a graph of the store itself, which a graph query never writes. Checked on
    * every graph query before any SPARQL is built. The default refuses Jena's `urn:x-arq:` names
    * (`urn:x-arq:DefaultGraph` is the real default graph; an insert into `urn:x-arq:UnionGraph`
-   * creates a real graph). A store with other reserved names overrides it.
+   * creates a real graph) and what the store's options declare: `reservedGraphPrefixes`,
+   * `defaultGraphName` and `derivedGraphs`.
    */
   protected isReservedGraphName(iri: string): boolean {
-    return iri.startsWith('urn:x-arq:');
+    const {reservedGraphPrefixes = [], defaultGraphName, derivedGraphs = []} = this.options ?? {};
+    return (
+      ['urn:x-arq:', ...reservedGraphPrefixes].some((prefix) => iri.startsWith(prefix)) ||
+      iri === defaultGraphName ||
+      derivedGraphs.includes(iri)
+    );
   }
 
   async graphQuery(query: GraphQuery): Promise<GraphResult> {
