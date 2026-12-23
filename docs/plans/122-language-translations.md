@@ -171,7 +171,7 @@ also expressible dynamically (shape IRI or class plus label strings).
 | RS1, RS2 | Rust | K1, K2 | dsl done, shapes in progress | `31f15c4..54f0b1a`, translations/rust/docs/report.md | 922 same, 1 not expressible (lone surrogate); 103 refused, 47 do not compile, 2 met by K-g(4); CI green, MSRV 1.88; held-out 130+ |
 | JV1, JV2 | Java | K1, K2 | in progress (1) | | |
 | NT1, NT2 | .NET | K1, K2 | dsl done, shapes in progress | `5af5f06..21695e4`, translations/dotnet/docs/report.md | 923 same; 131 refused, 19 do not compile, 2 met by K-g(4); 1150 tests; CI green on net8.0 and net10.0; held-out 113 + 4000 random conditions |
-| PH1, PH2 | PHP | K1, K2 | both layers done, in review | `31f15c4..`, translations/php/docs/report.md | 922 same + 152 refused, 1 not expressible; shapes 164 of 164; 1393 tests; CI green on 8.2 to 8.5; held-out 114 |
+| PH1, PH2 | PHP | K1, K2 | both layers done; review found 4 high, 6 medium, 5 low; fixing | `31f15c4..`, translations/php/docs/report.md | 922 same + 152 refused, 1 not expressible; shapes 164 of 164; 1393 tests; CI green on 8.2 to 8.5; held-out 114 |
 
 ## Autonomous decisions
 
@@ -187,3 +187,4 @@ also expressible dynamically (shape IRI or class plus label strings).
 | 8 | contract | core's encoder has oddities and bugs (docs/backlog/121) | the languages reproduce them; core is not changed | fix core first | identical JSON is the goal, and a wire change is the owner's call; ⚠ risky: a later fix in core means a contract revision in every language |
 | 9 | contract | core and a language disagree where no case exists | rule K-g: same bytes or a refusal; more than core only when core can read it back; and/or with a quantifier in either order | every library exactly as strict as core | identical JSON stays absolute, and `a && b` that works only one way round is a trap |
 | 10 | dsl | a second `.where()` replaces the first in core; SQLAlchemy, Eloquent, diesel, jOOQ and LINQ add | every language **adds** (joined with `and`, as one `.where(a.and(b))` in core), on selects, updates and deletes; README says that core replaces. A case about replacing is written as the query that results | replace, as in core (my earlier ruling) | safety first: a filter lost without a word on a delete is data loss, and the DSL is free while the JSON for the meaning is the same. The owner may want core to change too |
+| 11 | dsl | in core, a target on an update or delete silently replaces its filter and the other way round | every language refuses the combination | the same bytes as core | a filter lost on a delete is data loss; nothing that core can express is lost, since the resulting query can be written directly |
