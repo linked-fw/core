@@ -61,7 +61,7 @@ public abstract class LiteralExpression<V, O extends Expression, E extends Liter
 
     /** Whether the value is in the collection. */
     public final BooleanExpression in(Collection<? extends V> values) {
-        return oneOf(false, values.stream());
+        return oneOf(false, Checks.ordered(values).stream());
     }
 
     /** Whether the value is none of these. */
@@ -80,7 +80,7 @@ public abstract class LiteralExpression<V, O extends Expression, E extends Liter
 
     /** Whether the value is not in the collection. */
     public final BooleanExpression notIn(Collection<? extends V> values) {
-        return oneOf(true, values.stream());
+        return oneOf(true, Checks.ordered(values).stream());
     }
 
     /** The value, or this one when there is none. */

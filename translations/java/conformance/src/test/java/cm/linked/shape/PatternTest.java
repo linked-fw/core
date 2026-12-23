@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -22,6 +23,23 @@ class PatternTest {
                 .build()
                 .property("p")
                 .matchesPattern(text);
+    }
+
+    /** The text that {@code RegExp.source} gives. */
+    @Test
+    void keepsPatternsAsJavaScriptWritesThem() {
+        Map<String, String> sources = Map.of(
+                "", "(?:)",
+                "^a/b$", "^a\\/b$",
+                "^a\\/b$", "^a\\/b$",
+                "[/]", "[/]",
+                "[a\n]/\n", "[a\\n]\\/\\n",
+                "a\\\n", "a\\n",
+                "\u2028[\\]/]/", "\\u2028[\\]/]\\/");
+        sources.forEach((given, source) -> {
+            assertEquals(source, JsPattern.normalized(given));
+            assertEquals(source, JsPattern.normalized(source));
+        });
     }
 
     static Arguments[] matches() {

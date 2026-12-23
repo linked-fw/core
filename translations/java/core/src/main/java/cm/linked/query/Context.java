@@ -50,6 +50,6 @@ public final class Context implements NodeReference {
 
     @Override
     public String toString() {
-        return "context " + name;
+        return DebugText.of(this, name);
     }
 }

@@ -58,6 +58,41 @@ final class JsPattern {
         }
     }
 
+    /**
+     * The expression as {@code RegExp.source} gives it in JavaScript: {@code /} outside a class and line ends are
+     * escaped. An expression in this form stays as it is.
+     */
+    static String normalized(String source) {
+        if (source.isEmpty()) {
+            return "(?:)";
+        }
+        StringBuilder text = new StringBuilder();
+        boolean inClass = false;
+        for (int i = 0; i < source.length(); i++) {
+            char c = source.charAt(i);
+            if (c == '\\' && i + 1 < source.length()) {
+                c = source.charAt(++i);
+                String lineEnd = lineEnd(c);
+                text.append(lineEnd == null ? "\\" + c : lineEnd);
+                continue;
+            }
+            inClass = c == '[' || inClass && c != ']';
+            String lineEnd = lineEnd(c);
+            text.append(lineEnd != null ? lineEnd : c == '/' && !inClass ? "\\/" : String.valueOf(c));
+        }
+        return text.toString();
+    }
+
+    private static String lineEnd(char c) {
+        return switch (c) {
+            case '\n' -> "\\n";
+            case '\r' -> "\\r";
+            case '\u2028' -> "\\u2028";
+            case '\u2029' -> "\\u2029";
+            default -> null;
+        };
+    }
+
     /** Whether some part of the text matches. */
     boolean isFoundIn(String text) {
         StringBuilder read = new StringBuilder(text.length());

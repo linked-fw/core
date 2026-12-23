@@ -72,6 +72,9 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
 - **Names that are array indexes** (`"2"`) come first in the JSON, ascending, as in a JavaScript object.
 - **Context values are immutable** and given to a query, never kept for the process, so nothing can leak between
   requests. A context with a value becomes the id where the core resolves it, at the call.
+- **Sets without an order** (`HashSet`, `Set.of`) are written in the order of their texts, so the JSON is the same every
+  time. Every other collection keeps its order.
+- **`@Disallowed`** does nothing for a property that states no maximum, as in the core. The compiler warns about it.
 - **Numbers** that a double cannot hold are refused instead of rounded.
 
 ### Refused, where the core loses something silently
@@ -82,17 +85,22 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
 - A computed field in a nested field set, and a sort key in a sub-select that is not a property
   of its own: the core keeps the last label of `bestFriend.name`.
 - `null` as a value to compare with, or inside a collection.
+- `size()` as an argument, in arithmetic or in `in`: the core writes the path without its `count`. It does not compile.
+- `orderBy` with nothing to sort by, and one path filtered in two ways when field sets are put together.
+- A step after `inTransaction`, which loses the transaction in the core. It does not compile: a query in a transaction
+  is a `TransactionQuery`.
+- A path or expression joined into a text, `"Dr. " + p.name`: Java calls `toString()`, which marks what it gives, and
+  values with that mark are refused.
 
 ### Beyond core
 
 The core cannot build these, but its `fromJSON` reads them and writes the same bytes again:
 
-- `size()` as an argument: `d.guardDogLevel.gt(e.pets().size())`, `m.count.plus(m.scores.size())`. The core writes the
-  path without its `count`, or refuses it.
+- A bare property as an argument of a static function: `concat(p.name, p.hobby)`. The core refuses it there and writes
+  the same for `p.name.concat(p.hobby)`.
 - A literal compared with a property that holds nodes and literals: `a.sources().any(s -> s.asValue().eq("x"))`. The
   core refuses it in `equals`, but writes it in `oneOf`.
 - A condition before a quantifier, written in the other order (above).
-- A transaction on a mutation is a method, `inTransaction`; the core has it as a function. The JSON is the same.
 
 ### Beyond the contract
 
@@ -101,17 +109,9 @@ Java gives for them was sent through the core's `fromJSON`. What came out differ
 the rest gives the same bytes or is listed under "Beyond core". 300,000 numbers were compared with `JSON.stringify`: no
 difference.
 
-### Questions for the contract
+### Problems of the core
 
-- `requires` (SPEC section 7) says that an aggregate inside a preload counts; the core leaves it out.
-- The filter in a sort key (section 9) "follows the rules of section 8", but for a relation with only a `class` the core
-  starts its paths from another shape than in a select.
-- Section 8 says that members without a value shape or a known class are read as "the root". The core still writes
-  `sources.as(Shape).some`, and leaves the cast out for `$type` only. No case shows a quantifier on such a property.
-- A sub-select with a cast and no fields drops `shape`; the text does not say so.
-- `fixtures.counts/count-by-context-subject` needs the context `user` to be `p3`, which the case does not say.
-
-Problems of the core that the cases record or that turned up on the way:
+The cases record these, or they turned up on the way:
 
 - `where.logic/boolean-property`, `-not` and `-or` write `{"@path":"isRealPerson"}` as a condition. The core's own
   `fromJSON` refuses it: "Property '@path' not found on shape".
@@ -119,7 +119,6 @@ Problems of the core that the cases record or that turned up on the way:
 - `bestFriend.name` read off a context writes `name` only, and so does a sort key of a sub-select: another property than
   was asked for. A case demands the first, so Java writes it too.
 - A path of the outer node inside a quantifier or filter reads as a path of the member (SPEC section 8 says so).
-- `size()` as an argument loses its `count`, so `gt(p.pets.size())` compares with the pets.
 
 ### For the next layer
 

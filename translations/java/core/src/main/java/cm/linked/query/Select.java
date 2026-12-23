@@ -7,6 +7,7 @@ import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.SelectModel.Minus;
 import cm.linked.wire.SelectModel.NodeId;
+import cm.linked.wire.SelectModel.SortKey;
 import cm.linked.wire.SelectModel.Target;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -107,7 +108,11 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
 
     /** Sorts by a path or an expression, or by several with {@link Linked#fields}, all in one direction. */
     public Select<N> orderBy(Function<? super N, ? extends Selection> keys, Order order) {
-        return with(query.withSort(SortKeys.of(keys.apply(subject()), order)));
+        List<SortKey> sort = SortKeys.of(keys.apply(subject()), order);
+        if (sort.isEmpty()) {
+            throw new IllegalArgumentException("orderBy needs something to sort by; leave it out for no order.");
+        }
+        return with(query.withSort(sort));
     }
 
     /** Reads at most so many nodes. */
@@ -148,7 +153,7 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
     /** Reads these nodes. An empty collection chooses none in particular, so every node is read. */
     public Select<N> forIds(Collection<? extends NodeReference> ids) {
         List<String> subjects = new ArrayList<>();
-        for (NodeReference id : ids) {
+        for (NodeReference id : Checks.<NodeReference>ordered(ids)) {
             NodeId subject = Ids.target(id);
             if (subject.context()) {
                 throw new IllegalArgumentException(
@@ -196,8 +201,8 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
     }
 
     /** The same query inside a transaction. */
-    public Select<N> inTransaction(String id) {
-        return with(query.withTransactionId(Checks.transaction(query.transactionId(), id)));
+    public TransactionQuery inTransaction(String id) {
+        return new TransactionQuery(id, transaction -> Encoder.encode(query.withTransactionId(transaction)));
     }
 
     @Override

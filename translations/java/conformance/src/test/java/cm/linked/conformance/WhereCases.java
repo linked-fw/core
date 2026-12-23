@@ -153,6 +153,7 @@ final class WhereCases {
                 .query("dates", people(p -> p.birthDate.in(IN_2000, Instant.parse("2001-01-01T00:00:00Z"))))
                 .query("nodes", people(p -> p.bestFriend().in(entity("p1"), entity("p2"))))
                 .query("not-nodes", people(p -> p.bestFriend().notIn(entity("p1"))))
+                .query("node-paths", people(p -> p.bestFriend().in(p.firstPet(), p)))
                 .query("subject", people(p -> p.in(List.of(entity("p1"), entity("p2")))))
                 .query("subject-not", people(p -> p.notIn(entity("p1"))))
                 .query("computed-members", people(p -> p.name.in(p.hobby.str(), val("Moa"))))
@@ -176,6 +177,8 @@ final class WhereCases {
         cases.query("literal-set", people(p -> p.nickNames.has("Sem")))
                 .query("through-relation", people(p -> p.friends().name.has("Moa")))
                 .query("through-two", people(p -> p.friends().friends().name.has("Moa")))
+                .query("untyped-relation", () -> Article_.select(a -> a.title)
+                        .where(a -> a.sources().has(field("Archive"))))
                 .query("relation-set", people(p -> p.friends().has(entity("p2"))))
                 .query(
                         "relation-set-not",
@@ -255,7 +258,11 @@ final class WhereCases {
     }
 
     private static void quantifiers(Cases cases) {
-        cases.query("some", people(p -> p.friends().any(f -> f.name.eq("Moa"))))
+        cases.query("untyped-relation", () -> Article_.select(a -> a.title)
+                        .where(a -> a.sources().any(s -> s.label.eq("Archive"))))
+                .query("untyped-relation-none", () -> Article_.select(a -> a.title)
+                        .where(a -> a.sources().none(s -> s.label.eq("Archive"))))
+                .query("some", people(p -> p.friends().any(f -> f.name.eq("Moa"))))
                 .query("every", people(p -> p.friends().all(f -> f.name.eq("Moa"))))
                 .query("none", people(p -> p.friends().none(f -> f.hobby.eq("Chess"))))
                 .query("some-and", people(p -> p.friends()

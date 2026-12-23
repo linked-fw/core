@@ -1,6 +1,7 @@
 package cm.linked.processor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cm.linked.processor.Compiler.Problem;
@@ -100,6 +101,43 @@ class ProcessorTest {
         assertTrue(result.generated().get("acme.crm.Thing_").contains("\"hashCode\""));
     }
 
+    /** Shapes with the names of what a generated model uses. */
+    @Test
+    void keepsNamesOfShapesApart() {
+        StringBuilder shapes = new StringBuilder();
+        List<String> names = List.of(
+                "Node",
+                "NodeSet",
+                "Data",
+                "Provider",
+                "Route",
+                "Select",
+                "Selection",
+                "StringPath",
+                "Function",
+                "List",
+                "Collection",
+                "Ref",
+                "ShapeType",
+                "Property_",
+                "NodePath",
+                "NodeData",
+                "Instant",
+                "Condition");
+        for (String name : names) {
+            shapes.append(
+                    """
+                    @LinkedShape interface %s extends Shape {
+                        @Property(path = "https://acme.example/a") Set<%s> others();
+                        @Property(path = "https://acme.example/b") String text();
+                        @Property(path = "https://acme.example/c") Set<Node> nodes();
+                    }
+                    """
+                            .formatted(name, name));
+        }
+        assertEquals(List.of(), compile(shapes.toString()).problems());
+    }
+
     @Test
     void readsShapesInOtherShapes() {
         Result result = compile(
@@ -147,6 +185,31 @@ class ProcessorTest {
                         """)
                 .errors();
         assertEquals(List.of(6L, 7L), errors.stream().map(Problem::line).toList());
+    }
+
+    /** As in every other implementation, disallowing only works where the inherited property says how many it takes. */
+    @Test
+    void warnsWhenDisallowingDoesNothing() {
+        String shapes =
+                """
+                @LinkedShape interface Old extends Shape {
+                    @Property(path = "https://acme.example/n") Set<String> notes();
+                    @Property(path = "https://acme.example/m", maxCount = 3) Set<String> marks();
+                    @Property(path = "https://acme.example/o") String one();
+                }
+                @LinkedShape interface New extends Old {
+                    @Override @Disallowed %s Set<String> notes();
+                    @Override @Disallowed Set<String> marks();
+                    @Override @Disallowed String one();
+                }
+                """;
+        List<Problem> problems = compile(shapes.formatted("")).problems();
+        assertEquals(1, problems.size(), problems::toString);
+        assertTrue(problems.get(0).message().contains("'notes'"), problems::toString);
+        assertFalse(problems.get(0).error());
+        assertEquals(
+                List.of(),
+                compile(shapes.formatted("@SuppressWarnings(\"linked\")")).problems());
     }
 
     @Test

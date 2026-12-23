@@ -38,10 +38,16 @@ public final class ShapeDefinition {
         this.ignoredProperties = List.copyOf(builder.ignoredProperties);
         List<PropertyDefinition> own = new ArrayList<>();
         for (PropertyDefinition.Builder property : builder.properties) {
-            own.add(new PropertyDefinition(PropertyRules.complete(property, name, parent), id));
+            own.add(new PropertyDefinition(PropertyRules.complete(property, name, parent), id, this));
         }
         for (String label : builder.disallowed) {
-            own.add(new PropertyDefinition(PropertyRules.disallowed(label, name, parent), id));
+            own.add(new PropertyDefinition(PropertyRules.disallowed(label, name, parent), id, this));
+        }
+        for (int i = 0; i < own.size(); i++) {
+            String label = own.get(i).label();
+            if (own.stream().limit(i).anyMatch(property -> property.label().equals(label))) {
+                throw new ShapeException(label, "Shape " + name + " declares two properties '" + label + "'.");
+            }
         }
         this.properties = List.copyOf(own);
     }

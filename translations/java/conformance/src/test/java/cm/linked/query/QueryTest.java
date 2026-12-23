@@ -139,8 +139,8 @@ class QueryTest {
                 Person_.update(p -> p.name("x")).where(both).inTransaction("t").toJson(),
                 Person_.update(p -> p.name("x"))
                         .where(first)
-                        .inTransaction("t")
                         .where(second)
+                        .inTransaction("t")
                         .toJson());
         assertEquals(
                 Person_.deleteWhere(both).toJson(),

@@ -24,7 +24,9 @@ final class Terms {
             return expression.term();
         } else if (value instanceof NodeReference node) {
             return of(node);
-        } else if (value instanceof String || value instanceof Boolean) {
+        } else if (value instanceof String text) {
+            return new Term.Value(DebugText.checked(text));
+        } else if (value instanceof Boolean) {
             return new Term.Value(value);
         } else if (value instanceof Number number) {
             return new Term.Value(Json.toDouble(number));
@@ -32,6 +34,10 @@ final class Terms {
             throw new IllegalArgumentException("An enum is no value; give its name() or another string for it.");
         }
         return new Term.Value(instant(value));
+    }
+
+    static Term of(NodeOperand node) {
+        return node instanceof NodePath<?> path ? path.route.term() : of((NodeReference) node);
     }
 
     static Term of(NodeReference node) {

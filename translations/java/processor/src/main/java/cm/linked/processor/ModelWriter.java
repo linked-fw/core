@@ -31,7 +31,8 @@ final class ModelWriter {
             "clone",
             "finalize");
 
-    private static final Set<String> DATA_METHODS = Set.of("withId", "set", "unset", "add", "remove", "self", "equals");
+    private static final Set<String> DATA_METHODS =
+            Set.of("withId", "set", "unset", "add", "remove", "self", "equals", "wait");
 
     private final ShapeModel shape;
     private final Collection<PropertyModel> properties;

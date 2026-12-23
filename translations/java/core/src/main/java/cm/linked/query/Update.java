@@ -13,8 +13,8 @@ public final class Update implements Query {
     }
 
     /** The same query inside a transaction. */
-    public Update inTransaction(String id) {
-        return new Update(mutation.withTransactionId(Checks.transaction(mutation.transactionId(), id)));
+    public TransactionQuery inTransaction(String id) {
+        return new TransactionQuery(id, transaction -> Encoder.encode(mutation.withTransactionId(transaction)));
     }
 
     @Override

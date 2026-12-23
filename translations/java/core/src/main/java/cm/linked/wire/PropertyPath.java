@@ -2,7 +2,6 @@ package cm.linked.wire;
 
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
-import cm.linked.shape.ShapeRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -49,8 +48,8 @@ public record PropertyPath(List<PropertyDefinition> segments) {
         for (PropertyDefinition segment : segments) {
             PropertyDefinition found = current == null ? null : current.findProperty(segment.label());
             if (found == null || !found.id().equals(segment.id())) {
-                current = declaringShape(segment);
-                parts.add("as(" + shapeName(segment) + ")");
+                current = segment.declaringShape();
+                parts.add("as(" + segment.declaringShape().name() + ")");
             }
             parts.add(segment.label());
             if (segment.valueShape() != null) {
@@ -58,14 +57,5 @@ public record PropertyPath(List<PropertyDefinition> segments) {
             }
         }
         return String.join(".", parts);
-    }
-
-    private static ShapeDefinition declaringShape(PropertyDefinition property) {
-        return ShapeRegistry.find(property.declaringShapeId()).orElse(null);
-    }
-
-    private static String shapeName(PropertyDefinition property) {
-        String id = property.declaringShapeId();
-        return id.substring(id.lastIndexOf('/') + 1);
     }
 }

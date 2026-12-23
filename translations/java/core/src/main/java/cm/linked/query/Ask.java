@@ -25,8 +25,8 @@ public final class Ask implements Query {
     }
 
     /** The same query inside a transaction. */
-    public Ask inTransaction(String id) {
-        return new Ask(query.withTransactionId(Checks.transaction(query.transactionId(), id)));
+    public TransactionQuery inTransaction(String id) {
+        return new TransactionQuery(id, transaction -> Encoder.encodeAsk(query.withTransactionId(transaction)));
     }
 
     @Override

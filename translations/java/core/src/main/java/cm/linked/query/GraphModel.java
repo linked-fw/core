@@ -6,6 +6,7 @@ import cm.linked.graph.Graphs;
 import cm.linked.wire.Json;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** A query on a graph as a whole; what is {@code null} is left out. */
@@ -55,12 +56,8 @@ record GraphModel(
         }
         if (patch != null) {
             Map<String, Object> parts = new LinkedHashMap<>();
-            if (patch.insert() != null) {
-                parts.put("insert", json(patch.insert()));
-            }
-            if (patch.delete() != null) {
-                parts.put("delete", json(patch.delete()));
-            }
+            patch.parts()
+                    .forEach(part -> parts.put(part.action().name().toLowerCase(Locale.ROOT), json(part.content())));
             json.put("patch", parts);
         }
         if (contentHash != null) {

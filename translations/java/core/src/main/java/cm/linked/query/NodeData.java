@@ -40,7 +40,8 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
     }
 
     /**
-     * Sets a property by label, for code that learns the label at run time. A collection is all values of the property,
+     * Sets a property by label, for code that learns the label at run time. A collection is all values of the property, sorted
+     * when it is a set without an order of its own,
      * {@code null} clears it.
      */
     public final D set(String label, Object value) {
@@ -88,7 +89,7 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
     }
 
     private static List<Object> copy(String label, Collection<?> values) {
-        List<Object> copy = new ArrayList<>(values);
+        List<Object> copy = Checks.ordered(values);
         if (copy.contains(null)) {
             throw new IllegalArgumentException("The values of '" + label + "' hold null.");
         }

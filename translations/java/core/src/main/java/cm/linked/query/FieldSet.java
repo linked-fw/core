@@ -8,8 +8,11 @@ import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -80,7 +83,7 @@ public final class FieldSet extends Selection implements Fragment {
         }
         ShapeDefinition shape = sets[0].shape;
         List<Field> merged = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
+        Map<String, Field> seen = new HashMap<>();
         for (FieldSet set : sets) {
             if (!set.shape.id().equals(shape.id())) {
                 throw new IllegalArgumentException("Cannot merge field sets of different shapes: " + shape.name()
@@ -89,7 +92,9 @@ public final class FieldSet extends Selection implements Fragment {
             for (Field field : set.fields) {
                 boolean unseen = field.path() == null
                         ? addsComputed(shape, merged, field)
-                        : seen.add(field.path().labels() + (field.count() ? ":count" : ""));
+                        : addsPath(
+                                seen.putIfAbsent(field.path().labels() + (field.count() ? ":count" : ""), field),
+                                field);
                 if (unseen) {
                     merged.add(field);
                 }
@@ -105,17 +110,27 @@ public final class FieldSet extends Selection implements Fragment {
 
     /** The set with the fields of another, leaving out the paths it already has. */
     public FieldSet add(FieldSet other) {
-        Set<String> present = new HashSet<>();
+        Map<String, Field> present = new HashMap<>();
         fields.stream()
                 .filter(field -> field.path() != null)
-                .forEach(field -> present.add(field.path().labels()));
+                .forEach(field -> present.putIfAbsent(field.path().labels(), field));
         List<Field> longer = new ArrayList<>(fields);
         other.fields.stream()
                 .filter(field -> field.path() == null
                         ? addsComputed(shape, fields, field)
-                        : !present.contains(field.path().labels()))
+                        : addsPath(present.get(field.path().labels()), field))
                 .forEach(longer::add);
         return new FieldSet(shape, longer);
+    }
+
+    /** Whether a path is new. One that is there with another filter cannot be added, nor left out unnoticed. */
+    private static boolean addsPath(Field present, Field path) {
+        if (present != null && !Objects.equals(present.filter(), path.filter())) {
+            throw new IllegalArgumentException(
+                    "Field sets that are put together cannot filter one path in two ways, as " + "they do '"
+                            + path.path().labels() + "'. Read both in one FieldSet.of(shape, p -> fields(…)).");
+        }
+        return present == null;
     }
 
     /** Whether a computed field is new. Sets that meet hold one at most: nothing tells two of them apart. */

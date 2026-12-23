@@ -35,6 +35,11 @@ public final class SetCondition implements Condition {
         return new SetCondition(opposite(term));
     }
 
+    @Override
+    public String toString() {
+        return DebugText.of(this, term.toString());
+    }
+
     /** The opposite of a condition, pushed down to the sets in it and to the conditions chained to them. */
     static Term opposite(Term term) {
         if (term instanceof Term.Quantifier set) {

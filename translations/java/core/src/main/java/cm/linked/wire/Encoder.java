@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /** Writes queries as DSL-JSON. The order of the keys is part of the format. */
@@ -36,23 +37,29 @@ public final class Encoder {
 
     /** The JSON of a select. */
     public static String encode(SelectModel query) {
-        Map<String, Object> json = select(query);
-        putTransaction(json, query.transactionId());
-        return Json.write(json);
+        return write(() -> {
+            Map<String, Object> json = select(query);
+            putTransaction(json, query.transactionId());
+            return json;
+        });
     }
 
     /** The JSON of a count of the nodes a select reads. */
     public static String encodeCount(SelectModel query) {
-        return Json.write(aboutNodes("count", query));
+        return write(() -> aboutNodes("count", query));
     }
 
     /** The JSON of the question whether a select reads any node. */
     public static String encodeAsk(SelectModel query) {
-        return Json.write(aboutNodes("ask", query));
+        return write(() -> aboutNodes("ask", query));
     }
 
     /** The JSON of a grouped select. */
     public static String encode(GroupModel query) {
+        return write(() -> grouped(query));
+    }
+
+    private static Map<String, Object> grouped(GroupModel query) {
         Map<String, Object> json = select(query.select());
         List<String> requires = new ArrayList<>(List.of("groupBy"));
         requires.addAll(extremes(query.select(), query.having()));
@@ -70,11 +77,15 @@ public final class Encoder {
                             .toList());
         }
         putTransaction(json, query.transactionId());
-        return Json.write(json);
+        return json;
     }
 
     /** The JSON of a create, update, upsert or delete. */
     public static String encode(MutationModel mutation) {
+        return write(() -> mutation(mutation));
+    }
+
+    private static Map<String, Object> mutation(MutationModel mutation) {
         Map<String, Object> json = object("v", Contract.WIRE_VERSION, "op", mutation.operation());
         if (mutation.shape() != null) {
             json.put("shape", mutation.shape().id());
@@ -95,12 +106,22 @@ public final class Encoder {
             json.put("where", condition(mutation.where(), mutation.shape()));
         }
         putTransaction(json, mutation.transactionId());
-        return Json.write(json);
+        return json;
     }
 
     /** The JSON of a selection on its own, outside a query. */
     public static String encodeFields(ShapeDefinition shape, List<Field> fields) {
-        return Json.write(object("shape", shape.id(), "fields", fields(fields, shape)));
+        return write(() -> object("shape", shape.id(), "fields", fields(fields, shape)));
+    }
+
+    /** Conditions and data can be nested without a limit; the stack cannot. */
+    private static String write(Supplier<Map<String, Object>> json) {
+        try {
+            return Json.write(json.get());
+        } catch (StackOverflowError deep) {
+            throw new IllegalArgumentException(
+                    "The query is nested too deeply to write. To compare with many values, use in(…).", deep);
+        }
     }
 
     private static Map<String, Object> select(SelectModel query) {

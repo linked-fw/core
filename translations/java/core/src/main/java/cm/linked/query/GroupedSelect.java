@@ -79,13 +79,8 @@ public final class GroupedSelect implements Query {
     }
 
     /** The same query inside a transaction. */
-    public GroupedSelect inTransaction(String id) {
-        return new GroupedSelect(new GroupModel(
-                query.select(),
-                query.keys(),
-                query.having(),
-                query.sort(),
-                Checks.transaction(query.transactionId(), id)));
+    public TransactionQuery inTransaction(String id) {
+        return new TransactionQuery(id, transaction -> Encoder.encode(query.withTransactionId(transaction)));
     }
 
     @Override

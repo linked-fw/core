@@ -14,6 +14,11 @@ import java.util.List;
 public record GroupModel(
         SelectModel select, List<String> keys, Term having, List<GroupSort> sort, String transactionId) {
 
+    /** The same query in a transaction. */
+    public GroupModel withTransactionId(String id) {
+        return new GroupModel(select, keys, having, sort, id);
+    }
+
     /**
      * One field to sort groups by.
      *

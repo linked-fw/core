@@ -49,6 +49,7 @@ final class PropertyRules {
         if (property.inferredSingle && property.maxCount == null) {
             property.maxCount = 1;
         }
+        property.statesMaxCount |= property.inferredSingle && !property.list;
         if (property.owned && property.valueShape == null) {
             throw new ShapeException(
                     label,
@@ -72,7 +73,9 @@ final class PropertyRules {
         if (inherited.minCount() != null && inherited.minCount() > 0) {
             throw invalidOverride(shapeName, label, "a required property cannot be disallowed");
         }
-        return inherited.copy().maxCount(0);
+        // Without a number of its own, the declaration is copied as it is. That does not disallow anything, but every
+        // implementation has to store the same shape.
+        return inherited.statesMaxCount() ? inherited.copy().maxCount(0) : inherited.copy();
     }
 
     static ShapeException invalidOverride(String shapeName, String label, String reason) {

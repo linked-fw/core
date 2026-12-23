@@ -80,6 +80,11 @@ final class MutationCases {
                 .query(
                         "with-id",
                         () -> Person_.create(Person_.data().name("Moa").withId("https://data.example.org/moa")))
+                .query("prefixed-ids", create(p -> p.withId("ex:moa")
+                        .name("Moa")
+                        .bestFriend(Ref.of("ex:jinx"))
+                        .friends(Person_.data().withId("ex:quinn").name("Quinn"))))
+                .query("with-prefixed-id", create(p -> p.name("Moa").withId("ex:moa")))
                 .query("undefined", create(p -> p.name("Moa").unsetHobby()))
                 .query("null", create(p -> p.name("Moa").set("hobby", null)))
                 .query("expression", create(p -> p.name("Moa").birthDate(now())))
@@ -171,6 +176,10 @@ final class MutationCases {
                         "nested-id",
                         update(p -> p.bestFriend(
                                 f -> f.withId("https://data.example.org/bestie").name("Bestie"))))
+                .query("prefixed-references", () -> Person_.update(p -> p.bestFriend(Ref.of("ex:p2"))
+                                .addFriends(Ref.of("ex:p3"))
+                                .removeFriends(Ref.of("ex:p4")))
+                        .forId(Ref.of("ex:p1")))
                 .query("reference", update(p -> p.bestFriend(entity("p2"))))
                 .query("date", update(p -> p.birthDate(Instant.parse("2020-01-01T00:00:00Z"))))
                 .query("nothing", update(p -> p))
@@ -320,7 +329,8 @@ final class MutationCases {
     }
 
     private static void deletes(Cases cases) {
-        cases.query("one", () -> Person_.delete(entity("p1")))
+        cases.query("prefixed-reference", () -> Person_.delete(Ref.of("ex:p1")))
+                .query("one", () -> Person_.delete(entity("p1")))
                 .query("several", () -> Person_.delete(entity("p1"), entity("p2")))
                 .query("strings", () -> Person_.delete("ex:p1", "https://data.example.org/p2"))
                 .query("string", () -> Person_.delete("ex:p1"))

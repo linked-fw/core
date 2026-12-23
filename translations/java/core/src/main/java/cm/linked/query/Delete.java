@@ -55,12 +55,12 @@ public final class Delete implements Query {
     }
 
     private static List<NodeId> nodeIds(Collection<? extends NodeReference> ids) {
-        return ids.stream().map(Ids::id).toList();
+        return Checks.ordered(ids).stream().map(Ids::id).toList();
     }
 
     /** The same query inside a transaction. */
-    public Delete inTransaction(String id) {
-        return new Delete(mutation.withTransactionId(Checks.transaction(mutation.transactionId(), id)));
+    public TransactionQuery inTransaction(String id) {
+        return new TransactionQuery(id, transaction -> Encoder.encode(mutation.withTransactionId(transaction)));
     }
 
     @Override

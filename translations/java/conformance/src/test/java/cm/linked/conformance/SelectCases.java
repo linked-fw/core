@@ -482,6 +482,8 @@ final class SelectCases {
 
     private static void preload(Cases cases) {
         cases.query("field", people(p -> fields(p.hobby, p.bestFriend().preload(PERSON_CARD))))
+                .query("field-min", people(p -> p.bestFriend()
+                        .preload(Person_.select(f -> f.nickNames.min().as("first")))))
                 .query("field-set", people(p -> p.friends().preload(PERSON_CARD)))
                 .query("fieldset-component", people(p -> p.bestFriend()
                         .preload(FieldSet.of(Person_.SHAPE, "name", "hobby"))))
@@ -530,6 +532,8 @@ final class SelectCases {
                 .query(
                         "filtered-cast",
                         namesBy(p -> p.pets().as(Dog_.SHAPE).filter(d -> d.guardDogLevel.gt(1)).guardDogLevel))
+                .query("filtered-class-relation", () -> Article_.select(a -> a.title)
+                        .orderBy(a -> a.topics().as(Topic_.SHAPE).filter(t -> t.name.eq("Birds")).name))
                 .query("cast", namesBy(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel))
                 .query("replaced", () -> names().orderBy(p -> p.hobby).orderBy(p -> p.name))
                 .refused("aggregate", namesBy(p -> p.friends().size()))

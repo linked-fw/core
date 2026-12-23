@@ -8,6 +8,12 @@ public abstract class Selection implements Exclusion {
 
     Selection() {}
 
+    @Override
+    public String toString() {
+        Route route = SortKeys.route(this);
+        return DebugText.of(this, route == null ? "" : route.path.labels());
+    }
+
     /** The fields this stands for. */
     abstract List<Field> toFields();
 
@@ -37,7 +43,10 @@ public abstract class Selection implements Exclusion {
 
         private Named(Item item, String name) {
             this.item = item;
-            this.name = Checks.given(name, "the name of a field");
+            this.name = Checks.given(name, "The name of a field");
+            if (name.isEmpty()) {
+                throw new IllegalArgumentException("The name of a field must not be empty.");
+            }
         }
 
         @Override

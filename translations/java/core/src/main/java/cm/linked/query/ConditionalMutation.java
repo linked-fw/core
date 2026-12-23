@@ -39,9 +39,8 @@ public final class ConditionalMutation<N extends NodePath<N>> implements Query {
     }
 
     /** The same query inside a transaction. */
-    public ConditionalMutation<N> inTransaction(String id) {
-        return new ConditionalMutation<>(
-                model, mutation.withTransactionId(Checks.transaction(mutation.transactionId(), id)));
+    public TransactionQuery inTransaction(String id) {
+        return new TransactionQuery(id, transaction -> Encoder.encode(mutation.withTransactionId(transaction)));
     }
 
     @Override

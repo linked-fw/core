@@ -18,12 +18,15 @@ public final class PropertyDefinition {
      */
     public static final PropertyDefinition NODE_TYPE = new PropertyDefinition(
             new Builder("$type").relation().path("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
-            Shape.PACKAGE.shapeIri("Shape"));
+            Shape.PACKAGE.shapeIri("Shape"),
+            null);
 
     private final Builder data;
     private final String id;
+    private final ShapeDefinition declaringShape;
 
-    PropertyDefinition(Builder data, String shapeId) {
+    PropertyDefinition(Builder data, String shapeId, ShapeDefinition declaringShape) {
+        this.declaringShape = declaringShape;
         this.data = new Builder(data);
         this.id = shapeId + "." + data.label;
     }
@@ -48,9 +51,9 @@ public final class PropertyDefinition {
         return id;
     }
 
-    /** The IRI of the shape that declares the property. */
-    public String declaringShapeId() {
-        return id.substring(0, id.lastIndexOf('.'));
+    /** The shape that declares the property. */
+    public ShapeDefinition declaringShape() {
+        return declaringShape == null ? Shape_.SHAPE.definition() : declaringShape;
     }
 
     /** The name of the property in queries. */
@@ -233,6 +236,11 @@ public final class PropertyDefinition {
         return Boolean.TRUE.equals(data.deactivated);
     }
 
+    /** Whether the declaration itself says how many values there can be, rather than the property it narrows. */
+    boolean statesMaxCount() {
+        return data.statesMaxCount;
+    }
+
     /** Whether the property reads one value at most; any other reads a set. */
     public boolean isSingle() {
         return data.maxCount != null && data.maxCount <= 1;
@@ -257,6 +265,7 @@ public final class PropertyDefinition {
         String datatype;
         Integer minCount;
         Integer maxCount;
+        boolean statesMaxCount;
         String inferredDatatype;
         boolean inferredSingle;
         String valueClass;
@@ -302,6 +311,7 @@ public final class PropertyDefinition {
             this.datatype = other.datatype;
             this.minCount = other.minCount;
             this.maxCount = other.maxCount;
+            this.statesMaxCount = other.statesMaxCount;
             this.inferredDatatype = other.inferredDatatype;
             this.inferredSingle = other.inferredSingle;
             this.valueClass = other.valueClass;
@@ -391,6 +401,7 @@ public final class PropertyDefinition {
         /** The greatest number of values. */
         public Builder maxCount(int value) {
             this.maxCount = value;
+            this.statesMaxCount = true;
             return this;
         }
 
@@ -418,9 +429,12 @@ public final class PropertyDefinition {
             return this;
         }
 
-        /** The regular expression that string values match, and its flags. */
+        /**
+         * The regular expression that string values match, and its flags. It is kept the way JavaScript writes it, with
+         * {@code /} and line ends escaped.
+         */
         public Builder pattern(String value, String flags) {
-            this.pattern = value;
+            this.pattern = JsPattern.normalized(value);
             this.patternFlags = flags.isEmpty() ? null : flags;
             this.compiledPattern = JsPattern.compile(value, flags);
             return this;

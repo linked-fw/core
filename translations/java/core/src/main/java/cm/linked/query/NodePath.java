@@ -15,7 +15,7 @@ import java.util.stream.Stream;
  *
  * @param <N> the generated model itself
  */
-public abstract class NodePath<N extends NodePath<N>> extends Selection.Item {
+public abstract class NodePath<N extends NodePath<N>> extends Selection.Item implements NodeOperand {
 
     final Route route;
 
@@ -29,26 +29,30 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item {
         return new BooleanExpression(new Term.Binary("=", route.term(), Terms.of(node)));
     }
 
-    /** Whether this is one of these nodes. */
-    public final BooleanExpression in(NodeReference... nodes) {
+    /** Whether this is one of these nodes: references, or paths such as {@code p.firstPet()}. */
+    public final BooleanExpression in(NodeOperand... nodes) {
         return in(List.of(nodes));
     }
 
-    /** Whether this is one of these nodes. */
-    public final BooleanExpression in(Collection<? extends NodeReference> nodes) {
-        return new BooleanExpression(
-                new Term.In(false, route.term(), nodes.stream().map(Terms::of).toList()));
+    /** Whether this is one of these nodes: references, or paths such as {@code p.firstPet()}. */
+    public final BooleanExpression in(Collection<? extends NodeOperand> nodes) {
+        return new BooleanExpression(new Term.In(
+                false,
+                route.term(),
+                Checks.ordered(nodes).stream().map(Terms::of).toList()));
     }
 
-    /** Whether this is none of these nodes. */
-    public final BooleanExpression notIn(NodeReference... nodes) {
+    /** Whether this is none of these nodes: references, or paths such as {@code p.firstPet()}. */
+    public final BooleanExpression notIn(NodeOperand... nodes) {
         return notIn(List.of(nodes));
     }
 
-    /** Whether this is none of these nodes. */
-    public final BooleanExpression notIn(Collection<? extends NodeReference> nodes) {
-        return new BooleanExpression(
-                new Term.In(true, route.term(), nodes.stream().map(Terms::of).toList()));
+    /** Whether this is none of these nodes: references, or paths such as {@code p.firstPet()}. */
+    public final BooleanExpression notIn(Collection<? extends NodeOperand> nodes) {
+        return new BooleanExpression(new Term.In(
+                true,
+                route.term(),
+                Checks.ordered(nodes).stream().map(Terms::of).toList()));
     }
 
     /**
