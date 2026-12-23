@@ -66,11 +66,10 @@ final class ExpressionCases {
                 .query("min-single", metric(m -> m.score.min()))
                 .query(
                         "subselect",
-                        () -> Person_.select(p ->
-                                p.friends().select(f -> f.nickNames.min().as("first"))))
-                .query(
-                        "where",
-                        () -> Metric_.select(m -> m.count).where(m -> m.scores.max().gt(10)))
+                        () -> Person_.select(
+                                p -> p.friends().select(f -> f.nickNames.min().as("first"))))
+                .query("where", () -> Metric_.select(m -> m.count)
+                        .where(m -> m.scores.max().gt(10)))
                 .query(
                         "arithmetic",
                         () -> Metric_.select(m ->
@@ -101,9 +100,10 @@ final class ExpressionCases {
                 .query("chain", metric(m -> m.count.plus(10).times(2).minus(1)))
                 .query("other-property", metric(m -> m.score.times(m.rating)))
                 .query("nested-argument", metric(m -> m.score.times(m.rating.plus(1))))
-                .query("nested-path", () -> Article_.select(a -> a.wordCount
-                        .plus(a.author().name.length())
-                        .as("x")))
+                .query(
+                        "nested-path",
+                        () -> Article_.select(
+                                a -> a.wordCount.plus(a.author().name.length()).as("x")))
                 .refused("power-zero", metric(m -> m.count.power(0)))
                 .doesNotCompile(
                         "power-fraction",
@@ -117,7 +117,8 @@ final class ExpressionCases {
         cases.query("equals", () -> Person_.select(p -> p.name.eq("Moa").as("isMoa")))
                 .query(
                         "node-equals",
-                        () -> Person_.select(p -> p.bestFriend().eq(entity("p3")).as("isBest")))
+                        () -> Person_.select(
+                                p -> p.bestFriend().eq(entity("p3")).as("isBest")))
                 .query("neq", metric(m -> m.count.ne(1)))
                 .query("gt", metric(m -> m.count.gt(1)))
                 .query("gte", metric(m -> m.count.ge(1)))
@@ -125,12 +126,9 @@ final class ExpressionCases {
                 .query("lte", metric(m -> m.count.le(1)))
                 .query("one-of", person(p -> p.hobby.in("Chess", "Go")))
                 .query("not-one-of", person(p -> p.hobby.notIn("Chess")))
-                .query(
-                        "and-or-not",
-                        person(p -> p.name
-                                .eq("Moa")
-                                .and(p.hobby.eq("Go").or(p.isRealPerson.eq(true)))
-                                .not()))
+                .query("and-or-not", person(p -> p.name.eq("Moa")
+                        .and(p.hobby.eq("Go").or(p.isRealPerson.eq(true)))
+                        .not()))
                 .query(
                         "boolean-logic",
                         () -> Person_.select(p -> fields(
@@ -153,17 +151,17 @@ final class ExpressionCases {
 
     private static void computedFields(Cases cases) {
         cases.query("unnamed", () -> Person_.select(p -> p.name.length()))
-                .query(
-                        "unnamed-list",
-                        () -> Person_.select(p -> fields(p.name, p.name.length(), p.hobby.upper())))
+                .query("unnamed-list", () -> Person_.select(p -> fields(p.name, p.name.length(), p.hobby.upper())))
                 .query(
                         "named",
-                        () -> Person_.select(p -> fields(p.name.as("name"), p.name.length().as("len"))))
+                        () -> Person_.select(
+                                p -> fields(p.name.as("name"), p.name.length().as("len"))))
                 .query("nested-path", person(p -> p.bestFriend().name.upper()))
                 .query(
                         "subselect",
                         () -> Person_.select(p -> p.friends()
-                                .select(f -> fields(f.name.as("name"), f.name.length().as("len")))))
+                                .select(f -> fields(
+                                        f.name.as("name"), f.name.length().as("len")))))
                 .query(
                         "subselect-list",
                         () -> Person_.select(p -> p.friends().select(f -> fields(f.name, f.name.length()))))
@@ -171,27 +169,27 @@ final class ExpressionCases {
                         "subselect-deep",
                         () -> Person_.select(p -> p.friends().select(f -> f.bestFriend()
                                 .select(b -> b.name.concat("!").as("x")))))
-                .query("cast", person(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.plus(1)))
                 .query(
-                        "sort-cast",
-                        () -> Person_.select(p -> p.name)
-                                .orderBy(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.plus(1)));
+                        "cast",
+                        person(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.plus(1)))
+                .query("sort-cast", () -> Person_.select(p -> p.name)
+                        .orderBy(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.plus(1)));
     }
 
     private static void functions(Cases cases) {
         cases.query("now", () -> Person_.select(p -> fields(p.name.as("name"), now().as("at"))))
                 .query("now-where", people(p -> p.birthDate.lt(now())))
-                .query("concat", person(p -> concat(p.name.str(), " & ", p.bestFriend().name.upper())))
+                .query(
+                        "concat",
+                        person(p ->
+                                concat(p.name.str(), " & ", p.bestFriend().name.upper())))
                 .query("first-defined", person(p -> coalesce(p.hobby.str(), p.name.str(), val("Unknown"))))
                 .query("if-then", person(p -> ifThenElse(p.name.eq("Moa"), "yes", "no")))
                 .query(
                         "if-then-nested",
-                        metric(m -> ifThenElse(
-                                m.count.gt(10), m.count.minus(10), ifThenElse(m.count.gt(5), 1, 0))))
-                .query(
-                        "if-then-where",
-                        people(p -> ifThenElse(p.name.eq("Quinn"), val("quinn"), p.hobby.str())
-                                .eq("quinn")))
+                        metric(m -> ifThenElse(m.count.gt(10), m.count.minus(10), ifThenElse(m.count.gt(5), 1, 0))))
+                .query("if-then-where", people(p -> ifThenElse(p.name.eq("Quinn"), val("quinn"), p.hobby.str())
+                        .eq("quinn")))
                 .query("not", person(p -> not(p.name.eq("Moa"))))
                 .query("count", () -> Person_.select(p -> count().as("n")))
                 .doesNotCompile(
@@ -253,8 +251,8 @@ final class ExpressionCases {
         cases.query("str", metric(m -> m.count.str()))
                 .query(
                         "str-node",
-                        () -> Person_.select(
-                                p -> fields(p.str().as("x"), p.bestFriend().str().as("y"))))
+                        () -> Person_.select(p ->
+                                fields(p.str().as("x"), p.bestFriend().str().as("y"))))
                 .query("iri", person(p -> p.name.iri()))
                 .query(
                         "is-iri",
@@ -279,8 +277,11 @@ final class ExpressionCases {
         cases.query("length", people(p -> p.name.length().gt(5)))
                 .query("equals", people(p -> p.name.lower().eq("moa")))
                 .query("right-side", people(p -> p.name.eq(p.hobby.upper())))
-                .query("and-two", people(p -> p.name.length().gt(5).and(p.name.length().lt(20))))
-                .query("and-mixed", people(p -> p.name.eq("Bob").and(p.name.length().gt(3))))
+                .query(
+                        "and-two",
+                        people(p -> p.name.length().gt(5).and(p.name.length().lt(20))))
+                .query("and-mixed", people(p -> p.name.eq("Bob")
+                        .and(p.name.length().gt(3))))
                 .query("or-mixed", people(p -> p.name.length().gt(3).or(p.name.eq("Bob"))))
                 .query("chain", people(p -> p.name.substr(1, 1).upper().eq("S")))
                 .query("nested", people(p -> p.bestFriend().name.length().gt(3)))

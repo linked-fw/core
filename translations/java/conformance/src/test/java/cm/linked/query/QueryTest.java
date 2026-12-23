@@ -12,6 +12,7 @@ import cm.linked.UnknownPrefixException;
 import cm.linked.fixtures.people.Person_;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -96,16 +97,16 @@ class QueryTest {
     void saysWhatIsWrong() {
         assertTrue(message(IllegalArgumentException.class, () -> Person_.select("nme"))
                 .contains("nme"));
-        assertTrue(message(IllegalArgumentException.class, () -> Person_.select().limit(-1))
-                .contains("-1"));
-        assertTrue(message(IllegalArgumentException.class, () -> Person_.select().from("graph"))
-                .contains("graph"));
+        assertTrue(
+                message(IllegalArgumentException.class, () -> Person_.select().limit(-1))
+                        .contains("-1"));
+        assertTrue(
+                message(IllegalArgumentException.class, () -> Person_.select().from("graph"))
+                        .contains("graph"));
         assertTrue(message(UnknownPrefixException.class, () -> Person_.exists("nope:p1"))
                 .contains("Prefixes.register"));
-        assertTrue(message(
-                        IllegalArgumentException.class,
-                        () -> Person_.select(p -> fields(p.name, p.hobby))
-                                .groupBy("hobby"))
+        assertTrue(message(IllegalArgumentException.class, () -> Person_.select(p -> fields(p.name, p.hobby))
+                        .groupBy("hobby"))
                 .contains(".as("));
     }
 
@@ -114,6 +115,21 @@ class QueryTest {
         assertTrue(message(IllegalArgumentException.class, () -> Person_.select()
                         .minus(p -> p.friends().filter(f -> f.name.eq("Moa")).name))
                 .contains("any("));
+        for (Function<Person_.NodeSet, Condition> lost : List.<Function<Person_.NodeSet, Condition>>of(
+                moas -> moas.any(f -> f.hobby.eq("Go")),
+                moas -> moas.has(Ref.of("urn:p1")),
+                moas -> moas.size().gt(1),
+                moas -> moas.hobby.has("Go"),
+                moas -> moas.hobby.max().eq("Go"))) {
+            assertTrue(message(IllegalArgumentException.class, () -> Person_.select()
+                            .where(p -> lost.apply(p.friends().filter(f -> f.name.eq("Moa")))))
+                    .contains("would be lost"));
+        }
+        assertTrue(message(
+                        IllegalArgumentException.class,
+                        () -> Person_.select(
+                                p -> p.friends().select(f -> f.name).orderBy(f -> f.bestFriend().name)))
+                .contains("its own properties only"));
         FieldSet length = FieldSet.of(Person_.SHAPE, p -> p.name.length().as("length"));
         FieldSet upper = FieldSet.of(Person_.SHAPE, p -> p.name.upper().as("upper"));
         assertTrue(message(IllegalArgumentException.class, () -> FieldSet.merge(length, upper))

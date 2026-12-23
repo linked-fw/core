@@ -27,7 +27,7 @@ public class NumberExpression extends ComparableExpression<Number, NumberExpress
 
     /** The sum with another expression. */
     public final NumberExpression plus(NumberExpression other) {
-        return wrap(binary("+", other.term));
+        return wrap(binary("+", other.term()));
     }
 
     /** The difference with a number. */
@@ -37,7 +37,7 @@ public class NumberExpression extends ComparableExpression<Number, NumberExpress
 
     /** The difference with another expression. */
     public final NumberExpression minus(NumberExpression other) {
-        return wrap(binary("-", other.term));
+        return wrap(binary("-", other.term()));
     }
 
     /** The product with a number. */
@@ -47,7 +47,7 @@ public class NumberExpression extends ComparableExpression<Number, NumberExpress
 
     /** The product with another expression. */
     public final NumberExpression times(NumberExpression other) {
-        return wrap(binary("*", other.term));
+        return wrap(binary("*", other.term()));
     }
 
     /** The value divided by a number. */
@@ -57,7 +57,7 @@ public class NumberExpression extends ComparableExpression<Number, NumberExpress
 
     /** The value divided by another expression. */
     public final NumberExpression divide(NumberExpression other) {
-        return wrap(binary("/", other.term));
+        return wrap(binary("/", other.term()));
     }
 
     /** The value without its sign. */
@@ -85,9 +85,9 @@ public class NumberExpression extends ComparableExpression<Number, NumberExpress
         if (exponent < 1 || exponent > GREATEST_POWER) {
             throw new IllegalArgumentException("power(…) takes a whole number from 1 to 20; got " + exponent + ".");
         }
-        Term product = term;
+        Term product = term();
         for (int i = 1; i < exponent; i++) {
-            product = new Term.Binary("*", product, term);
+            product = new Term.Binary("*", product, term());
         }
         return wrap(product);
     }

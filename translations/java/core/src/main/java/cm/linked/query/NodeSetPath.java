@@ -48,7 +48,8 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         return new SetCondition(quantifier(isNode, false));
     }
 
-    /** The number of members. A {@link #filter} on the set does not count: use a condition instead. */
+    /** The number of members. Selected, it counts all of them: the JSON has no place for a {@link #filter}
+     * before it. In a condition or a computation such a filter is refused. */
     public final SizeExpression size() {
         return new SizeExpression(route);
     }
@@ -90,6 +91,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     }
 
     private Term quantifier(Term predicate, boolean negated) {
+        route.checkUnfiltered();
         boolean cast = !route.shape.id().equals(route.naturalShape().id());
         return new Term.Quantifier(route.path, cast ? route.shape : null, route.shape, predicate, negated);
     }

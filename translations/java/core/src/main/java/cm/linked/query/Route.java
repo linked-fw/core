@@ -38,9 +38,8 @@ public final class Route {
 
     /** One property further. */
     Route then(PropertyDefinition property) {
-        ShapeDefinition reached = property.list() || property.valueShape() == null
-                ? Shape_.SHAPE.definition()
-                : property.valueShape();
+        ShapeDefinition reached =
+                property.list() || property.valueShape() == null ? Shape_.SHAPE.definition() : property.valueShape();
         return new Route(path.then(property), reached, filter, context);
     }
 
@@ -97,11 +96,23 @@ public final class Route {
         return new Filter(filter.condition(), filter.segment(), scope);
     }
 
+    /** The place as something to compare or compute with. */
     Term term() {
+        checkUnfiltered();
         if (context == null) {
             return new Term.Path(path);
         }
-        return new Term.Context(context, path.last() == null ? null : path.last().label());
+        return new Term.Context(
+                context, path.last() == null ? null : path.last().label());
+    }
+
+    /** Only what is selected or sorted by keeps a filter in the JSON. */
+    void checkUnfiltered() {
+        if (filter != null) {
+            throw new IllegalArgumentException(
+                    "The filter on '" + path.labels() + "' would be lost: only a path that is "
+                            + "selected or sorted by keeps one. Put it in the condition: any(x -> filter.and(condition)).");
+        }
     }
 
     /** The place as something to select or sort by. */

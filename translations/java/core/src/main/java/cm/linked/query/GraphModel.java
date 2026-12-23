@@ -31,8 +31,7 @@ record GraphModel(
     }
 
     GraphModel withContent(String newKind, GraphContent value) {
-        return new GraphModel(
-                newKind, graph, recordClass, record, Checks.given(value, "The content"), null, null);
+        return new GraphModel(newKind, graph, recordClass, record, Checks.given(value, "The content"), null, null);
     }
 
     GraphModel withPatch(GraphPatch value) {
@@ -96,7 +95,8 @@ record GraphModel(
                     many.values().stream().map(one -> recordValue(label, one)).toList();
             return values;
         }
-        throw new IllegalArgumentException("'" + label + "' of a graph takes strings, booleans and references to nodes; "
-                + "the record is written as it is, so nothing can be computed or described in it.");
+        throw new IllegalArgumentException(
+                "'" + label + "' of a graph takes strings, booleans and references to nodes; "
+                        + "the record is written as it is, so nothing can be computed or described in it.");
     }
 }

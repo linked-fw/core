@@ -36,8 +36,8 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item {
 
     /** Whether this is one of these nodes. */
     public final BooleanExpression in(Collection<? extends NodeReference> nodes) {
-        return new BooleanExpression(new Term.In(
-                false, route.term(), nodes.stream().map(Terms::of).toList()));
+        return new BooleanExpression(
+                new Term.In(false, route.term(), nodes.stream().map(Terms::of).toList()));
     }
 
     /** Whether this is none of these nodes. */
@@ -47,8 +47,8 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item {
 
     /** Whether this is none of these nodes. */
     public final BooleanExpression notIn(Collection<? extends NodeReference> nodes) {
-        return new BooleanExpression(new Term.In(
-                true, route.term(), nodes.stream().map(Terms::of).toList()));
+        return new BooleanExpression(
+                new Term.In(true, route.term(), nodes.stream().map(Terms::of).toList()));
     }
 
     /** Whether there is such a node. */

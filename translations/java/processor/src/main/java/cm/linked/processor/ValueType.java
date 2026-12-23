@@ -165,7 +165,9 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
 
     private static String name(TypeMirror type) {
         return type.getKind() == TypeKind.DECLARED
-                ? ((TypeElement) ((DeclaredType) type).asElement()).getQualifiedName().toString()
+                ? ((TypeElement) ((DeclaredType) type).asElement())
+                        .getQualifiedName()
+                        .toString()
                 : type.toString();
     }
 

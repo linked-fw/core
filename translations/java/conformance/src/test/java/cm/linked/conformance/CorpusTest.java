@@ -19,9 +19,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.Test;
@@ -89,7 +91,22 @@ class CorpusTest {
             assertNotNull(wire);
             assertEquals(wire, query.json().get());
         }
-        // What does not compile is checked in one go, by NotExpressibleTest.
+        // That it does not compile is checked in one go, by NotExpressibleTest.
+        if (entry instanceof DoesNotCompile query) {
+            assertNull(one.wire(), () -> "The contract allows " + query.code());
+        }
+    }
+
+    /** Shows how the cases are met, and which ones the compiler already refuses. */
+    @AfterAll
+    static void report() {
+        Map<String, Long> kinds = ENTRIES.values().stream()
+                .collect(Collectors.groupingBy(
+                        entry -> entry.getClass().getSimpleName(), TreeMap::new, Collectors.counting()));
+        StringBuilder report = new StringBuilder("Cases of the contract: " + ENTRIES.size() + " " + kinds + "\n");
+        report.append("Refused by the compiler:\n");
+        notExpressible().forEach((id, one) -> report.append("  %s: %s%n".formatted(id, one.reason())));
+        System.out.print(report);
     }
 
     @Test

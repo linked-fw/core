@@ -53,12 +53,18 @@ class NotExpressibleTest {
         List<Problem> errors = errors(source + "}");
         assertEquals(
                 List.of(),
-                errors.stream().filter(error -> !lines.containsKey((int) error.line())).toList());
+                errors.stream()
+                        .filter(error -> !lines.containsKey((int) error.line()))
+                        .toList());
         return lines.entrySet().stream().map(line -> {
             DoesNotCompile one = cases(false).get(line.getValue());
             return DynamicTest.dynamicTest(
                     line.getValue() + ": " + one.reason(),
-                    () -> check(one, errors.stream().filter(error -> error.line() == line.getKey()).toList()));
+                    () -> check(
+                            one,
+                            errors.stream()
+                                    .filter(error -> error.line() == line.getKey())
+                                    .toList()));
         });
     }
 
@@ -68,7 +74,8 @@ class NotExpressibleTest {
         return cases(true).entrySet().stream()
                 .map(one -> DynamicTest.dynamicTest(
                         one.getKey() + ": " + one.getValue().reason(),
-                        () -> check(one.getValue(), errors(START + one.getValue().code() + "}"))));
+                        () -> check(
+                                one.getValue(), errors(START + one.getValue().code() + "}"))));
     }
 
     private static Map<String, DoesNotCompile> cases(boolean declarations) {
@@ -82,7 +89,8 @@ class NotExpressibleTest {
     }
 
     private static List<Problem> errors(String source) {
-        return Compiler.compile(Map.of("cm.linked.fixtures.people.wrong.Cases", source)).errors();
+        return Compiler.compile(Map.of("cm.linked.fixtures.people.wrong.Cases", source))
+                .errors();
     }
 
     private static void check(DoesNotCompile one, List<Problem> errors) {

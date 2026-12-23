@@ -36,7 +36,9 @@ public final class DynamicShape {
     private static String literal(ShapeDefinition shape, String label, boolean single) {
         if (shape.property(label).isSingle() != single) {
             throw new IllegalArgumentException("'" + label + "' of " + shape.name() + " has "
-                    + (single ? "any number of values; use the method for several." : "one value; use the method for one."));
+                    + (single
+                            ? "any number of values; use the method for several."
+                            : "one value; use the method for one."));
         }
         return literal(shape, label);
     }

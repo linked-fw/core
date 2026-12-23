@@ -66,12 +66,10 @@ final class MutationCases {
     private static void creates(Cases cases) {
         cases.query("literals", create(p -> p.name("Test Create").hobby("Chess")))
                 .query("order", create(p -> p.hobby("Chess").name("Test Create")))
-                .query(
-                        "every-kind",
-                        create(p -> p.name("Moa")
-                                .birthDate(Instant.parse("1990-05-17T00:00:00Z"))
-                                .isRealPerson(true)
-                                .nickNames("Mo", "M")))
+                .query("every-kind", create(p -> p.name("Moa")
+                        .birthDate(Instant.parse("1990-05-17T00:00:00Z"))
+                        .isRealPerson(true)
+                        .nickNames("Mo", "M")))
                 .query("reference", create(p -> p.name("Moa").bestFriend(entity("p2"))))
                 .query("references", create(p -> p.friends(entity("p2"), entity("p3"))))
                 .query("single-in-list", create(p -> p.set("nickNames", "Mo")))
@@ -79,8 +77,9 @@ final class MutationCases {
                 .query("nothing", create(p -> p))
                 .query("id", create(p -> p.name("Moa").withId("https://data.example.org/moa")))
                 .query("id-reserved-key", create(p -> p.name("Moa").withId("https://data.example.org/moa")))
-                .query("with-id", () -> Person_.create(
-                        Person_.data().name("Moa").withId("https://data.example.org/moa")))
+                .query(
+                        "with-id",
+                        () -> Person_.create(Person_.data().name("Moa").withId("https://data.example.org/moa")))
                 .query("undefined", create(p -> p.name("Moa").unsetHobby()))
                 .query("null", create(p -> p.name("Moa").set("hobby", null)))
                 .query("expression", create(p -> p.name("Moa").birthDate(now())))
@@ -98,10 +97,8 @@ final class MutationCases {
                                 .topics(field("Topic1"))
                                 .license(field("CC0"))
                                 .sources("field notes", entity("s1"))))
-                .query(
-                        "builder-iri",
-                        () -> DynamicShape.of("https://linked.cm/shape/core/Person")
-                                .create(p -> p.set("name", "Moa")))
+                .query("builder-iri", () -> DynamicShape.of("https://linked.cm/shape/core/Person")
+                        .create(p -> p.set("name", "Moa")))
                 // Descriptions are values: starting again is a new one.
                 .query("last-set-wins", create(p -> Person_.data().hobby("Go")))
                 .doesNotCompile("no-data", "a create takes the node", "Person_.create()", "no suitable method found")
@@ -116,10 +113,7 @@ final class MutationCases {
                         "Person_.create(p -> p.name(\"Moa\")).into(\"urn:graph:a\")",
                         "cannot find symbol")
                 .doesNotCompile(
-                        "into-empty",
-                        NO_INTO,
-                        "Person_.create(p -> p.name(\"Moa\")).into(\"\")",
-                        "cannot find symbol");
+                        "into-empty", NO_INTO, "Person_.create(p -> p.name(\"Moa\")).into(\"\")", "cannot find symbol");
     }
 
     private static void nested(Cases cases) {
@@ -127,40 +121,34 @@ final class MutationCases {
                 .query(
                         "list",
                         create(p -> p.friends(entity("p2"), Person_.data().name("New Friend"))))
-                .query(
-                        "deep",
-                        create(p -> p.name("A")
-                                .bestFriend(b -> b.name("B")
-                                        .bestFriend(c -> c.name("C").friends(d -> d.name("D"))))))
-                .query(
-                        "id",
-                        create(p -> p.name("Moa")
-                                .bestFriend(f -> f.withId("https://data.example.org/jinx").name("Jinx"))))
-                .query(
-                        "id-reserved-key",
-                        create(p -> p.name("Moa")
-                                .bestFriend(f -> f.withId("https://data.example.org/jinx").name("Jinx"))))
-                .query(
-                        "id-only",
-                        create(p -> p.name("Moa").bestFriend(Ref.of("https://data.example.org/jinx"))))
+                .query("deep", create(p -> p.name("A")
+                        .bestFriend(b -> b.name("B").bestFriend(c -> c.name("C").friends(d -> d.name("D"))))))
+                .query("id", create(p -> p.name("Moa").bestFriend(f -> f.withId("https://data.example.org/jinx")
+                        .name("Jinx"))))
+                .query("id-reserved-key", create(p -> p.name("Moa")
+                        .bestFriend(
+                                f -> f.withId("https://data.example.org/jinx").name("Jinx"))))
+                .query("id-only", create(p -> p.name("Moa").bestFriend(Ref.of("https://data.example.org/jinx"))))
                 .query("subclass", create(p -> p.name("Moa").pets(Dog_.data().guardDogLevel(3))))
+                .query("subclass-with-id", create(p -> p.name("Moa")
+                        .firstPet(Dog_.data().guardDogLevel(3).withId("https://data.example.org/rex"))))
+                .query("same-shape", create(p -> p.name("Moa")
+                        .bestFriend(Person_.data().name("Jinx"))))
                 .query(
-                        "subclass-with-id",
-                        create(p -> p.name("Moa")
-                                .firstPet(Dog_.data().guardDogLevel(3).withId("https://data.example.org/rex"))))
-                .query("same-shape", create(p -> p.name("Moa").bestFriend(Person_.data().name("Jinx"))))
-                .query("shape-for-unshaped", article(a -> a.mainTopic(Topic_.data().name("Birds"))))
+                        "shape-for-unshaped",
+                        article(a -> a.mainTopic(Topic_.data().name("Birds"))))
                 .query(
                         "owned",
-                        article(a -> a.sections(s -> s.heading("One")
-                                .position(1)
-                                .subsections(t -> t.heading("One.a").position(1)))))
+                        article(a ->
+                                a.sections(s -> s.heading("One").position(1).subsections(t -> t.heading("One.a")
+                                        .position(1)))))
                 .doesNotCompile(
                         "unshaped",
                         "a relation without a value shape takes a description that brings its shape",
                         "Article_.update(a -> a.mainTopic(t -> t.name(\"Birds\")))",
                         "NodeValue is not a functional interface")
-                .refused("foreign-shape", create(p -> p.name("Moa").firstPet(Metric_.data().count(1))))
+                .refused("foreign-shape", create(p -> p.name("Moa")
+                        .firstPet(Metric_.data().count(1))))
                 .refused("unknown-nested", create(p -> p.bestFriend(f -> f.set("nope", 1))))
                 .refused("nested-list", create(p -> p.set("friends", List.of(List.of(entity("p2"))))));
     }
@@ -187,7 +175,8 @@ final class MutationCases {
                 .query("date", update(p -> p.birthDate(Instant.parse("2020-01-01T00:00:00Z"))))
                 .query("nothing", update(p -> p))
                 .query("partial", article(a -> a.status("published")))
-                .query("builder", () -> Person_.update(Person_.data().hobby("Chess")).forId(entity("p1")))
+                .query("builder", () -> Person_.update(Person_.data().hobby("Chess"))
+                        .forId(entity("p1")))
                 // A target is chosen once; what is said before it can be used again.
                 .query("last-target-wins", () -> {
                     var changes = chess();
@@ -199,10 +188,10 @@ final class MutationCases {
                         "an update without a target is no query",
                         "Person_.update(p -> p.hobby(\"Chess\")).toJson()",
                         "cannot find symbol")
-                .doesNotCompile("no-data", "an update takes the changes", "Person_.update()", "no suitable method found")
-                .refused(
-                        "top-level-id",
-                        update(p -> p.withId("https://data.example.org/p1").hobby("Chess")))
+                .doesNotCompile(
+                        "no-data", "an update takes the changes", "Person_.update()", "no suitable method found")
+                .refused("top-level-id", update(p -> p.withId("https://data.example.org/p1")
+                        .hobby("Chess")))
                 .refused("unknown-prefix", () -> chess().forId("nope:p1"))
                 .doesNotCompile(
                         "into",
@@ -222,14 +211,12 @@ final class MutationCases {
     private static void bulk(Cases cases) {
         cases.query("all", () -> chess().forAll())
                 .query("where", () -> archived().where(p -> p.hobby.eq("Chess")))
-                .query(
-                        "where-and",
-                        () -> archived().where(p -> p.hobby.eq("Chess").and(p.isRealPerson.eq(false))))
-                .query(
-                        "where-quantifier",
-                        () -> Person_.update(p -> p.hobby("Social"))
-                                .where(p -> p.friends().any(f -> f.name.eq("Moa"))))
-                .query("where-computed", () -> archived().where(p -> p.name.length().gt(3)))
+                .query("where-and", () -> archived()
+                        .where(p -> p.hobby.eq("Chess").and(p.isRealPerson.eq(false))))
+                .query("where-quantifier", () -> Person_.update(p -> p.hobby("Social"))
+                        .where(p -> p.friends().any(f -> f.name.eq("Moa"))))
+                .query("where-computed", () -> archived()
+                        .where(p -> p.name.length().gt(3)))
                 .query("all-after-one", () -> chess().forAll())
                 .query("one-after-where", () -> chess().forId(entity("p1")));
     }
@@ -239,32 +226,23 @@ final class MutationCases {
     }
 
     private static void expressions(Cases cases) {
-        cases.query(
-                        "callback",
-                        () -> Dog_.update((d, dog) -> d.guardDogLevel(dog.guardDogLevel.plus(1)))
-                                .forId(entity("d1")))
-                .query(
-                        "mixed",
-                        () -> Person_.update((d, p) -> d.name("Bob").hobby(p.hobby.upper()))
-                                .forId(entity("p1")))
-                .query(
-                        "nested-path",
-                        () -> Person_.update((d, p) -> d.hobby(p.bestFriend().name.upper()))
-                                .forId(entity("p1")))
-                .query(
-                        "two-fields",
-                        () -> Person_.update((d, p) -> d.name(p.bestFriend().name.upper())
+        cases.query("callback", () -> Dog_.update((d, dog) -> d.guardDogLevel(dog.guardDogLevel.plus(1)))
+                        .forId(entity("d1")))
+                .query("mixed", () -> Person_.update((d, p) -> d.name("Bob").hobby(p.hobby.upper()))
+                        .forId(entity("p1")))
+                .query("nested-path", () -> Person_.update(
+                                (d, p) -> d.hobby(p.bestFriend().name.upper()))
+                        .forId(entity("p1")))
+                .query("two-fields", () -> Person_.update(
+                                (d, p) -> d.name(p.bestFriend().name.upper())
                                         .hobby(p.bestFriend().hobby.lower()))
-                                .forId(entity("p1")))
+                        .forId(entity("p1")))
                 .query("now", update(p -> p.birthDate(now())))
                 .query("if-then", metric((d, m) -> d.count(ifThenElse(m.count.gt(10), val(10), m.count.plus(1)))))
-                .query(
-                        "for-all",
-                        () -> Metric_.update((d, m) -> d.count(m.count.plus(1))).forAll())
-                .query(
-                        "where",
-                        () -> Metric_.update((d, m) -> d.count(m.count.plus(1)))
-                                .where(m -> m.count.lt(10)))
+                .query("for-all", () -> Metric_.update((d, m) -> d.count(m.count.plus(1)))
+                        .forAll())
+                .query("where", () -> Metric_.update((d, m) -> d.count(m.count.plus(1)))
+                        .where(m -> m.count.lt(10)))
                 .query("dates", metric((d, m) -> d.count(m.joinedOn.year())))
                 .query("aggregate", metric((d, m) -> d.count(count())));
     }
@@ -287,9 +265,7 @@ final class MutationCases {
                         "only a relation with a value shape is changed by removing",
                         "Person_.update(p -> p.removeNickNames(\"Mo\"))",
                         "cannot find symbol")
-                .refused(
-                        "other-key",
-                        update(p -> p.set("friends", Map.of("add", List.of(entity("p2")), "other", 1))));
+                .refused("other-key", update(p -> p.set("friends", Map.of("add", List.of(entity("p2")), "other", 1))));
     }
 
     private static void lists(Cases cases) {
@@ -300,7 +276,9 @@ final class MutationCases {
                 .query("empty", article(a -> a.keywords()))
                 .query("unset", article(a -> a.unsetKeywords()))
                 .query("chain", article(a -> a.set("extra", RdfList.of("a", entity("p1")))))
-                .query("chain-base", article(a -> a.set("extra", RdfList.at("https://data.example.org/list", "a", "b"))))
+                .query(
+                        "chain-base",
+                        article(a -> a.set("extra", RdfList.at("https://data.example.org/list", "a", "b"))))
                 .query("chain-empty", article(a -> a.set("extra", RdfList.of())))
                 .refused("not-a-list", article(a -> a.set("keywords", "a")))
                 .doesNotCompile(
@@ -315,16 +293,12 @@ final class MutationCases {
 
     private static void upserts(Cases cases) {
         cases.query("one", () -> Person_.upsert(p -> p.name("Moa")).forId(entity("p1")))
-                .query(
-                        "nested",
-                        () -> Person_.upsert(p -> p.name("Moa").bestFriend(f -> f.name("Jinx")))
-                                .forId(entity("p1")))
-                .query(
-                        "set-change",
-                        () -> Person_.upsert(p -> p.addFriends(entity("p2"))).forId(entity("p1")))
-                .query(
-                        "builder",
-                        () -> Person_.upsert(Person_.data().name("Moa")).forId("ex:p1"))
+                .query("nested", () -> Person_.upsert(p -> p.name("Moa").bestFriend(f -> f.name("Jinx")))
+                        .forId(entity("p1")))
+                .query("set-change", () -> Person_.upsert(p -> p.addFriends(entity("p2")))
+                        .forId(entity("p1")))
+                .query("builder", () -> Person_.upsert(Person_.data().name("Moa"))
+                        .forId("ex:p1"))
                 .doesNotCompile(
                         "no-target",
                         "an upsert without a target is no query",
@@ -340,10 +314,9 @@ final class MutationCases {
                         "an upsert is for one node with a known id",
                         "Person_.upsert(p -> p.name(\"Moa\")).where(p -> p.name.eq(\"Moa\"))",
                         "cannot find symbol")
-                .refused(
-                        "top-level-id",
-                        () -> Person_.upsert(p -> p.withId("https://data.example.org/p1").name("Moa"))
-                                .forId(entity("p1")));
+                .refused("top-level-id", () -> Person_.upsert(
+                                p -> p.withId("https://data.example.org/p1").name("Moa"))
+                        .forId(entity("p1")));
     }
 
     private static void deletes(Cases cases) {
@@ -355,7 +328,9 @@ final class MutationCases {
                 .query("all", () -> Person_.deleteAll())
                 .query("all-builder", () -> Person_.SHAPE.deleteAll())
                 .query("where", () -> Person_.deleteWhere(p -> p.hobby.eq("Chess")))
-                .query("where-builder", () -> Person_.SHAPE.deleteWhere(p -> p.name.length().gt(3)))
+                .query(
+                        "where-builder",
+                        () -> Person_.SHAPE.deleteWhere(p -> p.name.length().gt(3)))
                 .query(
                         "where-quantifier",
                         () -> Person_.deleteWhere(p -> p.friends().none(f -> f.name.isNotNull())))
@@ -364,10 +339,7 @@ final class MutationCases {
                 .doesNotCompile(
                         "no-mode", "a delete takes what to delete", "Person_.delete()", "no suitable method found")
                 .doesNotCompile(
-                        "into",
-                        NO_INTO,
-                        "Person_.delete(\"ex:p1\").into(\"urn:graph:a\")",
-                        "cannot find symbol");
+                        "into", NO_INTO, "Person_.delete(\"ex:p1\").into(\"urn:graph:a\")", "cannot find symbol");
     }
 
     private static void shapelessDeletes(Cases cases) {

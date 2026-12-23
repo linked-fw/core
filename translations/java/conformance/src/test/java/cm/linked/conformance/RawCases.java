@@ -27,7 +27,6 @@ import cm.linked.query.TripleTerms;
 import cm.linked.query.Triples;
 import cm.linked.shape.PackageInfo;
 import cm.linked.shape.Shape_;
-import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -64,41 +63,37 @@ final class RawCases {
 
     private static void counts(Cases cases) {
         cases.query("shape", () -> Person_.count())
-                .query("where", () -> Person_.select().where(p -> p.name.eq("Semmy")).count())
+                .query(
+                        "where",
+                        () -> Person_.select().where(p -> p.name.eq("Semmy")).count())
                 .query(
                         "to-count",
                         () -> Person_.select().where(p -> p.name.eq("Semmy")).count())
-                .query(
-                        "projection-dropped",
-                        () -> Person_.select(p -> fields(p.name, p.friends().name))
-                                .orderBy(p -> p.name)
-                                .where(p -> p.name.eq("Semmy"))
-                                .limit(10)
-                                .offset(20)
-                                .count())
+                .query("projection-dropped", () -> Person_.select(p -> fields(p.name, p.friends().name))
+                        .orderBy(p -> p.name)
+                        .where(p -> p.name.eq("Semmy"))
+                        .limit(10)
+                        .offset(20)
+                        .count())
                 .query("one-subject", () -> Person_.select().forId(entity("p1")).count())
-                .query(
-                        "subjects",
-                        () -> Person_.select().forIds(entity("p1"), entity("p2")).count())
-                .query(
-                        "minus",
-                        () -> Person_.select()
-                                .minus(Employee_.SHAPE)
-                                .minus(p -> p.hobby)
-                                .count())
+                .query("subjects", () -> Person_.select()
+                        .forIds(entity("p1"), entity("p2"))
+                        .count())
+                .query("minus", () -> Person_.select()
+                        .minus(Employee_.SHAPE)
+                        .minus(p -> p.hobby)
+                        .count())
                 .query("context", () -> Person_.select().forId(USER).count())
                 .query("nobody", () -> Person_.select().forId((String) null).count())
                 .query("one", () -> Person_.select().one().count())
                 .query("graphs", () -> Person_.select().from("urn:graph:a").count())
                 .query("graphs-on-count", () -> Person_.count().from("urn:graph:a", Graphs.DEFAULT))
-                .query(
-                        "everything",
-                        () -> Person_.select()
-                                .from("urn:graph:a")
-                                .minus(Employee_.SHAPE)
-                                .where(p -> p.name.eq("Moa"))
-                                .forIds(entity("p1"))
-                                .count())
+                .query("everything", () -> Person_.select()
+                        .from("urn:graph:a")
+                        .minus(Employee_.SHAPE)
+                        .where(p -> p.name.eq("Moa"))
+                        .forIds(entity("p1"))
+                        .count())
                 .query(
                         "aggregate-where",
                         () -> Metric_.select().where(m -> m.scores.max().gt(10)).count())
@@ -112,35 +107,29 @@ final class RawCases {
     private static void asks(Cases cases) {
         cases.query("by-id", () -> Person_.exists(entity("p1")))
                 .query("by-string", () -> Person_.exists("ex:p1"))
-                .query("where", () -> Person_.select().where(p -> p.name.eq("Semmy")).exists())
                 .query(
-                        "projection-dropped",
-                        () -> Person_.select(p -> p.friends().name)
-                                .orderBy(p -> p.name)
-                                .forId(entity("p1"))
-                                .offset(10)
-                                .limit(50)
-                                .exists())
-                .query(
-                        "subjects",
-                        () -> Person_.select().forIds(entity("p1"), entity("p2")).exists())
-                .query(
-                        "minus",
-                        () -> Person_.select()
-                                .minus(Employee_.SHAPE)
-                                .minus(p -> p.name.eq("Moa"))
-                                .exists())
-                .query(
-                        "graphs",
-                        () -> Person_.select()
-                                .from("urn:graph:a")
-                                .where(p -> p.name.eq("Moa"))
-                                .exists())
-                .query(
-                        "quantifier",
-                        () -> Person_.select()
-                                .where(p -> p.friends().any(f -> f.name.eq("Moa")))
-                                .exists())
+                        "where",
+                        () -> Person_.select().where(p -> p.name.eq("Semmy")).exists())
+                .query("projection-dropped", () -> Person_.select(p -> p.friends().name)
+                        .orderBy(p -> p.name)
+                        .forId(entity("p1"))
+                        .offset(10)
+                        .limit(50)
+                        .exists())
+                .query("subjects", () -> Person_.select()
+                        .forIds(entity("p1"), entity("p2"))
+                        .exists())
+                .query("minus", () -> Person_.select()
+                        .minus(Employee_.SHAPE)
+                        .minus(p -> p.name.eq("Moa"))
+                        .exists())
+                .query("graphs", () -> Person_.select()
+                        .from("urn:graph:a")
+                        .where(p -> p.name.eq("Moa"))
+                        .exists())
+                .query("quantifier", () -> Person_.select()
+                        .where(p -> p.friends().any(f -> f.name.eq("Moa")))
+                        .exists())
                 .query("shapeless", () -> Shape_.exists(entity("p1")))
                 .query("shapeless-builder", () -> Ask.node(entity("p1")))
                 .query("shapeless-graphs", () -> Ask.node(entity("p1")).from("urn:graph:a", "urn:graph:b"))
@@ -161,33 +150,32 @@ final class RawCases {
                 .query("minus", () -> names().minus(p -> p.eq(USER)))
                 .query(
                         "inline-filter",
-                        () -> Person_.select(p -> p.friends().filter(f -> f.bestFriend().eq(USER)).name))
-                .query("update-target", () -> Person_.update(p -> p.hobby("Chess")).forId(USER))
-                .query("update-target-set", () -> Person_.update(p -> p.hobby("Chess")).forId(P3))
-                .query(
-                        "update-value-set",
-                        () -> Person_.update(p -> p.bestFriend(P3)).forId(entity("p1")))
+                        () -> Person_.select(
+                                p -> p.friends().filter(f -> f.bestFriend().eq(USER)).name))
+                .query("update-target", () -> Person_.update(p -> p.hobby("Chess"))
+                        .forId(USER))
+                .query("update-target-set", () -> Person_.update(p -> p.hobby("Chess"))
+                        .forId(P3))
+                .query("update-value-set", () -> Person_.update(p -> p.bestFriend(P3))
+                        .forId(entity("p1")))
                 .query("delete-set", () -> Person_.delete(P3))
-                .query("upsert-target", () -> Person_.upsert(p -> p.hobby("Chess")).forId(USER))
-                .query(
-                        "update-value",
-                        () -> Person_.update(p -> p.bestFriend(USER)).forId(entity("p1")))
+                .query("upsert-target", () -> Person_.upsert(p -> p.hobby("Chess"))
+                        .forId(USER))
+                .query("update-value", () -> Person_.update(p -> p.bestFriend(USER))
+                        .forId(entity("p1")))
                 .query("create-value", () -> Person_.create(p -> p.friends(entity("p2"), USER)))
                 .query("add", () -> Person_.update(p -> p.addFriends(USER)).forId(entity("p1")))
-                .query(
-                        "remove-set",
-                        () -> Person_.update(p -> p.removeFriends(P3)).forId(entity("p1")))
+                .query("remove-set", () -> Person_.update(p -> p.removeFriends(P3))
+                        .forId(entity("p1")))
                 .query("delete", () -> Person_.delete(USER));
     }
 
     private static void transactions(Cases cases) {
         cases.query("select", () -> names().from("urn:graph:a").inTransaction("t-1"))
                 .query("create", () -> Person_.create(p -> p.name("Moa")).inTransaction("t-1"))
-                .query(
-                        "update",
-                        () -> Person_.update(p -> p.name("Moa"))
-                                .forId(entity("p1"))
-                                .inTransaction("t-1"))
+                .query("update", () -> Person_.update(p -> p.name("Moa"))
+                        .forId(entity("p1"))
+                        .inTransaction("t-1"))
                 .query("delete", () -> Person_.delete(entity("p1")).inTransaction("t-1"))
                 .query("count", () -> Person_.count().inTransaction("t-1"))
                 .query("same-again", () -> names().inTransaction("t-1").inTransaction("t-1"))
@@ -201,19 +189,14 @@ final class RawCases {
                 .query("predicate", () -> Triples.ofPredicate(field("tag")).from("urn:graph:a"))
                 .query("node-predicate", () -> Triples.forNode(entity("p1")).withPredicate(field("tag")))
                 .query("to-node-predicate", () -> Triples.toNode(entity("p1")).withPredicate(field("tag")))
-                .query(
-                        "graphs",
-                        () -> Triples.forNode(entity("p1")).from("urn:graph:b", "urn:graph:a", "urn:graph:b"))
-                .query(
-                        "everything",
-                        () -> Triples.forNode(entity("p1"))
-                                .limit(10)
-                                .from("urn:graph:a")
-                                .withPredicate(field("tag")))
+                .query("graphs", () -> Triples.forNode(entity("p1")).from("urn:graph:b", "urn:graph:a", "urn:graph:b"))
+                .query("everything", () -> Triples.forNode(entity("p1"))
+                        .limit(10)
+                        .from("urn:graph:a")
+                        .withPredicate(field("tag")))
                 .query("graph", () -> DraftGraph_.readContent("urn:graph:draft"))
-                .query(
-                        "graph-limit",
-                        () -> NamedGraph_.readContent("urn:graph:draft").limit(1001))
+                .query("graph-limit", () -> NamedGraph_.readContent("urn:graph:draft")
+                        .limit(1001))
                 .sent("exec", () -> Triples.forNode(entity("p1")))
                 .sent("exists", () -> Triples.forNode(entity("p1")).limit(10).exists())
                 .refused("relative", () -> Triples.forNode(Ref.of("p1")))
@@ -224,32 +207,24 @@ final class RawCases {
                         "Triples.forNode(Ref.of(\"urn:p1\")).limit(1.5)",
                         "possible lossy conversion from double to int")
                 .refused("predicate-alone", () -> Triples.ofPredicate(field("tag")))
-                .refused(
-                        "graph-from",
-                        () -> DraftGraph_.readContent("urn:graph:draft").from("urn:graph:a"))
+                .refused("graph-from", () -> DraftGraph_.readContent("urn:graph:draft")
+                        .from("urn:graph:a"))
                 .refused("empty-graphs", () -> Triples.forNode(entity("p1")).from());
     }
 
     private static void terms(Cases cases) {
-        cases.query(
-                        "objects",
-                        () -> TripleTerms.objects(field("A"), field("B")).from("urn:graph:a"))
-                .query(
-                        "objects-predicate",
-                        () -> TripleTerms.objects(field("A"), field("B"))
-                                .withPredicate(field("topic"))
-                                .from("urn:graph:a"))
-                .query(
-                        "predicates",
-                        () -> TripleTerms.predicates(field("a"), field("b")).from("urn:graph:a"))
-                .query(
-                        "predicates-node",
-                        () -> TripleTerms.predicates(field("a"), field("b")).forNode(entity("p1")))
+        cases.query("objects", () -> TripleTerms.objects(field("A"), field("B")).from("urn:graph:a"))
+                .query("objects-predicate", () -> TripleTerms.objects(field("A"), field("B"))
+                        .withPredicate(field("topic"))
+                        .from("urn:graph:a"))
+                .query("predicates", () -> TripleTerms.predicates(field("a"), field("b"))
+                        .from("urn:graph:a"))
+                .query("predicates-node", () -> TripleTerms.predicates(field("a"), field("b"))
+                        .forNode(entity("p1")))
                 // There is no limit to drop: the answer has no more terms than the question.
                 .query("limit-dropped", () -> TripleTerms.objects(field("A")).from("urn:graph:a"))
-                .query(
-                        "repeats",
-                        () -> TripleTerms.objects(field("A"), field("A")).from("urn:graph:a"))
+                .query("repeats", () -> TripleTerms.objects(field("A"), field("A"))
+                        .from("urn:graph:a"))
                 .sent("which-exist", () -> TripleTerms.objects(field("A")).from("urn:graph:a"))
                 .sent("exists", () -> TripleTerms.objects(field("A")).from("urn:graph:a"))
                 .doesNotCompile(
@@ -285,36 +260,24 @@ final class RawCases {
                                 .attributedTo(entity("p1"))
                                 .feedsHierarchy(true)
                                 .packageHashes("h1", "h2")))
-                .query(
-                        "create-content",
-                        () -> DraftGraph_.create("urn:graph:d")
-                                .withContent(GraphContent.turtle("<urn:a> <urn:b> \"c\" .")))
-                .query(
-                        "create-content-hash",
-                        () -> ShapesGraph_.create("urn:graph:s", g -> g.packageName("@example/x"))
-                                .withContent(GraphContent.nTriples("<urn:a> <urn:b> \"c\" .\n"))
-                                .withContentHash("abc"))
+                .query("create-content", () -> DraftGraph_.create("urn:graph:d")
+                        .withContent(GraphContent.turtle("<urn:a> <urn:b> \"c\" .")))
+                .query("create-content-hash", () -> ShapesGraph_.create("urn:graph:s", g -> g.packageName("@example/x"))
+                        .withContent(GraphContent.nTriples("<urn:a> <urn:b> \"c\" .\n"))
+                        .withContentHash("abc"))
                 .query("update", () -> OntologyGraph_.update("urn:graph:o", g -> g.version("1.1.0")))
-                .query(
-                        "update-replace",
-                        () -> OntologyGraph_.update("urn:graph:o", g -> g.version("1.1.0"))
-                                .replaceContent(GraphContent.turtle("")))
-                .query(
-                        "update-patch",
-                        () -> OntologyGraph_.update("urn:graph:o", g -> g.version("1.1.0"))
-                                .patchContent(
-                                        GraphPatch.insert(one).andDelete(GraphContent.turtle("<urn:a> <urn:b> 2 .")))
-                                .withContentHash("h"))
+                .query("update-replace", () -> OntologyGraph_.update("urn:graph:o", g -> g.version("1.1.0"))
+                        .replaceContent(GraphContent.turtle("")))
+                .query("update-patch", () -> OntologyGraph_.update("urn:graph:o", g -> g.version("1.1.0"))
+                        .patchContent(GraphPatch.insert(one).andDelete(GraphContent.turtle("<urn:a> <urn:b> 2 .")))
+                        .withContentHash("h"))
                 .query("update-unset", () -> ComponentsGraph_.update("urn:graph:c", g -> g.attributedTo(null)))
                 .query("replace", () -> DraftGraph_.replaceContent("urn:graph:d", one))
-                .query(
-                        "replace-hash",
-                        () -> DraftGraph_.replaceContent("urn:graph:d", one).withContentHash("h"))
+                .query("replace-hash", () -> DraftGraph_.replaceContent("urn:graph:d", one)
+                        .withContentHash("h"))
                 .query("patch", () -> DraftGraph_.patchContent("urn:graph:d", GraphPatch.insert(one)))
                 .query("drop", () -> DraftGraph_.delete("urn:graph:d"))
-                .query(
-                        "own-name",
-                        () -> OntologyGraph_.create(notes.ontologyGraph(), g -> g.packageName(notes.name())))
+                .query("own-name", () -> OntologyGraph_.create(notes.ontologyGraph(), g -> g.packageName(notes.name())))
                 .query("shapes-name", () -> ShapesGraph_.delete(inventory.shapesGraph()))
                 .query("records", () -> NamedGraph_.select(g -> fields(g.name(), g.contentHash, g.modified)))
                 .sent("exec", () -> DraftGraph_.delete("urn:graph:d"))

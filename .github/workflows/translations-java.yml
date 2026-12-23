@@ -1,0 +1,48 @@
+name: Java
+
+on:
+  pull_request:
+    paths:
+      - translations/java/**
+      - translations/contract/**
+      - .github/workflows/translations-java.yml
+  push:
+    branches:
+      - translations/java
+    paths:
+      - translations/java/**
+      - translations/contract/**
+      - .github/workflows/translations-java.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: java-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: JDK ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21']
+    defaults:
+      run:
+        working-directory: translations/java
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Compile, test and check the format
+        run: ./mvnw -B -ntp verify
+      - name: Build the API documentation
+        run: ./mvnw -B -ntp -pl core,processor package javadoc:javadoc -DskipTests

@@ -8,7 +8,8 @@ import java.time.temporal.Temporal;
  *
  * @param <T> the Java type of the values
  */
-public final class DateTimeSetPath<T extends Temporal> extends ValueSetPath<T, DateTimeExpression<?>, DateTimeExpression<T>> {
+public final class DateTimeSetPath<T extends Temporal>
+        extends ValueSetPath<T, DateTimeExpression<?>, DateTimeExpression<T>> {
 
     DateTimeSetPath(Route route) {
         super(route);

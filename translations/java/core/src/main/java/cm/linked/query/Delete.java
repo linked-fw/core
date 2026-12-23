@@ -28,8 +28,7 @@ public final class Delete implements Query {
         if (ids.isEmpty()) {
             throw new IllegalArgumentException("delete needs at least one id. To delete every node, use deleteAll().");
         }
-        return new Delete(
-                new MutationModel("delete", shape, "ids", null, null, nodeIds(ids), null, null));
+        return new Delete(new MutationModel("delete", shape, "ids", null, null, nodeIds(ids), null, null));
     }
 
     static Delete all(ShapeDefinition shape) {
@@ -57,8 +56,7 @@ public final class Delete implements Query {
         if (ids.isEmpty()) {
             throw new IllegalArgumentException("delete needs at least one id.");
         }
-        return new Delete(
-                new MutationModel("delete", null, "shapeless", null, null, nodeIds(ids), null, null));
+        return new Delete(new MutationModel("delete", null, "shapeless", null, null, nodeIds(ids), null, null));
     }
 
     private static List<NodeId> nodeIds(Collection<? extends NodeReference> ids) {

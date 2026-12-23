@@ -23,8 +23,8 @@ class ProcessorTest {
             import java.time.*;
             """;
 
-    private static final Map<String, String> PACKAGE = Map.of(
-            "acme.crm.package-info", "@cm.linked.shape.LinkedPackage(name = \"@acme/crm\") package acme.crm;");
+    private static final Map<String, String> PACKAGE =
+            Map.of("acme.crm.package-info", "@cm.linked.shape.LinkedPackage(name = \"@acme/crm\") package acme.crm;");
 
     private static Result compile(String declarations) {
         Map<String, String> files = new java.util.TreeMap<>(PACKAGE);
@@ -44,8 +44,9 @@ class ProcessorTest {
 
     @Test
     void generatesAModelWithoutWarnings() {
-        Result result = compile(shape(
-                """
+        Result result = compile(
+                shape(
+                        """
                 @Property(path = "https://acme.example/name") String name();
                 @Property(path = "https://acme.example/born") LocalDate born();
                 @Property(path = "https://acme.example/parts") Set<Thing> parts();
@@ -53,7 +54,8 @@ class ProcessorTest {
                 """));
         assertEquals(List.of(), result.problems());
         assertEquals(
-                "acme.crm.Thing_$Provider\n", result.generated().get("META-INF/services/cm.linked.shape.ShapeProvider"));
+                "acme.crm.Thing_$Provider\n",
+                result.generated().get("META-INF/services/cm.linked.shape.ShapeProvider"));
         String model = result.generated().get("acme.crm.Thing_");
         assertTrue(model.contains("public final StringPath name;"), model);
         assertTrue(model.contains("public final DateTimePath<LocalDate> born;"), model);
@@ -79,8 +81,9 @@ class ProcessorTest {
     /** Labels that are also methods of every node, of every object, or words of Java. */
     @Test
     void keepsClashingNamesApart() {
-        Result result = compile(shape(
-                """
+        Result result = compile(
+                shape(
+                        """
                 @Property(path = "https://acme.example/a") Set<Thing> size();
                 @Property(path = "https://acme.example/b") Thing select();
                 @Property(path = "https://acme.example/c") String str();
@@ -117,10 +120,11 @@ class ProcessorTest {
     @Test
     void findsThePackageAbove() {
         Result result = Compiler.compile(Map.of(
-                "acme.crm.package-info", PACKAGE.get("acme.crm.package-info"),
+                "acme.crm.package-info",
+                PACKAGE.get("acme.crm.package-info"),
                 "acme.crm.sales.Deal",
-                        "package acme.crm.sales; import cm.linked.shape.*;"
-                                + " @LinkedShape public interface Deal extends Shape {}"));
+                "package acme.crm.sales; import cm.linked.shape.*;"
+                        + " @LinkedShape public interface Deal extends Shape {}"));
         assertEquals(List.of(), result.problems());
         assertTrue(result.generated().get("acme.crm.sales.Deal_").contains("@acme/crm"));
     }
@@ -207,7 +211,8 @@ class ProcessorTest {
         assertTrue(errorOf("interface Plain { @Property(path = \"https://a.example/n\") String a(); }")
                 .contains("only means something in an interface with @LinkedShape"));
         assertTrue(Compiler.compile(Map.of(
-                        "lost.Thing", "package lost; @cm.linked.shape.LinkedShape interface Thing"
+                        "lost.Thing",
+                        "package lost; @cm.linked.shape.LinkedShape interface Thing"
                                 + " extends cm.linked.shape.Shape {}"))
                 .errors()
                 .get(0)

@@ -56,7 +56,8 @@ public final class Json {
         } else if (value instanceof Boolean || value == null) {
             out.append(value);
         } else {
-            throw new IllegalArgumentException("Cannot write a " + value.getClass().getName() + " as JSON.");
+            throw new IllegalArgumentException(
+                    "Cannot write a " + value.getClass().getName() + " as JSON.");
         }
     }
 

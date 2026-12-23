@@ -7,17 +7,22 @@ import java.util.List;
 /** Something with a value: a literal property, or what is computed from one. */
 public abstract class Expression extends Selection.Item {
 
-    final Term term;
+    private final Term computed;
     final Route route;
 
     Expression(Term term) {
-        this.term = term;
+        this.computed = term;
         this.route = null;
     }
 
     Expression(Route route) {
-        this.term = route.term();
+        this.computed = null;
         this.route = route;
+    }
+
+    /** The value, to compute with. */
+    Term term() {
+        return route == null ? computed : route.term();
     }
 
     /** Whether there is a value. */
@@ -87,7 +92,7 @@ public abstract class Expression extends Selection.Item {
 
     /** The number of different values among all results, or in each group. */
     public final NumberExpression countDistinct() {
-        return new NumberExpression(new Term.Aggregate("count", term));
+        return new NumberExpression(new Term.Aggregate("count", term()));
     }
 
     @Override
@@ -95,7 +100,7 @@ public abstract class Expression extends Selection.Item {
         if (route != null) {
             return new Field(route.selectable(), null, false, null, route.filter, null);
         }
-        return new Field(null, term, false, null, null, null);
+        return new Field(null, term(), false, null, null, null);
     }
 
     final Term call(String name, Term... arguments) {
@@ -103,12 +108,12 @@ public abstract class Expression extends Selection.Item {
     }
 
     final Term call(String name, List<Term> arguments) {
-        List<Term> all = new java.util.ArrayList<>(List.of(term));
+        List<Term> all = new java.util.ArrayList<>(List.of(term()));
         all.addAll(arguments);
         return new Term.Call(name, all);
     }
 
     final Term binary(String operator, Term right) {
-        return new Term.Binary(operator, term, right);
+        return new Term.Binary(operator, term(), right);
     }
 }

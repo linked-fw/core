@@ -20,7 +20,10 @@ public interface Article extends Entry {
     @Property(path = NS + "title", datatype = XSD.STRING, required = true, minLength = 1)
     String title();
 
-    @Property(path = NS + "status", in = {"draft", "published", "archived"}, defaultValue = "draft")
+    @Property(
+            path = NS + "status",
+            in = {"draft", "published", "archived"},
+            defaultValue = "draft")
     String status();
 
     @Property(path = NS + "rating", minInclusive = 0, maxInclusive = 5)
@@ -60,13 +63,17 @@ public interface Article extends Entry {
     Shape mainTopic();
 
     /** A relation that states neither a value shape nor a class. */
-    @Property(path = NS + "license", in = {NS + "CC0", NS + "CC-BY"})
+    @Property(
+            path = NS + "license",
+            in = {NS + "CC0", NS + "CC-BY"})
     Shape license();
 
     @Property(path = NS + "publisher", hasValue = NS + "FieldPress")
     Shape publisher();
 
-    @Property(path = NS + "source", nodeKind = {NodeKind.IRI, NodeKind.LITERAL})
+    @Property(
+            path = NS + "source",
+            nodeKind = {NodeKind.IRI, NodeKind.LITERAL})
     Set<Object> sources();
 
     @Property(path = NS + "location", nodeKind = NodeKind.BLANK_NODE_OR_IRI)

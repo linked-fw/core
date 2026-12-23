@@ -33,13 +33,15 @@ class DynamicShapeTest {
                                 p.bestFriend().birthDate.year().as("born"),
                                 p.friends().filter(f -> f.name.eq("Moa")).nickNames,
                                 p.pets().as(Dog_.SHAPE).guardDogLevel))
-                        .where(p -> p.friends()
-                                .any(f -> f.isRealPerson.eq(true))
-                                .and(p.birthDate.gt(IN_2000)))
+                        .where(p ->
+                                p.friends().any(f -> f.isRealPerson.eq(true)).and(p.birthDate.gt(IN_2000)))
                         .orderBy(p -> p.name),
                 PERSON.select(p -> Linked.fields(
                                 p.string("name"),
-                                p.node("bestFriend").dateTime("birthDate").year().as("born"),
+                                p.node("bestFriend")
+                                        .dateTime("birthDate")
+                                        .year()
+                                        .as("born"),
                                 p.nodes("friends")
                                         .filter(f -> f.string("name").eq("Moa"))
                                         .strings("nickNames"),
@@ -59,10 +61,8 @@ class DynamicShapeTest {
 
     @Test
     void writesTheSame() {
-        same(
-                Person_.create(p -> p.name("Moa").bestFriend(f -> f.name("Jinx"))),
-                PERSON.create(
-                        p -> p.set("name", "Moa").set("bestFriend", PERSON.data().set("name", "Jinx"))));
+        same(Person_.create(p -> p.name("Moa").bestFriend(f -> f.name("Jinx"))), PERSON.create(p -> p.set("name", "Moa")
+                .set("bestFriend", PERSON.data().set("name", "Jinx"))));
         same(
                 Person_.update(p -> p.addFriends(Ref.of("urn:p2"))).forId("urn:p1"),
                 PERSON.update(p -> p.add("friends", Ref.of("urn:p2"))).forId("urn:p1"));
@@ -79,8 +79,7 @@ class DynamicShapeTest {
     }
 
     private static void assertMessage(String part, Executable query) {
-        String message =
-                assertThrows(IllegalArgumentException.class, query).getMessage();
+        String message = assertThrows(IllegalArgumentException.class, query).getMessage();
         assertTrue(message.contains(part), message);
     }
 }

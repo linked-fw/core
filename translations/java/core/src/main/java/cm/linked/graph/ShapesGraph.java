@@ -1,8 +1,8 @@
 package cm.linked.graph;
 
+import cm.linked.XSD;
 import cm.linked.shape.LinkedShape;
 import cm.linked.shape.Property;
-import cm.linked.XSD;
 import java.util.Set;
 
 /** The record of the graph that holds the shapes of a package. */

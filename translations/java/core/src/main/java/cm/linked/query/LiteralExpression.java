@@ -95,16 +95,16 @@ public abstract class LiteralExpression<V, O extends Expression, E extends Liter
 
     /** The smallest of the values, among all results or in each group. */
     public final E min() {
-        return wrap(new Term.Aggregate("min", term));
+        return wrap(new Term.Aggregate("min", term()));
     }
 
     /** The largest of the values, among all results or in each group. */
     public final E max() {
-        return wrap(new Term.Aggregate("max", term));
+        return wrap(new Term.Aggregate("max", term()));
     }
 
     private BooleanExpression oneOf(boolean negated, Stream<?> values) {
         List<Term> members = values.map(Terms::of).toList();
-        return new BooleanExpression(new Term.In(negated, term, members));
+        return new BooleanExpression(new Term.In(negated, term(), members));
     }
 }

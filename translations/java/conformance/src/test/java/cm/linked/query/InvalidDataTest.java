@@ -23,9 +23,8 @@ class InvalidDataTest {
 
     @Test
     void namesEveryProblemWhereItIs() {
-        InvalidDataException refusal = refusal(() -> Article_.create(a -> a.code("NL-1")
-                .rating(9)
-                .sections(s -> s.position(1).subsections(t -> t.position(2)))));
+        InvalidDataException refusal = refusal(() -> Article_.create(
+                a -> a.code("NL-1").rating(9).sections(s -> s.position(1).subsections(t -> t.position(2)))));
         assertEquals(
                 List.of("rating", "sections.heading", "sections.subsections.heading", "title"),
                 refusal.problems().stream()
@@ -46,7 +45,8 @@ class InvalidDataTest {
 
     @Test
     void refusesANodeOfAnotherShape() {
-        String message = refusal(() -> Person_.create(p -> p.bestFriend(Dog_.data().guardDogLevel(1))))
+        String message = refusal(
+                        () -> Person_.create(p -> p.bestFriend(Dog_.data().guardDogLevel(1))))
                 .getMessage();
         assertTrue(message.contains("takes nodes of Person; Dog does not extend it"), message);
     }
@@ -61,8 +61,8 @@ class InvalidDataTest {
 
     @Test
     void doesNotClearWhatIsRequired() {
-        String message = refusal(() -> Section_.update(s -> s.heading((String) null)))
-                .getMessage();
+        String message =
+                refusal(() -> Section_.update(s -> s.heading((String) null))).getMessage();
         assertTrue(message.contains("'heading' is required and cannot be cleared"), message);
     }
 }

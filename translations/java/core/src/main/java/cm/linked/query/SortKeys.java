@@ -17,11 +17,12 @@ final class SortKeys {
             Route route = route(item);
             if (route != null) {
                 keys.add(new SortKey(route.selectable(), null, route.sortFilter(), direction));
-            } else if (item instanceof Expression expression && !(expression.term instanceof Term.Aggregate)) {
-                keys.add(new SortKey(null, expression.term, null, direction));
+            } else if (item instanceof Expression expression && !(expression.term() instanceof Term.Aggregate)) {
+                keys.add(new SortKey(null, expression.term(), null, direction));
             } else {
-                throw new IllegalArgumentException("orderBy takes paths and expressions. To sort by a number of values, "
-                        + "a min or a max, group the select first: select(…).groupBy(\"node\").orderBy(\"n\", DESC).");
+                throw new IllegalArgumentException(
+                        "orderBy takes paths and expressions. To sort by a number of values, "
+                                + "a min or a max, group the select first: select(…).groupBy(\"node\").orderBy(\"n\", DESC).");
             }
         }
         return keys;

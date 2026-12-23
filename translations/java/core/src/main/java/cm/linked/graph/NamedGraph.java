@@ -1,16 +1,17 @@
 package cm.linked.graph;
 
+import cm.linked.XSD;
 import cm.linked.shape.LinkedShape;
 import cm.linked.shape.Property;
 import cm.linked.shape.Shape;
-import cm.linked.XSD;
 import java.time.Instant;
 import java.util.Set;
 
 /** The record of a named graph. */
 @LinkedShape(
         targetClass = "http://www.w3.org/ns/sparql-service-description#NamedGraph",
-        description = "A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)")
+        description =
+                "A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)")
 public interface NamedGraph extends Shape {
 
     /** The graph itself: its name is an IRI. */

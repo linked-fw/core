@@ -1,8 +1,8 @@
 package cm.linked.graph;
 
+import cm.linked.XSD;
 import cm.linked.shape.LinkedShape;
 import cm.linked.shape.Property;
-import cm.linked.XSD;
 
 /** The record of the graph that holds the components of a package. */
 @LinkedShape(

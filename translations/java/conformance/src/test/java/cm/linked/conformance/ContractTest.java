@@ -37,13 +37,16 @@ class ContractTest {
     /** Every case belongs to a feature, and is read by the corpus test. */
     @Test
     void hasTheCasesOfItsFeatures() {
-        List<String> listed = StreamSupport.stream(Contract.read("features.json").get("features").spliterator(), false)
+        List<String> listed = StreamSupport.stream(
+                        Contract.read("features.json").get("features").spliterator(), false)
                 .filter(feature -> feature.get("layer").textValue().equals("dsl"))
                 .flatMap(feature -> StreamSupport.stream(feature.get("cases").spliterator(), false))
                 .map(JsonNode::textValue)
                 .sorted()
                 .toList();
-        assertEquals(listed, Contract.cases().stream().map(Contract.Case::id).sorted().toList());
+        assertEquals(
+                listed,
+                Contract.cases().stream().map(Contract.Case::id).sorted().toList());
     }
 
     /** The algorithm of the contract's README. */

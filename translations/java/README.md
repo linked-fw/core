@@ -1,0 +1,189 @@
+# Linked for Java
+
+Declare the shapes of your data as interfaces, and write queries that the compiler checks. A query is a value; its
+`toJson()` is DSL-JSON 1.10, byte for byte what `@_linked/core` writes, so any Linked server can run it.
+
+```java
+Person_.select(p -> fields(p.name, p.friends().name))
+        .where(p -> p.name.eq("Semmy").and(p.friends().any(f -> f.name.eq("Moa"))))
+        .orderBy(p -> p.name)
+        .limit(10)
+        .toJson();
+```
+
+Java 17 or later, no dependencies at run time.
+
+## Install
+
+Not published yet: run `./mvnw install -DskipTests` here first. Then add the library and its annotation processor:
+
+```xml
+<dependency>
+  <groupId>cm.linked</groupId>
+  <artifactId>linked-core</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+</dependency>
+<dependency>
+  <groupId>cm.linked</groupId>
+  <artifactId>linked-processor</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <scope>provided</scope>
+</dependency>
+```
+
+From JDK 23 on, `javac` only runs processors it is told to: set `<proc>full</proc>` in the compiler plugin.
+
+## Shapes
+
+Name the package once, in `package-info.java`. The name decides the IRIs of its shapes.
+
+```text
+@LinkedPackage(name = "@acme/crm")
+package com.acme.crm;
+```
+
+A shape is an interface, and a property is a method. The Java type gives the datatype and how many values there can be.
+
+```java
+@LinkedShape(targetClass = "https://acme.example/Person")
+public interface Person extends Shape {
+
+    @Property(path = "https://acme.example/name", required = true, maxLength = 80)
+    String name();
+
+    @Property(path = "https://acme.example/hobby")
+    String hobby();
+
+    @Property(path = "https://acme.example/birthDate")
+    LocalDate birthDate();
+
+    @Property(path = "https://acme.example/bestFriend")
+    Person bestFriend();
+
+    @Property(path = "https://acme.example/friend")
+    Set<Person> friends();
+}
+```
+
+```java
+@LinkedShape(targetClass = "https://acme.example/Employee")
+public interface Employee extends Person {
+
+    @Property(path = "https://acme.example/department")
+    String department();
+
+    // Narrows the inherited relation; the rest stays as it was.
+    @Property(path = "https://acme.example/bestFriend")
+    @Override
+    Employee bestFriend();
+}
+```
+
+The interfaces only declare; you do not implement them. For each, the processor generates a model, `Person_`, and
+registers the shape. A declaration that makes no sense is a compile error at the line that causes it. `@Property` lists
+what each Java type means and all other options.
+
+## Queries
+
+In a model, literals are fields and relations are methods, so that a shape can refer to itself: `p.name`,
+`p.bestFriend().name`, `p.friends().friends().name`. The examples import `cm.linked.query.Linked.*` and
+`cm.linked.query.Order.*` statically.
+
+**Select.** Several fields go in `fields(…)`, and `as` names one.
+
+```java
+Person_.select(p -> fields(
+        p.name,
+        p.birthDate.year().as("born"),
+        p.friends().size().as("friendCount"),
+        p.friends().filter(f -> f.hobby.eq("Chess")).select(f -> f.name).orderBy("name", DESC).limit(5).as("players"),
+        p.friends().as(Employee_.SHAPE).department));
+Person_.select("name", "bestFriend.name");
+Person_.selectAll();
+```
+
+**One node, or some.** An id is a full IRI, or a prefixed name after `Prefixes.register`.
+
+```java
+Person_.select(p -> p.name).forId("https://acme.example/moa");
+Person_.select(p -> p.name).forIds(ref("https://acme.example/moa"), ref("https://acme.example/jinx"));
+Person_.exists("https://acme.example/moa");
+```
+
+**Conditions.** A path only has the methods its type allows: a string has `startsWith`, a set of nodes `any`, `all` and
+`none`.
+
+```java
+Person_.select(p -> p.name)
+        .where(p -> p.hobby.in("Chess", "Go").or(p.hobby.isNull()))
+        .minus(Employee_.SHAPE);
+Person_.select().where(p -> p.friends().all(f -> f.birthDate.lt(LocalDate.of(2000, 1, 1)))).count();
+```
+
+Inside `any`, `all`, `none` and `filter`, a path always starts at the member: the JSON cannot tell a path of the outer
+node apart. `p.friends().any(f -> f.name.eq(p.name))` compares the friend's name with itself.
+
+**Groups.**
+
+```java
+Person_.select(p -> fields(p.hobby.as("hobby"), count().as("people")))
+        .groupBy("hobby")
+        .having("people", n -> n.gt(1))
+        .orderBy("people", DESC);
+```
+
+**Changes.** Data is checked against the shape when the query is made; the exception lists every problem. Setting `null`
+clears a property. In `update` a second parameter reads the present values.
+
+```java
+Person_.create(p -> p.name("Moa").bestFriend(f -> f.name("Jinx")).friends(ref("https://acme.example/semmy")));
+Person_.update(p -> p.addFriends(ref("https://acme.example/moa")).unsetHobby()).forId("https://acme.example/semmy");
+Person_.update((p, old) -> p.name(old.name.upper())).where(p -> p.hobby.eq("Chess"));
+Person_.deleteWhere(p -> p.name.eq("Moa"));
+```
+
+**Who asks.** A context value is filled in where the query runs.
+
+```java
+Context user = Context.named("user");
+Person_.select(p -> p.name).where(p -> p.bestFriend().eq(user).or(p.name.eq(user.as(Person_.SHAPE).name)));
+```
+
+**Shapes known at run time.** `DynamicShape` offers the same queries by label.
+
+```java
+DynamicShape.of("https://linked.cm/shape/acme-crm/Person")
+        .select(p -> fields(p.string("name"), p.nodes("friends").strings("name")));
+```
+
+[FEATURES.md](FEATURES.md) has every feature: triples, named graphs, property paths, lists, field sets and more.
+
+## Run a query
+
+`Dataset` is one method, so a lambda will do:
+
+```java
+Dataset dataset = json -> post("https://acme.example/query", json);
+String answer = Person_.select(p -> p.name).run(dataset);
+```
+
+Queries, field sets and descriptions of nodes never change: each method gives a new one, so they can be shared and built
+upon.
+
+## Work on the library
+
+```bash
+./mvnw verify            # compile, test, check the format
+./mvnw spotless:apply    # format
+./mvnw -pl core,processor package javadoc:javadoc -DskipTests
+```
+
+| Module | Holds |
+| --- | --- |
+| `core` | shapes, the query model, the JSON encoder |
+| `processor` | reads `@LinkedShape` and writes the models |
+| `conformance` | the tests; never published |
+
+The tests write every case of the [wire contract](../contract) as a query and compare the bytes. `contract.lock.json`
+pins the contract. `LINKED_CONTRACT_DIR` points the tests at another copy. After a change to what the processor writes,
+run the tests once with `LINKED_UPDATE_MODELS=1` to renew the models inside `core`.

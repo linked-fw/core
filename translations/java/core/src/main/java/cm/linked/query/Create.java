@@ -11,14 +11,7 @@ public final class Create implements Query {
 
     Create(ShapeDefinition shape, NodeData<?> data) {
         this(new MutationModel(
-                "create",
-                shape,
-                null,
-                DataTerms.complete(Checks.given(data, "The data")),
-                null,
-                null,
-                null,
-                null));
+                "create", shape, null, DataTerms.complete(Checks.given(data, "The data")), null, null, null, null));
     }
 
     private Create(MutationModel mutation) {

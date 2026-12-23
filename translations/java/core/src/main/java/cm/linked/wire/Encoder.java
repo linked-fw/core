@@ -29,7 +29,8 @@ public final class Encoder {
 
     private static final Set<String> COMPARISONS = Set.of("=", "!=", ">", ">=", "<", "<=");
     private static final Set<String> COMBINATORS = Set.of("and", "or", "not");
-    private static final DateTimeFormatter TO_MILLISECONDS = DateTimeFormatter.ofPattern("-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
+    private static final DateTimeFormatter TO_MILLISECONDS =
+            DateTimeFormatter.ofPattern("-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
 
     private Encoder() {}
 
@@ -326,8 +327,7 @@ public final class Encoder {
         } else if (term instanceof Term.Quantifier quantifier) {
             return quantifier(quantifier, shape);
         } else if (term instanceof Term.Chain chain) {
-            return object(
-                    chain.operator(), List.of(condition(chain.left(), shape), condition(chain.right(), shape)));
+            return object(chain.operator(), List.of(condition(chain.left(), shape), condition(chain.right(), shape)));
         }
         return value(term, shape);
     }
@@ -372,9 +372,8 @@ public final class Encoder {
             kind = "every";
             predicate = not.condition();
         }
-        String cast = quantifier.castTo() == null
-                ? ""
-                : ".as(" + quantifier.castTo().name() + ")";
+        String cast =
+                quantifier.castTo() == null ? "" : ".as(" + quantifier.castTo().name() + ")";
         String key = quantifier.path().labelsFrom(shape) + cast + "." + kind;
         return object(key, condition(predicate, quantifier.memberShape()));
     }

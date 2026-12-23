@@ -24,9 +24,7 @@ final class FieldSetCases {
         cases.feature("fieldset")
                 .fields("labels", () -> person("name", "friends"))
                 .fields("callback", () -> FieldSet.of(Person_.SHAPE, p -> fields(p.name, p.friends().name)))
-                .fields(
-                        "shape-iri",
-                        () -> FieldSet.of(DynamicShape.of("https://linked.cm/shape/core/Person"), "name"))
+                .fields("shape-iri", () -> FieldSet.of(DynamicShape.of("https://linked.cm/shape/core/Person"), "name"))
                 .fields("dotted", () -> person("name", "friends.name", "bestFriend.friends.hobby"))
                 .fields("nested-object", () -> person().addUnder("friends", "name", "hobby"))
                 .fields("nested-fieldset", () -> person().addUnder("bestFriend", person("name", "hobby")))
@@ -41,9 +39,7 @@ final class FieldSetCases {
                 .fields(
                         "computed",
                         () -> FieldSet.of(Person_.SHAPE, p -> p.name.length().as("len")))
-                .fields(
-                        "cast",
-                        () -> FieldSet.of(Person_.SHAPE, p -> p.pets().as(Dog_.SHAPE).guardDogLevel))
+                .fields("cast", () -> FieldSet.of(Person_.SHAPE, p -> p.pets().as(Dog_.SHAPE).guardDogLevel))
                 .fieldsRefused("unknown-label", () -> person("nope"))
                 .fieldsRefused("unknown-nested", () -> person("friends.nope"))
                 .fieldsRefused("through-literal", () -> person("name.length"))
@@ -62,24 +58,20 @@ final class FieldSetCases {
         cases.feature("fieldset.compose")
                 .fields("add", () -> person("name").add("hobby", "name", "friends.name"))
                 .fields("remove", () -> person("name", "hobby", "friends").remove("hobby"))
-                .fields(
-                        "remove-nested",
-                        () -> person("name", "friends.name", "hobby").remove("name"))
+                .fields("remove-nested", () -> person("name", "friends.name", "hobby")
+                        .remove("name"))
                 .fields("pick", () -> person("name", "hobby", "friends").pick("friends", "name"))
                 .fields("set", () -> person("name", "hobby").set("friends"))
                 .fields("select", () -> person("name", "hobby").set("birthDate"))
                 .fields(
                         "merge",
-                        () -> FieldSet.merge(
-                                person("name", "hobby"), person("hobby", "friends.name"), person("name")))
+                        () -> FieldSet.merge(person("name", "hobby"), person("hobby", "friends.name"), person("name")))
                 .fields(
                         "merge-aggregate",
-                        () -> FieldSet.merge(
-                                person("friends"),
-                                FieldSet.of(Person_.SHAPE, p -> p.friends().size())))
-                .query(
-                        "in-select",
-                        () -> Person_.select(person("name").add("hobby")).limit(3))
+                        () -> FieldSet.merge(person("friends"), FieldSet.of(Person_.SHAPE, p -> p.friends()
+                                .size())))
+                .query("in-select", () -> Person_.select(person("name").add("hobby"))
+                        .limit(3))
                 .fields("empty", () -> person("name").remove("name"))
                 .fieldsRefused("merge-none", () -> FieldSet.merge())
                 .fieldsRefused("merge-shapes", () -> FieldSet.merge(person("name"), FieldSet.of(Topic_.SHAPE, "name")));

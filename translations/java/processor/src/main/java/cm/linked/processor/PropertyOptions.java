@@ -20,10 +20,9 @@ import javax.lang.model.element.TypeElement;
 /** Turns the return type and the annotation of a property into the options to define it with. */
 final class PropertyOptions {
 
-    private static final Set<String> NO_STRINGS = Set.of(
-            XSD.BOOLEAN, XSD.INTEGER, XSD.LONG, XSD.DECIMAL, XSD.FLOAT, XSD.DOUBLE, XSD.DATE, XSD.DATE_TIME);
-    private static final Set<String> NO_NUMBERS =
-            Set.of(XSD.STRING, XSD.BOOLEAN, XSD.DATE, XSD.DATE_TIME, XSD.TIME);
+    private static final Set<String> NO_STRINGS =
+            Set.of(XSD.BOOLEAN, XSD.INTEGER, XSD.LONG, XSD.DECIMAL, XSD.FLOAT, XSD.DOUBLE, XSD.DATE, XSD.DATE_TIME);
+    private static final Set<String> NO_NUMBERS = Set.of(XSD.STRING, XSD.BOOLEAN, XSD.DATE, XSD.DATE_TIME, XSD.TIME);
 
     private final Element method;
     private final ValueType type;
@@ -72,7 +71,8 @@ final class PropertyOptions {
             checkIri(method, "datatype", datatype);
             checkDatatype(datatype);
         }
-        for (String iri : List.of("valueClass", "equalTo", "disjoint", "lessThan", "lessThanOrEquals", "sortBy", "group")) {
+        for (String iri :
+                List.of("valueClass", "equalTo", "disjoint", "lessThan", "lessThanOrEquals", "sortBy", "group")) {
             if (given.text(iri) != null) {
                 checkIri(method, iri, given.text(iri));
             }
@@ -120,9 +120,7 @@ final class PropertyOptions {
             case SET -> {}
         }
         if (type.datatype() != null && type.many() != Many.LIST) {
-            add(
-                    "inferredDatatype(" + Source.string(type.datatype()) + ")",
-                    b -> b.inferredDatatype(type.datatype()));
+            add("inferredDatatype(" + Source.string(type.datatype()) + ")", b -> b.inferredDatatype(type.datatype()));
         }
     }
 
@@ -131,7 +129,12 @@ final class PropertyOptions {
         List<String> kinds = given.texts("nodeKind");
         if (!kinds.isEmpty()) {
             add(
-                    "nodeKind(" + String.join(", ", kinds.stream().map(kind -> "NodeKind." + kind).toList()) + ")",
+                    "nodeKind("
+                            + String.join(
+                                    ", ",
+                                    kinds.stream()
+                                            .map(kind -> "NodeKind." + kind)
+                                            .toList()) + ")",
                     b -> b.nodeKind(kinds.stream().map(NodeKind::valueOf).toArray(NodeKind[]::new)));
         }
         if (given.flag("required")) {
@@ -165,8 +168,12 @@ final class PropertyOptions {
             for (String value : in) {
                 values.add(value("in", value));
             }
-            add("in(" + String.join(", ", values.stream().map(PropertyOptions::code).toList()) + ")", b ->
-                    b.in(values.toArray()));
+            add(
+                    "in("
+                            + String.join(
+                                    ", ",
+                                    values.stream().map(PropertyOptions::code).toList()) + ")",
+                    b -> b.in(values.toArray()));
         }
         value("hasValue", given, Builder::hasValue);
         value("defaultValue", given, Builder::defaultValue);

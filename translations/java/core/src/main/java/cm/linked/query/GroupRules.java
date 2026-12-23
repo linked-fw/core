@@ -42,9 +42,8 @@ final class GroupRules {
         return fields(select).stream()
                 .filter(field -> name.equals(field.name()))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "\"" + name + "\" is not a named field of the select. Name it there: p.hobby.as(\"" + name
-                                + "\")."));
+                .orElseThrow(() -> new IllegalArgumentException("\"" + name
+                        + "\" is not a named field of the select. Name it there: p.hobby.as(\"" + name + "\")."));
     }
 
     private static List<Field> fields(SelectModel select) {
@@ -68,8 +67,9 @@ final class GroupRules {
         } else if (key && field.path().last() != null && field.path().last().list()) {
             throw refused("cannot group by " + name + "as it is a list, which is read as a whole");
         } else if (!key && !aggregate) {
-            throw refused("cannot use " + name + "which is neither a key nor an aggregate: group by it too, or take its "
-                    + "min(), max() or countDistinct()");
+            throw refused(
+                    "cannot use " + name + "which is neither a key nor an aggregate: group by it too, or take its "
+                            + "min(), max() or countDistinct()");
         } else if (aggregate && field.value() != null && readsOutsideAggregate(field.value())) {
             throw refused("cannot use " + name + "which combines an aggregate with the value of a single node");
         }

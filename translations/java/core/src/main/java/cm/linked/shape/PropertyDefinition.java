@@ -116,7 +116,8 @@ public final class PropertyDefinition {
 
     /** Whether a string matches {@link #pattern()} somewhere, or there is none. */
     public boolean matchesPattern(String value) {
-        return data.compiledPattern == null || data.compiledPattern.matcher(value).find();
+        return data.compiledPattern == null
+                || data.compiledPattern.matcher(value).find();
     }
 
     /** The flags of {@link #pattern()}. */

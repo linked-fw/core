@@ -33,7 +33,7 @@ public class StringExpression extends ComparableExpression<String, StringExpress
 
     /** Whether the value of another expression occurs in the string. */
     public final BooleanExpression contains(StringExpression text) {
-        return new BooleanExpression(call("CONTAINS", text.term));
+        return new BooleanExpression(call("CONTAINS", text.term()));
     }
 
     /** Whether the string starts with this text. */
@@ -43,7 +43,7 @@ public class StringExpression extends ComparableExpression<String, StringExpress
 
     /** Whether the string starts with the value of another expression. */
     public final BooleanExpression startsWith(StringExpression text) {
-        return new BooleanExpression(call("STRSTARTS", text.term));
+        return new BooleanExpression(call("STRSTARTS", text.term()));
     }
 
     /** Whether the string ends with this text. */
@@ -53,7 +53,7 @@ public class StringExpression extends ComparableExpression<String, StringExpress
 
     /** Whether the string ends with the value of another expression. */
     public final BooleanExpression endsWith(StringExpression text) {
-        return new BooleanExpression(call("STRENDS", text.term));
+        return new BooleanExpression(call("STRENDS", text.term()));
     }
 
     /**
@@ -76,7 +76,7 @@ public class StringExpression extends ComparableExpression<String, StringExpress
 
     /** What comes before the first occurrence of the value of another expression. */
     public final StringExpression substringBefore(StringExpression text) {
-        return wrap(call("STRBEFORE", text.term));
+        return wrap(call("STRBEFORE", text.term()));
     }
 
     /** What comes after the first occurrence of this text. */
@@ -86,7 +86,7 @@ public class StringExpression extends ComparableExpression<String, StringExpress
 
     /** What comes after the first occurrence of the value of another expression. */
     public final StringExpression substringAfter(StringExpression text) {
-        return wrap(call("STRAFTER", text.term));
+        return wrap(call("STRAFTER", text.term()));
     }
 
     /** The string with every match of a regular expression replaced. */

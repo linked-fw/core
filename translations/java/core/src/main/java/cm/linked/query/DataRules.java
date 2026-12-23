@@ -16,8 +16,8 @@ import java.util.stream.Collectors;
 /** Checks a description of a node against its shape, before it is written. */
 final class DataRules {
 
-    private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,3})?"
-            + "(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)?");
+    private static final Pattern TIME =
+            Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,3})?" + "(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)?");
 
     private final boolean complete;
     private final List<Problem> problems = new ArrayList<>();
@@ -45,8 +45,10 @@ final class DataRules {
             for (String label : node.shape.labels()) {
                 PropertyDefinition property = node.shape.property(label);
                 if (required(property) && !property.deactivated() && !node.values.containsKey(label)) {
-                    report(prefix + label, "'" + label + "' needs a value: " + node.shape.name()
-                            + " requires at least " + property.minCount() + ".");
+                    report(
+                            prefix + label,
+                            "'" + label + "' needs a value: " + node.shape.name() + " requires at least "
+                                    + property.minCount() + ".");
                 }
             }
         }
@@ -55,8 +57,10 @@ final class DataRules {
 
     private void checkValue(PropertyDefinition property, Object value, String at) {
         if (value instanceof Expression expression && expression.route != null) {
-            report(at, "'" + property.label() + "' cannot be set to a path. Set it to something computed from the path, "
-                    + "such as old.count.plus(1).");
+            report(
+                    at,
+                    "'" + property.label() + "' cannot be set to a path. Set it to something computed from the path, "
+                            + "such as old.count.plus(1).");
         } else if (property.deactivated() || deferred(value)) {
             checkNested(property, List.of(), at);
         } else if (value == null) {
@@ -85,12 +89,16 @@ final class DataRules {
 
     private void checkCount(PropertyDefinition property, int count, String at) {
         if (property.maxCount() != null && count > property.maxCount()) {
-            report(at, "'" + property.label() + "' takes at most " + property.maxCount() + " value(s); got " + count
-                    + ".");
+            report(
+                    at,
+                    "'" + property.label() + "' takes at most " + property.maxCount() + " value(s); got " + count
+                            + ".");
         }
         if (required(property) && count < property.minCount()) {
-            report(at, "'" + property.label() + "' needs at least " + property.minCount() + " value(s); got " + count
-                    + ".");
+            report(
+                    at,
+                    "'" + property.label() + "' needs at least " + property.minCount() + " value(s); got " + count
+                            + ".");
         }
     }
 
@@ -130,8 +138,10 @@ final class DataRules {
                 ShapeDefinition expected = property.valueShape();
                 NodeData.State node = nested.state();
                 if (expected != null && !node.shape.isOrExtends(expected)) {
-                    report(at, "'" + property.label() + "' takes nodes of " + expected.name() + "; " + node.shape.name()
-                            + " does not extend it.");
+                    report(
+                            at,
+                            "'" + property.label() + "' takes nodes of " + expected.name() + "; " + node.shape.name()
+                                    + " does not extend it.");
                 } else {
                     checkNode(node, at + ".");
                 }
@@ -145,8 +155,10 @@ final class DataRules {
         if (expectsLiteral(property) && node) {
             report(at, label + "is a literal; got a node.");
         } else if (expectsNode(property) && !node) {
-            report(at, label + "is a relation; got " + describe(value) + ". Give it a reference to a node or a "
-                    + "description of one.");
+            report(
+                    at,
+                    label + "is a relation; got " + describe(value) + ". Give it a reference to a node or a "
+                            + "description of one.");
         } else if (!(value instanceof Ref) && property.datatype() != null && !fitsDatatype(property, value)) {
             report(at, label + "takes " + expected(property.datatype()) + "; got " + describe(value) + ".");
         } else {
@@ -217,12 +229,16 @@ final class DataRules {
             }
         } else if (value instanceof String text) {
             if (property.minLength() != null && text.length() < property.minLength()) {
-                report(at, label + "must have at least " + property.minLength() + " character(s); got " + text.length()
-                        + ".");
+                report(
+                        at,
+                        label + "must have at least " + property.minLength() + " character(s); got " + text.length()
+                                + ".");
             }
             if (property.maxLength() != null && text.length() > property.maxLength()) {
-                report(at, label + "must have at most " + property.maxLength() + " character(s); got " + text.length()
-                        + ".");
+                report(
+                        at,
+                        label + "must have at most " + property.maxLength() + " character(s); got " + text.length()
+                                + ".");
             }
             if (!property.matchesPattern(text)) {
                 report(at, label + "must match " + property.pattern() + "; got \"" + text + "\".");

@@ -36,8 +36,7 @@ class ShapesTest {
                     ShapeDefinition found =
                             ShapeRegistry.find(shape.get("id").textValue()).orElseThrow();
                     assertEquals(expected(shape), describe(found));
-                    assertEquals(
-                            texts(shape.get("labels")), found.labels(), "The labels, in the order of selectAll");
+                    assertEquals(texts(shape.get("labels")), found.labels(), "The labels, in the order of selectAll");
                 }));
     }
 
@@ -63,15 +62,16 @@ class ShapesTest {
         });
         CONTRACT.get("slugs")
                 .fields()
-                .forEachRemaining(slug -> assertEquals(
-                        slug.getValue().textValue(), new PackageInfo(slug.getKey()).slug()));
+                .forEachRemaining(
+                        slug -> assertEquals(slug.getValue().textValue(), new PackageInfo(slug.getKey()).slug()));
     }
 
     @Test
     void findsShapesByClass() {
         assertEquals(
                 Article_.SHAPE.definition(),
-                ShapeRegistry.findByTargetClass("https://example.org/field/Article").orElseThrow());
+                ShapeRegistry.findByTargetClass("https://example.org/field/Article")
+                        .orElseThrow());
     }
 
     /** What the contract says, in the form that {@link #describe} gives. */
@@ -133,15 +133,23 @@ class ShapesTest {
         add(facts, "minCount", property.minCount());
         add(facts, "maxCount", property.maxCount());
         add(facts, "datatype", iri(property.datatype()));
-        add(facts, "nodeKind", property.nodeKind() == null ? null : iri(property.nodeKind().iri()));
-        add(facts, "valueShape", property.valueShape() == null ? null : iri(property.valueShape().id()));
+        add(
+                facts,
+                "nodeKind",
+                property.nodeKind() == null ? null : iri(property.nodeKind().iri()));
+        add(
+                facts,
+                "valueShape",
+                property.valueShape() == null ? null : iri(property.valueShape().id()));
         add(facts, "class", iri(property.valueClass()));
         add(facts, "contains", flag(property.owned()));
         add(facts, "list", flag(property.list()));
         add(
                 facts,
                 "listMemberKind",
-                property.listMemberKind() == null ? null : iri(property.listMemberKind().iri()));
+                property.listMemberKind() == null
+                        ? null
+                        : iri(property.listMemberKind().iri()));
         add(facts, "in", property.in().isEmpty() ? null : property.in());
         add(facts, "defaultValue", property.defaultValue());
         add(facts, "hasValueConstraint", property.hasValue());

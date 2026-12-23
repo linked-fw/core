@@ -106,8 +106,9 @@ public final class FieldSet extends Selection implements Fragment {
     /** The set with the fields of another, leaving out the paths it already has. */
     public FieldSet add(FieldSet other) {
         Set<String> present = new HashSet<>();
-        fields.stream().filter(field -> field.path() != null).forEach(field -> present.add(field.path()
-                .labels()));
+        fields.stream()
+                .filter(field -> field.path() != null)
+                .forEach(field -> present.add(field.path().labels()));
         List<Field> longer = new ArrayList<>(fields);
         other.fields.stream()
                 .filter(field -> field.path() == null

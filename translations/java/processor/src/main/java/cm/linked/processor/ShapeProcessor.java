@@ -5,10 +5,10 @@ import java.io.IOException;
 import java.io.Writer;
 import java.nio.file.NoSuchFileException;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.Map;
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.RoundEnvironment;
@@ -56,8 +56,10 @@ public final class ShapeProcessor extends AbstractProcessor {
                 if (annotation.getQualifiedName().contentEquals(Annotations.LINKED_SHAPE)) {
                     generate((TypeElement) element);
                 } else if (Annotations.find(element.getEnclosingElement(), Annotations.LINKED_SHAPE) == null) {
-                    error(element, "@" + annotation.getSimpleName() + " only means something in an interface with "
-                            + "@LinkedShape.");
+                    error(
+                            element,
+                            "@" + annotation.getSimpleName() + " only means something in an interface with "
+                                    + "@LinkedShape.");
                 }
             }
         }

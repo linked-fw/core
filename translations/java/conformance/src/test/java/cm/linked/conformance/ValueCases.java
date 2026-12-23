@@ -60,8 +60,10 @@ final class ValueCases {
     private static void dates(Cases cases) {
         cases.query("midnight", born("2020-01-01T00:00:00Z"))
                 .query("milliseconds", born("2020-02-29T23:59:59.007Z"))
-                .query("offset", person(p -> p.birthDate(
-                        OffsetDateTime.parse("2020-01-01T00:30:00+02:00").toInstant())))
+                .query(
+                        "offset",
+                        person(p -> p.birthDate(OffsetDateTime.parse("2020-01-01T00:30:00+02:00")
+                                .toInstant())))
                 .query("before-epoch", born("1899-12-31T12:00:00Z"))
                 .query("early-year", born("0099-03-01T00:00:00Z"))
                 .query("date-only-datatype", metric(m -> m.joinedOn(LocalDate.of(2024, 12, 31))))
@@ -79,10 +81,8 @@ final class ValueCases {
                 .query("small-exponent", metric(m -> m.rating(1e-7).score(1.5e-10)))
                 .query("negative-zero", metric(m -> m.score(-0.0)))
                 .query("max-safe", metric(m -> m.views(9007199254740991L)))
-                .query(
-                        "where",
-                        () -> Metric_.select(m -> m.count)
-                                .where(m -> m.rating.gt(1e21).and(m.score.lt(1e-7))))
+                .query("where", () -> Metric_.select(m -> m.count)
+                        .where(m -> m.rating.gt(1e21).and(m.score.lt(1e-7))))
                 .query("double-extremes", metric(m -> m.rating(Double.MAX_VALUE).score(Double.MIN_VALUE)));
     }
 
@@ -103,11 +103,9 @@ final class ValueCases {
         cases.refused("missing-required", () -> Section_.create(s -> s.position(1)))
                 .refused(
                         "nested-required",
-                        () -> Article_.create(
-                                a -> a.code("NL-1").title("x").sections(s -> s.position(1))))
-                .refused(
-                        "null-required",
-                        () -> Section_.update(s -> s.heading((String) null)).forId(entity("s1")))
+                        () -> Article_.create(a -> a.code("NL-1").title("x").sections(s -> s.position(1))))
+                .refused("null-required", () -> Section_.update(s -> s.heading((String) null))
+                        .forId(entity("s1")))
                 .query("nested-required-update", article(a -> a.sections(s -> s.position(1))))
                 .refused("too-many", person(p -> p.set("name", List.of("a", "b"))))
                 .refused("disallowed", release(r -> r.set("legacyId", "x")))
@@ -131,25 +129,20 @@ final class ValueCases {
                 .refused("pattern", () -> Entry_.update(e -> e.code("NL12")).forId(entity("e1")))
                 .refused("in", article(a -> a.status("lost")))
                 .refused("in-node", article(a -> a.license(field("GPL"))))
-                .refused(
-                        "added-value",
-                        () -> Person_.update(p -> p.set("nickNames", Map.of("add", List.of(entity("p1")))))
-                                .forId(entity("p1")))
+                .refused("added-value", () -> Person_.update(
+                                p -> p.set("nickNames", Map.of("add", List.of(entity("p1")))))
+                        .forId(entity("p1")))
                 .query("bounds", article(a -> a.rating(5).wordCount(1)))
-                .query(
-                        "pattern-flags",
-                        () -> Entry_.update(e -> e.code("nl-12")).forId(entity("e1")))
+                .query("pattern-flags", () -> Entry_.update(e -> e.code("nl-12"))
+                        .forId(entity("e1")))
                 .query("deactivated", article(a -> a.set("remarks", List.of(entity("p1")))))
-                .query(
-                        "undefined-required",
-                        () -> Section_.update(s -> s.unsetHeading()).forId(entity("s1")))
+                .query("undefined-required", () -> Section_.update(s -> s.unsetHeading())
+                        .forId(entity("s1")))
                 .query(
                         "undefined-required-create",
                         () -> Section_.create(s -> s.unsetHeading().position(1)))
                 .query("mixed-kind", article(a -> a.sources("x", entity("p1"))))
-                .query(
-                        "equals-not-checked",
-                        article(a -> a.publishedOn(LocalDate.of(2024, 1, 2))
-                                .updatedAt(Instant.parse("2024-01-01T00:00:00Z"))));
+                .query("equals-not-checked", article(a -> a.publishedOn(LocalDate.of(2024, 1, 2))
+                        .updatedAt(Instant.parse("2024-01-01T00:00:00Z"))));
     }
 }

@@ -20,26 +20,26 @@ public abstract class BooleanValue extends LiteralExpression<Boolean, BooleanVal
 
     /** Whether this and the other condition both hold. */
     public final BooleanExpression and(BooleanExpression other) {
-        return wrap(binary("and", other.term));
+        return wrap(binary("and", other.term()));
     }
 
     /** Whether this and a condition on a set both hold. */
     public final SetCondition and(SetCondition other) {
-        return other.and(wrap(term));
+        return other.and(wrap(term()));
     }
 
     /** Whether this or the other condition holds, or both. */
     public final BooleanExpression or(BooleanExpression other) {
-        return wrap(binary("or", other.term));
+        return wrap(binary("or", other.term()));
     }
 
     /** Whether this or a condition on a set holds, or both. */
     public final SetCondition or(SetCondition other) {
-        return other.or(wrap(term));
+        return other.or(wrap(term()));
     }
 
     /** Whether this does not hold. */
     public final BooleanExpression not() {
-        return wrap(new Term.Not(term));
+        return wrap(new Term.Not(term()));
     }
 }

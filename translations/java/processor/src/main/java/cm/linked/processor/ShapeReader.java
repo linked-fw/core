@@ -70,8 +70,7 @@ final class ShapeReader {
         ShapeModel parent = parent(type);
         PackageInfo packageInfo = packageInfo(type);
         Annotations.Values shape = Annotations.find(type, Annotations.LINKED_SHAPE);
-        String name =
-                shape.text("name") == null ? type.getSimpleName().toString() : shape.text("name");
+        String name = shape.text("name") == null ? type.getSimpleName().toString() : shape.text("name");
         List<PropertyModel> properties = properties(type, parent);
 
         List<String> code = new ArrayList<>();
@@ -101,7 +100,8 @@ final class ShapeReader {
         List<String> ignored = shape.texts("ignoredProperties");
         if (shape.flag("closed")) {
             builder.closed(ignored.toArray(String[]::new));
-            code.add("closed(" + String.join(", ", ignored.stream().map(Source::string).toList()) + ")");
+            code.add("closed("
+                    + String.join(", ", ignored.stream().map(Source::string).toList()) + ")");
         } else if (!ignored.isEmpty()) {
             throw new DeclarationException(type, "ignoredProperties only means something with closed = true.");
         }
@@ -168,7 +168,8 @@ final class ShapeReader {
         TypeElement parent = (TypeElement) ((DeclaredType) parents.get(0)).asElement();
         if (Annotations.find(parent, Annotations.LINKED_SHAPE) == null) {
             throw new DeclarationException(
-                    type, "A shape extends Shape, or another shape; " + parent.getSimpleName() + " is no @LinkedShape.");
+                    type,
+                    "A shape extends Shape, or another shape; " + parent.getSimpleName() + " is no @LinkedShape.");
         }
         return read(parent);
     }
@@ -242,7 +243,8 @@ final class ShapeReader {
         if (inherited != null) {
             if (label != null && !label.equals(inherited.label())) {
                 throw new DeclarationException(
-                        method, "This narrows the inherited property '" + inherited.label() + "', so it keeps that "
+                        method,
+                        "This narrows the inherited property '" + inherited.label() + "', so it keeps that "
                                 + "label. Give the method another name to declare another property.");
             }
             label = inherited.label();

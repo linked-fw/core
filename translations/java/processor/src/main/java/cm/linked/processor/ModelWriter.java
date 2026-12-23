@@ -13,8 +13,23 @@ final class ModelWriter {
 
     /** Methods without parameters that the base classes of paths have, and every object. */
     private static final Set<String> PATH_METHODS = Set.of(
-            "isNotNull", "isNull", "str", "isIri", "isBlank", "countDistinct", "rdfType", "selectAll", "size",
-            "toString", "hashCode", "getClass", "notify", "notifyAll", "wait", "clone", "finalize");
+            "isNotNull",
+            "isNull",
+            "str",
+            "isIri",
+            "isBlank",
+            "countDistinct",
+            "rdfType",
+            "selectAll",
+            "size",
+            "toString",
+            "hashCode",
+            "getClass",
+            "notify",
+            "notifyAll",
+            "wait",
+            "clone",
+            "finalize");
 
     private static final Set<String> DATA_METHODS = Set.of("withId", "set", "unset", "add", "remove", "self", "equals");
 
@@ -66,7 +81,8 @@ final class ModelWriter {
             header.append("package ").append(qualified, 0, dot).append(";\n\n");
         }
         imports.stream()
-                .filter(name -> dot < 0 || !name.substring(0, name.lastIndexOf('.')).equals(qualified.substring(0, dot)))
+                .filter(name ->
+                        dot < 0 || !name.substring(0, name.lastIndexOf('.')).equals(qualified.substring(0, dot)))
                 .forEach(name -> header.append("import ").append(name).append(";\n"));
         return header.append('\n').toString();
     }
@@ -82,7 +98,8 @@ final class ModelWriter {
         line("");
         open("private static " + core("shape.ShapeDefinition") + " define()");
         PackageInfo info = shape.packageInfo();
-        String baseUri = info.baseUri().equals(PackageInfo.DEFAULT_BASE_URI) ? "" : ", " + Source.string(info.baseUri());
+        String baseUri =
+                info.baseUri().equals(PackageInfo.DEFAULT_BASE_URI) ? "" : ", " + Source.string(info.baseUri());
         line("return ShapeDefinition.builder(new " + core("shape.PackageInfo") + "(" + Source.string(info.name())
                 + baseUri + "), " + Source.string(shape.name()) + ")");
         shape.options().forEach(option -> line("        ." + option));
@@ -123,8 +140,7 @@ final class ModelWriter {
                 select,
                 "select(String... paths)",
                 "select(paths)");
-        operation(
-                "Selects the fields of a set.", select, "select(" + query("FieldSet") + " fields)", "select(fields)");
+        operation("Selects the fields of a set.", select, "select(" + query("FieldSet") + " fields)", "select(fields)");
         operation("Selects every property.", select, "selectAll()", "selectAll()");
         if (!shape.isGraphRecord()) {
             operation("Asks how many nodes there are.", query("Count"), "count()", "count()");
@@ -142,8 +158,8 @@ final class ModelWriter {
     }
 
     private void writeOperations() {
-        String build = "java.util.function.Function<? super Data, ? extends Data>".replace(
-                "java.util.function.Function", use("java.util.function.Function"));
+        String build = "java.util.function.Function<? super Data, ? extends Data>"
+                .replace("java.util.function.Function", use("java.util.function.Function"));
         String buildFrom = use("java.util.function.BiFunction") + "<? super Data, ? super Node, ? extends Data>";
         String update = query("UpdateTarget") + "<Node>";
         String upsert = query("UpsertTarget");
@@ -178,10 +194,7 @@ final class ModelWriter {
         operation("Changes a node, or creates it.", upsert, "upsert(Data changes)", "upsert(changes)");
         String delete = query("Delete");
         operation(
-                "Deletes nodes.",
-                delete,
-                "delete(NodeReference first, NodeReference... more)",
-                "delete(first, more)");
+                "Deletes nodes.", delete, "delete(NodeReference first, NodeReference... more)", "delete(first, more)");
         operation(
                 "Deletes nodes; the ids are full IRIs or prefixed names.",
                 delete,
@@ -481,8 +494,9 @@ final class ModelWriter {
         boolean many = property.type().many() == Many.SET;
         if (described) {
             setter(
-                    many ? "Sets " + subject + " to one node, described here." : "Describes the node of " + subject
-                            + ".",
+                    many
+                            ? "Sets " + subject + " to one node, described here."
+                            : "Describes the node of " + subject + ".",
                     name + "(" + builder + ")",
                     "set(" + label + ", " + (many ? "List.of(" + applied + ")" : applied) + ")");
         }

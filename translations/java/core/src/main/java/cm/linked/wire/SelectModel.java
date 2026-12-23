@@ -70,8 +70,7 @@ public record SelectModel(
      * @param filter a condition on the members along the path, or {@code null}
      * @param selection what is read of each node at the end of the path, or {@code null}
      */
-    public record Field(
-            PropertyPath path, Term value, boolean count, String name, Filter filter, SubSelect selection) {
+    public record Field(PropertyPath path, Term value, boolean count, String name, Filter filter, SubSelect selection) {
 
         /** The same field under a name. */
         public Field named(String newName) {

@@ -38,7 +38,8 @@ class ShapeRegistryTest {
                         .maxCount(1))
                 .build();
         ShapeRegistry.register(box);
-        assertSame(box, ShapeRegistry.findByTargetClass("https://acme.example/Box").orElseThrow());
+        assertSame(
+                box, ShapeRegistry.findByTargetClass("https://acme.example/Box").orElseThrow());
         assertEquals(
                 "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/registry/Box\",\"op\":\"create\",\"data\":{\"size\":3}}"
                         .length(),
@@ -59,9 +60,9 @@ class ShapeRegistryTest {
 
     @Test
     void namesTheLabelsWhenOneIsUnknown() {
-        String message = assertThrows(IllegalArgumentException.class, () -> Person_.SHAPE
-                        .definition()
-                        .property("nme"))
+        String message = assertThrows(
+                        IllegalArgumentException.class,
+                        () -> Person_.SHAPE.definition().property("nme"))
                 .getMessage();
         assertTrue(message.contains("nme") && message.contains("Person") && message.contains("name"), message);
     }

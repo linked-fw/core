@@ -35,7 +35,8 @@ public final class GroupedSelect implements Query {
 
     /** Keeps only the groups of which a field meets a condition. A second one is added to the first. */
     public GroupedSelect having(String field, Function<? super AnyExpression, ? extends BooleanExpression> condition) {
-        Term added = Checks.given(condition.apply(new AnyExpression(valueOf(find(field)))), "The condition").term;
+        Term added = Checks.given(condition.apply(new AnyExpression(valueOf(find(field)))), "The condition")
+                .term();
         Term having = query.having() == null ? added : new Term.Binary("and", query.having(), added);
         return new GroupedSelect(
                 new GroupModel(query.select(), query.keys(), having, query.sort(), query.transactionId()));

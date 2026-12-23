@@ -83,7 +83,8 @@ final class PropertyRules {
         if (label.startsWith("$")) {
             throw new ShapeException(
                     label,
-                    "Property label '" + label + "' is reserved: names with a $ are facts about the node itself. Rename "
+                    "Property label '" + label
+                            + "' is reserved: names with a $ are facts about the node itself. Rename "
                             + "the property; its path can stay the same.");
         }
         if (RESERVED.contains(label)) {
@@ -219,8 +220,8 @@ final class PropertyRules {
                     throw invalidOverride(
                             shapeName,
                             property.label,
-                            "the path " + property.path + " is already that of the inherited property '"
-                                    + other.label() + "'; declare it again under that label");
+                            "the path " + property.path + " is already that of the inherited property '" + other.label()
+                                    + "'; declare it again under that label");
                 }
             }
         }

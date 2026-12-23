@@ -21,7 +21,7 @@ final class Terms {
             throw new IllegalArgumentException("null is no value to compare with; use isNull() or isNotNull().");
         }
         if (value instanceof Expression expression) {
-            return expression.term;
+            return expression.term();
         } else if (value instanceof NodeReference node) {
             return of(node);
         } else if (value instanceof String || value instanceof Boolean) {
@@ -46,7 +46,7 @@ final class Terms {
 
     static Term of(Condition condition) {
         if (condition instanceof BooleanExpression expression) {
-            return expression.term;
+            return expression.term();
         } else if (condition instanceof SetCondition set) {
             return set.term();
         }

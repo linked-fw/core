@@ -97,7 +97,8 @@
           <version>3.11.2</version>
           <configuration>
             <release>17</release>
-            <doclint>all</doclint>
+            <!-- A sentence says it; no @param or @return is asked for that only repeats it. -->
+            <doclint>all,-missing</doclint>
             <failOnWarnings>true</failOnWarnings>
             <quiet>true</quiet>
           </configuration>
@@ -111,6 +112,13 @@
         <version>2.43.0</version>
         <configuration>
           <java>
+            <includes>
+              <include>src/*/java/**/*.java</include>
+            </includes>
+            <excludes>
+              <!-- Written by the annotation processor; BuiltInModelsTest keeps them as it writes them. -->
+              <exclude>src/main/java/**/*_.java</exclude>
+            </excludes>
             <palantirJavaFormat>
               <version>2.50.0</version>
             </palantirJavaFormat>

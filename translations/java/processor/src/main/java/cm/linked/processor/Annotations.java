@@ -25,7 +25,8 @@ final class Annotations {
             if (type.getQualifiedName().contentEquals(annotation)) {
                 Map<String, Object> given = new HashMap<>();
                 mirror.getElementValues()
-                        .forEach((method, value) -> given.put(method.getSimpleName().toString(), plain(value)));
+                        .forEach((method, value) ->
+                                given.put(method.getSimpleName().toString(), plain(value)));
                 return new Values(given);
             }
         }

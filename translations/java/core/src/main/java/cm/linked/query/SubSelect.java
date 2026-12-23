@@ -62,7 +62,7 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
         for (Field field : FieldSet.paths(route.shape, labels)) {
             keys.add(new SortKey(field.path(), null, null, order.name()));
         }
-        return with(selection.limit(), selection.offset(), List.copyOf(keys));
+        return sorted(keys);
     }
 
     /** Sorts by a property, or several with {@link Linked#fields}, smallest first. */
@@ -72,14 +72,18 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
 
     /** Sorts by a property, or several with {@link Linked#fields}. */
     public SubSelect<N> orderBy(Function<? super N, ? extends Selection> keys, Order order) {
-        List<SortKey> sort = SortKeys.of(keys.apply(model.apply(Route.start(route.shape))), order);
+        return sorted(SortKeys.of(keys.apply(model.apply(Route.start(route.shape))), order));
+    }
+
+    private SubSelect<N> sorted(List<SortKey> sort) {
         for (SortKey key : sort) {
-            if (key.path() == null || key.path().last() == null || key.filter() != null) {
-                throw new IllegalArgumentException("A select on a relation sorts by properties only, not by the node "
-                        + "itself, a computed value or a filtered path.");
+            if (key.path() == null || key.path().segments().size() != 1 || key.filter() != null) {
+                throw new IllegalArgumentException("A select on a relation sorts by its own properties only: the JSON "
+                        + "names each by its label. A longer path, a filter or a computed value works in the orderBy "
+                        + "of the query itself.");
             }
         }
-        return with(selection.limit(), selection.offset(), sort);
+        return with(selection.limit(), selection.offset(), List.copyOf(sort));
     }
 
     private SubSelect<N> with(Integer limit, Integer offset, List<SortKey> sort) {

@@ -9,8 +9,13 @@ public final class SizeExpression extends NumberExpression {
     private final Route set;
 
     SizeExpression(Route set) {
-        super(new Term.Aggregate("count", set.term()));
+        super((Term) null);
         this.set = set;
+    }
+
+    @Override
+    Term term() {
+        return new Term.Aggregate("count", set.term());
     }
 
     @Override

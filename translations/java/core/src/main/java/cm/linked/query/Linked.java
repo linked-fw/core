@@ -74,7 +74,7 @@ public final class Linked {
     public static <E extends LiteralExpression<?, ?, E>> E coalesce(
             LiteralExpression<?, ?, E> first, LiteralExpression<?, ?, E> second, LiteralExpression<?, ?, E>... more) {
         List<Term> terms = Stream.concat(Stream.of(first, second), Stream.of(more))
-                .map(expression -> expression.term)
+                .map(expression -> expression.term())
                 .toList();
         return first.wrap(new Term.Call("COALESCE", terms));
     }
@@ -82,7 +82,7 @@ public final class Linked {
     /** One of two values, depending on a condition. */
     public static <E extends LiteralExpression<?, ?, E>> E ifThenElse(
             BooleanExpression condition, LiteralExpression<?, ?, E> then, LiteralExpression<?, ?, E> otherwise) {
-        return then.wrap(new Term.Call("IF", List.of(condition.term, then.term, otherwise.term)));
+        return then.wrap(new Term.Call("IF", List.of(condition.term(), then.term(), otherwise.term())));
     }
 
     /** One of two strings, depending on a condition. */

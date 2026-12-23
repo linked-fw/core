@@ -32,10 +32,12 @@ record PropertyModel(
 
     /** Defines the property for real, so that the core library checks it. */
     PropertyDefinition.Builder define() {
-        PropertyDefinition.Builder builder = switch (type.kind()) {
-            case ANY -> PropertyDefinition.untyped(label);
-            case NODE -> PropertyDefinition.relation(label);
-            default -> PropertyDefinition.literal(label);};
+        PropertyDefinition.Builder builder =
+                switch (type.kind()) {
+                    case ANY -> PropertyDefinition.untyped(label);
+                    case NODE -> PropertyDefinition.relation(label);
+                    default -> PropertyDefinition.literal(label);
+                };
         options.forEach(option -> option.set().accept(builder));
         return builder;
     }

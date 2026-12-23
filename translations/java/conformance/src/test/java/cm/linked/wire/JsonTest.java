@@ -71,7 +71,9 @@ class JsonTest {
 
     @Test
     void escapesOnlyWhatItMust() {
-        assertEquals("\"\\\"\\\\/\\b\\f\\n\\r\\t\\u0001\u007f\u2028é😀\\ud83d\"", Json.write("\"\\/\b\f\n\r\t\u0001\u007f\u2028é😀\ud83d"));
+        assertEquals(
+                "\"\\\"\\\\/\\b\\f\\n\\r\\t\\u0001\u007f\u2028é😀\\ud83d\"",
+                Json.write("\"\\/\b\f\n\r\t\u0001\u007f\u2028é😀\ud83d"));
     }
 
     @Test
