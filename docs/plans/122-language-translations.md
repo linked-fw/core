@@ -156,7 +156,7 @@ also expressible dynamically (shape IRI or class plus label strings).
 | Step | Scope | Depends on | Status | Landed / report | Notes |
 |---|---|---|---|---|---|
 | K1 | contract, dsl corpus, core drift test | – | done | `1e749a5..8ba1e10`, docs/reports/122 | 923 JSON + 152 refused cases, 87 features; core suite green (2936); 22 findings in core, in docs/backlog/121 |
-| K2 | shapes corpus | K1 | in progress | docs/reports/123 | |
+| K2 | shapes corpus | K1 | done | `6220c27..7a58f59`, docs/reports/123 | contract 1.10.1; 164 cases, 16 features; core suite green (2938); findings 23-30 in docs/backlog/121 |
 | PY1, PY2 | Python | K1, K2 | in progress (1) | | |
 | RS1, RS2 | Rust | K1, K2 | in progress (1) | | |
 | JV1, JV2 | Java | K1, K2 | in progress (1) | | |
