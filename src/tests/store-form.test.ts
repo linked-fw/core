@@ -604,7 +604,7 @@ describe('a store whose graph variables never bind the default graph', () => {
     test('is asked for step by step, once per class, and the check leads to each class it enters at', async () => {
       const store = chained();
       expect(await read(names, store)).toEqual(
-        'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf* ?type_a0_in . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf* ?type_a0_in . } } VALUES ?type_a0_in { t:Person t:B t:C } } } OPTIONAL { GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } }',
+        'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf* ?type_a0_in . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf* ?type_a0_in . } } FILTER(!(?type_a0_in NOT IN (t:Person, t:B, t:C))) } } OPTIONAL { GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } }',
       );
       expect(store.asked).toHaveLength(3);
       expect(store.asked[0]).toBe(
@@ -626,8 +626,8 @@ describe('a store whose graph variables never bind the default graph', () => {
     });
 
     test('a bulk update and a delete by id check it too', async () => {
-      expect(await update(Person.update({hobby: 'Chess'}).forAll(), chained())).toContain('VALUES ?type_a0_in { t:Person t:B t:C }');
-      expect(await remove(SFSpecialItem.delete(e('i1')), Object.assign(new CaptureStore(NAMED), {chains: {[`${SF}SpecialItem`]: [B]}}))).toContain('_in { sf:SpecialItem t:B }');
+      expect(await update(Person.update({hobby: 'Chess'}).forAll(), chained())).toContain('FILTER(!(?type_a0_in NOT IN (t:Person, t:B, t:C)))');
+      expect(await remove(SFSpecialItem.delete(e('i1')), Object.assign(new CaptureStore(NAMED), {chains: {[`${SF}SpecialItem`]: [B]}}))).toContain('_in NOT IN (sf:SpecialItem, t:B)');
     });
 
     test('a node linked into a contains property may be of a class only such a chain reaches', async () => {
