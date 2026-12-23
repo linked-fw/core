@@ -34,6 +34,7 @@ final readonly class Property
      * @param NodeKind|non-empty-list<NodeKind>|null $nodeKind
      * @param ListOf|null                            $list             the value is one ordered `rdf:List` of these
      * @param bool|null                              $contains         the values belong to this node, and go with it
+     *                                                                 (a sync adds the rule that they have one owner, if the shape has a `targetClass`)
      * @param list<scalar|Node|\BackedEnum>|null     $in               the values allowed, in order
      * @param string|Node|null                       $equals           the property whose values must be the same
      * @param string|Node|null                       $disjoint         the property that may not share a value

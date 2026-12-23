@@ -25,6 +25,7 @@ $json = Person::select(fn($p) => [
 - [Contexts, dynamic queries, field sets](#contexts-dynamic-queries-field-sets)
 - [Graphs and triples](#graphs-and-triples)
 - [Sending queries, and testing](#sending-queries-and-testing)
+- [The shapes themselves: list, print, sync](#the-shapes-themselves-list-print-sync)
 - [PHPStan and editors](#phpstan-and-editors)
 
 [FEATURES.md](FEATURES.md) lists every feature of the format and how it reads here.
@@ -281,6 +282,60 @@ $dataset = new \Linked\Testing\RecordingDataset('[{"name": "Moa"}]');
 $rows = Person::select('name')->exec($dataset);   // [['name' => 'Moa']]
 $dataset->sent[0];                                // {"v":"1.10","shape":…}
 ```
+
+## The shapes themselves: list, print, sync
+
+A shape is known to the program once it is used. To list or sync your shapes, register them all at start-up: a directory
+of them, or by name.
+
+```php
+use Linked\Shapes;
+
+Shapes::discover(__DIR__ . '/Shapes', namespace: 'Acme\Shapes');
+Shapes::register(Person::class, Company::class, Employee::class);
+
+foreach (Shapes::ofPackage('acme') as $shape) {
+    echo $shape->name, ': ', implode(', ', $shape->labels()), "\n";
+}
+Shapes::describing('ex:Person');       // the shapes for a class
+Shapes::extending(Person::class);      // Employee
+Shapes::all();                         // also those that Linked brings itself
+```
+
+A sync writes them to a store as SHACL, so that other programs can read them there. It stores a hash with each shape and
+writes only those that changed. `ShapeSync::all()` reads the store and gives you the work as tasks; nothing is written
+before you run them.
+
+```php
+use Linked\Shacl\OrphanScope;
+use Linked\Shacl\ShapeSync;
+use Linked\Shacl\ShapeTurtle;
+
+ShapeSync::one(Person::class);         // true when it was written, false when nothing had changed
+
+foreach (ShapeSync::all() as $task) {
+    echo $task->isDelete ? 'delete ' : 'write ', $task->shape, "\n";
+    $task->run();
+}
+
+// Also delete what is in the store in the namespaces of your packages, and no longer in the program.
+// Only do this where every shape of those packages is registered.
+ShapeSync::all(orphans: OrphanScope::OwnedNamespaces);
+
+// The same shapes always give the same text, so it can be kept in version control.
+file_put_contents('shapes.ttl', ShapeTurtle::ofPackage('acme', ['ex' => 'https://example.org/']));
+```
+
+A sync sends its queries to the default `Dataset`, or to the one you give it. The dataset has to return the rows of the
+reads as a JSON list of `{"id": …, "shapeHash": …}`; what it answers to writes is ignored. When it throws, the exception
+reaches you and nothing more is sent for that shape.
+
+**Write the paths of shapes that you sync as full IRIs.** A path is stored as it stands in the attribute, so `'ex:name'`
+becomes the IRI `<ex:name>` in the store and in Turtle, as in core. A constant keeps it short:
+`path: Ex::NS . 'name'`. (`targetClass` and the other options are expanded.)
+
+Stored shapes are nodes like any other: `Linked\Shacl\NodeShape::select('name', 'properties.path')` reads them. In tests,
+`Shapes::with([Person::class], fn() => …)` runs something with only those shapes registered.
 
 ## PHPStan and editors
 
