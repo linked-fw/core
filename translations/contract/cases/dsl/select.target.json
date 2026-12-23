@@ -1,0 +1,117 @@
+{
+  "feature": "select.target",
+  "title": "Reading named nodes",
+  "cases": [
+    {
+      "id": "select.target/reference",
+      "title": "`.for({id})` reads one node",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+    },
+    {
+      "id": "select.target/string",
+      "title": "`.for(iri)`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for('https://data.example.org/p1')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
+    },
+    {
+      "id": "select.target/prefixed",
+      "title": "a prefixed name in a string is expanded",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for('data:p1')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"data:p1\",\"one\":true}"
+    },
+    {
+      "id": "select.target/reference-not-expanded",
+      "title": "an `{id}` is taken as it is",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for({id: 'data:p1'})",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"data:p1\",\"one\":true}"
+    },
+    {
+      "id": "select.target/null",
+      "title": "`.for(null)` answers nothing, and says so",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(null)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/several",
+      "title": "`.forAll(ids)`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([entity('p1'), entity('p2')])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "select.target/several-strings",
+      "title": "strings and references mixed",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll(['data:p1', entity('p2')])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"data:p1\",\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "select.target/several-none",
+      "title": "an empty list writes nothing",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.target/all-after-one",
+      "title": "`.forAll()` undoes `.for()`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(entity('p1')).forAll()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.target/one-after-several",
+      "title": "`.for()` replaces `.forAll()`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p2\",\"one\":true}"
+    },
+    {
+      "id": "select.target/one",
+      "title": "`.one()` is the first match",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).one()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
+    },
+    {
+      "id": "select.target/one-filtered",
+      "title": "`.one()` with a condition on the subject",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
+    },
+    {
+      "id": "select.target/one-after-limit",
+      "title": "`.one()` replaces the limit",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).limit(5).one()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
+    },
+    {
+      "id": "select.target/unknown-prefix",
+      "title": "a prefix nobody loaded",
+      "ts": "Person.select((p) => p.name).for('nope:p1')",
+      "error": {
+        "name": "UnknownPrefixError",
+        "message": "Unknown prefix \"nope\" in \"nope:p1\": the prefix map in use has no \"nope\". Add it to the app's prefix map (linked.app.json \"prefixes\"), pass the map that has it, or write the full IRI.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "select.target/no-iri",
+      "title": "a string that is no IRI",
+      "ts": "Person.select((p) => p.name).for('p1')",
+      "error": {
+        "name": "UnknownPrefixError",
+        "message": "Unknown prefix \"p1\" in \"p1\": the prefix map in use has no \"p1\". Add it to the app's prefix map (linked.app.json \"prefixes\"), pass the map that has it, or write the full IRI.",
+        "when": "build"
+      }
+    }
+  ]
+}

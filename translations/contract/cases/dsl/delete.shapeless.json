@@ -1,0 +1,67 @@
+{
+  "feature": "delete.shapeless",
+  "title": "Deleting nodes of unknown type",
+  "cases": [
+    {
+      "id": "delete.shapeless/one",
+      "title": "on the root shape: no `shape`",
+      "kind": "delete",
+      "ts": "Shape.delete(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}"
+    },
+    {
+      "id": "delete.shapeless/several",
+      "title": "several nodes",
+      "kind": "delete",
+      "ts": "Shape.delete([entity('p1'), entity('p2')])",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "delete.shapeless/builder",
+      "title": "on the builder",
+      "kind": "delete",
+      "ts": "DeleteBuilder.forNodes(['data:p1'])",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"data:p1\"]}"
+    },
+    {
+      "id": "delete.shapeless/none",
+      "title": "an empty list",
+      "ts": "Shape.delete([])",
+      "error": {
+        "name": "Error",
+        "message": "Shape.delete(ids) needs at least one id.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "delete.shapeless/where",
+      "title": "a condition has nothing to read",
+      "ts": "Shape.delete(entity('p1')).where((p) => p.isIri())",
+      "error": {
+        "name": "Error",
+        "message": ".where() is not available on a shapeless delete (Shape.delete(ids)): it deletes by ids only.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "delete.shapeless/all",
+      "title": "everything",
+      "ts": "Shape.delete(entity('p1')).all()",
+      "error": {
+        "name": "Error",
+        "message": ".all() is not available on a shapeless delete (Shape.delete(ids)): it deletes by ids only.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "delete.shapeless/into",
+      "title": "one graph",
+      "ts": "Shape.delete(entity('p1')).into('urn:graph:a')",
+      "error": {
+        "name": "Error",
+        "message": ".into() is not available on a shapeless delete (Shape.delete(ids)): it deletes by ids only.",
+        "when": "build"
+      }
+    }
+  ]
+}

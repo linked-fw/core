@@ -1,0 +1,1866 @@
+{
+  "prefixes": {
+    "field": "https://example.org/field/",
+    "data": "https://data.example.org/"
+  },
+  "packages": [
+    {
+      "name": "@_linked/core",
+      "slug": "core",
+      "iri": "https://linked.cm/pkg/core"
+    },
+    {
+      "name": "@example/Field_Notes",
+      "slug": "field-notes",
+      "iri": "https://linked.cm/pkg/field-notes"
+    },
+    {
+      "name": "acme.inventory",
+      "slug": "acme-inventory",
+      "iri": "https://acme.example.org/pkg/acme-inventory",
+      "baseUri": "https://acme.example.org/"
+    }
+  ],
+  "slugs": {
+    "@_linked/core": "core",
+    "@example/Field_Notes": "field-notes",
+    "acme.inventory": "acme-inventory",
+    "My App!": "my-app",
+    "@scope/__a..b__": "a-b",
+    "Zoë-app": "zo-app",
+    "a/b": "a-b"
+  },
+  "shapes": [
+    {
+      "name": "Shape",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/Shape",
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/Shape.label",
+          "label": "label",
+          "path": {
+            "id": "http://www.w3.org/2000/01/rdf-schema#label"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Shape.type",
+          "label": "type",
+          "path": {
+            "id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        }
+      ],
+      "labels": [
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "List",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/List",
+      "targetClass": {
+        "id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#List"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/List.first",
+          "label": "first",
+          "path": {
+            "id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#first"
+          },
+          "maxCount": 1
+        },
+        {
+          "id": "https://linked.cm/shape/core/List.rest",
+          "label": "rest",
+          "path": {
+            "id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"
+          },
+          "maxCount": 1,
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/List"
+          }
+        }
+      ],
+      "labels": [
+        "first",
+        "rest",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "NamedGraph",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/NamedGraph",
+      "description": "A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)",
+      "targetClass": {
+        "id": "http://www.w3.org/ns/sparql-service-description#NamedGraph"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/NamedGraph.name",
+          "label": "name",
+          "path": {
+            "id": "http://www.w3.org/ns/sparql-service-description#name"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NamedGraph.contentHash",
+          "label": "contentHash",
+          "path": {
+            "id": "https://linked.cm/ont/core/contentHash"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NamedGraph.feedsHierarchy",
+          "label": "feedsHierarchy",
+          "path": {
+            "id": "https://linked.cm/ont/core/feedsHierarchy"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NamedGraph.modified",
+          "label": "modified",
+          "path": {
+            "id": "http://purl.org/dc/terms/modified"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#dateTime"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NamedGraph.sources",
+          "label": "sources",
+          "path": {
+            "id": "http://purl.org/dc/terms/source"
+          },
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NamedGraph.attributedTo",
+          "label": "attributedTo",
+          "path": {
+            "id": "http://www.w3.org/ns/prov#wasAttributedTo"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          }
+        }
+      ],
+      "labels": [
+        "name",
+        "contentHash",
+        "feedsHierarchy",
+        "modified",
+        "sources",
+        "attributedTo",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "OntologyGraph",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/OntologyGraph",
+      "description": "The registry record of a package's ontology graph. (graph registry, ontology graph)",
+      "extends": {
+        "id": "https://linked.cm/shape/core/NamedGraph"
+      },
+      "targetClass": {
+        "id": "https://linked.cm/ont/core/OntologyGraph"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/OntologyGraph.package",
+          "label": "package",
+          "path": {
+            "id": "https://linked.cm/ont/core/package"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/OntologyGraph.version",
+          "label": "version",
+          "path": {
+            "id": "https://linked.cm/ont/core/version"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/OntologyGraph.packageHashes",
+          "label": "packageHashes",
+          "path": {
+            "id": "https://linked.cm/ont/core/packageHash"
+          },
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "package",
+        "version",
+        "packageHashes",
+        "name",
+        "contentHash",
+        "feedsHierarchy",
+        "modified",
+        "sources",
+        "attributedTo",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "ShapesGraph",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/ShapesGraph",
+      "description": "The registry record of a package's shapes graph. (graph registry, shapes graph)",
+      "extends": {
+        "id": "https://linked.cm/shape/core/NamedGraph"
+      },
+      "targetClass": {
+        "id": "https://linked.cm/ont/core/ShapesGraph"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/ShapesGraph.package",
+          "label": "package",
+          "path": {
+            "id": "https://linked.cm/ont/core/package"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/ShapesGraph.version",
+          "label": "version",
+          "path": {
+            "id": "https://linked.cm/ont/core/version"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/ShapesGraph.packageHashes",
+          "label": "packageHashes",
+          "path": {
+            "id": "https://linked.cm/ont/core/packageHash"
+          },
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "package",
+        "version",
+        "packageHashes",
+        "name",
+        "contentHash",
+        "feedsHierarchy",
+        "modified",
+        "sources",
+        "attributedTo",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "ComponentsGraph",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/ComponentsGraph",
+      "description": "The registry record of a package's component index graph. (graph registry, components graph)",
+      "extends": {
+        "id": "https://linked.cm/shape/core/NamedGraph"
+      },
+      "targetClass": {
+        "id": "https://linked.cm/ont/core/ComponentsGraph"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/ComponentsGraph.package",
+          "label": "package",
+          "path": {
+            "id": "https://linked.cm/ont/core/package"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/ComponentsGraph.version",
+          "label": "version",
+          "path": {
+            "id": "https://linked.cm/ont/core/version"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/ComponentsGraph.commit",
+          "label": "commit",
+          "path": {
+            "id": "https://linked.cm/ont/core/commit"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "package",
+        "version",
+        "commit",
+        "name",
+        "contentHash",
+        "feedsHierarchy",
+        "modified",
+        "sources",
+        "attributedTo",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "DraftGraph",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/DraftGraph",
+      "description": "The registry record of a draft graph a dataset owns. (graph registry, draft graph)",
+      "extends": {
+        "id": "https://linked.cm/shape/core/NamedGraph"
+      },
+      "targetClass": {
+        "id": "https://linked.cm/ont/core/DraftGraph"
+      },
+      "propertyShapes": [],
+      "labels": [
+        "name",
+        "contentHash",
+        "feedsHierarchy",
+        "modified",
+        "sources",
+        "attributedTo",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "Person",
+      "package": "@_linked/core",
+      "id": "https://linked.cm/shape/core/Person",
+      "targetClass": {
+        "id": "https://example.org/types/Person"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/Person.name",
+          "label": "name",
+          "path": {
+            "id": "https://example.org/props/name"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.hobby",
+          "label": "hobby",
+          "path": {
+            "id": "https://example.org/props/hobby"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.nickNames",
+          "label": "nickNames",
+          "path": {
+            "id": "https://example.org/props/nickName"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.birthDate",
+          "label": "birthDate",
+          "path": {
+            "id": "https://example.org/props/birthDate"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#dateTime"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.isRealPerson",
+          "label": "isRealPerson",
+          "path": {
+            "id": "https://example.org/props/isRealPerson"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.bestFriend",
+          "label": "bestFriend",
+          "path": {
+            "id": "https://example.org/props/bestFriend"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Person"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.friends",
+          "label": "friends",
+          "path": {
+            "id": "https://example.org/props/hasFriend"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Person"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.pets",
+          "label": "pets",
+          "path": {
+            "id": "https://example.org/props/hasPet"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Pet"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.firstPet",
+          "label": "firstPet",
+          "path": {
+            "id": "https://example.org/props/hasPet"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Pet"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Person.pluralTestProp",
+          "label": "pluralTestProp",
+          "path": {
+            "id": "https://example.org/props/pluralTestProp"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Person"
+          }
+        }
+      ],
+      "labels": [
+        "name",
+        "hobby",
+        "nickNames",
+        "birthDate",
+        "isRealPerson",
+        "bestFriend",
+        "friends",
+        "pets",
+        "firstPet",
+        "pluralTestProp",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Person extends Shape {\n  static targetClass = personClass;\n\n  @literalProperty({path: name, maxCount: 1})\n  get name(): string {\n    return '';\n  }\n\n  @literalProperty({path: hobby, maxCount: 1})\n  get hobby(): string {\n    return '';\n  }\n\n  @literalProperty({path: nickName})\n  get nickNames(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: birthDate, datatype: xsd.dateTime, maxCount: 1})\n  get birthDate(): Date {\n    return null;\n  }\n\n  @literalProperty({path: isRealPerson, datatype: xsd.boolean, maxCount: 1})\n  get isRealPerson(): boolean {\n    return null;\n  }\n\n  @objectProperty({path: bestFriend, maxCount: 1, shape: Person})\n  get bestFriend(): Person {\n    return null;\n  }\n\n  @objectProperty({path: hasFriend, shape: Person})\n  get friends(): ShapeSet<Person> {\n    return null;\n  }\n\n  @objectProperty({path: hasPet, shape: Pet})\n  get pets(): ShapeSet<Pet> {\n    return null;\n  }\n\n  @objectProperty({path: hasPet, maxCount: 1, shape: Pet})\n  get firstPet(): Pet {\n    return null;\n  }\n\n  @objectProperty({path: pluralTestProp, shape: Person})\n  get pluralTestProp(): ShapeSet<Person> {\n    return null;\n  }\n}"
+    },
+    {
+      "name": "Employee",
+      "package": "@_linked/core",
+      "id": "https://linked.cm/shape/core/Employee",
+      "extends": {
+        "id": "https://linked.cm/shape/core/Person"
+      },
+      "targetClass": {
+        "id": "https://example.org/types/Employee"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/Employee.name",
+          "label": "name",
+          "path": {
+            "id": "https://example.org/props/name"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Employee.bestFriend",
+          "label": "bestFriend",
+          "path": {
+            "id": "https://example.org/props/bestFriend"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Employee"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Employee.department",
+          "label": "department",
+          "path": {
+            "id": "https://example.org/props/employeeDepartment"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "name",
+        "bestFriend",
+        "department",
+        "hobby",
+        "nickNames",
+        "birthDate",
+        "isRealPerson",
+        "friends",
+        "pets",
+        "firstPet",
+        "pluralTestProp",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Employee extends Person {\n  static targetClass = employeeClass;\n\n  // An override keeps the inherited path (tighten-only); it may only narrow the constraints.\n  @literalProperty({path: name, maxCount: 1})\n  get name(): string {\n    return '';\n  }\n\n  @objectProperty({path: bestFriend, maxCount: 1, shape: Employee})\n  get bestFriend(): Employee {\n    return null;\n  }\n\n  @literalProperty({path: employeeDepartment, maxCount: 1})\n  get department(): string {\n    return '';\n  }\n}"
+    },
+    {
+      "name": "Pet",
+      "package": "@_linked/core",
+      "id": "https://linked.cm/shape/core/Pet",
+      "targetClass": {
+        "id": "https://example.org/types/Pet"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/Pet.bestFriend",
+          "label": "bestFriend",
+          "path": {
+            "id": "https://example.org/props/bestFriend"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Pet"
+          }
+        }
+      ],
+      "labels": [
+        "bestFriend",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Pet extends Shape {\n  static targetClass = petClass;\n\n  @objectProperty({path: bestFriend, maxCount: 1, shape: Pet})\n  get bestFriend(): Pet {\n    return null;\n  }\n}"
+    },
+    {
+      "name": "Dog",
+      "package": "@_linked/core",
+      "id": "https://linked.cm/shape/core/Dog",
+      "extends": {
+        "id": "https://linked.cm/shape/core/Pet"
+      },
+      "targetClass": {
+        "id": "https://example.org/types/Dog"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/Dog.guardDogLevel",
+          "label": "guardDogLevel",
+          "path": {
+            "id": "https://example.org/props/guardDogLevel"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "guardDogLevel",
+        "bestFriend",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Dog extends Pet {\n  static targetClass = dogClass;\n\n  @literalProperty({path: guardDogLevel, maxCount: 1, datatype: xsd.integer})\n  get guardDogLevel(): number {\n    return null;\n  }\n}"
+    },
+    {
+      "name": "Metric",
+      "package": "@_linked/core",
+      "id": "https://linked.cm/shape/core/Metric",
+      "targetClass": {
+        "id": "https://example.org/types/Metric"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/Metric.score",
+          "label": "score",
+          "path": {
+            "id": "https://example.org/props/metricScore"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#decimal"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Metric.rating",
+          "label": "rating",
+          "path": {
+            "id": "https://example.org/props/metricRating"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#double"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Metric.views",
+          "label": "views",
+          "path": {
+            "id": "https://example.org/props/metricViews"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#long"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Metric.count",
+          "label": "count",
+          "path": {
+            "id": "https://example.org/props/metricCount"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Metric.joinedOn",
+          "label": "joinedOn",
+          "path": {
+            "id": "https://example.org/props/metricJoinedOn"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#date"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/Metric.scores",
+          "label": "scores",
+          "path": {
+            "id": "https://example.org/props/metricScores"
+          },
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#decimal"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "score",
+        "rating",
+        "views",
+        "count",
+        "joinedOn",
+        "scores",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Metric extends Shape {\n  static targetClass = metricClass;\n\n  @literalProperty({path: metricScore, maxCount: 1, datatype: xsd.decimal})\n  get score(): number {\n    return null;\n  }\n\n  @literalProperty({path: metricRating, maxCount: 1, datatype: xsd.double})\n  get rating(): number {\n    return null;\n  }\n\n  @literalProperty({path: metricViews, maxCount: 1, datatype: xsd.long})\n  get views(): number {\n    return null;\n  }\n\n  @literalProperty({path: metricCount, maxCount: 1, datatype: xsd.integer})\n  get count(): number {\n    return null;\n  }\n\n  @literalProperty({path: metricJoinedOn, maxCount: 1, datatype: xsd.date})\n  get joinedOn(): Date {\n    return null;\n  }\n\n  @literalProperty({path: metricScores, datatype: xsd.decimal})\n  get scores(): number[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "PathNode",
+      "package": "@_linked/core",
+      "id": "https://linked.cm/shape/core/PathNode",
+      "targetClass": {
+        "id": "linked://pp/Node"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/PathNode.friendName",
+          "label": "friendName",
+          "path": {
+            "seq": [
+              {
+                "id": "linked://pp/knows"
+              },
+              {
+                "id": "linked://pp/name"
+              }
+            ]
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.contact",
+          "label": "contact",
+          "path": {
+            "alt": [
+              {
+                "id": "linked://pp/email"
+              },
+              {
+                "id": "linked://pp/phone"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.knownByName",
+          "label": "knownByName",
+          "path": {
+            "seq": [
+              {
+                "inv": {
+                  "id": "linked://pp/knows"
+                }
+              },
+              {
+                "id": "linked://pp/name"
+              }
+            ]
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.reportNames",
+          "label": "reportNames",
+          "path": {
+            "seq": [
+              {
+                "oneOrMore": {
+                  "id": "linked://pp/manages"
+                }
+              },
+              {
+                "id": "linked://pp/name"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.knowsChainNames",
+          "label": "knowsChainNames",
+          "path": {
+            "seq": [
+              {
+                "zeroOrMore": {
+                  "id": "linked://pp/knows"
+                }
+              },
+              {
+                "id": "linked://pp/name"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.maybeKnownNames",
+          "label": "maybeKnownNames",
+          "path": {
+            "seq": [
+              {
+                "zeroOrOne": {
+                  "id": "linked://pp/knows"
+                }
+              },
+              {
+                "id": "linked://pp/name"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "friendName",
+        "contact",
+        "knownByName",
+        "reportNames",
+        "knowsChainNames",
+        "maybeKnownNames",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class PathNode extends Shape {\n  static targetClass = pathNodeClass;\n\n  // sequence: knows / name → the name of who this node knows\n  @literalProperty({path: {seq: [{id: `${PP}knows`}, {id: `${PP}name`}]}, maxCount: 1})\n  get friendName(): string {\n    return '';\n  }\n\n  // alternative: email | phone\n  @literalProperty({path: {alt: [{id: `${PP}email`}, {id: `${PP}phone`}]}})\n  get contact(): string[] {\n    return [];\n  }\n\n  // inverse + sequence: ^knows / name → name of who knows this node\n  @literalProperty({path: {seq: [{inv: {id: `${PP}knows`}}, {id: `${PP}name`}]}, maxCount: 1})\n  get knownByName(): string {\n    return '';\n  }\n\n  // transitive sequence: manages+ / name → names of all transitive reports\n  @literalProperty({path: {seq: [{oneOrMore: {id: `${PP}manages`}}, {id: `${PP}name`}]}})\n  get reportNames(): string[] {\n    return [];\n  }\n\n  // zeroOrMore: knows* / name → self + all transitively-known names\n  @literalProperty({path: {seq: [{zeroOrMore: {id: `${PP}knows`}}, {id: `${PP}name`}]}})\n  get knowsChainNames(): string[] {\n    return [];\n  }\n\n  // zeroOrOne: knows? / name → self + directly-known name\n  @literalProperty({path: {seq: [{zeroOrOne: {id: `${PP}knows`}}, {id: `${PP}name`}]}})\n  get maybeKnownNames(): string[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "Topic",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Topic",
+      "description": "A subject a note is about.",
+      "targetClass": {
+        "id": "https://example.org/field/Topic"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Topic.name",
+          "label": "name",
+          "path": {
+            "id": "https://example.org/field/topicName"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Topic.broader",
+          "label": "broader",
+          "path": {
+            "id": "https://example.org/field/broader"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Topic"
+          }
+        }
+      ],
+      "labels": [
+        "name",
+        "broader",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape({description: 'A subject a note is about.'})\nexport class Topic extends Shape {\n  static targetClass = field('Topic');\n\n  @literalProperty({path: field('topicName'), maxCount: 1})\n  get name(): string {\n    return '';\n  }\n\n  @objectProperty({path: field('broader'), shape: Topic})\n  get broader(): ShapeSet<Topic> {\n    return null;\n  }\n}"
+    },
+    {
+      "name": "Section",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Section",
+      "dependent": true,
+      "targetClass": {
+        "id": "https://example.org/field/Section"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Section.heading",
+          "label": "heading",
+          "path": {
+            "id": "https://example.org/field/heading"
+          },
+          "minCount": 1,
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Section.position",
+          "label": "position",
+          "path": {
+            "id": "https://example.org/field/position"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Section.subsections",
+          "label": "subsections",
+          "path": {
+            "id": "https://example.org/field/subsection"
+          },
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Section"
+          }
+        }
+      ],
+      "labels": [
+        "heading",
+        "position",
+        "subsections",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape({dependent: true})\nexport class Section extends Shape {\n  static targetClass = field('Section');\n\n  @literalProperty({path: field('heading'), datatype: xsd.string, required: true, maxCount: 1})\n  get heading(): string {\n    return '';\n  }\n\n  @literalProperty({path: field('position'), datatype: xsd.integer, maxCount: 1})\n  get position(): number {\n    return null;\n  }\n\n  @objectProperty({path: field('subsection'), shape: Section, contains: true})\n  get subsections(): ShapeSet<Section> {\n    return null;\n  }\n}"
+    },
+    {
+      "name": "Entry",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Entry",
+      "description": "Anything with a code.",
+      "sharedTargetClass": true,
+      "targetClass": {
+        "id": "https://example.org/field/Entry"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Entry.code",
+          "label": "code",
+          "path": "field:code",
+          "name": "Code",
+          "description": "The code printed on the label.",
+          "minCount": 1,
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "minLength": 4,
+          "maxLength": 12,
+          "order": 1,
+          "group": {
+            "id": "https://example.org/field/IdentityGroup"
+          },
+          "displayRank": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^[a-z]{2}-\\d+$",
+          "patternFlags": "i"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Entry.createdAt",
+          "label": "createdAt",
+          "path": {
+            "id": "https://example.org/field/createdAt"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#dateTime"
+          },
+          "displayHidden": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Entry.remarks",
+          "label": "remarks",
+          "path": {
+            "id": "https://example.org/field/remark"
+          },
+          "deactivated": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Entry.legacyId",
+          "label": "legacyId",
+          "path": {
+            "id": "https://example.org/field/legacyId"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "code",
+        "createdAt",
+        "remarks",
+        "legacyId",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape({description: 'Anything with a code.', sharedTargetClass: true})\nexport class Entry extends Shape {\n  static targetClass = field('Entry');\n\n  @literalProperty({\n    path: 'field:code',\n    datatype: xsd.string,\n    required: true,\n    maxCount: 1,\n    name: 'Code',\n    description: 'The code printed on the label.',\n    pattern: /^[a-z]{2}-\\d+$/i,\n    minLength: 4,\n    maxLength: 12,\n    order: 1,\n    group: field('IdentityGroup'),\n    displayRank: 1,\n  })\n  get code(): string {\n    return '';\n  }\n\n  @literalProperty({path: field('createdAt'), datatype: xsd.dateTime, maxCount: 1, displayHidden: true})\n  get createdAt(): Date {\n    return null;\n  }\n\n  @literalProperty({path: field('remark'), deactivated: true})\n  get remarks(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('legacyId'), maxCount: 1})\n  get legacyId(): string {\n    return '';\n  }\n}"
+    },
+    {
+      "name": "Article",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Article",
+      "closed": true,
+      "ignoredProperties": [
+        {
+          "id": "https://example.org/field/importedFrom"
+        }
+      ],
+      "extends": {
+        "id": "https://linked.cm/shape/field-notes/Entry"
+      },
+      "targetClass": {
+        "id": "https://example.org/field/Article"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.title",
+          "label": "title",
+          "path": {
+            "id": "https://example.org/field/title"
+          },
+          "minCount": 1,
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "minLength": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.status",
+          "label": "status",
+          "path": {
+            "id": "https://example.org/field/status"
+          },
+          "maxCount": 1,
+          "defaultValue": "draft",
+          "in": [
+            "draft",
+            "published",
+            "archived"
+          ],
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.rating",
+          "label": "rating",
+          "path": {
+            "id": "https://example.org/field/rating"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#decimal"
+          },
+          "minInclusive": 0,
+          "maxInclusive": 5,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.wordCount",
+          "label": "wordCount",
+          "path": {
+            "id": "https://example.org/field/wordCount"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "minExclusive": 0,
+          "maxExclusive": 1000000,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.tags",
+          "label": "tags",
+          "path": {
+            "id": "https://example.org/field/tag"
+          },
+          "disjoint": {
+            "id": "https://example.org/field/title"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.published",
+          "label": "published",
+          "path": {
+            "id": "https://example.org/field/published"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.publishedOn",
+          "label": "publishedOn",
+          "path": {
+            "id": "https://example.org/field/publishedOn"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#date"
+          },
+          "lessThan": {
+            "id": "https://example.org/field/expiresAt"
+          },
+          "lessThanOrEquals": {
+            "id": "https://example.org/field/updatedAt"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.updatedAt",
+          "label": "updatedAt",
+          "path": {
+            "id": "https://example.org/field/updatedAt"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#dateTime"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.embargo",
+          "label": "embargo",
+          "path": {
+            "id": "https://example.org/field/embargo"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#time"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.author",
+          "label": "author",
+          "path": {
+            "id": "https://example.org/field/author"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Person"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.sections",
+          "label": "sections",
+          "path": {
+            "id": "https://example.org/field/section"
+          },
+          "contains": true,
+          "sortBy": {
+            "id": "https://example.org/field/position"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Section"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.related",
+          "label": "related",
+          "path": {
+            "id": "https://example.org/field/related"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Article"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.topics",
+          "label": "topics",
+          "path": {
+            "id": "https://example.org/field/topic"
+          },
+          "class": {
+            "id": "https://example.org/field/Topic"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.mainTopic",
+          "label": "mainTopic",
+          "path": {
+            "id": "https://example.org/field/mainTopic"
+          },
+          "maxCount": 1,
+          "class": {
+            "id": "https://example.org/field/Topic"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.license",
+          "label": "license",
+          "path": {
+            "id": "https://example.org/field/license"
+          },
+          "maxCount": 1,
+          "in": [
+            {
+              "id": "https://example.org/field/CC0"
+            },
+            {
+              "id": "https://example.org/field/CC-BY"
+            }
+          ],
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.publisher",
+          "label": "publisher",
+          "path": {
+            "id": "https://example.org/field/publisher"
+          },
+          "maxCount": 1,
+          "hasValueConstraint": {
+            "id": "https://example.org/field/FieldPress"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.sources",
+          "label": "sources",
+          "path": {
+            "id": "https://example.org/field/source"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRIOrLiteral"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.location",
+          "label": "location",
+          "path": {
+            "id": "https://example.org/field/location"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.extra",
+          "label": "extra",
+          "path": {
+            "id": "https://example.org/field/extra"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.keywords",
+          "label": "keywords",
+          "path": {
+            "id": "https://example.org/field/keyword"
+          },
+          "list": true,
+          "listMemberKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "maxCount": 1,
+          "contains": true,
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/List"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.contributors",
+          "label": "contributors",
+          "path": {
+            "id": "https://example.org/field/contributor"
+          },
+          "list": true,
+          "listMemberKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "maxCount": 1,
+          "contains": true,
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/List"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Article.references",
+          "label": "references",
+          "path": {
+            "id": "https://example.org/field/reference"
+          },
+          "list": true,
+          "maxCount": 1,
+          "contains": true,
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/List"
+          }
+        }
+      ],
+      "labels": [
+        "title",
+        "status",
+        "rating",
+        "wordCount",
+        "tags",
+        "published",
+        "publishedOn",
+        "updatedAt",
+        "embargo",
+        "author",
+        "sections",
+        "related",
+        "topics",
+        "mainTopic",
+        "license",
+        "publisher",
+        "sources",
+        "location",
+        "extra",
+        "keywords",
+        "contributors",
+        "references",
+        "code",
+        "createdAt",
+        "remarks",
+        "legacyId",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape({closed: true, ignoredProperties: [field('importedFrom')]})\nexport class Article extends Entry {\n  static targetClass = field('Article');\n\n  @literalProperty({path: field('title'), datatype: xsd.string, minCount: 1, maxCount: 1, minLength: 1})\n  get title(): string {\n    return '';\n  }\n\n  @literalProperty({\n    path: field('status'),\n    maxCount: 1,\n    in: ['draft', 'published', 'archived'],\n    defaultValue: 'draft',\n  })\n  get status(): string {\n    return '';\n  }\n\n  @literalProperty({path: field('rating'), datatype: xsd.decimal, maxCount: 1, minInclusive: 0, maxInclusive: 5})\n  get rating(): number {\n    return null;\n  }\n\n  @literalProperty({\n    path: field('wordCount'),\n    datatype: xsd.integer,\n    maxCount: 1,\n    minExclusive: 0,\n    maxExclusive: 1000000,\n  })\n  get wordCount(): number {\n    return null;\n  }\n\n  @literalProperty({path: field('tag'), disjoint: field('title')})\n  get tags(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('published'), datatype: xsd.boolean, maxCount: 1})\n  get published(): boolean {\n    return null;\n  }\n\n  @literalProperty({\n    path: field('publishedOn'),\n    datatype: xsd.date,\n    maxCount: 1,\n    lessThanOrEquals: field('updatedAt'),\n    lessThan: field('expiresAt'),\n  })\n  get publishedOn(): Date {\n    return null;\n  }\n\n  @literalProperty({path: field('updatedAt'), datatype: xsd.dateTime, maxCount: 1})\n  get updatedAt(): Date {\n    return null;\n  }\n\n  @literalProperty({path: field('embargo'), datatype: xsd.time, maxCount: 1})\n  get embargo(): string {\n    return '';\n  }\n\n  /** The value shape is named by package and shape name, as a circular import needs. */\n  @objectProperty({path: field('author'), shape: ['@_linked/core', 'Person'], maxCount: 1})\n  get author(): Person {\n    return null;\n  }\n\n  @objectProperty({path: field('section'), shape: Section, contains: true, sortBy: field('position')})\n  get sections(): ShapeSet<Section> {\n    return null;\n  }\n\n  @objectProperty({path: field('related'), shape: Article})\n  get related(): ShapeSet<Article> {\n    return null;\n  }\n\n  @objectProperty({path: field('topic'), class: field('Topic')})\n  get topics(): ShapeSet<Topic> {\n    return null;\n  }\n\n  @objectProperty({path: field('mainTopic'), class: field('Topic'), maxCount: 1})\n  get mainTopic(): Topic {\n    return null;\n  }\n\n  /** A relation that states neither a value shape nor a class. */\n  @objectProperty({path: field('license'), maxCount: 1, in: [field('CC0'), field('CC-BY')]})\n  get license(): Shape {\n    return null;\n  }\n\n  @objectProperty({path: field('publisher'), maxCount: 1, hasValue: field('FieldPress')})\n  get publisher(): Shape {\n    return null;\n  }\n\n  @linkedProperty({path: field('source'), nodeKind: [shacl.IRI, shacl.Literal] as never})\n  get sources(): any {\n    return null;\n  }\n\n  @objectProperty({path: field('location'), nodeKind: shacl.BlankNodeOrIRI, maxCount: 1})\n  get location(): Shape {\n    return null;\n  }\n\n  @linkedProperty({path: field('extra')})\n  get extra(): any {\n    return null;\n  }\n\n  @literalProperty({path: field('keyword'), list: true})\n  get keywords(): string[] {\n    return [];\n  }\n\n  @objectProperty({path: field('contributor'), list: true})\n  get contributors(): {id: string}[] {\n    return [];\n  }\n\n  @linkedProperty({path: field('reference'), list: true})\n  get references(): (string | {id: string})[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "PressRelease",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/PressRelease",
+      "extends": {
+        "id": "https://linked.cm/shape/field-notes/Article"
+      },
+      "targetClass": {
+        "id": "https://example.org/field/PressRelease"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/PressRelease.title",
+          "label": "title",
+          "path": {
+            "id": "https://example.org/field/title"
+          },
+          "maxLength": 80,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "minCount": 1,
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/PressRelease.contacts",
+          "label": "contacts",
+          "path": {
+            "id": "https://example.org/field/contact"
+          },
+          "minCount": 1,
+          "maxCount": 3,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/PressRelease.legacyId",
+          "label": "legacyId",
+          "path": {
+            "id": "https://example.org/field/legacyId"
+          },
+          "maxCount": 0,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "title",
+        "contacts",
+        "legacyId",
+        "status",
+        "rating",
+        "wordCount",
+        "tags",
+        "published",
+        "publishedOn",
+        "updatedAt",
+        "embargo",
+        "author",
+        "sections",
+        "related",
+        "topics",
+        "mainTopic",
+        "license",
+        "publisher",
+        "sources",
+        "location",
+        "extra",
+        "keywords",
+        "contributors",
+        "references",
+        "code",
+        "createdAt",
+        "remarks",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape({name: 'PressRelease'})\nexport class PressReleaseShape extends Article {\n  static targetClass = field('PressRelease');\n\n  /** Keeps the inherited datatype, minCount and maxCount. */\n  @literalProperty({path: field('title'), maxLength: 80})\n  get title(): string {\n    return '';\n  }\n\n  @literalProperty({path: field('contact'), datatype: xsd.string, minCount: 1, maxCount: 3})\n  get contacts(): string[] {\n    return [];\n  }\n\n  @disallowProperty\n  get legacyId(): string {\n    return '';\n  }\n}"
+    },
+    {
+      "name": "Route",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Route",
+      "targetClass": {
+        "id": "https://example.org/field/Route"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.iri",
+          "label": "iri",
+          "path": "https://example.org/field/iri",
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.prefixed",
+          "label": "prefixed",
+          "path": "field:prefixed",
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.sequence",
+          "label": "sequence",
+          "path": {
+            "seq": [
+              "field:a",
+              "field:b"
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.sequenceList",
+          "label": "sequenceList",
+          "path": {
+            "seq": [
+              {
+                "id": "https://example.org/field/a"
+              },
+              {
+                "id": "https://example.org/field/b"
+              },
+              {
+                "id": "https://example.org/field/c"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.alternative",
+          "label": "alternative",
+          "path": {
+            "alt": [
+              "field:a",
+              {
+                "seq": [
+                  "field:b",
+                  "field:c"
+                ]
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.previous",
+          "label": "previous",
+          "path": {
+            "inv": "field:next"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Route"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.zeroOrMore",
+          "label": "zeroOrMore",
+          "path": {
+            "zeroOrMore": "field:next"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Route"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.oneOrMore",
+          "label": "oneOrMore",
+          "path": {
+            "oneOrMore": "field:next"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Route"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.zeroOrOne",
+          "label": "zeroOrOne",
+          "path": {
+            "zeroOrOne": "field:next"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Route"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.negated",
+          "label": "negated",
+          "path": {
+            "negatedPropertySet": [
+              "field:next",
+              {
+                "inv": "field:next"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Route"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.grouped",
+          "label": "grouped",
+          "path": {
+            "seq": [
+              {
+                "alt": [
+                  "field:a",
+                  {
+                    "inv": "field:b"
+                  }
+                ]
+              },
+              {
+                "oneOrMore": "https://example.org/field/c"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.bracketed",
+          "label": "bracketed",
+          "path": {
+            "id": "urn:field:d"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.structured",
+          "label": "structured",
+          "path": {
+            "alt": [
+              {
+                "inv": {
+                  "id": "https://example.org/field/a"
+                }
+              },
+              {
+                "zeroOrOne": {
+                  "seq": [
+                    {
+                      "id": "https://example.org/field/b"
+                    },
+                    {
+                      "id": "https://example.org/field/c"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Route.aliases",
+          "label": "aliases",
+          "path": {
+            "id": "https://example.org/field/alias"
+          },
+          "equalsConstraint": {
+            "id": "https://example.org/field/iri"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "iri",
+        "prefixed",
+        "sequence",
+        "sequenceList",
+        "alternative",
+        "previous",
+        "zeroOrMore",
+        "oneOrMore",
+        "zeroOrOne",
+        "negated",
+        "grouped",
+        "bracketed",
+        "structured",
+        "aliases",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Route extends Shape {\n  static targetClass = field('Route');\n\n  @literalProperty({path: 'https://example.org/field/iri', maxCount: 1})\n  get iri(): string {\n    return '';\n  }\n\n  @literalProperty({path: 'field:prefixed', maxCount: 1})\n  get prefixed(): string {\n    return '';\n  }\n\n  @literalProperty({path: 'field:a/field:b'})\n  get sequence(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: [field('a'), field('b'), field('c')]})\n  get sequenceList(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: 'field:a|field:b/field:c'})\n  get alternative(): string[] {\n    return [];\n  }\n\n  @objectProperty({path: '^field:next', shape: Route})\n  get previous(): ShapeSet<Route> {\n    return null;\n  }\n\n  @objectProperty({path: 'field:next*', shape: Route})\n  get zeroOrMore(): ShapeSet<Route> {\n    return null;\n  }\n\n  @objectProperty({path: 'field:next+', shape: Route})\n  get oneOrMore(): ShapeSet<Route> {\n    return null;\n  }\n\n  @objectProperty({path: 'field:next?', shape: Route})\n  get zeroOrOne(): ShapeSet<Route> {\n    return null;\n  }\n\n  @objectProperty({path: '!(field:next|^field:next)', shape: Route})\n  get negated(): ShapeSet<Route> {\n    return null;\n  }\n\n  @literalProperty({path: '(field:a|^field:b)/<https://example.org/field/c>+'})\n  get grouped(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: '<urn:field:d>', maxCount: 1})\n  get bracketed(): string {\n    return '';\n  }\n\n  @literalProperty({path: {alt: [{inv: field('a')}, {zeroOrOne: {seq: [field('b'), field('c')]}}]}})\n  get structured(): string[] {\n    return [];\n  }\n\n  /** The values must equal those of another property. */\n  @literalProperty({path: field('alias'), equals: field('iri')})\n  get aliases(): string[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "Part",
+      "package": "acme.inventory",
+      "id": "https://acme.example.org/shape/acme-inventory/Part",
+      "propertyShapes": [
+        {
+          "id": "https://acme.example.org/shape/acme-inventory/Part.sku",
+          "label": "sku",
+          "path": {
+            "id": "https://example.org/field/sku"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "sku",
+        "label",
+        "type"
+      ],
+      "ts": "@acme.linkedShape\nexport class Part extends Shape {\n  @literalProperty({path: field('sku'), maxCount: 1})\n  get sku(): string {\n    return '';\n  }\n}"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "feature": "update.expression",
+  "title": "Values computed from the stored ones",
+  "cases": [
+    {
+      "id": "update.expression/callback",
+      "title": "a callback reads the current values",
+      "kind": "update",
+      "ts": "Dog.update((d) => ({guardDogLevel: d.guardDogLevel.plus(1)})).for(entity('d1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Dog\",\"mode\":\"for\",\"data\":{\"guardDogLevel\":[\"+\",{\"@path\":\"guardDogLevel\"},1]},\"targetId\":\"linked://tmp/entities/d1\"}"
+    },
+    {
+      "id": "update.expression/mixed",
+      "title": "constants and computed values",
+      "kind": "update",
+      "ts": "Person.update((p) => ({name: 'Bob', hobby: p.hobby.ucase()})).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Bob\",\"hobby\":[\"UCASE\",{\"@path\":\"hobby\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update.expression/nested-path",
+      "title": "a property of a related node",
+      "kind": "update",
+      "ts": "Person.update((p) => ({hobby: p.bestFriend.name.ucase()})).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update.expression/two-fields",
+      "title": "two fields through one relation",
+      "kind": "update",
+      "ts": "Person.update((p) => ({name: p.bestFriend.name.ucase(), hobby: p.bestFriend.hobby.lcase()})).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}],\"hobby\":[\"LCASE\",{\"@path\":\"bestFriend.hobby\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update.expression/now",
+      "title": "`Expr.now()` needs no callback",
+      "kind": "update",
+      "ts": "Person.update({birthDate: Expr.now() as any}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"birthDate\":[\"NOW\"]},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update.expression/if-then",
+      "title": "a conditional",
+      "kind": "update",
+      "ts": "Metric.update((m) => ({count: Expr.ifThen(m.count.gt(10), 10, m.count.plus(1))})).for(entity('m1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"mode\":\"for\",\"data\":{\"count\":[\"IF\",[\">\",{\"@path\":\"count\"},10],10,[\"+\",{\"@path\":\"count\"},1]]},\"targetId\":\"linked://tmp/entities/m1\"}"
+    },
+    {
+      "id": "update.expression/for-all",
+      "title": "on every instance",
+      "kind": "update",
+      "ts": "Metric.update((m) => ({count: m.count.plus(1)})).forAll()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"mode\":\"forAll\",\"data\":{\"count\":[\"+\",{\"@path\":\"count\"},1]}}"
+    },
+    {
+      "id": "update.expression/where",
+      "title": "on those that match",
+      "kind": "update",
+      "ts": "Metric.update((m) => ({count: m.count.plus(1)})).where((m) => m.count.lt(10))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"mode\":\"where\",\"data\":{\"count\":[\"+\",{\"@path\":\"count\"},1]},\"where\":{\"count\":{\"<\":10}}}"
+    },
+    {
+      "id": "update.expression/dates",
+      "title": "a date function",
+      "kind": "update",
+      "ts": "Metric.update((m) => ({count: m.joinedOn.year()})).for(entity('m1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"mode\":\"for\",\"data\":{\"count\":[\"YEAR\",{\"@path\":\"joinedOn\"}]},\"targetId\":\"linked://tmp/entities/m1\"}"
+    },
+    {
+      "id": "update.expression/aggregate",
+      "title": "an aggregate is written here; core refuses it when it runs the update",
+      "kind": "update",
+      "ts": "Metric.update({count: Expr.count() as any}).for(entity('m1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"mode\":\"for\",\"data\":{\"count\":[\"count\",{\"@path\":\"\"}]},\"targetId\":\"linked://tmp/entities/m1\"}"
+    }
+  ]
+}

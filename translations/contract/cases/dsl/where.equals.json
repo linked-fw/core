@@ -1,0 +1,135 @@
+{
+  "feature": "where.equals",
+  "title": "Equality",
+  "cases": [
+    {
+      "id": "where.equals/string",
+      "title": "a string",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"Semmy\"}}"
+    },
+    {
+      "id": "where.equals/integer",
+      "title": "an integer",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.equals(42))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":42}}"
+    },
+    {
+      "id": "where.equals/decimal",
+      "title": "a decimal",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.score).where((m) => m.score.equals(1.5))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\"],\"where\":{\"score\":1.5}}"
+    },
+    {
+      "id": "where.equals/boolean",
+      "title": "a boolean",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.equals(true))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"isRealPerson\":true}}"
+    },
+    {
+      "id": "where.equals/boolean-false",
+      "title": "false",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.equals(false))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"isRealPerson\":false}}"
+    },
+    {
+      "id": "where.equals/date-time",
+      "title": "a date and time",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.birthDate.equals(new Date('1990-05-17T08:30:15.250Z')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"birthDate\":{\"@date\":\"1990-05-17T08:30:15.250Z\"}}}"
+    },
+    {
+      "id": "where.equals/date",
+      "title": "an xsd:date property still writes the full timestamp",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2020-06-15')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"joinedOn\":{\"@date\":\"2020-06-15T00:00:00.000Z\"}}}"
+    },
+    {
+      "id": "where.equals/node",
+      "title": "a node",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.equals(entity('p3')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}"
+    },
+    {
+      "id": "where.equals/subject",
+      "title": "the subject: the empty path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.equals(entity('p1')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
+    },
+    {
+      "id": "where.equals/nested",
+      "title": "a nested path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.name.equals('Moa'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.name\":\"Moa\"}}"
+    },
+    {
+      "id": "where.equals/nested-node",
+      "title": "a node at the end of a path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.bestFriend.equals(entity('p3')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}"
+    },
+    {
+      "id": "where.equals/empty-string",
+      "title": "an empty string",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals(''))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"\"}}"
+    },
+    {
+      "id": "where.equals/path",
+      "title": "another property",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals(p.hobby))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@path\":\"hobby\"}}}"
+    },
+    {
+      "id": "where.equals/path-nested",
+      "title": "a property of another node",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals(p.bestFriend.name))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@path\":\"bestFriend.name\"}}}"
+    },
+    {
+      "id": "where.equals/eq",
+      "title": "`eq` is the same as `equals`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.eq(42))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":42}}"
+    },
+    {
+      "id": "where.equals/complex-path",
+      "title": "on a property with a complex path",
+      "kind": "select",
+      "ts": "PathNode.select((n) => n.friendName).where((n) => n.friendName.equals('Bea'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/PathNode\",\"fields\":[\"friendName\"],\"where\":{\"friendName\":\"Bea\"}}"
+    },
+    {
+      "id": "where.equals/cast",
+      "title": "through a cast",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.equals(3))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"firstPet.as(Dog).guardDogLevel\":3}}"
+    },
+    {
+      "id": "where.equals/node-invalid",
+      "title": "a relation compared with something that is no node",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.equals('p3' as never))",
+      "error": {
+        "name": "Error",
+        "message": "Invalid value for .equals(). \"p3\"",
+        "when": "serialize"
+      }
+    }
+  ]
+}

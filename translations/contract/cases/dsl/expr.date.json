@@ -1,0 +1,76 @@
+{
+  "feature": "expr.date",
+  "title": "Dates",
+  "cases": [
+    {
+      "id": "expr.date/year",
+      "title": "`year`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.birthDate.year()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"YEAR\",{\"@path\":\"birthDate\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/month",
+      "title": "`month`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.birthDate.month()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"MONTH\",{\"@path\":\"birthDate\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/day",
+      "title": "`day`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.birthDate.day()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"DAY\",{\"@path\":\"birthDate\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/hours",
+      "title": "`hours`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.birthDate.hours()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"HOURS\",{\"@path\":\"birthDate\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/minutes",
+      "title": "`minutes`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.birthDate.minutes()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"MINUTES\",{\"@path\":\"birthDate\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/seconds",
+      "title": "`seconds`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.birthDate.seconds()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"SECONDS\",{\"@path\":\"birthDate\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/timezone",
+      "title": "`timezone`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.birthDate.timezone()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"TIMEZONE\",{\"@path\":\"birthDate\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/tz",
+      "title": "`tz`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.birthDate.tz()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"TZ\",{\"@path\":\"birthDate\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/date-property",
+      "title": "on an xsd:date property",
+      "kind": "select",
+      "ts": "Metric.select((m) => ({x: m.joinedOn.year()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"YEAR\",{\"@path\":\"joinedOn\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.date/where",
+      "title": "in a condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.birthDate.year().gte(2000))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\">=\",[\"YEAR\",{\"@path\":\"birthDate\"}],2000]}"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "feature": "where.compare",
+  "title": "Comparison operators",
+  "cases": [
+    {
+      "id": "where.compare/neq",
+      "title": "`neq`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.neq(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"!=\":1}}}"
+    },
+    {
+      "id": "where.compare/not-equals",
+      "title": "`notEquals`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.notEquals(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"!=\":1}}}"
+    },
+    {
+      "id": "where.compare/neq-string",
+      "title": "not equal to a string",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.neq('Alice'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"!=\":\"Alice\"}}}"
+    },
+    {
+      "id": "where.compare/neq-boolean",
+      "title": "not equal to a boolean",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.neq(true))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"isRealPerson\":{\"!=\":true}}}"
+    },
+    {
+      "id": "where.compare/gt",
+      "title": "`gt`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.gt(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">\":1}}}"
+    },
+    {
+      "id": "where.compare/greater-than",
+      "title": "`greaterThan`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.greaterThan(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">\":1}}}"
+    },
+    {
+      "id": "where.compare/gte",
+      "title": "`gte`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.gte(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">=\":1}}}"
+    },
+    {
+      "id": "where.compare/greater-than-or-equal",
+      "title": "`greaterThanOrEqual`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.greaterThanOrEqual(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">=\":1}}}"
+    },
+    {
+      "id": "where.compare/lt",
+      "title": "`lt`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.lt(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"<\":1}}}"
+    },
+    {
+      "id": "where.compare/less-than",
+      "title": "`lessThan`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.lessThan(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"<\":1}}}"
+    },
+    {
+      "id": "where.compare/lte",
+      "title": "`lte`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.lte(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"<=\":1}}}"
+    },
+    {
+      "id": "where.compare/less-than-or-equal",
+      "title": "`lessThanOrEqual`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.lessThanOrEqual(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"<=\":1}}}"
+    },
+    {
+      "id": "where.compare/date",
+      "title": "a date",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.birthDate.gt(new Date('2000-01-01')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"birthDate\":{\">\":{\"@date\":\"2000-01-01T00:00:00.000Z\"}}}}"
+    },
+    {
+      "id": "where.compare/string",
+      "title": "strings compare too",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.lt('M'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"<\":\"M\"}}}"
+    },
+    {
+      "id": "where.compare/path",
+      "title": "against another property",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.score.gt(m.rating as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"score\":{\">\":{\"@path\":\"rating\"}}}}"
+    },
+    {
+      "id": "where.compare/nested",
+      "title": "on a nested path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.birthDate.lte(new Date('2000-01-01')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.birthDate\":{\"<=\":{\"@date\":\"2000-01-01T00:00:00.000Z\"}}}}"
+    },
+    {
+      "id": "where.compare/range",
+      "title": "two bounds on one property do not merge into one key",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.gte(1).and(m.count.lt(10)))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"and\":[{\"count\":{\">=\":1}},{\"count\":{\"<\":10}}]}}"
+    }
+  ]
+}

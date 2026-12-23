@@ -1,0 +1,92 @@
+{
+  "feature": "triples.terms",
+  "title": "Which terms of a list occur",
+  "cases": [
+    {
+      "id": "triples.terms/objects",
+      "title": "as objects",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([field('A'), field('B')]).from('urn:graph:a').toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\",\"https://example.org/field/B\"],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/objects-predicate",
+      "title": "as objects of a predicate",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([field('A'), field('B')]).withPredicate(field('topic')).from('urn:graph:a').toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"predicate\":\"https://example.org/field/topic\",\"objects\":[\"https://example.org/field/A\",\"https://example.org/field/B\"],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/predicates",
+      "title": "as predicates",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.withPredicate([field('a'), field('b')]).from('urn:graph:a').toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"predicates\":[\"https://example.org/field/a\",\"https://example.org/field/b\"],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/predicates-node",
+      "title": "as predicates of a subject",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.forNode(entity('p1')).withPredicate([field('a'), field('b')]).toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"subject\":\"linked://tmp/entities/p1\",\"predicates\":[\"https://example.org/field/a\",\"https://example.org/field/b\"]}"
+    },
+    {
+      "id": "triples.terms/limit-dropped",
+      "title": "a limit is dropped",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([field('A')]).from('urn:graph:a').limit(5).toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\"],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/repeats",
+      "title": "repeated terms",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([field('A'), field('A')]).from('urn:graph:a').toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\"],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/which-exist",
+      "title": "`whichExist` sends it",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([field('A')]).from('urn:graph:a').whichExist()",
+      "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\"],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/exists",
+      "title": "`exists` sends it too",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([field('A')]).from('urn:graph:a').exists()",
+      "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\"],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/two-lists",
+      "title": "two lists",
+      "ts": "TriplesBuilder.toNode([field('A')]).withPredicate([field('b')])",
+      "error": {
+        "name": "Error",
+        "message": "Invalid triples query: objects and predicates are both lists; a terms read lists the terms of one position.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "triples.terms/exec",
+      "title": "a terms read has no triples",
+      "ts": "TriplesBuilder.toNode([field('A')]).from('urn:graph:a').exec()",
+      "error": {
+        "name": "Error",
+        "message": "A terms read (toNode([…]) or withPredicate([…])) answers which of its terms occur, not triples: send it with whichExist(). To read triples, name one term.",
+        "when": "send"
+      }
+    },
+    {
+      "id": "triples.terms/one-term",
+      "title": "`whichExist` without a list",
+      "ts": "TriplesBuilder.toNode(field('A')).from('urn:graph:a').whichExist()",
+      "error": {
+        "name": "Error",
+        "message": "whichExist() answers which terms of a list occur; build the read with a list: toNode([{id}, …]) or withPredicate([{id}, …]). For one term, use exists().",
+        "when": "send"
+      }
+    }
+  ]
+}

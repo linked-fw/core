@@ -1,0 +1,162 @@
+{
+  "feature": "select.fields",
+  "title": "Selecting paths",
+  "cases": [
+    {
+      "id": "select.fields/none",
+      "title": "no selection at all: no `fields` key",
+      "kind": "select",
+      "ts": "Person.select()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\"}"
+    },
+    {
+      "id": "select.fields/literal",
+      "title": "one literal property",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.fields/literal-array",
+      "title": "one property in a list is the same as one property",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.fields/literals",
+      "title": "several properties, in the order they are written",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.hobby, p.name, p.birthDate, p.isRealPerson])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\",\"name\",\"birthDate\",\"isRealPerson\"]}"
+    },
+    {
+      "id": "select.fields/literal-set",
+      "title": "a multi-valued literal",
+      "kind": "select",
+      "ts": "Person.select((p) => p.nickNames)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"nickNames\"]}"
+    },
+    {
+      "id": "select.fields/relation",
+      "title": "a single-valued relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.bestFriend)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend\"]}"
+    },
+    {
+      "id": "select.fields/relation-set",
+      "title": "a multi-valued relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\"]}"
+    },
+    {
+      "id": "select.fields/nested",
+      "title": "a path through a single-valued relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.bestFriend.name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.name\"]}"
+    },
+    {
+      "id": "select.fields/nested-set",
+      "title": "a path through a multi-valued relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.name\"]}"
+    },
+    {
+      "id": "select.fields/deep",
+      "title": "a path of four segments",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.bestFriend.bestFriend.name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.bestFriend.bestFriend.name\"]}"
+    },
+    {
+      "id": "select.fields/mixed",
+      "title": "literals, relations and nested paths together",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name, p.friends, p.bestFriend.name, p.friends.friends.name])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\",\"bestFriend.name\",\"friends.friends.name\"]}"
+    },
+    {
+      "id": "select.fields/same-relation",
+      "title": "two paths through one relation stay two entries",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.bestFriend.name, p.bestFriend.hobby])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.name\",\"bestFriend.hobby\"]}"
+    },
+    {
+      "id": "select.fields/duplicate",
+      "title": "a path selected twice is written twice",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name, p.name])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"name\"]}"
+    },
+    {
+      "id": "select.fields/subject",
+      "title": "the subject itself: the empty path",
+      "kind": "select",
+      "ts": "Person.select((p) => [p, p.name])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"\",\"name\"]}",
+      "undecodable": "Property '' not found on shape 'Person' while resolving path ''"
+    },
+    {
+      "id": "select.fields/every-datatype",
+      "title": "decimal, double, long, integer, date and a numeric set",
+      "kind": "select",
+      "ts": "Metric.select((m) => [m.score, m.rating, m.views, m.count, m.joinedOn, m.scores])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}"
+    },
+    {
+      "id": "select.fields/complex-paths",
+      "title": "a property with a complex path is still written by its label",
+      "kind": "select",
+      "ts": "PathNode.select((n) => [n.friendName, n.contact, n.knownByName, n.reportNames, n.knowsChainNames, n.maybeKnownNames])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/PathNode\",\"fields\":[\"friendName\",\"contact\",\"knownByName\",\"reportNames\",\"knowsChainNames\",\"maybeKnownNames\"]}"
+    },
+    {
+      "id": "select.fields/path-forms",
+      "title": "the same for every other path form",
+      "kind": "select",
+      "ts": "Route.select((r) => [r.iri, r.prefixed, r.sequence, r.alternative, r.previous.iri, r.zeroOrMore, r.negated.previous, r.grouped, r.bracketed])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Route\",\"fields\":[\"iri\",\"prefixed\",\"sequence\",\"alternative\",\"previous.iri\",\"zeroOrMore\",\"negated.previous\",\"grouped\",\"bracketed\"]}"
+    },
+    {
+      "id": "select.fields/list",
+      "title": "list properties are read as whole lists",
+      "kind": "select",
+      "ts": "Article.select((a) => [a.keywords, a.contributors, a.references])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"keywords\",\"contributors\",\"references\"]}"
+    },
+    {
+      "id": "select.fields/list-nested",
+      "title": "a list property at the end of a path",
+      "kind": "select",
+      "ts": "Article.select((a) => a.related.keywords)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"related.keywords\"]}"
+    },
+    {
+      "id": "select.fields/inherited",
+      "title": "inherited and overridden properties are written by label",
+      "kind": "select",
+      "ts": "PressReleaseShape.select((r) => [r.title, r.code, r.contacts, r.author.name])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/PressRelease\",\"fields\":[\"title\",\"code\",\"contacts\",\"author.name\"]}"
+    },
+    {
+      "id": "select.fields/root-shape-properties",
+      "title": "`label` and `type` are inherited from the root shape",
+      "kind": "select",
+      "ts": "SelectBuilder.from(Person).select(['label', 'type'])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"label\",\"type\"]}"
+    },
+    {
+      "id": "select.fields/empty-list",
+      "title": "an empty selection writes an empty list",
+      "kind": "select",
+      "ts": "Person.select(() => [] as never[])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[]}",
+      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\"}"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "feature": "create.nested",
+  "title": "Creating nodes inside nodes",
+  "cases": [
+    {
+      "id": "create.nested/object",
+      "title": "a nested description",
+      "kind": "create",
+      "ts": "Person.create({name: 'Moa', bestFriend: {name: 'Jinx'}})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"name\":\"Jinx\"}}}"
+    },
+    {
+      "id": "create.nested/list",
+      "title": "references and descriptions in one list",
+      "kind": "create",
+      "ts": "Person.create({friends: [entity('p2'), {name: 'New Friend'}]})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"name\":\"New Friend\"}]}}}"
+    },
+    {
+      "id": "create.nested/deep",
+      "title": "three levels",
+      "kind": "create",
+      "ts": "Person.create({name: 'A', bestFriend: {name: 'B', bestFriend: {name: 'C', friends: [{name: 'D'}]}}})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"A\",\"bestFriend\":{\"name\":\"B\",\"bestFriend\":{\"name\":\"C\",\"friends\":{\"@list\":[{\"name\":\"D\"}]}}}}}"
+    },
+    {
+      "id": "create.nested/id",
+      "title": "a nested node with a chosen id",
+      "kind": "create",
+      "ts": "Person.create({name: 'Moa', bestFriend: {id: 'https://data.example.org/jinx', name: 'Jinx'}})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"__id\":\"https://data.example.org/jinx\",\"name\":\"Jinx\"}}}"
+    },
+    {
+      "id": "create.nested/id-reserved-key",
+      "title": "the same with the reserved key",
+      "kind": "create",
+      "ts": "Person.create({name: 'Moa', bestFriend: {__id: 'https://data.example.org/jinx', name: 'Jinx'} as any})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"__id\":\"https://data.example.org/jinx\",\"name\":\"Jinx\"}}}"
+    },
+    {
+      "id": "create.nested/id-only",
+      "title": "only an id: a reference",
+      "kind": "create",
+      "ts": "Person.create({name: 'Moa', bestFriend: {id: 'https://data.example.org/jinx'}})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"@id\":\"https://data.example.org/jinx\"}}}"
+    },
+    {
+      "id": "create.nested/subclass",
+      "title": "a nested node of a sub-shape: `shape` names it, `__shape` writes it",
+      "kind": "create",
+      "ts": "Person.create({name: 'Moa', pets: [{shape: Dog, guardDogLevel: 3} as any]})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"pets\":{\"@list\":[{\"__shape\":\"https://linked.cm/shape/core/Dog\",\"guardDogLevel\":3}]}}}"
+    },
+    {
+      "id": "create.nested/subclass-with-id",
+      "title": "`__id`, then `__shape`, then the properties",
+      "kind": "create",
+      "ts": "Person.create({name: 'Moa', firstPet: {guardDogLevel: 3, shape: Dog, id: 'https://data.example.org/rex'} as any})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"firstPet\":{\"__id\":\"https://data.example.org/rex\",\"__shape\":\"https://linked.cm/shape/core/Dog\",\"guardDogLevel\":3}}}"
+    },
+    {
+      "id": "create.nested/same-shape",
+      "title": "naming the declared shape writes nothing",
+      "kind": "create",
+      "ts": "Person.create({name: 'Moa', bestFriend: {shape: Person, name: 'Jinx'} as any})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"name\":\"Jinx\"}}}"
+    },
+    {
+      "id": "create.nested/shape-for-unshaped",
+      "title": "a relation that declares no shape needs one",
+      "kind": "update",
+      "ts": "Article.update({mainTopic: {shape: Topic, name: 'Birds'} as any}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"mainTopic\":{\"__shape\":\"https://linked.cm/shape/field-notes/Topic\",\"name\":\"Birds\"}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "create.nested/owned",
+      "title": "owned structure",
+      "kind": "update",
+      "ts": "Article.update({sections: [{heading: 'One', position: 1, subsections: [{heading: 'One.a', position: 1}]}]}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"sections\":{\"@list\":[{\"heading\":\"One\",\"position\":1,\"subsections\":{\"@list\":[{\"heading\":\"One.a\",\"position\":1}]}}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "create.nested/unshaped",
+      "title": "a description for a relation without a shape",
+      "ts": "Article.update({mainTopic: {name: 'Birds'} as any}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Cannot validate the value of 'mainTopic' of 'https://linked.cm/shape/field-notes/Article': the property declares no shape for its values. Add a 'shape' to its @objectProperty decorator, or give the value a 'shape' key.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "create.nested/foreign-shape",
+      "title": "a shape that is not a sub-shape of the declared one",
+      "ts": "Person.create({name: 'Moa', firstPet: {shape: Metric, count: 1} as any})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Invalid property key: count. The shape Pet does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "create.nested/unknown-nested",
+      "title": "an unknown property of a nested node",
+      "ts": "Person.create({bestFriend: {nope: 1} as any})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Invalid property key: nope. The shape Person does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "create.nested/nested-list",
+      "title": "a list inside a list",
+      "ts": "Person.create({friends: [[entity('p2')]] as any})",
+      "error": {
+        "name": "Error",
+        "message": "Nested arrays are not allowed as values of keys",
+        "when": "serialize"
+      }
+    }
+  ]
+}

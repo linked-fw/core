@@ -1,0 +1,1769 @@
+{
+  "features": [
+    {
+      "id": "shape.iri",
+      "layer": "dsl",
+      "title": "The IRIs of shapes",
+      "cases": [
+        "shape.iri/package",
+        "shape.iri/own-root",
+        "shape.iri/explicit-name"
+      ],
+      "shapes": [
+        "Article",
+        "Part",
+        "PressRelease",
+        "Article.title",
+        "Part.sku"
+      ]
+    },
+    {
+      "id": "shape.options",
+      "layer": "dsl",
+      "title": "Options of a shape",
+      "cases": [],
+      "shapes": [
+        "Topic",
+        "Section",
+        "Entry",
+        "Article",
+        "Part"
+      ]
+    },
+    {
+      "id": "shape.cardinality",
+      "layer": "dsl",
+      "title": "Cardinality",
+      "cases": [],
+      "shapes": [
+        "Entry.code",
+        "Article.title",
+        "Article.tags",
+        "PressRelease.contacts"
+      ]
+    },
+    {
+      "id": "shape.literal",
+      "layer": "dsl",
+      "title": "Literal properties and datatypes",
+      "cases": [],
+      "shapes": [
+        "Person.name",
+        "Person.birthDate",
+        "Person.isRealPerson",
+        "Metric.score",
+        "Metric.rating",
+        "Metric.views",
+        "Metric.count",
+        "Metric.joinedOn",
+        "Article.embargo"
+      ]
+    },
+    {
+      "id": "shape.relation",
+      "layer": "dsl",
+      "title": "Relations: value shape, class, both or neither",
+      "cases": [],
+      "shapes": [
+        "Person.bestFriend",
+        "Person.friends",
+        "Article.author",
+        "Article.topics",
+        "Article.license"
+      ]
+    },
+    {
+      "id": "shape.node-kind",
+      "layer": "dsl",
+      "title": "Node kinds",
+      "cases": [],
+      "shapes": [
+        "Article.sources",
+        "Article.location",
+        "Article.extra",
+        "Article.license"
+      ]
+    },
+    {
+      "id": "shape.owned",
+      "layer": "dsl",
+      "title": "Owned values",
+      "cases": [],
+      "shapes": [
+        "Article.sections",
+        "Section.subsections",
+        "Section"
+      ]
+    },
+    {
+      "id": "shape.constraints",
+      "layer": "dsl",
+      "title": "Value constraints",
+      "cases": [],
+      "shapes": [
+        "Entry.code",
+        "Article.status",
+        "Article.rating",
+        "Article.wordCount",
+        "Article.tags",
+        "Article.publishedOn",
+        "Article.license",
+        "Article.publisher",
+        "Route.aliases"
+      ]
+    },
+    {
+      "id": "shape.display",
+      "layer": "dsl",
+      "title": "Names, order, groups and display hints",
+      "cases": [],
+      "shapes": [
+        "Entry.code",
+        "Entry.createdAt",
+        "Entry.remarks",
+        "Article.sections"
+      ]
+    },
+    {
+      "id": "shape.lists",
+      "layer": "dsl",
+      "title": "List properties",
+      "cases": [
+        "shape.lists/with-shape",
+        "shape.lists/with-datatype",
+        "shape.lists/with-max-count",
+        "shape.lists/with-node-kind"
+      ],
+      "shapes": [
+        "Article.keywords",
+        "Article.contributors",
+        "Article.references"
+      ]
+    },
+    {
+      "id": "shape.paths",
+      "layer": "dsl",
+      "title": "Property paths",
+      "cases": [
+        "shape.paths/empty-step",
+        "shape.paths/no-iri",
+        "shape.paths/unclosed"
+      ],
+      "shapes": [
+        "Route.iri",
+        "Route.prefixed",
+        "Route.sequence",
+        "Route.sequenceList",
+        "Route.alternative",
+        "Route.previous",
+        "Route.zeroOrMore",
+        "Route.oneOrMore",
+        "Route.zeroOrOne",
+        "Route.negated",
+        "Route.grouped",
+        "Route.bracketed",
+        "Route.structured",
+        "PathNode.friendName"
+      ]
+    },
+    {
+      "id": "shape.inheritance",
+      "layer": "dsl",
+      "title": "Inheritance: overrides may only narrow",
+      "cases": [
+        "shape.inheritance/lower-min",
+        "shape.inheritance/higher-max",
+        "shape.inheritance/other-datatype",
+        "shape.inheritance/other-path",
+        "shape.inheritance/other-shape",
+        "shape.inheritance/wider-kind",
+        "shape.inheritance/not-owned",
+        "shape.inheritance/list",
+        "shape.inheritance/deactivate",
+        "shape.inheritance/same-path"
+      ],
+      "shapes": [
+        "Employee",
+        "Employee.bestFriend",
+        "PressRelease",
+        "PressRelease.title",
+        "PressRelease.legacyId",
+        "Dog"
+      ]
+    },
+    {
+      "id": "shape.labels",
+      "layer": "dsl",
+      "title": "Labels that are refused",
+      "cases": [
+        "shape.labels/dollar",
+        "shape.labels/and"
+      ]
+    },
+    {
+      "id": "shape.owned-refusals",
+      "layer": "dsl",
+      "title": "Ownership needs a shape",
+      "cases": [
+        "shape.owned-refusals/without-shape"
+      ]
+    },
+    {
+      "id": "select.fields",
+      "layer": "dsl",
+      "title": "Selecting paths",
+      "cases": [
+        "select.fields/none",
+        "select.fields/literal",
+        "select.fields/literal-array",
+        "select.fields/literals",
+        "select.fields/literal-set",
+        "select.fields/relation",
+        "select.fields/relation-set",
+        "select.fields/nested",
+        "select.fields/nested-set",
+        "select.fields/deep",
+        "select.fields/mixed",
+        "select.fields/same-relation",
+        "select.fields/duplicate",
+        "select.fields/subject",
+        "select.fields/every-datatype",
+        "select.fields/complex-paths",
+        "select.fields/path-forms",
+        "select.fields/list",
+        "select.fields/list-nested",
+        "select.fields/inherited",
+        "select.fields/root-shape-properties",
+        "select.fields/empty-list"
+      ]
+    },
+    {
+      "id": "select.object",
+      "layer": "dsl",
+      "title": "Named fields (an object result)",
+      "cases": [
+        "select.object/names",
+        "select.object/same-name",
+        "select.object/nested",
+        "select.object/relation",
+        "select.object/subject",
+        "select.object/key-order",
+        "select.object/unusual-keys"
+      ]
+    },
+    {
+      "id": "select.subselect",
+      "layer": "dsl",
+      "title": "Sub-selects on a relation",
+      "cases": [
+        "select.subselect/one",
+        "select.subselect/list",
+        "select.subselect/single-valued",
+        "select.subselect/object",
+        "select.subselect/named",
+        "select.subselect/nested",
+        "select.subselect/siblings",
+        "select.subselect/nested-path-inside",
+        "select.subselect/after-path",
+        "select.subselect/empty",
+        "select.subselect/absent-items",
+        "select.subselect/member-itself",
+        "select.subselect/across-packages",
+        "select.subselect/subclass"
+      ]
+    },
+    {
+      "id": "select.class-relation",
+      "layer": "dsl",
+      "title": "Relations that name a class instead of a shape",
+      "cases": [
+        "select.class-relation/relation",
+        "select.class-relation/root-properties",
+        "select.class-relation/path",
+        "select.class-relation/path-single",
+        "select.class-relation/subselect",
+        "select.class-relation/subselect-root",
+        "select.class-relation/filter",
+        "select.class-relation/quantifier",
+        "select.class-relation/nested-quantifier",
+        "select.class-relation/equals",
+        "select.class-relation/sort",
+        "select.class-relation/own-property"
+      ]
+    },
+    {
+      "id": "select.all",
+      "layer": "dsl",
+      "title": "Selecting every property",
+      "cases": [
+        "select.all/shape",
+        "select.all/subclass",
+        "select.all/three-levels",
+        "select.all/builder",
+        "select.all/relation",
+        "select.all/relation-set",
+        "select.all/cast",
+        "select.all/filtered",
+        "select.all/no-properties"
+      ]
+    },
+    {
+      "id": "select.inline-filter",
+      "layer": "dsl",
+      "title": "Filters inside a selected path (`where` on a segment)",
+      "cases": [
+        "select.inline-filter/relation",
+        "select.inline-filter/then-path",
+        "select.inline-filter/second-segment",
+        "select.inline-filter/first-of-three",
+        "select.inline-filter/subselect",
+        "select.inline-filter/nested-subselects",
+        "select.inline-filter/named",
+        "select.inline-filter/and",
+        "select.inline-filter/expression",
+        "select.inline-filter/quantifier",
+        "select.inline-filter/literal",
+        "select.inline-filter/literal-nested",
+        "select.inline-filter/member-itself",
+        "select.inline-filter/member-one-of",
+        "select.inline-filter/count",
+        "select.inline-filter/twice",
+        "select.inline-filter/not-a-condition"
+      ]
+    },
+    {
+      "id": "select.size",
+      "layer": "dsl",
+      "title": "Counting the values of a property",
+      "cases": [
+        "select.size/relation",
+        "select.size/literal",
+        "select.size/nested",
+        "select.size/named",
+        "select.size/subselect",
+        "select.size/two",
+        "select.size/label"
+      ]
+    },
+    {
+      "id": "select.nested-paging",
+      "layer": "dsl",
+      "title": "Sorting and paging inside a sub-select",
+      "cases": [
+        "select.nested-paging/limit",
+        "select.nested-paging/limit-offset",
+        "select.nested-paging/order-label",
+        "select.nested-paging/order-direction",
+        "select.nested-paging/order-list",
+        "select.nested-paging/order-callback",
+        "select.nested-paging/order-callback-list",
+        "select.nested-paging/everything",
+        "select.nested-paging/two-levels",
+        "select.nested-paging/zero"
+      ]
+    },
+    {
+      "id": "select.cast",
+      "layer": "dsl",
+      "title": "Reading a relation as a sub-shape (`as`)",
+      "cases": [
+        "select.cast/set",
+        "select.cast/single",
+        "select.cast/inherited-property",
+        "select.cast/alone",
+        "select.cast/nested",
+        "select.cast/to-employee",
+        "select.cast/deeper-shape",
+        "select.cast/unrelated-base",
+        "select.cast/subselect",
+        "select.cast/subselect-named",
+        "select.cast/filter",
+        "select.cast/filter-then-subselect",
+        "select.cast/two-casts"
+      ]
+    },
+    {
+      "id": "select.type",
+      "layer": "dsl",
+      "title": "The types of a node (`$type()`)",
+      "cases": [
+        "select.type/subject",
+        "select.type/named",
+        "select.type/nested",
+        "select.type/subselect",
+        "select.type/label",
+        "select.type/where",
+        "select.type/where-both",
+        "select.type/where-not",
+        "select.type/where-some",
+        "select.type/where-none",
+        "select.type/where-nested",
+        "select.type/where-in-quantifier",
+        "select.type/sort"
+      ]
+    },
+    {
+      "id": "select.preload",
+      "layer": "dsl",
+      "title": "Preloading what a component needs",
+      "cases": [
+        "select.preload/field",
+        "select.preload/field-set",
+        "select.preload/fieldset-component",
+        "select.preload/builder",
+        "select.preload/builder-two",
+        "select.preload/builder-alone"
+      ]
+    },
+    {
+      "id": "select.target",
+      "layer": "dsl",
+      "title": "Reading named nodes",
+      "cases": [
+        "select.target/reference",
+        "select.target/string",
+        "select.target/prefixed",
+        "select.target/reference-not-expanded",
+        "select.target/null",
+        "select.target/several",
+        "select.target/several-strings",
+        "select.target/several-none",
+        "select.target/all-after-one",
+        "select.target/one-after-several",
+        "select.target/one",
+        "select.target/one-filtered",
+        "select.target/one-after-limit",
+        "select.target/unknown-prefix",
+        "select.target/no-iri"
+      ]
+    },
+    {
+      "id": "select.paging",
+      "layer": "dsl",
+      "title": "Limit and offset",
+      "cases": [
+        "select.paging/limit",
+        "select.paging/offset",
+        "select.paging/both",
+        "select.paging/zero",
+        "select.paging/last-wins"
+      ]
+    },
+    {
+      "id": "select.sort",
+      "layer": "dsl",
+      "title": "Sorting",
+      "cases": [
+        "select.sort/ascending",
+        "select.sort/descending",
+        "select.sort/several",
+        "select.sort/nested",
+        "select.sort/relation",
+        "select.sort/subject",
+        "select.sort/subject-last",
+        "select.sort/old-name",
+        "select.sort/expression",
+        "select.sort/expression-and-path",
+        "select.sort/filtered",
+        "select.sort/filtered-second",
+        "select.sort/filtered-and",
+        "select.sort/filtered-cast",
+        "select.sort/cast",
+        "select.sort/replaced",
+        "select.sort/aggregate",
+        "select.sort/string",
+        "select.sort/nothing"
+      ]
+    },
+    {
+      "id": "select.minus",
+      "layer": "dsl",
+      "title": "Leaving instances out (`minus`)",
+      "cases": [
+        "select.minus/shape",
+        "select.minus/condition",
+        "select.minus/condition-and",
+        "select.minus/condition-quantifier",
+        "select.minus/condition-term",
+        "select.minus/property",
+        "select.minus/properties",
+        "select.minus/nested",
+        "select.minus/nested-mixed",
+        "select.minus/relation",
+        "select.minus/inherited",
+        "select.minus/several"
+      ]
+    },
+    {
+      "id": "select.graphs",
+      "layer": "dsl",
+      "title": "Reading from named graphs (`from`)",
+      "cases": [
+        "select.graphs/one",
+        "select.graphs/several",
+        "select.graphs/portable",
+        "select.graphs/urn",
+        "select.graphs/last",
+        "select.graphs/replaced",
+        "select.graphs/empty",
+        "select.graphs/relative",
+        "select.graphs/spaces"
+      ]
+    },
+    {
+      "id": "select.builder",
+      "layer": "dsl",
+      "title": "Building a select from strings",
+      "cases": [
+        "select.builder/labels",
+        "select.builder/shape-iri",
+        "select.builder/iri-callback",
+        "select.builder/fieldset",
+        "select.builder/replaced",
+        "select.builder/where-replaced",
+        "select.builder/everything",
+        "select.builder/unknown-shape",
+        "select.builder/unknown-label",
+        "select.builder/unknown-property",
+        "select.builder/unknown-nested"
+      ]
+    },
+    {
+      "id": "select.combinations",
+      "layer": "dsl",
+      "title": "Features together",
+      "cases": [
+        "select.combinations/subselect-three",
+        "select.combinations/subselect-single-three",
+        "select.combinations/path-and-subselect",
+        "select.combinations/two-subselects",
+        "select.combinations/subselect-one",
+        "select.combinations/minus-chain",
+        "select.combinations/minus-mixed",
+        "select.combinations/computed-named",
+        "select.combinations/computed-nested",
+        "select.combinations/computed-in-list",
+        "select.combinations/named-where-computed",
+        "select.combinations/named-where-arithmetic",
+        "select.combinations/named-where-range",
+        "select.combinations/named-where-mixed",
+        "select.combinations/named-where-nested",
+        "select.combinations/computed-field-and-where",
+        "select.combinations/report"
+      ]
+    },
+    {
+      "id": "select.list-refusals",
+      "layer": "dsl",
+      "title": "What a list property cannot do",
+      "cases": [
+        "select.list-refusals/equals",
+        "select.list-refusals/one-of",
+        "select.list-refusals/count-distinct",
+        "select.list-refusals/select",
+        "select.list-refusals/where",
+        "select.list-refusals/as"
+      ]
+    },
+    {
+      "id": "transactions",
+      "layer": "dsl",
+      "title": "Queries that run in a store transaction",
+      "cases": [
+        "transactions/select",
+        "transactions/create",
+        "transactions/update",
+        "transactions/delete",
+        "transactions/count",
+        "transactions/same-again",
+        "transactions/other-id",
+        "transactions/empty-id"
+      ]
+    },
+    {
+      "id": "where.equals",
+      "layer": "dsl",
+      "title": "Equality",
+      "cases": [
+        "where.equals/string",
+        "where.equals/integer",
+        "where.equals/decimal",
+        "where.equals/boolean",
+        "where.equals/boolean-false",
+        "where.equals/date-time",
+        "where.equals/date",
+        "where.equals/node",
+        "where.equals/subject",
+        "where.equals/nested",
+        "where.equals/nested-node",
+        "where.equals/empty-string",
+        "where.equals/path",
+        "where.equals/path-nested",
+        "where.equals/eq",
+        "where.equals/complex-path",
+        "where.equals/cast",
+        "where.equals/node-invalid"
+      ]
+    },
+    {
+      "id": "where.implicit-some",
+      "layer": "dsl",
+      "title": "A condition on a multi-valued path holds when some value meets it",
+      "cases": [
+        "where.implicit-some/literal-set",
+        "where.implicit-some/through-relation",
+        "where.implicit-some/through-two",
+        "where.implicit-some/relation-set",
+        "where.implicit-some/relation-set-not",
+        "where.implicit-some/nested-relation-set"
+      ]
+    },
+    {
+      "id": "where.compare",
+      "layer": "dsl",
+      "title": "Comparison operators",
+      "cases": [
+        "where.compare/neq",
+        "where.compare/not-equals",
+        "where.compare/neq-string",
+        "where.compare/neq-boolean",
+        "where.compare/gt",
+        "where.compare/greater-than",
+        "where.compare/gte",
+        "where.compare/greater-than-or-equal",
+        "where.compare/lt",
+        "where.compare/less-than",
+        "where.compare/lte",
+        "where.compare/less-than-or-equal",
+        "where.compare/date",
+        "where.compare/string",
+        "where.compare/path",
+        "where.compare/nested",
+        "where.compare/range"
+      ]
+    },
+    {
+      "id": "where.one-of",
+      "layer": "dsl",
+      "title": "Membership",
+      "cases": [
+        "where.one-of/strings",
+        "where.one-of/not-strings",
+        "where.one-of/numbers",
+        "where.one-of/dates",
+        "where.one-of/nodes",
+        "where.one-of/not-nodes",
+        "where.one-of/subject",
+        "where.one-of/subject-not",
+        "where.one-of/computed-members",
+        "where.one-of/empty",
+        "where.one-of/computed",
+        "where.one-of/computed-not",
+        "where.one-of/negated"
+      ]
+    },
+    {
+      "id": "where.logic",
+      "layer": "dsl",
+      "title": "Combining conditions",
+      "cases": [
+        "where.logic/and",
+        "where.logic/and-operators",
+        "where.logic/and-same-key",
+        "where.logic/and-three",
+        "where.logic/and-four",
+        "where.logic/and-right-nested",
+        "where.logic/and-pairs",
+        "where.logic/or",
+        "where.logic/or-three",
+        "where.logic/or-then-and",
+        "where.logic/or-of-ands",
+        "where.logic/not",
+        "where.logic/not-function",
+        "where.logic/not-and",
+        "where.logic/not-or",
+        "where.logic/not-inside-and",
+        "where.logic/or-inside-and",
+        "where.logic/double-not",
+        "where.logic/boolean-property",
+        "where.logic/boolean-property-not",
+        "where.logic/boolean-property-or"
+      ]
+    },
+    {
+      "id": "where.quantifiers",
+      "layer": "dsl",
+      "title": "Conditions on the members of a relation",
+      "cases": [
+        "where.quantifiers/some",
+        "where.quantifiers/every",
+        "where.quantifiers/none",
+        "where.quantifiers/some-and",
+        "where.quantifiers/every-or",
+        "where.quantifiers/nested-path",
+        "where.quantifiers/set-of-set",
+        "where.quantifiers/member-path",
+        "where.quantifiers/member-itself",
+        "where.quantifiers/member-one-of",
+        "where.quantifiers/member-defined",
+        "where.quantifiers/comparison",
+        "where.quantifiers/outer-value",
+        "where.quantifiers/some-not",
+        "where.quantifiers/none-not",
+        "where.quantifiers/every-not",
+        "where.quantifiers/some-of-not",
+        "where.quantifiers/none-of-not",
+        "where.quantifiers/every-of-not",
+        "where.quantifiers/in-expression",
+        "where.quantifiers/not-a-condition"
+      ]
+    },
+    {
+      "id": "where.quantifier-nesting",
+      "layer": "dsl",
+      "title": "Quantifiers inside quantifiers",
+      "cases": [
+        "where.quantifier-nesting/some-some",
+        "where.quantifier-nesting/some-none",
+        "where.quantifier-nesting/some-every",
+        "where.quantifier-nesting/every-some",
+        "where.quantifier-nesting/every-none",
+        "where.quantifier-nesting/every-every",
+        "where.quantifier-nesting/none-some",
+        "where.quantifier-nesting/none-none",
+        "where.quantifier-nesting/none-every",
+        "where.quantifier-nesting/three",
+        "where.quantifier-nesting/chain-inside",
+        "where.quantifier-nesting/chain-inside-every",
+        "where.quantifier-nesting/chain-inside-none"
+      ]
+    },
+    {
+      "id": "where.quantifier-logic",
+      "layer": "dsl",
+      "title": "Quantifiers combined with other conditions",
+      "cases": [
+        "where.quantifier-logic/and-condition",
+        "where.quantifier-logic/or-condition",
+        "where.quantifier-logic/and-quantifier",
+        "where.quantifier-logic/and-same-relation",
+        "where.quantifier-logic/or-quantifier",
+        "where.quantifier-logic/chain-and",
+        "where.quantifier-logic/chain-mixed",
+        "where.quantifier-logic/and-pair",
+        "where.quantifier-logic/and-chain",
+        "where.quantifier-logic/and-computed",
+        "where.quantifier-logic/not-and",
+        "where.quantifier-logic/not-or",
+        "where.quantifier-logic/not-chain-quantifiers",
+        "where.quantifier-logic/not-unwraps",
+        "where.quantifier-logic/not-chain-three",
+        "where.quantifier-logic/not-twice",
+        "where.quantifier-logic/condition-first",
+        "where.quantifier-logic/condition-first-or"
+      ]
+    },
+    {
+      "id": "where.cast",
+      "layer": "dsl",
+      "title": "Casts in conditions",
+      "cases": [
+        "where.cast/path",
+        "where.cast/quantifier",
+        "where.cast/quantifier-every",
+        "where.cast/quantifier-none",
+        "where.cast/same-shape",
+        "where.cast/nested-quantifier",
+        "where.cast/inside-quantifier",
+        "where.cast/employee",
+        "where.cast/merged",
+        "where.cast/two-segments",
+        "where.cast/unshaped-relation",
+        "where.cast/computed"
+      ]
+    },
+    {
+      "id": "where.existence",
+      "layer": "dsl",
+      "title": "Having a value",
+      "cases": [
+        "where.existence/defined",
+        "where.existence/not-defined",
+        "where.existence/relation",
+        "where.existence/relation-not",
+        "where.existence/nested",
+        "where.existence/and",
+        "where.existence/or"
+      ]
+    },
+    {
+      "id": "where.terms",
+      "layer": "dsl",
+      "title": "Tests on the kind of term",
+      "cases": [
+        "where.terms/subject-iri",
+        "where.terms/subject-blank",
+        "where.terms/relation-iri",
+        "where.terms/relation-blank",
+        "where.terms/not",
+        "where.terms/string-of-node",
+        "where.terms/string-of-relation"
+      ]
+    },
+    {
+      "id": "where.size",
+      "layer": "dsl",
+      "title": "Conditions on the number of values",
+      "cases": [
+        "where.size/equals",
+        "where.size/eq",
+        "where.size/neq",
+        "where.size/not-equals",
+        "where.size/gt",
+        "where.size/greater-than",
+        "where.size/gte",
+        "where.size/greater-than-or-equal",
+        "where.size/lt",
+        "where.size/less-than",
+        "where.size/lte",
+        "where.size/less-than-or-equal",
+        "where.size/literal",
+        "where.size/nested",
+        "where.size/in-quantifier",
+        "where.size/and"
+      ]
+    },
+    {
+      "id": "where.special-labels",
+      "layer": "dsl",
+      "title": "Labels that read like something else",
+      "cases": [
+        "where.special-labels/type",
+        "where.special-labels/type-property",
+        "where.special-labels/count-property"
+      ]
+    },
+    {
+      "id": "context",
+      "layer": "dsl",
+      "title": "Values that are known only when the query runs",
+      "cases": [
+        "context/subject",
+        "context/subject-set",
+        "context/where",
+        "context/where-set",
+        "context/where-subject",
+        "context/where-set-relation",
+        "context/where-some",
+        "context/one-of",
+        "context/path",
+        "context/path-nested",
+        "context/minus",
+        "context/inline-filter",
+        "context/update-target",
+        "context/upsert-target",
+        "context/update-value",
+        "context/create-value",
+        "context/add",
+        "context/remove-set",
+        "context/delete"
+      ]
+    },
+    {
+      "id": "expr.arithmetic",
+      "layer": "dsl",
+      "title": "Arithmetic",
+      "cases": [
+        "expr.arithmetic/plus",
+        "expr.arithmetic/minus",
+        "expr.arithmetic/times",
+        "expr.arithmetic/divide",
+        "expr.arithmetic/abs",
+        "expr.arithmetic/round",
+        "expr.arithmetic/ceil",
+        "expr.arithmetic/floor",
+        "expr.arithmetic/power",
+        "expr.arithmetic/power-one",
+        "expr.arithmetic/power-of-computed",
+        "expr.arithmetic/chain",
+        "expr.arithmetic/other-property",
+        "expr.arithmetic/nested-argument",
+        "expr.arithmetic/nested-path",
+        "expr.arithmetic/power-zero",
+        "expr.arithmetic/power-fraction",
+        "expr.arithmetic/power-large"
+      ]
+    },
+    {
+      "id": "expr.compare",
+      "layer": "dsl",
+      "title": "Comparisons as values",
+      "cases": [
+        "expr.compare/equals",
+        "expr.compare/node-equals",
+        "expr.compare/neq",
+        "expr.compare/gt",
+        "expr.compare/gte",
+        "expr.compare/lt",
+        "expr.compare/lte",
+        "expr.compare/one-of",
+        "expr.compare/not-one-of",
+        "expr.compare/and-or-not",
+        "expr.compare/boolean-logic"
+      ]
+    },
+    {
+      "id": "expr.string",
+      "layer": "dsl",
+      "title": "Text",
+      "cases": [
+        "expr.string/concat",
+        "expr.string/concat-many",
+        "expr.string/contains",
+        "expr.string/starts-with",
+        "expr.string/ends-with",
+        "expr.string/contains-path",
+        "expr.string/substr",
+        "expr.string/substr-length",
+        "expr.string/before",
+        "expr.string/after",
+        "expr.string/replace",
+        "expr.string/replace-flags",
+        "expr.string/replace-empty-flags",
+        "expr.string/matches",
+        "expr.string/matches-flags",
+        "expr.string/ucase",
+        "expr.string/lcase",
+        "expr.string/strlen",
+        "expr.string/encode-for-uri",
+        "expr.string/bad-flag",
+        "expr.string/bad-replace-flag"
+      ]
+    },
+    {
+      "id": "expr.date",
+      "layer": "dsl",
+      "title": "Dates",
+      "cases": [
+        "expr.date/year",
+        "expr.date/month",
+        "expr.date/day",
+        "expr.date/hours",
+        "expr.date/minutes",
+        "expr.date/seconds",
+        "expr.date/timezone",
+        "expr.date/tz",
+        "expr.date/date-property",
+        "expr.date/where"
+      ]
+    },
+    {
+      "id": "expr.null",
+      "layer": "dsl",
+      "title": "Missing values",
+      "cases": [
+        "expr.null/defined",
+        "expr.null/not-defined",
+        "expr.null/relation-defined",
+        "expr.null/default",
+        "expr.null/default-path",
+        "expr.null/default-where"
+      ]
+    },
+    {
+      "id": "expr.type",
+      "layer": "dsl",
+      "title": "Conversions and term functions",
+      "cases": [
+        "expr.type/str",
+        "expr.type/str-node",
+        "expr.type/iri",
+        "expr.type/is-iri",
+        "expr.type/is-blank",
+        "expr.type/is-literal",
+        "expr.type/is-numeric",
+        "expr.type/lang",
+        "expr.type/datatype",
+        "expr.type/lang-where"
+      ]
+    },
+    {
+      "id": "expr.hash",
+      "layer": "dsl",
+      "title": "Hashes",
+      "cases": [
+        "expr.hash/md5",
+        "expr.hash/sha256",
+        "expr.hash/sha512"
+      ]
+    },
+    {
+      "id": "expr.functions",
+      "layer": "dsl",
+      "title": "Functions of `Expr`",
+      "cases": [
+        "expr.functions/now",
+        "expr.functions/now-where",
+        "expr.functions/concat",
+        "expr.functions/first-defined",
+        "expr.functions/if-then",
+        "expr.functions/if-then-nested",
+        "expr.functions/if-then-where",
+        "expr.functions/not",
+        "expr.functions/count",
+        "expr.functions/concat-one",
+        "expr.functions/first-defined-one"
+      ]
+    },
+    {
+      "id": "expr.aggregates",
+      "layer": "dsl",
+      "title": "Aggregates outside a grouping",
+      "cases": [
+        "expr.aggregates/count-distinct",
+        "expr.aggregates/count-distinct-relation",
+        "expr.aggregates/min",
+        "expr.aggregates/max",
+        "expr.aggregates/min-max",
+        "expr.aggregates/min-single",
+        "expr.aggregates/subselect",
+        "expr.aggregates/where",
+        "expr.aggregates/arithmetic",
+        "expr.aggregates/arithmetic-all"
+      ]
+    },
+    {
+      "id": "expr.fields",
+      "layer": "dsl",
+      "title": "Computed fields",
+      "cases": [
+        "expr.fields/unnamed",
+        "expr.fields/unnamed-list",
+        "expr.fields/named",
+        "expr.fields/nested-path",
+        "expr.fields/subselect",
+        "expr.fields/subselect-list",
+        "expr.fields/subselect-deep",
+        "expr.fields/cast",
+        "expr.fields/sort-cast"
+      ]
+    },
+    {
+      "id": "expr.where",
+      "layer": "dsl",
+      "title": "Computed conditions",
+      "cases": [
+        "expr.where/length",
+        "expr.where/equals",
+        "expr.where/right-side",
+        "expr.where/and-two",
+        "expr.where/and-mixed",
+        "expr.where/or-mixed",
+        "expr.where/chain",
+        "expr.where/nested",
+        "expr.where/not",
+        "expr.where/compare-computed"
+      ]
+    },
+    {
+      "id": "values.numbers",
+      "layer": "dsl",
+      "title": "How numbers are written",
+      "cases": [
+        "values.numbers/integer",
+        "values.numbers/negative",
+        "values.numbers/decimal",
+        "values.numbers/sum",
+        "values.numbers/large",
+        "values.numbers/exponent",
+        "values.numbers/small",
+        "values.numbers/small-exponent",
+        "values.numbers/negative-zero",
+        "values.numbers/max-safe",
+        "values.numbers/where",
+        "values.numbers/double-extremes"
+      ]
+    },
+    {
+      "id": "values.strings",
+      "layer": "dsl",
+      "title": "How strings are written",
+      "cases": [
+        "values.strings/quotes",
+        "values.strings/control",
+        "values.strings/unicode",
+        "values.strings/line-separators",
+        "values.strings/slash-html",
+        "values.strings/lone-surrogate",
+        "values.strings/empty",
+        "values.strings/where",
+        "values.strings/looks-like-iri",
+        "values.strings/looks-like-tag"
+      ]
+    },
+    {
+      "id": "values.dates",
+      "layer": "dsl",
+      "title": "How dates are written",
+      "cases": [
+        "values.dates/midnight",
+        "values.dates/milliseconds",
+        "values.dates/offset",
+        "values.dates/before-epoch",
+        "values.dates/early-year",
+        "values.dates/date-only-datatype",
+        "values.dates/time"
+      ]
+    },
+    {
+      "id": "values.booleans",
+      "layer": "dsl",
+      "title": "Booleans",
+      "cases": [
+        "values.booleans/true",
+        "values.booleans/false"
+      ]
+    },
+    {
+      "id": "create",
+      "layer": "dsl",
+      "title": "Creating nodes",
+      "cases": [
+        "create/literals",
+        "create/order",
+        "create/every-kind",
+        "create/reference",
+        "create/references",
+        "create/single-in-list",
+        "create/empty-list",
+        "create/nothing",
+        "create/id",
+        "create/id-reserved-key",
+        "create/with-id",
+        "create/undefined",
+        "create/null",
+        "create/expression",
+        "create/inherited",
+        "create/constrained",
+        "create/builder-iri",
+        "create/last-set-wins",
+        "create/no-data",
+        "create/unknown-property",
+        "create/into",
+        "create/into-empty"
+      ]
+    },
+    {
+      "id": "create.nested",
+      "layer": "dsl",
+      "title": "Creating nodes inside nodes",
+      "cases": [
+        "create.nested/object",
+        "create.nested/list",
+        "create.nested/deep",
+        "create.nested/id",
+        "create.nested/id-reserved-key",
+        "create.nested/id-only",
+        "create.nested/subclass",
+        "create.nested/subclass-with-id",
+        "create.nested/same-shape",
+        "create.nested/shape-for-unshaped",
+        "create.nested/owned",
+        "create.nested/unshaped",
+        "create.nested/foreign-shape",
+        "create.nested/unknown-nested",
+        "create.nested/nested-list"
+      ]
+    },
+    {
+      "id": "mutation.lists",
+      "layer": "dsl",
+      "title": "List properties",
+      "cases": [
+        "mutation.lists/literals",
+        "mutation.lists/nodes",
+        "mutation.lists/mixed",
+        "mutation.lists/numbers",
+        "mutation.lists/empty",
+        "mutation.lists/unset",
+        "mutation.lists/chain",
+        "mutation.lists/chain-base",
+        "mutation.lists/chain-empty",
+        "mutation.lists/not-a-list",
+        "mutation.lists/add",
+        "mutation.lists/node-in-literals",
+        "mutation.lists/literal-in-nodes",
+        "mutation.lists/date-member"
+      ]
+    },
+    {
+      "id": "update",
+      "layer": "dsl",
+      "title": "Updating nodes",
+      "cases": [
+        "update/one",
+        "update/string-id",
+        "update/prefixed-id",
+        "update/blank-id",
+        "update/plain-id",
+        "update/several",
+        "update/unset-undefined",
+        "update/unset-null",
+        "update/unset-set",
+        "update/replace-set",
+        "update/replace-empty",
+        "update/replace-literals",
+        "update/nested",
+        "update/nested-id",
+        "update/reference",
+        "update/date",
+        "update/nothing",
+        "update/partial",
+        "update/builder",
+        "update/last-target-wins",
+        "update/no-target",
+        "update/no-data",
+        "update/top-level-id",
+        "update/unknown-prefix",
+        "update/into"
+      ]
+    },
+    {
+      "id": "update.set-change",
+      "layer": "dsl",
+      "title": "Adding to and removing from a multi-valued property",
+      "cases": [
+        "update.set-change/add",
+        "update.set-change/remove",
+        "update.set-change/both",
+        "update.set-change/single-add",
+        "update.set-change/single-remove",
+        "update.set-change/add-nested",
+        "update.set-change/add-subclass",
+        "update.set-change/add-literals",
+        "update.set-change/remove-literals",
+        "update.set-change/other-key"
+      ]
+    },
+    {
+      "id": "update.expression",
+      "layer": "dsl",
+      "title": "Values computed from the stored ones",
+      "cases": [
+        "update.expression/callback",
+        "update.expression/mixed",
+        "update.expression/nested-path",
+        "update.expression/two-fields",
+        "update.expression/now",
+        "update.expression/if-then",
+        "update.expression/for-all",
+        "update.expression/where",
+        "update.expression/dates",
+        "update.expression/aggregate"
+      ]
+    },
+    {
+      "id": "update.bulk",
+      "layer": "dsl",
+      "title": "Updating many nodes",
+      "cases": [
+        "update.bulk/all",
+        "update.bulk/where",
+        "update.bulk/where-and",
+        "update.bulk/where-quantifier",
+        "update.bulk/where-computed",
+        "update.bulk/all-after-one",
+        "update.bulk/one-after-where"
+      ]
+    },
+    {
+      "id": "upsert",
+      "layer": "dsl",
+      "title": "Create or update a node with a known id",
+      "cases": [
+        "upsert/one",
+        "upsert/nested",
+        "upsert/set-change",
+        "upsert/builder",
+        "upsert/no-target",
+        "upsert/for-all",
+        "upsert/where",
+        "upsert/top-level-id"
+      ]
+    },
+    {
+      "id": "delete",
+      "layer": "dsl",
+      "title": "Deleting nodes",
+      "cases": [
+        "delete/one",
+        "delete/several",
+        "delete/strings",
+        "delete/string",
+        "delete/duplicate",
+        "delete/all",
+        "delete/all-builder",
+        "delete/where",
+        "delete/where-builder",
+        "delete/where-quantifier",
+        "delete/builder-ids",
+        "delete/none",
+        "delete/no-mode",
+        "delete/into"
+      ]
+    },
+    {
+      "id": "delete.shapeless",
+      "layer": "dsl",
+      "title": "Deleting nodes of unknown type",
+      "cases": [
+        "delete.shapeless/one",
+        "delete.shapeless/several",
+        "delete.shapeless/builder",
+        "delete.shapeless/none",
+        "delete.shapeless/where",
+        "delete.shapeless/all",
+        "delete.shapeless/into"
+      ]
+    },
+    {
+      "id": "validation",
+      "layer": "dsl",
+      "title": "Data that does not fit its shape is refused when it is serialized",
+      "cases": [
+        "validation/missing-required",
+        "validation/nested-required",
+        "validation/null-required",
+        "validation/nested-required-update",
+        "validation/too-many",
+        "validation/disallowed",
+        "validation/literal-for-relation",
+        "validation/node-for-literal",
+        "validation/string-for-integer",
+        "validation/fraction-for-integer",
+        "validation/fraction-for-long",
+        "validation/string-for-date",
+        "validation/string-for-boolean",
+        "validation/number-for-string",
+        "validation/nan",
+        "validation/infinity",
+        "validation/bad-time",
+        "validation/min-inclusive",
+        "validation/max-inclusive",
+        "validation/min-exclusive",
+        "validation/max-exclusive",
+        "validation/min-length",
+        "validation/max-length",
+        "validation/pattern",
+        "validation/in",
+        "validation/in-node",
+        "validation/added-value",
+        "validation/bounds",
+        "validation/pattern-flags",
+        "validation/deactivated",
+        "validation/undefined-required",
+        "validation/undefined-required-create",
+        "validation/mixed-kind",
+        "validation/equals-not-checked"
+      ]
+    },
+    {
+      "id": "count",
+      "layer": "dsl",
+      "title": "How many instances match",
+      "cases": [
+        "count/shape",
+        "count/where",
+        "count/to-count",
+        "count/projection-dropped",
+        "count/one-subject",
+        "count/subjects",
+        "count/minus",
+        "count/context",
+        "count/nobody",
+        "count/one",
+        "count/graphs",
+        "count/graphs-on-count",
+        "count/everything",
+        "count/aggregate-where",
+        "count/root-shape"
+      ]
+    },
+    {
+      "id": "ask",
+      "layer": "dsl",
+      "title": "Whether something exists",
+      "cases": [
+        "ask/by-id",
+        "ask/by-string",
+        "ask/where",
+        "ask/projection-dropped",
+        "ask/subjects",
+        "ask/minus",
+        "ask/graphs",
+        "ask/quantifier",
+        "ask/shapeless",
+        "ask/shapeless-builder",
+        "ask/shapeless-graphs",
+        "ask/no-graphs"
+      ]
+    },
+    {
+      "id": "group-by",
+      "layer": "dsl",
+      "title": "Grouping and aggregates",
+      "cases": [
+        "group-by/count",
+        "group-by/two-keys",
+        "group-by/key-only",
+        "group-by/relation-key",
+        "group-by/nested-key",
+        "group-by/set-key",
+        "group-by/subject-key",
+        "group-by/type-key",
+        "group-by/cast-key",
+        "group-by/count-distinct",
+        "group-by/size",
+        "group-by/min-max",
+        "group-by/max",
+        "group-by/arithmetic",
+        "group-by/having",
+        "group-by/having-key",
+        "group-by/having-size",
+        "group-by/having-two",
+        "group-by/having-or",
+        "group-by/having-names",
+        "group-by/having-date",
+        "group-by/order",
+        "group-by/order-list",
+        "group-by/paging",
+        "group-by/where",
+        "group-by/graphs",
+        "group-by/subjects",
+        "group-by/everything",
+        "group-by/everything-max"
+      ]
+    },
+    {
+      "id": "group-by.refusals",
+      "layer": "dsl",
+      "title": "What cannot be grouped",
+      "cases": [
+        "group-by.refusals/no-keys",
+        "group-by.refusals/unknown-key",
+        "group-by.refusals/list-form",
+        "group-by.refusals/field-not-key",
+        "group-by.refusals/aggregate-key",
+        "group-by.refusals/computed-key",
+        "group-by.refusals/subselect-field",
+        "group-by.refusals/filtered-field",
+        "group-by.refusals/mixed-aggregate",
+        "group-by.refusals/after-for",
+        "group-by.refusals/after-one",
+        "group-by.refusals/after-order",
+        "group-by.refusals/after-preload",
+        "group-by.refusals/aggregate-where",
+        "group-by.refusals/order-unknown",
+        "group-by.refusals/having-unknown",
+        "group-by.refusals/having-not-a-condition"
+      ]
+    },
+    {
+      "id": "triples",
+      "layer": "dsl",
+      "title": "Reading triples without a shape",
+      "cases": [
+        "triples/node",
+        "triples/to-node",
+        "triples/predicate",
+        "triples/node-predicate",
+        "triples/to-node-predicate",
+        "triples/graphs",
+        "triples/everything",
+        "triples/graph",
+        "triples/graph-limit",
+        "triples/exec",
+        "triples/exists",
+        "triples/relative",
+        "triples/limit-zero",
+        "triples/limit-fraction",
+        "triples/predicate-alone",
+        "triples/graph-from",
+        "triples/empty-graphs"
+      ]
+    },
+    {
+      "id": "triples.terms",
+      "layer": "dsl",
+      "title": "Which terms of a list occur",
+      "cases": [
+        "triples.terms/objects",
+        "triples.terms/objects-predicate",
+        "triples.terms/predicates",
+        "triples.terms/predicates-node",
+        "triples.terms/limit-dropped",
+        "triples.terms/repeats",
+        "triples.terms/which-exist",
+        "triples.terms/exists",
+        "triples.terms/two-lists",
+        "triples.terms/exec",
+        "triples.terms/one-term"
+      ]
+    },
+    {
+      "id": "graph-queries",
+      "layer": "dsl",
+      "title": "Changing named graphs and their records",
+      "cases": [
+        "graph-queries/create",
+        "graph-queries/create-bare",
+        "graph-queries/create-all-fields",
+        "graph-queries/create-content",
+        "graph-queries/create-content-hash",
+        "graph-queries/update",
+        "graph-queries/update-replace",
+        "graph-queries/update-patch",
+        "graph-queries/update-unset",
+        "graph-queries/replace",
+        "graph-queries/replace-hash",
+        "graph-queries/patch",
+        "graph-queries/drop",
+        "graph-queries/own-name",
+        "graph-queries/shapes-name",
+        "graph-queries/records",
+        "graph-queries/exec",
+        "graph-queries/relative",
+        "graph-queries/portable",
+        "graph-queries/registry",
+        "graph-queries/upsert",
+        "graph-queries/delete-all",
+        "graph-queries/delete-where"
+      ]
+    },
+    {
+      "id": "fieldset",
+      "layer": "dsl",
+      "title": "Reusable selections (`FieldSet`)",
+      "cases": [
+        "fieldset/labels",
+        "fieldset/callback",
+        "fieldset/shape-iri",
+        "fieldset/dotted",
+        "fieldset/nested-object",
+        "fieldset/nested-fieldset",
+        "fieldset/fieldset-in-list",
+        "fieldset/path-object",
+        "fieldset/type",
+        "fieldset/subselect",
+        "fieldset/computed",
+        "fieldset/cast",
+        "fieldset/unknown-label",
+        "fieldset/unknown-nested",
+        "fieldset/through-literal",
+        "fieldset/unknown-shape"
+      ]
+    },
+    {
+      "id": "fieldset.all",
+      "layer": "dsl",
+      "title": "Every property",
+      "cases": [
+        "fieldset.all/all",
+        "fieldset.all/subclass",
+        "fieldset.all/depth-one",
+        "fieldset.all/depth-two",
+        "fieldset.all/depth-self",
+        "fieldset.all/depth-zero"
+      ]
+    },
+    {
+      "id": "fieldset.compose",
+      "layer": "dsl",
+      "title": "Composing selections",
+      "cases": [
+        "fieldset.compose/add",
+        "fieldset.compose/remove",
+        "fieldset.compose/remove-nested",
+        "fieldset.compose/pick",
+        "fieldset.compose/set",
+        "fieldset.compose/select",
+        "fieldset.compose/merge",
+        "fieldset.compose/merge-aggregate",
+        "fieldset.compose/in-select",
+        "fieldset.compose/empty",
+        "fieldset.compose/merge-none",
+        "fieldset.compose/merge-shapes"
+      ]
+    },
+    {
+      "id": "fixtures.queries",
+      "layer": "dsl",
+      "title": "The queries of core's own test suites",
+      "cases": [
+        "fixtures.queries/select-name",
+        "fixtures.queries/select-friends",
+        "fixtures.queries/select-birth-date",
+        "fixtures.queries/select-is-real-person",
+        "fixtures.queries/select-by-id",
+        "fixtures.queries/select-by-id-reference",
+        "fixtures.queries/select-non-existing",
+        "fixtures.queries/select-undefined-only",
+        "fixtures.queries/select-friends-name",
+        "fixtures.queries/select-nested-friends-name",
+        "fixtures.queries/select-multiple-paths",
+        "fixtures.queries/select-best-friend-name",
+        "fixtures.queries/select-best-friend-only",
+        "fixtures.queries/select-deep-nested",
+        "fixtures.queries/where-friends-name-equals",
+        "fixtures.queries/where-friends-name-equals-chained",
+        "fixtures.queries/where-best-friend-equals",
+        "fixtures.queries/where-hobby-equals",
+        "fixtures.queries/where-and",
+        "fixtures.queries/where-or",
+        "fixtures.queries/select-all-properties",
+        "fixtures.queries/select-all",
+        "fixtures.queries/select-where-name-semmy",
+        "fixtures.queries/where-and-or-and",
+        "fixtures.queries/where-and-or-and-nested",
+        "fixtures.queries/where-some-implicit",
+        "fixtures.queries/where-some-explicit",
+        "fixtures.queries/where-every",
+        "fixtures.queries/where-none",
+        "fixtures.queries/where-some-not",
+        "fixtures.queries/where-equals-not",
+        "fixtures.queries/where-none-and-equals",
+        "fixtures.queries/where-neq",
+        "fixtures.queries/where-hobby-one-of",
+        "fixtures.queries/where-hobby-not-one-of",
+        "fixtures.queries/where-best-friend-one-of",
+        "fixtures.queries/where-expr-default-to",
+        "fixtures.queries/where-expr-if-then",
+        "fixtures.queries/where-expr-not",
+        "fixtures.queries/where-sequences",
+        "fixtures.queries/outer-where",
+        "fixtures.queries/where-with-context",
+        "fixtures.queries/where-with-context-path",
+        "fixtures.queries/count-friends",
+        "fixtures.queries/count-nested-friends",
+        "fixtures.queries/count-label",
+        "fixtures.queries/nested-object-property",
+        "fixtures.queries/nested-object-property-single",
+        "fixtures.queries/sub-select-single-prop",
+        "fixtures.queries/sub-select-plural-custom",
+        "fixtures.queries/double-nested-sub-select",
+        "fixtures.queries/sub-select-all-properties",
+        "fixtures.queries/sub-select-all-properties-single",
+        "fixtures.queries/sub-select-all-primitives",
+        "fixtures.queries/custom-result-equals-boolean",
+        "fixtures.queries/custom-result-num-friends",
+        "fixtures.queries/count-equals",
+        "fixtures.queries/sub-select-array",
+        "fixtures.queries/select-shape-set-as",
+        "fixtures.queries/select-non-existing-multiple",
+        "fixtures.queries/select-shape-as",
+        "fixtures.queries/select-one",
+        "fixtures.queries/nested-queries2",
+        "fixtures.queries/plural-filtered-nested-sub-select",
+        "fixtures.queries/nested-filtered-sub-selects",
+        "fixtures.queries/select-duplicate-paths",
+        "fixtures.queries/outer-where-limit",
+        "fixtures.queries/outer-where-different-props-or",
+        "fixtures.queries/sort-by-asc",
+        "fixtures.queries/sort-by-desc",
+        "fixtures.queries/update-simple",
+        "fixtures.queries/create-simple",
+        "fixtures.queries/create-with-friends",
+        "fixtures.queries/create-with-fixed-id",
+        "fixtures.queries/delete-single",
+        "fixtures.queries/delete-single-ref",
+        "fixtures.queries/delete-multiple",
+        "fixtures.queries/delete-multiple-full",
+        "fixtures.queries/update-overwrite-set",
+        "fixtures.queries/update-unset-single-undefined",
+        "fixtures.queries/update-unset-single-null",
+        "fixtures.queries/update-overwrite-nested",
+        "fixtures.queries/update-pass-id-references",
+        "fixtures.queries/update-add-remove-multi",
+        "fixtures.queries/update-remove-multi",
+        "fixtures.queries/update-add-remove-same",
+        "fixtures.queries/update-unset-multi-undefined",
+        "fixtures.queries/update-nested-with-predefined-id",
+        "fixtures.queries/update-birth-date",
+        "fixtures.queries/preload-best-friend",
+        "fixtures.queries/preload-best-friend-with-field-set",
+        "fixtures.queries/query-builder-preload",
+        "fixtures.queries/select-all-employee-properties",
+        "fixtures.queries/triple-nested-sub-select",
+        "fixtures.queries/double-nested-singular-plural",
+        "fixtures.queries/double-nested-plural-singular",
+        "fixtures.queries/sub-select-array-of-paths",
+        "fixtures.queries/sub-select-singular-array-paths",
+        "fixtures.queries/sub-select-with-count",
+        "fixtures.queries/mixed-path-and-sub-select",
+        "fixtures.queries/multiple-sub-selects-in-array",
+        "fixtures.queries/sub-select-with-one",
+        "fixtures.queries/sub-select-all-plural",
+        "fixtures.queries/sub-select-all-singular",
+        "fixtures.queries/employee-sub-select",
+        "fixtures.queries/minus-shape",
+        "fixtures.queries/minus-root-is-blank",
+        "fixtures.queries/where-root-is-iri",
+        "fixtures.queries/minus-condition",
+        "fixtures.queries/minus-chained",
+        "fixtures.queries/minus-multi-property",
+        "fixtures.queries/minus-nested-path",
+        "fixtures.queries/minus-mixed",
+        "fixtures.queries/minus-single-property",
+        "fixtures.queries/delete-all",
+        "fixtures.queries/delete-where",
+        "fixtures.queries/delete-all-builder",
+        "fixtures.queries/delete-where-builder",
+        "fixtures.queries/update-for-all",
+        "fixtures.queries/update-where",
+        "fixtures.queries/expr-strlen",
+        "fixtures.queries/expr-custom-key",
+        "fixtures.queries/expr-nested-path",
+        "fixtures.queries/expr-multiple",
+        "fixtures.queries/update-expr-callback",
+        "fixtures.queries/update-expr-now",
+        "fixtures.queries/update-expr-traversal",
+        "fixtures.queries/update-expr-shared-traversal",
+        "fixtures.queries/where-expr-strlen",
+        "fixtures.queries/where-expr-arithmetic",
+        "fixtures.queries/where-expr-and-chain",
+        "fixtures.queries/where-expr-mixed",
+        "fixtures.queries/where-expr-update-builder",
+        "fixtures.queries/where-expr-delete-builder",
+        "fixtures.queries/where-expr-nested-path",
+        "fixtures.queries/where-expr-with-projection"
+      ]
+    },
+    {
+      "id": "fixtures.counts",
+      "layer": "dsl",
+      "title": "The counts of core's own test suites",
+      "cases": [
+        "fixtures.counts/count-all",
+        "fixtures.counts/count-where",
+        "fixtures.counts/count-by-id",
+        "fixtures.counts/count-minus",
+        "fixtures.counts/count-normalised",
+        "fixtures.counts/count-paginated",
+        "fixtures.counts/count-by-subjects",
+        "fixtures.counts/count-by-context-subject",
+        "fixtures.counts/count-multi-valued-where"
+      ]
+    },
+    {
+      "id": "fixtures.asks",
+      "layer": "dsl",
+      "title": "The asks of core's own test suites",
+      "cases": [
+        "fixtures.asks/exists-by-id",
+        "fixtures.asks/exists-where",
+        "fixtures.asks/exists-normalised",
+        "fixtures.asks/exists-paginated"
+      ]
+    }
+  ]
+}

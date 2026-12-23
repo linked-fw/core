@@ -1,0 +1,83 @@
+{
+  "feature": "expr.compare",
+  "title": "Comparisons as values",
+  "cases": [
+    {
+      "id": "expr.compare/equals",
+      "title": "a condition as a field",
+      "kind": "select",
+      "ts": "Person.select((p) => ({isMoa: p.name.equals('Moa')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"=\",{\"@path\":\"name\"},\"Moa\"],\"customKey\":\"isMoa\"}]}"
+    },
+    {
+      "id": "expr.compare/node-equals",
+      "title": "a node comparison as a field",
+      "kind": "select",
+      "ts": "Person.select((p) => ({isBest: p.bestFriend.equals(entity('p3'))}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"=\",{\"@path\":\"bestFriend\"},{\"@id\":\"linked://tmp/entities/p3\"}],\"customKey\":\"isBest\"}]}"
+    },
+    {
+      "id": "expr.compare/neq",
+      "title": "`neq`",
+      "kind": "select",
+      "ts": "Metric.select((m) => ({x: m.count.neq(1)}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"!=\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.compare/gt",
+      "title": "`gt`",
+      "kind": "select",
+      "ts": "Metric.select((m) => ({x: m.count.gt(1)}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\">\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.compare/gte",
+      "title": "`gte`",
+      "kind": "select",
+      "ts": "Metric.select((m) => ({x: m.count.gte(1)}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\">=\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.compare/lt",
+      "title": "`lt`",
+      "kind": "select",
+      "ts": "Metric.select((m) => ({x: m.count.lt(1)}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"<\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.compare/lte",
+      "title": "`lte`",
+      "kind": "select",
+      "ts": "Metric.select((m) => ({x: m.count.lte(1)}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"<=\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.compare/one-of",
+      "title": "`oneOf`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.hobby.oneOf(['Chess', 'Go'])}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"in\",{\"@path\":\"hobby\"},\"Chess\",\"Go\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.compare/not-one-of",
+      "title": "`notOneOf`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.hobby.notOneOf(['Chess'])}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"not-in\",{\"@path\":\"hobby\"},\"Chess\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.compare/and-or-not",
+      "title": "logic is written as S-expressions in a field",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.equals('Moa').and(p.hobby.equals('Go').or(p.isRealPerson.equals(true))).not()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"not\",[\"and\",[\"=\",{\"@path\":\"name\"},\"Moa\"],[\"or\",[\"=\",{\"@path\":\"hobby\"},\"Go\"],[\"=\",{\"@path\":\"isRealPerson\"},true]]]],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.compare/boolean-logic",
+      "title": "on a boolean property",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.isRealPerson.and(p.name.equals('Moa')), y: p.isRealPerson.not()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]],\"customKey\":\"x\"},{\"value\":[\"not\",{\"@path\":\"isRealPerson\"}],\"customKey\":\"y\"}]}"
+    }
+  ]
+}

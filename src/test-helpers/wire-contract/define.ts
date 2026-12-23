@@ -1,0 +1,58 @@
+/**
+ * How the cases of the wire contract are written: `feature(id, title, [wire(…), sent(…), refused(…)])`.
+ * The arrow function of a case is the query; the generator runs it for the JSON and reads its source
+ * text for the human-readable `ts` (see `source.ts`), so the two cannot differ.
+ */
+export type CaseMode = 'wire' | 'sent' | 'refused';
+
+export interface CaseDefinition {
+  mode: CaseMode;
+  id: string;
+  title: string;
+  run: () => unknown;
+  note?: string;
+}
+
+export interface FeatureDefinition {
+  id: string;
+  title: string;
+  cases: CaseDefinition[];
+  /** `ShapeName` or `ShapeName.label`: the entries of `shapes.json` that show the feature. */
+  shapes?: string[];
+}
+
+export function feature(
+  id: string,
+  title: string,
+  cases: CaseDefinition[],
+  shapes?: string[],
+): FeatureDefinition {
+  return {id, title, cases, shapes};
+}
+
+/** A query (or a plain envelope) whose `toJSON()` is the expected output. */
+export const wire = (id: string, title: string, run: () => unknown, note?: string): CaseDefinition => ({
+  mode: 'wire',
+  id,
+  title,
+  run,
+  note,
+});
+
+/** A terminal call (`.exists()`, `.count()`, `.exec()`): the expected output is the envelope it sends. */
+export const sent = (id: string, title: string, run: () => PromiseLike<unknown>, note?: string): CaseDefinition => ({
+  mode: 'sent',
+  id,
+  title,
+  run,
+  note,
+});
+
+/** Input core refuses: while the query is built, when it is serialized, or before it is sent. */
+export const refused = (id: string, title: string, run: () => unknown, note?: string): CaseDefinition => ({
+  mode: 'refused',
+  id,
+  title,
+  run,
+  note,
+});

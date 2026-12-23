@@ -1,0 +1,74 @@
+{
+  "feature": "upsert",
+  "title": "Create or update a node with a known id",
+  "cases": [
+    {
+      "id": "upsert/one",
+      "title": "the same envelope as an update, with `op: \"upsert\"`",
+      "kind": "upsert",
+      "ts": "Person.upsert({name: 'Moa'}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "upsert/nested",
+      "title": "with nested nodes",
+      "kind": "upsert",
+      "ts": "Person.upsert({name: 'Moa', bestFriend: {name: 'Jinx'}}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"name\":\"Jinx\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "upsert/set-change",
+      "title": "with a set change",
+      "kind": "upsert",
+      "ts": "Person.upsert({friends: {add: [entity('p2')]}}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "upsert/builder",
+      "title": "on the builder",
+      "kind": "upsert",
+      "ts": "UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('data:p1')",
+      "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"data:p1\"}"
+    },
+    {
+      "id": "upsert/no-target",
+      "title": "without a target",
+      "ts": "Person.upsert({name: 'Moa'})",
+      "error": {
+        "name": "Error",
+        "message": "UpdateBuilder requires .for(id), .forAll(), or .where() before .toJSON().",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "upsert/for-all",
+      "title": "on every instance",
+      "ts": "Person.upsert({name: 'Moa'}).forAll()",
+      "error": {
+        "name": "Error",
+        "message": "upsert does not support .forAll() — an upsert targets one known id, so use .for(id). (.forAll() selects existing nodes, which is what update does.)",
+        "when": "build"
+      }
+    },
+    {
+      "id": "upsert/where",
+      "title": "on those that match",
+      "ts": "Person.upsert({name: 'Moa'}).where((p) => p.name.equals('Moa'))",
+      "error": {
+        "name": "Error",
+        "message": "upsert does not support .where() — an upsert targets one known id, so use .for(id). (.where() selects existing nodes, which is what update does.)",
+        "when": "build"
+      }
+    },
+    {
+      "id": "upsert/top-level-id",
+      "title": "an id in the payload",
+      "ts": "Person.upsert({id: 'https://data.example.org/p1', name: 'Moa'} as any).for(entity('p1'))",
+      "error": {
+        "name": "Error",
+        "message": "You cannot use id in the top level of an update object",
+        "when": "serialize"
+      }
+    }
+  ]
+}

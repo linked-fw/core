@@ -1,0 +1,176 @@
+{
+  "feature": "group-by.refusals",
+  "title": "What cannot be grouped",
+  "cases": [
+    {
+      "id": "group-by.refusals/no-keys",
+      "title": "no keys",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy()",
+      "error": {
+        "name": "Error",
+        "message": "groupBy needs at least one key field.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/unknown-key",
+      "title": "a key that is no field",
+      "ts": "(Person.select((p) => ({hobby: p.hobby, n: Expr.count()})) as any).groupBy('nope')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: \"nope\" is not a field of the select.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/list-form",
+      "title": "a select without named fields",
+      "ts": "(Person.select((p) => [p.hobby]) as any).groupBy('hobby')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy needs the object form of select, so that every field has a name: `select((s) => ({type: s.type, n: Expr.count()}))`.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/field-not-key",
+      "title": "a field that is neither key nor aggregate",
+      "ts": "(Person.select((p) => ({hobby: p.hobby, name: p.name, n: Expr.count()})) as any).groupBy('hobby').toJSON()",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: the field \"name\" is neither a group key nor an aggregate. Every field of a grouped select is one or the other: add it to the keys, or aggregate it (`.max()`, …).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/aggregate-key",
+      "title": "an aggregate as a key",
+      "ts": "(Person.select((p) => ({hobby: p.hobby, n: Expr.count()})) as any).groupBy('hobby', 'n')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: the field \"n\" is an aggregate and cannot be a group key.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/computed-key",
+      "title": "a computed key",
+      "ts": "(Person.select((p) => ({len: p.name.strlen(), n: Expr.count()})) as any).groupBy('len')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: the field \"len\" is a computed expression; group keys are paths.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/subselect-field",
+      "title": "a sub-select",
+      "ts": "(Person.select((p) => ({hobby: p.hobby, f: p.friends.select((f) => ({name: f.name}))})) as any).groupBy('hobby')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: the field \"f\" is a nested select; a grouped row holds keys and aggregates only.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/filtered-field",
+      "title": "a filtered path",
+      "ts": "(Person.select((p) => ({x: p.friends.where((f) => f.name.equals('Moa')).name, n: Expr.count()})) as any).groupBy('x')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: the field \"x\" filters its path inline (`.where`); filter the members with .where() before .groupBy().",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/mixed-aggregate",
+      "title": "an aggregate mixed with a value of a member",
+      "ts": "(Metric.select((m) => ({c: m.count, x: m.score.max().plus(m.rating.abs() as any)})) as any).groupBy('c')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: the field \"x\" combines an aggregate with a member's own value; a group has one value per field. Aggregate every path it reads (`n: Expr.count().plus(1)` is fine).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/after-for",
+      "title": "one node",
+      "ts": "(Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).for(entity('p1')) as any).groupBy('hobby')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy groups many rows: it cannot follow .for(id) or .one().",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/after-one",
+      "title": "the first match",
+      "ts": "(Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).one() as any).groupBy('hobby')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy groups many rows: it cannot follow .for(id) or .one().",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/after-order",
+      "title": "sorted members",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).orderBy((p) => p.name).groupBy('hobby')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: this select already sorts its members (orderBy before groupBy), which a grouped query cannot do. Sort the groups after grouping: `.groupBy('type').orderBy('n', 'DESC')`.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/after-preload",
+      "title": "preloads",
+      "ts": "(SelectBuilder.from(Person).select((p) => ({hobby: p.hobby, n: Expr.count()})).preload('bestFriend', PersonCard) as any).groupBy('hobby')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: a select with preloads cannot be grouped; a grouped row holds keys and aggregates only.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/aggregate-where",
+      "title": "an aggregate in `where`",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).where((p) => p.friends.size().gt(1)).groupBy('hobby')",
+      "error": {
+        "name": "Error",
+        "message": "groupBy: the where clause holds an aggregate (`.size()`, `.max()`, …). In a grouped select where filters the members before grouping; filter the groups with having: `.having('n', (n) => n.gt(1))`.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/order-unknown",
+      "title": "sorting by an unknown field",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').orderBy('nope' as never)",
+      "error": {
+        "name": "Error",
+        "message": "orderBy: \"nope\" is not a field of the select.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/having-unknown",
+      "title": "`having` on an unknown field",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('nope' as never, (n: any) => n.gt(1))",
+      "error": {
+        "name": "Error",
+        "message": "having: \"nope\" is not a field of the select.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "group-by.refusals/having-not-a-condition",
+      "title": "`having` without a condition",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('n', () => true as never)",
+      "error": {
+        "name": "Error",
+        "message": "having() takes a field and a condition on it: `having('n', (n) => n.gt(1))`.",
+        "when": "build"
+      }
+    }
+  ]
+}

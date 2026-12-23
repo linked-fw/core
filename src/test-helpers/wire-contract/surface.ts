@@ -1,0 +1,281 @@
+/**
+ * Proves the corpus covers core's public DSL: every public member of the DSL's classes, interfaces
+ * and option types is used by a case (or a contract shape), or is listed here with the reason it has
+ * no JSON of its own. A member added to core fails the contract test until it has one or the other.
+ */
+import {readFileSync} from 'node:fs';
+import type {CaseResult} from './run';
+import {readMembers} from './source';
+
+interface Surface {
+  title: string;
+  /** `path#Declaration`, under `src/`. */
+  from: string[];
+  /** Feature ids (or their prefixes) whose cases count; `shapes` for the declarations of the fixture shapes. */
+  usedBy: string[] | 'shapes';
+  /** Member → why it has no case. */
+  without?: Record<string, string>;
+}
+
+export interface CoverageRow {
+  surface: string;
+  member: string;
+  cases?: string[];
+  /** Core refuses every use of it in the cases. */
+  refused?: boolean;
+  without?: string;
+}
+
+const RUNS = 'runs the query; the JSON is that of the query itself';
+const INTERNAL = 'internal to core';
+const PLUMBING = 'reads the query back, no JSON of its own';
+const PROMISE = {exec: RUNS, live: RUNS, then: RUNS, catch: RUNS, finally: RUNS};
+const BUILDER = {
+  ...PROMISE,
+  shape: PLUMBING,
+  catalog: PLUMBING,
+  toJSON: 'writes the `wire` of every case',
+  fromJSON: 'decodes; every case is decoded and encoded again',
+  toRawInput: INTERNAL,
+  requiredFeatures: INTERNAL,
+};
+
+const SURFACES: Surface[] = [
+  {
+    title: 'Shape (statics)',
+    from: ['shapes/Shape.ts#Shape'],
+    usedBy: ['select', 'count', 'ask', 'create', 'update', 'upsert', 'delete', 'group-by', 'context', 'where', 'expr'],
+    without: {
+      targetClass: 'part of a declaration, see `shapes.json`',
+      shape: 'the metadata, see `shapes.json`',
+      defaultReadGraphs: 'applied where the query is lowered, never written to the JSON',
+      typesToShapes: INTERNAL,
+      id: INTERNAL,
+      nodeShape: INTERNAL,
+      uri: INTERNAL,
+      registerByType: INTERNAL,
+      mapPropertyShapes: INTERNAL,
+      getSetOf: INTERNAL,
+    },
+  },
+  {
+    title: 'Select',
+    from: ['queries/QueryBuilder.ts#SelectBuilder'],
+    usedBy: ['select', 'count', 'ask', 'group-by', 'where'],
+    without: {
+      ...BUILDER,
+      hasPendingContext: PLUMBING,
+      expressionTrees: INTERNAL,
+      whereExpression: INTERNAL,
+      fields: PLUMBING,
+    },
+  },
+  {
+    title: 'Grouped select',
+    from: ['queries/GroupedSelectBuilder.ts#GroupedSelectBuilder'],
+    usedBy: ['group-by'],
+    without: {...BUILDER, keys: PLUMBING},
+  },
+  {title: 'Grouped select: a field in `having`', from: ['queries/GroupedSelectBuilder.ts#GroupField'], usedBy: ['group-by']},
+  {title: 'Count', from: ['queries/CountBuilder.ts#CountBuilder'], usedBy: ['count'], without: {...BUILDER, of: INTERNAL}},
+  {title: 'Ask', from: ['queries/AskBuilder.ts#AskBuilder'], usedBy: ['ask'], without: {...BUILDER, of: INTERNAL}},
+  {title: 'Create', from: ['queries/CreateBuilder.ts#CreateBuilder'], usedBy: ['create', 'values'], without: BUILDER},
+  {title: 'Update and upsert', from: ['queries/UpdateBuilder.ts#UpdateBuilder'], usedBy: ['update', 'upsert'], without: BUILDER},
+  {
+    title: 'Delete',
+    from: ['queries/DeleteBuilder.ts#DeleteBuilder'],
+    usedBy: ['delete'],
+    without: {...BUILDER, isShapeless: PLUMBING},
+  },
+  {
+    title: 'Triples',
+    from: ['queries/TriplesBuilder.ts#TriplesBuilder'],
+    usedBy: ['triples'],
+    without: {then: RUNS, catch: RUNS, of: INTERNAL},
+  },
+  {
+    title: 'Graph queries',
+    from: [
+      'shapes/NamedGraph.ts#NamedGraph',
+      'shapes/NamedGraph.ts#OntologyGraph',
+      'shapes/NamedGraph.ts#ShapesGraph',
+      'shapes/NamedGraph.ts#ComponentsGraph',
+      'shapes/NamedGraph.ts#DraftGraph',
+      'shapes/NamedGraph.ts#GraphQueryBuilder',
+      'shapes/NamedGraph.ts#GraphCreateBuilder',
+      'shapes/NamedGraph.ts#GraphUpdateBuilder',
+    ],
+    usedBy: ['graph-queries', 'triples'],
+    without: {
+      then: RUNS,
+      catch: RUNS,
+      of: INTERNAL,
+      start: INTERNAL,
+      targetClass: 'part of a declaration, see `shapes.json`',
+      storedInGraph: 'applied where the query is lowered, never written to the JSON',
+      recordFields: 'a type only',
+      name: 'read like any property (`graph-queries/records`)',
+      contentHash: 'read like any property (`graph-queries/records`)',
+      modified: 'read like any property (`graph-queries/records`)',
+      sources: 'a record field, written as given (`graph-queries/create-all-fields`)',
+      attributedTo: 'a record field, written as given (`graph-queries/create-all-fields`)',
+      feedsHierarchy: 'a record field, written as given (`graph-queries/create-all-fields`)',
+      package: 'a record field, written as given (`graph-queries/create`)',
+      version: 'a record field, written as given (`graph-queries/create`)',
+      packageHashes: 'a record field, written as given (`graph-queries/create-all-fields`)',
+      commit: 'a record field, written as given, as `version`',
+    },
+  },
+  {
+    title: 'FieldSet',
+    from: ['queries/FieldSet.ts#FieldSet'],
+    usedBy: ['fieldset', 'select'],
+    without: {
+      ...BUILDER,
+      entries: PLUMBING,
+      paths: PLUMBING,
+      labels: PLUMBING,
+      shapeType: INTERNAL,
+      traceResponse: INTERNAL,
+      parentSegments: INTERNAL,
+      parentWherePath: INTERNAL,
+      parentWherePathIndex: INTERNAL,
+      innerLimit: INTERNAL,
+      innerOffset: INTERNAL,
+      innerOrderBy: INTERNAL,
+      forSubSelect: INTERNAL,
+      collectPropertySegments: INTERNAL,
+      extractComponentFieldSet: INTERNAL,
+      createFromEntries: INTERNAL,
+      extractSubSelectEntriesPublic: INTERNAL,
+    },
+  },
+  {
+    title: 'Query proxy: a single node',
+    from: ['queries/SelectQuery.ts#QueryBuilderObject', 'queries/SelectQuery.ts#QueryShape'],
+    usedBy: ['select', 'where', 'expr', 'group-by', 'fieldset'],
+    without: {
+      wherePath: INTERNAL,
+      create: INTERNAL,
+      generatePathValue: INTERNAL,
+      getOriginalValue: INTERNAL,
+      getPropertyStep: INTERNAL,
+      getPropertyPath: INTERNAL,
+      limit: 'has no effect on a path; a sub-select takes `.limit()`',
+      id: 'the id of a context node, written as `@ctx` (see `context`)',
+    },
+  },
+  {
+    title: 'Query proxy: a set of nodes',
+    from: ['queries/SelectQuery.ts#QueryShapeSet'],
+    usedBy: ['select', 'where', 'expr'],
+    without: {
+      queryShapes: INTERNAL,
+      create: INTERNAL,
+      proxifyShapeSet: INTERNAL,
+      add: INTERNAL,
+      concat: INTERNAL,
+      getOriginalValue: INTERNAL,
+      callPropertyShapeAccessor: INTERNAL,
+    },
+  },
+  {title: 'Query proxy: a literal', from: ['queries/SelectQuery.ts#QueryPrimitive'], usedBy: ['select', 'where', 'expr']},
+  {
+    title: 'Query proxy: a set of literals',
+    from: ['queries/SelectQuery.ts#QueryPrimitiveSet'],
+    usedBy: ['select', 'where', 'expr'],
+    without: {
+      contents: INTERNAL,
+      add: INTERNAL,
+      values: INTERNAL,
+      createNew: INTERNAL,
+      getPropertyStep: INTERNAL,
+      getPropertyPath: INTERNAL,
+    },
+  },
+  {
+    title: 'Query proxy: `.size()`',
+    from: ['queries/SelectQuery.ts#SetSize'],
+    usedBy: ['select.size', 'where.size'],
+    without: {getPropertyPath: INTERNAL},
+  },
+  {title: 'Quantifiers', from: ['expressions/ExpressionNode.ts#ExistsCondition'], usedBy: ['where.quantifier'], without: {chain: INTERNAL}},
+  {title: 'Expressions: any value', from: ['expressions/ExpressionMethods.ts#BaseExpressionMethods'], usedBy: ['expr', 'where']},
+  {title: 'Expressions: numbers', from: ['expressions/ExpressionMethods.ts#NumericExpressionMethods'], usedBy: ['expr', 'where.compare']},
+  {title: 'Expressions: strings', from: ['expressions/ExpressionMethods.ts#StringExpressionMethods'], usedBy: ['expr', 'where.compare']},
+  {title: 'Expressions: dates', from: ['expressions/ExpressionMethods.ts#DateExpressionMethods'], usedBy: ['expr', 'where.compare']},
+  {title: 'Expressions: booleans', from: ['expressions/ExpressionMethods.ts#BooleanExpressionMethods'], usedBy: ['expr', 'where.logic']},
+  {title: 'Expressions: aggregates', from: ['expressions/ExpressionMethods.ts#AggregateMethods'], usedBy: ['expr.aggregates']},
+  {
+    title: 'Expressions: arithmetic on an aggregate',
+    from: ['expressions/ExpressionNode.ts#AggregateExpression'],
+    usedBy: ['expr.aggregates', 'group-by'],
+  },
+  {title: 'Expressions: on a computed value', from: ['expressions/ExpressionNode.ts#ExpressionNode'], usedBy: ['expr', 'where']},
+  {title: '`Expr` functions', from: ['expressions/Expr.ts#Expr'], usedBy: ['expr']},
+  {
+    title: 'Options of a shape',
+    from: ['utils/Package.ts#ShapeConfig'],
+    usedBy: 'shapes',
+  },
+  {
+    title: 'Options of a property',
+    from: [
+      'shapes/SHACL.ts#PropertyShapeConfig',
+      'shapes/SHACL.ts#LiteralPropertyShapeConfig',
+      'shapes/SHACL.ts#ObjectPropertyShapeConfig',
+    ],
+    usedBy: 'shapes',
+    without: {
+      languageIn: 'accepted and ignored: core does not record it',
+      uniqueLang: 'accepted and ignored: core does not record it',
+    },
+  },
+];
+
+const inFeatures = (id: string, features: string[]): boolean => {
+  const feature = id.slice(0, id.indexOf('/'));
+  return features.some((prefix) => feature === prefix || feature.startsWith(prefix));
+};
+
+const SHAPE_SOURCES = ['src/test-helpers/query-fixtures.ts', 'src/test-helpers/wire-contract/shapes.ts'];
+
+export function coverageOf(results: CaseResult[]): CoverageRow[] {
+  const shapeText = SHAPE_SOURCES.map((path) => readFileSync(path, 'utf8')).join('\n');
+  return SURFACES.flatMap(({title, from, usedBy, without = {}}) => {
+    const members = new Set(from.flatMap((ref) => readMembers(`src/${ref.split('#')[0]}`, ref.split('#')[1])));
+    for (const name of Object.keys(without)) {
+      if (!members.has(name) && without !== BUILDER && !(name in BUILDER)) {
+        throw new Error(`surface.ts excuses ${title}.${name}, which core no longer has.`);
+      }
+    }
+    return [...members].map((member): CoverageRow => {
+      if (without[member]) return {surface: title, member, without: without[member]};
+      if (usedBy === 'shapes') {
+        return {surface: title, member, cases: new RegExp(`\\b${member}[:,]`).test(shapeText) ? ['`shapes.json`'] : []};
+      }
+      const use = new RegExp(`\\.${member.replace('$', '\\$')}\\b\\s*[(<]`);
+      const using = results.filter(({id, ts}) => inFeatures(id, usedBy) && use.test(ts));
+      const written = using.filter(({wire}) => wire !== undefined);
+      const refused = written.length === 0 && using.length > 0;
+      return {surface: title, member, cases: (refused ? using : written).map(({id}) => id), ...(refused && {refused})};
+    });
+  });
+}
+
+export function coverageMarkdown(rows: CoverageRow[]): string {
+  const titles = [...new Set(rows.map((row) => row.surface))];
+  const describe = ({cases, refused, without}: CoverageRow): string => {
+    if (without) return `none: ${without}`;
+    const shown = cases.slice(0, 3).map((id) => (id.startsWith('`') ? id : `\`${id}\``)).join(', ');
+    return `${refused ? 'refused: ' : ''}${shown}${cases.length > 3 ? ` and ${cases.length - 3} more` : ''}`;
+  };
+  return [
+    '# Coverage of the DSL',
+    'Generated from core by `npm run contract:update`; do not edit. Every public member of the TypeScript DSL, and the cases that use it. The contract test of core fails when a member is neither used nor excused.',
+    ...titles.flatMap((title) => [
+      `## ${title}`,
+      ['| Member | Cases |', '| --- | --- |', ...rows.filter((row) => row.surface === title).map((row) => `| \`${row.member}\` | ${describe(row)} |`)].join('\n'),
+    ]),
+  ].join('\n\n') + '\n';
+}

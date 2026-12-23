@@ -1,0 +1,114 @@
+{
+  "feature": "count",
+  "title": "How many instances match",
+  "cases": [
+    {
+      "id": "count/shape",
+      "title": "`Person.count()`",
+      "kind": "count",
+      "ts": "Person.count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}"
+    },
+    {
+      "id": "count/where",
+      "title": "of a filtered select",
+      "kind": "count",
+      "ts": "Person.select().where((p) => p.name.equals('Semmy')).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+    },
+    {
+      "id": "count/to-count",
+      "title": "`.toCount()` is the same query, not sent",
+      "kind": "count",
+      "ts": "Person.select().where((p) => p.name.equals('Semmy')).toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+    },
+    {
+      "id": "count/projection-dropped",
+      "title": "fields, sorting and paging are dropped",
+      "kind": "count",
+      "ts": "Person.select((p) => [p.name, p.friends.name]).orderBy((p) => p.name).where((p) => p.name.equals('Semmy')).limit(10).offset(20).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+    },
+    {
+      "id": "count/one-subject",
+      "title": "of one node",
+      "kind": "count",
+      "ts": "Person.select().for(entity('p1')).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "count/subjects",
+      "title": "of several nodes",
+      "kind": "count",
+      "ts": "Person.select().forAll([entity('p1'), entity('p2')]).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "count/minus",
+      "title": "with exclusions",
+      "kind": "count",
+      "ts": "Person.select().minus(Employee).minus((p) => p.hobby).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"]]}]}"
+    },
+    {
+      "id": "count/context",
+      "title": "of a node known at run time",
+      "kind": "count",
+      "ts": "Person.select().for(getQueryContext('user')).toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":{\"@ctx\":\"user\"}}"
+    },
+    {
+      "id": "count/nobody",
+      "title": "of `.for(null)`",
+      "kind": "count",
+      "ts": "Person.select().for(null).toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"nullSubject\":true}"
+    },
+    {
+      "id": "count/one",
+      "title": "`.one()` is dropped too",
+      "kind": "count",
+      "ts": "Person.select().one().toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}"
+    },
+    {
+      "id": "count/graphs",
+      "title": "from named graphs",
+      "kind": "count",
+      "ts": "Person.select().from('urn:graph:a').count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "count/graphs-on-count",
+      "title": "`from` on the count itself",
+      "kind": "count",
+      "ts": "Person.select().toCount().from(['urn:graph:a', graphs.default])",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"graphs\":[\"urn:graph:a\",\"https://linked.cm/pkg/core/graph/default\"]}"
+    },
+    {
+      "id": "count/everything",
+      "title": "the key order of a full count",
+      "kind": "count",
+      "ts": "Person.select().from('urn:graph:a').minus(Employee).where((p) => p.name.equals('Moa')).forAll([entity('p1')]).toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subjects\":[\"linked://tmp/entities/p1\"],\"where\":{\"name\":\"Moa\"},\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "count/aggregate-where",
+      "title": "a condition with `max` does not name its feature here",
+      "kind": "count",
+      "ts": "Metric.select().where((m) => m.scores.max().gt(10)).toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}"
+    },
+    {
+      "id": "count/root-shape",
+      "title": "on the root shape",
+      "ts": "Shape.count()",
+      "error": {
+        "name": "Error",
+        "message": "Shape.count() has no meaning on the base class: there is no shape to constrain by, so it would count every node in the store, under any type or none. Call it on a shape subclass (`Person.count()`), or compose a filter on the builder (`Person.select().where(…).count()`).",
+        "when": "send"
+      }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "feature": "expr.functions",
+  "title": "Functions of `Expr`",
+  "cases": [
+    {
+      "id": "expr.functions/now",
+      "title": "`Expr.now()`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({name: p.name, at: Expr.now()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":[\"NOW\"],\"customKey\":\"at\"}]}"
+    },
+    {
+      "id": "expr.functions/now-where",
+      "title": "the current time in a condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.birthDate.lt(Expr.now()))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"birthDate\":{\"<\":[\"NOW\"]}}}"
+    },
+    {
+      "id": "expr.functions/concat",
+      "title": "`Expr.concat(…)`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: Expr.concat(p.name.str(), ' & ', p.bestFriend.name.ucase())}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"CONCAT\",[\"STR\",{\"@path\":\"name\"}],\" & \",[\"UCASE\",{\"@path\":\"bestFriend.name\"}]],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.functions/first-defined",
+      "title": "`Expr.firstDefined(…)`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: Expr.firstDefined(p.hobby.str(), p.name.str(), 'Unknown')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"COALESCE\",[\"STR\",{\"@path\":\"hobby\"}],[\"STR\",{\"@path\":\"name\"}],\"Unknown\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.functions/if-then",
+      "title": "`Expr.ifThen(…)`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: Expr.ifThen(p.name.equals('Moa'), 'yes', 'no')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"IF\",[\"=\",{\"@path\":\"name\"},\"Moa\"],\"yes\",\"no\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.functions/if-then-nested",
+      "title": "nested, with computed branches",
+      "kind": "select",
+      "ts": "Metric.select((m) => ({x: Expr.ifThen(m.count.gt(10), m.count.minus(10), Expr.ifThen(m.count.gt(5), 1, 0))}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"IF\",[\">\",{\"@path\":\"count\"},10],[\"-\",{\"@path\":\"count\"},10],[\"IF\",[\">\",{\"@path\":\"count\"},5],1,0]],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.functions/if-then-where",
+      "title": "in a condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => Expr.ifThen(p.name.equals('Quinn'), 'quinn', p.hobby.str()).equals('quinn'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"=\",[\"IF\",[\"=\",{\"@path\":\"name\"},\"Quinn\"],\"quinn\",[\"STR\",{\"@path\":\"hobby\"}]],\"quinn\"]}"
+    },
+    {
+      "id": "expr.functions/not",
+      "title": "`Expr.not(…)`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: Expr.not(p.name.equals('Moa'))}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"not\",[\"=\",{\"@path\":\"name\"},\"Moa\"]],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.functions/count",
+      "title": "`Expr.count()` outside a grouping counts the subject",
+      "kind": "select",
+      "ts": "Person.select(() => ({n: Expr.count()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}]}"
+    },
+    {
+      "id": "expr.functions/concat-one",
+      "title": "`concat` needs two arguments",
+      "ts": "Person.select((p) => ({x: Expr.concat(p.name.str())}))",
+      "error": {
+        "name": "Error",
+        "message": "Expr.concat() requires at least 2 arguments",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "expr.functions/first-defined-one",
+      "title": "so does `firstDefined`",
+      "ts": "Person.select((p) => ({x: Expr.firstDefined(p.name.str())}))",
+      "error": {
+        "name": "Error",
+        "message": "Expr.firstDefined() requires at least 2 arguments",
+        "when": "serialize"
+      }
+    }
+  ]
+}

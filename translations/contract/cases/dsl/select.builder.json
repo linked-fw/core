@@ -1,0 +1,95 @@
+{
+  "feature": "select.builder",
+  "title": "Building a select from strings",
+  "cases": [
+    {
+      "id": "select.builder/labels",
+      "title": "fields by label",
+      "kind": "select",
+      "ts": "SelectBuilder.from(Person).select(['name', 'friends'])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\"]}"
+    },
+    {
+      "id": "select.builder/shape-iri",
+      "title": "the shape by IRI",
+      "kind": "select",
+      "ts": "SelectBuilder.from<typeof Person.prototype>('https://linked.cm/shape/core/Person').select(['name'])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.builder/iri-callback",
+      "title": "callbacks work on it too",
+      "kind": "select",
+      "ts": "SelectBuilder.from<Person>('https://linked.cm/shape/core/Person').select((p) => p.name).where((p) => p.name.equals('Moa'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"Moa\"}}"
+    },
+    {
+      "id": "select.builder/fieldset",
+      "title": "the fields of a FieldSet",
+      "kind": "select",
+      "ts": "SelectBuilder.from(Person).select(FieldSet.for(Person, ['name', 'friends.name']))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends.name\"]}"
+    },
+    {
+      "id": "select.builder/replaced",
+      "title": "a second `select` replaces the first",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).select((p) => p.hobby)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}"
+    },
+    {
+      "id": "select.builder/where-replaced",
+      "title": "a second `where` replaces the first",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":\"Chess\"}}"
+    },
+    {
+      "id": "select.builder/everything",
+      "title": "the key order of a full select, whatever the call order",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name)\n  .from('urn:graph:a')\n  .minus(Employee)\n  .orderBy((p) => p.name)\n  .where((p) => p.hobby.equals('Chess'))\n  .forAll([entity('p1'), entity('p2')])\n  .offset(5)\n  .limit(10)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10,\"offset\":5,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"],\"where\":{\"hobby\":\"Chess\"},\"sortBy\":[{\"name\":\"ASC\"}],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "select.builder/unknown-shape",
+      "title": "a shape IRI nobody registered",
+      "ts": "SelectBuilder.from('https://example.org/shape/Unknown').select(['name']).toJSON()",
+      "error": {
+        "name": "Error",
+        "message": "Cannot resolve shape for 'https://example.org/shape/Unknown'",
+        "when": "build"
+      }
+    },
+    {
+      "id": "select.builder/unknown-label",
+      "title": "a label the shape does not have",
+      "ts": "SelectBuilder.from(Person).select(['nope'])",
+      "error": {
+        "name": "Error",
+        "message": "Person.nope is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.builder/unknown-property",
+      "title": "a property the shape does not have, in a callback",
+      "ts": "Person.select((p) => (p as any).nope)",
+      "error": {
+        "name": "Error",
+        "message": "Person.nope is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.builder/unknown-nested",
+      "title": "the same on a nested path",
+      "ts": "Person.select((p) => (p.bestFriend as any).nope)",
+      "error": {
+        "name": "Error",
+        "message": "Person.nope is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).",
+        "when": "serialize"
+      }
+    }
+  ]
+}

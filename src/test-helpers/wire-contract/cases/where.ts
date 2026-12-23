@@ -1,0 +1,446 @@
+import {getQueryContext, setQueryContext} from '../../../queries/QueryContext';
+import {Expr} from '../../../expressions/Expr';
+import {feature, refused, wire} from '../define';
+import {Article, Dog, Employee, entity, field, Metric, PathNode, Person, Pet, Topic} from './common';
+
+export const whereFeatures = [
+  feature('where.equals', 'Equality', [
+    wire('string', 'a string', () => Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))),
+    wire('integer', 'an integer', () => Metric.select((m) => m.count).where((m) => m.count.equals(42))),
+    wire('decimal', 'a decimal', () => Metric.select((m) => m.score).where((m) => m.score.equals(1.5))),
+    wire('boolean', 'a boolean', () => Person.select((p) => p.name).where((p) => p.isRealPerson.equals(true))),
+    wire('boolean-false', 'false', () => Person.select((p) => p.name).where((p) => p.isRealPerson.equals(false))),
+    wire('date-time', 'a date and time', () =>
+      Person.select((p) => p.name).where((p) => p.birthDate.equals(new Date('1990-05-17T08:30:15.250Z'))),
+    ),
+    wire('date', 'an xsd:date property still writes the full timestamp', () =>
+      Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2020-06-15'))),
+    ),
+    wire('node', 'a node', () => Person.select((p) => p.name).where((p) => p.bestFriend.equals(entity('p3')))),
+    wire('subject', 'the subject: the empty path', () => Person.select((p) => p.name).where((p) => p.equals(entity('p1')))),
+    wire('nested', 'a nested path', () => Person.select((p) => p.name).where((p) => p.bestFriend.name.equals('Moa'))),
+    wire('nested-node', 'a node at the end of a path', () => Person.select((p) => p.name).where((p) => p.bestFriend.bestFriend.equals(entity('p3')))),
+    wire('empty-string', 'an empty string', () => Person.select((p) => p.name).where((p) => p.name.equals(''))),
+    wire('path', 'another property', () => Person.select((p) => p.name).where((p) => p.name.equals(p.hobby))),
+    wire('path-nested', 'a property of another node', () => Person.select((p) => p.name).where((p) => p.name.equals(p.bestFriend.name))),
+    wire('eq', '`eq` is the same as `equals`', () => Metric.select((m) => m.count).where((m) => m.count.eq(42))),
+    wire('complex-path', 'on a property with a complex path', () => PathNode.select((n) => n.friendName).where((n) => n.friendName.equals('Bea'))),
+    wire('cast', 'through a cast', () => Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.equals(3))),
+    refused('node-invalid', 'a relation compared with something that is no node', () =>
+      Person.select((p) => p.name).where((p) => p.bestFriend.equals('p3' as never)),
+    ),
+  ]),
+
+  feature('where.implicit-some', 'A condition on a multi-valued path holds when some value meets it', [
+    wire('literal-set', 'a multi-valued literal', () => Person.select((p) => p.name).where((p) => p.nickNames.equals('Sem'))),
+    wire('through-relation', 'a property of some member: an ordinary path', () => Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa'))),
+    wire('through-two', 'through two relations', () => Person.select((p) => p.name).where((p) => p.friends.friends.name.equals('Moa'))),
+    wire('relation-set', '`equals` on a multi-valued relation is a quantifier', () =>
+      Person.select((p) => p.name).where((p) => p.friends.equals(entity('p2'))),
+    ),
+    wire('relation-set-not', 'and its negation', () => Person.select((p) => p.name).where((p) => p.friends.equals(entity('p2')).not())),
+    wire('nested-relation-set', 'at the end of a path', () => Person.select((p) => p.name).where((p) => p.bestFriend.friends.equals(entity('p2')))),
+  ]),
+
+  feature('where.compare', 'Comparison operators', [
+    wire('neq', '`neq`', () => Metric.select((m) => m.count).where((m) => m.count.neq(1))),
+    wire('not-equals', '`notEquals`', () => Metric.select((m) => m.count).where((m) => m.count.notEquals(1))),
+    wire('neq-string', 'not equal to a string', () => Person.select((p) => p.name).where((p) => p.name.neq('Alice'))),
+    wire('neq-boolean', 'not equal to a boolean', () => Person.select((p) => p.name).where((p) => p.isRealPerson.neq(true))),
+    wire('gt', '`gt`', () => Metric.select((m) => m.count).where((m) => m.count.gt(1))),
+    wire('greater-than', '`greaterThan`', () => Metric.select((m) => m.count).where((m) => m.count.greaterThan(1))),
+    wire('gte', '`gte`', () => Metric.select((m) => m.count).where((m) => m.count.gte(1))),
+    wire('greater-than-or-equal', '`greaterThanOrEqual`', () => Metric.select((m) => m.count).where((m) => m.count.greaterThanOrEqual(1))),
+    wire('lt', '`lt`', () => Metric.select((m) => m.count).where((m) => m.count.lt(1))),
+    wire('less-than', '`lessThan`', () => Metric.select((m) => m.count).where((m) => m.count.lessThan(1))),
+    wire('lte', '`lte`', () => Metric.select((m) => m.count).where((m) => m.count.lte(1))),
+    wire('less-than-or-equal', '`lessThanOrEqual`', () => Metric.select((m) => m.count).where((m) => m.count.lessThanOrEqual(1))),
+    wire('date', 'a date', () => Person.select((p) => p.name).where((p) => p.birthDate.gt(new Date('2000-01-01')))),
+    wire('string', 'strings compare too', () => Person.select((p) => p.name).where((p) => p.name.lt('M'))),
+    wire('path', 'against another property', () => Metric.select((m) => m.count).where((m) => m.score.gt(m.rating as any))),
+    wire('nested', 'on a nested path', () => Person.select((p) => p.name).where((p) => p.bestFriend.birthDate.lte(new Date('2000-01-01')))),
+    wire('range', 'two bounds on one property do not merge into one key', () =>
+      Metric.select((m) => m.count).where((m) => m.count.gte(1).and(m.count.lt(10))),
+    ),
+  ]),
+
+  feature('where.one-of', 'Membership', [
+    wire('strings', 'one of several strings', () => Person.select((p) => p.name).where((p) => p.hobby.oneOf(['Chess', 'Go']))),
+    wire('not-strings', 'none of several strings', () => Person.select((p) => p.name).where((p) => p.hobby.notOneOf(['Golf']))),
+    wire('numbers', 'numbers', () => Metric.select((m) => m.count).where((m) => m.count.oneOf([1, 2, 3.5]))),
+    wire('dates', 'dates', () => Person.select((p) => p.name).where((p) => p.birthDate.oneOf([new Date('2000-01-01'), new Date('2001-01-01')]))),
+    wire('nodes', 'nodes', () => Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([entity('p1'), entity('p2')]))),
+    wire('not-nodes', 'none of these nodes', () => Person.select((p) => p.name).where((p) => p.bestFriend.notOneOf([entity('p1')]))),
+    wire('subject', 'the subject is one of', () => Person.select((p) => p.name).where((p) => p.oneOf([entity('p1'), entity('p2')]))),
+    wire('subject-not', 'the subject is none of', () => Person.select((p) => p.name).where((p) => p.notOneOf([entity('p1')]))),
+    wire('computed-members', 'computed members of the list', () => Person.select((p) => p.name).where((p) => p.name.oneOf([p.hobby.str(), 'Moa']))),
+    wire('empty', 'an empty list', () => Person.select((p) => p.name).where((p) => p.hobby.oneOf([]))),
+    wire('computed', 'a computed value', () => Person.select((p) => p.name).where((p) => p.name.lcase().oneOf(['moa', 'jinx']))),
+    wire('computed-not', 'a computed value is not one of', () => Person.select((p) => p.name).where((p) => p.name.lcase().notOneOf(['moa']))),
+    wire('negated', '`.not()` of a membership', () => Person.select((p) => p.name).where((p) => p.hobby.oneOf(['Chess']).not())),
+  ]),
+
+  feature('where.logic', 'Combining conditions', [
+    wire('and', 'different properties merge into one object', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Jogging'))),
+    ),
+    wire('and-operators', 'operators merge too', () =>
+      Metric.select((m) => m.count).where((m) => m.count.gt(1).and(m.rating.lte(4.5))),
+    ),
+    wire('and-same-key', 'the same property twice does not merge', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.name.neq('Jinx'))),
+    ),
+    wire('and-three', 'three conditions chained: only the inner pair merges', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go')).and(p.isRealPerson.equals(true))),
+    ),
+    wire('and-four', 'four conditions chained', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.name.equals('Moa').and(p.hobby.equals('Go')).and(p.isRealPerson.equals(true)).and(p.bestFriend.equals(entity('p1'))),
+      ),
+    ),
+    wire('and-right-nested', 'nested on the right', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go').and(p.isRealPerson.equals(true)))),
+    ),
+    wire('and-pairs', 'two merged pairs', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.name.equals('Moa').and(p.hobby.equals('Go')).and(p.bestFriend.name.equals('Jinx').and(p.isRealPerson.equals(true))),
+      ),
+    ),
+    wire('or', '`or` is always a list', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.hobby.equals('Jogging'))),
+    ),
+    wire('or-three', 'three alternatives chained', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.name.equals('Jinx')).or(p.name.equals('Quinn'))),
+    ),
+    wire('or-then-and', 'and after or', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Jinx').or(p.hobby.equals('Go')).and(p.isRealPerson.equals(true))),
+    ),
+    wire('or-of-ands', 'or of merged pairs', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.name.equals('Jinx').and(p.hobby.equals('Go')).or(p.name.equals('Moa').and(p.hobby.equals('Chess'))),
+      ),
+    ),
+    wire('not', '`.not()` wraps', () => Person.select((p) => p.name).where((p) => p.name.equals('Moa').not())),
+    wire('not-function', '`Expr.not(…)` is the same', () => Person.select((p) => p.name).where((p) => Expr.not(p.name.equals('Moa')))),
+    wire('not-and', 'not of a merged pair', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go')).not()),
+    ),
+    wire('not-or', 'not of an or', () => Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.hobby.equals('Go')).not())),
+    wire('not-inside-and', 'a `not` does not merge', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go').not())),
+    ),
+    wire('or-inside-and', 'nor does an `or`', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go').or(p.hobby.equals('Chess')))),
+    ),
+    wire('double-not', 'a double negation is kept', () => Person.select((p) => p.name).where((p) => p.name.equals('Moa').not().not())),
+    wire('boolean-property', 'a boolean property as a condition', () =>
+      Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Moa'))),
+    ),
+    wire('boolean-property-not', 'negated', () => Person.select((p) => p.name).where((p) => p.isRealPerson.not())),
+    wire('boolean-property-or', 'as an alternative', () => Person.select((p) => p.name).where((p) => p.isRealPerson.or(p.name.equals('Moa')))),
+  ]),
+
+  feature('where.quantifiers', 'Conditions on the members of a relation', [
+    wire('some', 'some member', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa')))),
+    wire('every', 'every member', () => Person.select((p) => p.name).where((p) => p.friends.every((f) => f.name.equals('Moa')))),
+    wire('none', 'no member', () => Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('Chess')))),
+    wire('some-and', 'two conditions on one member', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(f.hobby.equals('Go')))),
+    ),
+    wire('every-or', 'an alternative for every member', () =>
+      Person.select((p) => p.name).where((p) => p.friends.every((f) => f.name.equals('Moa').or(f.name.equals('Jinx')))),
+    ),
+    wire('nested-path', 'on a relation of a relation', () =>
+      Person.select((p) => p.name).where((p) => p.bestFriend.friends.some((f) => f.name.equals('Moa'))),
+    ),
+    wire('set-of-set', 'on a path through two multi-valued relations', () =>
+      Person.select((p) => p.name).where((p) => p.friends.friends.some((f) => f.name.equals('Moa'))),
+    ),
+    wire('member-path', 'a nested path of the member', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.bestFriend.name.equals('Moa'))),
+    ),
+    wire('member-itself', 'the member itself', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(entity('p2'))))),
+    wire('member-one-of', 'the member is one of', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.oneOf([entity('p2'), entity('p3')]))),
+    ),
+    wire('member-defined', 'the member has a value', () => Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.isDefined()))),
+    wire('comparison', 'a comparison', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(new Date('2000-01-01')))),
+    ),
+    wire('outer-value', 'a property of the subject inside the callback reads from the member', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(f.name.equals(f.hobby)))),
+    ),
+    wire('some-not', '`.not()` of `some` is `none`', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.hobby.equals('Chess')).not()),
+    ),
+    wire('none-not', '`.not()` of `none` is `some`', () =>
+      Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('Chess')).not()),
+    ),
+    wire('every-not', '`.not()` of `every` is `some` of the negated condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals('Chess')).not()),
+    ),
+    wire('some-of-not', '`some` of a negated condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.hobby.equals('Chess').not())),
+    ),
+    wire('none-of-not', '`none` of a negated condition is written as `every`', () =>
+      Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('Chess').not())),
+    ),
+    wire('every-of-not', '`every` of a negated condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals('Chess').not())),
+    ),
+    wire('in-expression', 'a computed condition on the member', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().gt(3))),
+    ),
+    refused('not-a-condition', 'the callback must return a condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name as never)),
+    ),
+  ]),
+
+  feature('where.quantifier-nesting', 'Quantifiers inside quantifiers', [
+    wire('some-some', 'some, some', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.name.equals('Moa')))),
+    ),
+    wire('some-none', 'some, none', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.none((g) => g.name.equals('Moa')))),
+    ),
+    wire('some-every', 'some, every', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.every((g) => g.name.equals('Moa')))),
+    ),
+    wire('every-some', 'every, some', () =>
+      Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.some((g) => g.name.equals('Moa')))),
+    ),
+    wire('every-none', 'every, none', () =>
+      Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.none((g) => g.name.equals('Moa')))),
+    ),
+    wire('every-every', 'every, every', () =>
+      Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.every((g) => g.name.equals('Moa')))),
+    ),
+    wire('none-some', 'none, some', () =>
+      Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.some((g) => g.name.equals('Moa')))),
+    ),
+    wire('none-none', 'none, none', () =>
+      Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.none((g) => g.name.equals('Moa')))),
+    ),
+    wire('none-every', 'none, every', () =>
+      Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.every((g) => g.name.equals('Moa')))),
+    ),
+    wire('three', 'three levels', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.pets.some((x) => x.isIri())))),
+    ),
+    wire('chain-inside', 'a chain inside a quantifier', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.name.equals('Moa')).and(f.name.equals('Jinx')))),
+    ),
+    wire('chain-inside-every', 'a chain inside `every`', () =>
+      Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.some((g) => g.name.equals('Moa')).or(f.name.equals('Jinx')))),
+    ),
+    wire('chain-inside-none', 'a chain inside `none`', () =>
+      Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.some((g) => g.name.equals('Moa')).and(f.name.equals('Jinx')))),
+    ),
+  ]),
+
+  feature('where.quantifier-logic', 'Quantifiers combined with other conditions', [
+    wire('and-condition', 'a quantifier, and a plain condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy'))),
+    ),
+    wire('or-condition', 'a quantifier, or a plain condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).or(p.name.equals('Semmy'))),
+    ),
+    wire('and-quantifier', 'two quantifiers', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.pets.none((x) => x.isBlank()))),
+    ),
+    wire('and-same-relation', 'two quantifiers on one relation do not merge', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.some((f) => f.name.equals('Jinx')).and(p.friends.some((f) => f.name.equals('Moa'))),
+      ),
+    ),
+    wire('or-quantifier', 'either of two quantifiers', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).or(p.friends.every((f) => f.name.equals('Moa')))),
+    ),
+    wire('chain-and', 'a chain of three nests to the left', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')).and(p.hobby.equals('Go')),
+      ),
+    ),
+    wire('chain-mixed', 'and, then or, then and', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends
+          .some((f) => f.name.equals('Jinx'))
+          .and(p.name.equals('Semmy'))
+          .or(p.hobby.equals('Go'))
+          .and(p.pets.some((x) => x.isIri())),
+      ),
+    ),
+    wire('and-pair', 'and a merged pair', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy').and(p.hobby.equals('Go'))),
+      ),
+    ),
+    wire('and-chain', 'and another chain', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.some((f) => f.name.equals('Jinx')).and(p.pets.some((x) => x.isIri()).or(p.name.equals('Semmy'))),
+      ),
+    ),
+    wire('and-computed', 'and a computed condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.strlen().gt(3))),
+    ),
+    wire('not-and', 'the negation of a chain turns every part around', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')).not()),
+    ),
+    wire('not-or', 'the negation of an `or` chain', () =>
+      Person.select((p) => p.name).where((p) => p.friends.none((f) => f.name.equals('Jinx')).or(p.name.equals('Semmy')).not()),
+    ),
+    wire('not-chain-quantifiers', 'the negation of a chain of quantifiers', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.some((f) => f.name.equals('Jinx')).and(p.pets.every((x) => x.isIri())).not(),
+      ),
+    ),
+    wire('not-unwraps', 'a negated condition in the chain loses its `not`', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy').not()).not()),
+    ),
+    wire('not-chain-three', 'the negation of three', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')).or(p.hobby.equals('Go')).not(),
+      ),
+    ),
+    wire('not-twice', 'negated twice', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')).not().not()),
+    ),
+    refused('condition-first', 'a plain condition cannot be followed by a quantifier: put the quantifier first', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Semmy').and(p.friends.some((f) => f.name.equals('Jinx')) as never)),
+    ),
+    refused('condition-first-or', 'the same for `or`', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Semmy').or(p.friends.some((f) => f.name.equals('Jinx')) as never)),
+    ),
+  ]),
+
+  feature('where.cast', 'Casts in conditions', [
+    wire('path', 'a cast path: `as(…)` is part of the key', () => Person.select((p) => p.name).where((p) => p.pets.as(Dog).guardDogLevel.equals(2))),
+    wire('quantifier', 'a quantifier on a cast relation', () =>
+      Person.select((p) => p.name).where((p) => p.pets.as(Dog).some((d) => d.guardDogLevel.gt(2))),
+    ),
+    wire('quantifier-every', '`every` on a cast relation', () =>
+      Person.select((p) => p.name).where((p) => p.pets.as(Dog).every((d) => d.guardDogLevel.equals(2))),
+    ),
+    wire('quantifier-none', '`none` on a cast relation', () =>
+      Person.select((p) => p.name).where((p) => p.pets.as(Dog).none((d) => d.guardDogLevel.equals(2))),
+    ),
+    wire('same-shape', 'a cast to the declared shape is not written', () => Person.select((p) => p.name).where((p) => p.pets.as(Pet).some((x) => x.isIri()))),
+    wire('nested-quantifier', 'a cast inside a quantifier', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.pets.as(Dog).some((d) => d.guardDogLevel.gt(2)))),
+    ),
+    wire('inside-quantifier', 'a cast path inside a quantifier', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.firstPet.as(Dog).guardDogLevel.gt(2))),
+    ),
+    wire('employee', 'in an inline filter', () =>
+      Person.select((p) => p.friends.as(Employee).where((e) => e.department.equals('Sales')).name),
+    ),
+    wire('merged', 'merged with another condition', () =>
+      Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.gt(2).and(p.name.equals('Moa'))),
+    ),
+    wire('two-segments', 'casts at two segments', () =>
+      Person.select((p) => p.name).where((p) => p.bestFriend.as(Employee).firstPet.as(Dog).guardDogLevel.gt(2)),
+    ),
+    wire('unshaped-relation', 'casting a relation that declares no shape', () =>
+      Article.select((a) => a.title).where((a) => a.license.as(Topic).name.equals('CC0')),
+    ),
+    wire('computed', 'a cast path in a computed condition', () =>
+      Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.plus(1).gt(2)),
+    ),
+  ]),
+
+  feature('where.existence', 'Having a value', [
+    wire('defined', 'a literal has a value', () => Person.select((p) => p.name).where((p) => p.hobby.isDefined())),
+    wire('not-defined', 'a literal has none', () => Person.select((p) => p.name).where((p) => p.hobby.isNotDefined())),
+    wire('relation', 'a relation has a value', () => Person.select((p) => p.name).where((p) => p.bestFriend.isDefined())),
+    wire('relation-not', 'a relation has none', () => Person.select((p) => p.name).where((p) => p.bestFriend.isNotDefined())),
+    wire('nested', 'on a nested path', () => Person.select((p) => p.name).where((p) => p.bestFriend.hobby.isDefined())),
+    wire('and', 'S-expressions never merge', () => Person.select((p) => p.name).where((p) => p.hobby.isDefined().and(p.name.equals('Moa')))),
+    wire('or', 'in an `or`', () => Person.select((p) => p.name).where((p) => p.hobby.isNotDefined().or(p.hobby.equals('Chess')))),
+  ]),
+
+  feature('where.terms', 'Tests on the kind of term', [
+    wire('subject-iri', 'the subject is an IRI', () => Person.select((p) => p.name).where((p) => p.isIri())),
+    wire('subject-blank', 'the subject is a blank node', () => Person.select((p) => p.name).where((p) => p.isBlank())),
+    wire('relation-iri', 'a relation holds an IRI', () => Person.select((p) => p.name).where((p) => p.bestFriend.isIri())),
+    wire('relation-blank', 'a relation holds a blank node', () => Person.select((p) => p.name).where((p) => p.bestFriend.isBlank())),
+    wire('not', 'negated', () => Person.select((p) => p.name).where((p) => p.isIri().not())),
+    wire('string-of-node', 'the IRI as a string', () => Person.select((p) => p.name).where((p) => p.str().startsWith('https://'))),
+    wire('string-of-relation', 'the IRI of a relation as a string', () => Person.select((p) => p.name).where((p) => p.bestFriend.str().contains('p2'))),
+  ]),
+
+  feature('where.size', 'Conditions on the number of values', [
+    wire('equals', 'exactly', () => Person.select((p) => p.name).where((p) => p.friends.size().equals(2))),
+    wire('eq', '`eq`', () => Person.select((p) => p.name).where((p) => p.friends.size().eq(2))),
+    wire('neq', '`neq`', () => Person.select((p) => p.name).where((p) => p.friends.size().neq(2))),
+    wire('not-equals', '`notEquals`', () => Person.select((p) => p.name).where((p) => p.friends.size().notEquals(2))),
+    wire('gt', '`gt`', () => Person.select((p) => p.name).where((p) => p.friends.size().gt(2))),
+    wire('greater-than', '`greaterThan`', () => Person.select((p) => p.name).where((p) => p.friends.size().greaterThan(2))),
+    wire('gte', '`gte`', () => Person.select((p) => p.name).where((p) => p.friends.size().gte(2))),
+    wire('greater-than-or-equal', '`greaterThanOrEqual`', () => Person.select((p) => p.name).where((p) => p.friends.size().greaterThanOrEqual(2))),
+    wire('lt', '`lt`', () => Person.select((p) => p.name).where((p) => p.friends.size().lt(2))),
+    wire('less-than', '`lessThan`', () => Person.select((p) => p.name).where((p) => p.friends.size().lessThan(2))),
+    wire('lte', '`lte`', () => Person.select((p) => p.name).where((p) => p.friends.size().lte(2))),
+    wire('less-than-or-equal', '`lessThanOrEqual`', () => Person.select((p) => p.name).where((p) => p.friends.size().lessThanOrEqual(2))),
+    wire('literal', 'of a multi-valued literal', () => Person.select((p) => p.name).where((p) => p.nickNames.size().gt(0))),
+    wire('nested', 'of a nested relation', () => Person.select((p) => p.name).where((p) => p.bestFriend.friends.size().gt(1))),
+    wire('in-quantifier', 'inside a quantifier', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.size().gt(1)))),
+    wire('and', 'with another condition', () => Person.select((p) => p.name).where((p) => p.friends.size().gt(1).and(p.name.equals('Moa')))),
+  ]),
+
+  feature('where.special-labels', 'Labels that read like something else', [
+    wire('type', 'a filter on the inherited `label` property', () =>
+      Person.select((p) => p.name).where((p) => (p as any).label.equals('Moa')),
+    ),
+    wire('type-property', 'a filter on the inherited `type` property', () =>
+      Person.select((p) => p.name).where((p) => (p as any).type.equals(field('Topic'))),
+    ),
+    wire('count-property', 'a property named `count`', () => Metric.select((m) => m.count).where((m) => m.count.gt(1).and(m.score.gt(1)))),
+  ]),
+
+  feature('context', 'Values that are known only when the query runs', [
+    wire('subject', 'as the subject', () => Person.select((p) => p.name).for(getQueryContext('user'))),
+    wire('subject-set', 'a context that is already set is resolved for the subject', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.select((p) => p.name).for(getQueryContext('user'));
+    }),
+    wire('where', 'compared with a relation', () => Person.select((p) => p.name).where((p) => p.bestFriend.equals(getQueryContext('user')))),
+    wire('where-set', 'a context that is set is still written as a reference in a condition', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.select((p) => p.name).where((p) => p.bestFriend.equals(getQueryContext('user')));
+    }),
+    wire('where-subject', 'compared with the subject', () => Person.select((p) => p.name).where((p) => p.equals(getQueryContext('user')))),
+    wire('where-set-relation', 'compared with a multi-valued relation', () =>
+      Person.select((p) => p.name).where((p) => p.friends.equals(getQueryContext('user'))),
+    ),
+    wire('where-some', 'inside a quantifier', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(getQueryContext('user')))),
+    ),
+    wire('one-of', 'in a list of nodes', () =>
+      Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([getQueryContext('user') as any, entity('p2')])),
+    ),
+    wire('path', 'a property of the context', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where((p) => p.name.equals(user.name));
+    }),
+    wire('path-nested', 'a nested property of the context: only the last segment is written', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));
+    }),
+    wire('minus', 'in `minus`', () => Person.select((p) => p.name).minus((p) => p.equals(getQueryContext('user')))),
+    wire('inline-filter', 'in an inline filter', () =>
+      Person.select((p) => p.friends.where((f) => f.bestFriend.equals(getQueryContext('user'))).name),
+    ),
+    wire('update-target', 'as the target of an update', () => Person.update({hobby: 'Chess'}).for(getQueryContext('user'))),
+    wire('upsert-target', 'as the target of an upsert', () => Person.upsert({hobby: 'Chess'}).for(getQueryContext('user'))),
+    wire('update-value', 'as a value', () => Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(entity('p1'))),
+    wire('create-value', 'as a value in a list', () => Person.create({friends: [entity('p2'), getQueryContext<Person>('user') as any]})),
+    wire('add', 'as an added value', () => Person.update({friends: {add: [getQueryContext<Person>('user') as any]}}).for(entity('p1'))),
+    wire('remove-set', 'as a removed value, when the context is set', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
+    }),
+    wire('delete', 'as the node to delete', () => Person.delete(getQueryContext('user') as any)),
+  ]),
+];

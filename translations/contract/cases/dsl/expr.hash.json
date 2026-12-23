@@ -1,0 +1,27 @@
+{
+  "feature": "expr.hash",
+  "title": "Hashes",
+  "cases": [
+    {
+      "id": "expr.hash/md5",
+      "title": "`md5`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.md5()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"MD5\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.hash/sha256",
+      "title": "`sha256`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.sha256()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"SHA256\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.hash/sha512",
+      "title": "`sha512`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.sha512()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"SHA512\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+    }
+  ]
+}

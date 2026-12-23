@@ -1,0 +1,70 @@
+{
+  "feature": "fixtures.counts",
+  "title": "The counts of core's own test suites",
+  "cases": [
+    {
+      "id": "fixtures.counts/count-all",
+      "title": "count all",
+      "kind": "count",
+      "ts": "Person.count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}"
+    },
+    {
+      "id": "fixtures.counts/count-where",
+      "title": "count where",
+      "kind": "count",
+      "ts": "Person.select().where((p) => p.name.equals('Semmy')).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+    },
+    {
+      "id": "fixtures.counts/count-by-id",
+      "title": "count by id",
+      "kind": "count",
+      "ts": "Person.select().for(entity('p1')).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "fixtures.counts/count-minus",
+      "title": "count minus",
+      "kind": "count",
+      "ts": "Person.select().minus(Employee).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}]}"
+    },
+    {
+      "id": "fixtures.counts/count-normalised",
+      "title": "count normalised",
+      "kind": "count",
+      "ts": "Person.select((p) => [p.name, p.friends.name])\n  .orderBy((p) => p.name)\n  .where((p) => p.name.equals('Semmy'))\n  .count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+    },
+    {
+      "id": "fixtures.counts/count-paginated",
+      "title": "count paginated",
+      "kind": "count",
+      "ts": "Person.select((p) => p.friends.name)\n  .where((p) => p.name.equals('Semmy'))\n  .offset(10)\n  .limit(50)\n  .count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+    },
+    {
+      "id": "fixtures.counts/count-by-subjects",
+      "title": "count by subjects",
+      "kind": "count",
+      "ts": "Person.select().forAll([entity('p1'), entity('p2')]).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "fixtures.counts/count-by-context-subject",
+      "title": "count by context subject",
+      "kind": "count",
+      "ts": "Person.select().for(getQueryContext('user')).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p3\"}",
+      "note": "Runs after `setQueryContext('user', entity('p3'), Person)`."
+    },
+    {
+      "id": "fixtures.counts/count-multi-valued-where",
+      "title": "count multi valued where",
+      "kind": "count",
+      "ts": "Person.select().where((p) => p.nickNames.equals('Sem')).count()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"nickNames\":\"Sem\"}}"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "feature": "where.implicit-some",
+  "title": "A condition on a multi-valued path holds when some value meets it",
+  "cases": [
+    {
+      "id": "where.implicit-some/literal-set",
+      "title": "a multi-valued literal",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.nickNames.equals('Sem'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"nickNames\":\"Sem\"}}"
+    },
+    {
+      "id": "where.implicit-some/through-relation",
+      "title": "a property of some member: an ordinary path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.name\":\"Moa\"}}"
+    },
+    {
+      "id": "where.implicit-some/through-two",
+      "title": "through two relations",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.friends.name.equals('Moa'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.friends.name\":\"Moa\"}}"
+    },
+    {
+      "id": "where.implicit-some/relation-set",
+      "title": "`equals` on a multi-valued relation is a quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.equals(entity('p2')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
+    },
+    {
+      "id": "where.implicit-some/relation-set-not",
+      "title": "and its negation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.equals(entity('p2')).not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
+    },
+    {
+      "id": "where.implicit-some/nested-relation-set",
+      "title": "at the end of a path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.friends.equals(entity('p2')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
+    }
+  ]
+}

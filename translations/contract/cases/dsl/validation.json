@@ -1,0 +1,322 @@
+{
+  "feature": "validation",
+  "title": "Data that does not fit its shape is refused when it is serialized",
+  "cases": [
+    {
+      "id": "validation/missing-required",
+      "title": "a create without a required property",
+      "ts": "Section.create({position: 1})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'heading' requires at least 1 value(s), but none were provided.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/nested-required",
+      "title": "a nested node of a create may not",
+      "ts": "Article.create({code: 'NL-1', title: 'x', sections: [{position: 1}]})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'heading' requires at least 1 value(s), but none were provided.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/null-required",
+      "title": "clearing a required property with null",
+      "ts": "Section.update({heading: null}).for(entity('s1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'heading' requires at least 1 value(s) and cannot be cleared.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/nested-required-update",
+      "title": "a nested node of an update may lack a required property",
+      "kind": "update",
+      "ts": "Article.update({sections: [{position: 1}]}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"sections\":{\"@list\":[{\"position\":1}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "validation/too-many",
+      "title": "two values where one is allowed",
+      "ts": "Person.create({name: ['a', 'b'] as any})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'name' allows at most 1 value(s), but 2 were provided.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/disallowed",
+      "title": "a property the sub-shape disallows",
+      "ts": "PressReleaseShape.update({legacyId: 'x'}).for(entity('r1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'legacyId' allows at most 0 value(s), but 1 were provided.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/literal-for-relation",
+      "title": "a literal where a node belongs",
+      "ts": "Person.create({bestFriend: 'Moa' as any})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'bestFriend' is a relation (object) property but was given a literal (string). Provide a {id} reference or a nested object.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/node-for-literal",
+      "title": "a node where a literal belongs",
+      "ts": "Person.create({name: entity('p1') as any})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'name' is a literal property but was given a node/object value.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/string-for-integer",
+      "title": "a string for an integer",
+      "ts": "Metric.create({count: '1' as any})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'count' expects xsd:integer (a whole number), but was given a string.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/fraction-for-integer",
+      "title": "a fraction for an integer",
+      "ts": "Metric.create({count: 1.5})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'count' expects xsd:integer (a whole number), but was given a decimal number.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/fraction-for-long",
+      "title": "a fraction for a long",
+      "ts": "Metric.create({views: 1.5})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'views' expects xsd:long (a whole number), but was given a decimal number.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/string-for-date",
+      "title": "a string for a date",
+      "ts": "Person.create({birthDate: '2020-01-01' as any})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'birthDate' expects xsd:dateTime (a Date), but was given a string.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/string-for-boolean",
+      "title": "a string for a boolean",
+      "ts": "Person.create({isRealPerson: 'true' as any})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'isRealPerson' expects xsd:boolean (a boolean), but was given a string.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/number-for-string",
+      "title": "a number for an xsd:string",
+      "ts": "Article.update({title: 1 as any}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'title' expects xsd:string (a string), but was given a whole number.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/nan",
+      "title": "NaN",
+      "ts": "Metric.create({score: NaN})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'score' expects xsd:decimal (a number), but was given a decimal number.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/infinity",
+      "title": "infinity",
+      "ts": "Metric.create({rating: Infinity})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'rating' expects xsd:double (a number), but was given a decimal number.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/bad-time",
+      "title": "a time out of range",
+      "ts": "Article.update({embargo: '25:00:00'}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'embargo' expects xsd:time (a time string like \"14:30:00\", \"14:30:00.250\" or \"14:30:00Z\"), but was given a string.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/min-inclusive",
+      "title": "below the minimum",
+      "ts": "Article.update({rating: -1}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'rating' must be at least 0, but was given -1.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/max-inclusive",
+      "title": "above the maximum",
+      "ts": "Article.update({rating: 5.1}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'rating' must be at most 5, but was given 5.1.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/min-exclusive",
+      "title": "at an exclusive minimum",
+      "ts": "Article.update({wordCount: 0}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'wordCount' must be greater than 0, but was given 0.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/max-exclusive",
+      "title": "at an exclusive maximum",
+      "ts": "Article.update({wordCount: 1000000}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'wordCount' must be less than 1000000, but was given 1000000.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/min-length",
+      "title": "too short",
+      "ts": "Article.update({title: ''}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'title' must be at least 1 character(s), but was given 0.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/max-length",
+      "title": "too long",
+      "ts": "PressReleaseShape.update({title: 'x'.repeat(81)}).for(entity('r1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'title' must be at most 80 character(s), but was given 81.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/pattern",
+      "title": "no match for the pattern",
+      "ts": "Entry.update({code: 'NL12'}).for(entity('e1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'code' must match /^[a-z]{2}-\\d+$/i, but was given \"NL12\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/in",
+      "title": "not one of the allowed values",
+      "ts": "Article.update({status: 'lost'}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'status' must be one of [\"draft\", \"published\", \"archived\"].",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/in-node",
+      "title": "not one of the allowed nodes",
+      "ts": "Article.update({license: field('GPL') as any}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'license' must be one of [https://example.org/field/CC0, https://example.org/field/CC-BY].",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/added-value",
+      "title": "an added value is checked too",
+      "ts": "Person.update({nickNames: {add: [entity('p1')]} as any}).for(entity('p1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'nickNames' is a literal property but was given a node/object value.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/bounds",
+      "title": "values at their inclusive bounds",
+      "kind": "update",
+      "ts": "Article.update({rating: 5, wordCount: 1}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"rating\":5,\"wordCount\":1},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "validation/pattern-flags",
+      "title": "the flags of a pattern count",
+      "kind": "update",
+      "ts": "Entry.update({code: 'nl-12'}).for(entity('e1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Entry\",\"mode\":\"for\",\"data\":{\"code\":\"nl-12\"},\"targetId\":\"linked://tmp/entities/e1\"}"
+    },
+    {
+      "id": "validation/deactivated",
+      "title": "a deactivated property is not checked",
+      "kind": "update",
+      "ts": "Article.update({remarks: [entity('p1')] as any}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"remarks\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p1\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "validation/undefined-required",
+      "title": "undefined for a required property is accepted: only null is a violation",
+      "kind": "update",
+      "ts": "Section.update({heading: undefined}).for(entity('s1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Section\",\"mode\":\"for\",\"data\":{\"heading\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/s1\"}"
+    },
+    {
+      "id": "validation/undefined-required-create",
+      "title": "also in a create",
+      "kind": "create",
+      "ts": "Section.create({heading: undefined, position: 1})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Section\",\"data\":{\"heading\":{\"@unset\":true},\"position\":1}}"
+    },
+    {
+      "id": "validation/mixed-kind",
+      "title": "a property that takes nodes and literals",
+      "kind": "update",
+      "ts": "Article.update({sources: ['x', entity('p1')]}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"sources\":{\"@list\":[\"x\",{\"@id\":\"linked://tmp/entities/p1\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "validation/equals-not-checked",
+      "title": "comparisons between properties are not checked here",
+      "kind": "update",
+      "ts": "Article.update({publishedOn: new Date('2024-01-02'), updatedAt: new Date('2024-01-01')}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"publishedOn\":{\"@date\":\"2024-01-02T00:00:00.000Z\"},\"updatedAt\":{\"@date\":\"2024-01-01T00:00:00.000Z\"}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    }
+  ]
+}

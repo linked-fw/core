@@ -1,0 +1,185 @@
+{
+  "feature": "graph-queries",
+  "title": "Changing named graphs and their records",
+  "cases": [
+    {
+      "id": "graph-queries/create",
+      "title": "create with record fields",
+      "kind": "graph_create",
+      "ts": "OntologyGraph.create({id: 'urn:graph:o', package: '@example/x', version: '1.0.0'}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_create\",\"graph\":\"urn:graph:o\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/x\",\"version\":\"1.0.0\"}}"
+    },
+    {
+      "id": "graph-queries/create-bare",
+      "title": "create without fields",
+      "kind": "graph_create",
+      "ts": "NamedGraph.create({id: 'urn:graph:a'}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_create\",\"graph\":\"urn:graph:a\",\"recordClass\":\"http://www.w3.org/ns/sparql-service-description#NamedGraph\",\"record\":{}}"
+    },
+    {
+      "id": "graph-queries/create-all-fields",
+      "title": "every record field, in the order given",
+      "kind": "graph_create",
+      "ts": "OntologyGraph.create({\n  id: 'urn:graph:o',\n  package: '@example/x',\n  sources: ['https://example.org/a.ttl'],\n  attributedTo: entity('p1'),\n  feedsHierarchy: true,\n  packageHashes: ['h1', 'h2'],\n}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_create\",\"graph\":\"urn:graph:o\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/x\",\"sources\":[\"https://example.org/a.ttl\"],\"attributedTo\":{\"id\":\"linked://tmp/entities/p1\"},\"feedsHierarchy\":true,\"packageHashes\":[\"h1\",\"h2\"]}}"
+    },
+    {
+      "id": "graph-queries/create-content",
+      "title": "with content",
+      "kind": "graph_create",
+      "ts": "DraftGraph.create({id: 'urn:graph:d'}).withContent(turtle('<urn:a> <urn:b> \"c\" .')).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_create\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"record\":{},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> \\\"c\\\" .\"}}"
+    },
+    {
+      "id": "graph-queries/create-content-hash",
+      "title": "with content and its hash",
+      "kind": "graph_create",
+      "ts": "ShapesGraph.create({id: 'urn:graph:s', package: '@example/x'})\n  .withContent({mediaType: 'application/n-triples', text: '<urn:a> <urn:b> \"c\" .\\n'}, {contentHash: 'abc'})\n  .toGraphQuery()",
+      "wire": "{\"kind\":\"graph_create\",\"graph\":\"urn:graph:s\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"@example/x\"},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<urn:a> <urn:b> \\\"c\\\" .\\n\"},\"contentHash\":\"abc\"}"
+    },
+    {
+      "id": "graph-queries/update",
+      "title": "change record fields",
+      "kind": "graph_patch",
+      "ts": "OntologyGraph.update('urn:graph:o').set({version: '1.1.0'}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:o\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"version\":\"1.1.0\"}}"
+    },
+    {
+      "id": "graph-queries/update-replace",
+      "title": "and replace the content",
+      "kind": "graph_replace",
+      "ts": "OntologyGraph.update('urn:graph:o').set({version: '1.1.0'}).replaceContent(turtle('')).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:o\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"version\":\"1.1.0\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"\"}}"
+    },
+    {
+      "id": "graph-queries/update-patch",
+      "title": "and patch the content",
+      "kind": "graph_patch",
+      "ts": "OntologyGraph.update('urn:graph:o')\n  .set({version: '1.1.0'})\n  .patchContent({insert: turtle('<urn:a> <urn:b> 1 .'), delete: turtle('<urn:a> <urn:b> 2 .')}, {contentHash: 'h'})\n  .toGraphQuery()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:o\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"version\":\"1.1.0\"},\"patch\":{\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"},\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"}},\"contentHash\":\"h\"}"
+    },
+    {
+      "id": "graph-queries/update-unset",
+      "title": "null clears a field",
+      "kind": "graph_patch",
+      "ts": "ComponentsGraph.update('urn:graph:c').set({attributedTo: null}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:c\",\"recordClass\":\"https://linked.cm/ont/core/ComponentsGraph\",\"record\":{\"attributedTo\":null}}"
+    },
+    {
+      "id": "graph-queries/replace",
+      "title": "replace the content",
+      "kind": "graph_replace",
+      "ts": "DraftGraph.replaceContent('urn:graph:d', turtle('<urn:a> <urn:b> 1 .')).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}"
+    },
+    {
+      "id": "graph-queries/replace-hash",
+      "title": "with its hash",
+      "kind": "graph_replace",
+      "ts": "DraftGraph.replaceContent('urn:graph:d', turtle('<urn:a> <urn:b> 1 .'), {contentHash: 'h'}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"},\"contentHash\":\"h\"}"
+    },
+    {
+      "id": "graph-queries/patch",
+      "title": "patch the content",
+      "kind": "graph_patch",
+      "ts": "DraftGraph.patchContent('urn:graph:d', {insert: turtle('<urn:a> <urn:b> 1 .')}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}}"
+    },
+    {
+      "id": "graph-queries/drop",
+      "title": "delete the graph",
+      "kind": "graph_drop",
+      "ts": "DraftGraph.delete('urn:graph:d').toGraphQuery()",
+      "wire": "{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}"
+    },
+    {
+      "id": "graph-queries/own-name",
+      "title": "the graph of a package",
+      "kind": "graph_create",
+      "ts": "OntologyGraph.create({id: OntologyGraph.iriFor('@example/Field_Notes'), package: '@example/Field_Notes'}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/Field_Notes\"}}"
+    },
+    {
+      "id": "graph-queries/shapes-name",
+      "title": "the shapes graph of a package",
+      "kind": "graph_drop",
+      "ts": "ShapesGraph.delete(ShapesGraph.iriFor('acme.inventory')).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://acme.example.org/pkg/acme-inventory/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\"}"
+    },
+    {
+      "id": "graph-queries/records",
+      "title": "records are read with an ordinary select",
+      "kind": "select",
+      "ts": "NamedGraph.select((g) => [g.name, g.contentHash, g.modified])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"fields\":[\"name\",\"contentHash\",\"modified\"]}"
+    },
+    {
+      "id": "graph-queries/exec",
+      "title": "`exec` sends the same",
+      "kind": "graph_drop",
+      "ts": "DraftGraph.delete('urn:graph:d').exec()",
+      "wire": "{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}"
+    },
+    {
+      "id": "graph-queries/relative",
+      "title": "a name that is no absolute IRI",
+      "ts": "DraftGraph.delete('d').exec()",
+      "error": {
+        "name": "Error",
+        "message": "A graph name must be an absolute IRI; got \"d\".",
+        "when": "send"
+      }
+    },
+    {
+      "id": "graph-queries/portable",
+      "title": "a portable graph name",
+      "ts": "DraftGraph.delete(graphs.default).exec()",
+      "error": {
+        "name": "GraphQueryError",
+        "message": "<https://linked.cm/pkg/core/graph/default> is a portable graph name; it can be read, never written.",
+        "when": "send"
+      }
+    },
+    {
+      "id": "graph-queries/registry",
+      "title": "the registry itself",
+      "ts": "NamedGraph.update(graphs.registry).set({}).exec()",
+      "error": {
+        "name": "GraphQueryError",
+        "message": "The graph registry <https://linked.cm/pkg/core/graph/registry> is written only as part of a graph query on another graph.",
+        "when": "send"
+      }
+    },
+    {
+      "id": "graph-queries/upsert",
+      "title": "upsert",
+      "ts": "(DraftGraph as any).upsert({})",
+      "error": {
+        "name": "Error",
+        "message": "A graph record changes through graph queries: use create(), update() or delete().",
+        "when": "build"
+      }
+    },
+    {
+      "id": "graph-queries/delete-all",
+      "title": "delete all",
+      "ts": "(DraftGraph as any).deleteAll()",
+      "error": {
+        "name": "Error",
+        "message": "A graph record changes through graph queries: use delete(iri) per graph.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "graph-queries/delete-where",
+      "title": "delete by condition",
+      "ts": "(DraftGraph as any).deleteWhere(() => null)",
+      "error": {
+        "name": "Error",
+        "message": "A graph record changes through graph queries: use delete(iri) per graph.",
+        "when": "build"
+      }
+    }
+  ]
+}

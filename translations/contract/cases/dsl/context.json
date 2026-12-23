@@ -1,0 +1,139 @@
+{
+  "feature": "context",
+  "title": "Values that are known only when the query runs",
+  "cases": [
+    {
+      "id": "context/subject",
+      "title": "as the subject",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(getQueryContext('user'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":{\"@ctx\":\"user\"},\"one\":true}"
+    },
+    {
+      "id": "context/subject-set",
+      "title": "a context that is already set is resolved for the subject",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.select((p) => p.name).for(getQueryContext('user'));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}"
+    },
+    {
+      "id": "context/where",
+      "title": "compared with a relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.equals(getQueryContext('user')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}}}"
+    },
+    {
+      "id": "context/where-set",
+      "title": "a context that is set is still written as a reference in a condition",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.select((p) => p.name).where((p) => p.bestFriend.equals(getQueryContext('user')));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}}}"
+    },
+    {
+      "id": "context/where-subject",
+      "title": "compared with the subject",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.equals(getQueryContext('user')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"\":{\"@ctx\":\"user\"}}}"
+    },
+    {
+      "id": "context/where-set-relation",
+      "title": "compared with a multi-valued relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.equals(getQueryContext('user')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@ctx\":\"user\"}}}}"
+    },
+    {
+      "id": "context/where-some",
+      "title": "inside a quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(getQueryContext('user'))))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@ctx\":\"user\"}}}}"
+    },
+    {
+      "id": "context/one-of",
+      "title": "in a list of nodes",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([getQueryContext('user') as any, entity('p2')]))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@ctx\":\"user\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}"
+    },
+    {
+      "id": "context/path",
+      "title": "a property of the context",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where((p) => p.name.equals(user.name));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"name\"}}}"
+    },
+    {
+      "id": "context/path-nested",
+      "title": "a nested property of the context: only the last segment is written",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"name\"}}}"
+    },
+    {
+      "id": "context/minus",
+      "title": "in `minus`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).minus((p) => p.equals(getQueryContext('user')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"\":{\"@ctx\":\"user\"}}}]}"
+    },
+    {
+      "id": "context/inline-filter",
+      "title": "in an inline filter",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.bestFriend.equals(getQueryContext('user'))).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "context/update-target",
+      "title": "as the target of an update",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).for(getQueryContext('user'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":{\"@ctx\":\"user\"}}"
+    },
+    {
+      "id": "context/upsert-target",
+      "title": "as the target of an upsert",
+      "kind": "upsert",
+      "ts": "Person.upsert({hobby: 'Chess'}).for(getQueryContext('user'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":{\"@ctx\":\"user\"}}"
+    },
+    {
+      "id": "context/update-value",
+      "title": "as a value",
+      "kind": "update",
+      "ts": "Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "context/create-value",
+      "title": "as a value in a list",
+      "kind": "create",
+      "ts": "Person.create({friends: [entity('p2'), getQueryContext<Person>('user') as any]})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"@ctx\":\"user\"}]}}}"
+    },
+    {
+      "id": "context/add",
+      "title": "as an added value",
+      "kind": "update",
+      "ts": "Person.update({friends: {add: [getQueryContext<Person>('user') as any]}}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@ctx\":\"user\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "context/remove-set",
+      "title": "as a removed value, when the context is set",
+      "kind": "update",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p3\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "context/delete",
+      "title": "as the node to delete",
+      "kind": "delete",
+      "ts": "Person.delete(getQueryContext('user') as any)",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[{\"@ctx\":\"user\"}]}"
+    }
+  ]
+}

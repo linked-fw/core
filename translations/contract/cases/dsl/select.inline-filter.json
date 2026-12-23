@@ -1,0 +1,131 @@
+{
+  "feature": "select.inline-filter",
+  "title": "Filters inside a selected path (`where` on a segment)",
+  "cases": [
+    {
+      "id": "select.inline-filter/relation",
+      "title": "keep some members",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/then-path",
+      "title": "and read a property of those",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/second-segment",
+      "title": "`whereIndex` counts segments from 0",
+      "kind": "select",
+      "ts": "Person.select((p) => p.bestFriend.friends.where((f) => f.name.equals('Moa')).hobby)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend.friends.hobby\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":1}}]}"
+    },
+    {
+      "id": "select.inline-filter/first-of-three",
+      "title": "a filter on the first of three segments",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).bestFriend.hobby)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.bestFriend.hobby\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/subselect",
+      "title": "with a sub-select",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).select((f) => [f.name, f.hobby]))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"hobby\":\"Chess\"},\"whereIndex\":0,\"fields\":[\"name\",\"hobby\"]}}]}"
+    },
+    {
+      "id": "select.inline-filter/nested-subselects",
+      "title": "filters at two levels of sub-selects",
+      "kind": "select",
+      "ts": "Person.select((p) =>\n  p.friends\n    .where((f) => f.name.equals('Moa'))\n    .select((f) => [f.name, f.friends.where((g) => g.name.equals('Jinx')).select((g) => ({hobby: g.hobby}))]),\n)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0,\"fields\":[\"name\",{\"friends\":{\"where\":{\"name\":\"Jinx\"},\"whereIndex\":0,\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}}]}}]}}]}"
+    },
+    {
+      "id": "select.inline-filter/named",
+      "title": "under a name",
+      "kind": "select",
+      "ts": "Person.select((p) => ({moas: p.friends.where((f) => f.name.equals('Moa'))}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"moas\",\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/and",
+      "title": "several conditions",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa').and(f.hobby.equals('Jogging'))))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"name\":\"Moa\",\"hobby\":\"Jogging\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/expression",
+      "title": "a computed condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.strlen().gt(3)).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3],\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/quantifier",
+      "title": "a quantifier on the member",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.friends.some((g) => g.name.equals('Moa'))).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"friends.some\":{\"name\":\"Moa\"}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/literal",
+      "title": "on a single-valued literal: the value itself has the empty path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.hobby.where((h) => h.equals('Jogging')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"where\":{\"\":\"Jogging\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/literal-nested",
+      "title": "on a literal at the end of a path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.bestFriend.hobby.where((h) => h.equals('Jogging')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend.hobby\":{\"where\":{\"\":\"Jogging\"},\"whereIndex\":1}}]}"
+    },
+    {
+      "id": "select.inline-filter/member-itself",
+      "title": "comparing the member itself",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.equals(entity('p2'))).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p2\"}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/member-one-of",
+      "title": "the member is one of several",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.oneOf([entity('p2'), entity('p3')])).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"@id\":\"linked://tmp/entities/p3\"}]}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/count",
+      "title": "the size of a filtered relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\"}}]}"
+    },
+    {
+      "id": "select.inline-filter/twice",
+      "title": "one filter per path",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).friends.where((f) => f.name.equals('Jinx')))",
+      "error": {
+        "name": "Error",
+        "message": "You cannot call where() from within a where() clause. Consider using some() or every() instead",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.inline-filter/not-a-condition",
+      "title": "the callback must return a condition",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name as never))",
+      "error": {
+        "name": "Error",
+        "message": "WHERE callback must return ExpressionNode or ExistsCondition",
+        "when": "serialize"
+      }
+    }
+  ]
+}

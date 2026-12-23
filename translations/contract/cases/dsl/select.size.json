@@ -1,0 +1,55 @@
+{
+  "feature": "select.size",
+  "title": "Counting the values of a property",
+  "cases": [
+    {
+      "id": "select.size/relation",
+      "title": "of a relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.size())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\"}}]}"
+    },
+    {
+      "id": "select.size/literal",
+      "title": "of a multi-valued literal",
+      "kind": "select",
+      "ts": "Person.select((p) => p.nickNames.size())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"nickNames\":{\"aggregation\":\"count\"}}]}"
+    },
+    {
+      "id": "select.size/nested",
+      "title": "at the end of a path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.friends.size())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.friends\":{\"aggregation\":\"count\"}}]}"
+    },
+    {
+      "id": "select.size/named",
+      "title": "under a name",
+      "kind": "select",
+      "ts": "Person.select((p) => ({numFriends: p.friends.size()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"numFriends\"}}]}"
+    },
+    {
+      "id": "select.size/subselect",
+      "title": "inside a sub-select",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, numFriends: f.friends.size()})))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"numFriends\"}}]}]}"
+    },
+    {
+      "id": "select.size/two",
+      "title": "two counts in one select",
+      "kind": "select",
+      "ts": "Person.select((p) => ({friends: p.friends.size(), nicks: p.nickNames.size()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}}]}"
+    },
+    {
+      "id": "select.size/label",
+      "title": "a label given with `.as()` does not reach the wire",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.size().as('howMany'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\"}}]}"
+    }
+  ]
+}

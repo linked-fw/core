@@ -1,0 +1,159 @@
+{
+  "feature": "expr.string",
+  "title": "Text",
+  "cases": [
+    {
+      "id": "expr.string/concat",
+      "title": "`concat`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.concat(' says hello')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"CONCAT\",{\"@path\":\"name\"},\" says hello\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/concat-many",
+      "title": "several parts",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.concat(' (', p.hobby as any, ')')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"CONCAT\",{\"@path\":\"name\"},\" (\",{\"@path\":\"hobby\"},\")\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/contains",
+      "title": "`contains`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.contains('em'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"CONTAINS\",{\"@path\":\"name\"},\"em\"]}"
+    },
+    {
+      "id": "expr.string/starts-with",
+      "title": "`startsWith`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.startsWith('S'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"STRSTARTS\",{\"@path\":\"name\"},\"S\"]}"
+    },
+    {
+      "id": "expr.string/ends-with",
+      "title": "`endsWith`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.endsWith('y'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"STRENDS\",{\"@path\":\"name\"},\"y\"]}"
+    },
+    {
+      "id": "expr.string/contains-path",
+      "title": "the needle is another property",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.contains(p.hobby as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"CONTAINS\",{\"@path\":\"name\"},{\"@path\":\"hobby\"}]}"
+    },
+    {
+      "id": "expr.string/substr",
+      "title": "`substr(start)`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.substr(2)}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"SUBSTR\",{\"@path\":\"name\"},2],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/substr-length",
+      "title": "`substr(start, length)`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.substr(2, 3)}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"SUBSTR\",{\"@path\":\"name\"},2,3],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/before",
+      "title": "`before`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.before(' ')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRBEFORE\",{\"@path\":\"name\"},\" \"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/after",
+      "title": "`after`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.after(' ')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRAFTER\",{\"@path\":\"name\"},\" \"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/replace",
+      "title": "`replace`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.replace('a', 'b')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"REPLACE\",{\"@path\":\"name\"},\"a\",\"b\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/replace-flags",
+      "title": "`replace` with flags",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.replace('^A', 'b', 'i')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"REPLACE\",{\"@path\":\"name\"},\"^A\",\"b\",\"i\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/replace-empty-flags",
+      "title": "empty flags are left out",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.replace('a', 'b', '')}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"REPLACE\",{\"@path\":\"name\"},\"a\",\"b\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/matches",
+      "title": "`matches`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.matches('^S.*y$'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"REGEX\",{\"@path\":\"name\"},\"^S.*y$\"]}"
+    },
+    {
+      "id": "expr.string/matches-flags",
+      "title": "`matches` with flags",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.matches('^s', 'ims'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"REGEX\",{\"@path\":\"name\"},\"^s\",\"ims\"]}"
+    },
+    {
+      "id": "expr.string/ucase",
+      "title": "`ucase`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.ucase()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/lcase",
+      "title": "`lcase`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.lcase()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"LCASE\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/strlen",
+      "title": "`strlen`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.strlen()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/encode-for-uri",
+      "title": "`encodeForUri`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.name.encodeForUri()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"ENCODE_FOR_URI\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.string/bad-flag",
+      "title": "a flag other than i, m or s",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.matches('a', 'g'))",
+      "error": {
+        "name": "Error",
+        "message": "Unsupported regex flag \"g\". Only \"i\", \"m\", \"s\" are supported.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "expr.string/bad-replace-flag",
+      "title": "the same for `replace`",
+      "ts": "Person.select((p) => ({x: p.name.replace('a', 'b', 'x')}))",
+      "error": {
+        "name": "Error",
+        "message": "Unsupported regex flag \"x\". Only \"i\", \"m\", \"s\" are supported.",
+        "when": "serialize"
+      }
+    }
+  ]
+}
