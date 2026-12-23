@@ -16,6 +16,7 @@ from . import graphs
 from ._data import read_data
 from ._json import Json
 from .errors import QueryError
+from .metamodel import core
 from .nodes import Namespace, Node, is_absolute_iri, xsd
 from .properties import Many, One, prop
 from .query import Query
@@ -23,7 +24,6 @@ from .registry import CORE_PACKAGE, Package, package_named
 from .shape import Shape
 from .triples import Triples
 
-core = Namespace("https://linked.cm/ont/core/")
 _dcterms = Namespace("http://purl.org/dc/terms/")
 _prov = Namespace("http://www.w3.org/ns/prov#")
 _sd = Namespace("http://www.w3.org/ns/sparql-service-description#")

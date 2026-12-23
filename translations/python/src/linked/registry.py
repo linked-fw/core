@@ -8,8 +8,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ._json import utf16
 from .errors import QueryError, ShapeError
-from .metadata import ShapeInfo
+from .metadata import ROOT_SHAPE, ShapeInfo
+from .nodes import Node
 
 if TYPE_CHECKING:
     from .shape import Shape
@@ -94,20 +96,72 @@ def _place(shape: type[Shape]) -> str:
 
 
 def shapes() -> Iterator[type[Shape]]:
-    """Every declared shape, those of this library included."""
+    """Every declared shape, in the order of declaration; those of this library first."""
     return iter(tuple(_shapes.values()))
 
 
-def shape_by_iri(iri: str) -> type[Shape]:
-    """The class declared for a shape IRI."""
-    try:
-        return _shapes[iri]
-    except KeyError:
-        raise QueryError(f"no shape <{iri}> is declared; import the module that has it") from None
+def find_shape(iri: str | Node) -> type[Shape] | None:
+    """The class declared for a shape IRI, if there is one."""
+    return _shapes.get(str(iri))
+
+
+def shape_by_iri(iri: str | Node) -> type[Shape]:
+    """The class declared for a shape IRI. An error when there is none."""
+    shape = find_shape(iri)
+    if shape is None:
+        raise QueryError(f"no shape <{iri}> is declared; import the module that has it")
+    return shape
 
 
 def shape_info(iri: str) -> ShapeInfo:
     return shape_by_iri(iri).__shape__
+
+
+# --- packages
+
+
+def is_built_in(shape: type[Shape]) -> bool:
+    return shape.__module__.rpartition(".")[0] == __package__
+
+
+def is_in_package(shape: type[Shape]) -> bool:
+    """Whether the shape counts for a package. Others that claim the core package do not."""
+    return is_built_in(shape) or shape.__shape__.package != CORE_PACKAGE
+
+
+def packages() -> tuple[Package, ...]:
+    """The packages that have shapes, by name."""
+    names = {shape.__shape__.package for shape in shapes() if is_in_package(shape)}
+    return tuple(package_named(name) for name in sorted(names, key=utf16))
+
+
+def shapes_of(package: Package | str) -> tuple[type[Shape], ...]:
+    """The shapes of a package, by IRI."""
+    name = package.name if isinstance(package, Package) else package
+    found = (s for s in shapes() if is_in_package(s) and s.__shape__.package == name)
+    return tuple(sorted(found, key=lambda shape: utf16(shape.__iri__)))
+
+
+# --- hierarchy
+
+
+def super_shapes(shape: type[Shape]) -> tuple[type[Shape], ...]:
+    """The shapes a shape extends, nearest first, up to `Shape`."""
+    return tuple(cls for cls in shape.__mro__[1:] if "__shape_options__" in cls.__dict__)
+
+
+def sub_shapes(shape: type[Shape]) -> tuple[type[Shape], ...]:
+    """The shapes that extend a shape, those nearest to it first.
+
+    `Shape` gives none, as in core: a shape that extends nothing else has no super-shape in the
+    metadata.
+    """
+    if shape.__iri__ == ROOT_SHAPE:
+        return ()
+    found = [shape]
+    for parent in found:  # grows on the way
+        found += (child for child in shapes() if parent in child.__bases__)
+    return tuple(found[1:])
 
 
 def is_sub_shape(iri: str, of: str) -> bool:
@@ -115,16 +169,21 @@ def is_sub_shape(iri: str, of: str) -> bool:
     return issubclass(shape_by_iri(iri), shape_by_iri(of))
 
 
-def shape_for_class(class_iri: str) -> str | None:
-    """The shape a relation with only a class reads its members as: the least specific one
-    that targets the class, by IRI when there are several."""
-    targeting = {iri: shape for iri, shape in _shapes.items() if _target_of(shape) == class_iri}
+def shapes_for_class(target_class: str | Node) -> tuple[type[Shape], ...]:
+    """The shapes with this target class, by IRI, without those that extend another of them."""
+    targeting = [shape for shape in shapes() if _target_of(shape) == str(target_class)]
     general = [
-        iri
-        for iri, shape in targeting.items()
-        if not any(shape is not other and issubclass(shape, other) for other in targeting.values())
+        shape
+        for shape in targeting
+        if not any(shape is not other and issubclass(shape, other) for other in targeting)
     ]
-    return min(general, default=None)
+    return tuple(sorted(general, key=lambda shape: utf16(shape.__iri__)))
+
+
+def shape_for_class(class_iri: str) -> str | None:
+    """The shape a relation with only a class reads its members as."""
+    found = shapes_for_class(class_iri)
+    return found[0].__iri__ if found else None
 
 
 def _target_of(shape: type[Shape]) -> str | None:

@@ -124,9 +124,19 @@ class Select(Transactional):
     # --- which nodes
 
     def where(self, condition: Predicate) -> Self:
-        """Only nodes that meet the condition. Replaces an earlier one; join them with `&`."""
+        """Only nodes that meet the condition.
+
+        A second `where()` *replaces* the first, unlike in SQLAlchemy. To add a condition use
+        `.and_where()`, or join them with `&`.
+        """
         scope = self._refuse_nested("where")
         return self._with(where=m.rooted_at(condition_model(condition), scope))
+
+    def and_where(self, condition: Predicate) -> Self:
+        """Only nodes that also meet this condition, beside those of `where()` before it."""
+        added = m.rooted_at(condition_model(condition), self._refuse_nested("and_where"))
+        where = self._model.where
+        return self._with(where=added if where is None else m.both(where, added))
 
     def exclude(self, *what: Any) -> Self:
         """Leaves out nodes of another shape, that meet a condition, or that have these
@@ -244,8 +254,8 @@ def preloaded(relation: Relation, component: Preloadable) -> Select:
             "read the fields with .where(...).select(...)"
         )
     query: Any = component
-    if not isinstance(component, (Select, FieldSet)):
-        query = component.query
+    if not isinstance(query, (Select, FieldSet)):
+        query = query.query
     if isinstance(query, FieldSet):
         fields: tuple[m.Field, ...] = query._fields
     elif query._relation is None:

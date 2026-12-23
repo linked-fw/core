@@ -34,8 +34,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install -e . "pytest>=8" "mypy>=1.13" "ruff>=0.8"
+      - run: python -m pip install -e . "pytest>=8" "mypy>=1.13" "pyright>=1.1.390" "ruff>=0.8"
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
+      - run: pyright
       - run: pytest

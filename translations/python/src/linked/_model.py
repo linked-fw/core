@@ -166,6 +166,15 @@ class Quantifier:
 Condition: TypeAlias = "Expression | Quantifier"
 
 
+def both(left: Condition, right: Condition) -> Condition:
+    """`left and right`. A condition on members is written first, whatever side it stands on."""
+    if isinstance(left, Quantifier):
+        return left.joined("and", right)
+    if isinstance(right, Quantifier):
+        return right.joined("and", left)
+    return Logic("and", left, right)
+
+
 def negate(condition: Condition) -> Condition:
     """`not`, with quantifiers flipped rather than wrapped."""
     if not isinstance(condition, Quantifier):
@@ -451,6 +460,8 @@ class UpdateQuery:
 class DeleteQuery:
     shape: str | None
     target: tuple[NodeRef | ContextRef, ...] | Where | Everything
+    #: Whether the links of other nodes to the deleted ones stay. Shape sync asks for it.
+    keep_incoming: bool = False
     transaction: str | None = None
 
 

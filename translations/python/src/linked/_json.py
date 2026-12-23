@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from decimal import Decimal
 from typing import TypeAlias
 
@@ -48,6 +49,18 @@ def string(text: str) -> str:
 def _escape(match: re.Match[str]) -> str:
     char = match[0]
     return _SHORT_ESCAPES.get(char) or f"\\u{ord(char):04x}"
+
+
+def date_text(moment: datetime) -> str:
+    """A moment in UTC, to the millisecond."""
+    return f"{moment:%m-%dT%H:%M:%S}".join(
+        (f"{moment.year:04}-", f".{moment.microsecond // 1000:03}Z")
+    )
+
+
+def utf16(text: str) -> bytes:
+    """What the contract sorts text by: its UTF-16 code units."""
+    return text.encode("utf-16-be", "surrogatepass")
 
 
 def number(value: float) -> str:

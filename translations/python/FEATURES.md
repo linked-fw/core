@@ -102,12 +102,23 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `fixtures.counts` | done | core's test counts | `corpus/other.py` |
 | `fixtures.asks` | done | core's test asks | `corpus/other.py` |
 
-## Shapes in a store
+## Shapes themselves
 
-Not part of the contract yet.
-
-| Feature | Status | In this library |
-| --- | --- | --- |
-| Listing shapes | done | `shapes()`, `shape_by_iri(iri)`, `Person.__shape__` for the metadata |
-| Shapes as Turtle | todo | |
-| Syncing shapes with a store | todo | |
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `registry.lookup` | done | `shapes()`, `shape_by_iri(iri)`, `find_shape(iri)`; `Person.__shape__` is the metadata | `shapes_corpus/of_registry.py` |
+| `registry.inheritance` | done | `super_shapes(Person)`, `sub_shapes(Person)` | `shapes_corpus/of_registry.py` |
+| `registry.target-class` | done | `Person.__shape__.target_class`, `shapes_for_class(ex.Person)` | `shapes_corpus/of_registry.py` |
+| `registry.properties` | done | `.properties`, `.all_properties`, `.find(label)` of the metadata | `shapes_corpus/of_registry.py` |
+| `registry.packages` | done | `packages()`, `shapes_of("acme.people")` | `shapes_corpus/of_registry.py` |
+| `turtle.shapes` | done | `shapes_to_turtle([Person])` | `shapes_corpus/of_turtle.py` |
+| `turtle.options` | done | `shapes_to_turtle(..., prefixes={...}, own_namespace=...)` | `shapes_corpus/of_turtle.py` |
+| `turtle.single-owner` | done | `single_owner_turtle([Person])` | `shapes_corpus/of_turtle.py` |
+| `turtle.packages` | done | `package_to_turtle("acme.people")` | `shapes_corpus/of_turtle.py` |
+| `shape-hash.values` | done | what `shape_hash()` hashes | `shapes_corpus/of_hashes.py` |
+| `shape-hash.shapes` | done | `shape_hash(Person)` | `shapes_corpus/of_hashes.py` |
+| `shape-sync.data` | done | the data of `sync_shape()` | `shapes_corpus/of_sync.py` |
+| `shape-sync.one` | done | `sync_shape(Person, dataset, force=False)` | `shapes_corpus/of_sync.py` |
+| `shape-sync.all` | done | `sync_shapes(dataset)`, `plan_sync(dataset)`; the same in `linked.aio` with `await` | `shapes_corpus/of_sync.py` |
+| `shape-sync.orphans` | done | `sync_shapes(dataset, orphans="owned")` | `shapes_corpus/of_sync.py` |
+| `shape-sync.failures` | done | errors of the dataset come through; `sync_shapes()` gathers them in an `ExceptionGroup` | `shapes_corpus/of_sync.py` |

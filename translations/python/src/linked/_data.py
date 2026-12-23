@@ -227,25 +227,26 @@ _NUMBERS = (xsd.decimal, xsd.float, xsd.double)
 def _literal_problems(prop: PropertyInfo, value: Any) -> Iterator[str]:
     datatype = prop.datatype
     is_number = isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+    is_finite = is_number and math.isfinite(value)
     if datatype == xsd.string and not isinstance(value, str):
         yield f"is text, got {value!r}"
     elif datatype == xsd.boolean and not isinstance(value, bool):
         yield f"is True or False, got {value!r}"
-    elif datatype in _WHOLE and not (is_number and math.isfinite(value) and value % 1 == 0):
+    elif datatype in _WHOLE and not (is_finite and value % 1 == 0):
         yield f"is a whole number, got {value!r}"
-    elif datatype in _NUMBERS and not (is_number and math.isfinite(value)):
+    elif datatype in _NUMBERS and not is_finite:
         yield f"is a number, got {value!r}"
     elif datatype in (xsd.date, xsd.dateTime) and not isinstance(value, date):
         yield f"is a date, got {value!r}"
     elif datatype == xsd.time and not (isinstance(value, str) and _TIME.fullmatch(value)):
         yield f"is a time such as '14:30:00' or '14:30:00.250Z', got {value!r}"
-    if is_number:
+    if isinstance(value, (int, float, Decimal)) and is_number:
         yield from _range_problems(prop, value)
     if isinstance(value, str):
         yield from _text_problems(prop, value)
 
 
-def _range_problems(prop: PropertyInfo, value: float) -> Iterator[str]:
+def _range_problems(prop: PropertyInfo, value: float | Decimal) -> Iterator[str]:
     if prop.min_inclusive is not None and value < prop.min_inclusive:
         yield f"must be at least {prop.min_inclusive}, got {value}"
     if prop.max_inclusive is not None and value > prop.max_inclusive:

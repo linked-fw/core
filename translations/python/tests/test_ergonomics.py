@@ -345,3 +345,29 @@ def test_representations_are_readable() -> None:
     assert repr(Person.best_friend.name) == "<StrExpr bestFriend.name>"
     assert repr(Person(name="Moa")) == "Person(name='Moa')"
     assert repr(fn.count()) == "<NumExpr ...>"
+
+
+def test_a_second_where_replaces_and_and_where_adds() -> None:
+    moa, go = Person.name == "Moa", Person.hobby == "Go"
+    members = Person.friends.any(Person.name == "Jinx")
+    for start, both in (
+        (lambda c: Person.select(Person.name).where(c), Person.select(Person.name).where),
+        (lambda c: Person.update(hobby="x").where(c), Person.update(hobby="x").where),
+        (Person.delete_where, Person.delete_where),
+    ):
+        assert start(moa).and_where(go).to_json() == both(moa & go).to_json()
+        # A condition on members comes first in the JSON, also when it is added.
+        assert start(moa).and_where(members).to_json() == both(members & moa).to_json()
+        assert start(moa).and_where(go).and_where(members).to_json() == (
+            both(members & (moa & go)).to_json()
+        )
+    for query in (Person.select(), Person.update(hobby="x"), Person.update(hobby="x").for_all()):
+        assert query.and_where(moa).to_json() == query.where(moa).to_json()
+    assert wire(Person.select().where(moa).where(go))["where"] == {"hobby": "Go"}
+    assert wire(Person.update(hobby="x").where(moa).where(go))["where"] == {"hobby": "Go"}
+
+
+def test_and_where_does_not_widen_a_write_to_named_nodes() -> None:
+    for query in (Person.update(hobby="x").for_id(entity.p1), Person.delete(entity.p1)):
+        with pytest.raises(QueryError, match="named by id"):
+            query.and_where(Person.name == "Moa")

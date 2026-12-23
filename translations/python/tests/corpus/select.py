@@ -3,7 +3,8 @@
 from fixtures import entity
 from fixtures.field_notes import Article, PressReleaseShape, Route, Section, Topic, field
 from fixtures.inventory import Part
-from fixtures.people import Dog, Employee, Metric, PathNode, Person
+from fixtures.path_node import PathNode
+from fixtures.people import Dog, Employee, Metric, Person
 from linked import FieldSet, Node, Shape, graphs, shape_by_iri
 
 from . import cases, refused

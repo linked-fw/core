@@ -17,7 +17,7 @@ LITERAL_TYPES = (str, bool, int, float, Decimal, date)
 
 def constant(value: Literal) -> Constant:
     if isinstance(value, date):
-        return Constant(_utc(value))
+        return Constant(moment(value))
     if isinstance(value, (str, bool)):
         return Constant(value)
     return Constant(_double(value))
@@ -41,7 +41,7 @@ def _double(value: float | Decimal) -> float:
     return double
 
 
-def _utc(value: date) -> datetime:
+def moment(value: date) -> datetime:
     """Dates travel as a moment in UTC; one without a time is midnight."""
     if not isinstance(value, datetime):
         return datetime.combine(value, time(), UTC)

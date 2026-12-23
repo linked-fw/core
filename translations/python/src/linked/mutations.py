@@ -97,9 +97,17 @@ class Update(_ToOneNode):
     __slots__ = ()
 
     def where(self, condition: Predicate) -> Self:
-        """Every node that meets the condition."""
+        """Every node that meets the condition.
+
+        A second `where()` *replaces* the first, unlike in SQLAlchemy, so nodes that the first
+        one kept out are changed too. To add a condition use `.and_where()`, or `&`.
+        """
         rooted = m.rooted_at(condition_model(condition), self._model.shape)
         return self._with(target=m.Where(rooted))
+
+    def and_where(self, condition: Predicate) -> Self:
+        """Only the nodes that also meet this condition, beside those of `where()` before it."""
+        return self._with(target=_narrowed(self._model.target, condition, self._model.shape))
 
     def for_all(self) -> Self:
         """Every node of the shape."""
@@ -128,9 +136,22 @@ class Delete(Transactional):
     def _where(cls, shape: str, condition: Predicate) -> Delete:
         return cls(m.DeleteQuery(shape, m.Where(m.rooted_at(condition_model(condition), shape))))
 
+    def and_where(self, condition: Predicate) -> Self:
+        """Only the nodes that also meet this condition, beside that of `delete_where()`."""
+        return self._with(target=_narrowed(self._model.target, condition, self._model.shape or ""))
+
     @classmethod
     def _all(cls, shape: str) -> Delete:
         return cls(m.DeleteQuery(shape, m.Everything()))
+
+
+def _narrowed(target: object, condition: Predicate, shape: str) -> m.Where:
+    added = m.rooted_at(condition_model(condition), shape)
+    if isinstance(target, m.Where):
+        return m.Where(m.both(target.condition, added))
+    if target is None or isinstance(target, m.Everything):
+        return m.Where(added)
+    raise QueryError("nodes named by id cannot be filtered too; use a condition only")
 
 
 def by_name(node: Target) -> m.NodeRef | m.ContextRef:

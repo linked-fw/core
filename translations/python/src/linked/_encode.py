@@ -12,7 +12,7 @@ from typing import Any
 
 from . import _model as m
 from . import registry
-from ._json import Json, dumps
+from ._json import Json, date_text, dumps
 from .errors import QueryError
 from .metadata import TYPES, PropertyInfo
 
@@ -48,17 +48,11 @@ def _natural_shape(prop: PropertyInfo) -> str | None:
 # --- values (4) -----------------------------------------------------------------------------
 
 
-def _date(value: datetime) -> str:
-    return f"{value:%m-%dT%H:%M:%S}".join(
-        (f"{value.year:04}-", f".{value.microsecond // 1000:03}Z")
-    )
-
-
 def _value(expression: m.Expression, start: str | None) -> Json:
     """`start` is the shape paths are written from; without one, casts are left out (19)."""
     match expression:
         case m.Constant(value):
-            return {"@date": _date(value)} if isinstance(value, datetime) else value
+            return {"@date": date_text(value)} if isinstance(value, datetime) else value
         case m.NodeRef(iri):
             return {"@id": iri}
         case m.ContextRef(name, None):
@@ -385,6 +379,8 @@ def _delete(query: m.DeleteQuery) -> _Object:
     else:
         result["mode"] = "shapeless" if query.shape is None else "ids"
         result["ids"] = [_id(node) for node in target]
+        if query.keep_incoming:
+            result["keepIncoming"] = True
     return result | _transaction(query.transaction)
 
 

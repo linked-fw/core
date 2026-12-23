@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
 
 import contract
 import corpus
+from fixtures.path_node import path_node_registered
 from linked import FieldSet, LinkedError, set_context
 from linked.query import Query
 
@@ -25,8 +27,10 @@ EXPECTED: dict[str, dict[str, Any]] = {
 
 
 @pytest.fixture(autouse=True)
-def no_context() -> None:
+def as_every_case_starts() -> Iterator[None]:
     set_context("user", None)
+    with path_node_registered():
+        yield
 
 
 def written_cases() -> set[str]:

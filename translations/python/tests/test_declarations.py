@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import datetime
+from types import ModuleType
 from typing import Any, Literal
 
 import pytest
@@ -221,3 +223,41 @@ def test_an_unknown_attribute_names_the_known_ones() -> None:
     with pytest.raises(UnknownPropertyError, match="Author has no property nam"):
         Author.nam  # type: ignore[attr-defined]  # noqa: B018
     assert not hasattr(Author, "nam")
+
+
+def module_with(name: str, source: str) -> Any:
+    """A module `name` with these shapes, as if it was imported."""
+    module = ModuleType(name)
+    sys.modules[name] = module
+    header = "from __future__ import annotations\nfrom linked import *\n"
+    exec(f"{header}ex = Namespace('https://example.org/{name}/')\n{source}", vars(module))
+    return module
+
+
+def test_a_later_shape_is_not_mistaken_for_one_of_another_module() -> None:
+    # `PathNode` is a shape of the library too, and `Address` one of another module.
+    module_with("other_app", "class Address(Shape):\n    street: One[str] = prop(ex.street)")
+    app = module_with(
+        "some_app",
+        """
+class Customer(Shape):
+    home: One[Address] = prop(ex.home)
+    wishes: Many[PathNode] = prop(ex.wish)
+class Regular(Customer):
+    card: One[str] = prop(ex.card)
+class Address(Shape):
+    city: One[str] = prop(ex.city)
+class PathNode(Shape):
+    title: One[str] = prop(ex.title)
+""",
+    )
+    query = app.Regular.select(app.Regular.home.city, app.Regular.wishes.title)
+    assert '"fields":["home.city","wishes.title"]' in query.to_json()
+
+
+def test_a_name_that_two_modules_have_needs_an_import() -> None:
+    for name in ("first_shop", "second_shop"):
+        module_with(name, "class Till(Shape):\n    code: One[str] = prop(ex.code)")
+    clerk = module_with("clerks", "class Clerk(Shape):\n    till: One[Till] = prop(ex.till)").Clerk
+    with pytest.raises(ShapeError, match="shape of first_shop and second_shop"):
+        clerk.select(clerk.till)

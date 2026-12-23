@@ -16,13 +16,16 @@ query.to_json()
 ```
 """
 
+from . import aio, graphs, metamodel, paths
 from . import functions as fn
-from . import graphs, paths
 from ._encode import VERSION as WIRE_VERSION
+from ._hash import shape_hash
+from ._turtle import package_to_turtle, shapes_to_turtle, single_owner_turtle
 from .errors import LinkedError, QueryError, ShapeError, UnknownPropertyError, ValidationError
 from .fieldset import FieldSet
-from .lists import List, rdf_list
+from .lists import rdf_list
 from .metadata import PropertyInfo, ShapeInfo
+from .metamodel import List
 from .mutations import UNSET, change
 from .named_graphs import (
     ComponentsGraph,
@@ -38,8 +41,19 @@ from .nodes import Namespace, Node, prefixes, rdf, rdfs, sh, xsd
 from .properties import Many, One, Ordered, disallowed, prop
 from .query import Dataset, Query
 from .query_context import Context, context, set_context
-from .registry import Package, shape_by_iri, shapes
+from .registry import (
+    Package,
+    find_shape,
+    packages,
+    shape_by_iri,
+    shapes,
+    shapes_for_class,
+    shapes_of,
+    sub_shapes,
+    super_shapes,
+)
 from .shape import Shape
+from .sync import SyncTask, plan_sync, sync_shape, sync_shapes
 from .triples import Triples
 
 __version__ = "0.1.0"
@@ -70,16 +84,23 @@ __all__ = [
     "ShapeError",
     "ShapeInfo",
     "ShapesGraph",
+    "SyncTask",
     "Triples",
     "UnknownPropertyError",
     "ValidationError",
+    "aio",
     "change",
     "context",
     "disallowed",
+    "find_shape",
     "fn",
     "graphs",
+    "metamodel",
     "ntriples",
+    "package_to_turtle",
+    "packages",
     "paths",
+    "plan_sync",
     "prefixes",
     "prop",
     "rdf",
@@ -88,7 +109,16 @@ __all__ = [
     "set_context",
     "sh",
     "shape_by_iri",
+    "shape_hash",
     "shapes",
+    "shapes_for_class",
+    "shapes_of",
+    "shapes_to_turtle",
+    "single_owner_turtle",
+    "sub_shapes",
+    "super_shapes",
+    "sync_shape",
+    "sync_shapes",
     "turtle",
     "xsd",
 ]

@@ -11,7 +11,7 @@ from datetime import date, datetime
 from functools import cached_property
 from typing import TypeAlias
 
-from ._json import Json
+from ._json import Json, date_text
 from .nodes import Node, rdf, sh
 from .paths import Path, path_data
 
@@ -42,7 +42,7 @@ class PropertyInfo:
     contains: bool = False
     is_list: bool = False
     list_member_kind: Node | None = None
-    in_: tuple[Term, ...] = ()
+    in_: tuple[Term, ...] | None = None
     equals: Node | None = None
     disjoint: Node | None = None
     less_than: Node | None = None
@@ -63,6 +63,15 @@ class PropertyInfo:
     display_rank: float | None = None
     display_hidden: bool | None = None
     deactivated: bool | None = None
+    # No option of `prop()`; for metadata that is made as data.
+    message: tuple[str, ...] = ()
+    severity: Node | None = None
+    flags: str | None = None
+    language_in: tuple[str, ...] | None = None
+    unique_lang: bool | None = None
+    qualified_min_count: int | None = None
+    #: The ids of properties that the values have in turn (`sh:property`).
+    properties: tuple[str, ...] = ()
     #: The attribute of the class, and the Python type of one value. Not part of the metadata.
     attribute: str = field(default="", compare=False)
     python_type: type = field(default=object, compare=False)
@@ -101,7 +110,7 @@ class PropertyInfo:
             "contains": self.contains or None,
             "list": self.is_list or None,
             "listMemberKind": _ref(self.list_member_kind),
-            "in": [_term(term) for term in self.in_] or None,
+            "in": None if self.in_ is None else [_term(term) for term in self.in_],
             "equalsConstraint": _ref(self.equals),
             "disjoint": _ref(self.disjoint),
             "lessThan": _ref(self.less_than),
@@ -122,6 +131,13 @@ class PropertyInfo:
             "displayRank": self.display_rank,
             "displayHidden": self.display_hidden,
             "deactivated": self.deactivated,
+            "message": self.message or None,
+            "severity": _ref(self.severity),
+            "flags": self.flags,
+            "languageIn": self.language_in,
+            "uniqueLang": self.unique_lang,
+            "qualifiedMinCount": self.qualified_min_count,
+            "properties": [_ref(id_) for id_ in self.properties] or None,
         }
         return {key: value for key, value in data.items() if value is not None}
 
@@ -143,10 +159,21 @@ class ShapeInfo:
     parent: ShapeInfo | None = field(default=None, repr=False)
     target_class: Node | None = None
     description: str | None = None
-    closed: bool = False
+    closed: bool | None = None
     ignored_properties: tuple[Node, ...] = ()
     dependent: bool = False
     shared_target_class: bool = False
+    # No option of a class; for shapes that are made as data, with `dataclasses.replace(...)`.
+    #: `sh:name`, a name for people. `name` is that of the shape itself.
+    display_name: str | None = None
+    target_subjects_of: tuple[Node, ...] = ()
+    deactivated: bool | None = None
+    message: tuple[str, ...] = ()
+    severity: Node | None = None
+    #: The IRIs of shapes: all of them, exactly one of them, or not that one.
+    and_shapes: tuple[str, ...] = ()
+    xone_shapes: tuple[str, ...] = ()
+    not_shape: str | None = None
     root: ShapeInfo | None = field(default=None, repr=False)
 
     def lineage(self) -> Iterator[ShapeInfo]:
@@ -180,8 +207,10 @@ class ShapeInfo:
     def labels(self) -> tuple[str, ...]:
         return tuple(self._by_label)
 
-    def find(self, label: str) -> PropertyInfo | None:
+    def find(self, label: str, *, inherited: bool = True) -> PropertyInfo | None:
         """The property with this label, own or inherited."""
+        if not inherited:
+            return next((prop for prop in self.properties if prop.label == label), None)
         return TYPES if label == TYPES.label else self._by_label.get(label)
 
     def to_data(self) -> dict[str, Json]:
@@ -192,10 +221,18 @@ class ShapeInfo:
             "description": self.description,
             "targetClass": _ref(self.target_class),
             "extends": _ref(self.parent.id if self.parent else None),
-            "closed": self.closed or None,
+            "closed": self.closed,
             "ignoredProperties": [_ref(node) for node in self.ignored_properties] or None,
             "dependent": self.dependent or None,
             "sharedTargetClass": self.shared_target_class or None,
+            "displayName": self.display_name,
+            "targetSubjectsOf": [_ref(node) for node in self.target_subjects_of] or None,
+            "deactivated": self.deactivated,
+            "message": self.message or None,
+            "severity": _ref(self.severity),
+            "andShapes": [_ref(iri) for iri in self.and_shapes] or None,
+            "xoneShapes": [_ref(iri) for iri in self.xone_shapes] or None,
+            "notShape": _ref(self.not_shape),
             "propertyShapes": [prop.to_data() for prop in self.properties],
             "labels": self.labels,
         }
@@ -209,4 +246,8 @@ def _ref(node: Node | str | None) -> Json:
 def _term(term: Term | date | None) -> Json:
     if isinstance(term, Node):
         return _ref(term)
-    return term.isoformat() if isinstance(term, date) else term
+    if isinstance(term, date):
+        from ._values import moment
+
+        return {"@date": date_text(moment(term))}
+    return term

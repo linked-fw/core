@@ -73,8 +73,19 @@ query.to_json()
 {"v":"1.10","shape":"https://linked.cm/shape/acme-people/Person","fields":["name","friends.name"],"limit":10,"where":{"name":"Semmy","born":{"<":{"@date":"2000-01-01T00:00:00.000Z"}}},"sortBy":[{"born":"DESC"}]}
 ```
 
-Queries never change; each method gives a new one. A second `where`, `order_by` or `select`
-replaces the first; join conditions with `&`.
+Queries never change; each method gives a new one.
+
+> **A second `.where()` replaces the first.** SQLAlchemy adds; this does not, on reads, updates and
+> deletes alike. To add a condition write `.and_where()`, or join them with `&`:
+>
+> ```python
+> adults = Person.select(Person.name).where(Person.born < date(2008, 1, 1))
+> adults.and_where(Person.hobby == "Chess")  # both conditions
+> Dog.update(guard_level=0).where(Dog.guard_level < 3).and_where(Dog.name == "Rex")
+> Dog.delete_where(Dog.guard_level == 0).and_where(Dog.name == "Rex")
+> ```
+
+`order_by` and `select` replace an earlier one too.
 
 **Conditions** use `==`, `!=`, `<`, `<=`, `>`, `>=`, `.in_()`, `.is_defined()` and `.is_missing()`,
 joined with `&`, `|`, `~` and parentheses. Python's own `and`, `or`, `not` and `1 < x < 5` cannot
@@ -183,11 +194,67 @@ class Endpoint:
 Person.select(Person.name).run(Endpoint())
 ```
 
+With an asynchronous `send`, `await query.run(dataset)`.
+
+## Shapes in a store
+
+A store can hold the shapes themselves, as SHACL. A sync writes the declared shapes that the store
+does not have, or has differently; nothing is sent for the others. Import every module with shapes
+first: only what is imported is declared.
+
+```python
+from linked import plan_sync, sync_shape, sync_shapes
+
+
+class Store:
+    def send(self, envelope: str, /) -> object: ...  # a select must give its rows: [{"id": ...}]
+
+
+sync_shapes(Store())  # gives the IRIs of what it wrote
+sync_shape(Person, Store())  # one shape; True when it was written
+
+for task in plan_sync(Store()):  # reads only; the tasks write
+    print(task.action, task.shape)
+    task.run()
+```
+
+`force=True` writes shapes that did not change too. `orphans="owned"` also deletes stored shapes in
+the namespaces of yours that no class declares any more, `orphans="all"` those of others as well:
+only use these in a program that imports all shapes. When some shapes fail, `sync_shapes()` does the
+others and raises an `ExceptionGroup`.
+
+With an asynchronous dataset use `linked.aio`: `await aio.sync_shapes(store)`, and the same for
+`sync_shape` and `plan_sync`.
+
+**As Turtle**, for a file or a named graph. The text is the same every time for the same shapes:
+
+```python
+from linked import ShapesGraph, package_to_turtle, shapes_to_turtle
+
+shapes_to_turtle([Person, Pet], prefixes={"ex": "https://example.org/"})
+people = package_to_turtle("acme.people")  # None for a package without shapes
+ShapesGraph.create(id=ShapesGraph.iri_for("acme.people")).with_content(turtle(people or ""))
+```
+
+**Which shapes there are:**
+
+```python
+import linked
+
+list(linked.shapes())  # every shape class, those of the library first
+linked.shapes_of("acme.people")  # and linked.packages()
+linked.shape_by_iri("https://linked.cm/shape/acme-people/Person")  # find_shape() gives None
+linked.shapes_for_class(ex.Pet)
+linked.sub_shapes(Pet)  # and super_shapes()
+Person.__shape__.properties  # what a shape says, as data
+linked.shape_hash(Person)  # changes when the shape does
+```
+
+The stored shapes read like any other data: `linked.metamodel` has `NodeShape` and `PropertyShape`.
+
 ## What there is
 
-[`FEATURES.md`](FEATURES.md) lists every feature with how it reads here. Writing shapes as Turtle
-and syncing them with a store are not there yet. `linked.shapes()` lists the declared shapes, and
-`Person.__shape__` is what a shape says as data.
+[`FEATURES.md`](FEATURES.md) lists every feature with how it reads here.
 
 ## Types
 
@@ -198,8 +265,8 @@ both work without a plugin.
 ## Development
 
 ```bash
-pip install -e . pytest mypy ruff
-pytest && mypy && ruff check . && ruff format --check .
+pip install -e . pytest mypy pyright ruff
+pytest && mypy && pyright && ruff check . && ruff format --check .
 ```
 
 `tests/corpus/` has the cases of the wire contract in [`../contract`](../contract), or wherever

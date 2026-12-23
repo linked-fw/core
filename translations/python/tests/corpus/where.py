@@ -4,7 +4,8 @@ from datetime import UTC, date, datetime
 
 from fixtures import entity
 from fixtures.field_notes import Article, Topic, field
-from fixtures.people import Dog, Employee, Metric, PathNode, Person, Pet
+from fixtures.path_node import PathNode
+from fixtures.people import Dog, Employee, Metric, Person, Pet
 from linked.expressions import Predicate
 from linked.select import Select
 

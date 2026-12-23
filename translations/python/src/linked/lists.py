@@ -1,21 +1,12 @@
-"""`rdf:List` as a shape, for lists built by hand. For a list property use `Ordered`."""
+"""`rdf:List`s built by hand. For a list property use `Ordered`."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
 
+from .metamodel import List
 from .nodes import Node, rdf
-from .properties import One, prop
-from .registry import CORE_PACKAGE
-from .shape import Shape
-
-
-class List(Shape, package=CORE_PACKAGE, target_class=rdf.List):
-    """One cell of a linked list."""
-
-    first: One[Any] = prop(rdf.first)
-    rest: One[List] = prop(rdf.rest, owned=True)
 
 
 def rdf_list(items: Iterable[Any], *, base: str | None = None) -> List | Node:

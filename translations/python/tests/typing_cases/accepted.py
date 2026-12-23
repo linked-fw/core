@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal, assert_type
 
-from linked import Many, Namespace, Node, One, Ordered, Shape, change, fn, prop
+from linked import Many, Namespace, Node, One, Ordered, Shape, aio, change, fn, prop, sync_shapes
 from linked.expressions import (
     BoolExpr,
     Condition,
@@ -83,3 +83,21 @@ assert_type(Person.create(name="Moa", best_friend=moa), Create)
 assert_type(Person.update(friends=change(add=[moa]), age=Person.age + 1), Update)
 Person.update(name=None).for_id("https://example.org/moa")
 Person.create(keywords=["a", "b"], homepage=Node("https://example.org/"))
+
+# `and_where` keeps the kind of query.
+assert_type(Person.select(Person.name).where(Person.age > 1).and_where(Person.age < 9), Select)
+assert_type(Person.update(age=1).where(Person.age > 1).and_where(Person.age < 9), Update)
+
+
+# A dataset that answers at once, and one that is awaited.
+class Store:
+    def send(self, envelope: str, /) -> object: ...
+
+
+class AsyncStore:
+    async def send(self, envelope: str, /) -> object: ...
+
+
+async def sync() -> None:
+    assert_type(sync_shapes(Store()), list[str])
+    assert_type(await aio.sync_shapes(AsyncStore()), list[str])

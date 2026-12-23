@@ -5,13 +5,12 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from linked import Many, Namespace, One, Shape, paths, prop, xsd
+from linked import Many, Namespace, One, Shape, prop, xsd
 
 __linked_package__ = "@_linked/core"
 
 props = Namespace("https://example.org/props/")
 types = Namespace("https://example.org/types/")
-pp = Namespace("linked://pp/")
 
 
 class Person(Shape, target_class=types.Person):
@@ -48,12 +47,3 @@ class Metric(Shape, target_class=types.Metric):
     count: One[int] = prop(props.metricCount)
     joined_on: One[date] = prop(props.metricJoinedOn)
     scores: Many[Decimal] = prop(props.metricScores)
-
-
-class PathNode(Shape, target_class=pp.Node):
-    friend_name: One[str] = prop([pp.knows, pp.name])
-    contact: Many[str] = prop(paths.alt(pp.email, pp.phone))
-    known_by_name: One[str] = prop([paths.inverse(pp.knows), pp.name])
-    report_names: Many[str] = prop([paths.one_or_more(pp.manages), pp.name])
-    knows_chain_names: Many[str] = prop([paths.zero_or_more(pp.knows), pp.name])
-    maybe_known_names: Many[str] = prop([paths.zero_or_one(pp.knows), pp.name])
