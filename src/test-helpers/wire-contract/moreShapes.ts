@@ -1,0 +1,219 @@
+/**
+ * The shapes only the `shapes` layer uses, beside those of `shapes.ts`: every kind of constraint
+ * value, the path forms SHACL can express, target classes shared between shapes, and shapes given as
+ * data with the metadata no decorator sets.
+ */
+import type {ShapeSet} from '../../collections/ShapeSet';
+import {shacl} from '../../ontologies/shacl';
+import {xsd} from '../../ontologies/xsd';
+import type {NodeShapeWire} from '../../shapes/nodeShapeWire';
+import {literalProperty, objectProperty} from '../../shapes/SHACL';
+import {Shape} from '../../shapes/Shape';
+import {acme, FIELD, field, linkedShape, Topic} from './shapes';
+
+/** Without a target class of its own: core takes the one of its parent. */
+@linkedShape
+export class SubTopic extends Topic {
+  @literalProperty({path: field('scope'), maxCount: 1})
+  get scope(): string {
+    return '';
+  }
+}
+
+/** A second view on the class of `Trail`, unrelated to it. (Not one a relation names as its `class`: that would change queries.) */
+@linkedShape
+export class IndexCard extends Shape {
+  static targetClass = field('Trail');
+
+  @literalProperty({path: field('heading'), maxCount: 1})
+  get heading(): string {
+    return '';
+  }
+}
+
+/** Every path form that has a SHACL representation (a negated property set has none). */
+@linkedShape
+export class Trail extends Shape {
+  static targetClass = field('Trail');
+
+  @literalProperty({path: 'https://example.org/field/iri', maxCount: 1})
+  get iri(): string {
+    return '';
+  }
+
+  @literalProperty({path: 'field:prefixed', maxCount: 1})
+  get prefixed(): string {
+    return '';
+  }
+
+  @literalProperty({path: 'field:a/field:b'})
+  get sequence(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: [field('a'), field('b'), field('c')]})
+  get sequenceList(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: 'field:a|field:b/field:c'})
+  get alternative(): string[] {
+    return [];
+  }
+
+  @objectProperty({path: '^field:next', shape: Trail})
+  get previous(): ShapeSet<Trail> {
+    return null;
+  }
+
+  @objectProperty({path: 'field:next*', shape: Trail})
+  get zeroOrMore(): ShapeSet<Trail> {
+    return null;
+  }
+
+  @objectProperty({path: 'field:next+', shape: Trail})
+  get oneOrMore(): ShapeSet<Trail> {
+    return null;
+  }
+
+  @objectProperty({path: 'field:next?', shape: Trail})
+  get zeroOrOne(): ShapeSet<Trail> {
+    return null;
+  }
+
+  @literalProperty({path: '(field:a|^field:b)/<https://example.org/field/c>+'})
+  get grouped(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: {alt: [{inv: field('a')}, {zeroOrOne: {seq: [field('b'), field('c')]}}]}})
+  get structured(): string[] {
+    return [];
+  }
+
+  /** One item is the item itself. */
+  @literalProperty({path: {seq: [field('single')]}, equals: field('iri')})
+  get single(): string[] {
+    return [];
+  }
+
+  /** Owned through a path of more than one step: no single-owner constraint. */
+  @objectProperty({path: [field('stage'), field('stop')], shape: Trail, contains: true})
+  get stops(): ShapeSet<Trail> {
+    return null;
+  }
+}
+
+/** Every kind of value a constraint can hold, and text that needs escaping. */
+@linkedShape({description: 'Line one.\nA "quoted" word, a back\\slash, a\ttab: é ☕ 🎉'})
+export class Specimen extends Shape {
+  static targetClass = field('Specimen');
+
+  @literalProperty({path: field('amount'), datatype: xsd.decimal, minInclusive: -0.5, maxExclusive: 1e21, defaultValue: 1e-7})
+  get amount(): number {
+    return null;
+  }
+
+  @literalProperty({path: field('level'), datatype: xsd.integer, in: [3, 1, 2.5], hasValue: 3})
+  get levels(): number[] {
+    return [];
+  }
+
+  @literalProperty({path: field('active'), datatype: xsd.boolean, defaultValue: false, hasValue: true, maxCount: 1})
+  get active(): boolean {
+    return null;
+  }
+
+  @literalProperty({path: field('seenOn'), datatype: xsd.date, defaultValue: new Date('2024-02-29T00:00:00.000Z'), maxCount: 1})
+  get seenOn(): Date {
+    return null;
+  }
+
+  @literalProperty({path: field('opensAt'), datatype: xsd.time, defaultValue: '09:30:00', maxCount: 1})
+  get opensAt(): string {
+    return '';
+  }
+
+  /** Repeated and mixed members, kept in order. */
+  @literalProperty({path: field('mark'), in: ['b', 'a', 'b', '', field('Mark'), true]})
+  get marks(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('code'), pattern: /^\d+\/"[\\w]"$/, order: 0, displayRank: 2, displayHidden: false})
+  get code(): string[] {
+    return [];
+  }
+
+  @objectProperty({path: field('habitat'), nodeKind: shacl.BlankNode, class: field('Habitat'), minCount: 0})
+  get habitats(): ShapeSet<Shape> {
+    return null;
+  }
+
+  /** Local names Turtle cannot write behind a prefix. */
+  @objectProperty({path: field('a/b'), hasValue: field('ends-with.'), defaultValue: field('')})
+  get awkward(): ShapeSet<Shape> {
+    return null;
+  }
+}
+
+/** Owns its lids, but has no target class: its owners cannot be named, so nothing is generated. */
+@acme.linkedShape
+export class Crate extends Shape {
+  @objectProperty({path: field('lid'), shape: Crate, contains: true})
+  get lids(): ShapeSet<Crate> {
+    return null;
+  }
+}
+
+/** Has the IRI of the constraint generated for `Section.subsections`. Registered by its own cases only. */
+@linkedShape({name: 'Section.subsections.singleOwner'})
+export class Clash extends Shape {
+  static targetClass = field('Clash');
+}
+
+export const moreShapes = [SubTopic, IndexCard, Trail, Specimen, Crate];
+
+const id = (name: string) => `https://linked.cm/shape/field-notes/${name}`;
+
+/**
+ * The metadata no decorator sets, as data in the form of `shapes.json`: a store or an editor may
+ * hold such shapes.
+ */
+export const Extended: NodeShapeWire = {
+  id: id('Extended'),
+  label: 'Extended',
+  targetClass: field('Extended'),
+  extends: {id: id('Entry')},
+  dependent: true,
+  sharedTargetClass: true,
+  closed: false,
+  name: 'Extended entry',
+  targetSubjectsOf: [field('extends'), field('code')],
+  deactivated: false,
+  message: ['Not an extended entry', 'Zie de "regels"'],
+  severity: shacl.Warning,
+  andShapes: [{id: id('Topic')}, {id: id('Entry')}],
+  xoneShapes: [{id: id('Section')}],
+  notShape: {id: id('Route')},
+  propertyShapes: [
+    {
+      id: `${id('Extended')}.summary`,
+      label: 'summary',
+      path: field('summary'),
+      nodeKind: shacl.Literal,
+      minCount: 0,
+      languageIn: ['nl', 'en-GB'],
+      uniqueLang: true,
+      flags: 'i',
+      pattern: '^\\S',
+      patternFlags: 'i',
+      deactivated: true,
+      message: ['No summary'],
+      severity: shacl.Info,
+      qualifiedMinCount: 1,
+      properties: [{id: `${id('Entry')}.code`}],
+    },
+    {id: `${id('Extended')}.nothing`, label: 'nothing', path: {id: `${FIELD}nothing`}, languageIn: [], in: []},
+  ],
+};

@@ -1,0 +1,75 @@
+{
+  "feature": "registry.packages",
+  "title": "Shapes by package",
+  "cases": [
+    {
+      "id": "registry.packages/names",
+      "title": "the packages with shapes, by name",
+      "ts": "packagesWithShapes()",
+      "result": [
+        "@_linked/core",
+        "@example/Field_Notes",
+        "acme.inventory"
+      ]
+    },
+    {
+      "id": "registry.packages/shapes",
+      "title": "the shapes of a package, by IRI",
+      "ts": "packageShapes(FIELD_PACKAGE)",
+      "result": [
+        "https://linked.cm/shape/field-notes/Article",
+        "https://linked.cm/shape/field-notes/Entry",
+        "https://linked.cm/shape/field-notes/IndexCard",
+        "https://linked.cm/shape/field-notes/PressRelease",
+        "https://linked.cm/shape/field-notes/Route",
+        "https://linked.cm/shape/field-notes/Section",
+        "https://linked.cm/shape/field-notes/Specimen",
+        "https://linked.cm/shape/field-notes/SubTopic",
+        "https://linked.cm/shape/field-notes/Topic",
+        "https://linked.cm/shape/field-notes/Trail"
+      ]
+    },
+    {
+      "id": "registry.packages/base-uri",
+      "title": "of a package with a root of its own",
+      "ts": "packageShapes(ACME_PACKAGE)",
+      "result": [
+        "https://acme.example.org/shape/acme-inventory/Crate",
+        "https://acme.example.org/shape/acme-inventory/Part"
+      ]
+    },
+    {
+      "id": "registry.packages/core",
+      "title": "of core: the built-in shapes only",
+      "ts": "packageShapes('@_linked/core')",
+      "result": [
+        "https://linked.cm/shape/core/ComponentsGraph",
+        "https://linked.cm/shape/core/DraftGraph",
+        "https://linked.cm/shape/core/List",
+        "https://linked.cm/shape/core/NamedGraph",
+        "https://linked.cm/shape/core/NodeShape",
+        "https://linked.cm/shape/core/OntologyGraph",
+        "https://linked.cm/shape/core/OntologySync",
+        "https://linked.cm/shape/core/PathList",
+        "https://linked.cm/shape/core/PathNode",
+        "https://linked.cm/shape/core/PropertyGroup",
+        "https://linked.cm/shape/core/PropertyShape",
+        "https://linked.cm/shape/core/Shape",
+        "https://linked.cm/shape/core/ShapesGraph"
+      ],
+      "note": "The fixtures of `query-fixtures.ts` (`Person`, …) declare themselves in core's package without being built in: core counts them nowhere."
+    },
+    {
+      "id": "registry.packages/unknown",
+      "title": "of a package without shapes",
+      "ts": "packageShapes('nothing')",
+      "result": []
+    },
+    {
+      "id": "registry.packages/sub-shape",
+      "title": "a shape keeps the package that declares it",
+      "ts": "packageShapes(FIELD_PACKAGE).includes(Section.shape)",
+      "result": true
+    }
+  ]
+}

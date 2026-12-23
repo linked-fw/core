@@ -1770,6 +1770,282 @@
         "fixtures.asks/exists-normalised",
         "fixtures.asks/exists-paginated"
       ]
+    },
+    {
+      "id": "registry.lookup",
+      "layer": "shapes",
+      "title": "Registered shapes: all of them, and one by its IRI",
+      "cases": [
+        "registry.lookup/all",
+        "registry.lookup/all-classes",
+        "registry.lookup/by-iri",
+        "registry.lookup/class-by-iri",
+        "registry.lookup/by-reference",
+        "registry.lookup/unknown"
+      ]
+    },
+    {
+      "id": "registry.inheritance",
+      "layer": "shapes",
+      "title": "Super-shapes and sub-shapes",
+      "cases": [
+        "registry.inheritance/super",
+        "registry.inheritance/super-one",
+        "registry.inheritance/super-root",
+        "registry.inheritance/sub",
+        "registry.inheritance/sub-direct",
+        "registry.inheritance/sub-none",
+        "registry.inheritance/sub-root",
+        "registry.inheritance/is-sub",
+        "registry.inheritance/is-not-sub"
+      ]
+    },
+    {
+      "id": "registry.target-class",
+      "layer": "shapes",
+      "title": "Target classes and the shapes for a class",
+      "cases": [
+        "registry.target-class/own",
+        "registry.target-class/inherited",
+        "registry.target-class/none",
+        "registry.target-class/one",
+        "registry.target-class/several",
+        "registry.target-class/sub-shape-left-out",
+        "registry.target-class/sub-shape-class",
+        "registry.target-class/unknown"
+      ]
+    },
+    {
+      "id": "registry.properties",
+      "layer": "shapes",
+      "title": "The properties of a shape",
+      "cases": [
+        "registry.properties/own",
+        "registry.properties/all",
+        "registry.properties/unique",
+        "registry.properties/unique-employee",
+        "registry.properties/root",
+        "registry.properties/by-label",
+        "registry.properties/by-label-own",
+        "registry.properties/metamodel"
+      ]
+    },
+    {
+      "id": "registry.packages",
+      "layer": "shapes",
+      "title": "Shapes by package",
+      "cases": [
+        "registry.packages/names",
+        "registry.packages/shapes",
+        "registry.packages/base-uri",
+        "registry.packages/core",
+        "registry.packages/unknown",
+        "registry.packages/sub-shape"
+      ]
+    },
+    {
+      "id": "turtle.shapes",
+      "layer": "shapes",
+      "title": "One shape as Turtle, for every fixture shape",
+      "cases": [
+        "turtle.shapes/Person",
+        "turtle.shapes/Employee",
+        "turtle.shapes/Pet",
+        "turtle.shapes/Dog",
+        "turtle.shapes/Metric",
+        "turtle.shapes/Topic",
+        "turtle.shapes/Section",
+        "turtle.shapes/Entry",
+        "turtle.shapes/Article",
+        "turtle.shapes/PressRelease",
+        "turtle.shapes/Part",
+        "turtle.shapes/SubTopic",
+        "turtle.shapes/IndexCard",
+        "turtle.shapes/Trail",
+        "turtle.shapes/Specimen",
+        "turtle.shapes/Crate",
+        "turtle.shapes/Extended"
+      ]
+    },
+    {
+      "id": "turtle.options",
+      "layer": "shapes",
+      "title": "Several shapes, prefixes, and what is refused",
+      "cases": [
+        "turtle.options/no-prefixes",
+        "turtle.options/several",
+        "turtle.options/several-reversed",
+        "turtle.options/repeated",
+        "turtle.options/blank-nodes",
+        "turtle.options/none",
+        "turtle.options/longest",
+        "turtle.options/same-namespace",
+        "turtle.options/fixed-again",
+        "turtle.options/own-namespace",
+        "turtle.options/fixed-prefix",
+        "turtle.options/prefix-name",
+        "turtle.options/prefix-namespace",
+        "turtle.options/own-namespace-relative",
+        "turtle.options/no-id",
+        "turtle.options/negated-path",
+        "turtle.options/invalid-metadata",
+        "turtle.options/unsafe-iri"
+      ]
+    },
+    {
+      "id": "turtle.single-owner",
+      "layer": "shapes",
+      "title": "The generated single-owner constraints as Turtle",
+      "cases": [
+        "turtle.single-owner/one",
+        "turtle.single-owner/lists",
+        "turtle.single-owner/several",
+        "turtle.single-owner/nothing-owned",
+        "turtle.single-owner/no-target-class",
+        "turtle.single-owner/complex-path"
+      ]
+    },
+    {
+      "id": "turtle.packages",
+      "layer": "shapes",
+      "title": "The shapes of a package as Turtle",
+      "cases": [
+        "turtle.packages/core",
+        "turtle.packages/package",
+        "turtle.packages/base-uri",
+        "turtle.packages/unknown",
+        "turtle.packages/negated-path"
+      ]
+    },
+    {
+      "id": "shape-hash.values",
+      "layer": "shapes",
+      "title": "The canonical text of create data, by kind of value",
+      "cases": [
+        "shape-hash.values/empty",
+        "shape-hash.values/strings",
+        "shape-hash.values/numbers",
+        "shape-hash.values/booleans",
+        "shape-hash.values/dates",
+        "shape-hash.values/nothing",
+        "shape-hash.values/keys",
+        "shape-hash.values/sets",
+        "shape-hash.values/ordered",
+        "shape-hash.values/shapes",
+        "shape-hash.values/cells"
+      ]
+    },
+    {
+      "id": "shape-hash.shapes",
+      "layer": "shapes",
+      "title": "The hash of every fixture shape a sync accepts",
+      "cases": [
+        "shape-hash.shapes/Topic",
+        "shape-hash.shapes/Section",
+        "shape-hash.shapes/Entry",
+        "shape-hash.shapes/Article",
+        "shape-hash.shapes/PressRelease",
+        "shape-hash.shapes/Part",
+        "shape-hash.shapes/SubTopic",
+        "shape-hash.shapes/IndexCard",
+        "shape-hash.shapes/Trail",
+        "shape-hash.shapes/Specimen",
+        "shape-hash.shapes/Crate",
+        "shape-hash.shapes/Extended",
+        "shape-hash.shapes/core-Shape",
+        "shape-hash.shapes/core-NodeShape",
+        "shape-hash.shapes/core-PropertyShape",
+        "shape-hash.shapes/core-List",
+        "shape-hash.shapes/core-PathNode",
+        "shape-hash.shapes/core-PathList",
+        "shape-hash.shapes/core-PropertyGroup",
+        "shape-hash.shapes/core-OntologySync",
+        "shape-hash.shapes/core-NamedGraph",
+        "shape-hash.shapes/core-OntologyGraph",
+        "shape-hash.shapes/core-ShapesGraph",
+        "shape-hash.shapes/core-ComponentsGraph",
+        "shape-hash.shapes/core-DraftGraph"
+      ]
+    },
+    {
+      "id": "shape-sync.data",
+      "layer": "shapes",
+      "title": "What a sync writes for every fixture shape",
+      "cases": [
+        "shape-sync.data/Topic",
+        "shape-sync.data/Section",
+        "shape-sync.data/Entry",
+        "shape-sync.data/Article",
+        "shape-sync.data/PressRelease",
+        "shape-sync.data/Part",
+        "shape-sync.data/SubTopic",
+        "shape-sync.data/IndexCard",
+        "shape-sync.data/Trail",
+        "shape-sync.data/Specimen",
+        "shape-sync.data/Crate"
+      ]
+    },
+    {
+      "id": "shape-sync.one",
+      "layer": "shapes",
+      "title": "Syncing one shape",
+      "cases": [
+        "shape-sync.one/new",
+        "shape-sync.one/by-iri",
+        "shape-sync.one/unchanged",
+        "shape-sync.one/changed",
+        "shape-sync.one/no-hash",
+        "shape-sync.one/no-answer",
+        "shape-sync.one/other-rows",
+        "shape-sync.one/force"
+      ]
+    },
+    {
+      "id": "shape-sync.all",
+      "layer": "shapes",
+      "title": "Syncing every registered shape",
+      "cases": [
+        "shape-sync.all/empty-store",
+        "shape-sync.all/unchanged",
+        "shape-sync.all/one-changed",
+        "shape-sync.all/order",
+        "shape-sync.all/core-package",
+        "shape-sync.all/orphan-left",
+        "shape-sync.all/force"
+      ]
+    },
+    {
+      "id": "shape-sync.orphans",
+      "layer": "shapes",
+      "title": "Removing stored shapes without code",
+      "cases": [
+        "shape-sync.orphans/all",
+        "shape-sync.orphans/owned",
+        "shape-sync.orphans/none",
+        "shape-sync.orphans/after-writes",
+        "shape-sync.orphans/force"
+      ]
+    },
+    {
+      "id": "shape-sync.failures",
+      "layer": "shapes",
+      "title": "What a sync refuses, and a store that fails",
+      "cases": [
+        "shape-sync.failures/unknown-iri",
+        "shape-sync.failures/no-shape",
+        "shape-sync.failures/core-package",
+        "shape-sync.failures/built-in",
+        "shape-sync.failures/generated-iri",
+        "shape-sync.failures/generated-iri-all",
+        "shape-sync.failures/negated-path",
+        "shape-sync.failures/negated-path-all",
+        "shape-sync.failures/negated-path-force",
+        "shape-sync.failures/read-fails",
+        "shape-sync.failures/read-fails-all",
+        "shape-sync.failures/delete-fails",
+        "shape-sync.failures/create-fails",
+        "shape-sync.failures/one-task-fails"
+      ]
     }
   ]
 }

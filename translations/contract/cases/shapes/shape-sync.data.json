@@ -1,0 +1,237 @@
+{
+  "feature": "shape-sync.data",
+  "title": "What a sync writes for every fixture shape",
+  "cases": [
+    {
+      "id": "shape-sync.data/Topic",
+      "title": "the shape Topic",
+      "ts": "syncShape(Topic, ds, {force: true})",
+      "registered": [
+        "Topic"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/Topic\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/Topic\",\"targetClass\":{\"@id\":\"https://example.org/field/Topic\"},\"description\":\"A subject a note is about.\",\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Topic.name\",\"path\":{\"@id\":\"https://example.org/field/topicName\"},\"label\":\"name\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Topic.broader\",\"path\":{\"@id\":\"https://example.org/field/broader\"},\"label\":\"broader\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Topic\"}}]},\"shapeHash\":\"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/Section",
+      "title": "the shape Section",
+      "ts": "syncShape(Section, ds, {force: true})",
+      "registered": [
+        "Section"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/Section\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/Section\",\"targetClass\":{\"@id\":\"https://example.org/field/Section\"},\"dependent\":true,\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Section.heading\",\"path\":{\"@id\":\"https://example.org/field/heading\"},\"label\":\"heading\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"minCount\":1,\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Section.position\",\"path\":{\"@id\":\"https://example.org/field/position\"},\"label\":\"position\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Section.subsections\",\"path\":{\"@id\":\"https://example.org/field/subsection\"},\"label\":\"subsections\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Section\"},\"contains\":true}]},\"generatedShapes\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Section.subsections.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"https://example.org/field/subsection\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Section.subsections.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"https://example.org/field/subsection\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"https://example.org/field/Section\"}},\"qualifiedMaxCount\":1}]}}]},\"shapeHash\":\"e437b88cda6bae606acac327b7d1aaff259ecc28e319123fbbc56509abd4cd2a\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/Entry",
+      "title": "the shape Entry",
+      "ts": "syncShape(Entry, ds, {force: true})",
+      "registered": [
+        "Entry"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/Entry\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/Entry\",\"targetClass\":{\"@id\":\"https://example.org/field/Entry\"},\"description\":\"Anything with a code.\",\"sharedTargetClass\":true,\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Entry.code\",\"path\":{\"@id\":\"field:code\"},\"label\":\"code\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"minCount\":1,\"maxCount\":1,\"name\":\"Code\",\"description\":\"The code printed on the label.\",\"order\":1,\"group\":{\"@id\":\"https://example.org/field/IdentityGroup\"},\"displayRank\":1,\"minLength\":4,\"maxLength\":12,\"pattern\":\"^[a-z]{2}-\\\\d+$\"},{\"__id\":\"https://linked.cm/shape/field-notes/Entry.createdAt\",\"path\":{\"@id\":\"https://example.org/field/createdAt\"},\"label\":\"createdAt\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#dateTime\"},\"maxCount\":1,\"displayHidden\":true},{\"__id\":\"https://linked.cm/shape/field-notes/Entry.remarks\",\"path\":{\"@id\":\"https://example.org/field/remark\"},\"label\":\"remarks\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"deactivated\":true},{\"__id\":\"https://linked.cm/shape/field-notes/Entry.legacyId\",\"path\":{\"@id\":\"https://example.org/field/legacyId\"},\"label\":\"legacyId\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1}]},\"shapeHash\":\"136bd0ddbf2491741b2514d1ba91db0b4acf00569a4eac19ffe50cca779b3df0\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/Article",
+      "title": "the shape Article",
+      "ts": "syncShape(Article, ds, {force: true})",
+      "registered": [
+        "Article"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/Article\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/Article\",\"targetClass\":{\"@id\":\"https://example.org/field/Article\"},\"extends\":{\"@id\":\"https://linked.cm/shape/field-notes/Entry\"},\"closed\":true,\"ignoredProperties\":{\"@list\":[{\"@id\":\"https://example.org/field/importedFrom\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Article.title\",\"path\":{\"@id\":\"https://example.org/field/title\"},\"label\":\"title\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"minCount\":1,\"maxCount\":1,\"minLength\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Article.status\",\"path\":{\"@id\":\"https://example.org/field/status\"},\"label\":\"status\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1,\"in\":{\"@list\":[\"draft\",\"published\",\"archived\"]},\"defaultValue\":\"draft\"},{\"__id\":\"https://linked.cm/shape/field-notes/Article.rating\",\"path\":{\"@id\":\"https://example.org/field/rating\"},\"label\":\"rating\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#decimal\"},\"maxCount\":1,\"minInclusive\":0,\"maxInclusive\":5},{\"__id\":\"https://linked.cm/shape/field-notes/Article.wordCount\",\"path\":{\"@id\":\"https://example.org/field/wordCount\"},\"label\":\"wordCount\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1,\"minExclusive\":0,\"maxExclusive\":1000000},{\"__id\":\"https://linked.cm/shape/field-notes/Article.tags\",\"path\":{\"@id\":\"https://example.org/field/tag\"},\"label\":\"tags\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"disjoint\":{\"@id\":\"https://example.org/field/title\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.published\",\"path\":{\"@id\":\"https://example.org/field/published\"},\"label\":\"published\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Article.publishedOn\",\"path\":{\"@id\":\"https://example.org/field/publishedOn\"},\"label\":\"publishedOn\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#date\"},\"maxCount\":1,\"lessThan\":{\"@id\":\"https://example.org/field/expiresAt\"},\"lessThanOrEquals\":{\"@id\":\"https://example.org/field/updatedAt\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.updatedAt\",\"path\":{\"@id\":\"https://example.org/field/updatedAt\"},\"label\":\"updatedAt\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#dateTime\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Article.embargo\",\"path\":{\"@id\":\"https://example.org/field/embargo\"},\"label\":\"embargo\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#time\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Article.author\",\"path\":{\"@id\":\"https://example.org/field/author\"},\"label\":\"author\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Person\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.sections\",\"path\":{\"@id\":\"https://example.org/field/section\"},\"label\":\"sections\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Section\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/field-notes/Article.related\",\"path\":{\"@id\":\"https://example.org/field/related\"},\"label\":\"related\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Article\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.topics\",\"path\":{\"@id\":\"https://example.org/field/topic\"},\"label\":\"topics\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"class\":{\"@id\":\"https://example.org/field/Topic\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.mainTopic\",\"path\":{\"@id\":\"https://example.org/field/mainTopic\"},\"label\":\"mainTopic\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"class\":{\"@id\":\"https://example.org/field/Topic\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.license\",\"path\":{\"@id\":\"https://example.org/field/license\"},\"label\":\"license\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"in\":{\"@list\":[{\"@id\":\"https://example.org/field/CC0\"},{\"@id\":\"https://example.org/field/CC-BY\"}]}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.publisher\",\"path\":{\"@id\":\"https://example.org/field/publisher\"},\"label\":\"publisher\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"hasValue\":{\"@id\":\"https://example.org/field/FieldPress\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.sources\",\"path\":{\"@id\":\"https://example.org/field/source\"},\"label\":\"sources\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRIOrLiteral\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.location\",\"path\":{\"@id\":\"https://example.org/field/location\"},\"label\":\"location\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Article.extra\",\"path\":{\"@id\":\"https://example.org/field/extra\"},\"label\":\"extra\"},{\"__id\":\"https://linked.cm/shape/field-notes/Article.keywords\",\"path\":{\"@id\":\"https://example.org/field/keyword\"},\"label\":\"keywords\",\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/List\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/field-notes/Article.contributors\",\"path\":{\"@id\":\"https://example.org/field/contributor\"},\"label\":\"contributors\",\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/List\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/field-notes/Article.references\",\"path\":{\"@id\":\"https://example.org/field/reference\"},\"label\":\"references\",\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/List\"},\"contains\":true}]},\"generatedShapes\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Article.sections.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"https://example.org/field/section\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Article.sections.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"https://example.org/field/section\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"https://example.org/field/Article\"}},\"qualifiedMaxCount\":1}]}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.keywords.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"https://example.org/field/keyword\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Article.keywords.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"https://example.org/field/keyword\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"https://example.org/field/Article\"}},\"qualifiedMaxCount\":1}]}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.contributors.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"https://example.org/field/contributor\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Article.contributors.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"https://example.org/field/contributor\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"https://example.org/field/Article\"}},\"qualifiedMaxCount\":1}]}},{\"__id\":\"https://linked.cm/shape/field-notes/Article.references.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"https://example.org/field/reference\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Article.references.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"https://example.org/field/reference\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"https://example.org/field/Article\"}},\"qualifiedMaxCount\":1}]}}]},\"shapeHash\":\"c86b1ddc9b861750af3a2059335777649006df049016aef3f36873a9b4381115\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/PressRelease",
+      "title": "the shape PressRelease",
+      "ts": "syncShape(PressReleaseShape, ds, {force: true})",
+      "registered": [
+        "PressRelease"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/PressRelease\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/PressRelease\",\"targetClass\":{\"@id\":\"https://example.org/field/PressRelease\"},\"extends\":{\"@id\":\"https://linked.cm/shape/field-notes/Article\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/PressRelease.title\",\"path\":{\"@id\":\"https://example.org/field/title\"},\"label\":\"title\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"minCount\":1,\"maxCount\":1,\"maxLength\":80},{\"__id\":\"https://linked.cm/shape/field-notes/PressRelease.contacts\",\"path\":{\"@id\":\"https://example.org/field/contact\"},\"label\":\"contacts\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"minCount\":1,\"maxCount\":3},{\"__id\":\"https://linked.cm/shape/field-notes/PressRelease.legacyId\",\"path\":{\"@id\":\"https://example.org/field/legacyId\"},\"label\":\"legacyId\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":0}]},\"shapeHash\":\"5b341d796ea327a6b117d5ec6e376f870f6a5d43aa61c949c0344c07c4703095\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/Part",
+      "title": "the shape Part",
+      "ts": "syncShape(Part, ds, {force: true})",
+      "registered": [
+        "Part"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://acme.example.org/shape/acme-inventory/Part\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://acme.example.org/shape/acme-inventory/Part\",\"properties\":{\"@list\":[{\"__id\":\"https://acme.example.org/shape/acme-inventory/Part.sku\",\"path\":{\"@id\":\"https://example.org/field/sku\"},\"label\":\"sku\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1}]},\"shapeHash\":\"52f796ca98d711ca9f73a116798cd608aefb07fe48a9b0d47380475088cf5906\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/SubTopic",
+      "title": "the shape SubTopic",
+      "ts": "syncShape(SubTopic, ds, {force: true})",
+      "registered": [
+        "SubTopic"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/SubTopic\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/SubTopic\",\"targetClass\":{\"@id\":\"https://example.org/field/Topic\"},\"extends\":{\"@id\":\"https://linked.cm/shape/field-notes/Topic\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/SubTopic.scope\",\"path\":{\"@id\":\"https://example.org/field/scope\"},\"label\":\"scope\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1}]},\"shapeHash\":\"410cc6ffffcc944a786cbdadc55a1c53f8ffb044eb9e5093a7cd5acc3ad3d8fd\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/IndexCard",
+      "title": "the shape IndexCard",
+      "ts": "syncShape(IndexCard, ds, {force: true})",
+      "registered": [
+        "IndexCard"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/IndexCard\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/IndexCard\",\"targetClass\":{\"@id\":\"https://example.org/field/Trail\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/IndexCard.heading\",\"path\":{\"@id\":\"https://example.org/field/heading\"},\"label\":\"heading\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1}]},\"shapeHash\":\"6b806b9a8b3855662bb729b6031d3f91a2588ef07cbd67648ec977b347ac8584\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/Trail",
+      "title": "the shape Trail",
+      "ts": "syncShape(Trail, ds, {force: true})",
+      "registered": [
+        "Trail"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/Trail\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/Trail\",\"targetClass\":{\"@id\":\"https://example.org/field/Trail\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Trail.iri\",\"path\":{\"@id\":\"https://example.org/field/iri\"},\"label\":\"iri\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.prefixed\",\"path\":{\"@id\":\"field:prefixed\"},\"label\":\"prefixed\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.sequence\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathList\",\"first\":{\"@id\":\"field:a\"},\"rest\":{\"first\":{\"@id\":\"field:b\"},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}},\"label\":\"sequence\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.sequenceList\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathList\",\"first\":{\"@id\":\"https://example.org/field/a\"},\"rest\":{\"first\":{\"@id\":\"https://example.org/field/b\"},\"rest\":{\"first\":{\"@id\":\"https://example.org/field/c\"},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}}},\"label\":\"sequenceList\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.alternative\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"alternativePath\":{\"first\":{\"@id\":\"field:a\"},\"rest\":{\"first\":{\"__shape\":\"https://linked.cm/shape/core/PathList\",\"first\":{\"@id\":\"field:b\"},\"rest\":{\"first\":{\"@id\":\"field:c\"},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}}},\"label\":\"alternative\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.previous\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"field:next\"}},\"label\":\"previous\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Trail\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.zeroOrMore\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"zeroOrMorePath\":{\"@id\":\"field:next\"}},\"label\":\"zeroOrMore\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Trail\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.oneOrMore\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"oneOrMorePath\":{\"@id\":\"field:next\"}},\"label\":\"oneOrMore\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Trail\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.zeroOrOne\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"zeroOrOnePath\":{\"@id\":\"field:next\"}},\"label\":\"zeroOrOne\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Trail\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.grouped\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathList\",\"first\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"alternativePath\":{\"first\":{\"@id\":\"field:a\"},\"rest\":{\"first\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"field:b\"}},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}}},\"rest\":{\"first\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"oneOrMorePath\":{\"@id\":\"https://example.org/field/c\"}},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}},\"label\":\"grouped\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.structured\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"alternativePath\":{\"first\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"https://example.org/field/a\"}},\"rest\":{\"first\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"zeroOrOnePath\":{\"__shape\":\"https://linked.cm/shape/core/PathList\",\"first\":{\"@id\":\"https://example.org/field/b\"},\"rest\":{\"first\":{\"@id\":\"https://example.org/field/c\"},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}}},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}}},\"label\":\"structured\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.single\",\"path\":{\"@id\":\"https://example.org/field/single\"},\"label\":\"single\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"equalsConstraint\":{\"@id\":\"https://example.org/field/iri\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Trail.stops\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathList\",\"first\":{\"@id\":\"https://example.org/field/stage\"},\"rest\":{\"first\":{\"@id\":\"https://example.org/field/stop\"},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}},\"label\":\"stops\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/field-notes/Trail\"},\"contains\":true}]},\"shapeHash\":\"175606bf67544ec0bc392a78ad0cc094825aa1662c167a686fa60bc39cde4252\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/Specimen",
+      "title": "the shape Specimen",
+      "ts": "syncShape(Specimen, ds, {force: true})",
+      "registered": [
+        "Specimen"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/Specimen\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/field-notes/Specimen\",\"targetClass\":{\"@id\":\"https://example.org/field/Specimen\"},\"description\":\"Line one.\\nA \\\"quoted\\\" word, a back\\\\slash, a\\ttab: é ☕ 🎉\",\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.amount\",\"path\":{\"@id\":\"https://example.org/field/amount\"},\"label\":\"amount\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#decimal\"},\"minInclusive\":-0.5,\"maxExclusive\":1e+21,\"defaultValue\":1e-7},{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.levels\",\"path\":{\"@id\":\"https://example.org/field/level\"},\"label\":\"levels\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"in\":{\"@list\":[3,1,2.5]},\"hasValue\":3},{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.active\",\"path\":{\"@id\":\"https://example.org/field/active\"},\"label\":\"active\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1,\"hasValue\":true,\"defaultValue\":false},{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.seenOn\",\"path\":{\"@id\":\"https://example.org/field/seenOn\"},\"label\":\"seenOn\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#date\"},\"maxCount\":1,\"defaultValue\":{\"@date\":\"2024-02-29T00:00:00.000Z\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.opensAt\",\"path\":{\"@id\":\"https://example.org/field/opensAt\"},\"label\":\"opensAt\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#time\"},\"maxCount\":1,\"defaultValue\":\"09:30:00\"},{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.marks\",\"path\":{\"@id\":\"https://example.org/field/mark\"},\"label\":\"marks\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"in\":{\"@list\":[\"b\",\"a\",\"b\",\"\",{\"@id\":\"https://example.org/field/Mark\"},true]}},{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.code\",\"path\":{\"@id\":\"https://example.org/field/code\"},\"label\":\"code\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"order\":0,\"displayRank\":2,\"displayHidden\":false,\"pattern\":\"^\\\\d+\\\\/\\\"[\\\\\\\\w]\\\"$\"},{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.habitats\",\"path\":{\"@id\":\"https://example.org/field/habitat\"},\"label\":\"habitats\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNode\"},\"minCount\":0,\"class\":{\"@id\":\"https://example.org/field/Habitat\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Specimen.awkward\",\"path\":{\"@id\":\"https://example.org/field/a/b\"},\"label\":\"awkward\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"hasValue\":{\"@id\":\"https://example.org/field/ends-with.\"},\"defaultValue\":{\"@id\":\"https://example.org/field/\"}}]},\"shapeHash\":\"61fb5e78088a3ec2fb6a5c8497467faca94ad01379339620bae46ba7678d8a44\"}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape-sync.data/Crate",
+      "title": "the shape Crate",
+      "ts": "syncShape(Crate, ds, {force: true})",
+      "registered": [
+        "Crate"
+      ],
+      "plan": [],
+      "tasks": [
+        {
+          "exchanges": [
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://acme.example.org/shape/acme-inventory/Crate\"],\"keepIncoming\":true}"
+            },
+            {
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://acme.example.org/shape/acme-inventory/Crate\",\"properties\":{\"@list\":[{\"__id\":\"https://acme.example.org/shape/acme-inventory/Crate.lids\",\"path\":{\"@id\":\"https://example.org/field/lid\"},\"label\":\"lids\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://acme.example.org/shape/acme-inventory/Crate\"},\"contains\":true}]},\"shapeHash\":\"f6f22d16e5d44b632b99d477cf130792bdc428b67fe7bfe6393231e0761c8d03\"}}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

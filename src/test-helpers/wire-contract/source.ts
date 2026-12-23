@@ -6,7 +6,7 @@ import ts from 'typescript';
 const parse = (path: string): ts.SourceFile =>
   ts.createSourceFile(path, readFileSync(join(process.cwd(), path), 'utf8'), ts.ScriptTarget.ES2022, true);
 
-const CASE_CALLS = new Set(['wire', 'sent', 'refused']);
+const CASE_CALLS = new Set(['wire', 'sent', 'refused', 'answers', 'turtle', 'hashes', 'syncs', 'fails']);
 
 /** Drop the indentation of the line `start` is on from every following line. */
 function dedent(file: ts.SourceFile, start: number, end: number): string {
@@ -89,6 +89,16 @@ export function readMembers(path: string, declaration: string): string[] {
   visit(file);
   if (!found) throw new Error(`${path} declares no ${declaration}; update the coverage list of the wire contract.`);
   return [...names];
+}
+
+/** The names of the functions a module exports. */
+export function readFunctions(path: string): string[] {
+  const names = parse(path).statements.flatMap((node) =>
+    ts.isFunctionDeclaration(node) && node.name && ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+      ? [node.name.text]
+      : [],
+  );
+  return [...new Set(names)];
 }
 
 /** `<class name>` → the class's source text with its decorators, for the classes of one file. */

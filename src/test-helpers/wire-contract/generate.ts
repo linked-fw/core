@@ -13,20 +13,30 @@ import {List} from '../../shapes/List.class';
 import {toWire} from '../../shapes/nodeShapeWire';
 import {getPackageUri, packageNameToSlug} from '../../shapes/SHACL';
 import {Shape} from '../../shapes/Shape';
+import {addNodeShapeToShapeClass} from '../../utils/ShapeClass';
 import {Dog, Employee, Metric, PathNode, Person, Pet} from '../query-fixtures';
-import {dslCaseFiles} from './cases/index';
-import type {FeatureDefinition} from './define';
-import {installRecorder, runCase, type CaseResult} from './run';
+import {dslCaseFiles, shapesCaseFiles} from './cases/index';
+import {Clash, Extended, moreShapes} from './moreShapes';
+import {type CaseResult, installRecorder, runCase} from './run';
 import {ACME_PACKAGE, CONTRACT_PREFIXES, contractShapes, FIELD_PACKAGE} from './shapes';
+import {
+  allBuiltInShapes,
+  type Exchange,
+  layerFixtures,
+  type LayerFeature,
+  type LayerResult,
+  runLayerCase,
+} from './shapesLayer';
 import {readClassSources} from './source';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 0;
+export const CONTRACT_REVISION = 1;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
-const LAYER = 'dsl';
+const LAYERS = ['dsl', 'shapes'] as const;
+type Layer = (typeof LAYERS)[number];
 
 /** Shapes every library ships itself, since core does. */
 const builtInShapes = [Shape, List, NamedGraph, OntologyGraph, ShapesGraph, ComponentsGraph, DraftGraph];
@@ -47,36 +57,62 @@ const jsonFile = (value: unknown): string => `${JSON.stringify(value, null, 2)}\
 const packageOf = (shape: NodeShapeData): string =>
   packages.find(({name}) => shape.id.startsWith(`${getPackageUri(name).replace(/pkg\/([^/]+)$/, 'shape/$1')}/`))?.name;
 
-/** Core stores `null` for a node kind nobody stated; in the contract the key is absent. */
-const withoutNulls = (value: object) => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null));
+/** Core stores `null` for a node kind nobody stated; in the contract the key is absent. A date is tagged as on the wire. */
+const metadata = (value: object) =>
+  Object.fromEntries(
+    Object.entries(value)
+      .filter(([, v]) => v !== null)
+      .map(([key, v]) => [key, v instanceof Date ? {'@date': v.toISOString()} : v]),
+  );
+
+const classSources = () =>
+  new Map(
+    ['src/test-helpers/query-fixtures.ts', `${SOURCE_DIR}/shapes.ts`, `${SOURCE_DIR}/moreShapes.ts`].flatMap((path) => [
+      ...readClassSources(path),
+    ]),
+  );
+
+/** One shape: its metadata, the labels `selectAll` writes, and its declaration unless core ships it. */
+function describeShape(cls: unknown, sources?: Map<string, string>): unknown {
+  const {shape, name} = cls as {shape: NodeShapeData; name: string};
+  const {id, label, propertyShapes, ...options} = toWire(shape);
+  return {
+    name: label ?? name,
+    package: packageOf(shape),
+    ...(!sources && {builtIn: true}),
+    id,
+    ...options,
+    propertyShapes: propertyShapes.map(metadata),
+    labels: getUniquePropertyShapes(shape).map((property) => property.label),
+    ...(sources && {ts: sources.get(name)}),
+  };
+}
 
 function shapesDocument(): unknown {
-  const sources = new Map([
-    ...readClassSources('src/test-helpers/query-fixtures.ts'),
-    ...readClassSources(`${SOURCE_DIR}/shapes.ts`),
-  ]);
-  const describe = (cls: unknown, builtIn: boolean) => {
-    const {shape, name} = cls as {shape: NodeShapeData; name: string};
-    const {id, label, propertyShapes, ...options} = toWire(shape);
-    return {
-      name: label ?? name,
-      package: packageOf(shape),
-      ...(builtIn && {builtIn: true}),
-      id,
-      ...options,
-      propertyShapes: propertyShapes.map(withoutNulls),
-      labels: getUniquePropertyShapes(shape).map((property) => property.label),
-      ...(!builtIn && {ts: sources.get(name)}),
-    };
-  };
+  const sources = classSources();
   return {
     prefixes: CONTRACT_PREFIXES,
     packages: packages.map(({name, ...rest}) => ({name, slug: packageNameToSlug(name), iri: getPackageUri(name), ...rest})),
     slugs: Object.fromEntries(SLUG_EXAMPLES.map((name) => [name, packageNameToSlug(name)])),
     shapes: [
-      ...builtInShapes.map((cls) => describe(cls, true)),
-      ...fixtureShapes.map((cls) => describe(cls, false)),
+      ...builtInShapes.map((cls) => describeShape(cls)),
+      ...fixtureShapes.map((cls) => describeShape(cls, sources)),
     ],
+  };
+}
+
+/** What the `shapes` layer needs beside `shapes.json`. */
+function shapesLayerDocument(): unknown {
+  const sources = classSources();
+  const name = ({shape}: {shape: NodeShapeData}) => shape.label ?? 'Shape';
+  const inShapesDocument = new Set<unknown>(builtInShapes);
+  return {
+    registered: {builtIn: allBuiltInShapes.map(name), fixtures: layerFixtures.map(name)},
+    shapes: [
+      ...allBuiltInShapes.filter((cls) => !inShapesDocument.has(cls)).map((cls) => describeShape(cls)),
+      ...[...moreShapes, Clash].map((cls) => describeShape(cls, sources)),
+    ],
+    data: [Extended],
   };
 }
 
@@ -107,18 +143,47 @@ function caseMarkdown(result: CaseResult): string {
   return parts.join('\n\n');
 }
 
-function casesMarkdown(features: {feature: FeatureDefinition; results: CaseResult[]}[]): string {
+const NOTHING = '`null`: nothing to write.';
+
+function exchangeMarkdown({wire, answer, fails}: Exchange): string {
+  const outcome = fails ? `The store fails: ${fails}` : answer === undefined ? '' : `Answer: \`${JSON.stringify(answer)}\``;
+  return [code('json', JSON.stringify(JSON.parse(wire), null, 2)), outcome].filter(Boolean).join('\n\n');
+}
+
+function layerCaseMarkdown(result: LayerResult): string {
+  const parts = [`#### \`${result.id}\``, result.title[0].toUpperCase() + result.title.slice(1) + '.', code('ts', result.ts)];
+  if (result.registered) parts.push(`Registered after the built-in shapes: ${result.registered.map((name) => `\`${name}\``).join(', ')}.`);
+  if (result.result !== undefined) parts.push(code('json', JSON.stringify(result.result, null, 2)));
+  if (result.turtle !== undefined) parts.push(result.turtle === null ? NOTHING : code('turtle', result.turtle.trimEnd()));
+  if (result.hash) parts.push(code('text', result.canonical), `SHA-256: \`${result.hash}\``);
+  if (result.plan?.length) parts.push('Planning sends:', ...result.plan.map(exchangeMarkdown));
+  result.tasks?.forEach(({exchanges, rejects}, i) => {
+    parts.push(`Task ${i + 1} sends${exchanges.length ? ':' : ' nothing.'}`, ...exchanges.map(exchangeMarkdown));
+    if (rejects) parts.push(`Task ${i + 1} fails: ${rejects}`);
+  });
+  if (result.tasks?.length === 0) parts.push('No tasks.');
+  if (result.error) parts.push(`Refused:\n\n${code('text', result.error.message)}`);
+  if (result.note) parts.push(result.note);
+  return parts.join('\n\n');
+}
+
+interface GeneratedFeature<Result> {
+  feature: {id: string; title: string; shapes?: string[]};
+  results: Result[];
+}
+
+function casesMarkdown<Result>(title: string, features: GeneratedFeature<Result>[], render: (result: Result) => string): string {
   const total = features.reduce((n, {results}) => n + results.length, 0);
   const anchor = (id: string) => id.replace(/\./g, '');
   return [
-    '# Cases',
+    title,
     `Generated from core by \`npm run contract:update\`; do not edit. ${total} cases. The JSON is indented here for reading; the exact bytes are the \`wire\` strings of \`cases/\`.`,
     features.map(({feature, results}) => `- [\`${feature.id}\`](#${anchor(feature.id)}) ${feature.title} (${results.length})`).join('\n'),
     ...features.flatMap(({feature, results}) => [
       `## ${feature.id}`,
       `${feature.title}.`,
       ...(feature.shapes?.length ? [`Shown by \`shapes.json\`: ${feature.shapes.map((ref) => `\`${ref}\``).join(', ')}.`] : []),
-      ...results.map(caseMarkdown),
+      ...results.map(render),
     ]),
   ].join('\n\n') + '\n';
 }
@@ -127,6 +192,8 @@ export interface GeneratedContract {
   /** Path under `translations/contract/` → content. */
   files: Map<string, string>;
   results: CaseResult[];
+  /** The results of the `shapes` layer. */
+  shapeResults: LayerResult[];
   coverage: CoverageRow[];
 }
 
@@ -135,47 +202,65 @@ const readContractFile = (path: string): string => readFileSync(join(CONTRACT_DI
 /** The hand-written files that count for the digest. */
 export const HAND_WRITTEN = ['schema/dsl-json.schema.json'];
 
+async function runFeatures<Feature extends {id: string; title: string; cases: {id: string}[]}, Result>(
+  caseFiles: {features: Feature[]; sources: () => Map<string, string>}[],
+  run: (id: string, definition: Feature['cases'][number], source: string) => Promise<Result>,
+): Promise<{feature: Feature; results: Result[]}[]> {
+  const out: {feature: Feature; results: Result[]}[] = [];
+  for (const {features, sources: readSources} of caseFiles) {
+    const sources = readSources();
+    for (const feature of features) {
+      const results: Result[] = [];
+      for (const definition of feature.cases) {
+        const id = `${feature.id}/${definition.id}`;
+        results.push(await run(id, definition, sources.get(id)));
+      }
+      out.push({feature, results});
+    }
+  }
+  return out;
+}
+
 export async function generateContract(): Promise<GeneratedContract> {
   installRecorder();
+  // The fixture has the IRI of core's own `PathNode`; whichever module loads last holds it.
+  addNodeShapeToShapeClass(PathNode.shape, PathNode);
   const files = new Map<string, string>();
   // Before the cases run: a refused declaration may leave its shape registered.
   files.set('shapes.json', jsonFile(shapesDocument()));
 
-  const generated: {feature: FeatureDefinition; results: CaseResult[]}[] = [];
-  for (const {features, sources: readSources} of dslCaseFiles) {
-    const sources = readSources();
-    for (const feature of features) {
-      const results: CaseResult[] = [];
-      for (const definition of feature.cases) {
-        const id = `${feature.id}/${definition.id}`;
-        results.push(await runCase(id, definition, sources.get(id)));
-      }
-      generated.push({feature, results});
-      if (results.length > 0) {
-        files.set(
-          `cases/${LAYER}/${feature.id}.json`,
-          jsonFile({feature: feature.id, title: feature.title, cases: results}),
-        );
-      }
+  files.set('shapes-layer.json', jsonFile(shapesLayerDocument()));
+
+  const dsl = await runFeatures(dslCaseFiles, runCase);
+  const shapes = await runFeatures<LayerFeature, LayerResult>(shapesCaseFiles, runLayerCase);
+  const generated: Record<Layer, GeneratedFeature<{id: string}>[]> = {dsl, shapes};
+  for (const layer of LAYERS) {
+    for (const {feature, results} of generated[layer]) {
+      if (results.length === 0) continue;
+      files.set(`cases/${layer}/${feature.id}.json`, jsonFile({feature: feature.id, title: feature.title, cases: results}));
     }
   }
   files.set(
     'features.json',
     jsonFile({
-      features: generated.map(({feature, results}) => ({
-        id: feature.id,
-        layer: LAYER,
-        title: feature.title,
-        cases: results.map(({id}) => id),
-        ...(feature.shapes && {shapes: feature.shapes}),
-      })),
+      features: LAYERS.flatMap((layer) =>
+        generated[layer].map(({feature, results}) => ({
+          id: feature.id,
+          layer,
+          title: feature.title,
+          cases: results.map(({id}) => id),
+          ...(feature.shapes && {shapes: feature.shapes}),
+        })),
+      ),
     }),
   );
   for (const path of HAND_WRITTEN) files.set(path, readContractFile(path));
 
-  const results = generated.flatMap((entry) => entry.results);
-  const coverage = coverageOf(results);
-  files.set('CASES.md', casesMarkdown(generated));
+  const results = dsl.flatMap((entry) => entry.results);
+  const shapeResults = shapes.flatMap((entry) => entry.results);
+  const coverage = coverageOf([...results, ...shapeResults]);
+  files.set('CASES.md', casesMarkdown('# Cases', dsl, caseMarkdown));
+  files.set('CASES-SHAPES.md', casesMarkdown('# Cases of the `shapes` layer', shapes, layerCaseMarkdown));
   files.set('COVERAGE.md', coverageMarkdown(coverage));
   files.set(
     'version.json',
@@ -185,19 +270,16 @@ export async function generateContract(): Promise<GeneratedContract> {
       digest: digestOf(files),
     }),
   );
-  return {files, results, coverage};
+  return {files, results, shapeResults, coverage};
 }
 
 /** The generated files on disk: what an update writes, and removes when no longer generated. */
 export function generatedFilesOnDisk(): string[] {
-  const caseDir = `cases/${LAYER}`;
-  const cases = existsSync(join(CONTRACT_DIR, caseDir)) ? readdirSync(join(CONTRACT_DIR, caseDir)) : [];
-  return [
-    ...cases.map((name) => `${caseDir}/${name}`),
-    ...['shapes.json', 'features.json', 'version.json', 'CASES.md', 'COVERAGE.md'].filter((path) =>
-      existsSync(join(CONTRACT_DIR, path)),
-    ),
-  ];
+  const cases = LAYERS.map((layer) => `cases/${layer}`)
+    .filter((dir) => existsSync(join(CONTRACT_DIR, dir)))
+    .flatMap((dir) => readdirSync(join(CONTRACT_DIR, dir)).map((name) => `${dir}/${name}`));
+  const others = ['shapes.json', 'shapes-layer.json', 'features.json', 'version.json', 'CASES.md', 'CASES-SHAPES.md', 'COVERAGE.md'];
+  return [...cases, ...others.filter((path) => existsSync(join(CONTRACT_DIR, path)))];
 }
 
 export function writeContract({files}: GeneratedContract): void {

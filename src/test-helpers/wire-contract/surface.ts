@@ -4,15 +4,16 @@
  * no JSON of its own. A member added to core fails the contract test until it has one or the other.
  */
 import {readFileSync} from 'node:fs';
-import type {CaseResult} from './run';
-import {readMembers} from './source';
+import {readFunctions, readMembers} from './source';
 
 interface Surface {
   title: string;
-  /** `path#Declaration`, under `src/`. */
+  /** `path#Declaration` under `src/`, or a path alone for the functions it exports. */
   from: string[];
   /** Feature ids (or their prefixes) whose cases count; `shapes` for the declarations of the fixture shapes. */
   usedBy: string[] | 'shapes';
+  /** The members are options, given as keys, not called. */
+  options?: boolean;
   /** Member → why it has no case. */
   without?: Record<string, string>;
 }
@@ -29,6 +30,8 @@ export interface CoverageRow {
 const RUNS = 'runs the query; the JSON is that of the query itself';
 const INTERNAL = 'internal to core';
 const PLUMBING = 'reads the query back, no JSON of its own';
+const CATALOG = 'a second set of shapes for one query, which a library may design its own way';
+const ADAPTER = 'makes a class for a shape given as data';
 const PROMISE = {exec: RUNS, live: RUNS, then: RUNS, catch: RUNS, finally: RUNS};
 const BUILDER = {
   ...PROMISE,
@@ -231,6 +234,70 @@ const SURFACES: Surface[] = [
       uniqueLang: 'accepted and ignored: core does not record it',
     },
   },
+  {
+    title: 'Registry: finding shapes',
+    from: ['utils/ShapeClass.ts'],
+    usedBy: ['registry'],
+    without: {
+      withShapeCatalog: CATALOG,
+      outsideShapeCatalog: CATALOG,
+      getActiveShapeCatalog: CATALOG,
+      catalogOf: CATALOG,
+      attachCatalog: CATALOG,
+      shapeCatalogKey: CATALOG,
+      captureCatalog: CATALOG,
+      assertNoActiveCatalog: CATALOG,
+      getShapeRegistryInstanceCount: INTERNAL,
+      getRegistryVersion: INTERNAL,
+      registerNodeShape: 'part of a declaration',
+      addNodeShapeToShapeClass: 'part of a declaration',
+      getOrCreateShapeAdapter: ADAPTER,
+      resolveShapeConstructor: ADAPTER,
+      getQueryShapeClass: ADAPTER,
+      getRegisteredShapeClass: 'as `getShapeClass`, past a catalog',
+      getSubShapesClasses: 'as `getSubShapes`, in an order that depends on the sort of the runtime',
+      getSuperShapesClasses: 'as `getSuperShapes`, in an order that depends on the sort of the runtime',
+      getPropertyShapeByLabel: 'as `getPropertyShape`',
+      hasSuperClass: 'as `isSubShapeOf`',
+      hasSubClass: 'as `isSubShapeOf`, the other way round',
+      getLeastSpecificShapeClasses: INTERNAL,
+      getMostSpecificSubShapes: INTERNAL,
+    },
+  },
+  {
+    title: 'Registry: the properties of a shape',
+    from: ['shapes/nodeShapeData.ts'],
+    usedBy: ['registry'],
+    without: {
+      createNodeShapeData: 'part of a declaration',
+      createPropertyShapeData: 'part of a declaration',
+      addPropertyShape: 'part of a declaration',
+      clonePropertyShape: 'part of a declaration',
+      findPropertyShapeById: INTERNAL,
+      propertyLabelOf: INTERNAL,
+      nodeTypePropertyShape: 'the property behind `$type`, see SPEC section 2',
+      getQueryPropertyShape: 'as `getPropertyShape`, and `$type`; every path of the `dsl` layer uses it',
+      nodeShapeEquals: INTERNAL,
+      propertyShapeToResult: INTERNAL,
+    },
+  },
+  {title: 'Shapes to Turtle', from: ['shapes/shapesToTurtle.ts'], usedBy: ['turtle', 'registry.packages']},
+  {title: 'Shapes to Turtle: options', from: ['shapes/shapesToTurtle.ts#ShapesToTurtleOptions'], usedBy: ['turtle'], options: true},
+  {
+    title: 'Shape sync',
+    from: ['shapes/syncShapes.ts'],
+    usedBy: ['shape-sync', 'shape-hash'],
+    without: {
+      buildPropertyShapeData: 'the property part of `buildNodeShapeData`',
+      readStoredHashes: 'the first read of every sync',
+    },
+  },
+  {
+    title: 'Shape sync: options',
+    from: ['shapes/syncShapes.ts#SyncShapesOptions', 'shapes/syncShapes.ts#SyncShapeOptions'],
+    usedBy: ['shape-sync'],
+    options: true,
+  },
 ];
 
 const inFeatures = (id: string, features: string[]): boolean => {
@@ -240,10 +307,16 @@ const inFeatures = (id: string, features: string[]): boolean => {
 
 const SHAPE_SOURCES = ['src/test-helpers/query-fixtures.ts', 'src/test-helpers/wire-contract/shapes.ts'];
 
-export function coverageOf(results: CaseResult[]): CoverageRow[] {
+export function coverageOf(results: {id: string; ts: string; error?: unknown}[]): CoverageRow[] {
   const shapeText = SHAPE_SOURCES.map((path) => readFileSync(path, 'utf8')).join('\n');
-  return SURFACES.flatMap(({title, from, usedBy, without = {}}) => {
-    const members = new Set(from.flatMap((ref) => readMembers(`src/${ref.split('#')[0]}`, ref.split('#')[1])));
+  return SURFACES.flatMap(({title, from, usedBy, options, without = {}}) => {
+    const members = new Set(
+      from.flatMap((ref) => {
+        const [path, declaration] = ref.split('#');
+        return declaration ? readMembers(`src/${path}`, declaration) : readFunctions(`src/${path}`);
+      }),
+    );
+    const isFunction = from.every((ref) => !ref.includes('#'));
     for (const name of Object.keys(without)) {
       if (!members.has(name) && without !== BUILDER && !(name in BUILDER)) {
         throw new Error(`surface.ts excuses ${title}.${name}, which core no longer has.`);
@@ -254,9 +327,10 @@ export function coverageOf(results: CaseResult[]): CoverageRow[] {
       if (usedBy === 'shapes') {
         return {surface: title, member, cases: new RegExp(`\\b${member}[:,]`).test(shapeText) ? ['`shapes.json`'] : []};
       }
-      const use = new RegExp(`\\.${member.replace('$', '\\$')}\\b\\s*[(<]`);
+      const name = member.replace('$', '\\$');
+      const use = new RegExp(options ? `\\b${name}:` : `${isFunction ? '\\b' : '\\.'}${name}\\b\\s*[(<]`);
       const using = results.filter(({id, ts}) => inFeatures(id, usedBy) && use.test(ts));
-      const written = using.filter(({wire}) => wire !== undefined);
+      const written = using.filter(({error}) => error === undefined);
       const refused = written.length === 0 && using.length > 0;
       return {surface: title, member, cases: (refused ? using : written).map(({id}) => id), ...(refused && {refused})};
     });
@@ -271,8 +345,8 @@ export function coverageMarkdown(rows: CoverageRow[]): string {
     return `${refused ? 'refused: ' : ''}${shown}${cases.length > 3 ? ` and ${cases.length - 3} more` : ''}`;
   };
   return [
-    '# Coverage of the DSL',
-    'Generated from core by `npm run contract:update`; do not edit. Every public member of the TypeScript DSL, and the cases that use it. The contract test of core fails when a member is neither used nor excused.',
+    '# Coverage',
+    'Generated from core by `npm run contract:update`; do not edit. Every public member of the TypeScript DSL and of its shape functions, and the cases that use it. The contract test of core fails when a member is neither used nor excused.',
     ...titles.flatMap((title) => [
       `## ${title}`,
       ['| Member | Cases |', '| --- | --- |', ...rows.filter((row) => row.surface === title).map((row) => `| \`${row.member}\` | ${describe(row)} |`)].join('\n'),

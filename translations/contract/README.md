@@ -1,24 +1,26 @@
 # The wire contract
 
-What every translation of core's query DSL agrees on: the same query gives the same JSON, byte for byte. The TypeScript library writes these files; the other languages test against them. Nothing here depends on core's source, so the folder can move to a repository of its own.
+What every translation of core agrees on: the same query gives the same JSON, and the same shapes give the same Turtle, hash and sync, byte for byte. The TypeScript library writes these files; the other languages test against them. Nothing here depends on core's source, so the folder can move to a repository of its own.
 
 | File | What it is |
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | How the encoder works, rule by rule |
 | `cases/dsl/<feature>.json` | Queries and the exact JSON core writes for them. The tests |
-| [`CASES.md`](CASES.md) | The same cases, indented for reading |
+| `cases/shapes/<feature>.json` | The registry, shapes as Turtle, their hash, and what a sync sends |
+| [`CASES.md`](CASES.md), [`CASES-SHAPES.md`](CASES-SHAPES.md) | The same cases per layer, indented for reading |
 | `features.json` | The features, in order, with their case ids. The checklist |
 | `shapes.json` | The shapes the cases use: metadata, and the TypeScript declaration |
+| `shapes-layer.json` | What the `shapes` layer needs beside it: the rest of the built-in shapes, more fixtures, a shape given as data, the order of registration |
 | `schema/dsl-json.schema.json` | JSON Schema of every envelope (it cannot state key order) |
-| [`COVERAGE.md`](COVERAGE.md) | Every public member of the TypeScript DSL and the cases that use it |
+| [`COVERAGE.md`](COVERAGE.md) | Every public member of the TypeScript DSL, every shape function, and the cases that use it |
 | `version.json` | Wire version, contract version, digest |
 
-Later layers get folders beside `cases/dsl/`, and their own `layer` in `features.json`. A suite reads the layers it implements and ignores the others.
+There are two layers, `dsl` (SPEC sections 1–19) and `shapes` (20–24): a folder under `cases/` and the `layer` of a feature in `features.json`. A suite reads the layers it implements and ignores the others. `shapes` builds on `dsl`.
 
 ## Version and digest
 
 ```json
-{"wireVersion": "1.10", "contractVersion": "1.10.0", "digest": "…"}
+{"wireVersion": "1.10", "contractVersion": "1.10.1", "digest": "…"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
@@ -66,6 +68,26 @@ find . -type f ! -name version.json ! -name '*.md' ! -path '*/.*' | sed 's|^\./|
 | `note` | What else to know |
 | `reencoded`, `undecodable` | What core does when it decodes `wire`. Only for a library that decodes |
 
+### A case of the `shapes` layer
+
+`id`, `title`, `ts` and `note` as above, and one of:
+
+| Key | Meaning |
+| --- | --- |
+| `result` | What the registry answers. A shape is written as its IRI, a property as its id, no answer as `null` |
+| `turtle` | The exact text, or `null` when there is nothing to write |
+| `canonical`, `hash` | The text that is hashed, and its SHA-256 |
+| `plan`, `tasks` | The exchanges of a sync: before it has tasks, and of each task run in turn. `registered` names the fixtures to register after the built-in shapes, in order |
+| `error` | The call is refused (after the exchanges of `plan`) |
+
+An exchange is `{"wire", "answer"}` for a select, `{"wire"}` for a write, and has `fails` when the store must fail it. A task that fails has `rejects`, core's message. Write a small store in your tests that compares each envelope with the next `wire` and gives the `answer`.
+
+Registering for this layer:
+
+- The built-in shapes are those of `shapes.json` and `shapes-layer.json` marked `builtIn`. `shapes-layer.json#registered` has their order, and the fixtures the other cases register.
+- The fixture `PathNode` of `shapes.json` is not among them: its IRI is that of the built-in `PathNode` of `shapes-layer.json`. Keep the registries of the two layers apart, or register that fixture for its own cases only.
+- Register `Section.subsections.singleOwner` for its two cases only.
+
 ### Names in `ts`
 
 | Name | Is |
@@ -80,6 +102,10 @@ find . -type f ! -name version.json ! -name '*.md' ! -path '*/.*' | sed 's|^\./|
 | `getQueryContext('user')` | a context without a value, unless the case, or its `note`, calls `setQueryContext` |
 | `inTransaction(query, id)` | the query, to run in that transaction |
 | `SelectBuilder` (`QueryBuilder`), `CreateBuilder`, `UpdateBuilder`, `DeleteBuilder`, `AskBuilder`, `TriplesBuilder` | the builders behind `Person.select()` and the rest |
+| `Extended` | the shape of `shapes-layer.json#data` |
+| `FIELD`, `FIELD_PACKAGE`, `ACME_PACKAGE` | `https://example.org/field/`, `@example/Field_Notes`, `acme.inventory` |
+| `T` | `https://example.org/T` |
+| `ds` | the store of a sync case |
 | `as any`, `as never`, `!` | TypeScript only: ignore |
 
 The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every case starts without contexts.
@@ -89,7 +115,7 @@ The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every ca
 The files are generated from core, in core's repository:
 
 - `npm run contract:update` runs every case through core and rewrites this folder (not the texts or the schema, which are written by hand). Run it after a change to the wire, and look at the diff: it is what the other languages will have to follow.
-- `npm test` fails when the files differ from what core writes, when an envelope does not fit the schema, and when a public member of the DSL has no case.
-- Cases are in `src/test-helpers/wire-contract/cases/`, shapes in `src/test-helpers/wire-contract/shapes.ts` and `src/test-helpers/query-fixtures.ts`.
+- `npm test` fails when the files differ from what core writes, when an envelope does not fit the schema, when a public member of the DSL or a shape function has no case, and when a sync writes metadata no case has.
+- Cases are in `src/test-helpers/wire-contract/cases/`, shapes in `src/test-helpers/wire-contract/shapes.ts`, `moreShapes.ts` (layer `shapes`) and `src/test-helpers/query-fixtures.ts`.
 - When a released contract changes and the wire version does not, raise `CONTRACT_REVISION` in `src/test-helpers/wire-contract/generate.ts`. A new wire version sets it back to 0.
 - Change `SPEC.md` with it. Then, in each language: implement, update `contract.lock.json`.

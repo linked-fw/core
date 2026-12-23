@@ -1,8 +1,8 @@
-# DSL-JSON: the encoder
+# DSL-JSON: the encoder, and shapes
 
-How a query becomes JSON, as core writes it. Wire version **1.10**. Every rule names the cases that pin it (`cases/dsl/<feature>.json`, readable in [`CASES.md`](CASES.md)); where this text and a case disagree, the case is right and this text has a bug.
+How a query becomes JSON, as core writes it (sections 1–19, layer `dsl`), and what core does with the shapes themselves (sections 20–24, layer `shapes`). Wire version **1.10**. Every rule names the cases that pin it (`cases/<layer>/<feature>.json`, readable in [`CASES.md`](CASES.md) and [`CASES-SHAPES.md`](CASES-SHAPES.md)); where this text and a case disagree, the case is right and this text has a bug.
 
-Contents: [1 JSON](#1-json-text) · [2 Shapes](#2-shapes) · [3 Paths](#3-paths) · [4 Values](#4-values-and-expressions) · [5 Expression methods](#5-expression-methods) · [6 Conditions](#6-conditions) · [7 Select](#7-select) · [8 Fields](#8-fields) · [9 Sort](#9-sorting) · [10 Minus](#10-minus) · [11 Groups](#11-grouped-select) · [12 Count, ask](#12-count-and-ask) · [13 Mutations](#13-mutations) · [14 Validation](#14-validation) · [15 Graph names, transactions, contexts](#15-graph-names-transactions-contexts) · [16 Triples](#16-triples) · [17 Graph queries](#17-graph-queries) · [18 Refusals](#18-refusals) · [19 Surprises](#19-surprises)
+Contents: [1 JSON](#1-json-text) · [2 Shapes](#2-shapes) · [3 Paths](#3-paths) · [4 Values](#4-values-and-expressions) · [5 Expression methods](#5-expression-methods) · [6 Conditions](#6-conditions) · [7 Select](#7-select) · [8 Fields](#8-fields) · [9 Sort](#9-sorting) · [10 Minus](#10-minus) · [11 Groups](#11-grouped-select) · [12 Count, ask](#12-count-and-ask) · [13 Mutations](#13-mutations) · [14 Validation](#14-validation) · [15 Graph names, transactions, contexts](#15-graph-names-transactions-contexts) · [16 Triples](#16-triples) · [17 Graph queries](#17-graph-queries) · [18 Refusals](#18-refusals) · [19 Surprises](#19-surprises) · [20 Registry](#20-registry) · [21 Shapes as data](#21-shapes-as-data) · [22 Turtle](#22-turtle) · [23 Hash](#23-hash) · [24 Sync](#24-sync)
 
 ## 1. JSON text
 
@@ -211,7 +211,7 @@ Writing it: the key is `<path>.<kind>`, the value is the predicate as a conditio
 
 The other order, `condition.and(quantifier)`, is refused by core: put the quantifier first. A library may accept it only by writing what the contract writes for a case, so refuse it too.
 
-**Member shape and the key.** The members have the relation's value shape; without one, the first shape whose `targetClass` is the relation's `class`; without that, the root. A quantifier used with another shape than that says so: `pets.as(Dog).some`. Two results that surprise: `topics.as(Topic).some(…)` is `topics.some` (Topic is what `class` finds), and `topics.equals(x)`, whose members core reads as the root shape, is `topics.as(Shape).some`. The path before the kind is written with casts (section 3). (`where.cast`, `select.class-relation`)
+**Member shape and the key.** The members have the relation's value shape; without one, the first shape for the relation's `class` (section 20: registering another shape for that class can change it); without that, the root. A quantifier used with another shape than that says so: `pets.as(Dog).some`. Two results that surprise: `topics.as(Topic).some(…)` is `topics.some` (Topic is what `class` finds), and `topics.equals(x)`, whose members core reads as the root shape, is `topics.as(Shape).some`. The path before the kind is written with casts (section 3). (`where.cast`, `select.class-relation`)
 
 ## 7. Select
 
@@ -465,3 +465,141 @@ What core does and a careful reader may take for a mistake in this contract. Rep
 - `.for(null).for(id)` keeps `nullSubject`.
 
 Cases marked `reencoded` or `undecodable` show where core cannot read back exactly what it wrote. That matters only to a library that decodes.
+
+## 20. Registry
+
+A library keeps every declared shape, in order of registration, the built-in ones first. `shapes-layer.json#registered` has the order the cases use; each sync case names its own fixtures.
+
+- **All**, and **by IRI** (nothing when unknown). Registering an IRI again replaces the shape in its place. (`registry.lookup`)
+- **Super-shapes**: nearest first, up to and including the root `Shape`. **Sub-shapes**: all levels, breadth first, siblings in order of registration. Core records no parent for a shape directly below the root, so the root has no sub-shapes. "Is a sub-shape of" is strict: never of itself. (`registry.inheritance`)
+- **Target class**: the shape's own, otherwise the nearest ancestor's. A class declared without one gets its parent's in its metadata (`SubTopic`). (`registry.target-class`)
+- **Shapes for a class**: the shapes with that target class, without those that have an ancestor among them, sorted by IRI.
+- **Properties**: own, in declaration order; with ancestors, own first and then each ancestor's, where an overridden label shows up again; or each label once, the nearest wins (`labels` in the shape files). One by label: own first, then up. (`registry.properties`)
+- **Packages**: the names with shapes, sorted, and the shapes of one, sorted by IRI. Package `@_linked/core` has the built-in shapes and nothing else. (`registry.packages`)
+
+Sorting, here and below, is by UTF-16 code units, as JavaScript compares strings. It differs from sorting by UTF-8 bytes or code points only for characters above U+FFFF against U+E000–U+FFFF (`shape-hash.values/keys`).
+
+**One IRI, two shapes.** The fixture `PathNode` of `shapes.json` has the IRI of core's built-in `PathNode`. In this layer the IRI means the built-in one, described in `shapes-layer.json`: run the two suites with separate registries, or register the fixture for its own cases only.
+
+## 21. Shapes as data
+
+A shape is stored as a create of the built-in shape `NodeShape`, with a `PropertyShape` nested for each property. This **create data** is what sections 22–24 start from. Its keys are the labels of the built-in shapes, whose paths (in `shapes-layer.json`) are the RDF predicates. (`shape-sync.data` has the envelopes, `shape-hash.shapes` the same data in canonical form)
+
+`NodeShape`, keys in this order, each only when the metadata has it:
+
+`targetClass`, `description`, `extends`, `dependent` (when true), `sharedTargetClass` (when true), `closed`, `ignoredProperties`, `name`, `targetSubjectsOf`, `deactivated`, `message`, `severity`, `andShapes`, `xoneShapes`, `notShape`, then always `properties` (own only, `[]` when none), then `generatedShapes` when there are any.
+
+`PropertyShape`:
+
+`__id` (`{shape IRI}.{label}`), `path`, `label`, `nodeKind`, `datatype`, `minCount`, `maxCount`, `name`, `description`, `order`, `group`, `displayRank`, `displayHidden`, `class`, `in`, `equalsConstraint`, `disjoint`, `lessThan`, `lessThanOrEquals`, `minInclusive`, `maxInclusive`, `minExclusive`, `maxExclusive`, `minLength`, `maxLength`, `pattern` (the source), `hasValue` (metadata key `hasValueConstraint`), `defaultValue`, `valueShape`, `contains` (when true), `flags`, `languageIn`, `uniqueLang`, `qualifiedMinCount`, `deactivated`, `message`, `severity`, `properties`.
+
+- `0`, `false` and an empty `in` are written; an empty text, and an empty `ignoredProperties`, `message`, `targetSubjectsOf`, `andShapes`, `xoneShapes` or `properties` of a property, is not.
+- Not written: the shape's own name (`name` in `shapes.json` and `shapes-layer.json#shapes`, `label` in `#data`, where `name` is the key above), `sortBy`, `list`, `listMemberKind`, `patternFlags`.
+- The metadata without a decorator option (`name`, `targetSubjectsOf`, `message`, `severity`, `andShapes`, …) occurs in shapes given as data: `shapes-layer.json#data`, in the form of `shapes.json`. They have Turtle and a hash; a sync takes registered shapes only.
+- `andShapes`, `xoneShapes` and `languageIn` are `rdfList`s (section 13), with base `{shape IRI}.and`, `.xone` and `{property IRI}.languageIn`. `in` and `ignoredProperties` are list properties: plain lists in the data.
+- **`path`**: an IRI, or a string as declared, is `{id}`: a prefixed name stays unexpanded. A step list or alternative of one is that one. Otherwise nodes without an id: a sequence is a chain of `PathList` cells `{shape, first, rest}` ending in `rdf:nil`; an alternative `{shape: PathNode, alternativePath: <such a chain>}`; the others `{shape: PathNode, inversePath | zeroOrMorePath | oneOrMorePath | zeroOrOnePath: <path>}`. A negated property set has no SHACL form: refused.
+- The data is validated like any create (section 14).
+
+**Generated single-owner constraints.** An owned node may have one owner. For each own property with `contains`, a `valueShape` and a path that is one IRI — lists included — the shape gets a generated shape in `generatedShapes`, in property order:
+
+```
+{__id: "{property IRI}.singleOwner", generated: true, targetObjectsOf: [{id: <predicate>}],
+ properties: [{__id: "{property IRI}.singleOwner.owners", label: "owners",
+               path: {shape: PathNode, inversePath: {id: <predicate>}},
+               qualifiedValueShape: {shape: NodeShape, class: {id: <targetClass of the shape>}},
+               qualifiedMaxCount: 1}]}
+```
+
+The predicate is written as `path` writes it. A shape whose metadata has no `targetClass` gets none (core warns).
+
+## 22. Turtle
+
+`shapesToTurtle(shapes, {prefixes, ownNamespace})` writes the create data of the shapes, **without** `generatedShapes`, as Turtle that is the same for the same shapes in any order. (`turtle.*`)
+
+**Triples.** For each node of the data:
+
+- the subject is its `__id`; a node without one is a blank node
+- a subject with an IRI starts with `rdf:type` the target class of its shape: `sh:NodeShape`, `sh:PropertyShape`, or `rdf:List` for the cells of an `rdfList` or a list property. **A blank node has no type.**
+- each key gives a triple with the path of that property; a set gives one per member
+- a list property (`in`, `ignoredProperties`) becomes cells `{subject IRI}.{label}.{i}` from 0, each with `rdf:first` and `rdf:rest`, the last `rest` being `rdf:nil`; an empty list is `rdf:nil`
+- `{id}` is an IRI; text is a plain literal (never typed, also for an `xsd:time`); a boolean `xsd:boolean`; a date `xsd:dateTime` with the text of section 1; a number is the text of section 1, typed with the `datatype` of the metamodel property when that is numeric, and otherwise `xsd:integer` when it is whole and `xsd:double` when not. The datatype of the property being described plays no part.
+
+**Text.**
+
+```
+@prefix <name>: <<namespace>> .        one line each, sorted by name
+
+<subject>
+  a <type> ;
+  <predicate> <object> ;
+  <predicate> <object> .
+
+<subject>
+  …
+```
+
+- Prefixes: always `core`, `rdf`, `rdfs`, `sh`, `xsd` (`turtle.options/none`), and `prefixes`; `ownNamespace` is the empty prefix. All are written, used or not. Refused: one of the five names for another namespace, a name that does not match `^[A-Za-z](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?$`, a namespace that is no absolute IRI.
+- Without subjects there is only the header, with no empty line after it. Otherwise every block ends in a newline and an empty line comes before each.
+- Subjects are the IRIs, sorted. Within one: `a` first, then by predicate IRI (in full, not as written), then by the text of the statement. Predicates and subjects are repeated, never grouped; equal triples are written once.
+- An IRI is shortened with the longest namespace it starts with (of equal ones the first by name) whose rest is empty or matches `^[A-Za-z0-9_:](?:[A-Za-z0-9_:.-]*[A-Za-z0-9_:-])?$`; if the rest does not match, the next one is tried. Otherwise `<iri>`, refused when it has white space or one of `< > " { } | ^ \` and the backtick.
+- Literals: `"…"`, then `^^` and the datatype unless it is plain. Escaped are `\\`, `\"`, `\n`, `\r`, `\t`, `\b`, `\f`; the rest is written raw.
+- A blank node is written where it is used: a list of blank cells as `( a b )`, any other as `[ <predicate> <object> ; … ]` with its statements sorted as above. The cells of `in` have IRIs and are subjects.
+
+`singleOwnerShapesTurtle(shapes, options)` writes only what the other leaves out: for each generated shape the triple `{shape} core:generatedShape {generated}` and the generated shape itself. Nothing at all when there is none.
+
+`packageShapesTurtle(package, options)` is `shapesToTurtle` of the package's shapes with their namespace `{base}shape/{slug}/` as `ownNamespace`, nothing when it has none. One shape that cannot be written refuses the whole package.
+
+## 23. Hash
+
+A sync writes a shape only when its hash changed. The hash is the lowercase hex SHA-256 of the UTF-8 bytes of
+
+```
+linked-shape-sync/5\n{"data":<create data>,"iri":"<shape IRI>"}
+```
+
+where `\n` is a newline, `5` the version of the algorithm, and the create data (**with** `generatedShapes`) is in canonical form (`shape-hash.values`):
+
+| Value | Canonical |
+| --- | --- |
+| text | as in JSON (section 1) |
+| number | `n:` and the number of section 1 |
+| boolean | `b:true`, `b:false` |
+| date | `d:` and the date of section 1, without quotes |
+| `null`, and "undefined" in a list | `null` |
+| object | `{"key":value,…}`, keys sorted, without keys that are "undefined" |
+| reference | an object: `{"id":"…"}` |
+| `shape` of a nested node | `"shape":c:"<shape IRI>"` |
+| list that is a set | `[a,b,…]`, the canonical items sorted as text, repeats kept |
+| list of a list property (`in`, `ignoredProperties`) | `(a,b,…)`, in order |
+
+It is the data before it is encoded as DSL-JSON: `{"id"}` and not `{"@id"}`; `shape` on **every** node that is no `NodeShape` or `PropertyShape` of `properties` or `generatedShapes` (path nodes, list cells, the qualified value shape), also where the envelope leaves `__shape` out.
+
+Two libraries with the same shapes must agree, or each rewrites what the other stored: `shape-hash.shapes` has the canonical text and the hash of every shape.
+
+## 24. Sync
+
+Writes registered shapes to a store as DSL-JSON. The store is anything with three operations, each given one envelope:
+
+| Operation | Receives | Answers |
+| --- | --- | --- |
+| select | a select | a list of rows `{"id", "shapeHash"?}`, or nothing |
+| delete | a delete with ids | ignored |
+| create | a create | ignored |
+
+Any may fail; the sync passes the failure on and sends nothing more for that shape.
+
+**Writing a shape** is two envelopes, one after the other: the delete `{"v","op":"delete","shape":<NodeShape>,"mode":"ids","ids":[<iri>],"keepIncoming":true}` and the create of the data of section 21, with the generated shapes, and `shapeHash` as last key. The delete cascades over everything the shape owns, so a removed property needs nothing else; `keepIncoming` keeps the links of other shapes to it. (`shape-sync.data`)
+
+**The hash read** is `{"v","shape":<NodeShape>,"fields":["shapeHash"],"subjects":[…],"graphs":[<default graph>]}` with the IRIs in order. It is not sent for no shapes. Rows without a hash, or about other shapes, count as nothing.
+
+**One shape** (`shape-sync.one`): by class or IRI. Refused at once: an unknown IRI, a shape of `@_linked/core`, a collision (below). Then, unless forced, the hash read for this one; when the hash is equal it ends there; otherwise it is written.
+
+**All shapes** (`shape-sync.all`) gives a list of tasks to run, one per shape, so an app can show progress or go on after a failure:
+
+1. Take the registered shapes in order: the built-in ones, and those of any package but `@_linked/core`. (The fixtures `Person`, `Pet`, … claim core's package and are left out.)
+2. Refuse when a shape has the IRI of a generated constraint of another one.
+3. Unless forced, the hash read for all of them.
+4. A task for each shape whose hash is not the stored one. Computing the hashes already refuses a shape that cannot be written, so nothing is written then; forced, only its own task fails.
+5. With `orphanScope` other than `none` (the default): a second read, `{"v","shape":<NodeShape>,"graphs":[<default graph>]}`, and a task for each row, in the order of the answer, that is neither one of the shapes nor a generated constraint of one. It sends a delete **without** `keepIncoming`. With `ownedNamespaces` only for IRIs whose namespace (up to the last `/` or `#`) is that of a synced shape that is not built in. (`shape-sync.orphans`)
+
+A case lists `registered` (the fixtures after the built-in shapes), `plan` (the exchanges before there are tasks) and `tasks`; for one shape everything is in one task. Whether your library gives tasks, a stream or runs them itself is free. The envelopes and their order, when the tasks run one by one, are not.

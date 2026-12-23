@@ -1,6 +1,6 @@
-# Coverage of the DSL
+# Coverage
 
-Generated from core by `npm run contract:update`; do not edit. Every public member of the TypeScript DSL, and the cases that use it. The contract test of core fails when a member is neither used nor excused.
+Generated from core by `npm run contract:update`; do not edit. Every public member of the TypeScript DSL and of its shape functions, and the cases that use it. The contract test of core fails when a member is neither used nor excused.
 
 ## Shape (statics)
 
@@ -621,3 +621,93 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `class` | `shapes.json` |
 | `shape` | `shapes.json` |
 | `contains` | `shapes.json` |
+
+## Registry: finding shapes
+
+| Member | Cases |
+| --- | --- |
+| `getShapeRegistryInstanceCount` | none: internal to core |
+| `withShapeCatalog` | none: a second set of shapes for one query, which a library may design its own way |
+| `outsideShapeCatalog` | none: a second set of shapes for one query, which a library may design its own way |
+| `getActiveShapeCatalog` | none: a second set of shapes for one query, which a library may design its own way |
+| `catalogOf` | none: a second set of shapes for one query, which a library may design its own way |
+| `attachCatalog` | none: a second set of shapes for one query, which a library may design its own way |
+| `shapeCatalogKey` | none: a second set of shapes for one query, which a library may design its own way |
+| `captureCatalog` | none: a second set of shapes for one query, which a library may design its own way |
+| `assertNoActiveCatalog` | none: a second set of shapes for one query, which a library may design its own way |
+| `getRegistryVersion` | none: internal to core |
+| `registerNodeShape` | none: part of a declaration |
+| `getNodeShape` | `registry.lookup/by-iri`, `registry.lookup/by-reference`, `registry.lookup/unknown` |
+| `getAllNodeShapes` | `registry.lookup/all` |
+| `getOrCreateShapeAdapter` | none: makes a class for a shape given as data |
+| `getSuperShapes` | `registry.inheritance/super`, `registry.inheritance/super-one`, `registry.inheritance/super-root` |
+| `getSubShapes` | `registry.inheritance/sub`, `registry.inheritance/sub-direct`, `registry.inheritance/sub-none` and 1 more |
+| `isSubShapeOf` | `registry.inheritance/is-sub`, `registry.inheritance/is-not-sub` |
+| `getTargetClassId` | `registry.target-class/own`, `registry.target-class/inherited`, `registry.target-class/none` |
+| `getShapesForTargetClass` | `registry.target-class/one`, `registry.target-class/several`, `registry.target-class/sub-shape-left-out` and 2 more |
+| `addNodeShapeToShapeClass` | none: part of a declaration |
+| `resolveShapeConstructor` | none: makes a class for a shape given as data |
+| `getQueryShapeClass` | none: makes a class for a shape given as data |
+| `getShapeClass` | `registry.lookup/class-by-iri` |
+| `getRegisteredShapeClass` | none: as `getShapeClass`, past a catalog |
+| `getAllShapeClasses` | `registry.lookup/all-classes` |
+| `getSubShapesClasses` | none: as `getSubShapes`, in an order that depends on the sort of the runtime |
+| `getSuperShapesClasses` | none: as `getSuperShapes`, in an order that depends on the sort of the runtime |
+| `getPropertyShapeByLabel` | none: as `getPropertyShape` |
+| `hasSuperClass` | none: as `isSubShapeOf` |
+| `hasSubClass` | none: as `isSubShapeOf`, the other way round |
+| `getLeastSpecificShapeClasses` | none: internal to core |
+| `getMostSpecificSubShapes` | none: internal to core |
+
+## Registry: the properties of a shape
+
+| Member | Cases |
+| --- | --- |
+| `createNodeShapeData` | none: part of a declaration |
+| `createPropertyShapeData` | none: part of a declaration |
+| `getPropertyShapes` | `registry.properties/own`, `registry.properties/all`, `registry.properties/root` and 1 more |
+| `findPropertyShapeById` | none: internal to core |
+| `propertyLabelOf` | none: internal to core |
+| `getUniquePropertyShapes` | `registry.properties/unique`, `registry.properties/unique-employee` |
+| `getPropertyShape` | `registry.properties/by-label`, `registry.properties/by-label-own` |
+| `nodeTypePropertyShape` | none: the property behind `$type`, see SPEC section 2 |
+| `getQueryPropertyShape` | none: as `getPropertyShape`, and `$type`; every path of the `dsl` layer uses it |
+| `nodeShapeEquals` | none: internal to core |
+| `addPropertyShape` | none: part of a declaration |
+| `clonePropertyShape` | none: part of a declaration |
+| `propertyShapeToResult` | none: internal to core |
+
+## Shapes to Turtle
+
+| Member | Cases |
+| --- | --- |
+| `shapesToTurtle` | `turtle.shapes/Person`, `turtle.shapes/Employee`, `turtle.shapes/Pet` and 24 more |
+| `singleOwnerShapesTurtle` | `turtle.single-owner/one`, `turtle.single-owner/lists`, `turtle.single-owner/several` and 3 more |
+| `packageShapes` | `registry.packages/shapes`, `registry.packages/base-uri`, `registry.packages/core` and 2 more |
+| `packagesWithShapes` | `registry.packages/names` |
+| `packageShapesTurtle` | `turtle.packages/core`, `turtle.packages/package`, `turtle.packages/base-uri` and 1 more |
+
+## Shapes to Turtle: options
+
+| Member | Cases |
+| --- | --- |
+| `prefixes` | `turtle.shapes/Person`, `turtle.shapes/Employee`, `turtle.shapes/Pet` and 20 more |
+| `ownNamespace` | `turtle.options/own-namespace` |
+
+## Shape sync
+
+| Member | Cases |
+| --- | --- |
+| `buildPropertyShapeData` | none: the property part of `buildNodeShapeData` |
+| `buildNodeShapeData` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 22 more |
+| `shapeSyncHash` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 22 more |
+| `readStoredHashes` | none: the first read of every sync |
+| `syncShapes` | `shape-sync.all/empty-store`, `shape-sync.all/unchanged`, `shape-sync.all/one-changed` and 11 more |
+| `syncShape` | `shape-sync.data/Topic`, `shape-sync.data/Section`, `shape-sync.data/Entry` and 20 more |
+
+## Shape sync: options
+
+| Member | Cases |
+| --- | --- |
+| `orphanScope` | `shape-sync.orphans/all`, `shape-sync.orphans/owned`, `shape-sync.orphans/none` and 2 more |
+| `force` | `shape-sync.data/Topic`, `shape-sync.data/Section`, `shape-sync.data/Entry` and 12 more |

@@ -1,0 +1,138 @@
+{
+  "feature": "turtle.options",
+  "title": "Several shapes, prefixes, and what is refused",
+  "cases": [
+    {
+      "id": "turtle.options/no-prefixes",
+      "title": "without prefixes of its own: full IRIs",
+      "ts": "shapesToTurtle([Topic])",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/Topic>\n  a sh:NodeShape ;\n  rdfs:comment \"A subject a note is about.\" ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.broader> ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.name> ;\n  sh:targetClass <https://example.org/field/Topic> .\n\n<https://linked.cm/shape/field-notes/Topic.broader>\n  a sh:PropertyShape ;\n  rdfs:label \"broader\" ;\n  sh:node <https://linked.cm/shape/field-notes/Topic> ;\n  sh:nodeKind sh:IRI ;\n  sh:path <https://example.org/field/broader> .\n\n<https://linked.cm/shape/field-notes/Topic.name>\n  a sh:PropertyShape ;\n  rdfs:label \"name\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/topicName> .\n"
+    },
+    {
+      "id": "turtle.options/several",
+      "title": "several shapes: subjects by IRI, whatever the order given",
+      "ts": "shapesToTurtle([Topic, Section, Part])",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://acme.example.org/shape/acme-inventory/Part>\n  a sh:NodeShape ;\n  sh:property <https://acme.example.org/shape/acme-inventory/Part.sku> .\n\n<https://acme.example.org/shape/acme-inventory/Part.sku>\n  a sh:PropertyShape ;\n  rdfs:label \"sku\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/sku> .\n\n<https://linked.cm/shape/field-notes/Section>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/Section.heading> ;\n  sh:property <https://linked.cm/shape/field-notes/Section.position> ;\n  sh:property <https://linked.cm/shape/field-notes/Section.subsections> ;\n  sh:targetClass <https://example.org/field/Section> ;\n  core:dependent \"true\"^^xsd:boolean .\n\n<https://linked.cm/shape/field-notes/Section.heading>\n  a sh:PropertyShape ;\n  rdfs:label \"heading\" ;\n  sh:datatype xsd:string ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:minCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/heading> .\n\n<https://linked.cm/shape/field-notes/Section.position>\n  a sh:PropertyShape ;\n  rdfs:label \"position\" ;\n  sh:datatype xsd:integer ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/position> .\n\n<https://linked.cm/shape/field-notes/Section.subsections>\n  a sh:PropertyShape ;\n  rdfs:label \"subsections\" ;\n  sh:node <https://linked.cm/shape/field-notes/Section> ;\n  sh:nodeKind sh:IRI ;\n  sh:path <https://example.org/field/subsection> ;\n  core:contains \"true\"^^xsd:boolean .\n\n<https://linked.cm/shape/field-notes/Topic>\n  a sh:NodeShape ;\n  rdfs:comment \"A subject a note is about.\" ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.broader> ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.name> ;\n  sh:targetClass <https://example.org/field/Topic> .\n\n<https://linked.cm/shape/field-notes/Topic.broader>\n  a sh:PropertyShape ;\n  rdfs:label \"broader\" ;\n  sh:node <https://linked.cm/shape/field-notes/Topic> ;\n  sh:nodeKind sh:IRI ;\n  sh:path <https://example.org/field/broader> .\n\n<https://linked.cm/shape/field-notes/Topic.name>\n  a sh:PropertyShape ;\n  rdfs:label \"name\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/topicName> .\n"
+    },
+    {
+      "id": "turtle.options/several-reversed",
+      "title": "the same, given in another order",
+      "ts": "shapesToTurtle([Part, Section, Topic])",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://acme.example.org/shape/acme-inventory/Part>\n  a sh:NodeShape ;\n  sh:property <https://acme.example.org/shape/acme-inventory/Part.sku> .\n\n<https://acme.example.org/shape/acme-inventory/Part.sku>\n  a sh:PropertyShape ;\n  rdfs:label \"sku\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/sku> .\n\n<https://linked.cm/shape/field-notes/Section>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/Section.heading> ;\n  sh:property <https://linked.cm/shape/field-notes/Section.position> ;\n  sh:property <https://linked.cm/shape/field-notes/Section.subsections> ;\n  sh:targetClass <https://example.org/field/Section> ;\n  core:dependent \"true\"^^xsd:boolean .\n\n<https://linked.cm/shape/field-notes/Section.heading>\n  a sh:PropertyShape ;\n  rdfs:label \"heading\" ;\n  sh:datatype xsd:string ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:minCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/heading> .\n\n<https://linked.cm/shape/field-notes/Section.position>\n  a sh:PropertyShape ;\n  rdfs:label \"position\" ;\n  sh:datatype xsd:integer ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/position> .\n\n<https://linked.cm/shape/field-notes/Section.subsections>\n  a sh:PropertyShape ;\n  rdfs:label \"subsections\" ;\n  sh:node <https://linked.cm/shape/field-notes/Section> ;\n  sh:nodeKind sh:IRI ;\n  sh:path <https://example.org/field/subsection> ;\n  core:contains \"true\"^^xsd:boolean .\n\n<https://linked.cm/shape/field-notes/Topic>\n  a sh:NodeShape ;\n  rdfs:comment \"A subject a note is about.\" ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.broader> ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.name> ;\n  sh:targetClass <https://example.org/field/Topic> .\n\n<https://linked.cm/shape/field-notes/Topic.broader>\n  a sh:PropertyShape ;\n  rdfs:label \"broader\" ;\n  sh:node <https://linked.cm/shape/field-notes/Topic> ;\n  sh:nodeKind sh:IRI ;\n  sh:path <https://example.org/field/broader> .\n\n<https://linked.cm/shape/field-notes/Topic.name>\n  a sh:PropertyShape ;\n  rdfs:label \"name\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/topicName> .\n"
+    },
+    {
+      "id": "turtle.options/repeated",
+      "title": "a shape given twice is written once",
+      "ts": "shapesToTurtle([Topic, Topic])",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/Topic>\n  a sh:NodeShape ;\n  rdfs:comment \"A subject a note is about.\" ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.broader> ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.name> ;\n  sh:targetClass <https://example.org/field/Topic> .\n\n<https://linked.cm/shape/field-notes/Topic.broader>\n  a sh:PropertyShape ;\n  rdfs:label \"broader\" ;\n  sh:node <https://linked.cm/shape/field-notes/Topic> ;\n  sh:nodeKind sh:IRI ;\n  sh:path <https://example.org/field/broader> .\n\n<https://linked.cm/shape/field-notes/Topic.name>\n  a sh:PropertyShape ;\n  rdfs:label \"name\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/topicName> .\n"
+    },
+    {
+      "id": "turtle.options/blank-nodes",
+      "title": "the path nodes of two shapes stay apart",
+      "ts": "shapesToTurtle([Trail, SubTopic])",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/SubTopic>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/SubTopic.scope> ;\n  sh:targetClass <https://example.org/field/Topic> ;\n  core:isExtending <https://linked.cm/shape/field-notes/Topic> .\n\n<https://linked.cm/shape/field-notes/SubTopic.scope>\n  a sh:PropertyShape ;\n  rdfs:label \"scope\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/scope> .\n\n<https://linked.cm/shape/field-notes/Trail>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.alternative> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.grouped> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.iri> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.oneOrMore> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.prefixed> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.previous> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.sequence> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.sequenceList> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.single> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.stops> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.structured> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.zeroOrMore> ;\n  sh:property <https://linked.cm/shape/field-notes/Trail.zeroOrOne> ;\n  sh:targetClass <https://example.org/field/Trail> .\n\n<https://linked.cm/shape/field-notes/Trail.alternative>\n  a sh:PropertyShape ;\n  rdfs:label \"alternative\" ;\n  sh:nodeKind sh:Literal ;\n  sh:path [ sh:alternativePath ( <field:a> ( <field:b> <field:c> ) ) ] .\n\n<https://linked.cm/shape/field-notes/Trail.grouped>\n  a sh:PropertyShape ;\n  rdfs:label \"grouped\" ;\n  sh:nodeKind sh:Literal ;\n  sh:path ( [ sh:alternativePath ( <field:a> [ sh:inversePath <field:b> ] ) ] [ sh:oneOrMorePath <https://example.org/field/c> ] ) .\n\n<https://linked.cm/shape/field-notes/Trail.iri>\n  a sh:PropertyShape ;\n  rdfs:label \"iri\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/iri> .\n\n<https://linked.cm/shape/field-notes/Trail.oneOrMore>\n  a sh:PropertyShape ;\n  rdfs:label \"oneOrMore\" ;\n  sh:node <https://linked.cm/shape/field-notes/Trail> ;\n  sh:nodeKind sh:IRI ;\n  sh:path [ sh:oneOrMorePath <field:next> ] .\n\n<https://linked.cm/shape/field-notes/Trail.prefixed>\n  a sh:PropertyShape ;\n  rdfs:label \"prefixed\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <field:prefixed> .\n\n<https://linked.cm/shape/field-notes/Trail.previous>\n  a sh:PropertyShape ;\n  rdfs:label \"previous\" ;\n  sh:node <https://linked.cm/shape/field-notes/Trail> ;\n  sh:nodeKind sh:IRI ;\n  sh:path [ sh:inversePath <field:next> ] .\n\n<https://linked.cm/shape/field-notes/Trail.sequence>\n  a sh:PropertyShape ;\n  rdfs:label \"sequence\" ;\n  sh:nodeKind sh:Literal ;\n  sh:path ( <field:a> <field:b> ) .\n\n<https://linked.cm/shape/field-notes/Trail.sequenceList>\n  a sh:PropertyShape ;\n  rdfs:label \"sequenceList\" ;\n  sh:nodeKind sh:Literal ;\n  sh:path ( <https://example.org/field/a> <https://example.org/field/b> <https://example.org/field/c> ) .\n\n<https://linked.cm/shape/field-notes/Trail.single>\n  a sh:PropertyShape ;\n  rdfs:label \"single\" ;\n  sh:equals <https://example.org/field/iri> ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/single> .\n\n<https://linked.cm/shape/field-notes/Trail.stops>\n  a sh:PropertyShape ;\n  rdfs:label \"stops\" ;\n  sh:node <https://linked.cm/shape/field-notes/Trail> ;\n  sh:nodeKind sh:IRI ;\n  sh:path ( <https://example.org/field/stage> <https://example.org/field/stop> ) ;\n  core:contains \"true\"^^xsd:boolean .\n\n<https://linked.cm/shape/field-notes/Trail.structured>\n  a sh:PropertyShape ;\n  rdfs:label \"structured\" ;\n  sh:nodeKind sh:Literal ;\n  sh:path [ sh:alternativePath ( [ sh:inversePath <https://example.org/field/a> ] [ sh:zeroOrOnePath ( <https://example.org/field/b> <https://example.org/field/c> ) ] ) ] .\n\n<https://linked.cm/shape/field-notes/Trail.zeroOrMore>\n  a sh:PropertyShape ;\n  rdfs:label \"zeroOrMore\" ;\n  sh:node <https://linked.cm/shape/field-notes/Trail> ;\n  sh:nodeKind sh:IRI ;\n  sh:path [ sh:zeroOrMorePath <field:next> ] .\n\n<https://linked.cm/shape/field-notes/Trail.zeroOrOne>\n  a sh:PropertyShape ;\n  rdfs:label \"zeroOrOne\" ;\n  sh:node <https://linked.cm/shape/field-notes/Trail> ;\n  sh:nodeKind sh:IRI ;\n  sh:path [ sh:zeroOrOnePath <field:next> ] .\n"
+    },
+    {
+      "id": "turtle.options/none",
+      "title": "no shapes: the prefixes only",
+      "ts": "shapesToTurtle([])",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n"
+    },
+    {
+      "id": "turtle.options/longest",
+      "title": "the longest namespace that fits is used",
+      "ts": "shapesToTurtle([Topic], {prefixes: {e: 'https://example.org/', field: 'https://example.org/field/', topic: 'https://example.org/field/Top'}})",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix e: <https://example.org/> .\n@prefix field: <https://example.org/field/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix topic: <https://example.org/field/Top> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/Topic>\n  a sh:NodeShape ;\n  rdfs:comment \"A subject a note is about.\" ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.broader> ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.name> ;\n  sh:targetClass topic:ic .\n\n<https://linked.cm/shape/field-notes/Topic.broader>\n  a sh:PropertyShape ;\n  rdfs:label \"broader\" ;\n  sh:node <https://linked.cm/shape/field-notes/Topic> ;\n  sh:nodeKind sh:IRI ;\n  sh:path field:broader .\n\n<https://linked.cm/shape/field-notes/Topic.name>\n  a sh:PropertyShape ;\n  rdfs:label \"name\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path field:topicName .\n"
+    },
+    {
+      "id": "turtle.options/same-namespace",
+      "title": "two names for one namespace: the first by name",
+      "ts": "shapesToTurtle([Topic], {prefixes: {z: 'https://example.org/field/', f: 'https://example.org/field/'}})",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix f: <https://example.org/field/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n@prefix z: <https://example.org/field/> .\n\n<https://linked.cm/shape/field-notes/Topic>\n  a sh:NodeShape ;\n  rdfs:comment \"A subject a note is about.\" ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.broader> ;\n  sh:property <https://linked.cm/shape/field-notes/Topic.name> ;\n  sh:targetClass f:Topic .\n\n<https://linked.cm/shape/field-notes/Topic.broader>\n  a sh:PropertyShape ;\n  rdfs:label \"broader\" ;\n  sh:node <https://linked.cm/shape/field-notes/Topic> ;\n  sh:nodeKind sh:IRI ;\n  sh:path f:broader .\n\n<https://linked.cm/shape/field-notes/Topic.name>\n  a sh:PropertyShape ;\n  rdfs:label \"name\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path f:topicName .\n"
+    },
+    {
+      "id": "turtle.options/fixed-again",
+      "title": "a fixed prefix may be repeated as it is",
+      "ts": "shapesToTurtle([], {prefixes: {sh: 'http://www.w3.org/ns/shacl#'}})",
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n"
+    },
+    {
+      "id": "turtle.options/own-namespace",
+      "title": "an own namespace takes the empty prefix",
+      "ts": "shapesToTurtle([Section], {ownNamespace: 'https://linked.cm/shape/field-notes/'})",
+      "turtle": "@prefix : <https://linked.cm/shape/field-notes/> .\n@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n:Section\n  a sh:NodeShape ;\n  sh:property :Section.heading ;\n  sh:property :Section.position ;\n  sh:property :Section.subsections ;\n  sh:targetClass <https://example.org/field/Section> ;\n  core:dependent \"true\"^^xsd:boolean .\n\n:Section.heading\n  a sh:PropertyShape ;\n  rdfs:label \"heading\" ;\n  sh:datatype xsd:string ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:minCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/heading> .\n\n:Section.position\n  a sh:PropertyShape ;\n  rdfs:label \"position\" ;\n  sh:datatype xsd:integer ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path <https://example.org/field/position> .\n\n:Section.subsections\n  a sh:PropertyShape ;\n  rdfs:label \"subsections\" ;\n  sh:node :Section ;\n  sh:nodeKind sh:IRI ;\n  sh:path <https://example.org/field/subsection> ;\n  core:contains \"true\"^^xsd:boolean .\n"
+    },
+    {
+      "id": "turtle.options/fixed-prefix",
+      "title": "a fixed prefix for another namespace",
+      "ts": "shapesToTurtle([], {prefixes: {sh: 'https://example.org/'}})",
+      "error": {
+        "name": "Error",
+        "message": "shapesToTurtle: the prefix \"sh\" is fixed to <http://www.w3.org/ns/shacl#>."
+      }
+    },
+    {
+      "id": "turtle.options/prefix-name",
+      "title": "a name that is no prefix",
+      "ts": "shapesToTurtle([], {prefixes: {'1st': 'https://example.org/'}})",
+      "error": {
+        "name": "Error",
+        "message": "shapesToTurtle: \"1st\" is not a valid prefix name."
+      }
+    },
+    {
+      "id": "turtle.options/prefix-namespace",
+      "title": "a namespace that is no absolute IRI",
+      "ts": "shapesToTurtle([], {prefixes: {e: 'example'}})",
+      "error": {
+        "name": "Error",
+        "message": "shapesToTurtle: the namespace of prefix \"e\" is not an absolute IRI."
+      }
+    },
+    {
+      "id": "turtle.options/own-namespace-relative",
+      "title": "an own namespace that is no absolute IRI",
+      "ts": "shapesToTurtle([], {ownNamespace: '/shape/'})",
+      "error": {
+        "name": "Error",
+        "message": "shapesToTurtle: the own namespace </shape/> is not an absolute IRI."
+      }
+    },
+    {
+      "id": "turtle.options/no-id",
+      "title": "a shape without an IRI",
+      "ts": "shapesToTurtle([{propertyShapes: []} as never])",
+      "error": {
+        "name": "Error",
+        "message": "shapesToTurtle: every entry must be a shape class or node shape data with an id."
+      }
+    },
+    {
+      "id": "turtle.options/negated-path",
+      "title": "a path SHACL cannot express",
+      "ts": "shapesToTurtle([Route])",
+      "error": {
+        "name": "Error",
+        "message": "negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation."
+      }
+    },
+    {
+      "id": "turtle.options/invalid-metadata",
+      "title": "metadata of the wrong kind: the data is validated like any create",
+      "ts": "shapesToTurtle([{id: 'urn:s', propertyShapes: [{id: 'urn:s.a', label: 'a', path: {id: 'urn:p'}, displayRank: 2.5}]}])",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'displayRank' expects xsd:integer (a whole number), but was given a decimal number."
+      }
+    },
+    {
+      "id": "turtle.options/unsafe-iri",
+      "title": "an IRI Turtle cannot hold",
+      "ts": "shapesToTurtle([{id: 'https://example.org/a b', propertyShapes: []}])",
+      "error": {
+        "name": "Error",
+        "message": "shapesToTurtle: <https://example.org/a b> is not a valid IRI."
+      }
+    }
+  ]
+}

@@ -1,0 +1,1740 @@
+{
+  "registered": {
+    "builtIn": [
+      "Shape",
+      "NodeShape",
+      "PropertyShape",
+      "List",
+      "PathNode",
+      "PathList",
+      "PropertyGroup",
+      "OntologySync",
+      "NamedGraph",
+      "OntologyGraph",
+      "ShapesGraph",
+      "ComponentsGraph",
+      "DraftGraph"
+    ],
+    "fixtures": [
+      "Person",
+      "Employee",
+      "Pet",
+      "Dog",
+      "Metric",
+      "Topic",
+      "Section",
+      "Entry",
+      "Article",
+      "PressRelease",
+      "Route",
+      "Part",
+      "SubTopic",
+      "IndexCard",
+      "Trail",
+      "Specimen",
+      "Crate"
+    ]
+  },
+  "shapes": [
+    {
+      "name": "NodeShape",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/NodeShape",
+      "description": "Represents a SHACL NodeShape; defines constraints for a class of RDF nodes. Links to multiple PropertyShapes. (schema, constraint, class validation)",
+      "targetClass": {
+        "id": "http://www.w3.org/ns/shacl#NodeShape"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.properties",
+          "label": "properties",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#property"
+          },
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/PropertyShape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.description",
+          "label": "description",
+          "path": {
+            "id": "http://www.w3.org/2000/01/rdf-schema#comment"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.type",
+          "label": "type",
+          "path": {
+            "id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.targetClass",
+          "label": "targetClass",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#targetClass"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.targetNode",
+          "label": "targetNode",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#targetNode"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.extends",
+          "label": "extends",
+          "path": {
+            "id": "https://linked.cm/ont/core/isExtending"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/NodeShape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.closed",
+          "label": "closed",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#closed"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.ignoredProperties",
+          "label": "ignoredProperties",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#ignoredProperties"
+          },
+          "list": true,
+          "listMemberKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "maxCount": 1,
+          "contains": true,
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/List"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.dependent",
+          "label": "dependent",
+          "path": {
+            "id": "https://linked.cm/ont/core/dependent"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.sharedTargetClass",
+          "label": "sharedTargetClass",
+          "path": {
+            "id": "https://linked.cm/ont/core/sharedTargetClass"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.targetObjectsOf",
+          "label": "targetObjectsOf",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#targetObjectsOf"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.generated",
+          "label": "generated",
+          "path": {
+            "id": "https://linked.cm/ont/core/generated"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.generatedShapes",
+          "label": "generatedShapes",
+          "path": {
+            "id": "https://linked.cm/ont/core/generatedShape"
+          },
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/NodeShape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.shapeHash",
+          "label": "shapeHash",
+          "path": {
+            "id": "https://linked.cm/ont/core/shapeHash"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.class",
+          "label": "class",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#class"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.orShapes",
+          "label": "orShapes",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#or"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.name",
+          "label": "name",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#name"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.targetSubjectsOf",
+          "label": "targetSubjectsOf",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#targetSubjectsOf"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.deactivated",
+          "label": "deactivated",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#deactivated"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.message",
+          "label": "message",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#message"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.severity",
+          "label": "severity",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#severity"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.andShapes",
+          "label": "andShapes",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#and"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.xoneShapes",
+          "label": "xoneShapes",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#xone"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/NodeShape.notShape",
+          "label": "notShape",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#not"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/NodeShape"
+          }
+        }
+      ],
+      "labels": [
+        "properties",
+        "description",
+        "type",
+        "targetClass",
+        "targetNode",
+        "extends",
+        "closed",
+        "ignoredProperties",
+        "dependent",
+        "sharedTargetClass",
+        "targetObjectsOf",
+        "generated",
+        "generatedShapes",
+        "shapeHash",
+        "class",
+        "orShapes",
+        "name",
+        "targetSubjectsOf",
+        "deactivated",
+        "message",
+        "severity",
+        "andShapes",
+        "xoneShapes",
+        "notShape",
+        "label"
+      ]
+    },
+    {
+      "name": "PropertyShape",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/PropertyShape",
+      "description": "Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)",
+      "targetClass": {
+        "id": "http://www.w3.org/ns/shacl#PropertyShape"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.path",
+          "label": "path",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#path"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.valueShape",
+          "label": "valueShape",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#node"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/NodeShape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.nodeKind",
+          "label": "nodeKind",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#nodeKind"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.datatype",
+          "label": "datatype",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#datatype"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.maxCount",
+          "label": "maxCount",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#maxCount"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.minCount",
+          "label": "minCount",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#minCount"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.name",
+          "label": "name",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#name"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.description",
+          "label": "description",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#description"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.class",
+          "label": "class",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#class"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.in",
+          "label": "in",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#in"
+          },
+          "list": true,
+          "maxCount": 1,
+          "contains": true,
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/List"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.equalsConstraint",
+          "label": "equalsConstraint",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#equals"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.disjoint",
+          "label": "disjoint",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#disjoint"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.lessThan",
+          "label": "lessThan",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#lessThan"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.lessThanOrEquals",
+          "label": "lessThanOrEquals",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#lessThanOrEquals"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.hasValue",
+          "label": "hasValue",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#hasValue"
+          },
+          "maxCount": 1
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.defaultValue",
+          "label": "defaultValue",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#defaultValue"
+          },
+          "maxCount": 1
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.minInclusive",
+          "label": "minInclusive",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#minInclusive"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.maxInclusive",
+          "label": "maxInclusive",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#maxInclusive"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.minExclusive",
+          "label": "minExclusive",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#minExclusive"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.maxExclusive",
+          "label": "maxExclusive",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#maxExclusive"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.minLength",
+          "label": "minLength",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#minLength"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.maxLength",
+          "label": "maxLength",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#maxLength"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.pattern",
+          "label": "pattern",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#pattern"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.order",
+          "label": "order",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#order"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.group",
+          "label": "group",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#group"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/PropertyGroup"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.displayRank",
+          "label": "displayRank",
+          "path": {
+            "id": "https://linked.cm/ont/core/displayRank"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.displayHidden",
+          "label": "displayHidden",
+          "path": {
+            "id": "https://linked.cm/ont/core/displayHidden"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.contains",
+          "label": "contains",
+          "path": {
+            "id": "https://linked.cm/ont/core/contains"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.qualifiedValueShape",
+          "label": "qualifiedValueShape",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#qualifiedValueShape"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/NodeShape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.qualifiedMaxCount",
+          "label": "qualifiedMaxCount",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#qualifiedMaxCount"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.deactivated",
+          "label": "deactivated",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#deactivated"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.message",
+          "label": "message",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#message"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.severity",
+          "label": "severity",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#severity"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/Shape"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.flags",
+          "label": "flags",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#flags"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.languageIn",
+          "label": "languageIn",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#languageIn"
+          },
+          "maxCount": 1,
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/List"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.uniqueLang",
+          "label": "uniqueLang",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#uniqueLang"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.qualifiedMinCount",
+          "label": "qualifiedMinCount",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#qualifiedMinCount"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyShape.properties",
+          "label": "properties",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#property"
+          },
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/PropertyShape"
+          }
+        }
+      ],
+      "labels": [
+        "path",
+        "valueShape",
+        "nodeKind",
+        "datatype",
+        "maxCount",
+        "minCount",
+        "name",
+        "description",
+        "class",
+        "in",
+        "equalsConstraint",
+        "disjoint",
+        "lessThan",
+        "lessThanOrEquals",
+        "hasValue",
+        "defaultValue",
+        "minInclusive",
+        "maxInclusive",
+        "minExclusive",
+        "maxExclusive",
+        "minLength",
+        "maxLength",
+        "pattern",
+        "order",
+        "group",
+        "displayRank",
+        "displayHidden",
+        "contains",
+        "qualifiedValueShape",
+        "qualifiedMaxCount",
+        "deactivated",
+        "message",
+        "severity",
+        "flags",
+        "languageIn",
+        "uniqueLang",
+        "qualifiedMinCount",
+        "properties",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "PathNode",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/PathNode",
+      "targetClass": {
+        "id": "https://linked.cm/ont/core/PathNode"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/PathNode.inversePath",
+          "label": "inversePath",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#inversePath"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.alternativePath",
+          "label": "alternativePath",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#alternativePath"
+          },
+          "maxCount": 1,
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/PathList"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.zeroOrMorePath",
+          "label": "zeroOrMorePath",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#zeroOrMorePath"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.oneOrMorePath",
+          "label": "oneOrMorePath",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#oneOrMorePath"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathNode.zeroOrOnePath",
+          "label": "zeroOrOnePath",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#zeroOrOnePath"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        }
+      ],
+      "labels": [
+        "inversePath",
+        "alternativePath",
+        "zeroOrMorePath",
+        "oneOrMorePath",
+        "zeroOrOnePath",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "PathList",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/PathList",
+      "sharedTargetClass": true,
+      "targetClass": {
+        "id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#List"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/PathList.first",
+          "label": "first",
+          "path": {
+            "id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#first"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PathList.rest",
+          "label": "rest",
+          "path": {
+            "id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"
+          },
+          "maxCount": 1,
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/core/PathList"
+          }
+        }
+      ],
+      "labels": [
+        "first",
+        "rest",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "PropertyGroup",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/PropertyGroup",
+      "description": "Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)",
+      "targetClass": {
+        "id": "http://www.w3.org/ns/shacl#PropertyGroup"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/PropertyGroup.description",
+          "label": "description",
+          "path": {
+            "id": "http://www.w3.org/2000/01/rdf-schema#comment"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/core/PropertyGroup.order",
+          "label": "order",
+          "path": {
+            "id": "http://www.w3.org/ns/shacl#order"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#decimal"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "description",
+        "order",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "OntologySync",
+      "package": "@_linked/core",
+      "builtIn": true,
+      "id": "https://linked.cm/shape/core/OntologySync",
+      "description": "The combined hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph. (ontology sync)",
+      "targetClass": {
+        "id": "https://linked.cm/ont/core/OntologySync"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/core/OntologySync.ontologyHash",
+          "label": "ontologyHash",
+          "path": {
+            "id": "https://linked.cm/ont/core/ontologyHash"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#string"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "ontologyHash",
+        "label",
+        "type"
+      ]
+    },
+    {
+      "name": "SubTopic",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/SubTopic",
+      "extends": {
+        "id": "https://linked.cm/shape/field-notes/Topic"
+      },
+      "targetClass": {
+        "id": "https://example.org/field/Topic"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/SubTopic.scope",
+          "label": "scope",
+          "path": {
+            "id": "https://example.org/field/scope"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "scope",
+        "name",
+        "broader",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class SubTopic extends Topic {\n  @literalProperty({path: field('scope'), maxCount: 1})\n  get scope(): string {\n    return '';\n  }\n}"
+    },
+    {
+      "name": "IndexCard",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/IndexCard",
+      "targetClass": {
+        "id": "https://example.org/field/Trail"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/IndexCard.heading",
+          "label": "heading",
+          "path": {
+            "id": "https://example.org/field/heading"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "heading",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class IndexCard extends Shape {\n  static targetClass = field('Trail');\n\n  @literalProperty({path: field('heading'), maxCount: 1})\n  get heading(): string {\n    return '';\n  }\n}"
+    },
+    {
+      "name": "Trail",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Trail",
+      "targetClass": {
+        "id": "https://example.org/field/Trail"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.iri",
+          "label": "iri",
+          "path": "https://example.org/field/iri",
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.prefixed",
+          "label": "prefixed",
+          "path": "field:prefixed",
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.sequence",
+          "label": "sequence",
+          "path": {
+            "seq": [
+              "field:a",
+              "field:b"
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.sequenceList",
+          "label": "sequenceList",
+          "path": {
+            "seq": [
+              {
+                "id": "https://example.org/field/a"
+              },
+              {
+                "id": "https://example.org/field/b"
+              },
+              {
+                "id": "https://example.org/field/c"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.alternative",
+          "label": "alternative",
+          "path": {
+            "alt": [
+              "field:a",
+              {
+                "seq": [
+                  "field:b",
+                  "field:c"
+                ]
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.previous",
+          "label": "previous",
+          "path": {
+            "inv": "field:next"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Trail"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.zeroOrMore",
+          "label": "zeroOrMore",
+          "path": {
+            "zeroOrMore": "field:next"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Trail"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.oneOrMore",
+          "label": "oneOrMore",
+          "path": {
+            "oneOrMore": "field:next"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Trail"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.zeroOrOne",
+          "label": "zeroOrOne",
+          "path": {
+            "zeroOrOne": "field:next"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Trail"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.grouped",
+          "label": "grouped",
+          "path": {
+            "seq": [
+              {
+                "alt": [
+                  "field:a",
+                  {
+                    "inv": "field:b"
+                  }
+                ]
+              },
+              {
+                "oneOrMore": "https://example.org/field/c"
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.structured",
+          "label": "structured",
+          "path": {
+            "alt": [
+              {
+                "inv": {
+                  "id": "https://example.org/field/a"
+                }
+              },
+              {
+                "zeroOrOne": {
+                  "seq": [
+                    {
+                      "id": "https://example.org/field/b"
+                    },
+                    {
+                      "id": "https://example.org/field/c"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.single",
+          "label": "single",
+          "path": {
+            "seq": [
+              {
+                "id": "https://example.org/field/single"
+              }
+            ]
+          },
+          "equalsConstraint": {
+            "id": "https://example.org/field/iri"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Trail.stops",
+          "label": "stops",
+          "path": {
+            "seq": [
+              {
+                "id": "https://example.org/field/stage"
+              },
+              {
+                "id": "https://example.org/field/stop"
+              }
+            ]
+          },
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Trail"
+          }
+        }
+      ],
+      "labels": [
+        "iri",
+        "prefixed",
+        "sequence",
+        "sequenceList",
+        "alternative",
+        "previous",
+        "zeroOrMore",
+        "oneOrMore",
+        "zeroOrOne",
+        "grouped",
+        "structured",
+        "single",
+        "stops",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Trail extends Shape {\n  static targetClass = field('Trail');\n\n  @literalProperty({path: 'https://example.org/field/iri', maxCount: 1})\n  get iri(): string {\n    return '';\n  }\n\n  @literalProperty({path: 'field:prefixed', maxCount: 1})\n  get prefixed(): string {\n    return '';\n  }\n\n  @literalProperty({path: 'field:a/field:b'})\n  get sequence(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: [field('a'), field('b'), field('c')]})\n  get sequenceList(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: 'field:a|field:b/field:c'})\n  get alternative(): string[] {\n    return [];\n  }\n\n  @objectProperty({path: '^field:next', shape: Trail})\n  get previous(): ShapeSet<Trail> {\n    return null;\n  }\n\n  @objectProperty({path: 'field:next*', shape: Trail})\n  get zeroOrMore(): ShapeSet<Trail> {\n    return null;\n  }\n\n  @objectProperty({path: 'field:next+', shape: Trail})\n  get oneOrMore(): ShapeSet<Trail> {\n    return null;\n  }\n\n  @objectProperty({path: 'field:next?', shape: Trail})\n  get zeroOrOne(): ShapeSet<Trail> {\n    return null;\n  }\n\n  @literalProperty({path: '(field:a|^field:b)/<https://example.org/field/c>+'})\n  get grouped(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: {alt: [{inv: field('a')}, {zeroOrOne: {seq: [field('b'), field('c')]}}]}})\n  get structured(): string[] {\n    return [];\n  }\n\n  /** One item is the item itself. */\n  @literalProperty({path: {seq: [field('single')]}, equals: field('iri')})\n  get single(): string[] {\n    return [];\n  }\n\n  /** Owned through a path of more than one step: no single-owner constraint. */\n  @objectProperty({path: [field('stage'), field('stop')], shape: Trail, contains: true})\n  get stops(): ShapeSet<Trail> {\n    return null;\n  }\n}"
+    },
+    {
+      "name": "Specimen",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Specimen",
+      "description": "Line one.\nA \"quoted\" word, a back\\slash, a\ttab: é ☕ 🎉",
+      "targetClass": {
+        "id": "https://example.org/field/Specimen"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.amount",
+          "label": "amount",
+          "path": {
+            "id": "https://example.org/field/amount"
+          },
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#decimal"
+          },
+          "minInclusive": -0.5,
+          "maxExclusive": 1e+21,
+          "defaultValue": 1e-7,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.levels",
+          "label": "levels",
+          "path": {
+            "id": "https://example.org/field/level"
+          },
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "hasValueConstraint": 3,
+          "in": [
+            3,
+            1,
+            2.5
+          ],
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.active",
+          "label": "active",
+          "path": {
+            "id": "https://example.org/field/active"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "hasValueConstraint": true,
+          "defaultValue": false,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.seenOn",
+          "label": "seenOn",
+          "path": {
+            "id": "https://example.org/field/seenOn"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#date"
+          },
+          "defaultValue": {
+            "@date": "2024-02-29T00:00:00.000Z"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.opensAt",
+          "label": "opensAt",
+          "path": {
+            "id": "https://example.org/field/opensAt"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#time"
+          },
+          "defaultValue": "09:30:00",
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.marks",
+          "label": "marks",
+          "path": {
+            "id": "https://example.org/field/mark"
+          },
+          "in": [
+            "b",
+            "a",
+            "b",
+            "",
+            {
+              "id": "https://example.org/field/Mark"
+            },
+            true
+          ],
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.code",
+          "label": "code",
+          "path": {
+            "id": "https://example.org/field/code"
+          },
+          "order": 0,
+          "displayRank": 2,
+          "displayHidden": false,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^\\d+\\/\"[\\\\w]\"$"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.habitats",
+          "label": "habitats",
+          "path": {
+            "id": "https://example.org/field/habitat"
+          },
+          "minCount": 0,
+          "class": {
+            "id": "https://example.org/field/Habitat"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#BlankNode"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Specimen.awkward",
+          "label": "awkward",
+          "path": {
+            "id": "https://example.org/field/a/b"
+          },
+          "hasValueConstraint": {
+            "id": "https://example.org/field/ends-with."
+          },
+          "defaultValue": {
+            "id": "https://example.org/field/"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          }
+        }
+      ],
+      "labels": [
+        "amount",
+        "levels",
+        "active",
+        "seenOn",
+        "opensAt",
+        "marks",
+        "code",
+        "habitats",
+        "awkward",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape({description: 'Line one.\\nA \"quoted\" word, a back\\\\slash, a\\ttab: é ☕ 🎉'})\nexport class Specimen extends Shape {\n  static targetClass = field('Specimen');\n\n  @literalProperty({path: field('amount'), datatype: xsd.decimal, minInclusive: -0.5, maxExclusive: 1e21, defaultValue: 1e-7})\n  get amount(): number {\n    return null;\n  }\n\n  @literalProperty({path: field('level'), datatype: xsd.integer, in: [3, 1, 2.5], hasValue: 3})\n  get levels(): number[] {\n    return [];\n  }\n\n  @literalProperty({path: field('active'), datatype: xsd.boolean, defaultValue: false, hasValue: true, maxCount: 1})\n  get active(): boolean {\n    return null;\n  }\n\n  @literalProperty({path: field('seenOn'), datatype: xsd.date, defaultValue: new Date('2024-02-29T00:00:00.000Z'), maxCount: 1})\n  get seenOn(): Date {\n    return null;\n  }\n\n  @literalProperty({path: field('opensAt'), datatype: xsd.time, defaultValue: '09:30:00', maxCount: 1})\n  get opensAt(): string {\n    return '';\n  }\n\n  /** Repeated and mixed members, kept in order. */\n  @literalProperty({path: field('mark'), in: ['b', 'a', 'b', '', field('Mark'), true]})\n  get marks(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('code'), pattern: /^\\d+\\/\"[\\\\w]\"$/, order: 0, displayRank: 2, displayHidden: false})\n  get code(): string[] {\n    return [];\n  }\n\n  @objectProperty({path: field('habitat'), nodeKind: shacl.BlankNode, class: field('Habitat'), minCount: 0})\n  get habitats(): ShapeSet<Shape> {\n    return null;\n  }\n\n  /** Local names Turtle cannot write behind a prefix. */\n  @objectProperty({path: field('a/b'), hasValue: field('ends-with.'), defaultValue: field('')})\n  get awkward(): ShapeSet<Shape> {\n    return null;\n  }\n}"
+    },
+    {
+      "name": "Crate",
+      "package": "acme.inventory",
+      "id": "https://acme.example.org/shape/acme-inventory/Crate",
+      "propertyShapes": [
+        {
+          "id": "https://acme.example.org/shape/acme-inventory/Crate.lids",
+          "label": "lids",
+          "path": {
+            "id": "https://example.org/field/lid"
+          },
+          "contains": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://acme.example.org/shape/acme-inventory/Crate"
+          }
+        }
+      ],
+      "labels": [
+        "lids",
+        "label",
+        "type"
+      ],
+      "ts": "@acme.linkedShape\nexport class Crate extends Shape {\n  @objectProperty({path: field('lid'), shape: Crate, contains: true})\n  get lids(): ShapeSet<Crate> {\n    return null;\n  }\n}"
+    },
+    {
+      "name": "Section.subsections.singleOwner",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Section.subsections.singleOwner",
+      "targetClass": {
+        "id": "https://example.org/field/Clash"
+      },
+      "propertyShapes": [],
+      "labels": [
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape({name: 'Section.subsections.singleOwner'})\nexport class Clash extends Shape {\n  static targetClass = field('Clash');\n}"
+    }
+  ],
+  "data": [
+    {
+      "id": "https://linked.cm/shape/field-notes/Extended",
+      "label": "Extended",
+      "targetClass": {
+        "id": "https://example.org/field/Extended"
+      },
+      "extends": {
+        "id": "https://linked.cm/shape/field-notes/Entry"
+      },
+      "dependent": true,
+      "sharedTargetClass": true,
+      "closed": false,
+      "name": "Extended entry",
+      "targetSubjectsOf": [
+        {
+          "id": "https://example.org/field/extends"
+        },
+        {
+          "id": "https://example.org/field/code"
+        }
+      ],
+      "deactivated": false,
+      "message": [
+        "Not an extended entry",
+        "Zie de \"regels\""
+      ],
+      "severity": {
+        "id": "http://www.w3.org/ns/shacl#Warning"
+      },
+      "andShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Topic"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Entry"
+        }
+      ],
+      "xoneShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Section"
+        }
+      ],
+      "notShape": {
+        "id": "https://linked.cm/shape/field-notes/Route"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Extended.summary",
+          "label": "summary",
+          "path": {
+            "id": "https://example.org/field/summary"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "minCount": 0,
+          "languageIn": [
+            "nl",
+            "en-GB"
+          ],
+          "uniqueLang": true,
+          "flags": "i",
+          "pattern": "^\\S",
+          "patternFlags": "i",
+          "deactivated": true,
+          "message": [
+            "No summary"
+          ],
+          "severity": {
+            "id": "http://www.w3.org/ns/shacl#Info"
+          },
+          "qualifiedMinCount": 1,
+          "properties": [
+            {
+              "id": "https://linked.cm/shape/field-notes/Entry.code"
+            }
+          ]
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Extended.nothing",
+          "label": "nothing",
+          "path": {
+            "id": "https://example.org/field/nothing"
+          },
+          "languageIn": [],
+          "in": []
+        }
+      ]
+    }
+  ]
+}

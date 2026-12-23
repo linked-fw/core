@@ -1,0 +1,66 @@
+{
+  "feature": "registry.target-class",
+  "title": "Target classes and the shapes for a class",
+  "cases": [
+    {
+      "id": "registry.target-class/own",
+      "title": "the target class of a shape",
+      "ts": "getTargetClassId(Article)",
+      "result": "https://example.org/field/Article"
+    },
+    {
+      "id": "registry.target-class/inherited",
+      "title": "taken from the parent",
+      "ts": "getTargetClassId(SubTopic)",
+      "result": "https://example.org/field/Topic"
+    },
+    {
+      "id": "registry.target-class/none",
+      "title": "no target class at any level",
+      "ts": "[getTargetClassId(Crate), getTargetClassId(Shape)]",
+      "result": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "registry.target-class/one",
+      "title": "the shape for a class",
+      "ts": "getShapesForTargetClass(field('Article').id)",
+      "result": [
+        "https://linked.cm/shape/field-notes/Article"
+      ]
+    },
+    {
+      "id": "registry.target-class/several",
+      "title": "unrelated shapes of one class, by IRI",
+      "ts": "getShapesForTargetClass(field('Trail').id)",
+      "result": [
+        "https://linked.cm/shape/field-notes/IndexCard",
+        "https://linked.cm/shape/field-notes/Trail"
+      ]
+    },
+    {
+      "id": "registry.target-class/sub-shape-left-out",
+      "title": "a sub-shape of another shape for the class is left out",
+      "ts": "getShapesForTargetClass(field('Topic').id)",
+      "result": [
+        "https://linked.cm/shape/field-notes/Topic"
+      ]
+    },
+    {
+      "id": "registry.target-class/sub-shape-class",
+      "title": "a class only a sub-shape has",
+      "ts": "getShapesForTargetClass(field('PressRelease').id)",
+      "result": [
+        "https://linked.cm/shape/field-notes/PressRelease"
+      ]
+    },
+    {
+      "id": "registry.target-class/unknown",
+      "title": "a class no shape has",
+      "ts": "getShapesForTargetClass(field('Nothing').id)",
+      "result": []
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import {beforeAll, describe, expect, test} from '@jest/globals';
+import {readFileSync} from 'node:fs';
 import {ALL_QUERY_FEATURES} from '../queries/queryFeatures';
 import {WIRE_VERSION} from '../queries/wireVersion';
 import {
@@ -10,6 +11,8 @@ import {
   readContractFile,
   writeContract,
 } from '../test-helpers/wire-contract/generate';
+import {allBuiltInShapes} from '../test-helpers/wire-contract/shapesLayer';
+import {builtInShapeIris} from '../utils/ShapeCatalog';
 import {schemaErrors} from '../test-helpers/wire-contract/jsonSchema';
 
 /**
@@ -47,7 +50,7 @@ describe('the wire contract', () => {
   });
 
   test('names every case once, and every feature has a case or a shape', () => {
-    const ids = contract.results.map(({id}) => id);
+    const ids = [...contract.results, ...contract.shapeResults].map(({id}) => id);
     expect(new Set(ids).size).toBe(ids.length);
     const {features} = JSON.parse(contract.files.get('features.json'));
     const empty = features.filter((f: {cases: string[]; shapes?: string[]}) => f.cases.length === 0 && !f.shapes?.length);
@@ -67,8 +70,11 @@ describe('the wire contract', () => {
 
   test('describes every envelope in its schema', () => {
     const schema = JSON.parse(readContractFile('schema/dsl-json.schema.json'));
-    const wrong = contract.results
-      .filter(({wire}) => wire !== undefined)
+    const synced = contract.shapeResults.flatMap(({id, plan = [], tasks = []}) =>
+      [...plan, ...tasks.flatMap(({exchanges}) => exchanges)].map(({wire}) => ({id, wire})),
+    );
+    expect(synced.length).toBeGreaterThan(0);
+    const wrong = [...contract.results.filter(({wire}) => wire !== undefined), ...synced]
       .flatMap(({id, wire}) => schemaErrors(schema, JSON.parse(wire)).map((error) => `${id}: ${error}`));
     expect(wrong).toEqual([]);
     const refused = [
@@ -78,6 +84,18 @@ describe('the wire contract', () => {
       {v: WIRE_VERSION, op: 'update', shape: 'urn:s', mode: 'for', data: {}},
     ];
     expect(refused.filter((json) => schemaErrors(schema, json).length === 0)).toEqual([]);
+  });
+
+  test('registers the built-in shapes core has, in its order', () => {
+    expect(allBuiltInShapes.map(({shape}) => shape.id)).toEqual(builtInShapeIris());
+  });
+
+  test('hashes every kind of metadata a shape sync writes', () => {
+    const source = ['syncShapes', 'singleOwnerConstraint'].map((name) => readFileSync(`src/shapes/${name}.ts`, 'utf8')).join('\n');
+    const written = new Set([...source.matchAll(/\bd\.(\w+) = /g)].map(([, key]) => key));
+    expect(written.size).toBeGreaterThan(40);
+    const canonical = contract.shapeResults.filter(({id}) => id.startsWith('shape-hash.shapes/')).map((c) => c.canonical).join('\n');
+    expect([...written].filter((key) => !canonical.includes(`"${key}":`))).toEqual([]);
   });
 
   test('uses every feature a query can require', () => {
