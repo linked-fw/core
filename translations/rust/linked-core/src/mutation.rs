@@ -878,9 +878,9 @@ impl<S> Create<S> {
 macro_rules! for_node {
     ($($name:ident)*) => {$(
         impl<S> $name<S> {
-            /// Says which node. The last target counts.
+            /// Says which node.
             pub fn for_node(mut self, node: impl Into<NodeId>) -> Self {
-                self.data.target = Some(Target::Node(node.into()));
+                self.data.aim(Target::Node(node.into()));
                 self
             }
         }
@@ -891,7 +891,7 @@ for_node!(Update Upsert);
 impl<S> Update<S> {
     /// Changes every node of the shape.
     pub fn for_all(mut self) -> Self {
-        self.data.target = Some(Target::All);
+        self.data.aim(Target::All);
         self
     }
 
@@ -902,22 +902,10 @@ impl<S> Update<S> {
 
 impl<S: Shape> Update<S> {
     /// Changes the nodes that meet a condition. Each `filter` adds one: the nodes meet them all.
+    /// It stands in place of `for_node` or `for_all`; the two together are refused.
     pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let node = Handle::wrap(Node::new(Trail::subject(self.data.shape)));
-        let condition = condition(node).into_condition();
-        let known = match self.data.target.take() {
-            Some(Target::Where(known)) => Some(known),
-            Some(target @ Target::Node(_)) => {
-                self.data.problems.push(
-                    "An update of one node by its id takes no condition: use filter() in place of for_node()."
-                        .to_owned(),
-                );
-                self.data.target = Some(target);
-                return self;
-            }
-            Some(Target::All) | None => None,
-        };
-        self.data.target = Some(Target::Where(narrow(known, condition)));
+        self.data.aim(Target::Where(condition(node).into_condition()));
         self
     }
 }
@@ -929,6 +917,25 @@ impl<S> Upsert<S> {
 }
 
 impl Draft {
+    /// Conditions add up, and the last of other targets counts. A target beside a condition is a
+    /// mistake that could change the wrong nodes.
+    fn aim(&mut self, target: Target) {
+        self.target = Some(match (self.target.take(), target) {
+            (Some(Target::Where(known)), Target::Where(condition)) => {
+                Target::Where(narrow(Some(known), condition))
+            }
+            (Some(Target::Where(_)), other) | (Some(other), Target::Where(_)) => {
+                self.problems.push(
+                    "An update is for the nodes that meet a condition, or for named ones, or for all: use filter(), \
+                     for_node() or for_all(), and not two of them."
+                        .to_owned(),
+                );
+                other
+            }
+            (_, target) => target,
+        });
+    }
+
     fn write(&self, op: &str) -> Result<Json> {
         Error::many(ErrorKind::Query, self.problems.clone())?;
         let Some(target) = &self.target else {
@@ -1026,24 +1033,19 @@ impl<S: Shape> Delete<S> {
         Delete::new(Some(S::shape()), Which::Ids { ids: node.into_ids(), keep_incoming: true })
     }
 
-    /// Deletes only the nodes that also meet this condition: in addition to that of
-    /// [`delete_where`](Mutations::delete_where), or as the first one after
-    /// [`delete_all`](Mutations::delete_all).
+    /// Deletes only the nodes that also meet this condition, besides that of
+    /// [`delete_where`](Mutations::delete_where).
     pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let node = Handle::wrap(Node::new(Trail::subject(S::shape())));
         let condition = condition(node).into_condition();
-        let known = match &self.data.mode {
-            Which::Where(known) => Some(known.clone()),
-            Which::All => None,
-            Which::Ids { .. } => {
-                self.data.problems.push(
-                    "A delete by id takes no condition: use delete_where() to choose nodes by what they hold."
-                        .to_owned(),
-                );
-                return self;
-            }
-        };
-        self.data.mode = Which::Where(narrow(known, condition));
+        match &mut self.data.mode {
+            Which::Where(known) => *known = narrow(Some(known.clone()), condition),
+            Which::Ids { .. } | Which::All => self.data.problems.push(
+                "A delete by id, or of all nodes, takes no condition: use delete_where() to choose nodes by what \
+                 they hold."
+                    .to_owned(),
+            ),
+        }
         self
     }
 }

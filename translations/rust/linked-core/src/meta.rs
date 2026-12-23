@@ -152,6 +152,13 @@ pub(crate) fn escape_pattern(pattern: &str) -> String {
     out
 }
 
+/// Flags in the order in which JavaScript gives them back.
+fn sorted_flags(flags: &str) -> String {
+    let mut flags: Vec<char> = flags.chars().collect();
+    flags.sort_unstable();
+    flags.into_iter().collect()
+}
+
 impl Pattern {
     /// The expression, with `/` and line ends escaped as JavaScript writes them.
     pub fn source(&self) -> &str {
@@ -163,11 +170,23 @@ impl Pattern {
         &self.flags
     }
 
-    pub(crate) fn compile(&self) -> Result<regress::Regex, String> {
-        let flags: String = self.flags.chars().filter(|flag| !"gy".contains(*flag)).collect();
-        if let Some(unknown) = flags.chars().find(|flag| !"imsu".contains(*flag)) {
-            return Err(format!("the pattern flag '{unknown}' is not one of i, m, s, u"));
+    /// Whether a text matches somewhere, as in JavaScript: without the flag `u`, a character
+    /// outside of the first 65,536 counts as two.
+    pub(crate) fn matches(&self, regex: &regress::Regex, text: &str) -> bool {
+        if self.flags.contains(['u', 'v']) {
+            return regex.find(text).is_some();
         }
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let found = regex.find_from_ucs2(&units, 0).next().is_some();
+        found
+    }
+
+    pub(crate) fn compile(&self) -> Result<regress::Regex, String> {
+        if let Some(unknown) = self.flags.chars().find(|flag| !"dgimsuvy".contains(*flag)) {
+            return Err(format!("the pattern flag '{unknown}' is not one of JavaScript"));
+        }
+        // These say how to search and what to report, not what matches.
+        let flags: String = self.flags.chars().filter(|flag| !"dgy".contains(*flag)).collect();
         regress::Regex::with_flags(&self.source, flags.as_str())
             .map_err(|error| format!("the pattern /{}/ is not a regular expression: {error}", self.source))
     }
@@ -857,7 +876,7 @@ impl PropertyDef {
     term_setters!(group equals disjoint less_than less_than_or_equals);
 
     pub fn pattern(mut self, source: &str, flags: &str) -> Self {
-        self.details.pattern = Some(Pattern { source: escape_pattern(source), flags: flags.to_owned() });
+        self.details.pattern = Some(Pattern { source: escape_pattern(source), flags: sorted_flags(flags) });
         self
     }
 
@@ -893,6 +912,7 @@ impl PropertyDef {
                 "Property label '{label}' is reserved: names that start with `$` are facts about the node."
             ));
         }
+        problems.extend(name_problem(&label).map(|problem| format!("{place}: {problem}")));
         if ["and", "or", "not"].contains(&label.as_str()) {
             problems.push(format!(
                 "Property label '{label}' is reserved: `and`, `or` and `not` combine conditions on the wire. \
@@ -982,6 +1002,14 @@ impl PropertyDef {
         }
         (property, problems)
     }
+}
+
+/// The JSON of the TypeScript library has names that are whole numbers in another order than they
+/// are written.
+pub(crate) fn name_problem(name: &str) -> Option<String> {
+    let is_index = !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit());
+    is_index
+        .then(|| format!("\"{name}\" cannot be a name, because it is a number: use \"n{name}\" or a word."))
 }
 
 /// A field that reads one value must have at most one, and a field that reads several must be able

@@ -7,7 +7,10 @@ use std::sync::Mutex;
 use std::task::{Context as TaskContext, Poll, Waker};
 
 use linked_core::{expr, prelude::*, registry};
-use linked_core::{nested, Context, Dataset, Date, DateTime, FieldSet, QueryKind, Request, Select};
+use linked_core::{
+    fields, nested, Anything, Context, Dataset, Date, DateTime, FieldSet, QueryKind, Request, Resource,
+    Select,
+};
 
 #[derive(Shape)]
 #[shape(target_class = "https://example.org/Person")]
@@ -39,7 +42,7 @@ fn json(query: impl Query) -> String {
     query.to_json().expect("a valid query")
 }
 
-fn condition(query: Select<Person>) -> String {
+fn condition(query: impl Query) -> String {
     let json = json(query);
     json.split_once(r#""where":"#).expect("a condition").1.trim_end_matches('}').to_owned()
 }
@@ -235,18 +238,147 @@ fn an_update_does_not_count() {
 }
 
 #[test]
-fn a_prefix_works_in_a_target_and_not_in_data() {
+fn ids_are_written_as_given_and_a_prefix_only_when_asked() {
     linked_core::register_prefix("dsl", "https://data.example.org/");
     let query = json(Person::create(|p| p.name().set("Moa")).with_id("dsl:moa"));
     assert!(query.contains(r#""__id":"dsl:moa""#), "{query}");
-    assert!(json(Person::get("dsl:moa")).contains("https://data.example.org/moa"));
+    let queries = |id: linked_core::NodeId| {
+        [
+            json(Person::get(id.clone())),
+            json(Person::update(|p| p.name().set("Moa")).for_node(id.clone())),
+            json(Person::upsert(|p| p.name().set("Moa")).for_node(id.clone())),
+            json(Person::delete(id)),
+        ]
+    };
+    for query in queries("dsl:moa".into()) {
+        assert!(query.contains("\"dsl:moa\""), "{query}");
+    }
+    for query in queries(prefixed("dsl:moa")) {
+        assert!(query.contains("\"https://data.example.org/moa\""), "{query}");
+    }
 }
 
 #[test]
 fn an_unknown_prefix_says_how_to_register_it() {
-    let text = refusal(Person::get("nowhere:moa"));
+    let text = refusal(Person::get(prefixed("nowhere:moa")));
     assert!(text.contains("register_prefix(\"nowhere\""), "{text}");
-    assert_eq!(refusal(Person::get("")), "An IRI cannot be empty.");
+    assert_eq!(refusal(Person::get("")), "The id of a node cannot be empty.");
+}
+
+#[test]
+fn filters_add_up() {
+    let both = || Person::query().filter(|p| p.name().eq("Moa") & p.height().gt(1));
+    assert_eq!(
+        json(Person::query().filter(|p| p.name().eq("Moa")).filter(|p| p.height().gt(1))),
+        json(both())
+    );
+    let update = || Person::update(|p| p.name().set("Mo"));
+    assert_eq!(
+        json(update().filter(|p| p.name().eq("Moa")).filter(|p| p.height().gt(1))),
+        json(update().filter(|p| p.name().eq("Moa") & p.height().gt(1))),
+    );
+    assert_eq!(
+        json(Person::delete_where(|p| p.name().eq("Moa")).filter(|p| p.height().gt(1))),
+        json(Person::delete_where(|p| p.name().eq("Moa") & p.height().gt(1))),
+    );
+    // Three in a row are one flat `and`, as in core, and a quantifier goes first.
+    let three = Person::query()
+        .filter(|p| p.name().eq("Moa"))
+        .filter(|p| p.height().gt(1))
+        .filter(|p| p.friends().any(|f| f.name().eq("Jinx")));
+    let first = Person::query()
+        .filter(|p| p.friends().any(|f| f.name().eq("Jinx")) & (p.name().eq("Moa") & p.height().gt(1)));
+    assert_eq!(json(three), json(first));
+}
+
+#[test]
+fn a_target_and_a_condition_exclude_each_other() {
+    let update = || Person::update(|p| p.name().set("Mo"));
+    for query in [
+        update().for_node("urn:moa").filter(|p| p.height().gt(1)),
+        update().filter(|p| p.height().gt(1)).for_node("urn:moa"),
+        update().for_all().filter(|p| p.height().gt(1)),
+        update().filter(|p| p.height().gt(1)).for_all(),
+    ] {
+        assert!(refusal(query).contains("not two of them"));
+    }
+    assert!(refusal(Person::delete("urn:moa").filter(|p| p.height().gt(1))).contains("delete_where()"));
+    assert!(refusal(Person::delete_all().filter(|p| p.height().gt(1))).contains("delete_where()"));
+}
+
+#[test]
+fn a_context_has_the_value_it_had_when_it_was_given() {
+    let user = Person::context("user");
+    let query = Person::query().for_node(&user);
+    let known = user.with_value("urn:moa");
+    assert!(json(query).contains(r#""subject":{"@ctx":"user"}"#));
+    assert!(json(Person::query().for_node(&known)).contains(r#""subject":"urn:moa""#));
+}
+
+#[test]
+fn a_name_is_no_number() {
+    assert!(refusal(Person::select(|p| p.name().named("2"))).contains("\"n2\""));
+}
+
+#[test]
+fn having_compares_the_key_of_a_group_as_a_whole() {
+    let groups = Person::select(|p| fields! { friend: p.friends(), kind: p.types(), people: expr::count() })
+        .group_by(["friend", "kind"])
+        .having("friend", |friend| friend.eq(iri("urn:moa")))
+        .having("kind", |kind| kind.eq(iri("urn:Kind")));
+    let text = json(groups);
+    assert!(
+        text.ends_with(r#""having":{"friends":{"@id":"urn:moa"},"$type":{"@id":"urn:Kind"}}}"#),
+        "{text}"
+    );
+}
+
+#[derive(Shape)]
+struct Sample {
+    #[property(path = "https://example.org/sign", pattern = "^.{2}$")]
+    sign: Option<String>,
+    #[property(path = "https://example.org/letter", pattern = "^.$", pattern_flags = "u")]
+    letter: Option<String>,
+    #[property(path = "https://example.org/word", pattern = r"^\s\w+$", pattern_flags = "gyi")]
+    word: Option<String>,
+    #[property(path = "https://example.org/origin", node_kind = IriOrLiteral)]
+    origin: Vec<Anything>,
+    #[property(path = "https://example.org/kind", class = "https://example.org/UnknownClass")]
+    kind: Vec<Resource>,
+}
+
+#[test]
+fn a_pattern_has_the_meaning_it_has_in_javascript() {
+    let sign = |text: &str| Sample::create(|s| s.sign().set(text)).to_json();
+    assert!(sign("🎉").is_ok(), "two UTF-16 units");
+    assert!(sign("é").is_err());
+    let letter = |text: &str| Sample::create(|s| s.letter().set(text)).to_json();
+    assert!(letter("🎉").is_ok());
+    assert!(letter("ab").is_err());
+    // A no-break space is white space there, and `\w` has no accents.
+    let word = |text: &str| Sample::create(|s| s.word().set(text)).to_json();
+    assert!(word("\u{a0}abc").is_ok());
+    assert!(word(" é").is_err());
+}
+
+#[test]
+fn what_can_be_a_literal_compares_with_one() {
+    let text = json(Sample::query().filter(|s| s.origin().literal().eq("notes")));
+    assert!(text.contains(r#"{"origin":"notes"}"#), "{text}");
+    let text = json(Sample::query().filter(|s| s.origin().any(|o| o.eq(iri("urn:a")))));
+    assert!(text.contains(r#"{"origin.as(Shape).some":{"":{"@id":"urn:a"}}}"#), "{text}");
+}
+
+#[test]
+fn a_class_without_a_known_shape_is_no_guess() {
+    let query = || Sample::query().filter(|s| s.kind().any(|k| k.label().eq("x")));
+    let text = refusal(query());
+    assert!(
+        text.contains("https://example.org/UnknownClass") && text.contains("registry::register"),
+        "{text}"
+    );
+    registry::class_without_shape("https://example.org/UnknownClass");
+    assert!(condition(query()).contains(r#""kind.as(Shape).some""#));
 }
 
 #[test]
@@ -265,7 +397,7 @@ fn numbers_that_json_cannot_hold_are_refused() {
 #[test]
 fn debug_shows_the_query_or_what_is_wrong_with_it() {
     assert!(format!("{:?}", Person::query()).contains("shape"));
-    assert!(format!("{:?}", Person::get("nowhere:moa")).contains("Unknown prefix"));
+    assert!(format!("{:?}", Person::get(prefixed("nowhere:moa"))).contains("Unknown prefix"));
 }
 
 #[test]

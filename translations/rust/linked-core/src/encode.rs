@@ -5,7 +5,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::group::Grouping;
 use crate::handle::{context_problem, member_shape, PathFilter, Trail};
 use crate::json::{Json, Object};
-use crate::meta::{PropertyMeta, ShapeMeta};
+use crate::meta::{name_problem, PropertyMeta, ShapeMeta};
 use crate::select::{Field, Item, Minus, Order, SelectData, Sub, Subject};
 use crate::WIRE_VERSION;
 
@@ -188,6 +188,9 @@ impl Encoder {
 
     fn field(&mut self, field: &Field, shape: &'static ShapeMeta) -> Json {
         let name = field.name.as_ref().map(Json::string);
+        if let Some(problem) = field.name.as_deref().and_then(name_problem) {
+            self.problem(problem);
+        }
         let (trail, sub, counted) = match &field.item {
             Item::Computed(ast) => {
                 let mut out = Object::new();

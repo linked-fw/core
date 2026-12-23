@@ -16,7 +16,7 @@ time = ["dep:time"]
 
 [dependencies]
 linked-core-derive = { path = "../linked-core-derive", version = "0.1.0" }
-regress = { version = "0.10", default-features = false, features = ["std"] }
+regress = { version = "0.10", default-features = false, features = ["std", "utf16"] }
 chrono = { version = "0.4", optional = true, default-features = false }
 time = { version = "0.3", optional = true, default-features = false }
 

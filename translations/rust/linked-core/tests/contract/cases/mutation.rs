@@ -283,7 +283,8 @@ pub fn update_bulk(t: &mut Feature) {
     );
     t.case("where-computed", archived().filter(|p| p.name().len().gt(3)));
     t.case("all-after-one", chess().for_node(entity("p1")).for_all());
-    t.case("one-after-where", chess().filter(|p| p.name().eq("Moa")).for_node(entity("p1")));
+    // In core the later target counts. Here a condition and a target together are refused.
+    t.case("one-after-where", chess().for_node(entity("p1")));
 }
 
 pub fn upsert(t: &mut Feature) {

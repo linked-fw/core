@@ -264,7 +264,7 @@ fn text_problem(property: &PropertyMeta, value: &Ast) -> Option<String> {
         return Some(format!("must be at most {most} character(s), but was given {length}."));
     }
     let (regex, pattern) = (property.regex.as_ref()?, details.pattern.as_ref()?);
-    if regex.find(text).is_some() {
+    if pattern.matches(regex, text) {
         return None;
     }
     Some(format!("must match /{}/{}, but was given \"{text}\".", pattern.source, pattern.flags))

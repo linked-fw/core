@@ -112,30 +112,30 @@ error[E0599]: `linked_core::Upsert<shapes::Person>` is not an iterator
            `linked_core::Upsert<shapes::Person>: Iterator`
            which is required by `&mut linked_core::Upsert<shapes::Person>: Iterator`
 
-error[E0599]: no method named `with_id` found for struct `linked_core::Upsert<S>` in the current scope
-  --> tests/refused/mutations.rs:30:53
+error[E0599]: no associated function or constant named `shape` found for struct `String` in the current scope
+  --> tests/refused/mutations.rs:30:65
    |
-30 |     let _ = Person::upsert(|p| p.name().set("Moa")).with_id(one);
+30 |     let _ = linked_core::registry::current().sync_shape(String::shape().id());
+   |                                                                 ^^^^^ associated function or constant not found in `String`
+   |
+note: if you're trying to build a new `String` consider using one of the following associated functions:
+      String::new
+      String::with_capacity
+      String::try_with_capacity
+      String::from_utf8
+      and $N others
+  --> $RUST/alloc/src/string.rs
+
+error[E0599]: no method named `with_id` found for struct `linked_core::Upsert<S>` in the current scope
+  --> tests/refused/mutations.rs:32:53
+   |
+32 |     let _ = Person::upsert(|p| p.name().set("Moa")).with_id(one);
    |                                                     ^^^^^^^ method not found in `linked_core::Upsert<shapes::Person>`
 
-error[E0107]: struct takes 0 generic arguments but 1 generic argument was supplied
-  --> tests/refused/mutations.rs:32:13
-   |
-32 |     let _ = Delete::<Person>::new();
-   |             ^^^^^^---------- help: remove the unnecessary generics
-   |             |
-   |             expected 0 generic arguments
-   |
-note: struct defined here, with 0 generic parameters
-  --> src/mutation.rs
-   |
-   | pub struct Delete {
-   |            ^^^^^^
-
 error[E0624]: associated function `new` is private
-  --> tests/refused/mutations.rs:32:31
+  --> tests/refused/mutations.rs:34:31
    |
-32 |     let _ = Delete::<Person>::new();
+34 |     let _ = Delete::<Person>::new();
    |                               ^^^ private associated function
    |
   ::: src/mutation.rs
@@ -144,9 +144,9 @@ error[E0624]: associated function `new` is private
    |     -------------------------------------------------------------- private associated function defined here
 
 error[E0061]: this function takes 2 arguments but 0 arguments were supplied
-  --> tests/refused/mutations.rs:32:13
+  --> tests/refused/mutations.rs:34:13
    |
-32 |     let _ = Delete::<Person>::new();
+34 |     let _ = Delete::<Person>::new();
    |             ^^^^^^^^^^^^^^^^^^^^^-- two arguments of type `Option<&'static ShapeMeta>` and `linked_core::mutation::Which` are missing
    |
 note: associated function defined here
@@ -156,52 +156,37 @@ note: associated function defined here
    |        ^^^
 help: provide the arguments
    |
-32 |     let _ = Delete::<Person>::new(/* Option<&'static ShapeMeta> */, /* linked_core::mutation::Which */);
+34 |     let _ = Delete::<Person>::new(/* Option<&'static ShapeMeta> */, /* linked_core::mutation::Which */);
    |                                   ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-error[E0599]: no method named `into_graph` found for struct `linked_core::Delete` in the current scope
-  --> tests/refused/mutations.rs:34:33
+error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S>` in the current scope
+  --> tests/refused/mutations.rs:36:33
    |
-34 |     let _ = Person::delete(one).into_graph(graph);
-   |                                 ^^^^^^^^^^ method not found in `linked_core::Delete`
+36 |     let _ = Person::delete(one).into_graph(graph);
+   |                                 ^^^^^^^^^^ method not found in `linked_core::Delete<shapes::Person>`
 
-error[E0599]: `linked_core::Delete` is not an iterator
-  --> tests/refused/mutations.rs:36:35
-   |
-36 |     let _ = Resource::delete(one).filter(|p| p.is_iri());
-   |                                   ^^^^^^ `linked_core::Delete` is not an iterator
-   |
-  ::: src/mutation.rs
-   |
-   | pub struct Delete {
-   | ----------------- doesn't satisfy `linked_core::Delete: Iterator`
-   |
-   = note: the following trait bounds were not satisfied:
-           `linked_core::Delete: Iterator`
-           which is required by `&mut linked_core::Delete: Iterator`
-
-error[E0599]: no method named `for_all` found for struct `linked_core::Delete` in the current scope
-  --> tests/refused/mutations.rs:38:35
-   |
-38 |     let _ = Resource::delete(one).for_all();
-   |                                   ^^^^^^^ method not found in `linked_core::Delete`
-
-error[E0599]: no method named `into_graph` found for struct `linked_core::Delete` in the current scope
+error[E0599]: no method named `for_all` found for struct `linked_core::Delete<S>` in the current scope
   --> tests/refused/mutations.rs:40:35
    |
-40 |     let _ = Resource::delete(one).into_graph(graph);
-   |                                   ^^^^^^^^^^ method not found in `linked_core::Delete`
+40 |     let _ = Resource::delete(one).for_all();
+   |                                   ^^^^^^^ method not found in `linked_core::Delete<Resource>`
+
+error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S>` in the current scope
+  --> tests/refused/mutations.rs:42:35
+   |
+42 |     let _ = Resource::delete(one).into_graph(graph);
+   |                                   ^^^^^^^^^^ method not found in `linked_core::Delete<Resource>`
 
 error[E0599]: no associated function or constant named `upsert` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:42:25
+  --> tests/refused/mutations.rs:44:25
    |
-42 |     let _ = DraftGraph::upsert(|_| ());
+44 |     let _ = DraftGraph::upsert(|_| ());
    |                         ^^^^^^ associated function or constant not found in `DraftGraph`
 
 error[E0599]: no associated function or constant named `delete_all` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:44:25
+  --> tests/refused/mutations.rs:46:25
    |
-44 |     let _ = DraftGraph::delete_all();
+46 |     let _ = DraftGraph::delete_all();
    |                         ^^^^^^^^^^ associated function or constant not found in `DraftGraph`
    |
 help: there is an associated function `delete` with a similar name
@@ -211,21 +196,21 @@ help: there is an associated function `delete` with a similar name
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0599]: no associated function or constant named `delete_where` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:46:25
+  --> tests/refused/mutations.rs:48:25
    |
-46 |     let _ = DraftGraph::delete_where(|g| g.is_iri());
+48 |     let _ = DraftGraph::delete_where(|g| g.is_iri());
    |                         ^^^^^^^^^^^^ associated function or constant not found in `DraftGraph`
    |
 help: there is an associated function `delete` with a similar name
    |
-46 -     let _ = DraftGraph::delete_where(|g| g.is_iri());
-46 +     let _ = DraftGraph::delete(|g| g.is_iri());
+48 -     let _ = DraftGraph::delete_where(|g| g.is_iri());
+48 +     let _ = DraftGraph::delete(|g| g.is_iri());
    |
 
 error[E0277]: `{integer}` cannot be stored in a property that holds `linked_core::expr::kind::Text`
-  --> tests/refused/mutations.rs:48:45
+  --> tests/refused/mutations.rs:50:45
    |
-48 |     let _ = Person::update(|p| p.name().set(1));
+50 |     let _ = Person::update(|p| p.name().set(1));
    |                                         --- ^ expected a `linked_core::expr::kind::Text` value here
    |                                         |
    |                                         required by a bound introduced by this call
@@ -249,9 +234,9 @@ note: required by a bound in `linked_core::mutation::<impl Prop<K>>::set`
    |                                   ^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Prop<K>>::set`
 
 error[E0277]: `&str` cannot be stored in a relation
-  --> tests/refused/mutations.rs:49:52
+  --> tests/refused/mutations.rs:51:52
    |
-49 |     let _ = Person::update(|p| p.best_friend().set("Moa"));
+51 |     let _ = Person::update(|p| p.best_friend().set("Moa"));
    |                                                --- ^^^^^ expected a node
    |                                                |
    |                                                required by a bound introduced by this call
@@ -275,17 +260,17 @@ note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S>>
    = note: this error originates in the macro `anything` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0599]: no method named `add` found for struct `Prop<K, C>` in the current scope
-  --> tests/refused/mutations.rs:50:47
+  --> tests/refused/mutations.rs:52:47
    |
-50 |     let _ = Person::update(|p| p.nick_names().add("Mo"));
+52 |     let _ = Person::update(|p| p.nick_names().add("Mo"));
    |                                -              ^^^ method not found in `Prop<linked_core::expr::kind::Text, Many>`
    |                                |
    |                                method `add` is available on `&PersonFields`
 
 error[E0277]: `Prop<linked_core::expr::kind::Text>` cannot be stored in a property that holds `linked_core::expr::kind::Text`
-  --> tests/refused/mutations.rs:51:45
+  --> tests/refused/mutations.rs:53:45
    |
-51 |     let _ = Person::update(|p| p.name().set(p.hobby()));
+53 |     let _ = Person::update(|p| p.name().set(p.hobby()));
    |                                         --- ^^^^^^^^^ expected a `linked_core::expr::kind::Text` value here
    |                                         |
    |                                         required by a bound introduced by this call

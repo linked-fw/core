@@ -4,7 +4,8 @@
 use std::sync::OnceLock;
 
 use crate::dynamic::Dynamic;
-use crate::handle::{Cardinality, Node};
+use crate::expr::kind;
+use crate::handle::{Cardinality, Node, Prop};
 use crate::iri::{iri, xsd, NodeId, NodeIds};
 use crate::meta::{FieldSpec, PropertyDef, PropertyMeta, ShapeDef, ShapeMeta, ValueSpec};
 use crate::mutation::Delete;
@@ -31,6 +32,14 @@ pub enum Resource {}
 /// Any node or literal: the type of a property without a declared kind of value.
 #[derive(Clone, Copy, Debug)]
 pub enum Anything {}
+
+impl<C: Cardinality> Node<Anything, C> {
+    /// The values that are literals, to compare them: `note.sources().literal().eq("field notes")`.
+    /// A property of [`Anything`] reads as nodes, and compares with nodes, without it.
+    pub fn literal(&self) -> Prop<kind::Any, C> {
+        Prop::new(self.trail.clone())
+    }
+}
 
 impl Resource {
     /// Asks whether anything is known about this node.
