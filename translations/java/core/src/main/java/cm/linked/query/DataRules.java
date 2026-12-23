@@ -130,8 +130,8 @@ final class DataRules {
                 ShapeDefinition expected = property.valueShape();
                 NodeData.State node = nested.state();
                 if (expected != null && !node.shape.isOrExtends(expected)) {
-                    report(at, "'" + property.label() + "' takes a " + expected.name() + "; a " + node.shape.name()
-                            + " is not one.");
+                    report(at, "'" + property.label() + "' takes nodes of " + expected.name() + "; " + node.shape.name()
+                            + " does not extend it.");
                 } else {
                     checkNode(node, at + ".");
                 }

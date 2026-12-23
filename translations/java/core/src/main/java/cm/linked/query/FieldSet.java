@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -68,7 +69,11 @@ public final class FieldSet extends Selection implements Fragment {
         return new FieldSet(root, all(root, depth, new HashSet<>(Set.of(root.id()))));
     }
 
-    /** The fields of several sets of one shape, each path once. */
+    /**
+     * The fields of several sets of one shape, each path once.
+     *
+     * @throws IllegalArgumentException when the sets are of different shapes, or hold two different computed fields
+     */
     public static FieldSet merge(FieldSet... sets) {
         if (sets.length == 0) {
             throw new IllegalArgumentException("FieldSet.merge needs at least one set.");
@@ -82,7 +87,10 @@ public final class FieldSet extends Selection implements Fragment {
                         + " and " + set.shape.name() + ".");
             }
             for (Field field : set.fields) {
-                if (field.path() == null || seen.add(field.path().labels() + (field.count() ? ":count" : ""))) {
+                boolean unseen = field.path() == null
+                        ? addsComputed(shape, merged, field)
+                        : seen.add(field.path().labels() + (field.count() ? ":count" : ""));
+                if (unseen) {
                     merged.add(field);
                 }
             }
@@ -102,9 +110,26 @@ public final class FieldSet extends Selection implements Fragment {
                 .labels()));
         List<Field> longer = new ArrayList<>(fields);
         other.fields.stream()
-                .filter(field -> field.path() == null || !present.contains(field.path().labels()))
+                .filter(field -> field.path() == null
+                        ? addsComputed(shape, fields, field)
+                        : !present.contains(field.path().labels()))
                 .forEach(longer::add);
         return new FieldSet(shape, longer);
+    }
+
+    /** Whether a computed field is new. Sets that meet hold one at most: nothing tells two of them apart. */
+    private static boolean addsComputed(ShapeDefinition shape, List<Field> present, Field computed) {
+        Optional<Field> first =
+                present.stream().filter(field -> field.path() == null).findFirst();
+        if (first.isEmpty()) {
+            return true;
+        }
+        String known = Encoder.encodeFields(shape, List.of(first.get()));
+        if (!known.equals(Encoder.encodeFields(shape, List.of(computed)))) {
+            throw new IllegalArgumentException("Field sets that are put together hold one computed field at most. Name "
+                    + "all computed fields in one FieldSet.of(shape, p -> fields(…)).");
+        }
+        return false;
     }
 
     /** The set with paths from a relation on: {@code addUnder("friends", "name", "hobby")}. */

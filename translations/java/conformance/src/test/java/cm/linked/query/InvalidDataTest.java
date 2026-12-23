@@ -48,7 +48,7 @@ class InvalidDataTest {
     void refusesANodeOfAnotherShape() {
         String message = refusal(() -> Person_.create(p -> p.bestFriend(Dog_.data().guardDogLevel(1))))
                 .getMessage();
-        assertTrue(message.contains("takes a Person; a Dog is not one"), message);
+        assertTrue(message.contains("takes nodes of Person; Dog does not extend it"), message);
     }
 
     @Test

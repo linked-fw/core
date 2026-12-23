@@ -110,6 +110,20 @@ class QueryTest {
     }
 
     @Test
+    void refusesWhatWouldBeLost() {
+        assertTrue(message(IllegalArgumentException.class, () -> Person_.select()
+                        .minus(p -> p.friends().filter(f -> f.name.eq("Moa")).name))
+                .contains("any("));
+        FieldSet length = FieldSet.of(Person_.SHAPE, p -> p.name.length().as("length"));
+        FieldSet upper = FieldSet.of(Person_.SHAPE, p -> p.name.upper().as("upper"));
+        assertTrue(message(IllegalArgumentException.class, () -> FieldSet.merge(length, upper))
+                .contains("one computed field at most"));
+        assertTrue(message(IllegalArgumentException.class, () -> length.add(upper))
+                .contains("one computed field at most"));
+        assertEquals(length.toJson(), FieldSet.merge(length, length).toJson());
+    }
+
+    @Test
     void expandsPrefixesInSubjectsOnly() {
         Prefixes.register("people", "https://people.example/");
         assertTrue(Person_.exists("people:moa").toJson().contains("https://people.example/moa"));

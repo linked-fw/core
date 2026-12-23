@@ -91,7 +91,9 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
         for (Selection item : SortKeys.items((Selection) exclusion)) {
             Route route = SortKeys.route(item);
             if (route == null || route.filter != null) {
-                throw new IllegalArgumentException("minus takes a condition, or plain paths.");
+                throw new IllegalArgumentException("minus takes a condition, or plain paths: a filter is "
+                        + "lost here and a computed value has no form. Write the filter as a condition, such as "
+                        + "p.friends().any(f -> …).");
             }
             paths.add(route.selectable());
         }
