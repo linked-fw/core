@@ -4354,7 +4354,7 @@ function ownedSubtreeBlocks(
       if (hop.typeClasses?.length === 1) {
         reach.push(tripleOf(at, iriTerm(RDF_TYPE), iriTerm(hop.typeClasses[0])));
       } else if (hop.typeClasses) {
-        reach.push(tripleOf(at, iriTerm(RDF_TYPE), varTerm(`${name}t`)));
+        reach.push({...tripleOf(at, iriTerm(RDF_TYPE), varTerm(`${name}t`)), classVariable: true});
         filters.push({
           kind: 'in_expr',
           negated: false,
@@ -5084,7 +5084,8 @@ export function updateSubjectTypedAsk(
       .join(' ');
     return `ASK { VALUES ?g { ${values} } GRAPH ?g { ${typed} } }`;
   }
-  return query.graph === undefined ? `ASK { ${typed} }` : `ASK { GRAPH ${iri(query.graph)} { ${typed} } }`;
+  const graph = query.graph ?? options?.defaultGraphName;
+  return graph === undefined ? `ASK { ${typed} }` : `ASK { GRAPH ${iri(graph)} { ${typed} } }`;
 }
 
 /**
@@ -5162,15 +5163,18 @@ export function deleteWhereToSparql(
  * The default-graph side and the named-graph side bind their own variables, so a solution of one
  * leaves the other's template triples unbound, and a DELETE template triple a solution leaves
  * unbound is skipped. The sides of each are a UNION, so their matches add up instead of
- * multiplying. `GRAPH ?g` never binds `graphs.union` or a store's own name for the default graph.
+ * multiplying. `GRAPH ?g` never binds `graphs.union` or a store's own name for the default graph,
+ * unless the default graph is itself a named graph (`SparqlOptions.defaultGraphName`): then only the
+ * named-graph side is written, which reads it too.
  *
  * Structure is never touched: the named-graph side skips the graph registry (`graphs.registry`)
  * and every graph the registry records as a shapes or an ontology graph (`core:ShapesGraph`,
- * `core:OntologyGraph`), which only graph queries write.
+ * `core:OntologyGraph`), which only graph queries write, and the graphs that hold what the store
+ * derives (`SparqlOptions.derivedGraphs`).
  */
 export function deleteShapelessToAlgebra(
   query: IRDeleteShapelessMutation,
-  _options?: SparqlCompileOptions,
+  options?: SparqlCompileOptions,
 ): SparqlDeleteInsertPlan {
   if (!query.ids?.length) throw new Error('deleteShapelessToAlgebra: a shapeless delete needs at least one id.');
   const ids = query.ids.map(({id}) => {
@@ -5192,24 +5196,26 @@ export function deleteShapelessToAlgebra(
     tripleOf(node, varTerm('p_del'), varTerm('o_del')),
     tripleOf(varTerm('s_del'), varTerm('p2_del'), node),
   );
+  const named = dataGraphsOnly({type: 'graph', variable: 'g_del', inner: inNamed.where}, options?.derivedGraphs);
+  const everyGraphIsNamed = !!options?.defaultGraphName;
   return {
     type: 'delete_insert',
-    deletePatterns: inDefault.triples,
+    deletePatterns: everyGraphIsNamed ? [] : inDefault.triples,
     deleteInGraphs: [{variable: 'g_del', triples: inNamed.triples}],
     insertPatterns: [],
     whereAlgebra: {
       type: 'join',
       left: {type: 'values', variable: 'x_del', iris: ids},
-      right: unionOf([inDefault.where, dataGraphsOnly({type: 'graph', variable: 'g_del', inner: inNamed.where})]),
+      right: everyGraphIsNamed ? named : unionOf([inDefault.where, named]),
     },
   };
 }
 
 /**
- * `inner` (a `GRAPH ?g_del` pattern) kept to data graphs: `?g_del` is not the registry, and the
- * registry records it as no shapes or ontology graph.
+ * `inner` (a `GRAPH ?g_del` pattern) kept to data graphs: `?g_del` is not the registry or one of
+ * `derived`, and the registry records it as no shapes or ontology graph.
  */
-function dataGraphsOnly(inner: SparqlAlgebraNode): SparqlAlgebraNode {
+function dataGraphsOnly(inner: SparqlAlgebraNode, derived: readonly string[] = []): SparqlAlgebraNode {
   const g = varTerm('g_del');
   const structureRecord: SparqlAlgebraNode = {
     type: 'join',
@@ -5217,7 +5223,7 @@ function dataGraphsOnly(inner: SparqlAlgebraNode): SparqlAlgebraNode {
     right: {
       type: 'graph',
       iri: graphs.registry,
-      inner: {type: 'bgp', triples: [tripleOf(g, iriTerm(RDF_TYPE), varTerm('structure_del'))]},
+      inner: {type: 'bgp', triples: [{...tripleOf(g, iriTerm(RDF_TYPE), varTerm('structure_del')), classVariable: true}]},
     },
   };
   return {
@@ -5225,7 +5231,7 @@ function dataGraphsOnly(inner: SparqlAlgebraNode): SparqlAlgebraNode {
     expression: {kind: 'exists_expr', negated: true, pattern: structureRecord},
     inner: {
       type: 'filter',
-      expression: {kind: 'in_expr', negated: true, value: {kind: 'variable_expr', name: 'g_del'}, list: [{kind: 'iri_expr', value: graphs.registry}]},
+      expression: {kind: 'in_expr', negated: true, value: {kind: 'variable_expr', name: 'g_del'}, list: [graphs.registry, ...derived].map((value) => ({kind: 'iri_expr', value}))},
       inner,
     },
   };

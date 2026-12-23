@@ -92,6 +92,8 @@ export type ReadGraphScope =
  *   and in `VALUES`); a subject that reads only the default graph is plain triples, one graph
  *   `GRAPH <iri>`, and any other set `VALUES ?g { … }` with the default graph under the store's
  *   name for it (`SparqlOptions.mapGraphName(graphs.default)`; refused without one).
+ * - A store that checks types through the hierarchy (`SparqlOptions.typeChecks`): never `FROM
+ *   NAMED`, which would hide the hierarchy; every subject with several graphs gets `VALUES`.
  */
 export function scopeAlgebraToGraphs(
   algebra: SparqlAlgebraNode,
@@ -110,6 +112,8 @@ export function scopeAlgebraToGraphs(
       );
     }
     for (const name of set) {
+      // Read without GRAPH (see `storeForm.ts`).
+      if (name === graphs.union && options?.unionGraph && set.length === 1) continue;
       if (STORE_RESOLVED_NAMES.has(name)) {
         throw new Error(
           `<${name}> is a portable graph name a store resolves (SparqlDataset expands it from the ` +
@@ -286,6 +290,7 @@ class SubjectGraphScoper {
       return;
     }
     const withDefault = used.some((set) => set.includes(graphs.default));
+    const byValues = withDefault || options?.typeChecks === 'hierarchy';
     // The named graphs any subject reads: a `.from()` set in the caller's order, a routed one
     // sorted, so the query text is stable.
     const named = [...new Set(used.flat().filter((g) => g !== graphs.default))];
@@ -308,7 +313,7 @@ class SubjectGraphScoper {
       return defaultName;
     };
     for (const [key, set] of sets) {
-      if (withDefault) {
+      if (byValues) {
         if (set.length === 1 && set[0] === graphs.default) this.forms.set(key, {kind: 'plain'});
         else if (set.length === 1) this.forms.set(key, {kind: 'fixed', iri: set[0]});
         else this.forms.set(key, {kind: 'variable', values: set.map(storeName)});
@@ -320,7 +325,7 @@ class SubjectGraphScoper {
         this.forms.set(key, {kind: 'variable', values: [...set]});
       }
     }
-    if (!withDefault) this.fromNamed = union;
+    if (!byValues) this.fromNamed = union;
   }
 
   result(): GraphScopedAlgebra {

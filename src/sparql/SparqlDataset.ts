@@ -97,6 +97,7 @@ import {inProduction} from '../utils/inProduction.js';
 import {lower} from '../queries/lower.js';
 import {attachCatalog, catalogOf} from '../utils/ShapeClass.js';
 import {graphs} from '../ontologies/graphs.js';
+import {throughHierarchy} from './storeForm.js';
 import {sharedState} from '../utils/sharedState.js';
 import {reserveGraphPrefixes} from '../utils/graphTargets.js';
 import type {DefaultGraphTermsReplace} from '../queries/defaultGraphTerms.js';
@@ -177,7 +178,7 @@ export abstract class SparqlDataset implements IDataset {
    * `sparql/defaultGraphTerms.ts` for the SPARQL.
    */
   async replaceDefaultGraphTerms(request: DefaultGraphTermsReplace): Promise<void> {
-    const sparql = defaultGraphTermsToSparql(request);
+    const sparql = defaultGraphTermsToSparql(request, undefined, this.options?.defaultGraphName);
     if (sparql) await this.executeSparqlUpdate(sparql);
   }
 
@@ -297,8 +298,11 @@ export abstract class SparqlDataset implements IDataset {
 
   /** Read this dataset's graph registry: every record's graph and class, in one SELECT. */
   protected async loadGraphRegistry(): Promise<GraphRegistryRow[]> {
+    const recorded = (type: string) => `GRAPH <${graphs.registry}> { ?g <${sd.name.id}> ?g ; a ?${type} }`;
     const json = await this.executeSparqlSelect(
-      `SELECT ?g ?c WHERE { GRAPH <${graphs.registry}> { ?g <${sd.name.id}> ?g ; a ?c } }`,
+      this.options?.typeChecks === 'hierarchy'
+        ? `SELECT DISTINCT ?g ?c WHERE { ${throughHierarchy(recorded('stored'), 'stored', '?c')} }`
+        : `SELECT ?g ?c WHERE { ${recorded('c')} }`,
     );
     if (!isSparqlSelectResults(json)) {
       throw new Error('Expected a SPARQL SELECT result set when reading the graph registry.');
@@ -651,7 +655,7 @@ export abstract class SparqlDataset implements IDataset {
     const ids = links.map((link) => link.id);
     const routing = this.graphRouting();
     if (!routing) {
-      const json = await this.executeSparqlSelect(ownedLinkTypesQuery(ids));
+      const json = await this.executeSparqlSelect(ownedLinkTypesQuery(ids, this.options));
       assertOwnedLinkTypes(links, ownedLinkTypesFromResults(json));
       return;
     }
@@ -672,9 +676,9 @@ export abstract class SparqlDataset implements IDataset {
     // and of the owner in every graph; a linked node typed only in another graph is refused.
     const owner = ir.kind === 'create' ? ir.data.id : ir.kind === 'update_where' ? undefined : ir.id;
     const json = await this.executeSparqlSelect(
-      ownedLinkGraphTypesQuery(owner ? [...ids, owner] : ids),
+      ownedLinkGraphTypesQuery(owner ? [...ids, owner] : ids, this.options),
     );
-    const byGraph = ownedLinkGraphTypesFromResults(json);
+    const byGraph = ownedLinkGraphTypesFromResults(json, this.options);
     const ownerGraphs = new Set<string>();
     if (ir.kind === 'create') ownerGraphs.add(ir.graph ?? graphs.default);
     else if (!ir.writeGraphs) ownerGraphs.add(ir.graph ?? graphs.default);
@@ -787,7 +791,7 @@ export abstract class SparqlDataset implements IDataset {
       // update carries the same condition, so one that loses a race with a drop writes nothing.
       const classCheck = query.recordClass !== sd.NamedGraph.id ? query.recordClass : undefined;
       const registered = mapSparqlAskResult(
-        await this.executeSparqlSelect(graphRegisteredAsk(query.graph, classCheck)),
+        await this.executeSparqlSelect(graphRegisteredAsk(query.graph, classCheck, this.options)),
       );
       if (!registered) {
         throw new GraphQueryError(
@@ -801,7 +805,7 @@ export abstract class SparqlDataset implements IDataset {
     }
     const modified = new Date().toISOString();
     const claim = query.kind === 'graph_create' ? newCreateClaim() : undefined;
-    const sparql = graphQueryToSparql(query, await graphQueryBodies(query), modified, claim);
+    const sparql = graphQueryToSparql(query, await graphQueryBodies(query), modified, claim, this.options);
     if (sparql) await this.executeSparqlUpdate(sparql);
     if (claim) await this.confirmGraphCreate(query.graph, claim);
     noteGraphQuery(this.graphRegistryKey(), query);
