@@ -14,7 +14,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 536 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 537 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 6 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/where` and 6 more |
 | `count` | `expr.functions/count`, `update.expression/aggregate`, `count/shape` and 26 more |
@@ -32,9 +32,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `from` | `select.fields/root-shape-properties`, `select.all/builder`, `select.type/label` and 22 more |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 412 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 413 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 6 more |
-| `where` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 223 more |
+| `where` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 224 more |
 | `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 17 more |
 | `orderBy` | `select.class-relation/sort`, `select.nested-paging/order-label`, `select.nested-paging/order-direction` and 30 more |
 | `sortBy` | `select.sort/old-name` |
@@ -290,7 +290,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `id` | none: the id of a context node, written as `@ctx` (see `context`) |
 | `create` | none: internal to core |
 | `as` | `select.class-relation/path`, `select.class-relation/path-single`, `select.class-relation/subselect` and 39 more |
-| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 151 more |
+| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 152 more |
 | `$type` | `select.type/subject`, `select.type/named`, `select.type/nested` and 10 more |
 | `str` | `where.one-of/computed-members`, `where.terms/string-of-node`, `where.terms/string-of-relation` and 5 more |
 | `isIri` | `where.quantifier-nesting/three`, `where.quantifier-logic/chain-mixed`, `where.quantifier-logic/and-chain` and 6 more |
@@ -300,7 +300,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `countDistinct` | `expr.aggregates/count-distinct`, `expr.aggregates/count-distinct-relation`, `group-by/count-distinct` |
 | `oneOf` | `select.inline-filter/member-one-of`, `select.type/where-some`, `select.combinations/report` and 11 more |
 | `notOneOf` | `where.one-of/not-strings`, `where.one-of/not-nodes`, `where.one-of/subject-not` and 2 more |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 508 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 509 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 6 more |
 
 ## Query proxy: a set of nodes
@@ -316,12 +316,12 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `getOriginalValue` | none: internal to core |
 | `callPropertyShapeAccessor` | none: internal to core |
 | `$type` | `select.type/subject`, `select.type/named`, `select.type/nested` and 9 more |
-| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 149 more |
+| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 150 more |
 | `size` | `select.inline-filter/count`, `select.size/relation`, `select.size/literal` and 23 more |
-| `where` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 234 more |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 476 more |
+| `where` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 235 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 477 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 6 more |
-| `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 44 more |
+| `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 45 more |
 | `every` | `select.class-relation/nested-quantifier`, `where.quantifiers/every`, `where.quantifiers/every-or` and 12 more |
 | `none` | `select.type/where-none`, `where.quantifiers/none`, `where.quantifiers/none-not` and 10 more |
 
@@ -329,10 +329,10 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 
 | Member | Cases |
 | --- | --- |
-| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 149 more |
+| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 150 more |
 | `oneOf` | `select.inline-filter/member-one-of`, `select.type/where-some`, `select.combinations/report` and 11 more |
 | `notOneOf` | `where.one-of/not-strings`, `where.one-of/not-nodes`, `where.one-of/subject-not` and 2 more |
-| `where` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 234 more |
+| `where` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 235 more |
 
 ## Query proxy: a set of literals
 
@@ -342,7 +342,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `add` | none: internal to core |
 | `values` | none: internal to core |
 | `createNew` | none: internal to core |
-| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 149 more |
+| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 150 more |
 | `getPropertyStep` | none: internal to core |
 | `getPropertyPath` | none: internal to core |
 | `size` | `select.inline-filter/count`, `select.size/relation`, `select.size/literal` and 23 more |
@@ -373,7 +373,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `not` | `where.quantifiers/some-not`, `where.quantifiers/none-not`, `where.quantifiers/every-not` and 9 more |
-| `and` | `where.quantifiers/some-and`, `where.quantifiers/outer-value`, `where.quantifier-nesting/chain-inside` and 14 more |
+| `and` | `where.quantifiers/some-and`, `where.quantifiers/two-of-the-member`, `where.quantifier-nesting/chain-inside` and 14 more |
 | `or` | `where.quantifiers/every-or`, `where.quantifier-nesting/chain-inside-every`, `where.quantifier-logic/or-condition` and 5 more |
 | `chain` | none: internal to core |
 
@@ -382,7 +382,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `eq` | `where.equals/eq`, `where.size/eq` |
-| `equals` | `where.equals/string`, `where.equals/integer`, `where.equals/decimal` and 108 more |
+| `equals` | `where.equals/string`, `where.equals/integer`, `where.equals/decimal` and 109 more |
 | `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 3 more |
 | `notEquals` | `where.compare/not-equals`, `where.size/not-equals` |
 | `oneOf` | `where.one-of/strings`, `where.one-of/numbers`, `where.one-of/dates` and 8 more |
@@ -506,7 +506,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `floor` | `expr.arithmetic/floor`, `expr.aggregates/arithmetic-all` |
 | `power` | `expr.arithmetic/power`, `expr.arithmetic/power-one`, `expr.arithmetic/power-of-computed` |
 | `eq` | `where.equals/eq`, `where.size/eq` |
-| `equals` | `where.equals/string`, `where.equals/integer`, `where.equals/decimal` and 108 more |
+| `equals` | `where.equals/string`, `where.equals/integer`, `where.equals/decimal` and 109 more |
 | `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 3 more |
 | `notEquals` | `where.compare/not-equals`, `where.size/not-equals` |
 | `gt` | `where.compare/gt`, `where.compare/date`, `where.compare/path` and 24 more |

@@ -87,8 +87,15 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"birthDate\":{\"<\":{\"@date\":\"2000-01-01T00:00:00.000Z\"}}}}}"
     },
     {
-      "id": "where.quantifiers/outer-value",
-      "title": "a property of the subject inside the callback reads from the member",
+      "id": "where.quantifiers/outer-path",
+      "title": "a path of the outer node is written like one of the member",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name)))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"@path\":\"bestFriend.name\"}}}}"
+    },
+    {
+      "id": "where.quantifiers/two-of-the-member",
+      "title": "two conditions, one between two properties of the member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(f.name.equals(f.hobby))))",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"name\":\"Moa\"},{\"name\":{\"@path\":\"hobby\"}}]}}}"

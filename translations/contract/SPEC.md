@@ -191,7 +191,7 @@ Because `.and` is a chain of two-part nodes, `a.and(b)` merges and `a.and(b).and
 
 ### Quantifiers
 
-`some`, `every`, `none` take a condition on a member. Paths in it start at the member, and the member itself is `""`. Keep a quantifier as `{path, predicate, negated, chain}`:
+`some`, `every`, `none` take a condition on a member. Paths in it start at the member, and the member itself is `""`. A path of the **outer** node used inside the callback is written the same way, by its own labels, with nothing that tells them apart: `p.friends.some(f => f.name.equals(p.bestFriend.name))` gives `{"friends.some":{"name":{"@path":"bestFriend.name"}}}` (`where.quantifiers/outer-path`). A library may refuse it instead only by listing the case. Keep a quantifier as `{path, predicate, negated, chain}`:
 
 - `some(p)`: predicate `p`, not negated
 - `none(p)`: predicate `p`, negated
@@ -457,6 +457,7 @@ What core does and a careful reader may take for a mistake in this contract. Rep
 - A boolean property as a condition is `{"@path":…}` and merges with other conditions under the key `@path` (`where.logic/boolean-property`).
 - `topics.equals(x)` on a relation with only a `class` is `topics.as(Shape).some`.
 - `.size()` drops a filter on its path.
+- A path of the outer node inside a quantifier or a filter reads as a path of the member.
 - A required property can be cleared with "undefined", not with `null`, and `create({heading: undefined})` passes.
 - `count` and `ask` never carry `requires`.
 - An override of a property loses the pattern, lengths, ranges and `in` of the one it narrows.

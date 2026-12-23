@@ -167,7 +167,10 @@ export const whereFeatures = [
     wire('comparison', 'a comparison', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(new Date('2000-01-01')))),
     ),
-    wire('outer-value', 'a property of the subject inside the callback reads from the member', () =>
+    wire('outer-path', 'a path of the outer node is written like one of the member', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name))),
+    ),
+    wire('two-of-the-member', 'two conditions, one between two properties of the member', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(f.name.equals(f.hobby)))),
     ),
     wire('some-not', '`.not()` of `some` is `none`', () =>

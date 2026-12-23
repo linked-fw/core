@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1074 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1075 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -41,7 +41,7 @@ Generated from core by `npm run contract:update`; do not edit. 1074 cases. The J
 - [`where.compare`](#wherecompare) Comparison operators (17)
 - [`where.one-of`](#whereone-of) Membership (13)
 - [`where.logic`](#wherelogic) Combining conditions (21)
-- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (21)
+- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (22)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
 - [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
 - [`where.cast`](#wherecast) Casts in conditions (12)
@@ -8752,9 +8752,34 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(n
 }
 ```
 
-#### `where.quantifiers/outer-value`
+#### `where.quantifiers/outer-path`
 
-A property of the subject inside the callback reads from the member.
+A path of the outer node is written like one of the member.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name)))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "name": {
+        "@path": "bestFriend.name"
+      }
+    }
+  }
+}
+```
+
+#### `where.quantifiers/two-of-the-member`
+
+Two conditions, one between two properties of the member.
 
 ```ts
 Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(f.name.equals(f.hobby))))
