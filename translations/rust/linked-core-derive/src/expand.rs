@@ -5,7 +5,7 @@ use syn::spanned::Spanned;
 use syn::{Attribute, Data, DeriveInput, Error, Expr, Field, Fields, Ident, Result};
 
 use crate::attributes::{as_text, settings, unknown, Setting};
-use crate::path;
+use crate::{methods, path};
 
 pub fn shape(input: &DeriveInput) -> Result<TokenStream> {
     let Data::Struct(data) = &input.data else {
@@ -25,7 +25,7 @@ pub fn shape(input: &DeriveInput) -> Result<TokenStream> {
         }
     };
     let options = ShapeOptions::read(input)?;
-    let properties = read_properties(&fields)?;
+    let properties = read_properties(&fields, &options.krate)?;
     Ok(write(input, &fields, &options, &properties))
 }
 
@@ -121,11 +121,11 @@ struct Property {
     not_for_lists: Option<Ident>,
 }
 
-fn read_properties(fields: &[&Field]) -> Result<Vec<Property>> {
+fn read_properties(fields: &[&Field], krate: &TokenStream) -> Result<Vec<Property>> {
     let mut properties: Vec<Property> = Vec::new();
     let mut problems: Option<Error> = None;
     for field in fields {
-        match Property::read(field) {
+        match Property::read(field, krate) {
             Ok(property) if properties.iter().any(|known| known.label == property.label) => {
                 combine(
                     &mut problems,
@@ -147,8 +147,8 @@ fn combine(problems: &mut Option<Error>, problem: Error) {
 }
 
 impl Property {
-    fn read(field: &Field) -> Result<Self> {
-        const KEYS: [&str; 34] = [
+    fn read(field: &Field, krate: &TokenStream) -> Result<Self> {
+        const KEYS: [&str; 35] = [
             "path",
             "label",
             "name",
@@ -182,16 +182,21 @@ impl Property {
             "sort_by",
             "deactivated",
             "disallow",
+            "hides_method",
             "crate",
         ];
         let ident =
             field.ident.as_ref().ok_or_else(|| Error::new(field.span(), "a property needs a name"))?;
         let settings = settings(&field.attrs, "property")?;
         let find = |key: &str| settings.iter().find(|setting| setting.key == key);
+        let hides_method = find("hides_method").map(Setting::flag).transpose()?.unwrap_or(false);
         let label = match find("label") {
             Some(label) => label.text()?,
             None => camel_case(&ident.unraw().to_string()),
         };
+        if let Some(problem) = methods::problem(&ident.unraw().to_string(), &label, hides_method) {
+            return Err(Error::new(ident.span(), problem));
+        }
         let place = find("label").map_or(ident.span(), |label| label.key.span());
         if ["and", "or", "not"].contains(&label.as_str()) || label.starts_with('$') {
             return Err(Error::new(
@@ -204,7 +209,7 @@ impl Property {
             return Err(Error::new(place, "a label is one word, without dots, brackets and spaces"));
         }
         let path = match find("path") {
-            Some(setting) => read_path(setting)?,
+            Some(setting) => read_path(setting, krate)?,
             // A property that is not allowed keeps the path of the one it takes back.
             None if find("disallow").is_some() => quote!("urn:disallowed"),
             None => {
@@ -218,7 +223,7 @@ impl Property {
         for setting in &settings {
             let key = &setting.key;
             match key.to_string().as_str() {
-                "path" | "label" => {}
+                "path" | "label" | "hides_method" => {}
                 "pattern" => {
                     let pattern = setting.value()?;
                     let flags = match find("pattern_flags") {
@@ -238,12 +243,14 @@ impl Property {
                 }
                 "min_count" | "max_count" | "min_length" | "max_length" => {
                     let value = setting.value()?;
-                    calls.push(quote!(.#key({ let count: u32 = #value; count })));
+                    calls.push(quote!(.#key({ let count: ::core::primitive::u32 = #value; count })));
                 }
                 "min_inclusive" | "max_inclusive" | "min_exclusive" | "max_exclusive" | "order"
                 | "display_rank" => {
                     let value = setting.value()?;
-                    calls.push(quote!(.#key(f64::from(#value))));
+                    calls.push(
+                        quote!(.#key(<::core::primitive::f64 as ::core::convert::From<_>>::from(#value))),
+                    );
                 }
                 "contains" => {
                     let contains = setting.flag()?;
@@ -258,7 +265,7 @@ impl Property {
                     let value = setting.value()?;
                     calls.push(match value {
                         Expr::Path(kind) if kind.path.get_ident().is_some() => {
-                            quote!(.node_kind(NodeKind::#kind))
+                            quote!(.node_kind(#krate::NodeKind::#kind))
                         }
                         other => quote!(.node_kind(#other)),
                     });
@@ -272,7 +279,7 @@ impl Property {
                     calls.push(quote!(.default_value(#value)));
                 }
                 "sort_by" => {
-                    let path = read_path(setting)?;
+                    let path = read_path(setting, krate)?;
                     calls.push(quote!(.sort_by(#path)));
                 }
                 "name"
@@ -303,11 +310,11 @@ impl Property {
     }
 }
 
-fn read_path(setting: &Setting) -> Result<TokenStream> {
+fn read_path(setting: &Setting, krate: &TokenStream) -> Result<TokenStream> {
     let value = setting.value()?;
     match as_text(value) {
-        Some(text) => path::parse(&text).map_err(|problem| Error::new(value.span(), problem)),
-        None => Ok(quote_spanned!(value.span()=> to_path(#value))),
+        Some(text) => path::parse(&text, krate).map_err(|problem| Error::new(value.span(), problem)),
+        None => Ok(quote_spanned!(value.span()=> #krate::__private::to_path(#value))),
     }
 }
 
@@ -358,8 +365,8 @@ fn write(
                 #title
                 #(#docs)*
                 #[allow(clippy::should_implement_trait, clippy::wrong_self_convention, dead_code)]
-                #vis fn #ident(&self) -> <#ty as #krate::FieldType>::Handle<C> {
-                    #krate::__private::step::<#ty, S, C>(
+                #vis fn #ident(&self) -> <#ty as #krate::FieldType>::Handle<__C> {
+                    #krate::__private::step::<#ty, __S, __C>(
                         #krate::AsNode::as_node(self),
                         <#shape as #krate::Shape>::shape(),
                         #index,
@@ -371,7 +378,7 @@ fn write(
         let key = property.not_for_lists.as_ref()?;
         let text = format!("`{key}` does not go with a `List`: a list has its own, and its members have the type `List` names");
         Some(quote_spanned! {key.span()=>
-            const _: () = assert!(!<#ty as #krate::FieldType>::LIST, #text);
+            const _: () = ::core::assert!(!<#ty as #krate::FieldType>::LIST, #text);
         })
     });
     let writes = if *graph {
@@ -383,84 +390,82 @@ fn write(
 
     quote! {
         #[doc = #title]
-        #vis struct #handle<S: #krate::Shape = #shape, C: #krate::Cardinality = #krate::One>(<#parent as #krate::Shape>::Fields<S, C>);
+        #vis struct #handle<__S: #krate::Shape = #shape, __C: #krate::Cardinality = #krate::One>(<#parent as #krate::Shape>::Fields<__S, __C>);
 
         #[automatically_derived]
-        impl<S: #krate::Shape, C: #krate::Cardinality> #handle<S, C> {
+        impl<__S: #krate::Shape, __C: #krate::Cardinality> #handle<__S, __C> {
             #(#accessors)*
         }
 
         const _: () = {
             #(#list_checks)*
 
-            impl<S: #krate::Shape, C: #krate::Cardinality> ::core::clone::Clone for #handle<S, C> {
+            impl<__S: #krate::Shape, __C: #krate::Cardinality> ::core::clone::Clone for #handle<__S, __C> {
                 fn clone(&self) -> Self {
                     #handle(::core::clone::Clone::clone(&self.0))
                 }
             }
 
-            impl<S: #krate::Shape, C: #krate::Cardinality> ::core::fmt::Debug for #handle<S, C> {
+            impl<__S: #krate::Shape, __C: #krate::Cardinality> ::core::fmt::Debug for #handle<__S, __C> {
                 fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                     ::core::fmt::Debug::fmt(#krate::AsNode::as_node(self), f)
                 }
             }
 
-            impl<S: #krate::Shape, C: #krate::Cardinality> ::core::ops::Deref for #handle<S, C> {
-                type Target = <#parent as #krate::Shape>::Fields<S, C>;
+            impl<__S: #krate::Shape, __C: #krate::Cardinality> ::core::ops::Deref for #handle<__S, __C> {
+                type Target = <#parent as #krate::Shape>::Fields<__S, __C>;
                 fn deref(&self) -> &Self::Target {
                     &self.0
                 }
             }
 
-            impl<S: #krate::Shape, C: #krate::Cardinality> #krate::AsNode for #handle<S, C> {
-                type Shape = S;
-                type Cardinality = C;
-                fn as_node(&self) -> &#krate::Node<S, C> {
+            impl<__S: #krate::Shape, __C: #krate::Cardinality> #krate::AsNode for #handle<__S, __C> {
+                type Shape = __S;
+                type Cardinality = __C;
+                fn as_node(&self) -> &#krate::Node<__S, __C> {
                     #krate::AsNode::as_node(&self.0)
                 }
             }
 
-            impl<S: #krate::Shape, C: #krate::Cardinality> #krate::expr::Member<#krate::expr::kind::Ref> for #handle<S, C> {
+            impl<__S: #krate::Shape, __C: #krate::Cardinality> #krate::expr::Member<#krate::expr::kind::Ref> for #handle<__S, __C> {
                 fn into_member(self) -> #krate::__private::Ast {
                     #krate::expr::Member::into_member(#krate::AsNode::as_node(&self).clone())
                 }
             }
 
-            impl<S: #krate::Shape, C: #krate::Cardinality> #krate::Handle<S, C> for #handle<S, C> {
-                fn wrap(node: #krate::Node<S, C>) -> Self {
+            impl<__S: #krate::Shape, __C: #krate::Cardinality> #krate::Handle<__S, __C> for #handle<__S, __C> {
+                fn wrap(node: #krate::Node<__S, __C>) -> Self {
                     #handle(#krate::Handle::wrap(node))
                 }
             }
 
             impl #krate::Shape for #shape {
-                type Fields<S: #krate::Shape, C: #krate::Cardinality> = #handle<S, C>;
+                type Fields<__S: #krate::Shape, __C: #krate::Cardinality> = #handle<__S, __C>;
 
                 fn shape() -> &'static #krate::ShapeMeta {
-                    static SHAPE: #krate::__private::OnceLock<#krate::ShapeMeta> = #krate::__private::OnceLock::new();
-                    SHAPE.get_or_init(|| {
+                    static __SHAPE: #krate::__private::OnceLock<#krate::ShapeMeta> = #krate::__private::OnceLock::new();
+                    __SHAPE.get_or_init(|| {
                         #krate::__private::ShapeDef::new(#name, #package, <#shape as #krate::Shape>::shape)
                             #calls
-                            #(.property({
-                                #[allow(unused_imports)]
-                                use #krate::{path::*, NodeKind, Path};
-                                use #krate::__private::to_path;
+                            .declared_by(::core::any::type_name::<#shape>())
+                            #(.property(
                                 #krate::__private::PropertyDef::new(#labels, #paths, <#types as #krate::FieldType>::spec())
                                     #property_calls
-                            }))*
+                            ))*
                             .build()
                     })
                 }
             }
 
             impl #krate::ValueType for #shape {
-                type Handle<C: #krate::Cardinality> = #handle<#shape, C>;
+                type Handle<__C: #krate::Cardinality> = #handle<#shape, __C>;
                 type Slot = #krate::Nodes<#shape>;
 
                 fn value() -> #krate::__private::ValueSpec {
                     #krate::__private::ValueSpec::shape(<#shape as #krate::Shape>::shape)
                 }
 
-                fn handle<C: #krate::Cardinality>(trail: #krate::__private::Trail) -> Self::Handle<C> {
+                fn handle<__C: #krate::Cardinality>(trail: #krate::__private::Trail) -> Self::Handle<__C> {
                     #krate::__private::handle(trail)
                 }
 

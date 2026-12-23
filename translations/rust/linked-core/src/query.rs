@@ -26,8 +26,41 @@ pub trait Query: Sized {
 
 /// A query on a shape, which can run inside a transaction of its store.
 pub trait ShapeQuery: Query {
-    /// Runs the query in the transaction with this id. A query belongs to one transaction.
-    fn in_transaction(self, id: impl Into<String>) -> Self;
+    /// Runs the query in the transaction with this id. A query belongs to one transaction, and this
+    /// is the last step of it: what is asked cannot change afterwards.
+    fn in_transaction(self, id: impl Into<String>) -> InTransaction<Self> {
+        InTransaction(self.enter(id.into()))
+    }
+
+    #[doc(hidden)]
+    fn enter(self, id: String) -> Self;
+}
+
+/// A query in a transaction, ready to be sent. Made by [`ShapeQuery::in_transaction`].
+#[derive(Clone, Debug)]
+#[must_use = "a query does nothing until it is sent"]
+pub struct InTransaction<Q>(Q);
+
+impl<Q: ShapeQuery> InTransaction<Q> {
+    /// Changes nothing for the transaction the query is in, and is refused for another one.
+    pub fn in_transaction(self, id: impl Into<String>) -> Self {
+        self.enter(id.into())
+    }
+}
+
+impl<Q: Query> Query for InTransaction<Q> {
+    fn to_json(&self) -> Result<String, Error> {
+        self.0.to_json()
+    }
+    fn kind(&self) -> QueryKind {
+        self.0.kind()
+    }
+}
+
+impl<Q: ShapeQuery> ShapeQuery for InTransaction<Q> {
+    fn enter(self, id: String) -> Self {
+        InTransaction(self.0.enter(id))
+    }
 }
 
 /// Why a query gave no answer.
@@ -89,8 +122,8 @@ macro_rules! impl_query {
             }
         }
         impl<$($generics)*> $crate::query::ShapeQuery for $type {
-            fn in_transaction(mut self, id: impl Into<String>) -> Self {
-                self.data.transaction.enter(id.into(), &mut self.data.problems);
+            fn enter(mut self, id: String) -> Self {
+                self.data.transaction.enter(id, &mut self.data.problems);
                 self
             }
         }

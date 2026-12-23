@@ -14,34 +14,34 @@ fn person(field: impl FnOnce(PersonFields<Person>) -> Field) -> Select<Person> {
 }
 
 pub fn expr_arithmetic(t: &mut Feature) {
-    t.case("plus", Metric::select(|m| (m.count() + 1).named("x")));
-    t.case("minus", Metric::select(|m| (m.count() - 1).named("x")));
-    t.case("times", Metric::select(|m| (m.count() * 2.5).named("x")));
-    t.case("divide", Metric::select(|m| (m.count() / 4).named("x")));
+    t.case("plus", Metric::select(|m| (m.counted() + 1).named("x")));
+    t.case("minus", Metric::select(|m| (m.counted() - 1).named("x")));
+    t.case("times", Metric::select(|m| (m.counted() * 2.5).named("x")));
+    t.case("divide", Metric::select(|m| (m.counted() / 4).named("x")));
     t.case("abs", Metric::select(|m| m.score().abs().named("x")));
     t.case("round", Metric::select(|m| m.score().round().named("x")));
     t.case("ceil", Metric::select(|m| m.score().ceil().named("x")));
     t.case("floor", Metric::select(|m| m.score().floor().named("x")));
-    t.case("power", Metric::select(|m| m.count().pow(3).named("x")));
-    t.case("power-one", Metric::select(|m| m.count().pow(1).named("x")));
-    t.case("power-of-computed", Metric::select(|m| (m.count() + 1).pow(2).named("x")));
-    t.case("chain", Metric::select(|m| ((m.count() + 10) * 2 - 1).named("x")));
+    t.case("power", Metric::select(|m| m.counted().pow(3).named("x")));
+    t.case("power-one", Metric::select(|m| m.counted().pow(1).named("x")));
+    t.case("power-of-computed", Metric::select(|m| (m.counted() + 1).pow(2).named("x")));
+    t.case("chain", Metric::select(|m| ((m.counted() + 10) * 2 - 1).named("x")));
     t.case("other-property", Metric::select(|m| (m.score() * m.rating()).named("x")));
     t.case("nested-argument", Metric::select(|m| (m.score() * (m.rating() + 1)).named("x")));
     t.case("nested-path", Article::select(|a| (a.word_count() + a.author().name().len()).named("x")));
-    t.case("power-zero", Metric::select(|m| m.count().pow(0).named("x")));
+    t.case("power-zero", Metric::select(|m| m.counted().pow(0).named("x")));
     t.no_compile("power-fraction", "an exponent is a whole number, `u32`");
-    t.case("power-large", Metric::select(|m| m.count().pow(21).named("x")));
+    t.case("power-large", Metric::select(|m| m.counted().pow(21).named("x")));
 }
 
 pub fn expr_compare(t: &mut Feature) {
     t.case("equals", person(|p| p.name().eq("Moa").named("isMoa")));
     t.case("node-equals", person(|p| p.best_friend().eq(entity("p3")).named("isBest")));
-    t.case("neq", Metric::select(|m| m.count().ne(1).named("x")));
-    t.case("gt", Metric::select(|m| m.count().gt(1).named("x")));
-    t.case("gte", Metric::select(|m| m.count().ge(1).named("x")));
-    t.case("lt", Metric::select(|m| m.count().lt(1).named("x")));
-    t.case("lte", Metric::select(|m| m.count().le(1).named("x")));
+    t.case("neq", Metric::select(|m| m.counted().ne(1).named("x")));
+    t.case("gt", Metric::select(|m| m.counted().gt(1).named("x")));
+    t.case("gte", Metric::select(|m| m.counted().ge(1).named("x")));
+    t.case("lt", Metric::select(|m| m.counted().lt(1).named("x")));
+    t.case("lte", Metric::select(|m| m.counted().le(1).named("x")));
     t.case("one-of", person(|p| p.hobby().is_in(["Chess", "Go"]).named("x")));
     t.case("not-one-of", person(|p| p.hobby().not_in(["Chess"]).named("x")));
     t.case(
@@ -109,7 +109,7 @@ pub fn expr_null(t: &mut Feature) {
 }
 
 pub fn expr_type(t: &mut Feature) {
-    t.case("str", Metric::select(|m| m.count().str().named("x")));
+    t.case("str", Metric::select(|m| m.counted().str().named("x")));
     t.case("str-node", Person::select(|p| fields! { x: p.str(), y: p.best_friend().str() }));
     t.case("iri", person(|p| p.name().iri().named("x")));
     t.case(
@@ -123,9 +123,9 @@ pub fn expr_type(t: &mut Feature) {
         }),
     );
     t.case("is-literal", person(|p| p.name().is_literal().named("x")));
-    t.case("is-numeric", Metric::select(|m| m.count().is_numeric().named("x")));
+    t.case("is-numeric", Metric::select(|m| m.counted().is_numeric().named("x")));
     t.case("lang", person(|p| p.name().lang().named("x")));
-    t.case("datatype", Metric::select(|m| m.count().datatype().named("x")));
+    t.case("datatype", Metric::select(|m| m.counted().datatype().named("x")));
     t.case("lang-where", names().filter(|p| p.name().lang().eq("en")));
 }
 
@@ -150,8 +150,8 @@ pub fn expr_functions(t: &mut Feature) {
     t.case(
         "if-then-nested",
         Metric::select(|m| {
-            let some = expr::if_then(m.count().gt(5), 1, 0);
-            expr::if_then(m.count().gt(10), m.count() - 10, some).named("x")
+            let some = expr::if_then(m.counted().gt(5), 1, 0);
+            expr::if_then(m.counted().gt(10), m.counted() - 10, some).named("x")
         }),
     );
     t.case(
@@ -172,7 +172,7 @@ pub fn expr_aggregates(t: &mut Feature) {
     t.case("min-max", Metric::select(|m| fields! { low: m.scores().min(), high: m.scores().max() }));
     t.case("min-single", Metric::select(|m| m.score().min().named("x")));
     t.case("subselect", Person::select(|p| p.friends().select(|f| f.nick_names().min().named("first"))));
-    t.case("where", Metric::select(|m| m.count()).filter(|m| m.scores().max().gt(10)));
+    t.case("where", Metric::select(|m| m.counted()).filter(|m| m.scores().max().gt(10)));
     t.case("arithmetic", Metric::select(|m| (m.scores().max() - m.scores().min()).round().named("spread")));
     t.case(
         "arithmetic-all",

@@ -18,19 +18,18 @@ use crate::shape::Shape;
 /// ```
 /// use linked_core::{NodeKind, PropertyData, ShapeData};
 ///
-/// let note = ShapeData {
-///     target_class: Some("https://example.org/Note".into()),
-///     severity: Some("http://www.w3.org/ns/shacl#Warning".into()),
-///     properties: vec![PropertyData {
-///         max_count: Some(1),
-///         node_kind: Some(NodeKind::Literal),
-///         ..PropertyData::new("text", "https://example.org/text")
-///     }],
-///     ..ShapeData::new("https://example.org/shapes/Note")
-/// };
+/// let mut text = PropertyData::new("text", "https://example.org/text");
+/// text.max_count = Some(1);
+/// text.node_kind = Some(NodeKind::Literal);
+///
+/// let mut note = ShapeData::new("https://example.org/shapes/Note");
+/// note.target_class = Some("https://example.org/Note".into());
+/// note.severity = Some("http://www.w3.org/ns/shacl#Warning".into());
+/// note.properties.push(text);
 /// # note.hash().unwrap();
 /// ```
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
+#[non_exhaustive]
 #[allow(missing_docs)] // The names are those of SHACL, or of `#[shape(…)]`.
 pub struct ShapeData {
     pub id: String,
@@ -51,10 +50,13 @@ pub struct ShapeData {
     pub not_shape: Option<String>,
     /// The properties of the shape itself, without inherited ones.
     pub properties: Vec<PropertyData>,
+    /// The Rust type it comes from, for messages.
+    declared_by: Option<&'static str>,
 }
 
 /// A property of a [`ShapeData`]. Its IRI is that of the shape, a dot, and the label.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 #[allow(missing_docs)] // The names are those of SHACL, or of `#[property(…)]`.
 pub struct PropertyData {
     pub label: String,
@@ -97,6 +99,29 @@ pub struct PropertyData {
     pub properties: Vec<String>,
 }
 
+/// Where a shape was declared does not matter.
+impl PartialEq for ShapeData {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.target_class == other.target_class
+            && self.description == other.description
+            && self.extends == other.extends
+            && self.dependent == other.dependent
+            && self.shared_target_class == other.shared_target_class
+            && self.closed == other.closed
+            && self.ignored_properties == other.ignored_properties
+            && self.name == other.name
+            && self.target_subjects_of == other.target_subjects_of
+            && self.deactivated == other.deactivated
+            && self.messages == other.messages
+            && self.severity == other.severity
+            && self.and_shapes == other.and_shapes
+            && self.xone_shapes == other.xone_shapes
+            && self.not_shape == other.not_shape
+            && self.properties == other.properties
+    }
+}
+
 impl ShapeData {
     /// A shape with this IRI that says nothing yet.
     pub fn new(id: impl Into<String>) -> Self {
@@ -118,7 +143,13 @@ impl ShapeData {
             xone_shapes: Vec::new(),
             not_shape: None,
             properties: Vec::new(),
+            declared_by: None,
         }
+    }
+
+    /// What declares the shape, for a message.
+    pub(crate) fn origin(&self) -> &str {
+        self.declared_by.unwrap_or("a ShapeData")
     }
 
     /// The hash that a [sync](crate::ShapeSync) stores with the shape and compares, to write only
@@ -191,6 +222,7 @@ impl From<&'static ShapeMeta> for ShapeData {
             closed: shape.closed,
             ignored_properties: shape.ignored_properties.clone(),
             properties: shape.properties.iter().map(PropertyData::from).collect(),
+            declared_by: Some(shape.declared_by),
             ..ShapeData::new(shape.id())
         }
     }

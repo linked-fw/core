@@ -161,10 +161,10 @@ The compiler refuses values of the wrong kind, properties a shape does not have 
 ## Shapes known only at run time
 
 ```rust
-use linked_core::{prelude::*, registry, Select};
+use linked_core::{registry, Select};
 
-registry::register::<Person>();
-Select::from_iri("https://linked.cm/shape/people/Person")
+registry::register::<Person>()?;
+let query = Select::from_iri("https://linked.cm/shape/people/Person")
     .select_fields(["name"])
     .filter(|p| p.value("name").eq("Moa"));
 ```

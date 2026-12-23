@@ -10,8 +10,8 @@
 //! Prefixed names (`ex:knows/ex:name`) are paths as well. They stay as they are written, also when
 //! a shape is synced to a store, where they match no data.
 //!
-//! `path = ` also takes an expression. The functions of this module are in scope there, so a path
-//! can be put together from constants and functions of your own:
+//! `path = ` also takes an expression, which sees what the file around it sees. Import the functions
+//! of this module to put a path together from constants and functions of your own:
 //!
 //! ```
 //! use linked_core::{path::*, Iri};

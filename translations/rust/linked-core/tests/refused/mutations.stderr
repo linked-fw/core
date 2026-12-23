@@ -166,27 +166,27 @@ error[E0599]: no method named `into_graph` found for struct `linked_core::Delete
    |                                 ^^^^^^^^^^ method not found in `linked_core::Delete<shapes::Person>`
 
 error[E0599]: no method named `for_all` found for struct `linked_core::Delete<S>` in the current scope
-  --> tests/refused/mutations.rs:40:35
+  --> tests/refused/mutations.rs:38:35
    |
-40 |     let _ = Resource::delete(one).for_all();
+38 |     let _ = Resource::delete(one).for_all();
    |                                   ^^^^^^^ method not found in `linked_core::Delete<Resource>`
 
 error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S>` in the current scope
-  --> tests/refused/mutations.rs:42:35
+  --> tests/refused/mutations.rs:40:35
    |
-42 |     let _ = Resource::delete(one).into_graph(graph);
+40 |     let _ = Resource::delete(one).into_graph(graph);
    |                                   ^^^^^^^^^^ method not found in `linked_core::Delete<Resource>`
 
 error[E0599]: no associated function or constant named `upsert` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:44:25
+  --> tests/refused/mutations.rs:42:25
    |
-44 |     let _ = DraftGraph::upsert(|_| ());
+42 |     let _ = DraftGraph::upsert(|_| ());
    |                         ^^^^^^ associated function or constant not found in `DraftGraph`
 
 error[E0599]: no associated function or constant named `delete_all` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:46:25
+  --> tests/refused/mutations.rs:44:25
    |
-46 |     let _ = DraftGraph::delete_all();
+44 |     let _ = DraftGraph::delete_all();
    |                         ^^^^^^^^^^ associated function or constant not found in `DraftGraph`
    |
 help: there is an associated function `delete` with a similar name
@@ -196,21 +196,21 @@ help: there is an associated function `delete` with a similar name
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0599]: no associated function or constant named `delete_where` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:48:25
+  --> tests/refused/mutations.rs:46:25
    |
-48 |     let _ = DraftGraph::delete_where(|g| g.is_iri());
+46 |     let _ = DraftGraph::delete_where(|g| g.is_iri());
    |                         ^^^^^^^^^^^^ associated function or constant not found in `DraftGraph`
    |
 help: there is an associated function `delete` with a similar name
    |
-48 -     let _ = DraftGraph::delete_where(|g| g.is_iri());
-48 +     let _ = DraftGraph::delete(|g| g.is_iri());
+46 -     let _ = DraftGraph::delete_where(|g| g.is_iri());
+46 +     let _ = DraftGraph::delete(|g| g.is_iri());
    |
 
 error[E0277]: `{integer}` cannot be stored in a property that holds `linked_core::expr::kind::Text`
-  --> tests/refused/mutations.rs:50:45
+  --> tests/refused/mutations.rs:48:45
    |
-50 |     let _ = Person::update(|p| p.name().set(1));
+48 |     let _ = Person::update(|p| p.name().set(1));
    |                                         --- ^ expected a `linked_core::expr::kind::Text` value here
    |                                         |
    |                                         required by a bound introduced by this call
@@ -234,9 +234,9 @@ note: required by a bound in `linked_core::mutation::<impl Prop<K>>::set`
    |                                   ^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Prop<K>>::set`
 
 error[E0277]: `&str` cannot be stored in a relation
-  --> tests/refused/mutations.rs:51:52
+  --> tests/refused/mutations.rs:49:52
    |
-51 |     let _ = Person::update(|p| p.best_friend().set("Moa"));
+49 |     let _ = Person::update(|p| p.best_friend().set("Moa"));
    |                                                --- ^^^^^ expected a node
    |                                                |
    |                                                required by a bound introduced by this call
@@ -260,17 +260,17 @@ note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S>>
    = note: this error originates in the macro `anything` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0599]: no method named `add` found for struct `Prop<K, C>` in the current scope
-  --> tests/refused/mutations.rs:52:47
+  --> tests/refused/mutations.rs:50:47
    |
-52 |     let _ = Person::update(|p| p.nick_names().add("Mo"));
+50 |     let _ = Person::update(|p| p.nick_names().add("Mo"));
    |                                -              ^^^ method not found in `Prop<linked_core::expr::kind::Text, Many>`
    |                                |
    |                                method `add` is available on `&PersonFields`
 
 error[E0277]: `Prop<linked_core::expr::kind::Text>` cannot be stored in a property that holds `linked_core::expr::kind::Text`
-  --> tests/refused/mutations.rs:53:45
+  --> tests/refused/mutations.rs:51:45
    |
-53 |     let _ = Person::update(|p| p.name().set(p.hobby()));
+51 |     let _ = Person::update(|p| p.name().set(p.hobby()));
    |                                         --- ^^^^^^^^^ expected a `linked_core::expr::kind::Text` value here
    |                                         |
    |                                         required by a bound introduced by this call

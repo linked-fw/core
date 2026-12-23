@@ -16,11 +16,13 @@ fn main() {
     // select.sort/nothing
     let _ = Person::query().order_by(|_| ());
     // expr.arithmetic/power-fraction
-    let _ = Metric::select(|m| m.count().pow(1.5));
+    let _ = Metric::select(|m| m.counted().pow(1.5));
     // count/root-shape
     let _ = Resource::count();
     // A plain string is no field.
     let _ = Person::select(|_| "name");
+    // A step after the transaction, which core would lose.
+    let _ = Person::query().in_transaction("t-1").limit(1);
     // A property the shape does not have.
     let _ = Person::select(|p| p.nope());
 }

@@ -99,7 +99,18 @@ impl Encoder {
             Ast::Path(path) => {
                 let text = match casts_from {
                     Some(shape) => self.path(path, shape),
-                    None => crate::handle::labels(path),
+                    None => {
+                        if let Some(cast) = cast_below_many(path) {
+                            self.problem(format!(
+                                "A computed value cannot read '{}' through a cast to {}: core loses the cast, \
+                                 or fails, behind a relation with several nodes. Compute it in a query on {}.",
+                                crate::handle::labels(path),
+                                cast.name(),
+                                cast.name()
+                            ));
+                        }
+                        crate::handle::labels(path)
+                    }
                 };
                 Json::single("@path", Json::String(text))
             }
@@ -166,7 +177,7 @@ impl Encoder {
             (false, _) => ("some", predicate),
         };
         let mut key = self.path(path, shape);
-        let declared = path.last().map(|relation| member_shape(relation, member));
+        let declared = path.last().map(|relation| member_shape(relation));
         let declared = declared.and_then(|shape| self.take(shape)).flatten();
         if declared.is_none_or(|declared| declared.id() != member.id()) {
             key.push_str(&format!(".as({})", member.name()));
@@ -190,6 +201,9 @@ impl Encoder {
         let name = field.name.as_ref().map(Json::string);
         if let Some(problem) = field.name.as_deref().and_then(name_problem) {
             self.problem(problem);
+        }
+        if field.name.as_deref() == Some("") {
+            self.problem("The name of a field in the result cannot be empty.");
         }
         let (trail, sub, counted) = match &field.item {
             Item::Computed(ast) => {
@@ -218,6 +232,8 @@ impl Encoder {
             out.put("aggregation", Json::string("count"));
         }
         out.put_some("customKey", name);
+        // Core writes the count of all nodes when a relation is filtered and then counted; any other
+        // filter before a count has become a problem of the path.
         if let Some(filter) = trail.filter.as_ref().filter(|_| !counted) {
             let members = trail.path.get(filter.index).and_then(|property| property.value_shape());
             self.path_filter(filter, members.unwrap_or(shape), &mut out);
@@ -250,7 +266,7 @@ impl Encoder {
             return Json::single(path, direction);
         };
         // A sort key looks further than a field does: a class can give the shape too.
-        let members = trail.path.get(filter.index).map(|property| member_shape(property, filter.member));
+        let members = trail.path.get(filter.index).map(|property| member_shape(property));
         let members = members.and_then(|shape| self.take(shape)).flatten();
         let mut out = Object::new();
         out.put("direction", direction);
@@ -280,6 +296,16 @@ impl Encoder {
             }
         }
     }
+}
+
+/// The shape of the first cast in a path of nodes that are below a relation with several nodes.
+fn cast_below_many(path: &[&'static PropertyMeta]) -> Option<&'static ShapeMeta> {
+    let several = path.iter().position(|property| !property.is_single())?;
+    path[several + 1..].windows(2).find_map(|step| {
+        let from = step[0].value_shape().unwrap_or(crate::builtin::root());
+        let known = from.query_property(step[1].label()).is_some_and(|known| known.id() == step[1].id());
+        (!known).then(|| step[1].owner())
+    })
 }
 
 /// The parts of an `and` as one object when that says the same, else as a list.

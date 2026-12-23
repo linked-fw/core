@@ -76,35 +76,45 @@ impl Content {
 /// Triples to delete from a graph and to insert into it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Patch {
-    insert: Option<Content>,
-    delete: Option<Content>,
+    /// In the order they were given in, which is that of the wire.
+    parts: Vec<(&'static str, Content)>,
 }
 
 impl Patch {
     /// Inserts these triples.
     pub fn insert(content: Content) -> Self {
-        Patch { insert: Some(content), delete: None }
+        Patch { parts: vec![("insert", content)] }
     }
 
     /// Deletes these triples.
     pub fn delete(content: Content) -> Self {
-        Patch { insert: None, delete: Some(content) }
+        Patch { parts: vec![("delete", content)] }
+    }
+
+    /// A second content of the same kind takes the place of the first.
+    fn with(mut self, part: &'static str, content: Content) -> Self {
+        match self.parts.iter_mut().find(|(known, _)| *known == part) {
+            Some(known) => known.1 = content,
+            None => self.parts.push((part, content)),
+        }
+        self
     }
 
     /// Inserts these triples too.
     pub fn and_insert(self, content: Content) -> Self {
-        Patch { insert: Some(content), ..self }
+        self.with("insert", content)
     }
 
     /// Deletes these triples too.
     pub fn and_delete(self, content: Content) -> Self {
-        Patch { delete: Some(content), ..self }
+        self.with("delete", content)
     }
 
     fn to_json(&self) -> Json {
         let mut out = Object::new();
-        out.put_some("insert", self.insert.as_ref().map(Content::to_json));
-        out.put_some("delete", self.delete.as_ref().map(Content::to_json));
+        for (part, content) in &self.parts {
+            out.put(part, content.to_json());
+        }
         out.into_json()
     }
 }

@@ -147,7 +147,7 @@ pub fn group_by_refusals(t: &mut Feature) {
     );
     t.case(
         "mixed-aggregate",
-        Metric::select(|m| fields! { c: m.count(), x: m.score().max() + m.rating().abs() }).group_by(["c"]),
+        Metric::select(|m| fields! { c: m.counted(), x: m.score().max() + m.rating().abs() }).group_by(["c"]),
     );
     t.case("after-for", hobbies().for_node(entity("p1")).group_by(["hobby"]));
     t.case("after-one", hobbies().one().group_by(["hobby"]));

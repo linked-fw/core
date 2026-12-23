@@ -1,6 +1,7 @@
 //! The shapes of the contract, `shapes.json`, as a developer would declare them.
 #![allow(dead_code)]
 
+use linked_core::path::{alt, inv, one_or_more, zero_or_more, zero_or_one};
 use linked_core::prelude::*;
 use linked_core::{iri, xsd, Anything, Date, DateTime, Iri, List, Package, Resource};
 
@@ -83,8 +84,8 @@ pub struct Metric {
     rating: Option<f64>,
     #[property(path = prop("metricViews"), datatype = xsd::LONG)]
     views: Option<i64>,
-    #[property(path = prop("metricCount"))]
-    count: Option<i32>,
+    #[property(path = prop("metricCount"), label = "count")]
+    counted: Option<i32>,
     #[property(path = prop("metricJoinedOn"))]
     joined_on: Option<Date>,
     #[property(path = prop("metricScores"), datatype = xsd::DECIMAL)]
@@ -271,16 +272,10 @@ pub struct Part {
 }
 
 /// Registers what the queries need: prefixes, and the shapes that are found by class or by IRI.
+/// `PathNode` stays out: the library has a shape with its IRI, and two cannot be registered.
 pub fn set_up() {
     linked_core::register_prefix("field", "https://example.org/field/");
     linked_core::register_prefix("ex", "https://data.example.org/");
-    use linked_core::registry::register;
-    register::<Employee>();
-    register::<Dog>();
-    register::<Metric>();
-    register::<PathNode>();
-    register::<Topic>();
-    register::<PressReleaseShape>();
-    register::<Route>();
-    register::<Part>();
+    linked_core::registry::register::<(Employee, Dog, Metric, Topic, PressReleaseShape, Route, Part)>()
+        .expect("shapes with an IRI of their own");
 }

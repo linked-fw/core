@@ -35,11 +35,9 @@ impl std::fmt::Debug for GroupedSelect {
 }
 
 impl GroupedSelect {
-    pub(crate) fn new(mut select: SelectData, keys: Vec<String>) -> Self {
-        let mut data =
-            Grouping { transaction: std::mem::take(&mut select.transaction), ..Grouping::default() };
-        data.problems.extend(refusal(&select, &keys));
-        data.keys = keys;
+    pub(crate) fn new(select: SelectData, keys: Vec<String>) -> Self {
+        let problems = refusal(&select, &keys).into_iter().collect();
+        let data = Grouping { keys, problems, ..Grouping::default() };
         GroupedSelect { select, data }
     }
 

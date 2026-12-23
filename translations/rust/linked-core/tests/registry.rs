@@ -1,0 +1,133 @@
+//! The registry of a program, in a program of its own.
+#![allow(dead_code)]
+
+use linked_core::prelude::*;
+use linked_core::{registry, Dynamic, Registry, Resource, Select, ShapeData, Turtle};
+
+mod harbour {
+    use super::*;
+
+    #[derive(Shape)]
+    #[shape(package = "ports", target_class = "https://example.org/Port")]
+    pub struct Port {
+        #[property(path = "https://example.org/name")]
+        name: Option<String>,
+    }
+
+    #[derive(Shape)]
+    #[shape(package = "ports", target_class = "https://example.org/Ship")]
+    pub struct Ship {
+        #[property(path = "https://example.org/calls", class = "https://example.org/Port")]
+        calls: Vec<Resource>,
+        #[property(path = "https://example.org/crew")]
+        crew: Vec<Sailor>,
+    }
+
+    #[derive(Shape)]
+    #[shape(package = "ports")]
+    pub struct Sailor {
+        #[property(path = "https://example.org/name")]
+        name: Option<String>,
+    }
+}
+
+mod other {
+    use super::*;
+
+    #[derive(Shape)]
+    #[shape(package = "ports", target_class = "https://example.org/Port")]
+    pub struct Port {
+        #[property(path = "https://example.org/title")]
+        title: Option<String>,
+    }
+
+    /// Brings the other Port along.
+    #[derive(Shape)]
+    #[shape(package = "ports")]
+    pub struct Quay {
+        #[property(path = "https://example.org/port")]
+        port: Option<Port>,
+    }
+}
+
+use harbour::{Port, Ship};
+
+fn both_types(problem: impl std::fmt::Display) {
+    let problem = problem.to_string();
+    for name in ["registry::harbour::Port", "registry::other::Port", "https://linked.cm/shape/ports/Port"] {
+        assert!(problem.contains(name), "{problem}");
+    }
+}
+
+/// One test, because the registry is one.
+#[test]
+fn the_registry_of_a_program() {
+    // A cast names a shape and does not register it.
+    let calls = || Ship::query().filter(|s| s.calls().cast::<Port>().any(|p| p.name().eq("Oslo")));
+    let refused = calls().to_json().expect_err("a refusal").to_string();
+    assert!(refused.contains("no registered shape describes that class"), "{refused}");
+
+    // Nothing but the shapes of the library: a sync would write only those.
+    let refused = registry::current().sync_shapes().plan().expect_err("a refusal").to_string();
+    assert!(refused.contains("No shape of this program is registered"), "{refused}");
+    assert!(Registry::new().sync_shapes().force().plan().is_err());
+
+    registry::register::<(Ship, Port)>().expect("two shapes");
+    registry::register::<Port>().expect("the same shape");
+    assert!(registry::shapes().iter().any(|shape| shape.name() == "Sailor"));
+    assert!(calls().to_json().expect("a query").contains(r#""where":{"calls.some":{"name":"Oslo"}}"#));
+    assert!(registry::current().sync_shapes().plan().is_ok());
+
+    // Another shape with the same IRI, by itself and brought along: refused, and nothing is added.
+    let known = registry::shapes().len();
+    both_types(registry::register::<other::Port>().expect_err("a refusal"));
+    both_types(registry::register::<other::Quay>().expect_err("a refusal"));
+    both_types(registry::register::<(harbour::Sailor, other::Port)>().expect_err("a refusal"));
+    assert_eq!(registry::shapes().len(), known);
+    assert!(calls().to_json().is_ok());
+
+    deletes_by_name();
+}
+
+#[test]
+fn two_shapes_with_one_iri() {
+    let both = Registry::new().with::<(Port, other::Port)>();
+    both_types(both.sync_shapes().plan().expect_err("a refusal"));
+    both_types(both.sync_shape(Port::shape().id()).plan().expect_err("a refusal"));
+    both_types(Turtle::new().package(&both, "ports").expect_err("a refusal"));
+    both_types(Registry::new().with::<Port>().add(other::Port::shape()).expect_err("a refusal"));
+
+    let shapes = [Port::shape(), other::Port::shape()];
+    both_types(Turtle::new().shapes(shapes).expect_err("a refusal"));
+    both_types(Turtle::new().single_owner_shapes(shapes).expect_err("a refusal"));
+
+    // The same shape twice is one shape.
+    let once = Turtle::new().shapes([Port::shape()]).expect("a text");
+    assert_eq!(Turtle::new().shapes([Port::shape(), Port::shape()]).expect("a text"), once);
+    let mut changed = ShapeData::from(Port::shape());
+    changed.closed = Some(true);
+    let refused = Turtle::new().shapes([Port::shape().into(), changed]).expect_err("a refusal");
+    assert!(refused.to_string().contains("Two shapes have the IRI"), "{refused}");
+}
+
+#[test]
+fn a_package_without_shapes_has_no_text() {
+    let text = Turtle::new().package(&Registry::new().with::<Port>(), "harbours").expect("no error");
+    assert_eq!(text, None);
+}
+
+fn deletes_by_name() {
+    use linked_core::Delete;
+    let port = Port::shape().id();
+    let json = |query: Delete<Dynamic>| query.to_json().expect("a query");
+    let typed = Port::delete_where(|p| p.name().eq("Oslo")).filter(|p| !p.name().contains("x"));
+    let named = Delete::where_from_iri(port, |p| p.value("name").eq("Oslo"));
+    assert_eq!(json(named.filter(|p| !p.value("name").contains("x"))), typed.to_json().expect("a query"));
+    assert_eq!(json(Delete::all_from_iri(port)), Port::delete_all().to_json().expect("a query"));
+    assert_eq!(json(Delete::from_iri(port, "urn:a")), Port::delete("urn:a").to_json().expect("a query"));
+
+    let unknown = Delete::where_from_iri("urn:nothing", |p| p.value("name").eq("Oslo"));
+    assert!(unknown.to_json().expect_err("a refusal").to_string().contains("No shape is registered"));
+    assert!(Delete::all_from_iri("urn:nothing").to_json().is_err());
+    assert!(Select::from_iri(port).to_json().is_ok());
+}

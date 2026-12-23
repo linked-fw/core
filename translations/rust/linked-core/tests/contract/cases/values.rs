@@ -5,8 +5,8 @@ use crate::shapes::*;
 use crate::suite::Feature;
 
 pub fn values_numbers(t: &mut Feature) {
-    t.case("integer", Metric::create(|m| (m.count().set(1), m.score().set(1.0))));
-    t.case("negative", Metric::create(|m| (m.count().set(-17), m.score().set(-0.25))));
+    t.case("integer", Metric::create(|m| (m.counted().set(1), m.score().set(1.0))));
+    t.case("negative", Metric::create(|m| (m.counted().set(-17), m.score().set(-0.25))));
     // The digits of pi that a double holds, as the contract has them.
     let pi = std::f64::consts::PI;
     t.case("decimal", Metric::create(|m| (m.score().set(0.1), m.rating().set(pi))));
@@ -22,7 +22,7 @@ pub fn values_numbers(t: &mut Feature) {
     t.case("small-exponent", Metric::create(|m| (m.rating().set(1e-7), m.score().set(1.5e-10))));
     t.case("negative-zero", Metric::create(|m| m.score().set(-0.0)));
     t.case("max-safe", Metric::create(|m| m.views().set(9_007_199_254_740_991_i64)));
-    t.case("where", Metric::select(|m| m.count()).filter(|m| m.rating().gt(1e21) & m.score().lt(1e-7)));
+    t.case("where", Metric::select(|m| m.counted()).filter(|m| m.rating().gt(1e21) & m.score().lt(1e-7)));
     t.case("double-extremes", Metric::create(|m| (m.rating().set(f64::MAX), m.score().set(5e-324))));
 }
 

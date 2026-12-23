@@ -34,7 +34,7 @@ error: a property needs a path: `#[property(path = "https://…")]`
 41 |     name: Option<String>,
    |     ^^^^
 
-error: unknown key `max_cuont`; expected one of: path, label, name, description, required, min_count, max_count, datatype, class, node_kind, contains, one_of, has_value, default, pattern, pattern_flags, min_length, max_length, min_inclusive, max_inclusive, min_exclusive, max_exclusive, equals, disjoint, less_than, less_than_or_equals, order, group, display_rank, display_hidden, sort_by, deactivated, disallow
+error: unknown key `max_cuont`; expected one of: path, label, name, description, required, min_count, max_count, datatype, class, node_kind, contains, one_of, has_value, default, pattern, pattern_flags, min_length, max_length, min_inclusive, max_inclusive, min_exclusive, max_exclusive, equals, disjoint, less_than, less_than_or_equals, order, group, display_rank, display_hidden, sort_by, deactivated, disallow, hides_method
   --> tests/refused/declarations.rs:46:35
    |
 46 |     #[property(path = "field:x8", max_cuont = 2)]
@@ -52,8 +52,32 @@ error: two properties have the label `name`
 58 |     #[property(path = "field:x10", label = "name")]
    |     ^
 
-error: a shape is a struct
-  --> tests/refused/declarations.rs:63:1
+error: `count` is a method of every node, and a property of this name would take its place: rename the field and keep the name on the wire with `label = "count"`. To hide the method, add `hides_method`; it is still there as `p.this().count(…)`
+  --> tests/refused/declarations.rs:65:5
    |
-63 | enum NoStruct {
+65 |     count: Option<i32>,
+   |     ^^^^^
+
+error: `is_defined` is a method of every node, and a property of this name would take its place: rename the field and keep the name on the wire with `label = "isDefined"`. To hide the method, add `hides_method`; it is still there as `p.this().is_defined(…)`
+  --> tests/refused/declarations.rs:67:5
+   |
+67 |     is_defined: Option<bool>,
+   |     ^^^^^^^^^^
+
+error: `this()` is the way to a method that a property hides: rename the field and keep the name on the wire with `label = "this"`
+  --> tests/refused/declarations.rs:69:5
+   |
+69 |     this: Option<bool>,
+   |     ^^^^
+
+error: `size` hides no method of a node, so `hides_method` does not belong here
+  --> tests/refused/declarations.rs:71:5
+   |
+71 |     size: Option<bool>,
+   |     ^^^^
+
+error: a shape is a struct
+  --> tests/refused/declarations.rs:75:1
+   |
+75 | enum NoStruct {
    | ^^^^

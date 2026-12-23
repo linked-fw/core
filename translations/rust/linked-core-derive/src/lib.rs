@@ -2,6 +2,7 @@
 
 mod attributes;
 mod expand;
+mod methods;
 mod path;
 
 use proc_macro::TokenStream;
@@ -36,7 +37,7 @@ use syn::{parse_macro_input, DeriveInput};
 ///
 /// | Key | Meaning |
 /// | --- | --- |
-/// | `path = …` | required: an IRI, a prefixed name, a SPARQL path, or an expression with the functions of `linked_core::path` |
+/// | `path = …` | required: an IRI, a prefixed name, a SPARQL path, or an expression, for example with the functions of `linked_core::path` |
 /// | `label = "…"` | the name on the wire |
 /// | `name = "…"`, `description = "…"` | for people |
 /// | `required`, `min_count = 1`, `max_count = 5` | how many values |
@@ -50,6 +51,7 @@ use syn::{parse_macro_input, DeriveInput};
 /// | `equals`, `disjoint`, `less_than`, `less_than_or_equals` | another property, by IRI |
 /// | `order`, `group`, `display_rank`, `display_hidden`, `sort_by` | how it is shown |
 /// | `deactivated` | declared and not checked |
+/// | `hides_method` | the field has the name of a method of a node on purpose; the method is `p.this().count()` |
 /// | `disallow` | the shape does without this inherited property (a `Vec` that no `max_count` limits is kept: give the inherited one a `max_count`) |
 ///
 /// Write the IRIs of paths in full. A prefixed name stays as it is written, so a shape with
@@ -57,6 +59,9 @@ use syn::{parse_macro_input, DeriveInput};
 ///
 /// A property that is declared again in an extending shape takes nothing over from the inherited
 /// one: repeat the pattern, lengths, ranges and `one_of` that should still hold.
+///
+/// A field with the name of a method of a node, such as `count`, would take the place of that
+/// method, so it is refused: rename the field and keep the label, or say `hides_method`.
 ///
 /// # What it writes
 ///

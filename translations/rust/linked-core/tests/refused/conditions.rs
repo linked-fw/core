@@ -19,7 +19,13 @@ fn main() {
     let _ = Person::query().filter(|p| {
         linked_core::expr::if_then(p.friends().any(|f| f.name().eq("Jinx")), "a", "b").eq("a")
     });
+    // A boolean property by itself.
+    let _ = Person::query().filter(|p| p.is_real_person());
+    let _ = Person::query().filter(|p| p.name().eq("Moa") & p.is_real_person());
+    let _ = Person::query().filter(|p| p.is_real_person() & p.friends().any(|f| f.name().eq("Moa")));
+    // Several values where one is asked for.
+    let _ = Person::query().filter(|p| p.friends().name().contains("x"));
     // Text and numbers do not mix.
     let _ = Person::query().filter(|p| p.name().eq(1));
-    let _ = Metric::query().filter(|m| m.count().gt("1"));
+    let _ = Metric::query().filter(|m| m.counted().gt("1"));
 }

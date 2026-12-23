@@ -245,7 +245,8 @@ fn registry_of(case: &Value) -> Registry {
     let mut registry = Registry::new();
     for name in names.as_array().expect("names").iter().map(|name| name.as_str().expect("a name")) {
         let named = |shape: &&&'static ShapeMeta| !shape.is_built_in() && shape.name() == name;
-        registry.add(known.shapes().iter().find(named).unwrap_or_else(|| panic!("no shape {name}")));
+        let shape = known.shapes().iter().find(named).unwrap_or_else(|| panic!("no shape {name}"));
+        registry.add(shape).expect("an IRI of its own");
     }
     registry
 }

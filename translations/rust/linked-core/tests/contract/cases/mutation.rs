@@ -125,7 +125,7 @@ pub fn create_nested(t: &mut Feature) {
     t.no_compile("unshaped", "a new node is made by a shape, so it always has one");
     t.case(
         "foreign-shape",
-        Person::create(|p| (p.name().set("Moa"), p.first_pet().set(Metric::node(|m| m.count().set(1))))),
+        Person::create(|p| (p.name().set("Moa"), p.first_pet().set(Metric::node(|m| m.counted().set(1))))),
     );
     t.case(
         "unknown-nested",
@@ -262,13 +262,14 @@ pub fn update_expression(t: &mut Feature) {
     t.case("now", Person::update(|p| p.birth_date().set(expr::now())).for_node(p1()));
     t.case(
         "if-then",
-        Metric::update(|m| m.count().set(expr::if_then(m.count().gt(10), 10, m.count() + 1))).for_node(m1()),
+        Metric::update(|m| m.counted().set(expr::if_then(m.counted().gt(10), 10, m.counted() + 1)))
+            .for_node(m1()),
     );
-    let more = || Metric::update(|m| m.count().set(m.count() + 1));
+    let more = || Metric::update(|m| m.counted().set(m.counted() + 1));
     t.case("for-all", more().for_all());
-    t.case("where", more().filter(|m| m.count().lt(10)));
-    t.case("dates", Metric::update(|m| m.count().set(m.joined_on().year())).for_node(m1()));
-    t.case("aggregate", Metric::update(|m| m.count().set(expr::count())).for_node(m1()));
+    t.case("where", more().filter(|m| m.counted().lt(10)));
+    t.case("dates", Metric::update(|m| m.counted().set(m.joined_on().year())).for_node(m1()));
+    t.case("aggregate", Metric::update(|m| m.counted().set(expr::count())).for_node(m1()));
 }
 
 pub fn update_bulk(t: &mut Feature) {
@@ -329,9 +330,8 @@ pub fn delete_shapeless(t: &mut Feature) {
     t.case("several", Resource::delete([entity("p1"), entity("p2")]));
     t.case("builder", Resource::delete(prefixed("ex:p1")));
     t.case("none", Resource::delete(Vec::<Iri>::new()));
-    let ids = "a delete without a shape takes ids and has no other target";
-    t.no_compile("where", ids);
-    t.no_compile("all", ids);
+    t.case("where", Resource::delete(entity("p1")).filter(|p| p.is_iri()));
+    t.no_compile("all", "a delete without a shape takes ids and has no other target");
     t.no_compile("into", NO_GRAPH);
 }
 
@@ -353,7 +353,7 @@ pub fn validation(t: &mut Feature) {
     t.case("literal-for-relation", person().set(|p| p.property("bestFriend").set("Moa")));
     t.case("node-for-literal", person().set(|p| p.property("name").set(entity("p1"))));
     t.case("string-for-integer", metric().set(|m| m.property("count").set("1")));
-    t.case("fraction-for-integer", Metric::create(|m| m.count().set(1.5)));
+    t.case("fraction-for-integer", Metric::create(|m| m.counted().set(1.5)));
     t.case("fraction-for-long", Metric::create(|m| m.views().set(1.5)));
     t.case("string-for-date", person().set(|p| p.property("birthDate").set("2020-01-01")));
     t.case("string-for-boolean", person().set(|p| p.property("isRealPerson").set("true")));

@@ -9,12 +9,12 @@ fn names() -> Select<Person> {
 }
 
 fn counts() -> Select<Metric> {
-    Metric::select(|m| m.count())
+    Metric::select(|m| m.counted())
 }
 
 pub fn where_equals(t: &mut Feature) {
     t.case("string", names().filter(|p| p.name().eq("Semmy")));
-    t.case("integer", counts().filter(|m| m.count().eq(42)));
+    t.case("integer", counts().filter(|m| m.counted().eq(42)));
     t.case("decimal", Metric::select(|m| m.score()).filter(|m| m.score().eq(1.5)));
     t.case("boolean", names().filter(|p| p.is_real_person().eq(true)));
     t.case("boolean-false", names().filter(|p| p.is_real_person().eq(false)));
@@ -27,7 +27,7 @@ pub fn where_equals(t: &mut Feature) {
     t.case("empty-string", names().filter(|p| p.name().eq("")));
     t.case("path", names().filter(|p| p.name().eq(p.hobby())));
     t.case("path-nested", names().filter(|p| p.name().eq(p.best_friend().name())));
-    t.case("eq", counts().filter(|m| m.count().eq(42)));
+    t.case("eq", counts().filter(|m| m.counted().eq(42)));
     t.case("complex-path", PathNode::select(|n| n.friend_name()).filter(|n| n.friend_name().eq("Bea")));
     t.case("cast", names().filter(|p| p.first_pet().cast::<Dog>().guard_dog_level().eq(3)));
     t.no_compile("node-invalid", "a node is compared with an IRI or a context, not with text");
@@ -47,29 +47,29 @@ pub fn where_implicit_some(t: &mut Feature) {
 pub fn where_compare(t: &mut Feature) {
     let millennium: DateTime = day("2000-01-01").into();
     // Core has two names for each comparison; the pairs are one method here.
-    t.case("neq", counts().filter(|m| m.count().ne(1)));
-    t.case("not-equals", counts().filter(|m| m.count().ne(1)));
+    t.case("neq", counts().filter(|m| m.counted().ne(1)));
+    t.case("not-equals", counts().filter(|m| m.counted().ne(1)));
     t.case("neq-string", names().filter(|p| p.name().ne("Alice")));
     t.case("neq-boolean", names().filter(|p| p.is_real_person().ne(true)));
-    t.case("gt", counts().filter(|m| m.count().gt(1)));
-    t.case("greater-than", counts().filter(|m| m.count().gt(1)));
-    t.case("gte", counts().filter(|m| m.count().ge(1)));
-    t.case("greater-than-or-equal", counts().filter(|m| m.count().ge(1)));
-    t.case("lt", counts().filter(|m| m.count().lt(1)));
-    t.case("less-than", counts().filter(|m| m.count().lt(1)));
-    t.case("lte", counts().filter(|m| m.count().le(1)));
-    t.case("less-than-or-equal", counts().filter(|m| m.count().le(1)));
+    t.case("gt", counts().filter(|m| m.counted().gt(1)));
+    t.case("greater-than", counts().filter(|m| m.counted().gt(1)));
+    t.case("gte", counts().filter(|m| m.counted().ge(1)));
+    t.case("greater-than-or-equal", counts().filter(|m| m.counted().ge(1)));
+    t.case("lt", counts().filter(|m| m.counted().lt(1)));
+    t.case("less-than", counts().filter(|m| m.counted().lt(1)));
+    t.case("lte", counts().filter(|m| m.counted().le(1)));
+    t.case("less-than-or-equal", counts().filter(|m| m.counted().le(1)));
     t.case("date", names().filter(|p| p.birth_date().gt(millennium)));
     t.case("string", names().filter(|p| p.name().lt("M")));
     t.case("path", counts().filter(|m| m.score().gt(m.rating())));
     t.case("nested", names().filter(|p| p.best_friend().birth_date().le(millennium)));
-    t.case("range", counts().filter(|m| m.count().ge(1) & m.count().lt(10)));
+    t.case("range", counts().filter(|m| m.counted().ge(1) & m.counted().lt(10)));
 }
 
 pub fn where_one_of(t: &mut Feature) {
     t.case("strings", names().filter(|p| p.hobby().is_in(["Chess", "Go"])));
     t.case("not-strings", names().filter(|p| p.hobby().not_in(["Golf"])));
-    t.case("numbers", counts().filter(|m| m.count().is_in((1, 2, 3.5))));
+    t.case("numbers", counts().filter(|m| m.counted().is_in((1, 2, 3.5))));
     t.case("dates", names().filter(|p| p.birth_date().is_in([day("2000-01-01"), day("2001-01-01")])));
     t.case("nodes", names().filter(|p| p.best_friend().is_in([entity("p1"), entity("p2")])));
     t.case("not-nodes", names().filter(|p| p.best_friend().not_in([entity("p1")])));
@@ -85,7 +85,7 @@ pub fn where_one_of(t: &mut Feature) {
 
 pub fn where_logic(t: &mut Feature) {
     t.case("and", names().filter(|p| p.name().eq("Moa") & p.hobby().eq("Jogging")));
-    t.case("and-operators", counts().filter(|m| m.count().gt(1) & m.rating().le(4.5)));
+    t.case("and-operators", counts().filter(|m| m.counted().gt(1) & m.rating().le(4.5)));
     t.case("and-same-key", names().filter(|p| p.name().eq("Moa") & p.name().ne("Jinx")));
     t.case(
         "and-three",
@@ -358,6 +358,6 @@ pub fn where_size(t: &mut Feature) {
 
 pub fn where_special_labels(t: &mut Feature) {
     t.case("type", names().filter(|p| p.label().eq("Moa")));
-    t.case("type-property", names().filter(|p| p.type_().eq(field("Topic"))));
-    t.case("count-property", counts().filter(|m| m.count().gt(1) & m.score().gt(1)));
+    t.case("type-property", names().filter(|p| p.type_property().eq(field("Topic"))));
+    t.case("count-property", counts().filter(|m| m.counted().gt(1) & m.score().gt(1)));
 }

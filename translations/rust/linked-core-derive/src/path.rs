@@ -4,16 +4,16 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 /// The expression that makes the path, or what is wrong with it.
-pub fn parse(text: &str) -> Result<TokenStream, String> {
+pub fn parse(text: &str, krate: &TokenStream) -> Result<TokenStream, String> {
     if text.trim().is_empty() {
         return Err("a path cannot be empty".to_owned());
     }
     let whole =
         text.contains("://") && !text.contains(|c: char| "|^*+?()!<>".contains(c) || c.is_whitespace());
     if whole || !text.contains(|c: char| "/|^*+?()!<".contains(c)) {
-        return Ok(quote!(Path::from(#text)));
+        return Ok(quote!(#krate::__private::to_path(#text)));
     }
-    let mut parser = Parser { rest: text.trim_start() };
+    let mut parser = Parser { rest: text.trim_start(), krate };
     let path = parser.alternative()?;
     if parser.rest.is_empty() {
         Ok(path)
@@ -24,6 +24,7 @@ pub fn parse(text: &str) -> Result<TokenStream, String> {
 
 struct Parser<'a> {
     rest: &'a str,
+    krate: &'a TokenStream,
 }
 
 impl Parser<'_> {
@@ -46,45 +47,47 @@ impl Parser<'_> {
     }
 
     fn alternative(&mut self) -> Result<TokenStream, String> {
-        self.several('|', Self::sequence, |parts| quote!(alt([#(#parts),*])))
+        self.several('|', Self::sequence, |krate, parts| quote!(#krate::path::alt([#(#parts),*])))
     }
 
     fn sequence(&mut self) -> Result<TokenStream, String> {
-        self.several('/', Self::unary, |parts| quote!(seq([#(#parts),*])))
+        self.several('/', Self::unary, |krate, parts| quote!(#krate::path::seq([#(#parts),*])))
     }
 
     fn several(
         &mut self,
         separator: char,
         part: fn(&mut Self) -> Result<TokenStream, String>,
-        join: fn(Vec<TokenStream>) -> TokenStream,
+        join: fn(&TokenStream, Vec<TokenStream>) -> TokenStream,
     ) -> Result<TokenStream, String> {
         let first = part(self)?;
         let mut parts = vec![first];
         while self.take(separator) {
             parts.push(part(self)?);
         }
-        Ok(if parts.len() == 1 { parts.remove(0) } else { join(parts) })
+        Ok(if parts.len() == 1 { parts.remove(0) } else { join(self.krate, parts) })
     }
 
     fn unary(&mut self) -> Result<TokenStream, String> {
+        let krate = self.krate;
         if self.take('^') {
             let path = self.unary()?;
-            return Ok(quote!(inv(#path)));
+            return Ok(quote!(#krate::path::inv(#path)));
         }
         let path = self.primary()?;
         Ok(if self.take('*') {
-            quote!(zero_or_more(#path))
+            quote!(#krate::path::zero_or_more(#path))
         } else if self.take('+') {
-            quote!(one_or_more(#path))
+            quote!(#krate::path::one_or_more(#path))
         } else if self.take('?') {
-            quote!(zero_or_one(#path))
+            quote!(#krate::path::zero_or_one(#path))
         } else {
             path
         })
     }
 
     fn primary(&mut self) -> Result<TokenStream, String> {
+        let krate = self.krate;
         if self.take('(') {
             let path = self.alternative()?;
             self.close()?;
@@ -101,27 +104,29 @@ impl Parser<'_> {
             } else {
                 vec![self.negated()?]
             };
-            return Ok(quote!(none_of([#(#items),*])));
+            return Ok(quote!(#krate::path::none_of([#(#items),*])));
         }
         self.name()
     }
 
     fn negated(&mut self) -> Result<TokenStream, String> {
+        let krate = self.krate;
         if self.take('^') {
             let name = self.name()?;
-            return Ok(quote!(inv(#name)));
+            return Ok(quote!(#krate::path::inv(#name)));
         }
         self.name()
     }
 
     fn name(&mut self) -> Result<TokenStream, String> {
+        let krate = self.krate;
         if let Some(rest) = self.rest.strip_prefix('<') {
             let (name, rest) = rest.split_once('>').ok_or("expected `>` after an IRI in the path")?;
             self.rest = rest.trim_start();
             return Ok(if name.contains("://") {
-                quote!(Path::from(#name))
+                quote!(#krate::__private::to_path(#name))
             } else {
-                quote!(Path::from(iri(#name)))
+                quote!(#krate::__private::to_path(#krate::path::iri(#name)))
             });
         }
         let end =
@@ -131,7 +136,7 @@ impl Parser<'_> {
             return Err("expected a name in the path".to_owned());
         }
         self.rest = rest.trim_start();
-        Ok(quote!(Path::from(#name)))
+        Ok(quote!(#krate::__private::to_path(#name)))
     }
 }
 
@@ -140,8 +145,12 @@ mod tests {
     use super::*;
 
     fn read(text: &str) -> String {
-        match parse(text) {
-            Ok(tokens) => tokens.to_string().replace("Path :: from", "").replace([' ', '"'], ""),
+        match parse(text, &quote!(k)) {
+            Ok(tokens) => tokens
+                .to_string()
+                .replace([' ', '"'], "")
+                .replace("k::__private::to_path", "")
+                .replace("k::path::", ""),
             Err(problem) => format!("error: {problem}"),
         }
     }

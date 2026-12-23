@@ -1017,13 +1017,32 @@ impl Delete<Resource> {
     }
 }
 
+/// For [registered](crate::registry) shapes that are only known by their IRI.
 impl Delete<Dynamic> {
-    /// Deletes nodes of a [registered](crate::registry) shape that is only known by its IRI.
-    pub fn from_iri(shape: &str, nodes: impl NodeIds) -> Self {
+    fn on(shape: &str, mode: impl FnOnce(&'static ShapeMeta) -> Which) -> Self {
         let (shape, problem) = shape_or_problem(shape);
-        let mut delete = Delete::new(Some(shape), Which::ids(nodes));
+        let mut delete = Delete::new(Some(shape), mode(shape));
         delete.data.problems.extend(problem);
         delete
+    }
+
+    /// Deletes one node or several, by id.
+    pub fn from_iri(shape: &str, nodes: impl NodeIds) -> Self {
+        Delete::on(shape, |_| Which::ids(nodes))
+    }
+
+    /// Deletes every node of the shape.
+    pub fn all_from_iri(shape: &str) -> Self {
+        Delete::on(shape, |_| Which::All)
+    }
+
+    /// Deletes the nodes that meet a condition:
+    /// `Delete::where_from_iri(shape, |p| p.value("name").eq("Moa"))`.
+    pub fn where_from_iri<T: Condition>(
+        shape: &str,
+        condition: impl FnOnce(Node<Dynamic, One>) -> T,
+    ) -> Self {
+        Delete::on(shape, |shape| Which::Where(condition(Node::new(Trail::subject(shape))).into_condition()))
     }
 }
 
@@ -1036,7 +1055,7 @@ impl<S: Shape> Delete<S> {
     /// Deletes only the nodes that also meet this condition, besides that of
     /// [`delete_where`](Mutations::delete_where).
     pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        let node = Handle::wrap(Node::new(Trail::subject(S::shape())));
+        let node = Handle::wrap(Node::new(Trail::subject(self.data.shape.unwrap_or(builtin::root()))));
         let condition = condition(node).into_condition();
         match &mut self.data.mode {
             Which::Where(known) => *known = narrow(Some(known.clone()), condition),

@@ -60,8 +60,10 @@ pub fn turtle_options(t: &mut Feature) {
     t.turtle("own-namespace-relative", plain.clone().own_namespace("/shape/").shapes(nothing));
     t.turtle("no-id", plain.shapes([ShapeData::new("")]));
     t.turtle("negated-path", plain.shapes([Route::shape()]));
-    let half_a_rank = PropertyData { display_rank: Some(2.5), ..PropertyData::new("a", "urn:p") };
-    let invalid = ShapeData { properties: vec![half_a_rank], ..ShapeData::new("urn:s") };
+    let mut half_a_rank = PropertyData::new("a", "urn:p");
+    half_a_rank.display_rank = Some(2.5);
+    let mut invalid = ShapeData::new("urn:s");
+    invalid.properties.push(half_a_rank);
     t.turtle("invalid-metadata", plain.shapes([invalid]));
     t.turtle("unsafe-iri", plain.shapes([ShapeData::new("https://example.org/a b")]));
 }
@@ -85,7 +87,7 @@ pub fn turtle_packages(t: &mut Feature) {
         let mut registry = Registry::new();
         for shape in all.shapes() {
             if routes || shape.id() != Route::shape().id() {
-                registry.add(shape);
+                registry.add(shape).expect("an IRI of its own");
             }
         }
         turtle.package(&registry, name)

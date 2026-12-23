@@ -19,14 +19,14 @@ error[E0277]: a query cannot be sorted by `linked_core::Count`
    = help: the trait `AsNode` is not implemented for `linked_core::Count`
    = note: a select does not sort by a count; group it, or read the count and sort the result
    = help: the following other types implement trait `AsNode`:
-             ArticleFields<S, C>
-             DogFields<S, C>
-             EmployeeFields<S, C>
-             EntryFields<S, C>
-             MetricFields<S, C>
-             NodeShapeFields<S, C>
-             PartFields<S, C>
-             PathListFields<S, C>
+             ArticleFields<__S, __C>
+             DogFields<__S, __C>
+             EmployeeFields<__S, __C>
+             EntryFields<__S, __C>
+             MetricFields<__S, __C>
+             NodeShapeFields<__S, __C>
+             PartFields<__S, __C>
+             PathListFields<__S, __C>
            and $N others
    = note: required for `linked_core::Count` to implement `SortKeys`
 note: required by a bound in `linked_core::Select::<S>::order_by`
@@ -44,14 +44,14 @@ error[E0277]: a query cannot be sorted by `&str`
    = help: the trait `AsNode` is not implemented for `&str`
    = note: a select does not sort by a count; group it, or read the count and sort the result
    = help: the following other types implement trait `AsNode`:
-             ArticleFields<S, C>
-             DogFields<S, C>
-             EmployeeFields<S, C>
-             EntryFields<S, C>
-             MetricFields<S, C>
-             NodeShapeFields<S, C>
-             PartFields<S, C>
-             PathListFields<S, C>
+             ArticleFields<__S, __C>
+             DogFields<__S, __C>
+             EmployeeFields<__S, __C>
+             EntryFields<__S, __C>
+             MetricFields<__S, __C>
+             NodeShapeFields<__S, __C>
+             PartFields<__S, __C>
+             PathListFields<__S, __C>
            and $N others
    = note: required for `&str` to implement `SortKeys`
 note: required by a bound in `linked_core::Select::<S>::order_by`
@@ -69,14 +69,14 @@ error[E0277]: a query cannot be sorted by `()`
    = help: the trait `AsNode` is not implemented for `()`
    = note: a select does not sort by a count; group it, or read the count and sort the result
    = help: the following other types implement trait `AsNode`:
-             ArticleFields<S, C>
-             DogFields<S, C>
-             EmployeeFields<S, C>
-             EntryFields<S, C>
-             MetricFields<S, C>
-             NodeShapeFields<S, C>
-             PartFields<S, C>
-             PathListFields<S, C>
+             ArticleFields<__S, __C>
+             DogFields<__S, __C>
+             EmployeeFields<__S, __C>
+             EntryFields<__S, __C>
+             MetricFields<__S, __C>
+             NodeShapeFields<__S, __C>
+             PartFields<__S, __C>
+             PathListFields<__S, __C>
            and $N others
    = note: required for `()` to implement `SortKeys`
 note: required by a bound in `linked_core::Select::<S>::order_by`
@@ -86,12 +86,12 @@ note: required by a bound in `linked_core::Select::<S>::order_by`
    |                        ^^^^^^^^ required by this bound in `Select::<S>::order_by`
 
 error[E0308]: mismatched types
-  --> tests/refused/selections.rs:19:46
+  --> tests/refused/selections.rs:19:48
    |
-19 |     let _ = Metric::select(|m| m.count().pow(1.5));
-   |                                          --- ^^^ expected `u32`, found floating-point number
-   |                                          |
-   |                                          arguments to this method are incorrect
+19 |     let _ = Metric::select(|m| m.counted().pow(1.5));
+   |                                            --- ^^^ expected `u32`, found floating-point number
+   |                                            |
+   |                                            arguments to this method are incorrect
    |
 note: method defined here
   --> src/expr.rs
@@ -133,14 +133,14 @@ error[E0277]: `&str` cannot be selected
    = help: the trait `AsNode` is not implemented for `&str`
    = note: several fields go in a tuple: `|p| (p.name(), p.friends().name())`
    = help: the following other types implement trait `AsNode`:
-             ArticleFields<S, C>
-             DogFields<S, C>
-             EmployeeFields<S, C>
-             EntryFields<S, C>
-             MetricFields<S, C>
-             NodeShapeFields<S, C>
-             PartFields<S, C>
-             PathListFields<S, C>
+             ArticleFields<__S, __C>
+             DogFields<__S, __C>
+             EmployeeFields<__S, __C>
+             EntryFields<__S, __C>
+             MetricFields<__S, __C>
+             NodeShapeFields<__S, __C>
+             PartFields<__S, __C>
+             PathListFields<__S, __C>
            and $N others
    = note: required for `&str` to implement `Selectable`
    = note: required for `&str` to implement `Selection`
@@ -150,10 +150,18 @@ note: required by a bound in `linked_core::Queries::select`
    |     fn select<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> Select<Self> {
    |                  ^^^^^^^^^ required by this bound in `Queries::select`
 
-error[E0599]: no method named `nope` found for struct `PersonFields` in the current scope
-  --> tests/refused/selections.rs:25:34
+error[E0599]: no method named `limit` found for struct `InTransaction<Q>` in the current scope
+  --> tests/refused/selections.rs:25:51
    |
-25 |     let _ = Person::select(|p| p.nope());
+25 |     let _ = Person::query().in_transaction("t-1").limit(1);
+   |             ---------------                       ^^^^^ method not found in `InTransaction<linked_core::Select<shapes::Person>>`
+   |             |
+   |             method `limit` is available on `linked_core::Select<shapes::Person>`
+
+error[E0599]: no method named `nope` found for struct `PersonFields` in the current scope
+  --> tests/refused/selections.rs:27:34
+   |
+27 |     let _ = Person::select(|p| p.nope());
    |                                  ^^^^ method not found in `PersonFields`
    |
   ::: tests/refused/../contract/shapes.rs

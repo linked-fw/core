@@ -154,9 +154,16 @@ impl ShapeSync {
     }
 
     fn shapes(&self) -> Result<Vec<&'static ShapeMeta>> {
+        self.registry.check()?;
         let Some(iri) = &self.only else {
-            let published = |shape: &&&'static ShapeMeta| shape.published_in().is_some();
-            return Ok(self.registry.shapes().iter().filter(published).copied().collect());
+            let shapes = self.registry.shapes();
+            if shapes.iter().all(|shape| shape.is_built_in()) {
+                return Err(Error::shape(
+                    "No shape of this program is registered, only those of the library itself: register yours \
+                     with registry::register::<…>() before the sync.",
+                ));
+            }
+            return Ok(shapes.iter().copied().filter(|shape| shape.published_in().is_some()).collect());
         };
         let shape = self
             .registry

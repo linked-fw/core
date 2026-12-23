@@ -199,6 +199,8 @@ impl Pattern {
 pub struct ShapeMeta {
     /// Finds this shape itself.
     this: ShapeRef,
+    /// The Rust type that declares it.
+    pub(crate) declared_by: &'static str,
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) package: String,
@@ -659,6 +661,7 @@ impl ShapeDef {
         let package = package.into();
         ShapeDef(ShapeMeta {
             this,
+            declared_by: "linked_core",
             id: package.shape_iri(name),
             name: name.to_owned(),
             package: package.name().to_owned(),
@@ -674,6 +677,11 @@ impl ShapeDef {
             problems: Vec::new(),
             checked: OnceLock::new(),
         })
+    }
+
+    pub fn declared_by(mut self, name: &'static str) -> Self {
+        self.0.declared_by = name;
+        self
     }
 
     fn term(&mut self, what: &str, iri: impl Into<Term>) -> String {

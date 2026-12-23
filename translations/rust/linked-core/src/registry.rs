@@ -10,10 +10,15 @@
 //! # struct Person { #[property(path = "https://example.org/bestFriend")] best_friend: Option<Pet> }
 //! # #[derive(Shape)]
 //! # struct Pet { #[property(path = "https://example.org/name")] name: Option<String> }
-//! registry::register::<Person>();
+//! # fn main() -> Result<(), linked_core::Error> {
+//! registry::register::<Person>()?;
 //! // Pet came along, because a property of Person has it.
 //! assert!(registry::shapes().iter().any(|shape| shape.name() == "Pet"));
+//! # Ok(())
+//! # }
 //! ```
+//!
+//! Several shapes go in a tuple: `registry::register::<(Person, Invoice)>()?`.
 //!
 //! What needs registration: finding a shape by its IRI, listing and
 //! [syncing](Registry::sync_shapes) shapes, and conditions on a relation that is declared with a
@@ -24,6 +29,7 @@ use std::collections::BTreeSet;
 use std::sync::{LazyLock, RwLock};
 
 use crate::builtin;
+use crate::error::{Error, ErrorKind};
 use crate::handle::labels;
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::shape::Shape;
@@ -33,6 +39,8 @@ use crate::sync::ShapeSync;
 #[derive(Clone, Debug)]
 pub struct Registry {
     shapes: Vec<&'static ShapeMeta>,
+    /// Shapes that could not be added.
+    problems: Vec<String>,
 }
 
 impl Default for Registry {
@@ -44,32 +52,52 @@ impl Default for Registry {
 impl Registry {
     /// A registry with the shapes of the library itself.
     pub fn new() -> Self {
-        Registry { shapes: builtin::shapes().to_vec() }
+        Registry { shapes: builtin::shapes().to_vec(), problems: Vec::new() }
     }
 
-    /// Adds this shape and no other: `Registry::new().with::<Person>().with::<Pet>()`.
-    pub fn with<S: Shape>(mut self) -> Self {
-        self.add(S::shape());
+    /// Adds these shapes and no others: `Registry::new().with::<(Person, Pet)>()`. Two different
+    /// shapes with one IRI are an error of the sync or the Turtle that the registry is used for.
+    pub fn with<T: Shapes>(mut self) -> Self {
+        for shape in T::metas() {
+            if let Err(problem) = self.insert(shape) {
+                self.problems.push(problem);
+            }
+        }
         self
     }
 
-    /// Adds a shape at the end, or in the place of the one that has its IRI.
-    pub fn add(&mut self, shape: &'static ShapeMeta) {
-        match self.shapes.iter_mut().find(|known| known.id() == shape.id()) {
-            Some(known) => *known = shape,
-            None => self.shapes.push(shape),
+    /// Adds a shape at the end. It fails when another shape has its IRI.
+    pub fn add(&mut self, shape: &'static ShapeMeta) -> Result<(), Error> {
+        self.insert(shape).map_err(Error::shape)
+    }
+
+    fn insert(&mut self, shape: &'static ShapeMeta) -> Result<(), String> {
+        match self.shape(shape.id()) {
+            Some(known) if std::ptr::eq(known, shape) => Ok(()),
+            Some(known) => Err(same_iri(shape.id(), known.declared_by, shape.declared_by)),
+            None => {
+                self.shapes.push(shape);
+                Ok(())
+            }
         }
     }
 
+    /// Whether every shape could be added.
+    pub(crate) fn check(&self) -> Result<(), Error> {
+        Error::many(ErrorKind::Shape, self.problems.clone())
+    }
+
     /// Adds a shape after the shapes it extends, then the shapes of its properties, and so on.
-    fn add_with_relatives(&mut self, shape: &'static ShapeMeta, seen: &mut BTreeSet<&'static str>) {
-        if !seen.insert(shape.id()) {
+    fn add_with_relatives(&mut self, shape: &'static ShapeMeta, seen: &mut BTreeSet<*const ShapeMeta>) {
+        if !seen.insert(std::ptr::from_ref(shape)) {
             return;
         }
         if let Some(parent) = shape.parent() {
             self.add_with_relatives(parent, seen);
         }
-        self.add(shape);
+        if let Err(problem) = self.insert(shape) {
+            self.problems.push(problem);
+        }
         for value_shape in shape.properties().iter().filter_map(PropertyMeta::value_shape) {
             self.add_with_relatives(value_shape, seen);
         }
@@ -158,16 +186,61 @@ fn read<T>(with: impl FnOnce(&Registry) -> T) -> T {
     with(&SHAPES.read().unwrap_or_else(|poisoned| poisoned.into_inner()))
 }
 
-/// Registers a shape, with the shapes it extends and the shapes of its properties, and so on.
-/// Doing it twice changes nothing.
-pub fn register<S: Shape>() {
-    // Every declaration is evaluated before the lock is taken.
-    let mut found = Registry { shapes: Vec::new() };
-    found.add_with_relatives(S::shape(), &mut BTreeSet::new());
-    let mut shapes = SHAPES.write().unwrap_or_else(|poisoned| poisoned.into_inner());
-    for shape in found.shapes {
-        shapes.add(shape);
+/// One shape, or several in a tuple: what [`register`] and [`Registry::with`] take.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a shape or a tuple of shapes",
+    label = "expected structs with `#[derive(Shape)]`, such as `(Person, Pet)`"
+)]
+pub trait Shapes {
+    #[doc(hidden)]
+    fn metas() -> Vec<&'static ShapeMeta>;
+}
+
+impl<S: Shape> Shapes for S {
+    fn metas() -> Vec<&'static ShapeMeta> {
+        vec![S::shape()]
     }
+}
+
+macro_rules! shape_tuples {
+    ($(($($name:ident)*))*) => {$(
+        impl<$($name: Shapes),*> Shapes for ($($name,)*) {
+            fn metas() -> Vec<&'static ShapeMeta> {
+                [$($name::metas()),*].concat()
+            }
+        }
+    )*};
+}
+shape_tuples!((A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G)(A B C D E F G H)
+    (A B C D E F G H I)(A B C D E F G H I J)(A B C D E F G H I J K)(A B C D E F G H I J K L));
+
+/// Registers a shape or a tuple of shapes, with the shapes they extend and the shapes of their
+/// properties, and so on. Doing it twice changes nothing.
+///
+/// It fails, and registers nothing, when two different shapes have one IRI: two structs of one name
+/// in one package.
+pub fn register<T: Shapes>() -> Result<(), Error> {
+    // Every declaration is evaluated before the lock is taken.
+    let mut found = Registry { shapes: Vec::new(), problems: Vec::new() };
+    let mut seen = BTreeSet::new();
+    for shape in T::metas() {
+        found.add_with_relatives(shape, &mut seen);
+    }
+    found.check()?;
+    let mut shapes = SHAPES.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut next = shapes.clone();
+    for shape in found.shapes {
+        next.add(shape)?;
+    }
+    *shapes = next;
+    Ok(())
+}
+
+pub(crate) fn same_iri(iri: &str, known: &str, other: &str) -> String {
+    format!(
+        "Two shapes have the IRI {iri}: {known} and {other}. Give one of them another `name` or `package` in \
+         `#[shape(…)]`."
+    )
 }
 
 /// The registry of the program as it is now.
@@ -198,17 +271,14 @@ pub fn class_without_shape(class: impl Into<String>) {
     WITHOUT_SHAPE.write().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(class.into());
 }
 
-/// The shape for the class of a relation that is read as `read_as`: the most general one, and of
-/// unrelated ones the first by IRI. Nothing for a class that has none.
+/// The shape for the class of a relation: the most general one, and of unrelated ones the first by
+/// IRI. Nothing for a class that has none. A cast in the query does not tell: the shape it names
+/// can be another one for the class than the one core would take.
 pub(crate) fn shape_of_class(
     property: &'static PropertyMeta,
     class: &str,
-    read_as: &'static ShapeMeta,
 ) -> Result<Option<&'static ShapeMeta>, String> {
-    // A shape that a query names is known, registered or not.
-    let named = read_as.lineage().filter(|shape| shape.target_class() == Some(class));
-    let registered = current().shapes_for_class(class);
-    if let Some(shape) = most_general(registered.into_iter().chain(named)).first() {
+    if let Some(shape) = current().shapes_for_class(class).first() {
         return Ok(Some(shape));
     }
     let known = WITHOUT_SHAPE.read().unwrap_or_else(|poisoned| poisoned.into_inner()).contains(class);

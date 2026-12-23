@@ -32,8 +32,6 @@ impl Cardinality for Many {}
 pub struct PathFilter {
     pub(crate) index: usize,
     pub(crate) condition: Ast,
-    /// The shape the filtered nodes are read as.
-    pub(crate) member: &'static ShapeMeta,
 }
 
 /// A path as it is being walked.
@@ -100,8 +98,16 @@ impl Trail {
             return self.fail("A path takes one filter(). To say more about the members, use any(), all() or none() inside it.");
         }
         let index = self.path.len().saturating_sub(1);
-        self.filter = Some(Arc::new(PathFilter { index, condition, member: self.shape }));
+        self.filter = Some(Arc::new(PathFilter { index, condition }));
         self
+    }
+
+    /// For a place where the wire has no filter.
+    pub(crate) fn unfiltered(self, place: &str) -> Self {
+        match self.filter {
+            Some(_) => self.fail(format!("The filter() before {place} would be lost: leave it out.")),
+            None => self,
+        }
     }
 
     pub(crate) fn quantified(&self, predicate: Ast, negated: bool) -> Ast {
@@ -123,6 +129,13 @@ impl Trail {
 
 pub(crate) fn labels(path: &[&'static PropertyMeta]) -> String {
     path.iter().map(|property| property.label.as_str()).collect::<Vec<_>>().join(".")
+}
+
+fn uncounted(why: &str) -> String {
+    format!(
+        "The filter() before count() would be lost. {why} To count some of them, select the filtered path and \
+         count the result, or ask from the other side with a count() query."
+    )
 }
 
 pub(crate) fn context_problem(what: &str) -> String {
@@ -170,12 +183,16 @@ impl<K, C> Prop<K, C> {
 impl<K> Prop<K, Many> {
     /// Whether one of the values is this one.
     pub fn eq(&self, value: impl Operand<K>) -> Expr<Bool> {
-        Expr::new(Ast::call("=", [self.as_ast(), value.into_ast()]))
+        Expr::new(crate::expr::beside("=", self.as_ast(), value))
     }
 
     /// How many values there are.
     pub fn count(&self) -> Count {
-        Count::new(self.trail.clone())
+        let trail = self.trail.clone();
+        Count::new(match trail.filter {
+            Some(_) => trail.fail(uncounted("The values of a property are counted all together.")),
+            None => trail,
+        })
     }
 
     /// The lowest value.
@@ -187,6 +204,42 @@ impl<K> Prop<K, Many> {
     pub fn max(&self) -> Expr<K> {
         Expr::new(Ast::call("max", [self.as_ast()]))
     }
+}
+
+/// A path with at most one value. The methods that need one are declared for several values too, so
+/// that the compiler can say what to do instead.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` can have several values, and this method takes one",
+    label = "the path reaches several values",
+    note = "behind a relation, ask its nodes: `p.friends().any(|f| f.name().contains(\"x\"))`",
+    note = "several values of one property can be compared with `eq`, which holds when one of them is equal"
+)]
+#[doc(hidden)]
+pub trait SingleValue {}
+
+macro_rules! needs_one_value {
+    ($($name:ident($($arg:ident)?) -> $kind:ty;)*) => {
+        #[doc(hidden)]
+        #[allow(clippy::len_without_is_empty)]
+        impl<K> Prop<K, Many> {
+            $(
+                pub fn $name$(<$arg>)?(&self $(, _: $arg)?) -> Expr<$kind>
+                where
+                    Self: SingleValue,
+                {
+                    Expr::new(self.as_ast())
+                }
+            )*
+        }
+    };
+}
+needs_one_value! {
+    ne(T) -> Bool; gt(T) -> Bool; ge(T) -> Bool; lt(T) -> Bool; le(T) -> Bool;
+    is_in(T) -> Bool; not_in(T) -> Bool; is_defined() -> Bool; is_not_defined() -> Bool;
+    contains(T) -> Bool; starts_with(T) -> Bool; ends_with(T) -> Bool; matches(T) -> Bool;
+    default_to(T) -> K; str() -> Text; len() -> Number; concat(T) -> Text;
+    to_lowercase() -> Text; to_uppercase() -> Text; abs() -> Number; round() -> Number;
+    year() -> Number; month() -> Number; day() -> Number;
 }
 
 /// How many values a property has. In a select it is the count of that property; in a condition
@@ -224,8 +277,8 @@ pub struct Exists {
 /// A node reached from the node of a query, read as the shape `S`.
 ///
 /// Every shape has handles of its own with its properties as methods; they dereference to this
-/// type, so its methods work on all of them. Where a property has the name of a method here, the
-/// property wins; [`this`](Node::this) gets to the method.
+/// type, so its methods work on all of them. A property that hides a method here says so where it
+/// is declared (`hides_method`); [`this`](Node::this) gets to the method.
 #[must_use = "a node does nothing until a query uses it"]
 pub struct Node<S, C = One> {
     pub(crate) trail: Trail,
@@ -272,13 +325,14 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
         Prop::new(self.trail.step(builtin::root_property("label"), builtin::root()))
     }
 
-    /// The property `rdf:type`, as every shape has it. To read the types of a node, whatever its
-    /// shape, use [`types`](Self::types).
-    pub fn type_(&self) -> Node<Resource, Many> {
+    /// The property with the label `type` that every shape has in core. It is here so that every
+    /// query of core can be written; to read or compare the classes of a node, use
+    /// [`types`](Self::types), which is `$type` on the wire.
+    pub fn type_property(&self) -> Node<Resource, Many> {
         Node::new(self.trail.step(builtin::root_property("type"), builtin::root()))
     }
 
-    /// The classes of the node.
+    /// The classes of the node: `p.types().eq(iri("https://example.org/Person"))`.
     pub fn types(&self) -> Node<Resource, Many> {
         Node::new(self.trail.step(builtin::types_property(), builtin::root()))
     }
@@ -303,9 +357,7 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
 
     /// Selects what a component needs: the fields of a [`FieldSet`](crate::FieldSet) or of a select.
     pub fn preload(&self, card: &impl Card) -> SubSelect<S> {
-        // Core reads a preload past a filter on the same relation.
-        let trail = Trail { filter: None, ..self.trail.clone() };
-        SubSelect::card(trail, card)
+        SubSelect::card(self.trail.clone().unfiltered("preload()"), card)
     }
 }
 
@@ -384,9 +436,16 @@ impl<S: Shape> Node<S, Many> {
         Exists { ast: self.trail.quantified(predicate, true) }
     }
 
-    /// How many nodes there are.
+    /// How many nodes there are. Selected after a [`filter`](Self::filter) on the same relation it
+    /// is the count of all of them, as core writes it.
     pub fn count(&self) -> Count {
-        Count::new(self.trail.clone())
+        let trail = self.trail.clone();
+        let past = trail.filter.as_ref().is_some_and(|filter| filter.index + 1 != trail.path.len());
+        Count::new(if past {
+            trail.fail(uncounted("The nodes behind a filtered relation are counted all together."))
+        } else {
+            trail
+        })
     }
 
     /// Goes on with the nodes that meet a condition:
@@ -513,13 +572,10 @@ impl<S: Shape> NodeIds for Context<S> {
 
 /// The shape that the declaration of a relation gives its members: the shape of its values, or the
 /// shape for its class. Nothing when it names neither, or no shape is for the class.
-pub(crate) fn member_shape(
-    property: &'static PropertyMeta,
-    read_as: &'static ShapeMeta,
-) -> Result<Option<&'static ShapeMeta>, String> {
+pub(crate) fn member_shape(property: &'static PropertyMeta) -> Result<Option<&'static ShapeMeta>, String> {
     match (property.value_shape(), property.class()) {
         (Some(shape), _) => Ok(Some(shape)),
-        (None, Some(class)) => registry::shape_of_class(property, class, read_as),
+        (None, Some(class)) => registry::shape_of_class(property, class),
         // What a node is an instance of is read as nodes of the root shape.
         (None, None) => Ok((property.label() == "$type").then(builtin::root)),
     }

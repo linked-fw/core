@@ -1,6 +1,7 @@
 //! The shapes of `shapes-layer.json`, as a developer would declare them.
 #![allow(dead_code)]
 
+use linked_core::path::{alt, inv, seq, zero_or_one};
 use linked_core::prelude::*;
 use linked_core::{xsd, Date, List, NodeKind, PropertyData, Registry, Resource, ShapeData};
 
@@ -164,69 +165,48 @@ fn shape(local: &str) -> String {
 
 /// The shape that is given as data, with everything that a declaration has no word for.
 pub fn extended() -> ShapeData {
-    let id = shape("Extended");
-    ShapeData {
-        target_class: Some(field("Extended").to_string()),
-        extends: Some(shape("Entry")),
-        dependent: true,
-        shared_target_class: true,
-        closed: Some(false),
-        name: Some("Extended entry".into()),
-        target_subjects_of: vec![field("extends").to_string(), field("code").to_string()],
-        deactivated: Some(false),
-        messages: vec!["Not an extended entry".into(), "Zie de \"regels\"".into()],
-        severity: Some("http://www.w3.org/ns/shacl#Warning".into()),
-        and_shapes: vec![shape("Topic"), shape("Entry")],
-        xone_shapes: vec![shape("Section")],
-        not_shape: Some(shape("Route")),
-        properties: vec![
-            PropertyData {
-                node_kind: Some(NodeKind::Literal),
-                min_count: Some(0),
-                language_in: Some(vec!["nl".into(), "en-GB".into()]),
-                unique_lang: Some(true),
-                flags: Some("i".into()),
-                pattern: Some(r"^\S".into()),
-                deactivated: Some(true),
-                messages: vec!["No summary".into()],
-                severity: Some("http://www.w3.org/ns/shacl#Info".into()),
-                qualified_min_count: Some(1),
-                properties: vec![shape("Entry.code")],
-                ..PropertyData::new("summary", field("summary"))
-            },
-            PropertyData {
-                language_in: Some(Vec::new()),
-                one_of: Some(Vec::new()),
-                ..PropertyData::new("nothing", field("nothing"))
-            },
-        ],
-        ..ShapeData::new(id)
-    }
+    let mut summary = PropertyData::new("summary", field("summary"));
+    summary.node_kind = Some(NodeKind::Literal);
+    summary.min_count = Some(0);
+    summary.language_in = Some(vec!["nl".into(), "en-GB".into()]);
+    summary.unique_lang = Some(true);
+    summary.flags = Some("i".into());
+    summary.pattern = Some(r"^\S".into());
+    summary.deactivated = Some(true);
+    summary.messages = vec!["No summary".into()];
+    summary.severity = Some("http://www.w3.org/ns/shacl#Info".into());
+    summary.qualified_min_count = Some(1);
+    summary.properties = vec![shape("Entry.code")];
+    let mut nothing = PropertyData::new("nothing", field("nothing"));
+    nothing.language_in = Some(Vec::new());
+    nothing.one_of = Some(Vec::new());
+
+    let mut data = ShapeData::new(shape("Extended"));
+    data.target_class = Some(field("Extended").to_string());
+    data.extends = Some(shape("Entry"));
+    data.dependent = true;
+    data.shared_target_class = true;
+    data.closed = Some(false);
+    data.name = Some("Extended entry".into());
+    data.target_subjects_of = vec![field("extends").to_string(), field("code").to_string()];
+    data.deactivated = Some(false);
+    data.messages = vec!["Not an extended entry".into(), "Zie de \"regels\"".into()];
+    data.severity = Some("http://www.w3.org/ns/shacl#Warning".into());
+    data.and_shapes = vec![shape("Topic"), shape("Entry")];
+    data.xone_shapes = vec![shape("Section")];
+    data.not_shape = Some(shape("Route"));
+    data.properties = vec![summary, nothing];
+    data
 }
 
 /// The shapes that every case has registered, unless it names others.
 pub fn registry() -> Registry {
     Registry::new()
-        .with::<Person>()
-        .with::<Employee>()
-        .with::<Pet>()
-        .with::<Dog>()
-        .with::<Metric>()
-        .with::<Topic>()
-        .with::<Section>()
-        .with::<Entry>()
-        .with::<Article>()
-        .with::<PressReleaseShape>()
-        .with::<Route>()
-        .with::<Part>()
-        .with::<SubTopic>()
-        .with::<IndexCard>()
-        .with::<Trail>()
-        .with::<Specimen>()
-        .with::<Crate>()
+        .with::<(Person, Employee, Pet, Dog, Metric, Topic, Section, Entry, Article, PressReleaseShape)>()
+        .with::<(Route, Part, SubTopic, IndexCard, Trail, Specimen, Crate)>()
 }
 
 /// Those, and the shapes that only a few cases have.
 pub fn every_shape() -> Registry {
-    registry().with::<Clash>().with::<Patterns>().with::<Unsealed>().with::<HalfSealed>().with::<Sealed>()
+    registry().with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed)>()
 }

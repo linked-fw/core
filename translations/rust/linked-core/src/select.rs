@@ -8,7 +8,7 @@ use crate::expr::kind::{Any, Bool};
 use crate::expr::{Condition, Expr};
 use crate::fieldset::{FieldItems, FieldSet};
 use crate::group::GroupedSelect;
-use crate::handle::{context_problem, Count, Exists, ListProp, Node, One, Prop, Trail};
+use crate::handle::{context_problem, labels as labels_of, Count, Exists, ListProp, Node, One, Prop, Trail};
 use crate::iri::{read_graphs, GraphNames, IdSource, NodeId, NodeIds};
 use crate::json::Json;
 use crate::meta::{PropertyMeta, ShapeMeta};
@@ -217,7 +217,7 @@ tuples!(Selection into_fields Field; ()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C
 /// string: `"first name": p.name()`.
 #[macro_export]
 macro_rules! fields {
-    (@name $name:ident) => { stringify!($name) };
+    (@name $name:ident) => { ::core::stringify!($name) };
     (@name $name:literal) => { $name };
     ($($name:tt : $field:expr),* $(,)?) => {
         ::std::vec::Vec::<$crate::Field>::from([
@@ -290,13 +290,19 @@ impl<S: Shape> SubSelect<S> {
         let member = Handle::wrap(Node::new(Trail::subject(self.sub.shape)));
         let mut labels = Vec::new();
         for trail in keys(member).into_trails() {
-            match (trail.problem, trail.path.last()) {
+            let trail = trail.unfiltered("a sort key of a sub-select");
+            match (trail.problem, &trail.path[..]) {
                 (Some(problem), _) => self.trail = self.trail.fail(problem),
-                (None, Some(property)) => labels.push((property.label.clone(), order)),
-                (None, None) => {
-                    self.trail = self
-                        .trail
-                        .fail("A sub-select is sorted by properties of its nodes, not by the node itself.");
+                (None, [property]) => labels.push((property.label.clone(), order)),
+                (None, path) => {
+                    self.trail = self.trail.fail(format!(
+                        "A sub-select is sorted by properties of its nodes themselves, not by {}.",
+                        if path.is_empty() {
+                            "the node".to_owned()
+                        } else {
+                            format!("'{}'", labels_of(path))
+                        }
+                    ));
                 }
             }
         }
@@ -742,7 +748,7 @@ impl<S: Shape> Select<S> {
         relation: impl FnOnce(S::Fields<S, One>) -> T,
         card: &impl Card,
     ) -> Self {
-        let trail = Trail { filter: None, ..relation(self.node()).as_node().trail.clone() };
+        let trail = relation(self.node()).as_node().trail.clone().unfiltered("preload()");
         self.data.preloads.push(SubSelect::<S>::card(trail, card).into_field());
         self
     }

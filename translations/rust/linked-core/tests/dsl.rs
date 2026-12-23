@@ -138,22 +138,19 @@ fn a_condition_and_a_quantifier_go_in_either_order() {
         condition(all().filter(|p| !(some(&p) | p.name().eq("Jinx")))),
     );
     assert_eq!(
-        condition(all().filter(|p| p.retired() & some(&p))),
-        condition(all().filter(|p| some(&p) & p.retired())),
+        condition(all().filter(|p| p.retired().eq(true) & some(&p))),
+        condition(all().filter(|p| some(&p) & p.retired().eq(true))),
     );
 }
 
 #[test]
-fn a_boolean_property_is_a_condition() {
-    let of = |query| condition(query);
-    assert_eq!(
-        of(Person::query().filter(|p| p.retired())),
-        of(Person::query().filter(|p| p.retired().eq(true)))
-    );
-    assert_eq!(
-        of(Person::query().filter(|p| p.name().eq("Moa") & p.retired())),
-        of(Person::query().filter(|p| p.name().eq("Moa") & p.retired().eq(true))),
-    );
+fn a_boolean_property_is_compared() {
+    // By itself it is no condition (see tests/refused); core writes it bare on the left of `&` and
+    // `|`, and behind `!`.
+    let compared = Person::query().filter(|p| p.name().eq("Moa") & p.retired().eq(true));
+    assert_eq!(condition(compared), r#"{"name":"Moa","retired":true"#);
+    let bare = Person::query().filter(|p| !p.retired());
+    assert_eq!(condition(bare), r#"{"not":{"@path":"retired""#);
 }
 
 #[test]
@@ -180,9 +177,114 @@ fn a_filter_that_would_be_lost_is_refused() {
 }
 
 #[test]
+fn a_filter_before_a_count_is_refused_where_core_has_no_case() {
+    let ada = |e: &EmployeeFields| e.friends().filter(|f| f.name().eq("Ada"));
+    // The one form of the contract: core counts all friends.
+    let counted = json(Employee::select(|e| ada(&e).count()));
+    assert!(counted.contains(r#""fields":[{"friends":{"aggregation":"count"}}]"#), "{counted}");
+    for query in [
+        Employee::select(|e| e.bonuses().filter(|b| b.gt(10)).count()),
+        Employee::select(|e| fields! { n: e.bonuses().filter(|b| b.gt(10)).count() }),
+        Employee::select(|e| ada(&e).friends().count()),
+        Employee::select(|e| ada(&e).partner().friends().count()),
+        Employee::select(|e| {
+            e.friends().select(|f| f.friends().filter(|g| g.height().gt(1)).friends().count())
+        }),
+        Employee::query().filter(|e| ada(&e).count().gt(1)),
+    ] {
+        let text = refusal(query);
+        assert!(text.contains("filter()") && text.contains("would be lost"), "{text}");
+    }
+}
+
+#[test]
+fn a_filter_before_a_preload_or_an_inner_sort_is_refused() {
+    let card = Person::fields(|p| p.name());
+    let moas = |p: &PersonFields| p.friends().filter(|f| f.name().eq("Moa"));
+    let sorted = Person::select(|p| p.friends().select(|f| f.name()).order_by(|f| moas(&f).name()));
+    for query in
+        [Person::select(|p| moas(&p).preload(&card)), Person::query().preload(|p| moas(&p), &card), sorted]
+    {
+        let text = refusal(query);
+        assert!(text.contains("filter()") && text.contains("would be lost"), "{text}");
+    }
+    // The wire has one label for the order of a sub-select.
+    let far = Person::select(|p| p.friends().select(|f| f.name()).order_by(|f| f.partner().name()));
+    assert!(refusal(far).contains("not by 'partner.name'"));
+}
+
+#[test]
+fn a_count_behind_a_property_is_refused() {
+    let of = Employee::query;
+    let query = Employee::select(|e| (e.height() * e.friends().count(), e.salary() - e.bonuses().count()));
+    let text = refusal(query);
+    assert!(text.contains("'height'") && text.contains("'salary'"), "{text}");
+    for query in [
+        of().filter(|e| e.salary().gt(e.friends().count())),
+        of().filter(|e| e.salary().ne(e.friends().count())),
+        of().filter(|e| e.bonuses().eq(e.friends().count())),
+        Employee::select(|e| e.salary().default_to(e.friends().count())),
+        of().order_by(|e| e.salary() / e.friends().count()),
+    ] {
+        assert!(refusal(query).contains("Put the count first"));
+    }
+
+    let sum = json(Employee::select(|e| e.friends().count() + e.salary()));
+    assert!(sum.contains(r#"["+",["count",{"@path":"friends"}],{"@path":"salary"}]"#), "{sum}");
+    // A count behind something computed keeps its form, and so does one of different values.
+    let sum = json(Employee::select(|e| e.salary().abs() + e.friends().count()));
+    assert!(sum.contains(r#"["+",["ABS",{"@path":"salary"}],["count",{"@path":"friends"}]]"#), "{sum}");
+    let sum = json(Employee::select(|e| e.salary() + e.height().count_distinct()));
+    assert!(sum.contains(r#"["+",{"@path":"salary"},["count",{"@path":"height"}]]"#), "{sum}");
+}
+
+#[test]
+fn a_cast_below_several_nodes_is_not_computed_with() {
+    let best = Person::select(|p| p.partner().cast::<Employee>().salary() + 1);
+    assert!(json(best).contains(r#"["+",{"@path":"partner.salary"},1]"#));
+    let direct = Person::select(|p| p.friends().cast::<Employee>().salary().max());
+    assert!(json(direct).contains(r#"["max",{"@path":"friends.salary"}]"#));
+    for query in [
+        Person::select(|p| p.friends().friends().cast::<Employee>().salary().max()),
+        Person::select(|p| p.friends().partner().cast::<Employee>().bonuses().max()),
+        Person::query().order_by(|p| p.friends().partner().cast::<Employee>().salary().max() + 1),
+    ] {
+        let text = refusal(query);
+        assert!(text.contains("through a cast to Employee"), "{text}");
+    }
+}
+
+#[test]
+fn a_result_has_a_name() {
+    for query in [
+        Person::select(|p| p.name().named("")),
+        Person::select(|p| fields! { "": p.friends().count() }),
+        Person::select(|p| p.friends().select(|f| f.name().named(""))),
+    ] {
+        assert!(refusal(query).contains("cannot be empty"));
+    }
+}
+
+#[test]
+fn a_patch_keeps_its_order() {
+    use linked_core::graph::{Content, Patch};
+    use linked_core::DraftGraph;
+    let (a, b, c) = (Content::turtle("a"), Content::turtle("b"), Content::turtle("c"));
+    let order = |patch| {
+        let json = json(DraftGraph::patch_content("urn:graph:a", patch));
+        let place = |key: &str| json.find(key).expect("a part");
+        assert_eq!(json.matches(r#""mediaType""#).count(), 2);
+        place(r#""insert""#) < place(r#""delete""#)
+    };
+    assert!(order(Patch::insert(a.clone()).and_delete(b.clone())));
+    assert!(!order(Patch::delete(a.clone()).and_insert(b.clone())));
+    assert!(!order(Patch::delete(a).and_insert(b).and_delete(c)));
+}
+
+#[test]
 fn what_a_nested_field_set_would_lose_is_refused() {
     let under = |set: FieldSet| FieldSet::labels::<Person>([nested("friends", set)]).to_json();
-    assert!(under(Person::fields(|p| (p.name(), p.friends().filter(|f| f.retired()))))
+    assert!(under(Person::fields(|p| (p.name(), p.friends().filter(|f| f.retired().eq(true)))))
         .expect("paths")
         .contains(r#""whereIndex":1"#));
     for set in [
@@ -190,7 +292,7 @@ fn what_a_nested_field_set_would_lose_is_refused() {
         Person::fields(|p| p.friends().count()),
         Person::fields(|p| p.friends().select(|f| f.name())),
         Person::fields(|p| p.name().named("who")),
-        Person::fields(|p| p.friends().filter(|f| f.retired()).name()),
+        Person::fields(|p| p.friends().filter(|f| f.retired().eq(true)).name()),
     ] {
         assert!(under(set).expect_err("a refusal").to_string().contains("would lose"));
     }
@@ -233,7 +335,7 @@ fn a_property_is_replaced_or_edited() {
 
 #[test]
 fn an_update_does_not_count() {
-    let raise = Employee::update(|e| e.salary().set(e.salary() + e.bonuses().count())).for_all();
+    let raise = Employee::update(|e| e.salary().set(e.bonuses().count() + e.salary())).for_all();
     assert!(refusal(raise).contains("'salary' cannot be set to something computed from a count"));
 }
 
@@ -402,8 +504,8 @@ fn debug_shows_the_query_or_what_is_wrong_with_it() {
 
 #[test]
 fn registering_a_shape_registers_what_it_needs() {
-    registry::register::<Employee>();
-    registry::register::<Employee>();
+    registry::register::<Employee>().expect("a shape");
+    registry::register::<Employee>().expect("a shape");
     let ids: Vec<_> = registry::shapes().iter().map(|shape| shape.id().to_owned()).collect();
     for shape in [Person::shape(), Employee::shape()] {
         assert_eq!(ids.iter().filter(|id| *id == shape.id()).count(), 1, "{}", shape.id());
@@ -449,7 +551,11 @@ fn time_converts() {
 fn of_two_properties_with_one_label_the_first_counts() {
     use linked_core::{PropertyData, ShapeData};
     let property = |path: &str| PropertyData::new("name", iri(path));
-    let shape = |properties| ShapeData { properties, ..ShapeData::new("https://example.org/shape/S") };
+    let shape = |properties| {
+        let mut shape = ShapeData::new("https://example.org/shape/S");
+        shape.properties = properties;
+        shape
+    };
     let once = shape(vec![property("https://example.org/a")]);
     let twice = shape(vec![property("https://example.org/a"), property("https://example.org/b")]);
     assert_eq!(once.hash().unwrap(), twice.hash().unwrap());

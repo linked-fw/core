@@ -93,8 +93,8 @@ pub use mutation::{
 };
 pub use package::Package;
 pub use path::Path;
-pub use query::{Query, SendError, ShapeQuery};
-pub use registry::Registry;
+pub use query::{InTransaction, Query, SendError, ShapeQuery};
+pub use registry::{Registry, Shapes};
 pub use select::{
     AskQuery, Card, CountQuery, Exclusion, Field, Paths, Select, Selectable, Selection, SortKeys, SubSelect,
 };

@@ -166,22 +166,6 @@ fn writing() {
 }
 
 #[test]
-fn run_time() {
-    use linked_core::{prelude::*, registry, Select};
-    #[derive(Shape)]
-    #[shape(package = "@example/people")]
-    struct Person {
-        #[property(path = "https://example.org/name")]
-        name: String,
-    }
-
-    registry::register::<Person>();
-    Select::from_iri("https://linked.cm/shape/people/Person")
-        .select_fields(["name"])
-        .filter(|p| p.value("name").eq("Moa"));
-}
-
-#[test]
 fn sending() {
     use linked_core::{prelude::*, Dataset, Request};
     #[derive(Shape)]
@@ -217,6 +201,17 @@ mod in_a_store {
     }
 
     #[test]
+    fn run_time() -> Result<(), linked_core::Error> {
+        use linked_core::{registry, Select};
+
+        registry::register::<Person>()?;
+        let query = Select::from_iri("https://linked.cm/shape/people/Person")
+            .select_fields(["name"])
+            .filter(|p| p.value("name").eq("Moa"));
+        query.to_json().map(drop)
+    }
+
+    #[test]
     fn as_text() -> Result<(), linked_core::Error> {
         use linked_core::{registry, ShapeData, Turtle};
 
@@ -240,6 +235,7 @@ mod in_a_store {
     #[test]
     fn step_by_step() -> Result<(), linked_core::Error> {
         use linked_core::registry;
+        registry::register::<Person>()?;
         let post = |json: &str| "[]".to_owned();
         let mut plan = registry::current().sync_shapes().plan()?;
         while let Some(read) = plan.request() {

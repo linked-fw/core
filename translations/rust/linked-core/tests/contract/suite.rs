@@ -151,18 +151,36 @@ impl Feature {
     }
 }
 
+/// Whether `tests/refused` has the case, and the compiler an error of its own for it: one that
+/// starts between the comment with the id of the case and the next comment.
 pub fn shown_to_be_refused(id: &str) -> bool {
-    static EXAMPLES: OnceLock<String> = OnceLock::new();
-    let examples = EXAMPLES.get_or_init(|| {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/refused");
-        let files = std::fs::read_dir(dir).expect("tests/refused");
-        let paths = files.map(|file| file.expect("a file").path());
-        paths
-            .filter(|path| path.extension().is_some_and(|kind| kind == "rs"))
-            .map(|path| contract::read(&path))
-            .collect()
-    });
-    examples.lines().any(|line| line.trim().strip_prefix("// ") == Some(id))
+    static EXAMPLES: OnceLock<BTreeSet<String>> = OnceLock::new();
+    EXAMPLES.get_or_init(refused_examples).contains(id)
+}
+
+fn refused_examples() -> BTreeSet<String> {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/refused");
+    let files = std::fs::read_dir(dir).expect("tests/refused").map(|file| file.expect("a file").path());
+    let mut examples = BTreeSet::new();
+    for path in files.filter(|path| path.extension().is_some_and(|kind| kind == "rs")) {
+        let errors = contract::read(&path.with_extension("stderr"));
+        let mut lines = errors.lines();
+        let mut wrong = Vec::new();
+        while lines.any(|line| line.starts_with("error")) {
+            let place = lines.find_map(|line| line.trim().strip_prefix("--> "));
+            let line = place.and_then(|place| place.rsplit(':').nth(1)?.parse::<usize>().ok());
+            wrong.extend(line);
+        }
+        let mut current = None;
+        for (index, line) in contract::read(&path).lines().enumerate() {
+            match line.trim().strip_prefix("// ") {
+                Some(id) => current = Some(id.to_owned()),
+                None if wrong.contains(&(index + 1)) => examples.extend(current.take()),
+                None => {}
+            }
+        }
+    }
+    examples
 }
 
 pub fn run(id: &'static str, cases: fn(&mut Feature)) {

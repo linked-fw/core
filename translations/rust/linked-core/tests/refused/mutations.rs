@@ -34,8 +34,6 @@ fn main() {
     let _ = Delete::<Person>::new();
     // delete/into
     let _ = Person::delete(one).into_graph(graph);
-    // delete.shapeless/where
-    let _ = Resource::delete(one).filter(|p| p.is_iri());
     // delete.shapeless/all
     let _ = Resource::delete(one).for_all();
     // delete.shapeless/into

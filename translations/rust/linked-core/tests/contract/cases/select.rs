@@ -25,7 +25,7 @@ pub fn select_fields(t: &mut Feature) {
     t.case("subject", Person::select(|p| (p.clone(), p.name())));
     t.case(
         "every-datatype",
-        Metric::select(|m| (m.score(), m.rating(), m.views(), m.count(), m.joined_on(), m.scores())),
+        Metric::select(|m| (m.score(), m.rating(), m.views(), m.counted(), m.joined_on(), m.scores())),
     );
     t.case(
         "complex-paths",
@@ -62,7 +62,7 @@ pub fn select_fields(t: &mut Feature) {
         "inherited",
         PressReleaseShape::select(|r| (r.title(), r.code(), r.contacts(), r.author().name())),
     );
-    t.case("root-shape-properties", Person::select(|p| (p.label(), p.type_())));
+    t.case("root-shape-properties", Person::select(|p| (p.label(), p.type_property())));
     t.case("empty-list", Person::select(|_| ()));
 }
 

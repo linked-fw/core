@@ -98,6 +98,11 @@ impl<K> Expr<K> {
 pub trait Operand<K> {
     #[doc(hidden)]
     fn into_ast(self) -> Ast;
+    /// Whether it is the number of values of a property, and nothing computed from it.
+    #[doc(hidden)]
+    fn is_count(&self) -> bool {
+        false
+    }
 }
 
 /// A value that can be stored in a property of the kind `K`: a Rust value or an expression.
@@ -371,10 +376,16 @@ impl Operand<Number> for Count {
     fn into_ast(self) -> Ast {
         self.as_ast()
     }
+    fn is_count(&self) -> bool {
+        true
+    }
 }
 impl Operand<Any> for Count {
     fn into_ast(self) -> Ast {
         self.as_ast()
+    }
+    fn is_count(&self) -> bool {
+        true
     }
 }
 impl Assignable<Number> for Count {}
@@ -392,6 +403,20 @@ impl Typed for Count {
 // ---------------------------------------------------------------------------------------------
 // Methods
 // ---------------------------------------------------------------------------------------------
+
+/// An operator or a function on a value and another one. Core loses that the second is a count when
+/// the first is a property, and writes the path alone.
+pub(crate) fn beside<K>(name: &'static str, value: Ast, other: impl Operand<K>) -> Ast {
+    match &value {
+        Ast::Path(path) if other.is_count() => Ast::Invalid(format!(
+            "A count cannot follow the property '{}': the wire would lose that it is a count. Put the count \
+             first: `p.friends().count() + p.score()`, or `p.friends().count().lt(p.score())` for \
+             `p.score().gt(p.friends().count())`.",
+            crate::handle::labels(path)
+        )),
+        _ => Ast::call(name, [value, other.into_ast()]),
+    }
+}
 
 fn regex_call(name: &'static str, mut args: Vec<Ast>, flags: &str) -> Ast {
     if let Some(flag) = flags.chars().find(|flag| !"ims".contains(*flag)) {
@@ -429,9 +454,9 @@ macro_rules! literal_methods {
     ($kind:ty) => {
         methods! {
             /// `=`
-            eq(value: impl Operand<$kind>) -> Bool = |x| Ast::call("=", [x, value.into_ast()]);
+            eq(value: impl Operand<$kind>) -> Bool = |x| beside("=", x, value);
             /// `!=`
-            ne(value: impl Operand<$kind>) -> Bool = |x| Ast::call("!=", [x, value.into_ast()]);
+            ne(value: impl Operand<$kind>) -> Bool = |x| beside("!=", x, value);
             /// One of these values.
             is_in(values: impl Operands<$kind>) -> Bool = |x| membership("in", x, values);
             /// None of these values.
@@ -441,7 +466,7 @@ macro_rules! literal_methods {
             /// There is no value.
             is_not_defined() -> Bool = |x| Ast::call("BOUND", [x]).negated();
             /// The value, or this one where there is none.
-            default_to(value: impl Operand<$kind>) -> $kind = |x| Ast::call("COALESCE", [x, value.into_ast()]);
+            default_to(value: impl Operand<$kind>) -> $kind = |x| beside("COALESCE", x, value);
             /// The value as text.
             str() -> Text = |x| Ast::call("STR", [x]);
             /// The language tag of a text; empty when it has none.
@@ -484,13 +509,13 @@ macro_rules! ordered_methods {
     ($kind:ty) => {
         methods! {
             /// `>`
-            gt(value: impl Operand<$kind>) -> Bool = |x| Ast::call(">", [x, value.into_ast()]);
+            gt(value: impl Operand<$kind>) -> Bool = |x| beside(">", x, value);
             /// `>=`
-            ge(value: impl Operand<$kind>) -> Bool = |x| Ast::call(">=", [x, value.into_ast()]);
+            ge(value: impl Operand<$kind>) -> Bool = |x| beside(">=", x, value);
             /// `<`
-            lt(value: impl Operand<$kind>) -> Bool = |x| Ast::call("<", [x, value.into_ast()]);
+            lt(value: impl Operand<$kind>) -> Bool = |x| beside("<", x, value);
             /// `<=`
-            le(value: impl Operand<$kind>) -> Bool = |x| Ast::call("<=", [x, value.into_ast()]);
+            le(value: impl Operand<$kind>) -> Bool = |x| beside("<=", x, value);
         }
     };
 }
@@ -622,19 +647,20 @@ macro_rules! arithmetic {
         impl<T: Operand<Number>> ops::$trait<T> for $type {
             type Output = Expr<Number>;
             fn $method(self, other: T) -> Expr<Number> {
-                Expr::call($sign, [self.as_ast(), other.into_ast()])
+                Expr::new(beside($sign, self.as_ast(), other))
             }
         }
     )*};
 }
 arithmetic!(Expr<Number>, Prop<Number, One>, Count, Expr<Any>, Prop<Any, One>);
 
-/// Something that holds or does not: a comparison, a boolean property, a condition on the members
-/// of a relation.
+/// Something that holds or does not: a comparison, or a condition on the members of a relation. A
+/// boolean property is compared: `p.published().eq(true)`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a condition",
     label = "expected a condition, such as `p.name().eq(\"Moa\")`",
-    note = "a filter takes a comparison, a boolean property, or `any`, `all` or `none` of a relation"
+    note = "a filter takes a comparison, or `any`, `all` or `none` of a relation",
+    note = "a boolean property by itself is no condition: compare it, `p.published().eq(true)`"
 )]
 pub trait Condition {
     #[doc(hidden)]
@@ -644,20 +670,39 @@ pub trait Condition {
 /// A condition on single values: every [`Condition`] but one on the members of a relation.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is no condition on single values",
-    label = "expected a comparison or a boolean property",
-    note = "`any`, `all` and `none` ask about the members of a relation; only a filter can do that"
+    label = "expected a comparison",
+    note = "`any`, `all` and `none` ask about the members of a relation; only a filter can do that",
+    note = "a boolean property by itself is no condition: compare it, `p.published().eq(true)`"
 )]
 pub trait SingleCondition: Condition {}
 
 macro_rules! conditions {
-    ($($type:ty => |$x:ident| $condition:expr;)*) => {$(
+    ($($type:ty)*) => {$(
         impl Condition for $type {
             fn into_condition(self) -> Ast {
-                let $x = self.as_ast();
-                $condition
+                self.ast
             }
         }
         impl SingleCondition for $type {}
+        combined!($type);
+        impl ops::BitAnd<Exists> for $type {
+            type Output = Exists;
+            fn bitand(self, other: Exists) -> Exists {
+                Exists { ast: other.ast.join(Logic::And, self.as_ast()) }
+            }
+        }
+        impl ops::BitOr<Exists> for $type {
+            type Output = Exists;
+            fn bitor(self, other: Exists) -> Exists {
+                Exists { ast: other.ast.join(Logic::Or, self.as_ast()) }
+            }
+        }
+    )*};
+}
+
+/// What stands on the left of `&` and `|`, or after `!`.
+macro_rules! combined {
+    ($($type:ty),*) => {$(
         impl<T: SingleCondition> ops::BitAnd<T> for $type {
             type Output = Expr<Bool>;
             fn bitand(self, other: T) -> Expr<Bool> {
@@ -670,18 +715,6 @@ macro_rules! conditions {
                 Expr::new(self.as_ast().join(Logic::Or, other.into_condition()))
             }
         }
-        impl ops::BitAnd<Exists> for $type {
-            type Output = Exists;
-            fn bitand(self, other: Exists) -> Exists {
-                other & self
-            }
-        }
-        impl ops::BitOr<Exists> for $type {
-            type Output = Exists;
-            fn bitor(self, other: Exists) -> Exists {
-                other | self
-            }
-        }
         impl ops::Not for $type {
             type Output = Expr<Bool>;
             fn not(self) -> Expr<Bool> {
@@ -690,13 +723,9 @@ macro_rules! conditions {
         }
     )*};
 }
-conditions! {
-    Expr<Bool> => |x| x;
-    Expr<Any> => |x| x;
-    // A property on its own asks whether it is true. Core cannot read a path without a comparison.
-    Prop<Bool, One> => |x| Ast::call("=", [x, Ast::Bool(true)]);
-    Prop<Any, One> => |x| Ast::call("=", [x, Ast::Bool(true)]);
-}
+conditions!(Expr<Bool> Expr<Any>);
+// Core writes a bare boolean property in these places only.
+combined!(Prop<Bool, One>, Prop<Any, One>);
 
 impl Condition for Exists {
     fn into_condition(self) -> Ast {

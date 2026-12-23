@@ -60,6 +60,18 @@ struct Twice {
 }
 
 #[derive(Shape)]
+struct Hides {
+    #[property(path = "field:x11")]
+    count: Option<i32>,
+    #[property(path = "field:x12")]
+    is_defined: Option<bool>,
+    #[property(path = "field:x13", hides_method)]
+    this: Option<bool>,
+    #[property(path = "field:x14", hides_method)]
+    size: Option<bool>,
+}
+
+#[derive(Shape)]
 enum NoStruct {
     One,
 }

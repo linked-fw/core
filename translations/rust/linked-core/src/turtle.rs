@@ -6,7 +6,7 @@ use crate::iri::{is_absolute, is_safe, xsd};
 use crate::json::number_text;
 use crate::meta::PropertyMeta;
 use crate::mutation::{Action, Data, NodeData, NIL};
-use crate::registry::{utf16, Registry};
+use crate::registry::{same_iri, utf16, Registry};
 use crate::shape_data::{Generated, ShapeData};
 
 const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
@@ -73,8 +73,7 @@ impl Turtle {
     /// [`shapes`](Registry::shapes) of a registry, or [`ShapeData`].
     pub fn shapes<T: Into<ShapeData>>(&self, shapes: impl IntoIterator<Item = T>) -> Result<String, Error> {
         let mut graph = Graph::new(self)?;
-        for shape in shapes {
-            let shape = named(shape.into())?;
+        for shape in distinct(shapes)? {
             graph.describe(&shape.to_node(Generated::LeftOut)?)?;
         }
         graph.finish()
@@ -87,8 +86,7 @@ impl Turtle {
         shapes: impl IntoIterator<Item = T>,
     ) -> Result<Option<String>, Error> {
         let mut graph = Graph::new(self)?;
-        for shape in shapes {
-            let shape = named(shape.into())?;
+        for shape in distinct(shapes)? {
             for (id, generated) in shape.generated_ids().zip(shape.generated()) {
                 let link = format!("{} {}", graph.iri(GENERATED_SHAPE)?, graph.iri(&id)?);
                 graph.state(&shape.id, GENERATED_SHAPE, link);
@@ -102,7 +100,8 @@ impl Turtle {
         }
     }
 
-    /// The shapes of a package, whose own IRIs get the empty prefix; `None` when it has none.
+    /// The shapes of a package, whose own IRIs get the empty prefix. `None` when the registry has
+    /// no shape of the package: its name is wrong, or its shapes are not registered.
     ///
     /// ```
     /// # use linked_core::{registry, Turtle};
@@ -111,6 +110,7 @@ impl Turtle {
     /// # Ok::<(), linked_core::Error>(())
     /// ```
     pub fn package(&self, registry: &Registry, package: &str) -> Result<Option<String>, Error> {
+        registry.check()?;
         let shapes = registry.package_shapes(package);
         let Some(first) = shapes.first() else {
             return Ok(None);
@@ -154,11 +154,25 @@ impl Turtle {
     }
 }
 
-fn named(shape: ShapeData) -> Result<ShapeData> {
-    if shape.id.is_empty() {
-        return Err(Error::shape("A shape needs an IRI to be written as Turtle."));
+/// The shapes, each once. Two that say different things under one IRI would be written as one.
+fn distinct<T: Into<ShapeData>>(shapes: impl IntoIterator<Item = T>) -> Result<Vec<ShapeData>> {
+    let mut found: Vec<ShapeData> = Vec::new();
+    let mut places: BTreeMap<String, usize> = BTreeMap::new();
+    for shape in shapes {
+        let shape: ShapeData = shape.into();
+        if shape.id.is_empty() {
+            return Err(Error::shape("A shape needs an IRI to be written as Turtle."));
+        }
+        match places.get(&shape.id).map(|place| &found[*place]) {
+            None => {
+                places.insert(shape.id.clone(), found.len());
+                found.push(shape);
+            }
+            Some(known) if *known == shape => {}
+            Some(known) => return Err(Error::shape(same_iri(&shape.id, known.origin(), shape.origin()))),
+        }
     }
-    Ok(shape)
+    Ok(found)
 }
 
 /// `first`, then letters, digits and `others`; no dot at the end.
