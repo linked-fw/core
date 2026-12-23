@@ -33,9 +33,8 @@ from .relations import RESERVED, Relation, unknown_property
 
 if TYPE_CHECKING:
     from .expressions import Condition, NodeLike, NumExpr, Predicate, Quantifier
-    from .fieldset import FieldSet
     from .mutations import Create, Delete, Update, Upsert
-    from .select import Component, Select, Tally, Target
+    from .select import Preloadable, Select, Tally, Target
 
     ShapeT = TypeVar("ShapeT", bound="Shape")
     OtherT = TypeVar("OtherT", bound="Shape")
@@ -232,7 +231,7 @@ class ShapeMeta(type):
         """Reads the nodes as another shape: `Person.pets.as_(Dog).guard_dog_level`."""
         raise _for_relations(cls, "as_")
 
-    def preload(cls, component: Component | Select | FieldSet) -> Select:
+    def preload(cls, component: Preloadable) -> Select:
         """Reads what a component needs of the members."""
         raise _for_relations(cls, "preload")
 
@@ -448,9 +447,9 @@ def _evaluate(annotation: Any, cls: type[Shape], name: str) -> Any:
     names = _Names(cls)
     try:
         if isinstance(annotation, str):
-            annotation = eval(annotation, {"__builtins__": {}}, names)
+            annotation = eval(annotation, {}, names)
         arguments = tuple(
-            eval(argument.__forward_arg__, {"__builtins__": {}}, names)
+            eval(argument.__forward_arg__, {}, names)
             if isinstance(argument, ForwardRef)
             else argument
             for argument in get_args(annotation)

@@ -38,8 +38,7 @@ from .expressions import (
 from .metadata import ROOT_SHAPE, TYPES, ShapeInfo
 
 if TYPE_CHECKING:
-    from .fieldset import FieldSet
-    from .select import Component, Select
+    from .select import Preloadable, Select
     from .shape import Shape
 
 #: A condition, or a function from the member to one.
@@ -172,7 +171,7 @@ class Relation:
 
         return Select._of_relation(self, registry.shape_info(self._path.member_shape).labels, {})
 
-    def preload(self, component: Component | Select | FieldSet) -> Select:
+    def preload(self, component: Preloadable) -> Select:
         """Reads what a component needs of the members."""
         from .select import preloaded
 

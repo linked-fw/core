@@ -1,0 +1,283 @@
+"""What a developer meets while writing queries, beside the JSON."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from fixtures import entity
+from fixtures.people import Dog, Employee, Metric, Person, Pet
+from linked import (
+    UNSET,
+    FieldSet,
+    LinkedError,
+    Node,
+    QueryError,
+    Shape,
+    ValidationError,
+    change,
+    context,
+    fn,
+    set_context,
+)
+
+
+def wire(query: Any) -> Any:
+    return json.loads(query.to_json())
+
+
+# --- conditions
+
+
+def test_and_or_not_in_python_are_refused_with_the_operators_to_use() -> None:
+    # Type checkers see that these cannot work; here they must fail when run.
+    first: Any = Person.name == "Moa"
+    second: Any = Person.hobby == "Go"
+    for write in (lambda: first and second, lambda: first or second, lambda: not first):
+        with pytest.raises(QueryError, match=r"& \| ~"):
+            write()
+
+
+def test_a_chained_comparison_is_refused() -> None:
+    with pytest.raises(QueryError, match=r"\(x > 1\) & \(x < 5\)"):
+        1 < Metric.count < 5  # noqa: B015
+
+
+def test_quantifiers_have_no_truth_value() -> None:
+    with pytest.raises(QueryError):
+        bool(Person.friends.any(Person.name == "Moa"))
+
+
+def test_none_is_explicit() -> None:
+    with pytest.raises(QueryError, match=r"\.is_missing\(\)"):
+        Person.name == None  # noqa: B015, E711
+    with pytest.raises(QueryError, match=r"\.is_missing\(\)"):
+        Person.best_friend == None  # noqa: B015, E711
+
+
+def test_a_forgotten_id_is_explained() -> None:
+    with pytest.raises(QueryError, match=r"Person\.id == "):
+        Person == entity.p1  # noqa: B015
+
+
+def test_shape_classes_still_compare_as_classes() -> None:
+    assert Person == Person
+    assert Person != Employee
+    assert {Person: 1}[Person] == 1
+
+
+def test_expressions_work_in_sets_and_dicts() -> None:
+    name = Person.name
+    assert {name: "x"}[name] == "x"
+    assert len({name, Person.hobby}) == 2
+
+
+def test_reversed_comparison() -> None:
+    assert wire(Metric.select().where(5 < Metric.count))["where"] == {"count": {">": 5}}  # noqa: SIM300
+
+
+def test_membership_with_in_is_refused() -> None:
+    with pytest.raises(QueryError, match=r"\.contains\(\)"):
+        "o" in Person.name  # noqa: B015
+
+
+def test_an_expression_cannot_be_looped_over() -> None:
+    with pytest.raises(TypeError):
+        list(Person.name)  # type: ignore[call-overload]
+
+
+# --- nested scopes
+
+
+def test_members_are_written_with_their_class_or_a_function() -> None:
+    by_class = Person.friends.any(Person.name == "Moa")
+    by_function = Person.friends.any(lambda friend: friend.name == "Moa")
+    queries = [Person.select().where(condition) for condition in (by_class, by_function)]
+    assert queries[0].to_json() == queries[1].to_json()
+
+
+def test_a_condition_on_another_shape_is_refused() -> None:
+    with pytest.raises(QueryError, match="Metric"):
+        Person.friends.any(Metric.count > 1)
+
+
+def test_two_filters_on_one_relation_are_refused() -> None:
+    friends = Person.friends.where(Person.name == "Moa")
+    with pytest.raises(QueryError, match=r"one \.where\(\)"):
+        friends.where(Person.hobby == "Go")
+
+
+def test_methods_of_relations_on_a_shape_say_what_to_write() -> None:
+    with pytest.raises(QueryError, match=r"\.select\(\.\.\.\)\.where\(\.\.\.\)"):
+        Person.where(Person.name == "Moa")
+    with pytest.raises(QueryError, match=r"\.select\(\)\.count\(\)"):
+        Person.size()
+
+
+def test_a_cast_is_to_a_sub_shape() -> None:
+    assert wire(Person.select(Person.pets.as_(Dog).guard_dog_level))["fields"] == [
+        "pets.as(Dog).guardDogLevel"
+    ]
+
+
+# --- queries do not change
+
+
+def test_queries_are_immutable() -> None:
+    base = Person.select(Person.name)
+    before = base.to_json()
+    base.where(Person.name == "Moa").order_by(Person.name).limit(1).offset(2).for_id(entity.p1)
+    base.exclude(Employee).from_graphs("urn:graph:a").in_transaction("t")
+    assert base.to_json() == before
+
+
+def test_field_sets_are_immutable() -> None:
+    base = FieldSet(Person, Person.name)
+    base.add(Person.hobby)
+    base.remove("name")
+    assert [str(path) for path in base.paths] == ["name"]
+
+
+def test_later_changes_of_given_values_do_no_harm() -> None:
+    friends = [entity.p2]
+    update = Person.update(friends=friends).for_id(entity.p1)
+    before = update.to_json()
+    friends.append(entity.p3)
+    assert update.to_json() == before
+
+
+# --- paging
+
+
+@pytest.mark.parametrize("value", [-1, 1.5, True, "3"])
+def test_paging_takes_whole_numbers(value: Any) -> None:
+    with pytest.raises(QueryError, match="limit"):
+        Person.select().limit(value)
+    with pytest.raises(QueryError, match="offset"):
+        Person.select().offset(value)
+
+
+# --- values
+
+
+def test_numbers_a_double_cannot_hold_are_refused_not_rounded() -> None:
+    assert wire(Metric.select().where(Metric.views == 2**53))["where"] == {"views": 2**53}
+    for value in (2**53 + 1, Decimal("0.12345678901234567890")):
+        with pytest.raises(QueryError, match="more digits than a number in a query can carry"):
+            Metric.select().where(Metric.views == value)
+    with pytest.raises(LinkedError, match="more digits"):
+        Metric.create(views=2**53 + 1).to_json()
+
+
+def test_decimals_and_floats() -> None:
+    query = Metric.select().where(Metric.score > Decimal("0.10"))
+    assert query.to_json().endswith('"where":{"score":{">":0.1}}}')
+    with pytest.raises(LinkedError):
+        Metric.select().where(Metric.score > float("nan")).to_json()
+
+
+def test_dates() -> None:
+    def written(value: date) -> Any:
+        return wire(Person.select().where(Person.birth_date == value))["where"]["birthDate"]
+
+    assert written(date(2020, 1, 1)) == {"@date": "2020-01-01T00:00:00.000Z"}
+    zone = timezone(timedelta(hours=2))
+    assert written(datetime(2020, 1, 1, 2, tzinfo=zone)) == {"@date": "2020-01-01T00:00:00.000Z"}
+    with pytest.raises(LinkedError, match="time zone"):
+        written(datetime(2020, 1, 1))
+
+
+# --- data
+
+
+def test_none_and_unset_clear_and_leaving_out_does_nothing() -> None:
+    for nothing in (None, UNSET):
+        assert wire(Person.update(hobby=nothing).for_id(entity.p1))["data"] == {
+            "hobby": {"@unset": True}
+        }
+    assert wire(Person.update(name="Moa").for_id(entity.p1))["data"] == {"name": "Moa"}
+
+
+def test_an_instance_is_a_description_of_a_node() -> None:
+    moa = Person(name="Moa")
+    moa.hobby = "Go"
+    assert (moa.name, moa.hobby, moa.id) == ("Moa", "Go", None)
+    data = wire(Person.create(friends=[moa]))["data"]
+    assert data == {"friends": {"@list": [{"name": "Moa", "hobby": "Go"}]}}
+
+
+def test_every_problem_is_reported_at_once() -> None:
+    with pytest.raises(ValidationError) as caught:
+        Metric.create(
+            count="many",  # type: ignore[arg-type]
+            rating="high",  # type: ignore[arg-type]
+        ).to_json()
+    assert "Metric.count is a whole number" in str(caught.value)
+    assert "Metric.rating is a number" in str(caught.value)
+
+
+def test_a_boolean_is_not_a_number() -> None:
+    with pytest.raises(ValidationError):
+        Metric.create(count=True).to_json()
+
+
+def test_relations_take_nodes_not_strings() -> None:
+    with pytest.raises(ValidationError, match=r"Person\.best_friend"):
+        Person.create(best_friend="https://example.org/p1").to_json()  # type: ignore[arg-type]
+
+
+def test_a_nested_node_of_another_shape_is_refused() -> None:
+    with pytest.raises(ValidationError, match="takes Pet, got Metric"):
+        Person.create(first_pet=Metric(count=1)).to_json()  # type: ignore[arg-type]
+    assert "firstPet" in Person.create(first_pet=Pet()).to_json()
+
+
+def test_a_set_change_without_changes() -> None:
+    with pytest.raises(LinkedError):
+        Person.update(friends=change()).for_id(entity.p1).to_json()
+
+
+# --- running
+
+
+class Recorder:
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    def send(self, envelope: str, /) -> int:
+        self.sent.append(envelope)
+        return len(self.sent)
+
+
+def test_a_dataset_gets_the_wire_json() -> None:
+    store = Recorder()
+    queries = [
+        Person.select(Person.name),
+        Person.exists(entity.p1),
+        Person.create(name="Moa"),
+        Shape.delete(entity.p1),
+    ]
+    assert [query.run(store) for query in queries] == [1, 2, 3, 4]
+    assert store.sent == [query.to_json() for query in queries]
+
+
+def test_a_context_is_resolved_when_the_query_becomes_json() -> None:
+    query = Person.select(Person.name).for_id(context("reader"))
+    assert wire(query)["subject"] == {"@ctx": "reader"}
+    try:
+        set_context("reader", Node("https://example.org/me"))
+        assert '"where":{"bestFriend":{"@ctx":"reader"}}' in (
+            Person.select().where(Person.best_friend == context("reader")).to_json()
+        )
+    finally:
+        set_context("reader", None)
+
+
+def test_representations_are_readable() -> None:
+    assert repr(Person.best_friend.name) == "<StrExpr bestFriend.name>"
+    assert repr(Person(name="Moa")) == "Person(name='Moa')"
+    assert repr(fn.count()) == "<NumExpr ...>"

@@ -57,3 +57,6 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "N", "C4", "PIE", "PT", "
 ignore = [
     "TC001", "TC002", "TC003", # annotations of shapes are evaluated at run time
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/typing_cases/refused.py" = ["B018"]

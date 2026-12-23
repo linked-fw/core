@@ -39,6 +39,10 @@ class Component(Protocol):
     def query(self) -> Select | FieldSet: ...
 
 
+#: What `preload()` takes: a component, as a class or an object, or just its query.
+Preloadable: TypeAlias = "Component | type[Component] | Select | FieldSet"
+
+
 class Select(Transactional):
     """Reads fields of the nodes of a shape.
 
@@ -110,7 +114,7 @@ class Select(Transactional):
         scope = self._refuse_nested("select_all")
         return self.select(*registry.shape_info(scope).labels)
 
-    def preload(self, relation: Any, component: Component | Select | FieldSet) -> Self:
+    def preload(self, relation: Any, component: Preloadable) -> Self:
         """Also reads what a component needs of a relation."""
         scope = self._refuse_nested("preload")
         if isinstance(relation, str):
@@ -234,8 +238,10 @@ def subject(node: Target) -> m.NodeRef | m.ContextRef:
     raise QueryError(f"a node is needed: Node(...), an IRI or context(...); got {node!r}")
 
 
-def preloaded(relation: Relation, component: Component | Select | FieldSet) -> Select:
-    query = component if isinstance(component, (Select, FieldSet)) else component.query
+def preloaded(relation: Relation, component: Preloadable) -> Select:
+    query: Any = component
+    if not isinstance(component, (Select, FieldSet)):
+        query = component.query
     if isinstance(query, FieldSet):
         fields: tuple[m.Field, ...] = query._fields
     elif query._relation is None:
