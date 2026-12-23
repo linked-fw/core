@@ -6,7 +6,8 @@ use crate::ast::Ast;
 use crate::iri::xsd;
 use crate::json::number_text;
 use crate::meta::{Constant, NodeKind, PropertyMeta, ShapeMeta};
-use crate::mutation::{changed_property, stored_id, Action, Change, Data};
+use crate::mutation::{changed_property, Action, Change, Data};
+use crate::select::read_id;
 
 /// Whether a required property may be left out.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -151,7 +152,7 @@ fn list_member(property: &PropertyMeta, member: &Data) -> Option<String> {
 fn one_value(property: &PropertyMeta, value: &Data) -> Option<String> {
     let literal = match value {
         Data::Node(node) => {
-            let id = node.reference().and_then(|id| stored_id(id.0.clone()).ok());
+            let id = node.reference().and_then(|id| read_id(id.0.clone()).ok());
             return node_value(property, id.as_deref());
         }
         Data::Value(Ast::Node(iri)) => return node_value(property, Some(iri)),

@@ -23,12 +23,13 @@ use crate::dataset::QueryKind;
 use crate::encode;
 use crate::error::{Error, ErrorKind, Result};
 use crate::handle::{Node, One, Trail};
-use crate::iri::{is_absolute, IdSource, Iri};
+use crate::iri::{is_absolute, Iri};
 use crate::json::{Json, Object};
 use crate::meta::ShapeMeta;
 use crate::mutation::{changed_property, Action, Change, Changes, Data};
 use crate::package::Package;
 use crate::query::Query;
+use crate::select::read_id;
 use crate::shape::{Handle, Queries, Shape};
 use crate::triples::Triples;
 
@@ -363,9 +364,9 @@ fn record_value(label: &str, value: &Data) -> Result<Json, String> {
         Data::Value(Ast::Text(text)) => Ok(Json::string(text)),
         Data::Value(Ast::Bool(value)) => Ok(Json::Bool(*value)),
         Data::Value(Ast::Node(iri)) => node(iri),
-        Data::Node(described) => match described.reference().map(|id| &id.0) {
-            Some(IdSource::Exact(iri) | IdSource::Text(iri)) => node(iri),
-            _ => Err(format!(
+        Data::Node(described) => match described.reference() {
+            Some(id) => node(&read_id(id.0.clone())?),
+            None => Err(format!(
                 "The record field \"{label}\" names a node that exists; it cannot describe a new one."
             )),
         },

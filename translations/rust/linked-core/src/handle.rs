@@ -509,24 +509,17 @@ impl<S: Shape> NodeIds for Context<S> {
 }
 
 /// The shape that members of a relation have on the wire when a condition names no other: the
-/// shape of its values, or the first shape for its class, or the root shape.
+/// shape of its values, or the shape for its class, or the root shape.
 pub(crate) fn member_shape(
     property: Option<&'static PropertyMeta>,
     read_as: &'static ShapeMeta,
-) -> &'static ShapeMeta {
+) -> Result<&'static ShapeMeta, String> {
     let Some(property) = property else {
-        return read_as;
+        return Ok(read_as);
     };
-    if let Some(shape) = property.value_shape() {
-        return shape;
-    }
-    let Some(class) = property.class() else {
-        return builtin::root();
-    };
-    match registry::shape_for_class(class) {
-        Some(shape) => shape,
-        // A shape that was never registered can still be the one for the class.
-        None if read_as.target_class() == Some(class) => read_as,
-        None => builtin::root(),
+    match (property.value_shape(), property.class()) {
+        (Some(shape), _) => Ok(shape),
+        (None, Some(class)) => registry::shape_of_class(property, class, read_as),
+        (None, None) => Ok(builtin::root()),
     }
 }

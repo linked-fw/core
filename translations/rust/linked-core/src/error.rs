@@ -12,9 +12,11 @@ pub enum ErrorKind {
     Validation,
     /// A graph that cannot be written under this name.
     GraphName,
+    /// An answer of a store that is not what was asked for.
+    Answer,
 }
 
-/// Why a query has no JSON. It holds every problem found, not only the first.
+/// Why a query has no JSON, or a shape no Turtle. It holds every problem found, not only the first.
 ///
 /// Builders never fail and never panic; a mistake travels with the query and comes out of
 /// `to_json()`.
@@ -33,6 +35,14 @@ impl Error {
 
     pub(crate) fn query(message: impl Into<String>) -> Self {
         Error::new(ErrorKind::Query, message)
+    }
+
+    pub(crate) fn shape(message: impl Into<String>) -> Self {
+        Error::new(ErrorKind::Shape, message)
+    }
+
+    pub(crate) fn answer(message: impl Into<String>) -> Self {
+        Error::new(ErrorKind::Answer, message)
     }
 
     pub(crate) fn many(kind: ErrorKind, messages: Vec<String>) -> Result<()> {

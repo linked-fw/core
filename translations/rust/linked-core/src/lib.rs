@@ -31,7 +31,8 @@
 //! | write | [`Mutations`], [`GraphShape`] |
 //! | compute and compare | [`expr`], [`Prop`], [`Node`] |
 //! | send | [`Query`], [`Dataset`] |
-//! | work with shapes as data | [`registry`], [`dynamic`], [`ShapeMeta`] |
+//! | work with shapes as data | [`registry`], [`dynamic`], [`ShapeMeta`], [`ShapeData`], [`Turtle`] |
+//! | keep the shapes of a store up to date | [`sync`] |
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 // The derive writes `::linked_core::…`, inside this crate as well.
@@ -39,6 +40,7 @@ extern crate self as linked_core;
 
 mod ast;
 mod builtin;
+mod canonical;
 mod dataset;
 mod date;
 pub mod dynamic;
@@ -59,12 +61,18 @@ pub mod path;
 mod query;
 pub mod registry;
 mod select;
+mod sha256;
+pub mod shacl;
 mod shape;
+mod shape_data;
+pub mod sync;
 mod triples;
+mod turtle;
 mod validate;
 
 pub use builtin::{
-    Anything, ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, RdfList, Resource, ShapesGraph,
+    Anything, ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, OntologySync, RdfList, Resource,
+    ShapesGraph,
 };
 pub use dataset::{Dataset, QueryKind, Request};
 pub use date::{Date, DateTime, InvalidDate};
@@ -76,7 +84,7 @@ pub use fieldset::{nested, FieldItem, FieldItems, FieldSet, Nested};
 pub use graph::GraphShape;
 pub use group::GroupedSelect;
 pub use handle::{Cardinality, Context, Count, Exists, ListProp, Many, Node, One, Prop};
-pub use iri::{iri, register_prefix, xsd, GraphNames, Iri, NodeId, NodeIds};
+pub use iri::{iri, prefixed, register_prefix, xsd, GraphNames, Iri, NodeId, NodeIds};
 pub use linked_core_derive::Shape;
 pub use meta::{Constant, NodeKind, Pattern, PropertyMeta, ShapeMeta};
 pub use mutation::{
@@ -86,11 +94,15 @@ pub use mutation::{
 pub use package::Package;
 pub use path::Path;
 pub use query::{Query, SendError, ShapeQuery};
+pub use registry::Registry;
 pub use select::{
     AskQuery, Card, CountQuery, Exclusion, Field, Paths, Select, Selectable, Selection, SortKeys, SubSelect,
 };
 pub use shape::{AsNode, Handle, Queries, Shape};
+pub use shape_data::{PropertyData, ShapeData};
+pub use sync::{Orphans, ShapeSync, SyncTask};
 pub use triples::{Triples, TriplesTerms};
+pub use turtle::Turtle;
 
 /// The version of the wire that [`Query::to_json`] writes.
 pub const WIRE_VERSION: &str = "1.10";
@@ -98,7 +110,7 @@ pub const WIRE_VERSION: &str = "1.10";
 /// What a file with shapes or queries needs: `use linked_core::prelude::*;`.
 pub mod prelude {
     pub use crate::graph::GraphShape;
-    pub use crate::iri::iri;
+    pub use crate::iri::{iri, prefixed};
     pub use crate::mutation::Mutations;
     pub use crate::query::{Query, ShapeQuery};
     pub use crate::select::Selectable;
@@ -110,6 +122,7 @@ pub mod prelude {
 #[doc(hidden)]
 pub mod __private {
     pub use crate::ast::Ast;
+    pub use crate::canonical::Canonical;
     pub use crate::field_type::FieldType;
     pub use crate::handle::Trail;
     pub use crate::meta::{FieldSpec, PropertyDef, ShapeDef, ShapeMeta, ValueSpec};

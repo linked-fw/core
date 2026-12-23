@@ -59,7 +59,7 @@ pub trait Queries: Shape {
         Context::new(name)
     }
 
-    /// A query for one node: `Person::get("ex:moa")` selects every property of it.
+    /// A query for one node: `Person::get("https://…")` selects every property of it.
     fn get(node: impl Into<NodeId>) -> Select<Self> {
         Self::select_all().for_node(node)
     }

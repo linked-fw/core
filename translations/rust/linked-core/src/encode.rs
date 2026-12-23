@@ -166,7 +166,8 @@ impl Encoder {
             (false, _) => ("some", predicate),
         };
         let mut key = self.path(path, shape);
-        if member.id() != member_shape(path.last().copied(), member).id() {
+        let usual = self.take(member_shape(path.last().copied(), member));
+        if usual.is_some_and(|usual| usual.id() != member.id()) {
             key.push_str(&format!(".as({})", member.name()));
         }
         let mut json = Json::single(format!("{key}.{kind}"), self.condition(predicate, member));

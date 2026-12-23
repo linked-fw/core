@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::{LazyLock, RwLock};
 
-/// The IRI of a node, taken as it is: an `Iri` is never expanded.
+/// The IRI of a node, written as it is given: a prefix in it is not expanded. Use
+/// [`prefixed`] for that.
 ///
-/// Where a node's id is asked for, a plain string works too and may use a prefix registered with
-/// [`register_prefix`](crate::register_prefix); an `Iri` says "this is the whole name".
+/// Where only an id fits, a plain string works too: `for_node("https://…")`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Iri(String);
 
@@ -79,15 +79,27 @@ const KNOWN: [(&str, &str); 5] = [
     ("xsd", "http://www.w3.org/2001/XMLSchema#"),
 ];
 
-/// Makes a prefix known, so that `for_node("ex:p1")` can stand for the full IRI. Registering a
-/// prefix again replaces its namespace.
-///
-/// ```
-/// linked_core::register_prefix("ex", "https://data.example.org/");
-/// ```
+/// Makes a prefix known to [`prefixed`] and to shape declarations. Registering a prefix again
+/// replaces its namespace.
 pub fn register_prefix(prefix: impl Into<String>, namespace: impl Into<String>) {
     let mut prefixes = PREFIXES.write().unwrap_or_else(|poisoned| poisoned.into_inner());
     prefixes.insert(prefix.into(), namespace.into());
+}
+
+/// The id that a name with a [registered](register_prefix) prefix stands for. A plain string is
+/// written as it is given; this is how to have a prefix expanded. A full IRI stays as it is, and
+/// an unknown prefix is an error of `to_json()`.
+///
+/// ```
+/// # use linked_core::prelude::*;
+/// # #[derive(Shape)]
+/// # struct Person { #[property(path = "https://example.org/name")] name: Option<String> }
+/// linked_core::register_prefix("ex", "https://data.example.org/");
+/// let json = Person::get(prefixed("ex:moa")).to_json().unwrap();
+/// assert!(json.contains(r#""subject":"https://data.example.org/moa""#));
+/// ```
+pub fn prefixed(name: impl Into<String>) -> NodeId {
+    NodeId(IdSource::Prefixed(name.into()))
 }
 
 fn namespace_of(prefix: &str) -> Option<String> {
@@ -158,36 +170,41 @@ fn is_js_space(c: char) -> bool {
     (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
 }
 
-/// The id of a node wherever a query asks for one: a string that may use a prefix, an [`Iri`], a
-/// [`Context`](crate::Context), or an `Option` of those.
+/// The id of a node wherever a query asks for one: a string or an [`Iri`], which are written as
+/// they are given, a [`prefixed`] name, a [`Context`](crate::Context), or an `Option` of those.
 ///
-/// All of them convert by themselves, so a call reads `for_node("ex:p1")` or `for_node(&moa)`.
+/// All of them convert by themselves, so a call reads `for_node("https://…")` or `for_node(&moa)`.
 #[derive(Clone, Debug)]
 pub struct NodeId(pub(crate) IdSource);
 
 #[derive(Clone, Debug)]
 pub(crate) enum IdSource {
-    Text(String),
+    /// Written as given.
     Exact(String),
-    Context { name: String, value: Option<String> },
+    /// To be expanded.
+    Prefixed(String),
+    Context {
+        name: String,
+        value: Option<String>,
+    },
     Nobody,
 }
 
 impl From<&str> for NodeId {
     fn from(text: &str) -> Self {
-        NodeId(IdSource::Text(text.to_owned()))
+        NodeId(IdSource::Exact(text.to_owned()))
     }
 }
 
 impl From<String> for NodeId {
     fn from(text: String) -> Self {
-        NodeId(IdSource::Text(text))
+        NodeId(IdSource::Exact(text))
     }
 }
 
 impl From<&String> for NodeId {
     fn from(text: &String) -> Self {
-        NodeId(IdSource::Text(text.clone()))
+        NodeId(IdSource::Exact(text.clone()))
     }
 }
 
@@ -213,7 +230,7 @@ impl<T: Into<NodeId>> From<Option<T>> for NodeId {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not name nodes",
     label = "expected an id, or a list of ids such as `[a, b]`",
-    note = "an id is a string, an `Iri` or a `Context`"
+    note = "an id is a string, an `Iri`, a `prefixed(…)` name or a `Context`"
 )]
 pub trait NodeIds {
     #[doc(hidden)]

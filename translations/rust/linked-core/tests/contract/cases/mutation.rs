@@ -156,7 +156,7 @@ pub fn update(t: &mut Feature) {
     let p1 = || entity("p1");
     t.case("one", chess().for_node(p1()));
     t.case("string-id", chess().for_node("https://data.example.org/p1"));
-    t.case("prefixed-id", chess().for_node("ex:p1"));
+    t.case("prefixed-id", chess().for_node(prefixed("ex:p1")));
     t.case("blank-id", chess().for_node("_:b1"));
     t.case("plain-id", chess().for_node("p1"));
     t.case(
@@ -186,7 +186,7 @@ pub fn update(t: &mut Feature) {
     t.case("no-target", chess());
     t.case("no-data", Update::<Person>::new().for_node(p1()));
     t.no_compile("top-level-id", TOP_LEVEL_ID);
-    t.case("unknown-prefix", chess().for_node("nope:p1"));
+    t.case("unknown-prefix", chess().for_node(prefixed("nope:p1")));
     t.no_compile("into", NO_GRAPH);
 }
 
@@ -277,7 +277,7 @@ pub fn upsert(t: &mut Feature) {
         .for_node(entity("p1")),
     );
     t.case("set-change", Person::upsert(|p| p.friends().add([entity("p2")])).for_node(entity("p1")));
-    t.case("builder", Upsert::<Person>::new().set(|p| p.name().set("Moa")).for_node("ex:p1"));
+    t.case("builder", Upsert::<Person>::new().set(|p| p.name().set("Moa")).for_node(prefixed("ex:p1")));
     t.case("no-target", moa());
     let one = "an upsert is about one known node: it has `for_node` only";
     t.no_compile("for-all", one);
@@ -288,8 +288,8 @@ pub fn upsert(t: &mut Feature) {
 pub fn delete(t: &mut Feature) {
     t.case("one", Person::delete(entity("p1")));
     t.case("several", Person::delete([entity("p1"), entity("p2")]));
-    t.case("strings", Person::delete(["ex:p1", "https://data.example.org/p2"]));
-    t.case("string", Person::delete("ex:p1"));
+    t.case("strings", Person::delete((prefixed("ex:p1"), "https://data.example.org/p2")));
+    t.case("string", Person::delete(prefixed("ex:p1")));
     t.case("duplicate", Person::delete([entity("p1"), entity("p1")]));
     t.case("all", Person::delete_all());
     t.case("all-builder", Person::delete_all());
@@ -305,7 +305,7 @@ pub fn delete(t: &mut Feature) {
 pub fn delete_shapeless(t: &mut Feature) {
     t.case("one", Resource::delete(entity("p1")));
     t.case("several", Resource::delete([entity("p1"), entity("p2")]));
-    t.case("builder", Resource::delete(["ex:p1"]));
+    t.case("builder", Resource::delete(prefixed("ex:p1")));
     t.case("none", Resource::delete(Vec::<Iri>::new()));
     let ids = "a delete without a shape takes ids and has no other target";
     t.no_compile("where", ids);

@@ -89,7 +89,11 @@ impl ShapeOptions {
                     let items = setting.list()?;
                     calls.push(quote!(#(.ignored_property(#items))*));
                 }
-                "closed" | "dependent" | "shared_target_class" | "built_in" => {
+                "closed" => {
+                    let closed = setting.flag()?;
+                    calls.push(quote!(.closed(#closed)));
+                }
+                "dependent" | "shared_target_class" | "built_in" => {
                     calls.extend(setting.flag()?.then(|| quote!(.#key())));
                 }
                 "graph" => options.graph = setting.flag()?,

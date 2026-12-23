@@ -1,5 +1,8 @@
 use std::future::Future;
 
+use crate::error::Result;
+use crate::query::Query;
+
 /// Where queries are sent to. The library builds queries and brings no way to send them, so an
 /// application implements this once, over HTTP or whatever its store speaks.
 ///
@@ -34,6 +37,12 @@ pub struct Request {
     pub kind: QueryKind,
     /// The query as DSL-JSON.
     pub json: String,
+}
+
+impl Request {
+    pub(crate) fn of(query: &impl Query) -> Result<Self> {
+        Ok(Request { kind: query.kind(), json: query.to_json()? })
+    }
 }
 
 /// The kinds of queries.

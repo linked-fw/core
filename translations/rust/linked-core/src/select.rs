@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use crate::ast::Ast;
+use crate::ast::{Ast, Logic};
 use crate::dataset::QueryKind;
 use crate::encode::{self, Encoder};
 use crate::error::Result;
@@ -655,9 +655,18 @@ impl<S> Select<S> {
     }
 }
 
+/// What was asked before and one more condition.
+pub(crate) fn narrow(known: Option<Ast>, condition: Ast) -> Ast {
+    match known {
+        Some(known) => known.join(Logic::And, condition),
+        None => condition,
+    }
+}
+
 pub(crate) fn read_id(source: IdSource) -> Result<String, String> {
     match source {
-        IdSource::Text(text) => crate::iri::expand(&text),
+        IdSource::Exact(iri) if iri.is_empty() => Err("The id of a node cannot be empty.".to_owned()),
+        IdSource::Prefixed(name) => crate::iri::expand(&name),
         IdSource::Exact(iri) | IdSource::Context { value: Some(iri), .. } => Ok(iri),
         IdSource::Context { name, value: None } => Err(format!(
             "The context \"{name}\" has no value yet, and a list of nodes needs one: give it with_value()."
@@ -677,10 +686,38 @@ impl<S: Shape> Select<S> {
         self
     }
 
-    /// Reads only the nodes that meet a condition. A second call replaces the first; combine
-    /// conditions with `&` and `|`.
+    /// Reads only the nodes that meet a condition.
+    ///
+    /// **A second `filter` replaces the first**, as in every library of this family.
+    /// [`and_filter`](Self::and_filter) adds a condition instead; inside one condition, `&` and
+    /// `|` combine.
     pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         self.data.filter = Some(condition(self.node()).into_condition());
+        self
+    }
+
+    /// Narrows what the query reads by one more condition: the nodes meet it and what was asked
+    /// before. For queries that are put together step by step.
+    ///
+    /// ```
+    /// # use linked_core::prelude::*;
+    /// # #[derive(Shape)]
+    /// # struct Person {
+    /// #     #[property(path = "https://example.org/name")] name: Option<String>,
+    /// #     #[property(path = "https://example.org/hobby")] hobby: Option<String>,
+    /// # }
+    /// fn search(name: Option<&str>) -> linked_core::Select<Person> {
+    ///     let query = Person::select_all().filter(|p| p.hobby().is_defined());
+    ///     match name {
+    ///         Some(name) => query.and_filter(|p| p.name().contains(name)),
+    ///         None => query,
+    ///     }
+    /// }
+    /// # search(Some("Moa")).to_json().unwrap();
+    /// ```
+    pub fn and_filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+        let condition = condition(self.node()).into_condition();
+        self.data.filter = Some(narrow(self.data.filter.take(), condition));
         self
     }
 

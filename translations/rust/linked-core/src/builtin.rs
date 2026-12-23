@@ -1,5 +1,5 @@
 //! Shapes the library declares itself: the root every shape extends, lists, and the records of
-//! named graphs.
+//! named graphs. Those that describe shapes are in [`shacl`](crate::shacl).
 
 use std::sync::OnceLock;
 
@@ -10,9 +10,10 @@ use crate::meta::{FieldSpec, PropertyDef, PropertyMeta, ShapeDef, ShapeMeta, Val
 use crate::mutation::Delete;
 use crate::package::Package;
 use crate::select::{AskQuery, Select};
+use crate::shacl::{NodeShape, PathList, PathNode, PropertyGroup, PropertyShape};
 use crate::shape::Shape;
 
-const CORE: Package<'static> = Package::new("@_linked/core");
+pub(crate) const CORE: Package<'static> = Package::new("@_linked/core");
 pub(crate) const ROOT_ID: &str = "https://linked.cm/shape/core/Shape";
 
 /// Any node, whatever its shape: the type of a property that points to nodes the shape says
@@ -38,7 +39,7 @@ impl Resource {
     }
 
     /// Deletes these nodes, whatever their shape.
-    pub fn delete(nodes: impl NodeIds) -> Delete {
+    pub fn delete(nodes: impl NodeIds) -> Delete<Resource> {
         Delete::any_shape(nodes)
     }
 }
@@ -96,10 +97,17 @@ pub(crate) fn list() -> &'static ShapeMeta {
     RdfList::shape()
 }
 
-pub(crate) fn shapes() -> [&'static ShapeMeta; 7] {
+/// In the order that every library of this family registers them.
+pub(crate) fn shapes() -> [&'static ShapeMeta; 13] {
     [
         root(),
+        NodeShape::shape(),
+        PropertyShape::shape(),
         list(),
+        PathNode::shape(),
+        PathList::shape(),
+        PropertyGroup::shape(),
+        OntologySync::shape(),
         NamedGraph::shape(),
         OntologyGraph::shape(),
         ShapesGraph::shape(),
@@ -117,6 +125,19 @@ pub struct RdfList {
     first: Option<Anything>,
     #[property(path = iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"), contains)]
     rest: Option<Box<RdfList>>,
+}
+
+/// The hash of the ontology that was last written to the default graph.
+#[derive(linked_core_derive::Shape)]
+#[shape(
+    package = CORE,
+    target_class = "https://linked.cm/ont/core/OntologySync",
+    description = "The combined hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph. (ontology sync)",
+    built_in
+)]
+pub struct OntologySync {
+    #[property(path = iri("https://linked.cm/ont/core/ontologyHash"), datatype = xsd::STRING)]
+    ontology_hash: Option<String>,
 }
 
 /// The record of a named graph in the graph registry.

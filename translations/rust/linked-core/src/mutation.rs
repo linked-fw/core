@@ -3,7 +3,7 @@
 use std::marker::PhantomData;
 
 use crate::ast::Ast;
-use crate::builtin::{self, Anything};
+use crate::builtin::{self, Anything, Resource};
 use crate::dataset::QueryKind;
 use crate::date::{Date, DateTime};
 use crate::dynamic::Dynamic;
@@ -12,12 +12,12 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::expr::{Assignable, Condition, Expr, Operand};
 use crate::field_type::ValueType;
 use crate::handle::{Cardinality, Context, ListProp, Many, Node, One, Prop, Trail};
-use crate::iri::{expand, IdSource, Iri, NodeId, NodeIds};
+use crate::iri::{IdSource, Iri, NodeId, NodeIds};
 use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::query::{impl_query, Transaction};
 use crate::registry;
-use crate::select::read_id;
+use crate::select::{narrow, read_id};
 use crate::shape::{Handle, Queries, Shape};
 use crate::validate::{self, Mode};
 
@@ -258,6 +258,12 @@ impl Change {
     fn new(trail: &Trail, action: Action) -> Self {
         Change { trail: trail.clone(), action }
     }
+
+    /// A change of the property with this label, when the shape has it.
+    pub(crate) fn of_label(shape: &'static ShapeMeta, label: &str, action: Action) -> Option<Self> {
+        let property = shape.property(label)?;
+        Some(Change { trail: Trail::subject(shape).step(property, builtin::root()), action })
+    }
 }
 
 /// What the closure of a mutation returns: a change, or a tuple, an array or a `Vec` of them.
@@ -398,8 +404,24 @@ impl NodeData {
         NodeData { problem, ..NodeData::of::<Dynamic, T>(shape, data) }
     }
 
-    /// Names the node. Without a name the store gives it one. The id is written as it is given: a
-    /// prefix in it stays.
+    pub(crate) fn empty(shape: &'static ShapeMeta, id: Option<String>) -> Self {
+        NodeData { shape, id: id.map(NodeId::from), changes: Vec::new(), problem: None }
+    }
+
+    /// The id, unless it is a context or has a prefix to expand.
+    pub(crate) fn exact_id(&self) -> Option<String> {
+        match &self.id.as_ref()?.0 {
+            IdSource::Exact(id) => Some(id.clone()),
+            _ => None,
+        }
+    }
+
+    /// Checks a node that is to be created as it is.
+    pub(crate) fn check(&self) -> Result<()> {
+        write_data(self.shape, self.id.as_ref(), Some(&self.changes), Mode::Complete).map(drop)
+    }
+
+    /// Names the node. Without a name the store gives it one.
     pub fn with_id(mut self, id: impl Into<NodeId>) -> Self {
         self.id = Some(id.into());
         self
@@ -480,14 +502,13 @@ pub fn rdf_list_at(base: impl Into<String>, members: impl Values<Nodes<Anything>
     cells(members.into_list(), Some(base.into()))
 }
 
-fn cells(members: Vec<Data>, base: Option<String>) -> NodeData {
+/// The end of every list.
+pub(crate) const NIL: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
+
+pub(crate) fn cells(members: Vec<Data>, base: Option<String>) -> NodeData {
     let shape = builtin::list();
-    let node = Trail::subject(shape);
-    let set = |label: &str, data: Data| -> Option<Change> {
-        shape.property(label).map(|property| Change::new(&node.step(property, shape), Action::Set(data)))
-    };
-    let nil = Iri::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#nil");
-    let end = NodeData { shape, id: Some(nil.into()), changes: Vec::new(), problem: None };
+    let set = |label, data| Change::of_label(shape, label, Action::Set(data));
+    let end = NodeData::empty(shape, Some(NIL.to_owned()));
     members.into_iter().enumerate().rev().fold(end, |rest, (index, member)| NodeData {
         shape,
         id: base.as_ref().map(|base| Iri::new(format!("{base}.{index}")).into()),
@@ -500,31 +521,13 @@ fn cells(members: Vec<Data>, base: Option<String>) -> NodeData {
 // Writing data
 // ---------------------------------------------------------------------------------------------
 
-/// The IRI of a node in a mutation: names without a colon and blank nodes stay as they are.
-pub(crate) fn stored_id(source: IdSource) -> Result<String, String> {
-    match source {
-        IdSource::Text(text) if !text.contains(':') || text.starts_with("_:") => Ok(text),
-        IdSource::Text(text) => expand(&text),
-        source => read_id(source),
-    }
-}
-
-/// The IRI of a node inside the data, written as it was given.
-fn given_id(source: IdSource) -> Result<String, String> {
-    match source {
-        IdSource::Text(text) if text.is_empty() => Err("The id of a node cannot be empty.".to_owned()),
-        IdSource::Text(text) => Ok(text),
-        source => read_id(source),
-    }
-}
-
 /// A target or an id to delete: a name, or a context by its own name.
 fn target_json(source: IdSource, context_by_value: bool) -> Result<Json, String> {
     match source {
         IdSource::Context { name, value } if value.is_none() || !context_by_value => {
             Ok(Json::single("@ctx", Json::string(name)))
         }
-        source => stored_id(source).map(Json::String),
+        source => read_id(source).map(Json::String),
     }
 }
 
@@ -573,7 +576,7 @@ impl Encoder {
     ) -> Json {
         let mut out = Object::new();
         if let Some(id) = id {
-            let id = given_id(id.0.clone());
+            let id = read_id(id.0.clone());
             out.put_some("__id", self.take(id).map(Json::String));
         }
         if named {
@@ -609,7 +612,7 @@ impl Encoder {
                 }
                 if let Some(remove) = remove {
                     let ids = remove.iter().filter_map(|id| {
-                        let id = given_id(id.0.clone());
+                        let id = read_id(id.0.clone());
                         self.take(id).map(Json::String)
                     });
                     out.put("@remove", ids.collect());
@@ -639,7 +642,7 @@ impl Encoder {
                     self.problem(problem.clone());
                 }
                 if let Some(id) = node.reference() {
-                    let id = given_id(id.0.clone());
+                    let id = read_id(id.0.clone());
                     return self.take(id).map_or(Json::Null, |id| Json::single("@id", Json::String(id)));
                 }
                 let expected = property.value_shape();
@@ -686,7 +689,7 @@ fn write_data(
 /// graphs have [`GraphShape`](crate::GraphShape) instead.
 pub trait Mutations: Queries {
     /// Creates a node:
-    /// `Person::create(|p| (p.name().set("Moa"), p.friends().set([iri("ex:jinx")])))`.
+    /// `Person::create(|p| (p.name().set("Moa"), p.friends().set([iri("https://example.org/jinx")])))`.
     fn create<T: Changes>(data: impl FnOnce(Self::Fields<Self, One>) -> T) -> Create<Self> {
         Create::on(Self::shape()).set(data)
     }
@@ -696,8 +699,8 @@ pub trait Mutations: Queries {
         NodeData::of::<Self, T>(Self::shape(), data)
     }
 
-    /// Changes nodes: `Person::update(|p| p.score().set(p.score() + 1)).for_node("ex:moa")`. What
-    /// the data does not mention stays as it is.
+    /// Changes nodes: `Person::update(|p| p.score().set(p.score() + 1)).for_node("https://…")`.
+    /// What the data does not mention stays as it is.
     fn update<T: Changes>(data: impl FnOnce(Self::Fields<Self, One>) -> T) -> Update<Self> {
         Update::on(Self::shape()).set(data)
     }
@@ -708,17 +711,17 @@ pub trait Mutations: Queries {
     }
 
     /// Deletes one node or several, by id.
-    fn delete(nodes: impl NodeIds) -> Delete {
+    fn delete(nodes: impl NodeIds) -> Delete<Self> {
         Delete::new(Some(Self::shape()), Which::ids(nodes))
     }
 
     /// Deletes every node of the shape.
-    fn delete_all() -> Delete {
+    fn delete_all() -> Delete<Self> {
         Delete::new(Some(Self::shape()), Which::All)
     }
 
-    /// Deletes the nodes that meet a condition.
-    fn delete_where<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Delete {
+    /// Deletes the nodes that meet a condition. [`and_filter`](Delete::and_filter) adds another.
+    fn delete_where<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Delete<Self> {
         let node = Handle::wrap(Node::new(Trail::subject(Self::shape())));
         Delete::new(Some(Self::shape()), Which::Where(condition(node).into_condition()))
     }
@@ -833,6 +836,23 @@ drafts! {
     Upsert;
 }
 
+impl<S: Shape> Create<S> {
+    pub(crate) fn of_node(node: NodeData) -> Self {
+        let mut create = Create::on(node.shape);
+        create.data.id = node.id;
+        create.data.changes = Some(node.changes);
+        create
+    }
+
+    /// More data, after what there is.
+    pub(crate) fn and_set<T: Changes>(mut self, data: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+        let mut changes = self.data.changes.take().unwrap_or_default();
+        changes.extend(changes_of::<S, T>(self.data.shape, data));
+        self.data.changes = Some(changes);
+        self
+    }
+}
+
 impl<S> Create<S> {
     /// Names the new node. Without a name the store gives it one.
     pub fn with_id(mut self, id: impl Into<NodeId>) -> Self {
@@ -882,10 +902,35 @@ impl<S> Update<S> {
 
 impl<S: Shape> Update<S> {
     /// Changes the nodes that meet a condition.
+    ///
+    /// **A second `filter` replaces the first**, like any other target, and the update then changes
+    /// more nodes than both conditions allow. [`and_filter`](Self::and_filter) adds a condition.
     pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        let node = Handle::wrap(Node::new(Trail::subject(self.data.shape)));
-        self.data.target = Some(Target::Where(condition(node).into_condition()));
+        self.data.target = Some(Target::Where(self.condition(condition)));
         self
+    }
+
+    /// Narrows the nodes to change by one more condition: they meet it and the ones before.
+    pub fn and_filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+        let condition = self.condition(condition);
+        let known = match self.data.target.take() {
+            Some(Target::Where(known)) => Some(known),
+            Some(target @ Target::Node(_)) => {
+                self.data.problems.push(
+                    "An update of one node by its id takes no condition: use filter() in place of for_node()."
+                        .to_owned(),
+                );
+                self.data.target = Some(target);
+                return self;
+            }
+            Some(Target::All) | None => None,
+        };
+        self.data.target = Some(Target::Where(narrow(known, condition)));
+        self
+    }
+
+    fn condition<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Ast {
+        condition(Handle::wrap(Node::new(Trail::subject(self.data.shape)))).into_condition()
     }
 }
 
@@ -932,10 +977,10 @@ impl Draft {
 /// A query that deletes nodes. Made by [`Person::delete`](Mutations::delete),
 /// [`delete_all`](Mutations::delete_all), [`delete_where`](Mutations::delete_where), and for
 /// nodes of any shape by [`Resource::delete`](crate::Resource::delete).
-#[derive(Clone)]
 #[must_use = "a query does nothing until it is sent"]
-pub struct Delete {
+pub struct Delete<S> {
     data: DeleteData,
+    kind: PhantomData<fn() -> S>,
 }
 
 #[derive(Clone)]
@@ -948,38 +993,77 @@ struct DeleteData {
 
 #[derive(Clone)]
 enum Which {
-    Ids(Vec<NodeId>),
+    Ids { ids: Vec<NodeId>, keep_incoming: bool },
     All,
     Where(Ast),
 }
 
 impl Which {
     fn ids(nodes: impl NodeIds) -> Self {
-        Which::Ids(nodes.into_ids())
+        Which::Ids { ids: nodes.into_ids(), keep_incoming: false }
     }
 }
 
-impl std::fmt::Debug for Delete {
+impl<S> Clone for Delete<S> {
+    fn clone(&self) -> Self {
+        Delete { data: self.data.clone(), kind: PhantomData }
+    }
+}
+
+impl<S> std::fmt::Debug for Delete<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         encode::debug(f, "Delete", self.write())
     }
 }
 
-impl Delete {
-    fn new(shape: Option<&'static ShapeMeta>, mode: Which) -> Self {
-        Delete { data: DeleteData { shape, mode, transaction: Transaction::default(), problems: Vec::new() } }
-    }
-
+impl Delete<Resource> {
     pub(crate) fn any_shape(nodes: impl NodeIds) -> Self {
         Delete::new(None, Which::ids(nodes))
     }
+}
 
+impl Delete<Dynamic> {
     /// Deletes nodes of a [registered](crate::registry) shape that is only known by its IRI.
     pub fn from_iri(shape: &str, nodes: impl NodeIds) -> Self {
         let (shape, problem) = shape_or_problem(shape);
         let mut delete = Delete::new(Some(shape), Which::ids(nodes));
         delete.data.problems.extend(problem);
         delete
+    }
+}
+
+impl<S: Shape> Delete<S> {
+    /// Deletes a node that is written again right after: links to it stay.
+    pub(crate) fn to_replace(node: &str) -> Self {
+        Delete::new(Some(S::shape()), Which::Ids { ids: node.into_ids(), keep_incoming: true })
+    }
+
+    /// Narrows a [`delete_where`](Mutations::delete_where) by one more condition: only nodes that
+    /// meet it and the ones before are deleted. After [`delete_all`](Mutations::delete_all) it is
+    /// the first condition.
+    pub fn and_filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+        let node = Handle::wrap(Node::new(Trail::subject(S::shape())));
+        let condition = condition(node).into_condition();
+        let known = match &self.data.mode {
+            Which::Where(known) => Some(known.clone()),
+            Which::All => None,
+            Which::Ids { .. } => {
+                self.data.problems.push(
+                    "A delete by id takes no condition: use delete_where() to choose nodes by what they hold."
+                        .to_owned(),
+                );
+                return self;
+            }
+        };
+        self.data.mode = Which::Where(narrow(known, condition));
+        self
+    }
+}
+
+impl<S> Delete<S> {
+    fn new(shape: Option<&'static ShapeMeta>, mode: Which) -> Self {
+        let data = DeleteData { shape, mode, transaction: Transaction::default(), problems: Vec::new() };
+        Delete { data, kind: PhantomData }
     }
 
     fn write(&self) -> Result<Json> {
@@ -993,7 +1077,7 @@ impl Delete {
             out.put("shape", Json::string(shape.id()));
         }
         match mode {
-            Which::Ids(ids) => {
+            Which::Ids { ids, keep_incoming } => {
                 if ids.is_empty() {
                     encoder.problem("A delete needs at least one id.");
                 }
@@ -1003,6 +1087,7 @@ impl Delete {
                     encoder.take(id)
                 });
                 out.put("ids", ids.collect());
+                out.put_some("keepIncoming", keep_incoming.then_some(Json::Bool(true)));
             }
             Which::All => out.put("mode", Json::string("all")),
             Which::Where(condition) => {
@@ -1016,7 +1101,7 @@ impl Delete {
     }
 }
 
-impl_query!([] Delete, QueryKind::Delete);
+impl_query!([S] Delete<S>, QueryKind::Delete);
 
 impl FromIterator<Json> for Json {
     fn from_iter<T: IntoIterator<Item = Json>>(items: T) -> Self {

@@ -41,7 +41,7 @@ pub fn count(t: &mut Feature) {
 
 pub fn ask(t: &mut Feature) {
     t.case("by-id", Person::exists(entity("p1")));
-    t.case("by-string", Person::exists("ex:p1"));
+    t.case("by-string", Person::exists(prefixed("ex:p1")));
     t.case("where", Person::query().filter(|p| p.name().eq("Semmy")).exists());
     t.case(
         "projection-dropped",

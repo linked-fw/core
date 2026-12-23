@@ -147,7 +147,7 @@ pub struct ShapeMeta {
     pub(crate) description: Option<String>,
     pub(crate) dependent: bool,
     pub(crate) shared_target_class: bool,
-    pub(crate) closed: bool,
+    pub(crate) closed: Option<bool>,
     pub(crate) ignored_properties: Vec<String>,
     pub(crate) extends: Option<ShapeRef>,
     pub(crate) target_class: Option<String>,
@@ -241,10 +241,17 @@ impl ShapeMeta {
 
     /// The class whose instances the shape describes, its own or the nearest ancestor's.
     pub fn target_class(&self) -> Option<&str> {
-        match &self.target_class {
-            Some(class) => Some(class),
-            None => self.extends.and_then(|parent| parent().target_class()),
-        }
+        self.target_class.as_deref()
+    }
+
+    /// The shapes this one extends: its parent first, the root shape last.
+    pub fn super_shapes(&'static self) -> impl Iterator<Item = &'static ShapeMeta> {
+        self.lineage().skip(1)
+    }
+
+    /// The IRI of the parent, when the declaration names one.
+    pub(crate) fn extends_id(&self) -> Option<&'static str> {
+        self.extends.map(|parent| parent().id())
     }
 
     /// The properties the shape declares itself, in order.
@@ -252,7 +259,9 @@ impl ShapeMeta {
         &self.properties
     }
 
-    /// Every property by its label, once: the shape's own first, then its ancestors'.
+    /// Every property by its label, once: the shape's own first, then its ancestors'. For every
+    /// declaration, overridden ones too, read the [`properties`](Self::properties) of the shape and of its
+    /// [`super_shapes`](Self::super_shapes).
     pub fn all_properties(&'static self) -> Vec<&'static PropertyMeta> {
         let mut found: Vec<&'static PropertyMeta> = Vec::new();
         for shape in self.lineage() {
@@ -273,6 +282,17 @@ impl ShapeMeta {
     /// Whether this is `other` or extends it, however far.
     pub fn is_a(&'static self, other: &ShapeMeta) -> bool {
         self.lineage().any(|shape| shape.id == other.id)
+    }
+
+    /// Whether this extends `other`, however far. No shape extends itself.
+    pub fn is_sub_shape_of(&'static self, other: &ShapeMeta) -> bool {
+        self.id != other.id && self.is_a(other)
+    }
+
+    /// The package that publishes the shape. The package of the library publishes its built-in
+    /// shapes only; another shape that claims its name belongs to none.
+    pub(crate) fn published_in(&'static self) -> Option<&'static str> {
+        (self.built_in || self.package != builtin::CORE.name()).then_some(self.package.as_str())
     }
 
     /// Whether the library itself declares the shape.
@@ -519,7 +539,7 @@ impl ShapeMeta {
         out.put_some("description", self.description.as_ref().map(Json::string));
         out.put_some("dependent", flag(self.dependent));
         out.put_some("sharedTargetClass", flag(self.shared_target_class));
-        out.put_some("closed", flag(self.closed));
+        out.put_some("closed", self.closed.map(Json::Bool));
         if !self.ignored_properties.is_empty() {
             out.put(
                 "ignoredProperties",
@@ -585,7 +605,7 @@ impl ShapeDef {
             description: None,
             dependent: false,
             shared_target_class: false,
-            closed: false,
+            closed: None,
             ignored_properties: Vec::new(),
             extends: None,
             target_class: None,
@@ -627,8 +647,8 @@ impl ShapeDef {
         self
     }
 
-    pub fn closed(mut self) -> Self {
-        self.0.closed = true;
+    pub fn closed(mut self, closed: bool) -> Self {
+        self.0.closed = Some(closed);
         self
     }
 
@@ -652,7 +672,10 @@ impl ShapeDef {
         self
     }
 
-    pub fn build(self) -> ShapeMeta {
+    pub fn build(mut self) -> ShapeMeta {
+        if self.0.target_class.is_none() {
+            self.0.target_class = self.0.parent().and_then(|parent| parent.target_class.clone());
+        }
         self.0
     }
 }

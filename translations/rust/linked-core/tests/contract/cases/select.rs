@@ -360,12 +360,12 @@ pub fn select_target(t: &mut Feature) {
     let names = || Person::select(|p| p.name());
     t.case("reference", names().for_node(entity("p1")));
     t.case("string", names().for_node("https://data.example.org/p1"));
-    t.case("prefixed", names().for_node("ex:p1"));
+    t.case("prefixed", names().for_node(prefixed("ex:p1")));
     t.case("scheme", names().for_node("urn:person:p1"));
-    t.case("reference-not-expanded", names().for_node(iri("ex:p1")));
+    t.case("reference-not-expanded", names().for_node("ex:p1"));
     t.case("null", names().for_node(None::<&str>));
     t.case("several", names().for_nodes([entity("p1"), entity("p2")]));
-    t.case("several-strings", names().for_nodes(("ex:p1", entity("p2"))));
+    t.case("several-strings", names().for_nodes((prefixed("ex:p1"), entity("p2"))));
     t.case("several-none", names().for_nodes(Vec::<linked_core::Iri>::new()));
     t.case("all-after-one", names().for_node(entity("p1")).for_all());
     t.case("one-after-several", names().for_nodes([entity("p1")]).for_node(entity("p2")));
@@ -373,8 +373,8 @@ pub fn select_target(t: &mut Feature) {
     t.case("one", names().one());
     t.case("one-filtered", names().filter(|p| p.eq(entity("p1"))).one());
     t.case("one-after-limit", names().limit(5).one());
-    t.case("unknown-prefix", names().for_node("nope:p1"));
-    t.case("no-iri", names().for_node("p1"));
+    t.case("unknown-prefix", names().for_node(prefixed("nope:p1")));
+    t.case("no-iri", names().for_node(prefixed("p1")));
 }
 
 pub fn select_paging(t: &mut Feature) {

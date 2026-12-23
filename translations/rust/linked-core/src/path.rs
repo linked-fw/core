@@ -29,7 +29,7 @@ use crate::json::Json;
 pub struct Path(Step);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Step {
+pub(crate) enum Step {
     /// An IRI or a prefixed name, as it was written.
     Name(String),
     Iri(String),
@@ -63,8 +63,9 @@ impl From<&str> for Path {
 
 /// A sequence; one item is the item itself.
 impl<T: Into<Path>, const N: usize> From<[T; N]> for Path {
-    fn from(steps: [T; N]) -> Path {
-        seq(steps)
+    fn from(items: [T; N]) -> Path {
+        let mut steps = steps(items);
+        Path(if steps.len() == 1 { steps.remove(0) } else { Step::Sequence(steps) })
     }
 }
 
@@ -74,14 +75,12 @@ fn steps<T: Into<Path>>(items: impl IntoIterator<Item = T>) -> Vec<Step> {
 
 /// One after the other: `a/b`.
 pub fn seq<T: Into<Path>>(items: impl IntoIterator<Item = T>) -> Path {
-    let mut steps = steps(items);
-    Path(if steps.len() == 1 { steps.remove(0) } else { Step::Sequence(steps) })
+    Path(Step::Sequence(steps(items)))
 }
 
 /// Any of these: `a|b`.
 pub fn alt<T: Into<Path>>(items: impl IntoIterator<Item = T>) -> Path {
-    let mut steps = steps(items);
-    Path(if steps.len() == 1 { steps.remove(0) } else { Step::Alternative(steps) })
+    Path(Step::Alternative(steps(items)))
 }
 
 /// Backwards, from object to subject: `^a`.
@@ -125,6 +124,18 @@ impl Path {
 
     pub(crate) fn to_json(&self) -> Json {
         self.0.to_json()
+    }
+
+    pub(crate) fn step(&self) -> &Step {
+        &self.0
+    }
+
+    /// The path when it is one predicate, as it is written.
+    pub(crate) fn as_iri(&self) -> Option<&str> {
+        match &self.0 {
+            Step::Name(iri) | Step::Iri(iri) => Some(iri),
+            _ => None,
+        }
     }
 }
 
@@ -173,6 +184,7 @@ impl Step {
         let join = |steps: &[Step], by: &str| steps.iter().map(Step::canonical).collect::<Vec<_>>().join(by);
         match self {
             Step::Name(text) | Step::Iri(text) => format!("<{}>", full(text)),
+            Step::Sequence(steps) | Step::Alternative(steps) if steps.len() == 1 => steps[0].canonical(),
             Step::Sequence(steps) => format!("({})", join(steps, "/")),
             Step::Alternative(steps) => format!("({})", join(steps, "|")),
             Step::Inverse(step) => format!("^{}", step.canonical()),

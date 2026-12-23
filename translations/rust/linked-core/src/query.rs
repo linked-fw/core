@@ -16,7 +16,7 @@ pub trait Query: Sized {
         &self,
         dataset: &D,
     ) -> impl std::future::Future<Output = Result<String, SendError<D::Error>>> + Send {
-        let request = self.to_json().map(|json| Request { kind: self.kind(), json });
+        let request = Request::of(self);
         async move {
             let request = request.map_err(SendError::Query)?;
             dataset.send(request).await.map_err(SendError::Dataset)
@@ -33,7 +33,8 @@ pub trait ShapeQuery: Query {
 /// Why a query gave no answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SendError<E> {
-    /// The query is not valid; it was not sent.
+    /// The query is not valid and was not sent, or the [sync](crate::sync) it belongs to cannot go
+    /// on.
     Query(Error),
     /// The dataset refused it or could not be reached.
     Dataset(E),
