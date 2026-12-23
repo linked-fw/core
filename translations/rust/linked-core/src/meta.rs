@@ -1,0 +1,946 @@
+use std::sync::OnceLock;
+
+use crate::builtin;
+use crate::date::DateTime;
+use crate::error::{Error, ErrorKind};
+use crate::iri::{expand_term, xsd, Iri};
+use crate::json::Json;
+use crate::package::Package;
+use crate::path::Path;
+
+/// Finds the metadata of a shape. A function, because shapes refer to each other in circles.
+pub type ShapeRef = fn() -> &'static ShapeMeta;
+
+/// What a property's values are, as `sh:nodeKind` says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NodeKind {
+    /// A named node.
+    Iri,
+    /// A node without a name.
+    BlankNode,
+    /// A string, number, boolean or date.
+    Literal,
+    /// Any node.
+    BlankNodeOrIri,
+    /// A named node or a literal.
+    IriOrLiteral,
+    /// A node without a name or a literal.
+    BlankNodeOrLiteral,
+}
+
+impl NodeKind {
+    /// The IRI of the kind in SHACL.
+    pub fn iri(self) -> &'static str {
+        match self {
+            NodeKind::Iri => "http://www.w3.org/ns/shacl#IRI",
+            NodeKind::BlankNode => "http://www.w3.org/ns/shacl#BlankNode",
+            NodeKind::Literal => "http://www.w3.org/ns/shacl#Literal",
+            NodeKind::BlankNodeOrIri => "http://www.w3.org/ns/shacl#BlankNodeOrIRI",
+            NodeKind::IriOrLiteral => "http://www.w3.org/ns/shacl#IRIOrLiteral",
+            NodeKind::BlankNodeOrLiteral => "http://www.w3.org/ns/shacl#BlankNodeOrLiteral",
+        }
+    }
+
+    /// Whether it allows named nodes, blank nodes and literals.
+    fn allows(self) -> [bool; 3] {
+        match self {
+            NodeKind::Iri => [true, false, false],
+            NodeKind::BlankNode => [false, true, false],
+            NodeKind::Literal => [false, false, true],
+            NodeKind::BlankNodeOrIri => [true, true, false],
+            NodeKind::IriOrLiteral => [true, false, true],
+            NodeKind::BlankNodeOrLiteral => [false, true, true],
+        }
+    }
+
+    fn within(self, wider: NodeKind) -> bool {
+        self.allows().iter().zip(wider.allows()).all(|(mine, theirs)| !mine || theirs)
+    }
+}
+
+/// A constant in a declaration: a value of `one_of`, `has_value` or `default`.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Constant {
+    /// A text.
+    Text(String),
+    /// A number.
+    Number(f64),
+    /// True or false.
+    Bool(bool),
+    /// A moment.
+    Date(DateTime),
+    /// A node.
+    Node(Iri),
+}
+
+macro_rules! constants {
+    ($($from:ty => |$value:ident| $made:expr;)*) => {$(
+        impl From<$from> for Constant {
+            fn from($value: $from) -> Self {
+                $made
+            }
+        }
+    )*};
+}
+constants! {
+    &str => |text| Constant::Text(text.to_owned());
+    String => |text| Constant::Text(text);
+    i32 => |number| Constant::Number(f64::from(number));
+    f64 => |number| Constant::Number(number);
+    bool => |value| Constant::Bool(value);
+    DateTime => |moment| Constant::Date(moment);
+    Iri => |iri| Constant::Node(iri);
+    &Iri => |iri| Constant::Node(iri.clone());
+}
+
+impl Constant {
+    fn to_json(&self) -> Json {
+        match self {
+            Constant::Text(text) => Json::string(text),
+            Constant::Number(number) => Json::Number(*number),
+            Constant::Bool(value) => Json::Bool(*value),
+            Constant::Date(moment) => Json::string(moment.to_string()),
+            Constant::Node(iri) => id_json(iri.as_str()),
+        }
+    }
+}
+
+/// The regular expression the values of a property must match, in ECMAScript syntax.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pattern {
+    pub(crate) source: String,
+    pub(crate) flags: String,
+}
+
+impl Pattern {
+    /// The expression.
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    /// Its flags, such as `i`; empty when there are none.
+    pub fn flags(&self) -> &str {
+        &self.flags
+    }
+
+    pub(crate) fn compile(&self) -> Result<regress::Regex, String> {
+        let flags: String = self.flags.chars().filter(|flag| !"gy".contains(*flag)).collect();
+        if let Some(unknown) = flags.chars().find(|flag| !"imsu".contains(*flag)) {
+            return Err(format!("the pattern flag '{unknown}' is not one of i, m, s, u"));
+        }
+        regress::Regex::with_flags(&self.source, flags.as_str())
+            .map_err(|error| format!("the pattern /{}/ is not a regular expression: {error}", self.source))
+    }
+}
+
+/// A shape as data: what the declaration of a struct says.
+///
+/// You get one with `Person::shape()` or from the [registry](crate::registry).
+#[derive(Debug)]
+pub struct ShapeMeta {
+    /// Finds this shape itself.
+    this: ShapeRef,
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) package: String,
+    pub(crate) description: Option<String>,
+    pub(crate) dependent: bool,
+    pub(crate) shared_target_class: bool,
+    pub(crate) closed: bool,
+    pub(crate) ignored_properties: Vec<String>,
+    pub(crate) extends: Option<ShapeRef>,
+    pub(crate) target_class: Option<String>,
+    pub(crate) properties: Vec<PropertyMeta>,
+    pub(crate) built_in: bool,
+    problems: Vec<String>,
+    checked: OnceLock<Vec<String>>,
+}
+
+/// A property of a shape as data.
+#[derive(Clone, Debug)]
+pub struct PropertyMeta {
+    pub(crate) owner: ShapeRef,
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) path: Path,
+    pub(crate) min_count: Option<u32>,
+    pub(crate) max_count: Option<u32>,
+    pub(crate) node_kind: Option<NodeKind>,
+    pub(crate) datatype: Option<String>,
+    pub(crate) class: Option<String>,
+    pub(crate) value_shape: Option<ShapeRef>,
+    pub(crate) contains: bool,
+    pub(crate) list: bool,
+    pub(crate) list_member_kind: Option<NodeKind>,
+    pub(crate) deactivated: bool,
+    pub(crate) details: Details,
+    pub(crate) regex: Option<regress::Regex>,
+}
+
+/// The parts of a declaration that an override does not take over from the property it narrows.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Details {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub order: Option<f64>,
+    pub group: Option<String>,
+    pub display_rank: Option<f64>,
+    pub display_hidden: Option<bool>,
+    pub deactivated: Option<bool>,
+    pub min_length: Option<u32>,
+    pub max_length: Option<u32>,
+    pub min_inclusive: Option<f64>,
+    pub max_inclusive: Option<f64>,
+    pub min_exclusive: Option<f64>,
+    pub max_exclusive: Option<f64>,
+    pub pattern: Option<Pattern>,
+    pub one_of: Vec<Constant>,
+    pub has_value: Option<Constant>,
+    pub default_value: Option<Constant>,
+    pub equals: Option<String>,
+    pub disjoint: Option<String>,
+    pub less_than: Option<String>,
+    pub less_than_or_equals: Option<String>,
+    pub sort_by: Option<Path>,
+}
+
+fn id_json(id: &str) -> Json {
+    Json::single("id", Json::string(id))
+}
+
+impl ShapeMeta {
+    /// The IRI of the shape.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// The name of the shape, the last part of its IRI.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The name of the package the shape belongs to.
+    pub fn package(&self) -> &str {
+        &self.package
+    }
+
+    /// What the shape is about.
+    pub fn description(&self) -> Option<&str> {
+        self.description.as_deref()
+    }
+
+    /// The shape this one extends; the root shape when it names none, and `None` for the root.
+    pub fn parent(&self) -> Option<&'static ShapeMeta> {
+        match self.extends {
+            Some(parent) => Some(parent()),
+            None if self.is_root() => None,
+            None => Some(builtin::root()),
+        }
+    }
+
+    /// The class whose instances the shape describes, its own or the nearest ancestor's.
+    pub fn target_class(&self) -> Option<&str> {
+        match &self.target_class {
+            Some(class) => Some(class),
+            None => self.extends.and_then(|parent| parent().target_class()),
+        }
+    }
+
+    /// The properties the shape declares itself, in order.
+    pub fn properties(&self) -> &[PropertyMeta] {
+        &self.properties
+    }
+
+    /// Every property by its label, once: the shape's own first, then its ancestors'.
+    pub fn all_properties(&'static self) -> Vec<&'static PropertyMeta> {
+        let mut found: Vec<&'static PropertyMeta> = Vec::new();
+        for shape in self.lineage() {
+            for property in &shape.properties {
+                if !found.iter().any(|known| known.label == property.label) {
+                    found.push(property);
+                }
+            }
+        }
+        found
+    }
+
+    /// The property with this label, the shape's own or an inherited one.
+    pub fn property(&'static self, label: &str) -> Option<&'static PropertyMeta> {
+        self.lineage().find_map(|shape| shape.properties.iter().find(|property| property.label == label))
+    }
+
+    /// Whether this is `other` or extends it, however far.
+    pub fn is_a(&'static self, other: &ShapeMeta) -> bool {
+        self.lineage().any(|shape| shape.id == other.id)
+    }
+
+    /// Whether the library itself declares the shape.
+    pub fn is_built_in(&self) -> bool {
+        self.built_in
+    }
+
+    pub(crate) fn is_root(&self) -> bool {
+        self.id == builtin::ROOT_ID
+    }
+
+    /// The shape itself, its parent, and so on up to the root.
+    pub(crate) fn lineage(&'static self) -> impl Iterator<Item = &'static ShapeMeta> {
+        std::iter::successors(Some(self), |shape| shape.parent())
+    }
+
+    /// As [`property`](Self::property), and `$type` on every shape.
+    pub(crate) fn query_property(&'static self, label: &str) -> Option<&'static PropertyMeta> {
+        if label == "$type" {
+            Some(builtin::types_property())
+        } else {
+            self.property(label)
+        }
+    }
+
+    /// What is wrong with the declaration of the shape or of one it extends.
+    pub fn check(&'static self) -> Result<(), Error> {
+        let problems = self.lineage().flat_map(|shape| shape.own_problems().iter().cloned()).collect();
+        Error::many(ErrorKind::Shape, problems)
+    }
+
+    /// Overrides are compared here and not in the declaration, because a property may have the very
+    /// shape that is being declared.
+    fn own_problems(&'static self) -> &'static [String] {
+        self.checked.get_or_init(|| {
+            let mut problems = self.problems.clone();
+            if let Some(parent) = self.parent() {
+                for property in &self.properties {
+                    problems.extend(override_problem(self, property, parent));
+                }
+            }
+            problems
+        })
+    }
+}
+
+fn override_problem(
+    shape: &'static ShapeMeta,
+    property: &'static PropertyMeta,
+    parent: &'static ShapeMeta,
+) -> Option<String> {
+    let refused =
+        |reason: String| Some(format!("Invalid override for {}.{}: {reason}", shape.name, property.label));
+    let Some(base) = parent.property(&property.label) else {
+        let path = property.path.canonical();
+        let same = parent
+            .lineage()
+            .flat_map(|ancestor| &ancestor.properties)
+            .find(|inherited| inherited.path.canonical() == path)?;
+        return refused(format!(
+            "the path {path} is already declared as the inherited property '{}'; redeclare it under that label.",
+            same.label
+        ));
+    };
+    if let (Some(low), Some(own)) = (base.min_count, property.min_count) {
+        if own < low {
+            return refused(format!("min_count cannot be lowered ({low} -> {own})."));
+        }
+    }
+    if let (Some(high), Some(own)) = (base.max_count, property.max_count) {
+        if own > high {
+            return refused(format!("max_count cannot be increased ({high} -> {own})."));
+        }
+    }
+    if let (Some(wide), Some(own)) = (base.node_kind, property.node_kind) {
+        if !own.within(wide) {
+            return refused(format!("node_kind cannot be widened ({} -> {}).", wide.iri(), own.iri()));
+        }
+    }
+    if let (Some(datatype), Some(own)) = (&base.datatype, &property.datatype) {
+        if own != datatype {
+            return refused(format!("datatype cannot change ({datatype} -> {own})."));
+        }
+    }
+    if let (Some(wide), Some(own)) = (base.value_shape, property.value_shape) {
+        if !own().is_a(wide()) {
+            return refused(format!("value shape {} is not {} or a sub-shape of it.", own().id, wide().id));
+        }
+    }
+    if base.contains && !property.contains {
+        return refused("contains cannot be dropped (the inherited property owns its values).".to_owned());
+    }
+    if base.list != property.list {
+        return refused(if base.list {
+            "a list property stays a list (its value is one rdf:List).".to_owned()
+        } else {
+            "a property that is not a list cannot become one.".to_owned()
+        });
+    }
+    if base.list_member_kind.is_some() && base.list_member_kind != property.list_member_kind {
+        return refused("the members of a list cannot change kind.".to_owned());
+    }
+    if !base.deactivated && property.deactivated {
+        return refused(
+            "an inherited active property cannot be deactivated (its constraints still apply to the sub-shape)."
+                .to_owned(),
+        );
+    }
+    let (inherited, own) = (base.path.canonical(), property.path.canonical());
+    if inherited != own {
+        return refused(format!("path cannot change ({inherited} -> {own})."));
+    }
+    None
+}
+
+impl PropertyMeta {
+    /// The IRI of the property: the shape that declares it, a dot, the label.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// The name of the property on the wire.
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// How the property is reached in the data.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The least number of values, when declared.
+    pub fn min_count(&self) -> Option<u32> {
+        self.min_count
+    }
+
+    /// The highest number of values, when declared.
+    pub fn max_count(&self) -> Option<u32> {
+        self.max_count
+    }
+
+    /// Whether the values are nodes, literals or either.
+    pub fn node_kind(&self) -> Option<NodeKind> {
+        self.node_kind
+    }
+
+    /// The IRI of the datatype of literal values.
+    pub fn datatype(&self) -> Option<&str> {
+        self.datatype.as_deref()
+    }
+
+    /// The class that the values are instances of.
+    pub fn class(&self) -> Option<&str> {
+        self.class.as_deref()
+    }
+
+    /// The shape of the values.
+    pub fn value_shape(&self) -> Option<&'static ShapeMeta> {
+        self.value_shape.map(|shape| shape())
+    }
+
+    /// Whether the node owns the values: they are deleted with it.
+    pub fn contains(&self) -> bool {
+        self.contains
+    }
+
+    /// Whether the value is one ordered `rdf:List`.
+    pub fn is_list(&self) -> bool {
+        self.list
+    }
+
+    /// Whether a node has at most one value.
+    pub(crate) fn is_single(&self) -> bool {
+        self.max_count == Some(1)
+    }
+
+    /// The shape that declares the property.
+    pub fn owner(&self) -> &'static ShapeMeta {
+        (self.owner)()
+    }
+
+    /// The property as the contract writes it. For tools and tests; queries never carry it.
+    pub fn to_json(&self) -> String {
+        let details = &self.details;
+        let number = |value: Option<f64>| value.map(Json::Number);
+        let count = |value: Option<u32>| value.map(|value| Json::Number(f64::from(value)));
+        let text = |value: &Option<String>| value.as_ref().map(Json::string);
+        let node = |value: &Option<String>| value.as_deref().map(id_json);
+        let flag = |value: bool| value.then_some(Json::Bool(true));
+        let mut out = crate::json::Object::new();
+        out.put("id", Json::string(&self.id));
+        out.put("label", Json::string(&self.label));
+        out.put("path", self.path.to_json());
+        out.put_some("name", text(&details.name));
+        out.put_some("description", text(&details.description));
+        out.put_some("minCount", count(self.min_count));
+        out.put_some("maxCount", count(self.max_count));
+        out.put_some("datatype", node(&self.datatype));
+        out.put_some("class", node(&self.class));
+        out.put_some("contains", flag(self.contains));
+        out.put_some("equalsConstraint", node(&details.equals));
+        out.put_some("disjoint", node(&details.disjoint));
+        out.put_some("lessThan", node(&details.less_than));
+        out.put_some("lessThanOrEquals", node(&details.less_than_or_equals));
+        out.put_some("minInclusive", number(details.min_inclusive));
+        out.put_some("maxInclusive", number(details.max_inclusive));
+        out.put_some("minExclusive", number(details.min_exclusive));
+        out.put_some("maxExclusive", number(details.max_exclusive));
+        out.put_some("minLength", count(details.min_length));
+        out.put_some("maxLength", count(details.max_length));
+        out.put_some("pattern", details.pattern.as_ref().map(|pattern| Json::string(&pattern.source)));
+        out.put_some(
+            "patternFlags",
+            details.pattern.as_ref().filter(|p| !p.flags.is_empty()).map(|p| Json::string(&p.flags)),
+        );
+        out.put_some("hasValueConstraint", details.has_value.as_ref().map(Constant::to_json));
+        out.put_some("defaultValue", details.default_value.as_ref().map(Constant::to_json));
+        if !details.one_of.is_empty() {
+            out.put("in", Json::Array(details.one_of.iter().map(Constant::to_json).collect()));
+        }
+        out.put_some("sortBy", details.sort_by.as_ref().map(Path::to_json));
+        out.put_some("list", flag(self.list));
+        out.put_some("listMemberKind", self.list_member_kind.map(|kind| id_json(kind.iri())));
+        out.put_some("order", number(details.order));
+        out.put_some("group", node(&details.group));
+        out.put_some("displayRank", number(details.display_rank));
+        out.put_some("displayHidden", details.display_hidden.map(Json::Bool));
+        out.put_some("deactivated", flag(self.deactivated).or(details.deactivated.map(Json::Bool)));
+        out.put_some("nodeKind", self.node_kind.map(|kind| id_json(kind.iri())));
+        out.put_some("valueShape", self.value_shape().map(|shape| id_json(&shape.id)));
+        out.into_json().to_text()
+    }
+}
+
+impl ShapeMeta {
+    /// The shape as the contract writes it, without its properties. For tools and tests.
+    pub fn to_json(&self) -> String {
+        let flag = |value: bool| value.then_some(Json::Bool(true));
+        let mut out = crate::json::Object::new();
+        out.put("name", Json::string(&self.name));
+        out.put("package", Json::string(&self.package));
+        out.put_some("builtIn", flag(self.built_in));
+        out.put("id", Json::string(&self.id));
+        out.put_some("description", self.description.as_ref().map(Json::string));
+        out.put_some("dependent", flag(self.dependent));
+        out.put_some("sharedTargetClass", flag(self.shared_target_class));
+        out.put_some("closed", flag(self.closed));
+        if !self.ignored_properties.is_empty() {
+            out.put(
+                "ignoredProperties",
+                Json::Array(self.ignored_properties.iter().map(|id| id_json(id)).collect()),
+            );
+        }
+        out.put_some("extends", self.extends.map(|parent| id_json(&parent().id)));
+        out.put_some("targetClass", self.target_class.as_deref().map(id_json));
+        out.into_json().to_text()
+    }
+}
+
+/// What the Rust type of a field says about a property.
+#[derive(Clone, Copy, Debug)]
+pub struct ValueSpec {
+    pub(crate) node_kind: Option<NodeKind>,
+    /// The datatype a number, a boolean or a date has unless the declaration names another.
+    pub(crate) datatype: Option<&'static str>,
+    pub(crate) value_shape: Option<ShapeRef>,
+}
+
+impl ValueSpec {
+    /// Values of another shape.
+    pub fn shape(shape: ShapeRef) -> Self {
+        ValueSpec { node_kind: Some(NodeKind::Iri), datatype: None, value_shape: Some(shape) }
+    }
+
+    pub(crate) fn node() -> Self {
+        ValueSpec { node_kind: Some(NodeKind::Iri), datatype: None, value_shape: None }
+    }
+
+    pub(crate) fn anything() -> Self {
+        ValueSpec { node_kind: None, datatype: None, value_shape: None }
+    }
+
+    pub(crate) fn literal(datatype: Option<&'static str>) -> Self {
+        ValueSpec { node_kind: Some(NodeKind::Literal), datatype, value_shape: None }
+    }
+}
+
+/// What the whole type of a field says: its values and how many there are.
+#[derive(Clone, Copy, Debug)]
+pub struct FieldSpec {
+    pub(crate) value: ValueSpec,
+    pub(crate) min_count: Option<u32>,
+    pub(crate) max_count: Option<u32>,
+    pub(crate) list: bool,
+}
+
+/// A shape being declared. The derive writes these calls; [`PropertyDef`] is its counterpart.
+#[derive(Debug)]
+pub struct ShapeDef(ShapeMeta);
+
+#[allow(missing_docs)]
+impl ShapeDef {
+    pub fn new<'a>(name: &str, package: impl Into<Package<'a>>, this: ShapeRef) -> Self {
+        let package = package.into();
+        ShapeDef(ShapeMeta {
+            this,
+            id: package.shape_iri(name),
+            name: name.to_owned(),
+            package: package.name().to_owned(),
+            description: None,
+            dependent: false,
+            shared_target_class: false,
+            closed: false,
+            ignored_properties: Vec::new(),
+            extends: None,
+            target_class: None,
+            properties: Vec::new(),
+            built_in: false,
+            problems: Vec::new(),
+            checked: OnceLock::new(),
+        })
+    }
+
+    fn term(&mut self, what: &str, iri: impl Into<Term>) -> String {
+        let name = self.0.name.clone();
+        iri.into().resolve(&mut self.0.problems, || format!("{what} of {name}"))
+    }
+
+    pub fn extends(mut self, parent: ShapeRef) -> Self {
+        // Extending the root is what every shape does; the contract leaves it out.
+        self.0.extends = (!parent().is_root()).then_some(parent);
+        self
+    }
+
+    pub fn target_class(mut self, class: impl Into<Term>) -> Self {
+        self.0.target_class = Some(self.term("the target class", class));
+        self
+    }
+
+    pub fn description(mut self, text: impl Into<String>) -> Self {
+        self.0.description = Some(text.into());
+        self
+    }
+
+    pub fn dependent(mut self) -> Self {
+        self.0.dependent = true;
+        self
+    }
+
+    pub fn shared_target_class(mut self) -> Self {
+        self.0.shared_target_class = true;
+        self
+    }
+
+    pub fn closed(mut self) -> Self {
+        self.0.closed = true;
+        self
+    }
+
+    pub fn ignored_property(mut self, property: impl Into<Term>) -> Self {
+        let property = self.term("an ignored property", property);
+        self.0.ignored_properties.push(property);
+        self
+    }
+
+    pub(crate) fn built_in(mut self) -> Self {
+        self.0.built_in = true;
+        self
+    }
+
+    pub fn property(mut self, property: PropertyDef) -> Self {
+        let inherited = self.0.parent().and_then(|parent| parent.property(&property.label));
+        let shape = &self.0;
+        let (property, problems) = property.finish(shape, inherited);
+        self.0.problems.extend(problems);
+        self.0.properties.push(property);
+        self
+    }
+
+    pub fn build(self) -> ShapeMeta {
+        self.0
+    }
+}
+
+/// An IRI in a declaration: a string, which may use a prefix, or an [`Iri`].
+#[derive(Clone, Debug)]
+pub struct Term {
+    text: String,
+    exact: bool,
+}
+
+impl From<&str> for Term {
+    fn from(text: &str) -> Self {
+        Term { text: text.to_owned(), exact: false }
+    }
+}
+
+impl From<Iri> for Term {
+    fn from(iri: Iri) -> Self {
+        Term { text: iri.into(), exact: true }
+    }
+}
+
+impl From<&Iri> for Term {
+    fn from(iri: &Iri) -> Self {
+        iri.clone().into()
+    }
+}
+
+impl Term {
+    fn resolve(self, problems: &mut Vec<String>, place: impl Fn() -> String) -> String {
+        if self.exact {
+            return self.text;
+        }
+        expand_term(&self.text).unwrap_or_else(|problem| {
+            problems.push(format!("{}: {problem}", place()));
+            self.text
+        })
+    }
+}
+
+/// A property being declared.
+#[derive(Debug)]
+pub struct PropertyDef {
+    label: String,
+    path: Path,
+    spec: FieldSpec,
+    min_count: Option<u32>,
+    max_count: Option<u32>,
+    node_kind: Option<NodeKind>,
+    datatype: Option<Term>,
+    class: Option<Term>,
+    contains: Option<bool>,
+    disallow: bool,
+    details: Details,
+    terms: Vec<(&'static str, Term)>,
+}
+
+macro_rules! setters {
+    ($($name:ident: $type:ty;)*) => {$(
+        pub fn $name(mut self, value: impl Into<$type>) -> Self {
+            self.details.$name = Some(value.into());
+            self
+        }
+    )*};
+}
+
+macro_rules! term_setters {
+    ($($name:ident)*) => {$(
+        pub fn $name(mut self, iri: impl Into<Term>) -> Self {
+            self.terms.push((stringify!($name), iri.into()));
+            self
+        }
+    )*};
+}
+
+#[allow(missing_docs)]
+impl PropertyDef {
+    pub fn new(label: &str, path: impl Into<Path>, spec: FieldSpec) -> Self {
+        PropertyDef {
+            label: label.to_owned(),
+            path: path.into(),
+            spec,
+            min_count: None,
+            max_count: None,
+            node_kind: None,
+            datatype: None,
+            class: None,
+            contains: None,
+            disallow: false,
+            details: Details::default(),
+            terms: Vec::new(),
+        }
+    }
+
+    pub fn min_count(mut self, count: u32) -> Self {
+        self.min_count = Some(count);
+        self
+    }
+
+    pub fn max_count(mut self, count: u32) -> Self {
+        self.max_count = Some(count);
+        self
+    }
+
+    pub fn node_kind(mut self, kind: NodeKind) -> Self {
+        self.node_kind = Some(kind);
+        self
+    }
+
+    pub fn datatype(mut self, datatype: impl Into<Term>) -> Self {
+        self.datatype = Some(datatype.into());
+        self
+    }
+
+    pub fn class(mut self, class: impl Into<Term>) -> Self {
+        self.class = Some(class.into());
+        self
+    }
+
+    pub fn contains(mut self, contains: bool) -> Self {
+        self.contains = Some(contains);
+        self
+    }
+
+    pub fn disallow(mut self) -> Self {
+        self.disallow = true;
+        self
+    }
+
+    setters! {
+        name: String; description: String; order: f64; display_rank: f64; display_hidden: bool;
+        deactivated: bool; min_length: u32; max_length: u32; min_inclusive: f64; max_inclusive: f64;
+        min_exclusive: f64; max_exclusive: f64; has_value: Constant; default_value: Constant;
+        sort_by: Path;
+    }
+
+    term_setters!(group equals disjoint less_than less_than_or_equals);
+
+    pub fn pattern(mut self, source: &str, flags: &str) -> Self {
+        self.details.pattern = Some(Pattern { source: source.to_owned(), flags: flags.to_owned() });
+        self
+    }
+
+    pub fn one_of(mut self, value: impl Into<Constant>) -> Self {
+        self.details.one_of.push(value.into());
+        self
+    }
+
+    fn finish(mut self, shape: &ShapeMeta, inherited: Option<&PropertyMeta>) -> (PropertyMeta, Vec<String>) {
+        let mut problems = Vec::new();
+        let label = self.label;
+        let id = format!("{}.{label}", shape.id);
+        let place = format!("{}.{label}", shape.name);
+
+        if self.disallow {
+            return match inherited {
+                Some(inherited) => {
+                    let copy = PropertyMeta {
+                        id,
+                        owner: shape.this,
+                        max_count: Some(0),
+                        min_count: None,
+                        ..inherited.clone()
+                    };
+                    (copy, problems)
+                }
+                None => {
+                    problems.push(format!("{place} is disallowed, but no shape it extends declares it."));
+                    let nothing = PropertyDef::new(&label, "urn:nothing", self.spec).max_count(0);
+                    (nothing.finish(shape, None).0, problems)
+                }
+            };
+        }
+        if label.starts_with('$') {
+            problems.push(format!(
+                "Property label '{label}' is reserved: names that start with `$` are facts about the node."
+            ));
+        }
+        if ["and", "or", "not"].contains(&label.as_str()) {
+            problems.push(format!(
+                "Property label '{label}' is reserved: `and`, `or` and `not` combine conditions on the wire. \
+                 Give the property another label with `label = \"…\"`."
+            ));
+        }
+        problems.extend(self.path.problem().map(|problem| format!("{place}: {problem}")));
+
+        for (name, term) in std::mem::take(&mut self.terms) {
+            let iri = Some(term.resolve(&mut problems, || format!("{name} of {place}")));
+            match name {
+                "group" => self.details.group = iri,
+                "equals" => self.details.equals = iri,
+                "disjoint" => self.details.disjoint = iri,
+                "less_than" => self.details.less_than = iri,
+                _ => self.details.less_than_or_equals = iri,
+            }
+        }
+        let regex = self.details.pattern.as_ref().and_then(|pattern| match pattern.compile() {
+            Ok(regex) => Some(regex),
+            Err(problem) => {
+                problems.push(format!("{place}: {problem}."));
+                None
+            }
+        });
+
+        let spec = self.spec;
+        let own_datatype =
+            self.datatype.map(|term| term.resolve(&mut problems, || format!("datatype of {place}")));
+        let own_class = self.class.map(|term| term.resolve(&mut problems, || format!("class of {place}")));
+        let base = |of: fn(&PropertyMeta) -> Option<String>| inherited.and_then(of);
+        let datatype = own_datatype.clone().or_else(|| {
+            if own_class.is_some() || spec.value.value_shape.is_some() {
+                return None;
+            }
+            // The type of the field only suggests a datatype, so an inherited one goes first.
+            base(|inherited| inherited.datatype.clone()).or_else(|| spec.value.datatype.map(str::to_owned))
+        });
+        if let Some(datatype) = &datatype {
+            if spec.value.node_kind == Some(NodeKind::Literal) && !holds(spec.value.datatype, datatype) {
+                problems.push(format!(
+                    "{place}: a field of this type cannot hold values of the datatype {datatype}."
+                ));
+            }
+        }
+        let class = own_class
+            .or_else(|| own_datatype.is_none().then(|| base(|inherited| inherited.class.clone())).flatten());
+        let value_shape = spec.value.value_shape.or_else(|| {
+            let nodes = own_datatype.is_none() && spec.value.node_kind != Some(NodeKind::Literal);
+            nodes.then(|| inherited.and_then(|inherited| inherited.value_shape)).flatten()
+        });
+        let contains = self.contains.unwrap_or_else(|| inherited.is_some_and(|inherited| inherited.contains));
+        if self.contains == Some(true) && value_shape.is_none() {
+            problems.push(format!(
+                "The contains property \"{label}\" needs a shape for its values: ownership follows the value shape \
+                 to what it owns in turn."
+            ));
+        }
+        let property = PropertyMeta {
+            owner: shape.this,
+            id,
+            path: self.path,
+            min_count: self.min_count.or(spec.min_count).or_else(|| inherited.and_then(|p| p.min_count)),
+            max_count: self.max_count.or(spec.max_count).or_else(|| inherited.and_then(|p| p.max_count)),
+            node_kind: if spec.list {
+                None
+            } else {
+                self.node_kind.or(spec.value.node_kind).or_else(|| inherited.and_then(|p| p.node_kind))
+            },
+            datatype: if spec.list { None } else { datatype },
+            class: if spec.list { None } else { class },
+            value_shape: if spec.list { Some(builtin::list) } else { value_shape },
+            contains: spec.list || contains,
+            list: spec.list,
+            list_member_kind: spec.list.then_some(spec.value.node_kind).flatten(),
+            deactivated: self
+                .details
+                .deactivated
+                .unwrap_or_else(|| inherited.is_some_and(|inherited| inherited.deactivated)),
+            details: self.details,
+            regex,
+            label,
+        };
+        if let Some(problem) = count_problem(&property, spec.max_count) {
+            problems.push(format!("{place}: {problem}"));
+        }
+        (property, problems)
+    }
+}
+
+/// A field that reads one value must have at most one, and a field that reads several must be able
+/// to have them: how a query treats the property follows from the type.
+fn count_problem(property: &PropertyMeta, of_type: Option<u32>) -> Option<&'static str> {
+    match (of_type, property.max_count) {
+        (Some(1), Some(0 | 1)) | (None, None) => None,
+        (Some(1), _) => Some("a field for one value cannot have a higher max_count; make it a `Vec`."),
+        (_, Some(1)) => Some("a `Vec` with max_count 1 holds one value; make it an `Option`."),
+        _ => None,
+    }
+}
+
+/// Whether a field whose type suggests one datatype can hold values of another.
+fn holds(suggested: Option<&str>, datatype: &str) -> bool {
+    let numeric = [xsd::INTEGER, xsd::LONG, xsd::DECIMAL, xsd::FLOAT, xsd::DOUBLE];
+    let known = numeric.contains(&datatype) || [xsd::BOOLEAN, xsd::DATE, xsd::DATE_TIME].contains(&datatype);
+    match suggested {
+        Some(xsd::BOOLEAN) => datatype == xsd::BOOLEAN,
+        Some(xsd::DATE | xsd::DATE_TIME) => datatype == xsd::DATE || datatype == xsd::DATE_TIME,
+        Some(_) => numeric.contains(&datatype) || !(known || datatype == xsd::STRING),
+        None => !known,
+    }
+}

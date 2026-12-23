@@ -1,0 +1,754 @@
+//! Computed values: what the methods of a property give, and the functions that start from
+//! nothing.
+//!
+//! ```
+//! use linked_core::{expr, prelude::*};
+//! # #[derive(Shape)]
+//! # struct Person {
+//! #     #[property(path = "https://example.org/name")] name: Option<String>,
+//! #     #[property(path = "https://example.org/score")] score: Option<f64>,
+//! # }
+//! let query = Person::select(|p| (
+//!     (p.score() * 2 + 1).round().named("double"),
+//!     expr::if_then(p.score().gt(10), "high", "low").named("level"),
+//! ));
+//! # query.to_json().unwrap();
+//! ```
+
+use std::marker::PhantomData;
+use std::ops;
+
+use crate::ast::{Ast, Logic};
+use crate::date::{Date, DateTime};
+use crate::handle::{Context, Count, Exists, Node, One, Prop};
+use crate::iri::Iri;
+use crate::meta::Constant;
+use crate::shape::Shape;
+
+/// What kind of value a property or an expression holds. It decides which methods there are and
+/// what a value can be compared with.
+pub mod kind {
+    /// Text; also every literal without a Rust type of its own.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Text {}
+    /// A whole or a decimal number.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Number {}
+    /// True or false, and with it every condition on a single value.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Bool {}
+    /// A date or a moment.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Moment {}
+    /// A node.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Ref {}
+    /// Not known to the compiler: properties read by name, fields of a grouped select.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Any {}
+}
+use kind::{Any, Bool, Moment, Number, Ref, Text};
+
+/// A value computed from properties: `p.name().len()`, `p.score() + 1`, `p.name().eq("Moa")`.
+///
+/// Conditions are expressions too, of the kind [`Bool`]; combine them with `&`, `|` and `!`.
+#[must_use = "an expression does nothing until a query uses it"]
+pub struct Expr<K> {
+    pub(crate) ast: Ast,
+    kind: PhantomData<fn() -> K>,
+}
+
+impl<K> Clone for Expr<K> {
+    fn clone(&self) -> Self {
+        Expr::new(self.ast.clone())
+    }
+}
+
+impl<K> std::fmt::Debug for Expr<K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Expr").field(&self.ast).finish()
+    }
+}
+
+impl<K> Expr<K> {
+    pub(crate) fn new(ast: Ast) -> Self {
+        Expr { ast, kind: PhantomData }
+    }
+
+    fn call(name: &'static str, args: impl IntoIterator<Item = Ast>) -> Self {
+        Expr::new(Ast::call(name, args))
+    }
+
+    pub(crate) fn as_ast(&self) -> Ast {
+        self.ast.clone()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// What can stand on the other side
+// ---------------------------------------------------------------------------------------------
+
+/// A value of the kind `K`: a Rust value, another property, or an expression.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a `{K}` value",
+    label = "expected a `{K}` value here",
+    note = "text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, \
+            and a node takes an `Iri` (`iri(\"https://…\")`) or a `Context`, never a plain string"
+)]
+pub trait Operand<K> {
+    #[doc(hidden)]
+    fn into_ast(self) -> Ast;
+}
+
+/// A value that can be stored in a property of the kind `K`: a Rust value or an expression.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be stored in a property that holds `{K}`",
+    label = "expected a `{K}` value here",
+    note = "to copy another property, make an expression of it, for example with `.str()`"
+)]
+pub trait Assignable<K>: Operand<K> {}
+
+/// Several values of the kind `K`: an array, a `Vec`, a slice, or a tuple that mixes values and
+/// expressions.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a list of `{K}` values",
+    label = "expected a list of `{K}` values, such as `[a, b]`"
+)]
+pub trait Operands<K> {
+    #[doc(hidden)]
+    fn into_asts(self) -> Vec<Ast>;
+}
+
+impl<K, T: Operand<K>, const N: usize> Operands<K> for [T; N] {
+    fn into_asts(self) -> Vec<Ast> {
+        self.into_iter().map(Operand::into_ast).collect()
+    }
+}
+
+impl<K, T: Operand<K>> Operands<K> for Vec<T> {
+    fn into_asts(self) -> Vec<Ast> {
+        self.into_iter().map(Operand::into_ast).collect()
+    }
+}
+
+impl<K, T: Operand<K> + Clone> Operands<K> for &[T] {
+    fn into_asts(self) -> Vec<Ast> {
+        self.iter().cloned().map(Operand::into_ast).collect()
+    }
+}
+
+impl<K, T: Operand<K> + Clone> Operands<K> for &Vec<T> {
+    fn into_asts(self) -> Vec<Ast> {
+        self.as_slice().into_asts()
+    }
+}
+
+macro_rules! operand_tuples {
+    ($(($($name:ident)*))*) => {$(
+        impl<K, $($name: Operand<K>),*> Operands<K> for ($($name,)*) {
+            fn into_asts(self) -> Vec<Ast> {
+                #[allow(non_snake_case)]
+                let ($($name,)*) = self;
+                vec![$($name.into_ast()),*]
+            }
+        }
+    )*};
+}
+operand_tuples!(()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G)(A B C D E F G H));
+
+/// A type whose values have one kind, so that [`if_then`] and [`first_defined`] know what they
+/// give.
+pub trait Typed {
+    /// The kind of the values.
+    type Kind;
+}
+
+macro_rules! values {
+    ($($kind:ty { $($type:ty => |$value:ident| $ast:expr;)* })*) => {$($(
+        impl Operand<$kind> for $type {
+            fn into_ast(self) -> Ast {
+                let $value = self;
+                $ast
+            }
+        }
+        impl Assignable<$kind> for $type {}
+        impl Operand<Any> for $type {
+            fn into_ast(self) -> Ast {
+                Operand::<$kind>::into_ast(self)
+            }
+        }
+        impl Assignable<Any> for $type {}
+        impl Typed for $type {
+            type Kind = $kind;
+        }
+    )*)*};
+}
+
+/// Beyond this a JSON number no longer names one integer, so a store could read another one.
+const SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+
+fn integer(value: Option<i64>, text: impl Fn() -> String) -> Ast {
+    match value {
+        Some(value) if (-SAFE_INTEGER..=SAFE_INTEGER).contains(&value) => Ast::Number(value as f64),
+        _ => Ast::Invalid(format!(
+            "The whole number {} cannot be written exactly: JSON numbers hold whole numbers up to {SAFE_INTEGER}.",
+            text()
+        )),
+    }
+}
+
+values! {
+    Text {
+        &str => |text| Ast::Text(text.to_owned());
+        String => |text| Ast::Text(text);
+        &String => |text| Ast::Text(text.clone());
+    }
+    Number {
+        i8 => |number| Ast::Number(f64::from(number));
+        i16 => |number| Ast::Number(f64::from(number));
+        i32 => |number| Ast::Number(f64::from(number));
+        i64 => |number| integer(Some(number), || number.to_string());
+        isize => |number| integer(i64::try_from(number).ok(), || number.to_string());
+        u8 => |number| Ast::Number(f64::from(number));
+        u16 => |number| Ast::Number(f64::from(number));
+        u32 => |number| Ast::Number(f64::from(number));
+        u64 => |number| integer(i64::try_from(number).ok(), || number.to_string());
+        usize => |number| integer(i64::try_from(number).ok(), || number.to_string());
+        f32 => |number| Ast::Number(shortest(number));
+        f64 => |number| Ast::Number(number);
+    }
+    Bool {
+        bool => |value| Ast::Bool(value);
+    }
+    Moment {
+        DateTime => |moment| Ast::Date(moment);
+        Date => |day| Ast::Date(day.into());
+    }
+    Ref {
+        Iri => |iri| Ast::Node(iri.into());
+        &Iri => |iri| Ast::Node(iri.into());
+    }
+}
+
+/// The `f64` that reads like the `f32`: 0.1 stays 0.1 instead of 0.10000000149011612.
+fn shortest(number: f32) -> f64 {
+    number.to_string().parse().unwrap_or(f64::from(number))
+}
+
+impl<S: Shape> Operand<Ref> for Context<S> {
+    fn into_ast(self) -> Ast {
+        self.marker()
+    }
+}
+impl<S: Shape> Operand<Ref> for &Context<S> {
+    fn into_ast(self) -> Ast {
+        self.marker()
+    }
+}
+impl<S: Shape> Assignable<Ref> for Context<S> {}
+impl<S: Shape> Assignable<Ref> for &Context<S> {}
+impl<S: Shape> Operand<Any> for Context<S> {
+    fn into_ast(self) -> Ast {
+        Operand::<Ref>::into_ast(self)
+    }
+}
+
+/// Paths to nodes can be members of a list, `is_in([p.first_pet().this(), …])`; comparing two
+/// paths to nodes has no form on the wire.
+impl<S, C> Operands<Ref> for Node<S, C> {
+    fn into_asts(self) -> Vec<Ast> {
+        vec![self.trail.to_ast()]
+    }
+}
+impl<S, C, const N: usize> Operands<Ref> for [Node<S, C>; N] {
+    fn into_asts(self) -> Vec<Ast> {
+        self.iter().map(|node| node.trail.to_ast()).collect()
+    }
+}
+
+macro_rules! expression_operands {
+    ($($kind:ty)*) => {$(
+        impl Operand<$kind> for Expr<$kind> {
+            fn into_ast(self) -> Ast {
+                self.ast
+            }
+        }
+        impl Assignable<$kind> for Expr<$kind> {}
+        impl<C> Operand<$kind> for Prop<$kind, C> {
+            fn into_ast(self) -> Ast {
+                self.trail.to_ast()
+            }
+        }
+        impl Operand<$kind> for Expr<Any> {
+            fn into_ast(self) -> Ast {
+                self.ast
+            }
+        }
+        impl Assignable<$kind> for Expr<Any> {}
+        impl<C> Operand<$kind> for Prop<Any, C> {
+            fn into_ast(self) -> Ast {
+                self.trail.to_ast()
+            }
+        }
+        impl Operand<Any> for Expr<$kind> {
+            fn into_ast(self) -> Ast {
+                self.ast
+            }
+        }
+        impl Assignable<Any> for Expr<$kind> {}
+        impl<C> Operand<Any> for Prop<$kind, C> {
+            fn into_ast(self) -> Ast {
+                self.trail.to_ast()
+            }
+        }
+    )*};
+}
+expression_operands!(Text Number Bool Moment);
+
+impl<C> Operand<Any> for Prop<Any, C> {
+    fn into_ast(self) -> Ast {
+        self.trail.to_ast()
+    }
+}
+impl Operand<Any> for Expr<Any> {
+    fn into_ast(self) -> Ast {
+        self.ast
+    }
+}
+impl Assignable<Any> for Expr<Any> {}
+impl Operand<Number> for Count {
+    fn into_ast(self) -> Ast {
+        self.as_ast()
+    }
+}
+impl Operand<Any> for Count {
+    fn into_ast(self) -> Ast {
+        self.as_ast()
+    }
+}
+impl Assignable<Number> for Count {}
+
+impl<K> Typed for Expr<K> {
+    type Kind = K;
+}
+impl<K, C> Typed for Prop<K, C> {
+    type Kind = K;
+}
+impl Typed for Count {
+    type Kind = Number;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Methods
+// ---------------------------------------------------------------------------------------------
+
+fn regex_call(name: &'static str, mut args: Vec<Ast>, flags: &str) -> Ast {
+    if let Some(flag) = flags.chars().find(|flag| !"ims".contains(*flag)) {
+        return Ast::Invalid(format!(
+            "Unsupported regex flag \"{flag}\". Only \"i\", \"m\", \"s\" are supported."
+        ));
+    }
+    if !flags.is_empty() {
+        args.push(Ast::Text(flags.to_owned()));
+    }
+    Ast::call(name, args)
+}
+
+fn power(base: Ast, exponent: u32) -> Ast {
+    if !(1..=20).contains(&exponent) {
+        return Ast::Invalid(format!(
+            "pow() takes an exponent from 1 to 20, got {exponent}: it is written out as a product."
+        ));
+    }
+    (1..exponent).fold(base.clone(), |product, _| Ast::call("*", [product, base.clone()]))
+}
+
+/// The same methods on a property with one value and on an expression.
+macro_rules! methods {
+    ($(#[$doc:meta] $name:ident($($arg:ident: $type:ty),*) -> $kind:ty = |$x:ident| $ast:expr;)*) => {$(
+        #[$doc]
+        pub fn $name(&self $(, $arg: $type)*) -> Expr<$kind> {
+            let $x = self.as_ast();
+            Expr::new($ast)
+        }
+    )*};
+}
+
+macro_rules! literal_methods {
+    ($kind:ty) => {
+        methods! {
+            /// `=`
+            eq(value: impl Operand<$kind>) -> Bool = |x| Ast::call("=", [x, value.into_ast()]);
+            /// `!=`
+            ne(value: impl Operand<$kind>) -> Bool = |x| Ast::call("!=", [x, value.into_ast()]);
+            /// One of these values.
+            is_in(values: impl Operands<$kind>) -> Bool = |x| membership("in", x, values);
+            /// None of these values.
+            not_in(values: impl Operands<$kind>) -> Bool = |x| membership("not-in", x, values);
+            /// There is a value.
+            is_defined() -> Bool = |x| Ast::call("BOUND", [x]);
+            /// There is no value.
+            is_not_defined() -> Bool = |x| Ast::call("BOUND", [x]).not();
+            /// The value, or this one where there is none.
+            default_to(value: impl Operand<$kind>) -> $kind = |x| Ast::call("COALESCE", [x, value.into_ast()]);
+            /// The value as text.
+            str() -> Text = |x| Ast::call("STR", [x]);
+            /// The language tag of a text; empty when it has none.
+            lang() -> Text = |x| Ast::call("LANG", [x]);
+            /// The IRI of the datatype.
+            datatype() -> Text = |x| Ast::call("DATATYPE", [x]);
+            /// The text as an IRI.
+            iri() -> Text = |x| Ast::call("IRI", [x]);
+            /// Whether the value is a named node.
+            is_iri() -> Bool = |x| Ast::call("isIRI", [x]);
+            /// Whether the value is a blank node.
+            is_blank() -> Bool = |x| Ast::call("isBlank", [x]);
+            /// Whether the value is a literal.
+            is_literal() -> Bool = |x| Ast::call("isLiteral", [x]);
+            /// Whether the value is a number.
+            is_numeric() -> Bool = |x| Ast::call("isNumeric", [x]);
+            /// The MD5 hash, in hexadecimal.
+            md5() -> Text = |x| Ast::call("MD5", [x]);
+            /// The SHA-256 hash, in hexadecimal.
+            sha256() -> Text = |x| Ast::call("SHA256", [x]);
+            /// The SHA-512 hash, in hexadecimal.
+            sha512() -> Text = |x| Ast::call("SHA512", [x]);
+            /// How many different values there are.
+            count_distinct() -> Number = |x| Ast::call("count", [x]);
+            /// The lowest value.
+            min() -> $kind = |x| Ast::call("min", [x]);
+            /// The highest value.
+            max() -> $kind = |x| Ast::call("max", [x]);
+        }
+    };
+}
+
+fn membership<K>(name: &'static str, value: Ast, members: impl Operands<K>) -> Ast {
+    let mut args = vec![value];
+    args.extend(members.into_asts());
+    Ast::call(name, args)
+}
+
+macro_rules! ordered_methods {
+    ($kind:ty) => {
+        methods! {
+            /// `>`
+            gt(value: impl Operand<$kind>) -> Bool = |x| Ast::call(">", [x, value.into_ast()]);
+            /// `>=`
+            ge(value: impl Operand<$kind>) -> Bool = |x| Ast::call(">=", [x, value.into_ast()]);
+            /// `<`
+            lt(value: impl Operand<$kind>) -> Bool = |x| Ast::call("<", [x, value.into_ast()]);
+            /// `<=`
+            le(value: impl Operand<$kind>) -> Bool = |x| Ast::call("<=", [x, value.into_ast()]);
+        }
+    };
+}
+
+macro_rules! text_methods {
+    () => {
+        methods! {
+            /// The text followed by these, a tuple or a list: `name.concat((" (", p.hobby(), ")"))`.
+            concat(parts: impl Operands<Text>) -> Text = |x| membership("CONCAT", x, parts);
+            /// Whether this text occurs in it.
+            contains(text: impl Operand<Text>) -> Bool = |x| Ast::call("CONTAINS", [x, text.into_ast()]);
+            /// Whether it starts with this text.
+            starts_with(text: impl Operand<Text>) -> Bool = |x| Ast::call("STRSTARTS", [x, text.into_ast()]);
+            /// Whether it ends with this text.
+            ends_with(text: impl Operand<Text>) -> Bool = |x| Ast::call("STRENDS", [x, text.into_ast()]);
+            /// From this character to the end; the first character is 1.
+            substr(start: u32) -> Text = |x| Ast::call("SUBSTR", [x, Ast::Number(f64::from(start))]);
+            /// This many characters from `start`; the first character is 1.
+            substr_len(start: u32, length: u32) -> Text =
+                |x| Ast::call("SUBSTR", [x, Ast::Number(f64::from(start)), Ast::Number(f64::from(length))]);
+            /// What comes before the first occurrence of this text.
+            before(text: impl Operand<Text>) -> Text = |x| Ast::call("STRBEFORE", [x, text.into_ast()]);
+            /// What comes after the first occurrence of this text.
+            after(text: impl Operand<Text>) -> Text = |x| Ast::call("STRAFTER", [x, text.into_ast()]);
+            /// Every match of the regular expression replaced.
+            replace(pattern: &str, by: &str) -> Text =
+                |x| regex_call("REPLACE", vec![x, Ast::Text(pattern.into()), Ast::Text(by.into())], "");
+            /// As `replace`, with any of the flags `i`, `m`, `s`.
+            replace_with_flags(pattern: &str, by: &str, flags: &str) -> Text =
+                |x| regex_call("REPLACE", vec![x, Ast::Text(pattern.into()), Ast::Text(by.into())], flags);
+            /// Whether the regular expression matches somewhere in it.
+            matches(pattern: &str) -> Bool = |x| regex_call("REGEX", vec![x, Ast::Text(pattern.into())], "");
+            /// As `matches`, with any of the flags `i`, `m`, `s`.
+            matches_with_flags(pattern: &str, flags: &str) -> Bool =
+                |x| regex_call("REGEX", vec![x, Ast::Text(pattern.into())], flags);
+            /// In capitals.
+            to_uppercase() -> Text = |x| Ast::call("UCASE", [x]);
+            /// In small letters.
+            to_lowercase() -> Text = |x| Ast::call("LCASE", [x]);
+            /// The number of characters.
+            len() -> Number = |x| Ast::call("STRLEN", [x]);
+            /// Escaped for use in an IRI.
+            encode_for_uri() -> Text = |x| Ast::call("ENCODE_FOR_URI", [x]);
+        }
+    };
+}
+
+macro_rules! number_methods {
+    () => {
+        methods! {
+            /// Without its sign.
+            abs() -> Number = |x| Ast::call("ABS", [x]);
+            /// To the nearest whole number.
+            round() -> Number = |x| Ast::call("ROUND", [x]);
+            /// Up to a whole number.
+            ceil() -> Number = |x| Ast::call("CEIL", [x]);
+            /// Down to a whole number.
+            floor() -> Number = |x| Ast::call("FLOOR", [x]);
+            /// Multiplied by itself, for an exponent from 1 to 20.
+            pow(exponent: u32) -> Number = |x| power(x, exponent);
+        }
+    };
+}
+
+macro_rules! moment_methods {
+    () => {
+        methods! {
+            /// The year.
+            year() -> Number = |x| Ast::call("YEAR", [x]);
+            /// The month, from 1.
+            month() -> Number = |x| Ast::call("MONTH", [x]);
+            /// The day of the month.
+            day() -> Number = |x| Ast::call("DAY", [x]);
+            /// The hour of the day.
+            hours() -> Number = |x| Ast::call("HOURS", [x]);
+            /// The minutes of the hour.
+            minutes() -> Number = |x| Ast::call("MINUTES", [x]);
+            /// The seconds of the minute.
+            seconds() -> Number = |x| Ast::call("SECONDS", [x]);
+            /// The time zone as a duration.
+            timezone() -> Text = |x| Ast::call("TIMEZONE", [x]);
+            /// The time zone as text.
+            tz() -> Text = |x| Ast::call("TZ", [x]);
+        }
+    };
+}
+
+macro_rules! all_methods {
+    ($($type:ty => $kind:ty { $($group:ident)* })*) => {$(
+        impl $type {
+            literal_methods!($kind);
+            $(all_methods!(@$group $kind);)*
+        }
+    )*};
+    (@ordered $kind:ty) => { ordered_methods!($kind); };
+    (@text $kind:ty) => { text_methods!(); };
+    (@number $kind:ty) => { number_methods!(); };
+    (@moment $kind:ty) => { moment_methods!(); };
+}
+
+// `len` counts characters of a value in a store; there is nothing to be empty here.
+#[allow(clippy::len_without_is_empty, clippy::should_implement_trait)]
+mod inherent {
+    use super::*;
+
+    all_methods! {
+        Expr<Text> => Text { ordered text }
+        Prop<Text, One> => Text { ordered text }
+        Expr<Number> => Number { ordered number }
+        Prop<Number, One> => Number { ordered number }
+        Expr<Bool> => Bool {}
+        Prop<Bool, One> => Bool {}
+        Expr<Moment> => Moment { ordered moment }
+        Prop<Moment, One> => Moment { ordered moment }
+        Expr<Any> => Any { ordered text number moment }
+        Prop<Any, One> => Any { ordered text number moment }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Operators
+// ---------------------------------------------------------------------------------------------
+
+macro_rules! arithmetic {
+    ($($type:ty),*) => {$(
+        arithmetic!(@ $type, Add add "+", Sub sub "-", Mul mul "*", Div div "/");
+    )*};
+    (@ $type:ty, $($trait:ident $method:ident $sign:literal),*) => {$(
+        impl<T: Operand<Number>> ops::$trait<T> for $type {
+            type Output = Expr<Number>;
+            fn $method(self, other: T) -> Expr<Number> {
+                Expr::call($sign, [self.as_ast(), other.into_ast()])
+            }
+        }
+    )*};
+}
+arithmetic!(Expr<Number>, Prop<Number, One>, Count, Expr<Any>, Prop<Any, One>);
+
+/// Something that holds or does not: a comparison, a boolean property, a condition on the members
+/// of a relation.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a condition",
+    label = "expected a condition, such as `p.name().eq(\"Moa\")`",
+    note = "a filter takes a comparison, a boolean property, or `any`, `all` or `none` of a relation"
+)]
+pub trait Condition {
+    #[doc(hidden)]
+    fn into_condition(self) -> Ast;
+}
+
+/// A condition on single values: every [`Condition`] but one on the members of a relation, which
+/// has to come first when conditions are combined.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot follow this condition",
+    label = "put `any`, `all`, `none` first: `quantifier & condition`",
+    note = "the wire has no form for `condition & quantifier`; the order does not change the meaning"
+)]
+pub trait SingleCondition: Condition {}
+
+macro_rules! conditions {
+    ($($type:ty),*) => {$(
+        impl Condition for $type {
+            fn into_condition(self) -> Ast {
+                self.as_ast()
+            }
+        }
+        impl SingleCondition for $type {}
+        impl<T: SingleCondition> ops::BitAnd<T> for $type {
+            type Output = Expr<Bool>;
+            fn bitand(self, other: T) -> Expr<Bool> {
+                Expr::new(self.as_ast().join(Logic::And, other.into_condition()))
+            }
+        }
+        impl<T: SingleCondition> ops::BitOr<T> for $type {
+            type Output = Expr<Bool>;
+            fn bitor(self, other: T) -> Expr<Bool> {
+                Expr::new(self.as_ast().join(Logic::Or, other.into_condition()))
+            }
+        }
+        impl ops::Not for $type {
+            type Output = Expr<Bool>;
+            fn not(self) -> Expr<Bool> {
+                Expr::new(self.as_ast().not())
+            }
+        }
+    )*};
+}
+conditions!(Expr<Bool>, Prop<Bool, One>, Expr<Any>, Prop<Any, One>);
+
+impl Condition for Exists {
+    fn into_condition(self) -> Ast {
+        self.ast
+    }
+}
+
+impl<T: Condition> ops::BitAnd<T> for Exists {
+    type Output = Exists;
+    fn bitand(self, other: T) -> Exists {
+        Exists { ast: self.ast.join(Logic::And, other.into_condition()) }
+    }
+}
+
+impl<T: Condition> ops::BitOr<T> for Exists {
+    type Output = Exists;
+    fn bitor(self, other: T) -> Exists {
+        Exists { ast: self.ast.join(Logic::Or, other.into_condition()) }
+    }
+}
+
+impl ops::Not for Exists {
+    type Output = Exists;
+    fn not(self) -> Exists {
+        Exists { ast: self.ast.not() }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Functions
+// ---------------------------------------------------------------------------------------------
+
+/// The moment at which the query runs.
+pub fn now() -> Expr<Moment> {
+    Expr::call("NOW", [])
+}
+
+/// How many nodes there are; in a grouped select, how many each group has.
+pub fn count() -> Expr<Number> {
+    Expr::call("count", [Ast::Path(Vec::new())])
+}
+
+/// Texts one after the other, at least two: `concat((p.name(), " & ", p.hobby()))`.
+pub fn concat(parts: impl Operands<Text>) -> Expr<Text> {
+    at_least_two("CONCAT", "concat", parts.into_asts())
+}
+
+/// The first of these that has a value, at least two: `first_defined((p.hobby(), p.name(), "none"))`.
+pub fn first_defined<L: MixedOperands>(values: L) -> Expr<L::Kind> {
+    at_least_two("COALESCE", "first_defined", values.into_mixed())
+}
+
+fn at_least_two<K>(name: &'static str, function: &str, args: Vec<Ast>) -> Expr<K> {
+    if args.len() < 2 {
+        return Expr::new(Ast::Invalid(format!("{function}() takes at least 2 values.")));
+    }
+    Expr::call(name, args)
+}
+
+/// One value where the condition holds, another where it does not.
+pub fn if_then<A>(condition: impl SingleCondition, then: A, otherwise: impl Operand<A::Kind>) -> Expr<A::Kind>
+where
+    A: Typed + Operand<<A as Typed>::Kind>,
+{
+    Expr::call("IF", [condition.into_condition(), then.into_ast(), otherwise.into_ast()])
+}
+
+/// A list whose first item decides the kind of all.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a list of values of one kind",
+    label = "expected a tuple or a list, such as `(p.hobby(), p.name(), \"none\")`"
+)]
+pub trait MixedOperands {
+    /// The kind of the values.
+    type Kind;
+    #[doc(hidden)]
+    fn into_mixed(self) -> Vec<Ast>;
+}
+
+impl<T: Typed + Operand<<T as Typed>::Kind>, const N: usize> MixedOperands for [T; N] {
+    type Kind = T::Kind;
+    fn into_mixed(self) -> Vec<Ast> {
+        self.into_asts()
+    }
+}
+
+impl<T: Typed + Operand<<T as Typed>::Kind>> MixedOperands for Vec<T> {
+    type Kind = T::Kind;
+    fn into_mixed(self) -> Vec<Ast> {
+        self.into_asts()
+    }
+}
+
+macro_rules! mixed_tuples {
+    ($(($($name:ident)*))*) => {$(
+        impl<First, $($name),*> MixedOperands for (First, $($name,)*)
+        where
+            First: Typed + Operand<<First as Typed>::Kind>,
+            $($name: Operand<<First as Typed>::Kind>,)*
+        {
+            type Kind = First::Kind;
+            fn into_mixed(self) -> Vec<Ast> {
+                #[allow(non_snake_case)]
+                let (first, $($name,)*) = self;
+                vec![first.into_ast(), $($name.into_ast()),*]
+            }
+        }
+    )*};
+}
+mixed_tuples!(()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G));
+
+/// The constants of a declaration, for the checks on stored values.
+impl PartialEq<Ast> for Constant {
+    fn eq(&self, other: &Ast) -> bool {
+        match (self, other) {
+            (Constant::Text(a), Ast::Text(b)) => a == b,
+            (Constant::Number(a), Ast::Number(b)) => a == b,
+            (Constant::Bool(a), Ast::Bool(b)) => a == b,
+            (Constant::Node(a), Ast::Node(b)) => a.as_str() == b,
+            // Core compares two date objects by identity, so a date never equals a declared one.
+            _ => false,
+        }
+    }
+}

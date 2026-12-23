@@ -1,0 +1,134 @@
+//! Shapes as structs, and typed queries on linked data written as DSL-JSON.
+//!
+//! ```
+//! use linked_core::prelude::*;
+//!
+//! #[derive(Shape)]
+//! #[shape(target_class = "https://example.org/Person")]
+//! struct Person {
+//!     #[property(path = "https://example.org/name")]
+//!     name: Option<String>,
+//!     #[property(path = "https://example.org/friends")]
+//!     friends: Vec<Person>,
+//! }
+//!
+//! # fn main() -> Result<(), linked_core::Error> {
+//! let query = Person::select(|p| (p.name(), p.friends().name()))
+//!     .filter(|p| p.friends().any(|f| f.name().eq("Moa")) & p.name().starts_with("S"))
+//!     .order_by(|p| p.name())
+//!     .limit(20);
+//!
+//! let json: String = query.to_json()?;
+//! # let _ = json;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! | To | Look at |
+//! | --- | --- |
+//! | declare shapes | [`derive@Shape`], [`FieldType`], [`Package`], [`path`] |
+//! | read | [`Queries`], [`Select`], [`FieldSet`], [`Triples`] |
+//! | write | [`Mutations`], [`GraphShape`] |
+//! | compute and compare | [`expr`], [`Prop`], [`Node`] |
+//! | send | [`Query`], [`Dataset`] |
+//! | work with shapes as data | [`registry`], [`dynamic`], [`ShapeMeta`] |
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
+// The derive writes `::linked_core::…`, inside this crate as well.
+extern crate self as linked_core;
+
+mod ast;
+mod builtin;
+mod dataset;
+mod date;
+pub mod dynamic;
+mod encode;
+mod error;
+pub mod expr;
+mod field_type;
+mod fieldset;
+pub mod graph;
+mod group;
+mod handle;
+mod iri;
+mod json;
+mod meta;
+mod mutation;
+mod package;
+pub mod path;
+mod query;
+pub mod registry;
+mod select;
+mod shape;
+mod triples;
+mod validate;
+
+pub use builtin::{
+    Anything, ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, RdfList, Resource, ShapesGraph,
+};
+pub use dataset::{Dataset, QueryKind, Request};
+pub use date::{Date, DateTime, InvalidDate};
+pub use dynamic::Dynamic;
+pub use error::{Error, ErrorKind};
+pub use expr::Expr;
+pub use field_type::{FieldType, List, ListMember, ValueType};
+pub use fieldset::{nested, FieldItem, FieldItems, FieldSet, Nested};
+pub use graph::GraphShape;
+pub use group::GroupedSelect;
+pub use handle::{Cardinality, Context, Count, Exists, ListProp, Many, Node, One, Prop};
+pub use iri::{iri, register_prefix, xsd, GraphNames, Iri, NodeId, NodeIds};
+pub use linked_core_derive::Shape;
+pub use meta::{Constant, NodeKind, Pattern, PropertyMeta, ShapeMeta};
+pub use mutation::{
+    rdf_list, rdf_list_at, Change, Changes, Create, Delete, Literals, Mutations, NodeData, NodeValue, Nodes,
+    OneOrMore, Storable, Update, Upsert, Values,
+};
+pub use package::Package;
+pub use path::Path;
+pub use query::{Query, SendError, ShapeQuery};
+pub use select::{
+    AskQuery, Card, CountQuery, Exclusion, Field, Paths, Select, Selectable, Selection, SortKeys, SubSelect,
+};
+pub use shape::{AsNode, Handle, Queries, Shape};
+pub use triples::{Triples, TriplesTerms};
+
+/// The version of the wire that [`Query::to_json`] writes.
+pub const WIRE_VERSION: &str = "1.10";
+
+/// What a file with shapes or queries needs: `use linked_core::prelude::*;`.
+pub mod prelude {
+    pub use crate::graph::GraphShape;
+    pub use crate::iri::iri;
+    pub use crate::mutation::Mutations;
+    pub use crate::query::{Query, ShapeQuery};
+    pub use crate::select::Selectable;
+    pub use crate::shape::Queries;
+    pub use crate::{fields, Shape};
+}
+
+/// What the derive writes calls to. Not for use by hand.
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::field_type::FieldType;
+    pub use crate::handle::Trail;
+    pub use crate::meta::{FieldSpec, PropertyDef, ShapeDef, ShapeMeta, ValueSpec};
+    pub use crate::package::Package;
+    pub use std::sync::OnceLock;
+
+    use crate::handle::{Cardinality, Node};
+    use crate::shape::Handle;
+
+    /// The handle on the node at the end of a path.
+    pub fn handle<S, C, H: Handle<S, C>>(trail: Trail) -> H {
+        H::wrap(Node::new(trail))
+    }
+
+    /// The handle of the property that `shape` declares at `index`.
+    pub fn step<F: FieldType, S, C: Cardinality>(
+        node: &Node<S, C>,
+        shape: &'static ShapeMeta,
+        index: usize,
+    ) -> F::Handle<C> {
+        F::handle(node.trail.step(&shape.properties()[index], F::reads_as()))
+    }
+}

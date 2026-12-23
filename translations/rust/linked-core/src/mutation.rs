@@ -1,0 +1,995 @@
+//! Creating, changing and deleting nodes.
+
+use std::marker::PhantomData;
+
+use crate::ast::Ast;
+use crate::builtin::{self, Anything};
+use crate::dataset::QueryKind;
+use crate::date::{Date, DateTime};
+use crate::dynamic::Dynamic;
+use crate::encode::{self, Encoder};
+use crate::error::{Error, ErrorKind, Result};
+use crate::expr::{Assignable, Condition, Expr, Operand};
+use crate::field_type::ValueType;
+use crate::handle::{Cardinality, Context, ListProp, Many, Node, One, Prop, Trail};
+use crate::iri::{expand, IdSource, Iri, NodeId, NodeIds};
+use crate::json::{Json, Object};
+use crate::meta::{PropertyMeta, ShapeMeta};
+use crate::query::{impl_query, Transaction};
+use crate::registry;
+use crate::select::read_id;
+use crate::shape::{Handle, Queries, Shape};
+use crate::validate::{self, Mode};
+
+// ---------------------------------------------------------------------------------------------
+// Values
+// ---------------------------------------------------------------------------------------------
+
+/// What one property can be given.
+#[doc(hidden)]
+#[derive(Clone, Debug)]
+pub enum Data {
+    /// A literal, a node, a context or an expression.
+    Value(Ast),
+    Node(NodeData),
+    List(Vec<Data>),
+}
+
+/// The slot of a property that holds literals of the [kind](crate::expr::kind) `K`.
+#[derive(Clone, Copy, Debug)]
+pub struct Literals<K>(PhantomData<fn() -> K>);
+
+/// The slot of a property that points to nodes of the shape `S`.
+#[derive(Clone, Copy, Debug)]
+pub struct Nodes<S>(PhantomData<fn() -> S>);
+
+/// A value to store in a relation: an [`Iri`], a [`Context`], or a new node described with
+/// `Person::node(…)`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be stored in a relation",
+    label = "expected a node",
+    note = "name a node with `iri(\"https://…\")`, or describe a new one with `Person::node(|p| …)`"
+)]
+pub trait NodeValue<S> {
+    #[doc(hidden)]
+    fn into_data(self) -> Data;
+}
+
+impl<S> NodeValue<S> for Iri {
+    fn into_data(self) -> Data {
+        Data::Value(Ast::Node(self.into()))
+    }
+}
+impl<S> NodeValue<S> for &Iri {
+    fn into_data(self) -> Data {
+        Data::Value(Ast::Node(self.into()))
+    }
+}
+impl<S, T: Shape> NodeValue<S> for Context<T> {
+    fn into_data(self) -> Data {
+        Data::Value(self.marker())
+    }
+}
+impl<S, T: Shape> NodeValue<S> for &Context<T> {
+    fn into_data(self) -> Data {
+        Data::Value(self.marker())
+    }
+}
+impl<S> NodeValue<S> for NodeData {
+    fn into_data(self) -> Data {
+        Data::Node(self)
+    }
+}
+
+/// `Slot` is the slot of a property; this is one value that fits it.
+pub trait Storable<Slot> {
+    #[doc(hidden)]
+    fn into_data(self) -> Data;
+}
+
+impl<K, T: Assignable<K>> Storable<Literals<K>> for T {
+    fn into_data(self) -> Data {
+        Data::Value(self.into_ast())
+    }
+}
+impl<S, T: NodeValue<S>> Storable<Nodes<S>> for T {
+    fn into_data(self) -> Data {
+        NodeValue::into_data(self)
+    }
+}
+
+/// A list of values for a property: an array, a `Vec`, a slice, or a tuple that mixes nodes and
+/// descriptions of new ones.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a list of values for this property",
+    label = "expected a list, such as `[a, b]`"
+)]
+pub trait Values<Slot> {
+    #[doc(hidden)]
+    fn into_list(self) -> Vec<Data>;
+}
+
+impl<L, T: Storable<L>, const N: usize> Values<L> for [T; N] {
+    fn into_list(self) -> Vec<Data> {
+        self.into_iter().map(Storable::into_data).collect()
+    }
+}
+impl<L, T: Storable<L>> Values<L> for Vec<T> {
+    fn into_list(self) -> Vec<Data> {
+        self.into_iter().map(Storable::into_data).collect()
+    }
+}
+impl<L, T: Storable<L> + Clone> Values<L> for &[T] {
+    fn into_list(self) -> Vec<Data> {
+        self.iter().cloned().map(Storable::into_data).collect()
+    }
+}
+impl<L, T: Storable<L> + Clone> Values<L> for &Vec<T> {
+    fn into_list(self) -> Vec<Data> {
+        self.as_slice().into_list()
+    }
+}
+macro_rules! value_tuples {
+    ($(($($name:ident)*))*) => {$(
+        impl<Slot, $($name: Storable<Slot>),*> Values<Slot> for ($($name,)*) {
+            fn into_list(self) -> Vec<Data> {
+                #[allow(non_snake_case)]
+                let ($($name,)*) = self;
+                vec![$($name.into_data()),*]
+            }
+        }
+    )*};
+}
+value_tuples!(()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G)(A B C D E F G H));
+
+/// What a property with several values can be given: a list of [`Values`], or one value.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be stored in this property",
+    label = "expected a value or a list of values, such as `[a, b]`",
+    note = "nodes are named with `iri(\"https://…\")` or described with `Person::node(|p| …)`"
+)]
+pub trait OneOrMore<Slot> {
+    #[doc(hidden)]
+    fn into_whole(self) -> Data;
+}
+
+macro_rules! one_or_more {
+    ($([$($generics:tt)*] $type:ty;)*) => {$(
+        impl<Slot, $($generics)*> OneOrMore<Slot> for $type
+        where
+            Self: Values<Slot>,
+        {
+            fn into_whole(self) -> Data {
+                Data::List(Values::<Slot>::into_list(self))
+            }
+        }
+    )*};
+    (one $([$($generics:tt)*] $type:ty;)*) => {$(
+        impl<Slot, $($generics)*> OneOrMore<Slot> for $type
+        where
+            Self: Storable<Slot>,
+        {
+            fn into_whole(self) -> Data {
+                Storable::<Slot>::into_data(self)
+            }
+        }
+    )*};
+}
+one_or_more! {
+    [T, const N: usize] [T; N];
+    [T] Vec<T>;
+    [T] & [T];
+    [T] & Vec<T>;
+    [A] (A,);
+    [A, B] (A, B);
+    [A, B, C] (A, B, C);
+    [A, B, C, D] (A, B, C, D);
+    [A, B, C, D, E] (A, B, C, D, E);
+    [A, B, C, D, E, F] (A, B, C, D, E, F);
+}
+one_or_more! { one
+    [] & str;
+    [] String;
+    [] & String;
+    [] i8; [] i16; [] i32; [] i64; [] isize;
+    [] u8; [] u16; [] u32; [] u64; [] usize;
+    [] f32; [] f64;
+    [] bool;
+    [] DateTime;
+    [] Date;
+    [] Iri;
+    [] & Iri;
+    [] NodeData;
+    [T: Shape] Context<T>;
+    [T: Shape] & Context<T>;
+    [K] Expr<K>;
+}
+
+macro_rules! anything {
+    ($($type:ty)*) => {$(
+        impl NodeValue<Anything> for $type {
+            fn into_data(self) -> Data {
+                Data::Value(Operand::<crate::expr::kind::Any>::into_ast(self))
+            }
+        }
+    )*};
+}
+anything!(&str String &String i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool DateTime Date);
+
+impl<K> NodeValue<Anything> for Expr<K> {
+    fn into_data(self) -> Data {
+        Data::Value(self.ast)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Changes
+// ---------------------------------------------------------------------------------------------
+
+/// What a mutation does to one property. Made by `set`, `add`, `remove` and `unset` of the
+/// property.
+#[derive(Clone, Debug)]
+#[must_use = "a change does nothing until a mutation returns it"]
+pub struct Change {
+    pub(crate) trail: Trail,
+    pub(crate) action: Action,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Action {
+    Set(Data),
+    Edit {
+        add: Option<Vec<Data>>,
+        remove: Option<Vec<NodeId>>,
+    },
+    /// `forced` clears a required property too.
+    Unset {
+        forced: bool,
+    },
+}
+
+impl Change {
+    fn new(trail: &Trail, action: Action) -> Self {
+        Change { trail: trail.clone(), action }
+    }
+}
+
+/// What the closure of a mutation returns: a change, or a tuple, an array or a `Vec` of them.
+/// `None` changes nothing, and neither does `()`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a change of a property",
+    label = "expected `p.name().set(…)` or a tuple of such changes"
+)]
+pub trait Changes {
+    #[doc(hidden)]
+    fn into_changes(self) -> Vec<Change>;
+}
+
+impl Changes for Change {
+    fn into_changes(self) -> Vec<Change> {
+        vec![self]
+    }
+}
+impl<T: Changes> Changes for Option<T> {
+    fn into_changes(self) -> Vec<Change> {
+        self.map(Changes::into_changes).unwrap_or_default()
+    }
+}
+impl<T: Changes> Changes for Vec<T> {
+    fn into_changes(self) -> Vec<Change> {
+        self.into_iter().flat_map(Changes::into_changes).collect()
+    }
+}
+impl<T: Changes, const N: usize> Changes for [T; N] {
+    fn into_changes(self) -> Vec<Change> {
+        self.into_iter().flat_map(Changes::into_changes).collect()
+    }
+}
+crate::select::tuples!(Changes into_changes Change; ()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)
+    (A B C D E F G)(A B C D E F G H)(A B C D E F G H I)(A B C D E F G H I J)(A B C D E F G H I J K)
+    (A B C D E F G H I J K L)(A B C D E F G H I J K L M)(A B C D E F G H I J K L M N)
+    (A B C D E F G H I J K L M N O)(A B C D E F G H I J K L M N O P));
+
+macro_rules! unset {
+    () => {
+        /// Clears the property. A required property refuses it.
+        pub fn unset(&self) -> Change {
+            Change::new(&self.trail, Action::Unset { forced: false })
+        }
+
+        /// Clears the property, also when it is required.
+        pub fn force_unset(&self) -> Change {
+            Change::new(&self.trail, Action::Unset { forced: true })
+        }
+    };
+}
+
+impl<K, C: Cardinality> Prop<K, C> {
+    unset!();
+}
+impl<S: Shape, C: Cardinality> Node<S, C> {
+    unset!();
+}
+impl<T> ListProp<T> {
+    unset!();
+}
+
+impl<K> Prop<K, One> {
+    /// Stores a value: `p.name().set("Moa")`, or in an update one computed from what is stored:
+    /// `p.score().set(p.score() + 1)`.
+    pub fn set(&self, value: impl Assignable<K>) -> Change {
+        Change::new(&self.trail, Action::Set(Data::Value(value.into_ast())))
+    }
+}
+
+impl<K> Prop<K, Many> {
+    /// Replaces the values by these: `p.nick_names().set(["Mo", "M"])`.
+    pub fn set(&self, values: impl OneOrMore<Literals<K>>) -> Change {
+        Change::new(&self.trail, Action::Set(values.into_whole()))
+    }
+}
+
+impl<S: Shape> Node<S, One> {
+    /// Points the relation to a node, or to a new one: `p.best_friend().set(iri("…"))`,
+    /// `p.best_friend().set(Person::node(|f| f.name().set("Jinx")))`.
+    pub fn set(&self, node: impl NodeValue<S>) -> Change {
+        Change::new(&self.trail, Action::Set(node.into_data()))
+    }
+}
+
+impl<S: Shape> Node<S, Many> {
+    /// Replaces the nodes by these.
+    pub fn set(&self, nodes: impl OneOrMore<Nodes<S>>) -> Change {
+        Change::new(&self.trail, Action::Set(nodes.into_whole()))
+    }
+
+    /// Adds nodes to those there are. With `remove` on the same relation it is one change.
+    pub fn add(&self, nodes: impl OneOrMore<Nodes<S>>) -> Change {
+        let add = match nodes.into_whole() {
+            Data::List(nodes) => nodes,
+            node => vec![node],
+        };
+        Change::new(&self.trail, Action::Edit { add: Some(add), remove: None })
+    }
+
+    /// Takes nodes away.
+    pub fn remove(&self, nodes: impl NodeIds) -> Change {
+        Change::new(&self.trail, Action::Edit { add: None, remove: Some(nodes.into_ids()) })
+    }
+}
+
+impl<T: ValueType> ListProp<T> {
+    /// Stores these members, in this order, instead of the list there is.
+    pub fn set(&self, members: impl Values<T::Slot>) -> Change {
+        Change::new(&self.trail, Action::Set(Data::List(members.into_list())))
+    }
+}
+
+/// The description of a node that is created with the node that points to it. Made by
+/// `Person::node(|p| …)`.
+///
+/// Its shape is the shape of the property or one that extends it.
+#[derive(Clone, Debug)]
+#[must_use = "a node does nothing until a mutation stores it"]
+pub struct NodeData {
+    pub(crate) shape: &'static ShapeMeta,
+    pub(crate) id: Option<NodeId>,
+    pub(crate) changes: Vec<Change>,
+    pub(crate) problem: Option<String>,
+}
+
+impl NodeData {
+    fn of<S: Shape, T: Changes>(
+        shape: &'static ShapeMeta,
+        data: impl FnOnce(S::Fields<S, One>) -> T,
+    ) -> Self {
+        NodeData { shape, id: None, changes: changes_of::<S, T>(shape, data), problem: None }
+    }
+
+    /// Describes a node of a [registered](crate::registry) shape that is only known by its IRI.
+    pub fn from_iri<T: Changes>(shape: &str, data: impl FnOnce(Node<Dynamic, One>) -> T) -> Self {
+        let (shape, problem) = shape_or_problem(shape);
+        NodeData { problem, ..NodeData::of::<Dynamic, T>(shape, data) }
+    }
+
+    /// Names the node. Without a name the store gives it one.
+    pub fn with_id(mut self, id: impl Into<NodeId>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// The id, when it is all there is: a reference and no description.
+    pub(crate) fn reference(&self) -> Option<&NodeId> {
+        self.id.as_ref().filter(|_| self.changes.is_empty())
+    }
+}
+
+fn changes_of<S: Shape, T: Changes>(
+    shape: &'static ShapeMeta,
+    data: impl FnOnce(S::Fields<S, One>) -> T,
+) -> Vec<Change> {
+    merge(data(Handle::wrap(Node::new(Trail::subject(shape)))).into_changes())
+}
+
+/// The last change of a property counts, in the place of the first; `add` and `remove` go together.
+fn merge(changes: Vec<Change>) -> Vec<Change> {
+    let same = |a: &Change, b: &Change| {
+        a.trail.path.len() == 1
+            && b.trail.path.len() == 1
+            && a.trail.path[0].label() == b.trail.path[0].label()
+            && a.trail.problem.is_none()
+            && b.trail.problem.is_none()
+    };
+    let mut merged: Vec<Change> = Vec::new();
+    for change in changes {
+        let Some(known) = merged.iter_mut().find(|known| same(known, &change)) else {
+            merged.push(change);
+            continue;
+        };
+        match (&mut known.action, change.action) {
+            (Action::Edit { add, remove }, Action::Edit { add: more, remove: less }) => {
+                if let Some(more) = more {
+                    add.get_or_insert_with(Vec::new).extend(more);
+                }
+                if let Some(less) = less {
+                    remove.get_or_insert_with(Vec::new).extend(less);
+                }
+            }
+            (known, action) => *known = action,
+        }
+    }
+    merged
+}
+
+fn shape_or_problem(shape: &str) -> (&'static ShapeMeta, Option<String>) {
+    match registry::require(shape) {
+        Ok(shape) => (shape, None),
+        Err(problem) => (builtin::root(), Some(problem)),
+    }
+}
+
+/// An `rdf:List` spelled out cell by cell, for a property that is not declared as a
+/// [`List`](crate::List).
+///
+/// ```
+/// # use linked_core::{prelude::*, rdf_list, Anything};
+/// # #[derive(Shape)]
+/// # struct Note { #[property(path = "https://example.org/extra")] extra: Option<Anything> }
+/// let query = Note::update(|n| n.extra().set(rdf_list(("a", iri("https://example.org/b"))))).for_node("urn:n1");
+/// # query.to_json().unwrap();
+/// ```
+pub fn rdf_list(members: impl Values<Nodes<Anything>>) -> NodeData {
+    cells(members.into_list(), None)
+}
+
+/// As [`rdf_list`], with names for the cells: `<base>.0`, `<base>.1` and so on.
+pub fn rdf_list_at(base: impl Into<String>, members: impl Values<Nodes<Anything>>) -> NodeData {
+    cells(members.into_list(), Some(base.into()))
+}
+
+fn cells(members: Vec<Data>, base: Option<String>) -> NodeData {
+    let shape = builtin::list();
+    let node = Trail::subject(shape);
+    let set = |label: &str, data: Data| -> Option<Change> {
+        shape.property(label).map(|property| Change::new(&node.step(property, shape), Action::Set(data)))
+    };
+    let nil = Iri::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#nil");
+    let end = NodeData { shape, id: Some(nil.into()), changes: Vec::new(), problem: None };
+    members.into_iter().enumerate().rev().fold(end, |rest, (index, member)| NodeData {
+        shape,
+        id: base.as_ref().map(|base| Iri::new(format!("{base}.{index}")).into()),
+        changes: [set("first", member), set("rest", Data::Node(rest))].into_iter().flatten().collect(),
+        problem: None,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Writing data
+// ---------------------------------------------------------------------------------------------
+
+/// The IRI of a node in a mutation: names without a colon and blank nodes stay as they are.
+pub(crate) fn stored_id(source: IdSource) -> Result<String, String> {
+    match source {
+        IdSource::Text(text) if !text.contains(':') || text.starts_with("_:") => Ok(text),
+        IdSource::Text(text) => expand(&text),
+        source => read_id(source),
+    }
+}
+
+/// A target or an id to delete: a name, or a context by its own name.
+fn target_json(source: IdSource, context_by_value: bool) -> Result<Json, String> {
+    match source {
+        IdSource::Context { name, value } if value.is_none() || !context_by_value => {
+            Ok(Json::single("@ctx", Json::string(name)))
+        }
+        source => stored_id(source).map(Json::String),
+    }
+}
+
+/// The property a change is about, as the shape being written has it.
+pub(crate) fn changed_property(
+    change: &Change,
+    shape: &'static ShapeMeta,
+) -> Result<&'static PropertyMeta, String> {
+    let trail = &change.trail;
+    if let Some(problem) = &trail.problem {
+        return Err(problem.clone());
+    }
+    let [property] = trail.path[..] else {
+        return Err(format!(
+            "A change is about a property of the node itself, not about '{}'. Describe a related node with \
+             `Shape::node(…)`, or change it in a mutation of its own.",
+            trail.labels()
+        ));
+    };
+    if trail.context.is_some() {
+        return Err(format!(
+            "'{}' of a context is a value to read; it cannot be changed here.",
+            property.label()
+        ));
+    }
+    let known = shape.property(property.label()).filter(|known| {
+        shape.lineage().any(|ancestor| ancestor.id() == property.owner().id()) || known.id() == property.id()
+    });
+    known.ok_or_else(|| {
+        format!(
+            "Invalid property key: {}. The shape {} has no property of this name{}.",
+            property.label(),
+            shape.name(),
+            if shape.property(property.label()).is_some() { " that is the one given" } else { "" }
+        )
+    })
+}
+
+impl Encoder {
+    pub(crate) fn data(
+        &mut self,
+        shape: &'static ShapeMeta,
+        id: Option<&NodeId>,
+        named: bool,
+        changes: &[Change],
+    ) -> Json {
+        let mut out = Object::new();
+        if let Some(id) = id {
+            let id = stored_id(id.0.clone());
+            out.put_some("__id", self.take(id).map(Json::String));
+        }
+        if named {
+            out.put("__shape", Json::string(shape.id()));
+        }
+        for change in changes {
+            let property = changed_property(change, shape);
+            let Some(property) = self.take(property) else { continue };
+            let value = self.action(property, &change.action);
+            out.put(property.label(), value);
+        }
+        out.into_json()
+    }
+
+    fn action(&mut self, property: &'static PropertyMeta, action: &Action) -> Json {
+        match action {
+            Action::Unset { .. } => Json::single("@unset", Json::Bool(true)),
+            Action::Set(Data::List(values)) => {
+                Json::single("@list", values.iter().map(|value| self.datum(property, value)).collect())
+            }
+            Action::Set(value) => self.datum(property, value),
+            Action::Edit { add, remove } => {
+                if property.value_shape().is_none() {
+                    self.problem(format!(
+                        "add() and remove() need a property with a shape for its values, and '{}' has none: \
+                         set() the whole list instead.",
+                        property.label()
+                    ));
+                }
+                let mut out = Object::new();
+                if let Some(add) = add {
+                    out.put("@add", add.iter().map(|value| self.datum(property, value)).collect());
+                }
+                if let Some(remove) = remove {
+                    let ids = remove.iter().filter_map(|id| {
+                        let id = stored_id(id.0.clone());
+                        self.take(id).map(Json::String)
+                    });
+                    out.put("@remove", ids.collect());
+                }
+                out.into_json()
+            }
+        }
+    }
+
+    fn datum(&mut self, property: &'static PropertyMeta, value: &Data) -> Json {
+        match value {
+            Data::Value(ast) => self.computed(ast),
+            Data::List(_) => {
+                self.problem(format!("A list inside a list is no value of '{}'.", property.label()));
+                Json::Null
+            }
+            Data::Node(node) => {
+                if let Some(problem) = &node.problem {
+                    self.problem(problem.clone());
+                }
+                if let Some(id) = node.reference() {
+                    let id = stored_id(id.0.clone());
+                    return self.take(id).map_or(Json::Null, |id| Json::single("@id", Json::String(id)));
+                }
+                let expected = property.value_shape();
+                if let Some(expected) = expected.filter(|expected| !node.shape.is_a(expected)) {
+                    self.problem(format!(
+                        "A value of '{}' must have the shape {} or one that extends it; got a {}.",
+                        property.label(),
+                        expected.name(),
+                        node.shape.name()
+                    ));
+                }
+                let named = expected.is_none_or(|expected| expected.id() != node.shape.id());
+                self.data(node.shape, node.id.as_ref(), named, &node.changes)
+            }
+        }
+    }
+}
+
+/// Checks the data against its shape and writes it, or tells everything that is wrong.
+fn write_data(
+    shape: &'static ShapeMeta,
+    id: Option<&NodeId>,
+    changes: Option<&[Change]>,
+    mode: Mode,
+) -> Result<Json> {
+    shape.check()?;
+    let Some(changes) = changes else {
+        return Err(Error::query("The mutation has no data: give it with set()."));
+    };
+    let mut encoder = Encoder::default();
+    let json = encoder.data(shape, id, false, changes);
+    encoder.finish()?;
+    Error::many(ErrorKind::Validation, validate::check(shape, changes, mode))?;
+    Ok(json)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The mutations
+// ---------------------------------------------------------------------------------------------
+
+/// The mutations every shape can start: `Person::create(…)`, `Person::update(…)` and so on.
+///
+/// `#[derive(Shape)]` implements it; it is in the [`prelude`](crate::prelude). Records of named
+/// graphs have [`GraphShape`](crate::GraphShape) instead.
+pub trait Mutations: Queries {
+    /// Creates a node:
+    /// `Person::create(|p| (p.name().set("Moa"), p.friends().set([iri("ex:jinx")])))`.
+    fn create<T: Changes>(data: impl FnOnce(Self::Fields<Self, One>) -> T) -> Create<Self> {
+        Create::on(Self::shape()).set(data)
+    }
+
+    /// Describes a node to create together with the one that points to it.
+    fn node<T: Changes>(data: impl FnOnce(Self::Fields<Self, One>) -> T) -> NodeData {
+        NodeData::of::<Self, T>(Self::shape(), data)
+    }
+
+    /// Changes nodes: `Person::update(|p| p.score().set(p.score() + 1)).for_node("ex:moa")`. What
+    /// the data does not mention stays as it is.
+    fn update<T: Changes>(data: impl FnOnce(Self::Fields<Self, One>) -> T) -> Update<Self> {
+        Update::on(Self::shape()).set(data)
+    }
+
+    /// Changes the node with a known id, or creates it.
+    fn upsert<T: Changes>(data: impl FnOnce(Self::Fields<Self, One>) -> T) -> Upsert<Self> {
+        Upsert::on(Self::shape()).set(data)
+    }
+
+    /// Deletes one node or several, by id.
+    fn delete(nodes: impl NodeIds) -> Delete {
+        Delete::new(Some(Self::shape()), Which::ids(nodes))
+    }
+
+    /// Deletes every node of the shape.
+    fn delete_all() -> Delete {
+        Delete::new(Some(Self::shape()), Which::All)
+    }
+
+    /// Deletes the nodes that meet a condition.
+    fn delete_where<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Delete {
+        let node = Handle::wrap(Node::new(Trail::subject(Self::shape())));
+        Delete::new(Some(Self::shape()), Which::Where(condition(node).into_condition()))
+    }
+}
+
+struct Draft {
+    shape: &'static ShapeMeta,
+    changes: Option<Vec<Change>>,
+    id: Option<NodeId>,
+    target: Option<Target>,
+    transaction: Transaction,
+    problems: Vec<String>,
+}
+
+#[derive(Clone)]
+enum Target {
+    Node(NodeId),
+    All,
+    Where(Ast),
+}
+
+impl Clone for Draft {
+    fn clone(&self) -> Self {
+        Draft {
+            shape: self.shape,
+            changes: self.changes.clone(),
+            id: self.id.clone(),
+            target: self.target.clone(),
+            transaction: self.transaction.clone(),
+            problems: self.problems.clone(),
+        }
+    }
+}
+
+macro_rules! drafts {
+    ($($(#[$doc:meta])* $name:ident;)*) => {$(
+        $(#[$doc])*
+        #[must_use = "a query does nothing until it is sent"]
+        pub struct $name<S> {
+            data: Draft,
+            kind: PhantomData<fn() -> S>,
+        }
+
+        impl<S> Clone for $name<S> {
+            fn clone(&self) -> Self {
+                $name { data: self.data.clone(), kind: PhantomData }
+            }
+        }
+
+        impl<S> std::fmt::Debug for $name<S> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                encode::debug(f, stringify!($name), self.write())
+            }
+        }
+
+        impl<S> $name<S> {
+            fn on(shape: &'static ShapeMeta) -> Self {
+                let data = Draft {
+                    shape,
+                    changes: None,
+                    id: None,
+                    target: None,
+                    transaction: Transaction::default(),
+                    problems: Vec::new(),
+                };
+                $name { data, kind: PhantomData }
+            }
+        }
+
+        impl<S: Shape> $name<S> {
+            /// The data. A second call replaces what the first gave.
+            pub fn set<T: Changes>(mut self, data: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+                self.data.changes = Some(changes_of::<S, T>(self.data.shape, data));
+                self
+            }
+        }
+
+        impl<S: Mutations> $name<S> {
+            /// A mutation without data yet; give it with `set`.
+            pub fn new() -> Self {
+                $name::on(S::shape())
+            }
+        }
+
+        impl<S: Mutations> Default for $name<S> {
+            fn default() -> Self {
+                $name::new()
+            }
+        }
+
+        impl $name<Dynamic> {
+            /// A mutation on a [registered](crate::registry) shape that is only known by its IRI.
+            pub fn from_iri(shape: &str) -> Self {
+                let (shape, problem) = shape_or_problem(shape);
+                let mut mutation = $name::on(shape);
+                mutation.data.problems.extend(problem);
+                mutation
+            }
+        }
+
+        impl_query!([S] $name<S>, QueryKind::$name);
+    )*};
+}
+drafts! {
+    /// A query that creates a node. Made by [`Person::create`](Mutations::create).
+    Create;
+    /// A query that changes nodes. Made by [`Person::update`](Mutations::update); say which with
+    /// `for_node`, `filter` or `for_all`.
+    Update;
+    /// A query that changes the node with a known id, or creates it. Made by
+    /// [`Person::upsert`](Mutations::upsert); say which node with `for_node`.
+    Upsert;
+}
+
+impl<S> Create<S> {
+    /// Names the new node. Without a name the store gives it one.
+    pub fn with_id(mut self, id: impl Into<NodeId>) -> Self {
+        self.data.id = Some(id.into());
+        self
+    }
+
+    fn write(&self) -> Result<Json> {
+        let draft = &self.data;
+        Error::many(ErrorKind::Query, draft.problems.clone())?;
+        let mut out = encode::envelope();
+        out.put("op", Json::string("create"));
+        out.put("shape", Json::string(draft.shape.id()));
+        out.put(
+            "data",
+            write_data(draft.shape, draft.id.as_ref(), draft.changes.as_deref(), Mode::Complete)?,
+        );
+        out.put_some("txId", draft.transaction.0.as_ref().map(Json::string));
+        Ok(out.into_json())
+    }
+}
+
+macro_rules! for_node {
+    ($($name:ident)*) => {$(
+        impl<S> $name<S> {
+            /// Says which node. The last target counts.
+            pub fn for_node(mut self, node: impl Into<NodeId>) -> Self {
+                self.data.target = Some(Target::Node(node.into()));
+                self
+            }
+        }
+    )*};
+}
+for_node!(Update Upsert);
+
+impl<S> Update<S> {
+    /// Changes every node of the shape.
+    pub fn for_all(mut self) -> Self {
+        self.data.target = Some(Target::All);
+        self
+    }
+
+    fn write(&self) -> Result<Json> {
+        self.data.write("update")
+    }
+}
+
+impl<S: Shape> Update<S> {
+    /// Changes the nodes that meet a condition.
+    pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+        let node = Handle::wrap(Node::new(Trail::subject(self.data.shape)));
+        self.data.target = Some(Target::Where(condition(node).into_condition()));
+        self
+    }
+}
+
+impl<S> Upsert<S> {
+    fn write(&self) -> Result<Json> {
+        self.data.write("upsert")
+    }
+}
+
+impl Draft {
+    fn write(&self, op: &str) -> Result<Json> {
+        Error::many(ErrorKind::Query, self.problems.clone())?;
+        let Some(target) = &self.target else {
+            return Err(Error::query(if op == "upsert" {
+                "An upsert needs the node it is about: name it with for_node()."
+            } else {
+                "An update needs its nodes: say which with for_node(), filter() or for_all()."
+            }));
+        };
+        let data = write_data(self.shape, None, self.changes.as_deref(), Mode::Partial)?;
+        let mut encoder = Encoder::default();
+        let mut out = encode::envelope();
+        out.put("op", Json::string(op));
+        out.put("shape", Json::string(self.shape.id()));
+        let (mode, last) = match target {
+            Target::Node(id) => {
+                let id = target_json(id.0.clone(), true);
+                ("for", encoder.take(id).map(|id| ("targetId", id)))
+            }
+            Target::All => ("forAll", None),
+            Target::Where(condition) => ("where", Some(("where", encoder.condition(condition, self.shape)))),
+        };
+        encoder.finish()?;
+        out.put("mode", Json::string(mode));
+        out.put("data", data);
+        if let Some((key, value)) = last {
+            out.put(key, value);
+        }
+        out.put_some("txId", self.transaction.0.as_ref().map(Json::string));
+        Ok(out.into_json())
+    }
+}
+
+/// A query that deletes nodes. Made by [`Person::delete`](Mutations::delete),
+/// [`delete_all`](Mutations::delete_all), [`delete_where`](Mutations::delete_where), and for
+/// nodes of any shape by [`Resource::delete`](crate::Resource::delete).
+#[derive(Clone)]
+#[must_use = "a query does nothing until it is sent"]
+pub struct Delete {
+    data: DeleteData,
+}
+
+#[derive(Clone)]
+struct DeleteData {
+    shape: Option<&'static ShapeMeta>,
+    mode: Which,
+    transaction: Transaction,
+    problems: Vec<String>,
+}
+
+#[derive(Clone)]
+enum Which {
+    Ids(Vec<NodeId>),
+    All,
+    Where(Ast),
+}
+
+impl Which {
+    fn ids(nodes: impl NodeIds) -> Self {
+        Which::Ids(nodes.into_ids())
+    }
+}
+
+impl std::fmt::Debug for Delete {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        encode::debug(f, "Delete", self.write())
+    }
+}
+
+impl Delete {
+    fn new(shape: Option<&'static ShapeMeta>, mode: Which) -> Self {
+        Delete { data: DeleteData { shape, mode, transaction: Transaction::default(), problems: Vec::new() } }
+    }
+
+    pub(crate) fn any_shape(nodes: impl NodeIds) -> Self {
+        Delete::new(None, Which::ids(nodes))
+    }
+
+    /// Deletes nodes of a [registered](crate::registry) shape that is only known by its IRI.
+    pub fn from_iri(shape: &str, nodes: impl NodeIds) -> Self {
+        let (shape, problem) = shape_or_problem(shape);
+        let mut delete = Delete::new(Some(shape), Which::ids(nodes));
+        delete.data.problems.extend(problem);
+        delete
+    }
+
+    fn write(&self) -> Result<Json> {
+        let DeleteData { shape, mode, transaction, problems } = &self.data;
+        Error::many(ErrorKind::Query, problems.clone())?;
+        let mut encoder = Encoder::default();
+        let mut out = encode::envelope();
+        out.put("op", Json::string("delete"));
+        if let Some(shape) = shape {
+            shape.check()?;
+            out.put("shape", Json::string(shape.id()));
+        }
+        match mode {
+            Which::Ids(ids) => {
+                if ids.is_empty() {
+                    encoder.problem("A delete needs at least one id.");
+                }
+                out.put("mode", Json::string(if shape.is_some() { "ids" } else { "shapeless" }));
+                let ids = ids.iter().filter_map(|id| {
+                    let id = target_json(id.0.clone(), false);
+                    encoder.take(id)
+                });
+                out.put("ids", ids.collect());
+            }
+            Which::All => out.put("mode", Json::string("all")),
+            Which::Where(condition) => {
+                out.put("mode", Json::string("where"));
+                out.put("where", encoder.condition(condition, shape.unwrap_or(builtin::root())));
+            }
+        }
+        encoder.finish()?;
+        out.put_some("txId", transaction.0.as_ref().map(Json::string));
+        Ok(out.into_json())
+    }
+}
+
+impl_query!([] Delete, QueryKind::Delete);
+
+impl FromIterator<Json> for Json {
+    fn from_iter<T: IntoIterator<Item = Json>>(items: T) -> Self {
+        Json::Array(items.into_iter().collect())
+    }
+}

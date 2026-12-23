@@ -1,0 +1,418 @@
+//! Queries as DSL-JSON. The order of the keys is part of the wire.
+
+use crate::ast::{Ast, Logic, Quantified};
+use crate::error::{Error, ErrorKind, Result};
+use crate::group::Grouping;
+use crate::handle::{context_problem, member_shape, Trail};
+use crate::json::{Json, Object};
+use crate::meta::{PropertyMeta, ShapeMeta};
+use crate::select::{Field, Item, Minus, Order, SelectData, Sub, Subject};
+use crate::WIRE_VERSION;
+
+/// Writes the parts of a query and keeps what is wrong with them.
+#[derive(Default)]
+pub(crate) struct Encoder {
+    problems: Vec<String>,
+}
+
+/// An object that starts with the version of the wire.
+pub(crate) fn envelope() -> Object {
+    let mut out = Object::new();
+    out.put("v", Json::string(WIRE_VERSION));
+    out
+}
+
+pub(crate) fn debug(f: &mut std::fmt::Formatter<'_>, name: &str, written: Result<Json>) -> std::fmt::Result {
+    match written {
+        Ok(json) => write!(f, "{name}({})", json.to_text()),
+        Err(error) => write!(f, "{name}(invalid: {error})"),
+    }
+}
+
+impl Encoder {
+    pub fn problem(&mut self, problem: impl Into<String>) {
+        let problem = problem.into();
+        if !self.problems.contains(&problem) {
+            self.problems.push(problem);
+        }
+    }
+
+    /// The value, or nothing and a problem.
+    pub fn take<T>(&mut self, value: Result<T, String>) -> Option<T> {
+        value.map_err(|problem| self.problem(problem)).ok()
+    }
+
+    pub fn finish(self) -> Result<()> {
+        Error::many(ErrorKind::Query, self.problems)
+    }
+
+    // Paths -----------------------------------------------------------------------------------
+
+    /// A path that starts at `shape`. Where it takes a property the shape before it does not have,
+    /// it says which shape the property is of.
+    pub fn path(&mut self, path: &[&'static PropertyMeta], shape: &'static ShapeMeta) -> String {
+        let mut current = shape;
+        let mut steps = Vec::new();
+        for property in path {
+            let known = current.query_property(property.label());
+            if known.is_none_or(|known| known.id() != property.id()) {
+                current = property.owner();
+                steps.push(format!("as({})", current.name()));
+            }
+            steps.push(property.label().to_owned());
+            current = property.value_shape().unwrap_or(current);
+        }
+        steps.join(".")
+    }
+
+    fn trail(&mut self, trail: &Trail) {
+        if let Some(problem) = &trail.problem {
+            self.problem(problem.clone());
+        }
+    }
+
+    // Values ----------------------------------------------------------------------------------
+
+    /// A value whose paths carry no casts: a computed field, a sort key, a stored value.
+    pub fn computed(&mut self, ast: &Ast) -> Json {
+        self.value(ast, None)
+    }
+
+    fn value(&mut self, ast: &Ast, casts_from: Option<&'static ShapeMeta>) -> Json {
+        match ast {
+            Ast::Text(text) => Json::string(text),
+            Ast::Number(number) => {
+                if !number.is_finite() {
+                    self.problem(format!("{number} has no form in JSON."));
+                }
+                Json::Number(*number)
+            }
+            Ast::Bool(value) => Json::Bool(*value),
+            Ast::Date(moment) => Json::single("@date", Json::string(moment.to_string())),
+            Ast::Node(iri) => Json::single("@id", Json::string(iri)),
+            Ast::Context(name, label) => {
+                let mut out = Object::new();
+                out.put("@ctx", Json::string(name));
+                out.put_some("@path", label.as_ref().map(Json::string));
+                out.into_json()
+            }
+            Ast::Path(path) => {
+                let text = match casts_from {
+                    Some(shape) => self.path(path, shape),
+                    None => crate::handle::labels(path),
+                };
+                Json::single("@path", Json::String(text))
+            }
+            Ast::Call(name, args) => {
+                let args: Vec<_> = args.iter().map(|arg| self.value(arg, casts_from)).collect();
+                Json::call(name, args)
+            }
+            Ast::Quantified(_) => {
+                self.problem(
+                    "A condition on the members of a relation (any, all, none) is a condition only; it cannot be \
+                     part of a computed value.",
+                );
+                Json::Null
+            }
+            Ast::Invalid(problem) => {
+                self.problem(problem.clone());
+                Json::Null
+            }
+        }
+    }
+
+    // Conditions ------------------------------------------------------------------------------
+
+    pub fn condition(&mut self, ast: &Ast, shape: &'static ShapeMeta) -> Json {
+        match ast {
+            Ast::Call("and", args) => {
+                let parts: Vec<_> = args.iter().map(|arg| self.condition(arg, shape)).collect();
+                merge(parts)
+            }
+            Ast::Call("or", args) => {
+                Json::single("or", args.iter().map(|arg| self.condition(arg, shape)).collect())
+            }
+            Ast::Call("not", args) if args.len() == 1 => {
+                let inner = self.condition(&args[0], shape);
+                Json::single("not", inner)
+            }
+            Ast::Call(name @ ("in" | "not-in"), args) => match args.split_first() {
+                Some((Ast::Path(path), members)) => {
+                    let path = self.path(path, shape);
+                    let members = members.iter().map(|member| self.value(member, Some(shape))).collect();
+                    let word = if *name == "in" { "oneOf" } else { "notOneOf" };
+                    Json::single(path, Json::single(word, members))
+                }
+                _ => self.value(ast, Some(shape)),
+            },
+            Ast::Call(sign @ ("=" | "!=" | ">" | ">=" | "<" | "<="), args) => match &args[..] {
+                [Ast::Path(path), other] => {
+                    let path = self.path(path, shape);
+                    let other = self.value(other, Some(shape));
+                    Json::single(path, if *sign == "=" { other } else { Json::single(*sign, other) })
+                }
+                _ => self.value(ast, Some(shape)),
+            },
+            Ast::Quantified(quantified) => self.quantified(quantified, shape),
+            _ => self.value(ast, Some(shape)),
+        }
+    }
+
+    fn quantified(&mut self, quantified: &Quantified, shape: &'static ShapeMeta) -> Json {
+        let Quantified { path, member, predicate, negated, chain } = quantified;
+        let (kind, predicate) = match (negated, predicate) {
+            (true, Ast::Call("not", args)) if args.len() == 1 => ("every", &args[0]),
+            (true, _) => ("none", predicate),
+            (false, _) => ("some", predicate),
+        };
+        let mut key = self.path(path, shape);
+        if member.id() != member_shape(path.last().copied(), member).id() {
+            key.push_str(&format!(".as({})", member.name()));
+        }
+        let mut json = Json::single(format!("{key}.{kind}"), self.condition(predicate, member));
+        for (logic, link) in chain {
+            let link = self.condition(link, shape);
+            let word = if *logic == Logic::And { "and" } else { "or" };
+            json = Json::single(word, Json::Array(vec![json, link]));
+        }
+        json
+    }
+
+    // Fields ----------------------------------------------------------------------------------
+
+    pub fn fields(&mut self, fields: &[Field], shape: &'static ShapeMeta) -> Json {
+        fields.iter().map(|field| self.field(field, shape)).collect()
+    }
+
+    fn field(&mut self, field: &Field, shape: &'static ShapeMeta) -> Json {
+        let name = field.name.as_ref().map(Json::string);
+        let (trail, sub, counted) = match &field.item {
+            Item::Computed(ast) => {
+                let mut out = Object::new();
+                out.put("value", self.computed(ast));
+                out.put_some("customKey", name);
+                return out.into_json();
+            }
+            Item::Path(trail) => (trail, None, false),
+            Item::Count(trail) => (trail, None, true),
+            Item::Sub(trail, sub) => (trail, Some(sub), false),
+        };
+        self.trail(trail);
+        if trail.context.is_some() {
+            self.problem(context_problem("selected"));
+        }
+        let path = self.path(&trail.path, shape);
+        let mut out = Object::new();
+        if let Some(sub) = sub.filter(|sub| sub.fields.is_some()) {
+            let expected = trail.path.last().and_then(|property| property.value_shape());
+            if expected.is_none_or(|expected| expected.id() != sub.shape.id()) {
+                out.put("shape", Json::string(sub.shape.id()));
+            }
+        }
+        if counted {
+            out.put("aggregation", Json::string("count"));
+        }
+        out.put_some("customKey", name);
+        if !counted {
+            self.path_filter(trail, shape, &mut out);
+        }
+        if let Some(sub) = sub {
+            page(sub, &mut out);
+        }
+        let fields = sub.and_then(|sub| Some(self.fields(sub.fields.as_ref()?, sub.shape)));
+        match (out.is_empty(), fields) {
+            (true, None) => Json::String(path),
+            (true, Some(fields)) => Json::single(path, fields),
+            (false, fields) => {
+                out.put_some("fields", fields);
+                Json::single(path, out.into_json())
+            }
+        }
+    }
+
+    fn path_filter(&mut self, trail: &Trail, shape: &'static ShapeMeta, out: &mut Object) {
+        if let Some(filter) = &trail.filter {
+            let segment = trail.path.get(filter.index).and_then(|property| property.value_shape());
+            out.put("where", self.condition(&filter.condition, segment.unwrap_or(shape)));
+            out.put("whereIndex", Json::Number(filter.index as f64));
+        }
+    }
+
+    pub fn sort_path(&mut self, trail: &Trail, order: Order, shape: &'static ShapeMeta) -> Json {
+        self.trail(trail);
+        let path = self.path(&trail.path, shape);
+        let direction = Json::string(order.as_str());
+        if trail.filter.is_none() {
+            return Json::single(path, direction);
+        }
+        let mut out = Object::new();
+        out.put("direction", direction);
+        self.path_filter(trail, shape, &mut out);
+        Json::single(path, out.into_json())
+    }
+
+    fn minus(&mut self, minus: &Minus, shape: &'static ShapeMeta) -> Json {
+        match minus {
+            Minus::Shape(shape) => Json::single("shapeId", Json::string(shape.id())),
+            Minus::Condition(condition) => Json::single("where", self.condition(condition, shape)),
+            Minus::Paths(trails) => {
+                for trail in trails {
+                    self.trail(trail);
+                    if trail.context.is_some() {
+                        self.problem(context_problem("a path to leave out"));
+                    }
+                    if trail.filter.is_some() {
+                        self.problem(
+                            "minus() takes whole paths; to leave out by some of the members, give it a condition: \
+                             `any`, `all` or `none`.",
+                        );
+                    }
+                }
+                let ids = |trail: &Trail| Json::strings(trail.path.iter().map(|property| property.id()));
+                Json::single("propertyPaths", trails.iter().map(ids).collect())
+            }
+        }
+    }
+}
+
+/// The parts of an `and` as one object when that says the same, else as a list.
+fn merge(parts: Vec<Json>) -> Json {
+    let mut keys: Vec<&str> = Vec::new();
+    let mergeable = parts.iter().all(|part| match part {
+        Json::Object(entries) => match &entries[..] {
+            [(key, _)] if !["and", "or", "not"].contains(&key.as_str()) && !keys.contains(&key.as_str()) => {
+                keys.push(key);
+                true
+            }
+            _ => false,
+        },
+        _ => false,
+    });
+    if !mergeable {
+        return Json::single("and", Json::Array(parts));
+    }
+    let entries = parts.into_iter().flat_map(|part| match part {
+        Json::Object(entries) => entries,
+        _ => Vec::new(),
+    });
+    Json::Object(entries.collect())
+}
+
+fn count(value: Option<u64>) -> Option<Json> {
+    value.map(|value| Json::Number(value as f64))
+}
+
+fn page(sub: &Sub, out: &mut Object) {
+    out.put_some("limit", count(sub.limit));
+    out.put_some("offset", count(sub.offset));
+    if !sub.order.is_empty() {
+        let keys = sub.order.iter().map(|(label, order)| Json::single(label, Json::string(order.as_str())));
+        out.put("orderBy", keys.collect());
+    }
+}
+
+fn start(data: &SelectData) -> Result<Encoder> {
+    Error::many(ErrorKind::Query, data.problems.clone())?;
+    data.shape.check()?;
+    Ok(Encoder::default())
+}
+
+fn subjects(data: &SelectData, out: &mut Object) {
+    out.put_some(
+        "subject",
+        data.subject.as_ref().map(|subject| match subject {
+            Subject::Id(iri) => Json::string(iri),
+            Subject::Context(name) => Json::single("@ctx", Json::string(name)),
+        }),
+    );
+    if !data.subjects.is_empty() {
+        out.put("subjects", Json::strings(&data.subjects));
+    }
+}
+
+fn graphs_and_transaction(data: &SelectData, out: &mut Object) {
+    if data.nobody {
+        out.put("nullSubject", Json::Bool(true));
+    }
+    if !data.graphs.is_empty() {
+        out.put("graphs", Json::strings(&data.graphs));
+    }
+    out.put_some("txId", data.transaction.0.as_ref().map(Json::string));
+}
+
+fn minus_entries(data: &SelectData, encoder: &mut Encoder, out: &mut Object) {
+    if !data.minus.is_empty() {
+        out.put("minusEntries", data.minus.iter().map(|minus| encoder.minus(minus, data.shape)).collect());
+    }
+}
+
+pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<Json> {
+    let mut encoder = start(data)?;
+    let mut out = envelope();
+    out.put("shape", Json::string(data.shape.id()));
+    let mut requires = data.aggregates();
+    let early = !requires.is_empty();
+    if grouping.is_some() {
+        requires.insert(0, "groupBy");
+    }
+    let operation = |out: &mut Object| {
+        out.put("op", Json::string("select"));
+        out.put("requires", Json::strings(requires.iter().copied()));
+    };
+    if early {
+        operation(&mut out);
+    }
+    if data.fields.is_some() || !data.preloads.is_empty() {
+        let mut fields = data.fields.clone().unwrap_or_default();
+        fields.extend(data.preloads.iter().cloned());
+        out.put("fields", encoder.fields(&fields, data.shape));
+    }
+    out.put_some("limit", count(data.limit));
+    out.put_some("offset", count(data.offset));
+    subjects(data, &mut out);
+    if data.one {
+        out.put("one", Json::Bool(true));
+    }
+    out.put_some("where", data.filter.as_ref().map(|filter| encoder.condition(filter, data.shape)));
+    if !data.order.is_empty() {
+        let keys = data.order.iter().map(|(key, order)| key.write(*order, data.shape, &mut encoder));
+        out.put("sortBy", keys.collect());
+    }
+    minus_entries(data, &mut encoder, &mut out);
+    graphs_and_transaction(data, &mut out);
+    if let Some(grouping) = grouping {
+        if !early {
+            operation(&mut out);
+        }
+        out.put("groupBy", Json::strings(&grouping.keys));
+        out.put_some("having", grouping.having.as_ref().map(|having| encoder.condition(having, data.shape)));
+        if !grouping.order.is_empty() {
+            let keys = grouping.order.iter().map(|(name, order)| {
+                let mut key = Object::new();
+                key.put("field", Json::string(name));
+                key.put("direction", Json::string(order.as_str()));
+                key.into_json()
+            });
+            out.put("groupOrderBy", keys.collect());
+        }
+        out.put_some("txId", grouping.transaction.0.as_ref().map(Json::string));
+    }
+    encoder.finish()?;
+    Ok(out.into_json())
+}
+
+/// A count or an ask: the select without what it selects, sorts and pages by.
+pub(crate) fn answer(data: &SelectData, op: &str, named: bool) -> Result<Json> {
+    let mut encoder = start(data)?;
+    let mut out = envelope();
+    out.put("op", Json::string(op));
+    if named {
+        out.put("shape", Json::string(data.shape.id()));
+    }
+    subjects(data, &mut out);
+    out.put_some("where", data.filter.as_ref().map(|filter| encoder.condition(filter, data.shape)));
+    minus_entries(data, &mut encoder, &mut out);
+    graphs_and_transaction(data, &mut out);
+    encoder.finish()?;
+    Ok(out.into_json())
+}

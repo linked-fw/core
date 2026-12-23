@@ -1,0 +1,63 @@
+use std::fmt;
+
+/// What a query was refused for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ErrorKind {
+    /// The query itself: an unknown prefix, a second filter on one path, a missing target.
+    Query,
+    /// A shape declaration: an override that widens, a reserved label, an unknown shape.
+    Shape,
+    /// Data that does not fit its shape.
+    Validation,
+    /// A graph that cannot be written under this name.
+    GraphName,
+}
+
+/// Why a query has no JSON. It holds every problem found, not only the first.
+///
+/// Builders never fail and never panic; a mistake travels with the query and comes out of
+/// `to_json()`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Error {
+    kind: ErrorKind,
+    messages: Vec<String>,
+}
+
+pub(crate) type Result<T, E = Error> = std::result::Result<T, E>;
+
+impl Error {
+    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+        Error { kind, messages: vec![message.into()] }
+    }
+
+    pub(crate) fn query(message: impl Into<String>) -> Self {
+        Error::new(ErrorKind::Query, message)
+    }
+
+    pub(crate) fn many(kind: ErrorKind, messages: Vec<String>) -> Result<()> {
+        if messages.is_empty() {
+            Ok(())
+        } else {
+            Err(Error { kind, messages })
+        }
+    }
+
+    /// What kind of mistake this is.
+    pub fn kind(&self) -> ErrorKind {
+        self.kind
+    }
+
+    /// Every problem found, one sentence or two each.
+    pub fn messages(&self) -> &[String] {
+        &self.messages
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.messages.join("\n"))
+    }
+}
+
+impl std::error::Error for Error {}

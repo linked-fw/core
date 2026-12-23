@@ -1,0 +1,505 @@
+//! What the closure of a query gets: the node, and from it every property as a method.
+
+use std::marker::PhantomData;
+use std::ops::Deref;
+use std::sync::Arc;
+
+use crate::ast::{Ast, Quantified, Segments};
+use crate::builtin::{self, Resource};
+use crate::expr::kind::{Bool, Number, Text};
+use crate::expr::{Condition, Expr, Operand, Operands};
+use crate::iri::{IdSource, Iri, NodeId};
+use crate::meta::{PropertyMeta, ShapeMeta};
+use crate::registry;
+use crate::select::{Card, Field, Selection, SubSelect};
+use crate::shape::{Handle, Shape};
+
+/// One value: at most one node or literal is at the end of the path.
+#[derive(Clone, Copy, Debug)]
+pub enum One {}
+
+/// Any number of values.
+#[derive(Clone, Copy, Debug)]
+pub enum Many {}
+
+/// [`One`] or [`Many`].
+pub trait Cardinality: 'static {}
+impl Cardinality for One {}
+impl Cardinality for Many {}
+
+/// A filter on one segment of a path.
+#[derive(Clone, Debug)]
+pub struct PathFilter {
+    pub(crate) index: usize,
+    pub(crate) condition: Ast,
+}
+
+/// A path as it is being walked.
+#[derive(Clone, Debug)]
+pub struct Trail {
+    /// The name of the context the path starts at, instead of the subject.
+    pub(crate) context: Option<String>,
+    pub(crate) path: Segments,
+    /// The shape that the node at the end is read as.
+    pub(crate) shape: &'static ShapeMeta,
+    pub(crate) filter: Option<Arc<PathFilter>>,
+    pub(crate) problem: Option<String>,
+}
+
+impl Trail {
+    pub(crate) fn subject(shape: &'static ShapeMeta) -> Self {
+        Trail { context: None, path: Vec::new(), shape, filter: None, problem: None }
+    }
+
+    pub(crate) fn step(&self, property: &'static PropertyMeta, shape: &'static ShapeMeta) -> Self {
+        let mut next = self.clone();
+        next.path.push(property);
+        next.shape = shape;
+        next
+    }
+
+    pub(crate) fn fail(mut self, problem: impl Into<String>) -> Self {
+        self.problem.get_or_insert(problem.into());
+        self
+    }
+
+    /// The path as a value. A filter inside it has no place there and is left out.
+    pub(crate) fn to_ast(&self) -> Ast {
+        if let Some(problem) = &self.problem {
+            return Ast::Invalid(problem.clone());
+        }
+        match &self.context {
+            Some(name) => Ast::Context(name.clone(), self.path.last().map(|property| property.label.clone())),
+            None => Ast::Path(self.path.clone()),
+        }
+    }
+
+    pub(crate) fn labels(&self) -> String {
+        labels(&self.path)
+    }
+
+    fn filtered(mut self, condition: Ast) -> Self {
+        if self.context.is_some() {
+            return self.fail(context_problem("filtered"));
+        }
+        if self.filter.is_some() {
+            return self.fail("A path takes one filter(). To say more about the members, use any(), all() or none() inside it.");
+        }
+        self.filter = Some(Arc::new(PathFilter { index: self.path.len().saturating_sub(1), condition }));
+        self
+    }
+
+    pub(crate) fn quantified(&self, predicate: Ast, negated: bool) -> Ast {
+        if let Some(problem) = &self.problem {
+            return Ast::Invalid(problem.clone());
+        }
+        if self.context.is_some() {
+            return Ast::Invalid(context_problem("asked about its members"));
+        }
+        Ast::Quantified(Arc::new(Quantified {
+            path: self.path.clone(),
+            member: self.shape,
+            predicate,
+            negated,
+            chain: Vec::new(),
+        }))
+    }
+}
+
+pub(crate) fn labels(path: &[&'static PropertyMeta]) -> String {
+    path.iter().map(|property| property.label.as_str()).collect::<Vec<_>>().join(".")
+}
+
+pub(crate) fn context_problem(what: &str) -> String {
+    format!("A path that starts at a context is a value to compare with; it cannot be {what}.")
+}
+
+/// A literal property reached from the node of a query: text, a number, a boolean or a date.
+///
+/// `K` is the [kind](crate::expr::kind) of its values and `C` says whether there is [`One`] or
+/// [`Many`]. With one value it has all methods of an [`Expr`].
+#[must_use = "a property does nothing until a query uses it"]
+pub struct Prop<K, C = One> {
+    pub(crate) trail: Trail,
+    kind: PhantomData<fn() -> (K, C)>,
+}
+
+impl<K, C> Clone for Prop<K, C> {
+    fn clone(&self) -> Self {
+        Prop::new(self.trail.clone())
+    }
+}
+
+impl<K, C> std::fmt::Debug for Prop<K, C> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Prop({})", self.trail.labels())
+    }
+}
+
+impl<K, C> Prop<K, C> {
+    pub(crate) fn new(trail: Trail) -> Self {
+        Prop { trail, kind: PhantomData }
+    }
+
+    pub(crate) fn as_ast(&self) -> Ast {
+        self.trail.to_ast()
+    }
+
+    /// Reads only the values that meet a condition: `p.hobby().filter(|h| h.starts_with("C"))`.
+    pub fn filter<T: Condition>(&self, condition: impl FnOnce(Prop<K, One>) -> T) -> Prop<K, C> {
+        let member = Prop::new(Trail::subject(self.trail.shape));
+        Prop::new(self.trail.clone().filtered(condition(member).into_condition()))
+    }
+}
+
+impl<K> Prop<K, Many> {
+    /// Whether one of the values is this one.
+    pub fn eq(&self, value: impl Operand<K>) -> Expr<Bool> {
+        Expr::new(Ast::call("=", [self.as_ast(), value.into_ast()]))
+    }
+
+    /// How many values there are.
+    pub fn count(&self) -> Count {
+        Count::new(self.trail.clone())
+    }
+
+    /// The lowest value.
+    pub fn min(&self) -> Expr<K> {
+        Expr::new(Ast::call("min", [self.as_ast()]))
+    }
+
+    /// The highest value.
+    pub fn max(&self) -> Expr<K> {
+        Expr::new(Ast::call("max", [self.as_ast()]))
+    }
+}
+
+/// How many values a property has. In a select it is the count of that property; in a condition
+/// it is a number with all its methods.
+#[derive(Clone, Debug)]
+#[must_use = "a count does nothing until a query uses it"]
+pub struct Count {
+    pub(crate) trail: Trail,
+    number: Expr<Number>,
+}
+
+impl Count {
+    pub(crate) fn new(trail: Trail) -> Self {
+        let number = Expr::new(Ast::call("count", [trail.to_ast()]));
+        Count { trail, number }
+    }
+}
+
+impl Deref for Count {
+    type Target = Expr<Number>;
+    fn deref(&self) -> &Expr<Number> {
+        &self.number
+    }
+}
+
+/// A condition on the members of a relation, made by `any`, `all` or `none`.
+///
+/// When it is combined with other conditions, it goes first: `quantifier & condition`.
+#[derive(Clone, Debug)]
+#[must_use = "a condition does nothing until a query uses it"]
+pub struct Exists {
+    pub(crate) ast: Ast,
+}
+
+/// A node reached from the node of a query, read as the shape `S`.
+///
+/// Every shape has handles of its own with its properties as methods; they dereference to this
+/// type, so its methods work on all of them. Where a property has the name of a method here, the
+/// property wins; [`this`](Node::this) gets to the method.
+#[must_use = "a node does nothing until a query uses it"]
+pub struct Node<S, C = One> {
+    pub(crate) trail: Trail,
+    kind: PhantomData<fn() -> (S, C)>,
+}
+
+impl<S, C> Clone for Node<S, C> {
+    fn clone(&self) -> Self {
+        Node::new(self.trail.clone())
+    }
+}
+
+impl<S, C> std::fmt::Debug for Node<S, C> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Node({})", self.trail.labels())
+    }
+}
+
+impl<S, C> Node<S, C> {
+    pub(crate) fn new(trail: Trail) -> Self {
+        Node { trail, kind: PhantomData }
+    }
+
+    fn call(&self, name: &'static str, args: impl IntoIterator<Item = Ast>) -> Ast {
+        let mut all = vec![self.trail.to_ast()];
+        all.extend(args);
+        Ast::call(name, all)
+    }
+}
+
+impl<S: Shape, C: Cardinality> Node<S, C> {
+    /// What a closure about one of the nodes gets.
+    fn member(&self) -> S::Fields<S, One> {
+        Handle::wrap(Node::new(Trail::subject(self.trail.shape)))
+    }
+
+    /// The node itself, past any property that has the name of a method.
+    pub fn this(&self) -> Node<S, C> {
+        self.clone()
+    }
+
+    /// The `rdfs:label` every node can have.
+    pub fn label(&self) -> Prop<Text, C> {
+        Prop::new(self.trail.step(builtin::root_property("label"), builtin::root()))
+    }
+
+    /// The property `rdf:type`, as every shape has it. To read the types of a node, whatever its
+    /// shape, use [`types`](Self::types).
+    pub fn type_(&self) -> Node<Resource, Many> {
+        Node::new(self.trail.step(builtin::root_property("type"), builtin::root()))
+    }
+
+    /// The classes of the node.
+    pub fn types(&self) -> Node<Resource, Many> {
+        Node::new(self.trail.step(builtin::types_property(), builtin::root()))
+    }
+
+    /// Reads the node as another shape: `p.pets().cast::<Dog>().guard_dog_level()`.
+    pub fn cast<T: Shape>(&self) -> T::Fields<T, C> {
+        let mut trail = self.trail.clone();
+        trail.shape = T::shape();
+        Handle::wrap(Node::new(trail))
+    }
+
+    /// Selects properties of the node: `p.friends().select(|f| (f.name(), f.hobby()))`.
+    pub fn select<T: Selection>(&self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> SubSelect<S> {
+        SubSelect::new(self.trail.clone(), Some(fields(self.member()).into_fields()))
+    }
+
+    /// Selects every property of the node.
+    pub fn select_all(&self) -> SubSelect<S> {
+        let fields = self.trail.shape.all_properties().into_iter().map(Field::property);
+        SubSelect::new(self.trail.clone(), Some(fields.collect()))
+    }
+
+    /// Selects what a component needs: the fields of a [`FieldSet`](crate::FieldSet) or of a select.
+    pub fn preload(&self, card: &impl Card) -> SubSelect<S> {
+        // Core reads a preload past a filter on the same relation.
+        let trail = Trail { filter: None, ..self.trail.clone() };
+        SubSelect::card(trail, card)
+    }
+}
+
+impl<S: Shape> Node<S, One> {
+    /// Whether it is this node.
+    pub fn eq(&self, node: impl Operand<crate::expr::kind::Ref>) -> Expr<Bool> {
+        Expr::new(self.call("=", [node.into_ast()]))
+    }
+
+    /// Whether it is one of these nodes.
+    pub fn is_in(&self, nodes: impl Operands<crate::expr::kind::Ref>) -> Expr<Bool> {
+        Expr::new(self.call("in", nodes.into_asts()))
+    }
+
+    /// Whether it is none of these nodes.
+    pub fn not_in(&self, nodes: impl Operands<crate::expr::kind::Ref>) -> Expr<Bool> {
+        Expr::new(self.call("not-in", nodes.into_asts()))
+    }
+
+    /// Whether there is a node.
+    pub fn is_defined(&self) -> Expr<Bool> {
+        Expr::new(self.call("BOUND", []))
+    }
+
+    /// Whether there is no node.
+    pub fn is_not_defined(&self) -> Expr<Bool> {
+        Expr::new(self.call("BOUND", []).not())
+    }
+
+    /// The IRI of the node as text.
+    pub fn str(&self) -> Expr<Text> {
+        Expr::new(self.call("STR", []))
+    }
+
+    /// Whether it has a name.
+    pub fn is_iri(&self) -> Expr<Bool> {
+        Expr::new(self.call("isIRI", []))
+    }
+
+    /// Whether it is a node without a name.
+    pub fn is_blank(&self) -> Expr<Bool> {
+        Expr::new(self.call("isBlank", []))
+    }
+
+    /// How many different nodes there are.
+    pub fn count_distinct(&self) -> Expr<Number> {
+        Expr::new(self.call("count", []))
+    }
+}
+
+impl<S: Shape> Node<S, Many> {
+    /// Whether one of the nodes is this one.
+    pub fn eq(&self, node: impl Operand<crate::expr::kind::Ref>) -> Exists {
+        let predicate = Ast::call("=", [Ast::Path(Vec::new()), node.into_ast()]);
+        Exists { ast: self.trail.quantified(predicate, false) }
+    }
+
+    /// Holds when at least one of the nodes meets the condition.
+    pub fn any<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
+        let predicate = condition(self.member()).into_condition();
+        Exists { ast: self.trail.quantified(predicate, false) }
+    }
+
+    /// Holds when every node meets the condition, also when there is none.
+    pub fn all<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
+        let predicate = condition(self.member()).into_condition().not();
+        Exists { ast: self.trail.quantified(predicate, true) }
+    }
+
+    /// Holds when no node meets the condition.
+    pub fn none<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
+        let predicate = condition(self.member()).into_condition();
+        Exists { ast: self.trail.quantified(predicate, true) }
+    }
+
+    /// How many nodes there are.
+    pub fn count(&self) -> Count {
+        Count::new(self.trail.clone())
+    }
+
+    /// Goes on with the nodes that meet a condition:
+    /// `p.friends().filter(|f| f.hobby().eq("Chess")).name()`. A path takes one filter.
+    pub fn filter<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> S::Fields<S, Many> {
+        let condition = condition(self.member()).into_condition();
+        Handle::wrap(Node::new(self.trail.clone().filtered(condition)))
+    }
+}
+
+/// A property whose value is one ordered list. It is read and written as a whole, so it can be
+/// selected and set and has no methods to compare.
+#[must_use = "a property does nothing until a query uses it"]
+pub struct ListProp<T> {
+    pub(crate) trail: Trail,
+    kind: PhantomData<fn() -> T>,
+}
+
+impl<T> Clone for ListProp<T> {
+    fn clone(&self) -> Self {
+        ListProp::new(self.trail.clone())
+    }
+}
+
+impl<T> std::fmt::Debug for ListProp<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ListProp({})", self.trail.labels())
+    }
+}
+
+impl<T> ListProp<T> {
+    pub(crate) fn new(trail: Trail) -> Self {
+        ListProp { trail, kind: PhantomData }
+    }
+}
+
+/// A node that is known by name where the query runs, such as the user who asks.
+///
+/// Compare with it, or with one of its properties; read, update or delete it. The wire carries
+/// its name, and the receiver fills in the node.
+///
+/// ```
+/// # use linked_core::{prelude::*, Context};
+/// # #[derive(Shape)]
+/// # struct Person {
+/// #     #[property(path = "https://example.org/name")] name: Option<String>,
+/// #     #[property(path = "https://example.org/bestFriend")] best_friend: Option<Box<Person>>,
+/// # }
+/// let user = Person::context("user");
+/// let query = Person::select(|p| p.name()).filter(|p| p.best_friend().eq(&user) | p.name().eq(user.name()));
+/// # query.to_json().unwrap();
+/// ```
+///
+/// A context that already has a value ([`with_value`](Context::with_value)) gives its IRI where
+/// one node is read or updated, and its name everywhere else.
+pub struct Context<S: Shape = Resource> {
+    name: String,
+    value: Option<String>,
+    fields: S::Fields<S, One>,
+}
+
+impl<S: Shape> Clone for Context<S> {
+    fn clone(&self) -> Self {
+        Context { name: self.name.clone(), value: self.value.clone(), fields: self.fields.clone() }
+    }
+}
+
+impl<S: Shape> std::fmt::Debug for Context<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Context").field("name", &self.name).field("value", &self.value).finish()
+    }
+}
+
+impl<S: Shape> Context<S> {
+    /// The context with this name.
+    pub fn new(name: impl Into<String>) -> Self {
+        let name = name.into();
+        let trail = Trail { context: Some(name.clone()), ..Trail::subject(S::shape()) };
+        Context { name, value: None, fields: Handle::wrap(Node::new(trail)) }
+    }
+
+    /// The same context, with the node it stands for now.
+    pub fn with_value(mut self, node: impl Into<Iri>) -> Self {
+        self.value = Some(node.into().into());
+        self
+    }
+
+    pub(crate) fn marker(&self) -> Ast {
+        Ast::Context(self.name.clone(), None)
+    }
+}
+
+/// The properties of the node, to compare with: `f.name().eq(user.name())`.
+impl<S: Shape> Deref for Context<S> {
+    type Target = S::Fields<S, One>;
+    fn deref(&self) -> &Self::Target {
+        &self.fields
+    }
+}
+
+impl<S: Shape> From<&Context<S>> for NodeId {
+    fn from(context: &Context<S>) -> Self {
+        NodeId(IdSource::Context { name: context.name.clone(), value: context.value.clone() })
+    }
+}
+
+impl<S: Shape> From<Context<S>> for NodeId {
+    fn from(context: Context<S>) -> Self {
+        (&context).into()
+    }
+}
+
+/// The shape that members of a relation have on the wire when a condition names no other: the
+/// shape of its values, or the first shape for its class, or the root shape.
+pub(crate) fn member_shape(
+    property: Option<&'static PropertyMeta>,
+    read_as: &'static ShapeMeta,
+) -> &'static ShapeMeta {
+    let Some(property) = property else {
+        return read_as;
+    };
+    if let Some(shape) = property.value_shape() {
+        return shape;
+    }
+    let Some(class) = property.class() else {
+        return builtin::root();
+    };
+    match registry::shape_for_class(class) {
+        Some(shape) => shape,
+        // A shape that was never registered can still be the one for the class.
+        None if read_as.target_class() == Some(class) => read_as,
+        None => builtin::root(),
+    }
+}

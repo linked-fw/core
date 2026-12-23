@@ -1,0 +1,200 @@
+use crate::builtin::{self, Anything, Resource};
+use crate::date::{Date, DateTime};
+use crate::expr::kind::{Bool, Moment, Number, Text};
+use crate::handle::{Cardinality, ListProp, Many, Node, Prop, Trail};
+use crate::iri::{xsd, Iri};
+use crate::meta::{FieldSpec, ShapeMeta, ValueSpec};
+use crate::mutation::{Literals, Nodes};
+
+/// A type that one value of a property can have.
+///
+/// | Type | Values |
+/// | --- | --- |
+/// | `String` | literals; no datatype unless the declaration names one |
+/// | `i32`, `i64`, `u32`, `u64` | `xsd:integer` |
+/// | `f32`, `f64` | `xsd:double` |
+/// | `bool` | `xsd:boolean` |
+/// | [`DateTime`], [`Date`] | `xsd:dateTime`, `xsd:date` |
+/// | [`Resource`], [`Iri`] | nodes of any shape |
+/// | [`Anything`] | nodes and literals |
+/// | a shape | nodes of that shape |
+#[diagnostic::on_unimplemented(
+    message = "a property cannot hold values of the type `{Self}`",
+    label = "expected `String`, a number, `bool`, `DateTime`, `Date`, `Resource` or a struct with `#[derive(Shape)]`"
+)]
+pub trait ValueType {
+    /// How a query reads the property.
+    type Handle<C: Cardinality>;
+    /// What a mutation can store in it.
+    type Slot;
+    #[doc(hidden)]
+    fn value() -> ValueSpec;
+    #[doc(hidden)]
+    fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C>;
+    /// The shape its nodes are read as; the root shape for literals, which have no properties.
+    #[doc(hidden)]
+    fn reads_as() -> &'static ShapeMeta {
+        builtin::root()
+    }
+}
+
+/// The type of a field in a shape: a [`ValueType`] for exactly one value, `Option` for at most
+/// one, `Vec` for any number, and [`List`] for one ordered list.
+#[diagnostic::on_unimplemented(
+    message = "a shape cannot have a property of the type `{Self}`",
+    label = "expected a value type, or `Option`, `Vec` or `List` of one",
+    note = "value types are `String`, the numbers, `bool`, `DateTime`, `Date`, `Resource` and structs with `#[derive(Shape)]`"
+)]
+pub trait FieldType {
+    /// How a query reads the property of a node that is there `C` times.
+    type Handle<C: Cardinality>;
+    #[doc(hidden)]
+    const LIST: bool = false;
+    #[doc(hidden)]
+    fn spec() -> FieldSpec;
+    #[doc(hidden)]
+    fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C>;
+    #[doc(hidden)]
+    fn reads_as() -> &'static ShapeMeta;
+}
+
+/// The type of a property whose value is one `rdf:List`: ordered, read and written as a whole.
+/// `Vec` is for a property with several values, which have no order.
+#[derive(Clone, Copy, Debug)]
+pub enum List<T> {
+    #[doc(hidden)]
+    Never(std::convert::Infallible, std::marker::PhantomData<T>),
+}
+
+fn spec(value: ValueSpec, min_count: Option<u32>, max_count: Option<u32>) -> FieldSpec {
+    FieldSpec { value, min_count, max_count, list: false }
+}
+
+impl<T: ValueType> FieldType for T {
+    type Handle<C: Cardinality> = T::Handle<C>;
+    fn spec() -> FieldSpec {
+        spec(T::value(), Some(1), Some(1))
+    }
+    fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C> {
+        T::handle(trail)
+    }
+    fn reads_as() -> &'static ShapeMeta {
+        T::reads_as()
+    }
+}
+
+impl<T: ValueType> FieldType for Option<T> {
+    type Handle<C: Cardinality> = T::Handle<C>;
+    fn spec() -> FieldSpec {
+        spec(T::value(), None, Some(1))
+    }
+    fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C> {
+        T::handle(trail)
+    }
+    fn reads_as() -> &'static ShapeMeta {
+        T::reads_as()
+    }
+}
+
+impl<T: ValueType> FieldType for Vec<T> {
+    type Handle<C: Cardinality> = T::Handle<Many>;
+    fn spec() -> FieldSpec {
+        spec(T::value(), None, None)
+    }
+    fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C> {
+        T::handle(trail)
+    }
+    fn reads_as() -> &'static ShapeMeta {
+        T::reads_as()
+    }
+}
+
+impl<T: ListMember> FieldType for List<T> {
+    type Handle<C: Cardinality> = ListProp<T>;
+    const LIST: bool = true;
+    fn spec() -> FieldSpec {
+        FieldSpec { list: true, ..spec(T::value(), None, Some(1)) }
+    }
+    fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C> {
+        ListProp::new(trail)
+    }
+    fn reads_as() -> &'static ShapeMeta {
+        builtin::list()
+    }
+}
+
+/// A type that the members of a [`List`] can have: any [`ValueType`] but a shape. A list holds
+/// literals or references, and says nothing about the shape of what it refers to.
+#[diagnostic::on_unimplemented(
+    message = "a `List` cannot have members of the type `{Self}`",
+    label = "expected a literal type, `Resource` or `Anything`",
+    note = "a list of nodes is a `List<Resource>`; its members are read as a shape with a query of their own"
+)]
+pub trait ListMember: ValueType {}
+impl ListMember for Anything {}
+impl ListMember for Resource {}
+impl ListMember for Iri {}
+
+macro_rules! literals {
+    ($($type:ty => $kind:ty, $datatype:expr;)*) => {$(
+        impl ListMember for $type {}
+        impl ValueType for $type {
+            type Handle<C: Cardinality> = Prop<$kind, C>;
+            type Slot = Literals<$kind>;
+            fn value() -> ValueSpec {
+                ValueSpec::literal($datatype)
+            }
+            fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C> {
+                Prop::new(trail)
+            }
+        }
+    )*};
+}
+literals! {
+    String => Text, None;
+    i32 => Number, Some(xsd::INTEGER);
+    i64 => Number, Some(xsd::INTEGER);
+    u32 => Number, Some(xsd::INTEGER);
+    u64 => Number, Some(xsd::INTEGER);
+    f32 => Number, Some(xsd::DOUBLE);
+    f64 => Number, Some(xsd::DOUBLE);
+    bool => Bool, Some(xsd::BOOLEAN);
+    DateTime => Moment, Some(xsd::DATE_TIME);
+    Date => Moment, Some(xsd::DATE);
+}
+
+macro_rules! nodes {
+    ($($type:ty => $shape:ty, $value:expr;)*) => {$(
+        impl ValueType for $type {
+            type Handle<C: Cardinality> = Node<$shape, C>;
+            type Slot = Nodes<$shape>;
+            fn value() -> ValueSpec {
+                $value
+            }
+            fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C> {
+                Node::new(trail)
+            }
+        }
+    )*};
+}
+nodes! {
+    Resource => Resource, ValueSpec::node();
+    Iri => Resource, ValueSpec::node();
+    Anything => Anything, ValueSpec::anything();
+}
+
+/// A box changes nothing: `Option<Box<Person>>` is `Option<Person>`, for a struct that is used as
+/// a value too and has to have a size.
+impl<T: ValueType> ValueType for Box<T> {
+    type Handle<C: Cardinality> = T::Handle<C>;
+    type Slot = T::Slot;
+    fn value() -> ValueSpec {
+        T::value()
+    }
+    fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C> {
+        T::handle(trail)
+    }
+    fn reads_as() -> &'static ShapeMeta {
+        T::reads_as()
+    }
+}

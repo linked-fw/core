@@ -1,0 +1,286 @@
+//! The shapes of the contract, `shapes.json`, as a developer would declare them.
+#![allow(dead_code)]
+
+use linked_core::prelude::*;
+use linked_core::{iri, xsd, Anything, Date, DateTime, Iri, List, Package, Resource};
+
+pub const CORE: Package = Package::new("@_linked/core");
+pub const FIELD_NOTES: Package = Package::new("@example/Field_Notes");
+pub const ACME: Package = Package::new("acme.inventory").base_uri("https://acme.example.org/");
+
+fn prop(local: &str) -> Iri {
+    iri(format!("https://example.org/props/{local}"))
+}
+
+fn class(local: &str) -> Iri {
+    iri(format!("https://example.org/types/{local}"))
+}
+
+fn pp(local: &str) -> Iri {
+    iri(format!("linked://pp/{local}"))
+}
+
+pub fn field(local: &str) -> Iri {
+    iri(format!("https://example.org/field/{local}"))
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, target_class = class("Person"))]
+pub struct Person {
+    #[property(path = prop("name"))]
+    name: Option<String>,
+    #[property(path = prop("hobby"))]
+    hobby: Option<String>,
+    #[property(path = prop("nickName"))]
+    nick_names: Vec<String>,
+    #[property(path = prop("birthDate"))]
+    birth_date: Option<DateTime>,
+    #[property(path = prop("isRealPerson"))]
+    is_real_person: Option<bool>,
+    #[property(path = prop("bestFriend"))]
+    best_friend: Option<Box<Person>>,
+    #[property(path = prop("hasFriend"))]
+    friends: Vec<Person>,
+    #[property(path = prop("hasPet"))]
+    pets: Vec<Pet>,
+    #[property(path = prop("hasPet"))]
+    first_pet: Option<Pet>,
+    #[property(path = prop("pluralTestProp"))]
+    plural_test_prop: Vec<Person>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Person, target_class = class("Employee"))]
+pub struct Employee {
+    #[property(path = prop("name"))]
+    name: Option<String>,
+    #[property(path = prop("bestFriend"))]
+    best_friend: Option<Box<Employee>>,
+    #[property(path = prop("employeeDepartment"))]
+    department: Option<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, target_class = class("Pet"))]
+pub struct Pet {
+    #[property(path = prop("bestFriend"))]
+    best_friend: Option<Box<Pet>>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Pet, target_class = class("Dog"))]
+pub struct Dog {
+    #[property(path = prop("guardDogLevel"))]
+    guard_dog_level: Option<i32>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, target_class = class("Metric"))]
+pub struct Metric {
+    #[property(path = prop("metricScore"), datatype = xsd::DECIMAL)]
+    score: Option<f64>,
+    #[property(path = prop("metricRating"))]
+    rating: Option<f64>,
+    #[property(path = prop("metricViews"), datatype = xsd::LONG)]
+    views: Option<i64>,
+    #[property(path = prop("metricCount"))]
+    count: Option<i32>,
+    #[property(path = prop("metricJoinedOn"))]
+    joined_on: Option<Date>,
+    #[property(path = prop("metricScores"), datatype = xsd::DECIMAL)]
+    scores: Vec<f64>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, target_class = pp("Node"))]
+pub struct PathNode {
+    /// The name of who this node knows.
+    #[property(path = [pp("knows"), pp("name")])]
+    friend_name: Option<String>,
+    #[property(path = alt([pp("email"), pp("phone")]))]
+    contact: Vec<String>,
+    /// The name of who knows this node.
+    #[property(path = [inv(pp("knows")), pp("name").into()])]
+    known_by_name: Option<String>,
+    #[property(path = [one_or_more(pp("manages")), pp("name").into()])]
+    report_names: Vec<String>,
+    #[property(path = [zero_or_more(pp("knows")), pp("name").into()])]
+    knows_chain_names: Vec<String>,
+    #[property(path = [zero_or_one(pp("knows")), pp("name").into()])]
+    maybe_known_names: Vec<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("Topic"), description = "A subject a note is about.")]
+pub struct Topic {
+    #[property(path = field("topicName"))]
+    name: Option<String>,
+    #[property(path = field("broader"))]
+    broader: Vec<Topic>,
+}
+
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("Section"), dependent)]
+pub struct Section {
+    #[property(path = field("heading"), datatype = xsd::STRING)]
+    heading: String,
+    #[property(path = field("position"))]
+    position: Option<i32>,
+    #[property(path = field("subsection"), contains)]
+    subsections: Vec<Section>,
+}
+
+#[derive(Shape)]
+#[shape(
+    package = FIELD_NOTES,
+    target_class = field("Entry"),
+    description = "Anything with a code.",
+    shared_target_class
+)]
+pub struct Entry {
+    #[property(
+        path = "field:code",
+        datatype = xsd::STRING,
+        name = "Code",
+        description = "The code printed on the label.",
+        pattern = r"^[a-z]{2}-\d+$",
+        pattern_flags = "i",
+        min_length = 4,
+        max_length = 12,
+        order = 1,
+        group = field("IdentityGroup"),
+        display_rank = 1
+    )]
+    code: String,
+    #[property(path = field("createdAt"), display_hidden)]
+    created_at: Option<DateTime>,
+    #[property(path = field("remark"), deactivated)]
+    remarks: Vec<String>,
+    #[property(path = field("legacyId"))]
+    legacy_id: Option<String>,
+}
+
+#[derive(Shape)]
+#[shape(
+    package = FIELD_NOTES,
+    extends = Entry,
+    target_class = field("Article"),
+    closed,
+    ignored_properties = [field("importedFrom")]
+)]
+pub struct Article {
+    #[property(path = field("title"), datatype = xsd::STRING, min_length = 1)]
+    title: String,
+    #[property(path = field("status"), one_of = ["draft", "published", "archived"], default = "draft")]
+    status: Option<String>,
+    #[property(path = field("rating"), datatype = xsd::DECIMAL, min_inclusive = 0, max_inclusive = 5)]
+    rating: Option<f64>,
+    #[property(path = field("wordCount"), min_exclusive = 0, max_exclusive = 1_000_000)]
+    word_count: Option<i32>,
+    #[property(path = field("tag"), disjoint = field("title"))]
+    tags: Vec<String>,
+    #[property(path = field("published"))]
+    published: Option<bool>,
+    #[property(
+        path = field("publishedOn"),
+        less_than_or_equals = field("updatedAt"),
+        less_than = field("expiresAt")
+    )]
+    published_on: Option<Date>,
+    #[property(path = field("updatedAt"))]
+    updated_at: Option<DateTime>,
+    #[property(path = field("embargo"), datatype = xsd::TIME)]
+    embargo: Option<String>,
+    #[property(path = field("author"))]
+    author: Option<Person>,
+    #[property(path = field("section"), contains, sort_by = field("position"))]
+    sections: Vec<Section>,
+    #[property(path = field("related"))]
+    related: Vec<Article>,
+    #[property(path = field("topic"), class = field("Topic"))]
+    topics: Vec<Resource>,
+    #[property(path = field("mainTopic"), class = field("Topic"))]
+    main_topic: Option<Resource>,
+    #[property(path = field("license"), one_of = [field("CC0"), field("CC-BY")])]
+    license: Option<Resource>,
+    #[property(path = field("publisher"), has_value = field("FieldPress"))]
+    publisher: Option<Resource>,
+    #[property(path = field("source"), node_kind = IriOrLiteral)]
+    sources: Vec<Anything>,
+    #[property(path = field("location"), node_kind = BlankNodeOrIri)]
+    location: Option<Resource>,
+    #[property(path = field("extra"))]
+    extra: Vec<Anything>,
+    #[property(path = field("keyword"))]
+    keywords: List<String>,
+    #[property(path = field("contributor"))]
+    contributors: List<Resource>,
+    #[property(path = field("reference"))]
+    references: List<Anything>,
+}
+
+#[derive(Shape)]
+#[shape(name = "PressRelease", package = FIELD_NOTES, extends = Article, target_class = field("PressRelease"))]
+pub struct PressReleaseShape {
+    #[property(path = field("title"), max_length = 80)]
+    title: String,
+    #[property(path = field("contact"), datatype = xsd::STRING, min_count = 1, max_count = 3)]
+    contacts: Vec<String>,
+    #[property(disallow)]
+    legacy_id: Option<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("Route"))]
+pub struct Route {
+    #[property(path = "https://example.org/field/iri")]
+    iri: Option<String>,
+    #[property(path = "field:prefixed")]
+    prefixed: Option<String>,
+    #[property(path = "field:a/field:b")]
+    sequence: Vec<String>,
+    #[property(path = [field("a"), field("b"), field("c")])]
+    sequence_list: Vec<String>,
+    #[property(path = "field:a|field:b/field:c")]
+    alternative: Vec<String>,
+    #[property(path = "^field:next")]
+    previous: Vec<Route>,
+    #[property(path = "field:next*")]
+    zero_or_more: Vec<Route>,
+    #[property(path = "field:next+")]
+    one_or_more: Vec<Route>,
+    #[property(path = "field:next?")]
+    zero_or_one: Vec<Route>,
+    #[property(path = "!(field:next|^field:next)")]
+    negated: Vec<Route>,
+    #[property(path = "(field:a|^field:b)/<https://example.org/field/c>+")]
+    grouped: Vec<String>,
+    #[property(path = "<urn:field:d>")]
+    bracketed: Option<String>,
+    #[property(path = alt([inv(field("a")), zero_or_one([field("b"), field("c")])]))]
+    structured: Vec<String>,
+    #[property(path = field("alias"), equals = field("iri"))]
+    aliases: Vec<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = ACME)]
+pub struct Part {
+    #[property(path = field("sku"))]
+    sku: Option<String>,
+}
+
+/// Registers what the queries need: prefixes, and the shapes that are found by class or by IRI.
+pub fn set_up() {
+    linked_core::register_prefix("field", "https://example.org/field/");
+    linked_core::register_prefix("ex", "https://data.example.org/");
+    use linked_core::registry::register;
+    register::<Employee>();
+    register::<Dog>();
+    register::<Metric>();
+    register::<PathNode>();
+    register::<Topic>();
+    register::<PressReleaseShape>();
+    register::<Route>();
+    register::<Part>();
+}

@@ -1,0 +1,32 @@
+[package]
+name = "linked-core"
+description = "Typed queries over linked data: declare shapes as structs, write queries, get DSL-JSON."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "../README.md"
+
+[features]
+# `From` conversions between `DateTime`/`Date` and the types of these crates.
+chrono = ["dep:chrono"]
+time = ["dep:time"]
+
+[dependencies]
+linked-core-derive = { path = "../linked-core-derive", version = "0.1.0" }
+regress = { version = "0.10", default-features = false, features = ["std"] }
+chrono = { version = "0.4", optional = true, default-features = false }
+time = { version = "0.3", optional = true, default-features = false }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+trybuild = "1"
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
