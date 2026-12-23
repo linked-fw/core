@@ -43,7 +43,8 @@ impl Feature {
         let cases = file["cases"].as_array().expect("a list of cases");
         let expected = cases.iter().map(|case| {
             let case_id = case["id"].as_str().expect("an id");
-            let name = case_id.strip_prefix(id).and_then(|rest| rest.strip_prefix('/')).expect("feature/case");
+            let name =
+                case_id.strip_prefix(id).and_then(|rest| rest.strip_prefix('/')).expect("feature/case");
             let wire = case["wire"].as_str().map(str::to_owned);
             assert_ne!(wire.is_some(), case.get("error").is_some(), "{case_id} has JSON or an error");
             (name.to_owned(), wire)
