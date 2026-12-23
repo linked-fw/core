@@ -55,6 +55,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-      - run: cargo test --locked --all-features --lib --test contract --test dsl
+      - run: cargo test --locked --all-features --lib --test contract --test dsl --test readme
       - run: cargo test --locked --all-features --doc
       - run: cargo check --locked

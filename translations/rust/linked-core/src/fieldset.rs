@@ -241,8 +241,8 @@ pub struct Nested<'a, T> {
 }
 
 /// Puts fields under a relation in a selection by name: `nested("friends", ["name", "hobby"])` is
-/// `"friends.name"` and `"friends.hobby"`. Of a [`FieldSet`] only the paths are taken, with their
-/// filters.
+/// `"friends.name"` and `"friends.hobby"`. A [`FieldSet`] can hold more than
+/// paths; what has no place under a relation is refused.
 pub fn nested<T: FieldItems>(relation: &str, items: T) -> Nested<'_, T> {
     Nested { relation, items }
 }
@@ -257,21 +257,33 @@ impl<T: FieldItems> FieldItem for Nested<'_, T> {
             )
         })?;
         let fields = self.items.resolve(inner)?;
-        Ok(fields
-            .into_iter()
-            .map(|field| {
-                let path = base.iter().copied().chain(field.segments().iter().copied()).collect();
-                let filter = match &field.item {
-                    Item::Path(trail) | Item::Sub(trail, _) => trail.filter.as_ref(),
-                    _ => None,
-                };
-                let filter = filter.map(|filter| {
-                    let index = filter.index + base.len();
-                    std::sync::Arc::new(PathFilter { index, condition: filter.condition.clone() })
-                });
-                Field::new(Item::Path(Trail { path, filter, ..Trail::subject(builtin::root()) }))
-            })
-            .collect())
+        let nest = |field: Field| {
+            let lost = |what: &str| {
+                Err(format!(
+                    "nested() takes paths, and would lose {what} on '{}'. Use a sub-select in a closure: \
+                     `p.{}().select(…)`.",
+                    field.path_text(),
+                    self.relation
+                ))
+            };
+            let Item::Path(trail) = &field.item else { return lost("a computed value, count or sub-select") };
+            if field.name.is_some() {
+                return lost("the name");
+            }
+            let filter = match &trail.filter {
+                Some(filter) if filter.index + 1 != trail.path.len() => {
+                    return lost("the place of the filter");
+                }
+                Some(filter) => Some(std::sync::Arc::new(PathFilter {
+                    index: filter.index + base.len(),
+                    condition: filter.condition.clone(),
+                })),
+                None => None,
+            };
+            let path = base.iter().chain(&trail.path).copied().collect();
+            Ok(Field::new(Item::Path(Trail { path, filter, ..Trail::subject(builtin::root()) })))
+        };
+        fields.into_iter().map(nest).collect()
     }
 }
 

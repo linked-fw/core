@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::task::{Context as TaskContext, Poll, Waker};
 
 use linked_core::{expr, prelude::*, registry};
-use linked_core::{Context, Dataset, Date, DateTime, QueryKind, Request, Select};
+use linked_core::{nested, Context, Dataset, Date, DateTime, FieldSet, QueryKind, Request, Select};
 
 #[derive(Shape)]
 #[shape(target_class = "https://example.org/Person")]
@@ -173,6 +173,23 @@ fn a_filter_that_would_be_lost_is_refused() {
     ] {
         let text = refusal(query);
         assert!(text.contains("friends") && text.contains("filter"), "{text}");
+    }
+}
+
+#[test]
+fn what_a_nested_field_set_would_lose_is_refused() {
+    let under = |set: FieldSet| FieldSet::labels::<Person>([nested("friends", set)]).to_json();
+    assert!(under(Person::fields(|p| (p.name(), p.friends().filter(|f| f.retired()))))
+        .expect("paths")
+        .contains(r#""whereIndex":1"#));
+    for set in [
+        Person::fields(|p| p.name().len()),
+        Person::fields(|p| p.friends().count()),
+        Person::fields(|p| p.friends().select(|f| f.name())),
+        Person::fields(|p| p.name().named("who")),
+        Person::fields(|p| p.friends().filter(|f| f.retired()).name()),
+    ] {
+        assert!(under(set).expect_err("a refusal").to_string().contains("would lose"));
     }
 }
 

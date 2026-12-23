@@ -1,0 +1,200 @@
+//! The examples of README.md, whole. The test below fails when the two differ.
+#![allow(dead_code, unused_must_use, unused_variables)]
+
+const EXAMPLES: &str = include_str!("readme.rs");
+
+#[test]
+fn the_examples_of_the_readme_are_these() {
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let examples = words(EXAMPLES);
+    let readme = include_str!("../../README.md");
+    let blocks: Vec<_> =
+        readme.split("```rust\n").skip(1).filter_map(|rest| rest.split("```").next()).collect();
+    assert!(!blocks.is_empty());
+    for block in blocks {
+        for part in block.split("\n\n") {
+            assert!(examples.contains(&words(part)), "not in tests/readme.rs:\n{part}");
+        }
+    }
+}
+
+#[test]
+fn first() {
+    use linked_core::prelude::*;
+
+    #[derive(Shape)]
+    #[shape(target_class = "https://example.org/Person")]
+    struct Person {
+        #[property(path = "https://example.org/name")]
+        name: String,
+        #[property(path = "https://example.org/hobby")]
+        hobby: Option<String>,
+        #[property(path = "https://example.org/bestFriend")]
+        best_friend: Option<Box<Person>>,
+        #[property(path = "https://example.org/friends")]
+        friends: Vec<Person>,
+    }
+
+    fn main() -> Result<(), linked_core::Error> {
+        let query = Person::select(|p| (p.name(), p.friends().name()))
+            .filter(|p| p.name().eq("Semmy") & p.friends().any(|f| f.hobby().eq("Chess")))
+            .order_by(|p| p.name())
+            .limit(20);
+
+        println!("{}", query.to_json()?);
+        Ok(())
+    }
+    main().expect("a valid query");
+}
+
+#[test]
+fn shapes() {
+    use linked_core::prelude::*;
+    #[derive(Shape)]
+    struct Person {
+        #[property(path = "https://example.org/name")]
+        name: String,
+    }
+    #[derive(Shape)]
+    #[shape(extends = Person, target_class = "https://example.org/Employee")]
+    struct Employee {
+        #[property(path = "https://example.org/salary")]
+        salary: Option<i32>,
+    }
+
+    let query = Employee::select(|e| (e.name(), e.salary()));
+}
+
+#[test]
+fn reading() {
+    use linked_core::prelude::*;
+    #[derive(Shape)]
+    struct Pet {}
+    #[derive(Shape)]
+    #[shape(extends = Pet)]
+    struct Dog {
+        #[property(path = "https://example.org/level")]
+        guard_level: Option<i32>,
+    }
+    #[derive(Shape)]
+    struct Person {
+        #[property(path = "https://example.org/name")]
+        name: String,
+        #[property(path = "https://example.org/hobby")]
+        hobby: Option<String>,
+        #[property(path = "https://example.org/friends")]
+        friends: Vec<Person>,
+        #[property(path = "https://example.org/pets")]
+        pets: Vec<Pet>,
+    }
+    // Named results, a sub-select with its own order and page, a count, a cast, a computed value.
+    Person::select(|p| {
+        fields! {
+            who: p.name(),
+            friends: p.friends().select(|f| (f.name(), f.hobby())).order_by(|f| f.name()).limit(3),
+            popularity: p.friends().count(),
+            guards: p.pets().cast::<Dog>().guard_level(),
+            shout: p.name().to_uppercase(),
+        }
+    });
+
+    // Only some of the friends.
+    Person::select(|p| p.friends().filter(|f| f.hobby().eq("Chess")).name());
+
+    // Conditions: `&`, `|`, `!`, comparisons, `is_in`, `any`, `all`, `none`.
+    Person::query().filter(|p| !p.hobby().is_in(["Chess", "Go"]) | p.friends().count().gt(10));
+
+    // One node, some nodes, everything but.
+    Person::get("https://example.org/moa");
+    Person::select_all().for_nodes(["https://example.org/moa", "https://example.org/kim"]);
+    Person::query().minus(|p| p.friends());
+
+    // How many, and whether there are any.
+    Person::query().filter(|p| p.hobby().is_defined()).count();
+    Person::exists("https://example.org/moa");
+
+    // Groups.
+    Person::select(|p| fields! { hobby: p.hobby(), n: linked_core::expr::count() })
+        .group_by(["hobby"])
+        .having("n", |n| n.gt(1))
+        .order_by_desc(["n"]);
+}
+
+#[test]
+fn writing() {
+    use linked_core::prelude::*;
+    #[derive(Shape)]
+    struct Person {
+        #[property(path = "https://example.org/name")]
+        name: String,
+        #[property(path = "https://example.org/hobby")]
+        hobby: Option<String>,
+        #[property(path = "https://example.org/visits")]
+        visits: Option<i32>,
+        #[property(path = "https://example.org/bestFriend")]
+        best_friend: Option<Box<Person>>,
+        #[property(path = "https://example.org/friends")]
+        friends: Vec<Person>,
+    }
+    Person::create(|p| {
+        (
+            p.name().set("Moa"),
+            p.best_friend().set(Person::node(|f| f.name().set("Kim"))),
+            p.friends().set([iri("https://example.org/semmy")]),
+        )
+    });
+
+    Person::update(|p| {
+        (
+            p.hobby().unset(),
+            p.visits().set(p.visits() + 1),
+            p.friends().add(iri("https://example.org/jinx")),
+            p.friends().remove(iri("https://example.org/semmy")),
+        )
+    })
+    .for_node("https://example.org/moa");
+
+    Person::upsert(|p| p.name().set("Moa")).for_node("https://example.org/moa");
+    Person::delete_where(|p| p.visits().lt(1));
+}
+
+#[test]
+fn run_time() {
+    use linked_core::{prelude::*, registry, Select};
+    #[derive(Shape)]
+    #[shape(package = "@example/people")]
+    struct Person {
+        #[property(path = "https://example.org/name")]
+        name: String,
+    }
+
+    registry::register::<Person>();
+    Select::from_iri("https://linked.cm/shape/people/Person")
+        .select_fields(["name"])
+        .filter(|p| p.value("name").eq("Moa"));
+}
+
+#[test]
+fn sending() {
+    use linked_core::{prelude::*, Dataset, Request};
+    #[derive(Shape)]
+    struct Person {
+        #[property(path = "https://example.org/name")]
+        name: String,
+    }
+
+    struct Endpoint;
+
+    impl Dataset for Endpoint {
+        type Error = std::io::Error;
+
+        async fn send(&self, request: Request) -> Result<String, Self::Error> {
+            // Post `request.json` with a client of your choice.
+            Ok("[]".to_owned())
+        }
+    }
+
+    async fn names(store: &Endpoint) -> Result<String, Box<dyn std::error::Error>> {
+        Ok(Person::select(|p| p.name()).send(store).await?)
+    }
+}

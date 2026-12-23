@@ -2,7 +2,7 @@
 //!
 //! Most properties name one IRI or a path in SPARQL notation, checked while your program compiles:
 //!
-//! ```ignore
+//! ```text
 //! #[property(path = "ex:knows/ex:name")]
 //! ```
 //!

@@ -361,6 +361,9 @@ impl<S: Shape> Node<S, Many> {
     }
 
     /// Holds when at least one of the nodes meets the condition.
+    ///
+    /// Paths on the wire start at the node the closure is about. A property of an outer node that is
+    /// used inside is written the same way, so the store reads it off the inner node.
     pub fn any<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
         let predicate = condition(self.member()).into_condition();
         Exists { ast: self.trail.quantified(predicate, false) }
