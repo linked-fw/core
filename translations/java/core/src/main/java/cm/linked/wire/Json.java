@@ -4,12 +4,14 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * Writes JSON as {@code JSON.stringify} does, byte for byte: no spaces, keys in the order of the map, numbers as
+ * Writes JSON as {@code JSON.stringify} does, byte for byte: no spaces, keys in the order of the map except
+ * that array indexes go first, numbers as
  * ECMAScript prints them, and no escape that is not needed.
  */
 public final class Json {
@@ -32,7 +34,7 @@ public final class Json {
         if (value instanceof Map<?, ?> map) {
             out.append('{');
             String separator = "";
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
+            for (Map.Entry<?, ?> entry : inOrder(map)) {
                 out.append(separator);
                 appendString(out, (String) entry.getKey());
                 out.append(':');
@@ -59,6 +61,27 @@ public final class Json {
             throw new IllegalArgumentException(
                     "Cannot write a " + value.getClass().getName() + " as JSON.");
         }
+    }
+
+    /** The entries as a JavaScript object has them: names that are array indexes first, ascending, then the rest. */
+    private static List<? extends Map.Entry<?, ?>> inOrder(Map<?, ?> map) {
+        return map.entrySet().stream()
+                .sorted(Comparator.comparingLong(entry -> indexOf((String) entry.getKey())))
+                .toList();
+    }
+
+    /** The array index a name is to JavaScript, such as 12 for {@code "12"}; the greatest long for any other name. */
+    public static long indexOf(String name) {
+        if (name == null || name.isEmpty() || name.length() > 10 || (name.length() > 1 && name.charAt(0) == '0')) {
+            return Long.MAX_VALUE;
+        }
+        for (int i = 0; i < name.length(); i++) {
+            if (name.charAt(i) < '0' || name.charAt(i) > '9') {
+                return Long.MAX_VALUE;
+            }
+        }
+        long index = Long.parseLong(name);
+        return index < 4294967295L ? index : Long.MAX_VALUE;
     }
 
     private static void appendString(StringBuilder out, String text) {

@@ -65,26 +65,15 @@ public final class Route {
         return new Route(path, shape, new Filter(condition, path.segments().size() - 1, scope), context);
     }
 
-    /**
-     * The shape the members at this place have by themselves: the value shape, the shape of the class the relation
-     * names, or the root.
-     */
-    ShapeDefinition naturalShape() {
-        return naturalShape(path.last());
-    }
-
-    private static ShapeDefinition naturalShape(PropertyDefinition last) {
-        if (last != null && last.valueShape() != null) {
-            return last.valueShape();
+    /** The shape a relation says its values have: the value shape, or that of its class; {@code null} without either. */
+    static ShapeDefinition declaredShape(PropertyDefinition relation) {
+        if (relation.label().equals("$type")) {
+            return Shape_.SHAPE.definition();
         }
-        if (last != null && last.valueClass() != null) {
-            ShapeDefinition ofClass =
-                    ShapeRegistry.findByTargetClass(last.valueClass()).orElse(null);
-            if (ofClass != null) {
-                return ofClass;
-            }
+        if (relation.valueShape() != null || relation.valueClass() == null) {
+            return relation.valueShape();
         }
-        return Shape_.SHAPE.definition();
+        return ShapeRegistry.findByTargetClass(relation.valueClass()).orElse(null);
     }
 
     /** The filter, for a key to sort by. */
@@ -92,8 +81,9 @@ public final class Route {
         if (filter == null || filter.scope() != null) {
             return filter;
         }
-        ShapeDefinition scope = naturalShape(path.segments().get(filter.segment()));
-        return new Filter(filter.condition(), filter.segment(), scope);
+        ShapeDefinition declared = declaredShape(path.segments().get(filter.segment()));
+        return new Filter(
+                filter.condition(), filter.segment(), declared == null ? Shape_.SHAPE.definition() : declared);
     }
 
     /** The place as something to compare or compute with. */

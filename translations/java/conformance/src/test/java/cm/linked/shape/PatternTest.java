@@ -1,0 +1,94 @@
+package cm.linked.shape;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** Patterns match what they match in JavaScript, where Java alone would say otherwise. */
+class PatternTest {
+
+    private static boolean matches(String pattern, String flags, String text) {
+        return ShapeDefinition.builder(new PackageInfo("@acme/patterns"), "Holder")
+                .parent(Shape_.SHAPE.definition())
+                .property(PropertyDefinition.literal("p")
+                        .path("https://example.org/p")
+                        .pattern(pattern, flags))
+                .build()
+                .property("p")
+                .matchesPattern(text);
+    }
+
+    static Arguments[] matches() {
+        return new Arguments[] {
+            Arguments.of("^\\d$", "", "٣", false),
+            Arguments.of("\\bé", "", "é", false),
+            Arguments.of("^\\s$", "", "\ufeff", true),
+            Arguments.of("^.$", "", "\u0085", true),
+            Arguments.of("^.$", "", "\u2028", false),
+            Arguments.of("a$", "", "a\n", false),
+            Arguments.of("a$", "m", "a\u2028b", true),
+            Arguments.of("^[a&&b]$", "", "&", true),
+            Arguments.of("^[[]$", "", "[", true),
+            Arguments.of("^x{,3}$", "", "x{,3}", true),
+            Arguments.of("^\\v$", "", "\u0085", false),
+            Arguments.of("^\\h$", "", "h", true),
+            Arguments.of("^[^]$", "", "\n", true),
+            Arguments.of("[]", "", "a", false),
+            // An emoji is two characters, unless the flag u is given.
+            Arguments.of("^.$", "", "😀", false),
+            Arguments.of("^..$", "", "😀", true),
+            Arguments.of("^.{2}$", "u", "😀", false),
+            Arguments.of("^.$", "u", "😀", true),
+            Arguments.of("^[😀]$", "u", "😀", true),
+            Arguments.of("^[^a]{2}$", "", "😀", true),
+            Arguments.of("^\\u{1F600}$", "u", "😀", true),
+            Arguments.of("^\\p{Lu}+$", "u", "ÉA", true),
+            Arguments.of("^s$", "i", "ſ", false),
+            Arguments.of("^s$", "iu", "ſ", true),
+            Arguments.of("^é$", "i", "É", true),
+            Arguments.of("^[à-ü]$", "i", "É", true),
+            Arguments.of("^i$", "i", "İ", false),
+            Arguments.of("^(?<year>\\d{4})-\\k<year>$", "", "2020-2020", true),
+            Arguments.of("^(a)\\1$", "i", "aA", true),
+        };
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    void matches(String pattern, String flags, String text, boolean expected) {
+        assertEquals(expected, matches(pattern, flags, text));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "(",
+                ")",
+                "[a",
+                "a**",
+                "a++",
+                "(?i)a",
+                "(?>a)",
+                "[b-a]",
+                "a\\",
+                "{2}",
+                "(?<n>a)(?<n>b)",
+                "(?<=(a|bc)*)d"
+            })
+    void refusesWhatCannotBeRead(String pattern) {
+        String message = assertThrows(IllegalArgumentException.class, () -> matches(pattern, "", "a"))
+                .getMessage();
+        assertTrue(message.startsWith("Invalid pattern"), message);
+    }
+
+    @Test
+    void refusesAFlagWithoutMeaning() {
+        assertThrows(IllegalArgumentException.class, () -> matches("a", "g", "a"));
+    }
+}

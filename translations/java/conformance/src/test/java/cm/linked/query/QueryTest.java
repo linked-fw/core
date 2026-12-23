@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import cm.linked.Prefixes;
 import cm.linked.Ref;
 import cm.linked.UnknownPrefixException;
+import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.people.Person_;
 import java.util.ArrayList;
 import java.util.List;
@@ -144,6 +145,65 @@ class QueryTest {
         assertEquals(
                 Person_.deleteWhere(both).toJson(),
                 Person_.deleteWhere(first).where(second).toJson());
+    }
+
+    @Test
+    void comparesGroupKeysByTheirPath() {
+        String friends = Person_.select(
+                        p -> fields(p.friends().as("f"), Linked.count().as("n")))
+                .groupBy("f")
+                .having("f", f -> f.eq(Ref.of("urn:p1")))
+                .toJson();
+        assertTrue(friends.endsWith("\"having\":{\"friends\":{\"@id\":\"urn:p1\"}}}"), friends);
+        String types = Person_.select(
+                        p -> fields(p.rdfType().as("t"), Linked.count().as("n")))
+                .groupBy("t")
+                .having("t", t -> t.eq(Ref.of("urn:T")))
+                .toJson();
+        assertTrue(types.endsWith("\"having\":{\"$type\":{\"@id\":\"urn:T\"}}}"), types);
+    }
+
+    @Test
+    void ordersNamesThatAreArrayIndexesAsJavaScriptDoes() {
+        String json = Person_.select(p -> fields(
+                        p.name.as("4294967295"),
+                        p.name.as("10"),
+                        p.name.as("01"),
+                        p.name.as("2"),
+                        p.name.as("4294967294")))
+                .toJson();
+        assertEquals(
+                List.of("2", "10", "4294967294", "4294967295", "01"),
+                java.util.regex.Pattern.compile("customKey\":\"(\\d+)")
+                        .matcher(json)
+                        .results()
+                        .map(name -> name.group(1))
+                        .toList());
+    }
+
+    @Test
+    void comparesAPropertyOfAnyKindWithALiteral() {
+        String json = Article_.select()
+                .where(a -> a.sources().any(s -> s.asValue().eq("Interview")))
+                .toJson();
+        assertTrue(json.endsWith("\"where\":{\"sources.as(Shape).some\":{\"\":\"Interview\"}}}"), json);
+    }
+
+    @Test
+    void keepsTheContextItWasGiven() {
+        Context nobody = Context.named("user");
+        Update update = Person_.update(p -> p.hobby("Go")).forId(nobody.withValue(Ref.of("urn:p1")));
+        assertTrue(update.toJson().contains("\"targetId\":\"urn:p1\""), update::toJson);
+        assertTrue(Person_.select().forId(nobody).toJson().contains("{\"@ctx\":\"user\"}"));
+    }
+
+    @Test
+    void copiesTheArraysItGets() {
+        Selection[] items = {Linked.fields(), Linked.fields()};
+        Fields given = fields(items);
+        items[0] = null;
+        assertEquals(2, given.items().size());
+        assertTrue(given.items().stream().noneMatch(item -> item == null));
     }
 
     @Test

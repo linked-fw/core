@@ -92,7 +92,8 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
 
     private Term quantifier(Term predicate, boolean negated) {
         route.checkUnfiltered();
-        boolean cast = !route.shape.id().equals(route.naturalShape().id());
+        ShapeDefinition declared = Route.declaredShape(route.path.last());
+        boolean cast = declared == null || !route.shape.id().equals(declared.id());
         return new Term.Quantifier(route.path, cast ? route.shape : null, route.shape, predicate, negated);
     }
 

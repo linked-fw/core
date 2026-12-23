@@ -3,7 +3,6 @@ package cm.linked.shape;
 import cm.linked.Ref;
 import java.util.List;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 /**
  * The metadata of one property of a shape. The generated model builds these; read them from {@link
@@ -116,8 +115,7 @@ public final class PropertyDefinition {
 
     /** Whether a string matches {@link #pattern()} somewhere, or there is none. */
     public boolean matchesPattern(String value) {
-        return data.compiledPattern == null
-                || data.compiledPattern.matcher(value).find();
+        return data.compiledPattern == null || data.compiledPattern.isFoundIn(value);
     }
 
     /** The flags of {@link #pattern()}. */
@@ -268,7 +266,7 @@ public final class PropertyDefinition {
         NodeKind listMemberKind;
         String pattern;
         String patternFlags;
-        Pattern compiledPattern;
+        JsPattern compiledPattern;
         Integer minLength;
         Integer maxLength;
         Double minInclusive;

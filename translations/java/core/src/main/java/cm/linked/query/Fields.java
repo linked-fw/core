@@ -1,9 +1,11 @@
 package cm.linked.query;
 
+import cm.linked.wire.Json;
 import cm.linked.wire.SelectModel.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -48,6 +50,8 @@ public final class Fields extends Selection {
                 all.add(field);
             }
         }
+        // An object in JavaScript lists the names that are array indexes first, in ascending order.
+        all.sort(Comparator.comparingLong(field -> Json.indexOf(field.name())));
         return List.copyOf(all);
     }
 }

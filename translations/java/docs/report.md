@@ -65,6 +65,13 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
 - **IRIs in annotations are full**; only `path` takes prefixed names. Prefixes in the ids of data are not expanded, as in
   the core.
 - **There is no `into`**: the graph a mutation writes to never is in the JSON.
+- **Patterns** mean what they mean in JavaScript: `JsPattern` rewrites them, including emoji as two characters without
+  the flag `u`. 30,000 made-up patterns and texts gave the answers of V8. Refused at declaration: a lookbehind that
+  repeats a group without end, and Unicode properties Java does not know. Three rare differences are in the documentation
+  of `JsPattern`.
+- **Names that are array indexes** (`"2"`) come first in the JSON, ascending, as in a JavaScript object.
+- **Context values are immutable** and given to a query, never kept for the process, so nothing can leak between
+  requests. A context with a value becomes the id where the core resolves it, at the call.
 - **Numbers** that a double cannot hold are refused instead of rounded.
 
 ### Refused, where the core loses something silently
@@ -82,6 +89,8 @@ The core cannot build these, but its `fromJSON` reads them and writes the same b
 
 - `size()` as an argument: `d.guardDogLevel.gt(e.pets().size())`, `m.count.plus(m.scores.size())`. The core writes the
   path without its `count`, or refuses it.
+- A literal compared with a property that holds nodes and literals: `a.sources().any(s -> s.asValue().eq("x"))`. The
+  core refuses it in `equals`, but writes it in `oneOf`.
 - A condition before a quantifier, written in the other order (above).
 - A transaction on a mutation is a method, `inTransaction`; the core has it as a function. The JSON is the same.
 
@@ -97,6 +106,8 @@ difference.
 - `requires` (SPEC section 7) says that an aggregate inside a preload counts; the core leaves it out.
 - The filter in a sort key (section 9) "follows the rules of section 8", but for a relation with only a `class` the core
   starts its paths from another shape than in a select.
+- Section 8 says that members without a value shape or a known class are read as "the root". The core still writes
+  `sources.as(Shape).some`, and leaves the cast out for `$type` only. No case shows a quantifier on such a property.
 - A sub-select with a cast and no fields drops `shape`; the text does not say so.
 - `fixtures.counts/count-by-context-subject` needs the context `user` to be `p3`, which the case does not say.
 

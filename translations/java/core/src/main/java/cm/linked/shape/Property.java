@@ -30,8 +30,9 @@ import java.lang.annotation.Target;
  *     <td>one ordered list ({@code rdf:List}) of literals, of nodes, or of both</td></tr>
  * </table>
  *
- * <p>A method that a shape inherits may be declared again to narrow it. What the declaration leaves out it takes from
- * the inherited property.
+ * <p>A method that a shape inherits may be declared again to narrow it. The number of values, the node kind, what
+ * the values are, {@link #owned()} and {@link #deactivated()} are taken from the inherited property when left out.
+ * Everything else is not: repeat the pattern, the lengths, the ranges and {@link #in()}, or the property is without.
  */
 @Documented
 @Target(ElementType.METHOD)
@@ -40,7 +41,8 @@ public @interface Property {
 
     /**
      * The path from the node to the values: an IRI, a prefixed name, or a SPARQL property path such as {@code
-     * "^ex:knows/ex:name"} or {@code "<https://example.org/a>|<https://example.org/b>"}.
+     * "^ex:knows/ex:name"} or {@code "<https://example.org/a>|<https://example.org/b>"}. A prefixed name is kept as it is
+     * written, and only means something where the prefix is known: full IRIs work everywhere.
      */
     String path();
 
@@ -68,7 +70,10 @@ public @interface Property {
     /** Set when the values are part of the node: they are deleted with it. */
     boolean owned() default false;
 
-    /** A regular expression that string values match somewhere, as JavaScript reads it. */
+    /**
+     * A regular expression that string values match somewhere, as JavaScript reads it. The compiler refuses the few
+     * that cannot be matched here, such as a lookbehind that repeats a group without end.
+     */
     String pattern() default "";
 
     /** Flags of {@link #pattern()}: any of {@code i}, {@code m}, {@code s}, {@code u}. */

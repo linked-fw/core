@@ -51,6 +51,14 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item {
                 new Term.In(true, route.term(), nodes.stream().map(Terms::of).toList()));
     }
 
+    /**
+     * This as a value of any type, for a property that holds literals as well as nodes: {@code a.sources().any(s ->
+     * s.asValue().eq("Interview"))}.
+     */
+    public final AnyExpression asValue() {
+        return new AnyExpression(route.term());
+    }
+
     /** Whether there is such a node. */
     public final BooleanExpression isNotNull() {
         return new BooleanExpression(call("BOUND"));

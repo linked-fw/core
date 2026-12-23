@@ -72,7 +72,7 @@ public interface Employee extends Person {
     @Property(path = "https://acme.example/department")
     String department();
 
-    // Narrows the inherited relation; the rest stays as it was.
+    // Narrows the inherited relation. Repeat pattern, lengths, ranges and in: those are not inherited.
     @Property(path = "https://acme.example/bestFriend")
     @Override
     Employee bestFriend();
