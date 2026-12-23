@@ -120,10 +120,9 @@ also expressible dynamically (shape IRI or class plus label strings).
 | Wave | Steps |
 |---|---|
 | 0 | K1 contract: dsl |
-| 1 | PY1, RS1 (pilots that shake out the contract) · K2 contract: shapes |
-| 2 | JV1, NT1, PH1 |
-| 3 | `<lang>`2: the shapes layer, matrix complete, review, PR; per language |
-| 4 | cross-language review, wrap-up |
+| 1 | PY1, RS1, JV1, NT1, PH1 in parallel · K2 contract: shapes |
+| 2 | `<lang>`2: the shapes layer, matrix complete, review, PR; per language, as each is ready |
+| 3 | cross-language review, wrap-up |
 
 ## Status
 
@@ -147,3 +146,4 @@ also expressible dynamically (shape IRI or class plus label strings).
 | 4 | scope | which features beyond DSL → JSON | listing shapes, shapes to Turtle, syncing shapes (the owner: DSL → JSON first, these are nice to have); the rest deferred | the graph-routed and ontology syncs too | plain `syncShapes` needs only DSL-JSON and a dataset interface |
 | 5 | contract | keeping five libraries equal | a corpus generated from core, compared byte for byte, with a pinned version and digest | a prose spec per language | drift fails a test instead of being noticed later |
 | 6 | contract | where it lives now | `translations/contract` on its own branch; language PRs are stacked on it | a copy per language | it becomes the shared repository unchanged |
+| 7 | waves | pilots first or all languages at once | all five at once after K1 (the owner) | two pilots, then three | faster; contract gaps go to one contract agent, so the five never fix them differently |
