@@ -171,7 +171,7 @@ also expressible dynamically (shape IRI or class plus label strings).
 | RS1, RS2 | Rust | K1, K2 | both layers done; fixing review findings | `31f15c4..b2af32a`, translations/rust/docs/report.md | review: 3 high, 5 medium, 7 low; contract 1.10.2: 932 same, 1 not expressible (lone surrogate), 103 refused, 47 do not compile, 2 met by K-g(4); shapes 168 of 168; CI green, MSRV 1.88; 35,000 random shapes without a difference |
 | JV1, JV2 | Java | K1, K2 | dsl done, shapes in progress | `31f15c4..10a8168`, translations/java/docs/report.md | 923 same; 86 refused, 64 do not compile, 2 met by K-g(4); 1310 tests; CI green on JDK 17 and 21; held-out 120+ |
 | NT1, NT2 | .NET | K1, K2 | dsl done, shapes in progress | `5af5f06..21695e4`, translations/dotnet/docs/report.md | 923 same; 131 refused, 19 do not compile, 2 met by K-g(4); 1150 tests; CI green on net8.0 and net10.0; held-out 113 + 4000 random conditions |
-| PH1, PH2 | PHP | K1, K2 | done, PR open | `31f15c4..ca30a7c`, translations/php/docs/report.md | contract 1.10.2: 932 same, 150 refused, 2 met by K-g(4), 1 not expressible; shapes 168 of 168; 1522 tests; CI green on 8.2 to 8.5; review findings (4 high, 6 medium, 5 low) fixed |
+| PH1, PH2 | PHP | K1, K2 | done, PR open | PR 444, `31f15c4..fb3db36`, translations/php/docs/report.md | contract 1.10.2: 932 same, 150 refused, 2 met by K-g(4), 1 not expressible; shapes 168 of 168; 1552 tests; CI green on 8.2 to 8.5; review findings (4 high, 6 medium, 5 low) fixed |
 
 ## Autonomous decisions
 
