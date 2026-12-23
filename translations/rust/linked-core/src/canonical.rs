@@ -13,6 +13,9 @@ use crate::shape::Shape;
 const HEADER: &str = "linked-shape-sync/5\n";
 
 /// A value in the canonical form of the contract, where equal data gives equal text.
+///
+/// Public for the tests of the contract only.
+#[allow(missing_docs)]
 #[derive(Clone, Debug)]
 pub enum Canonical {
     Null,
@@ -41,6 +44,7 @@ impl Canonical {
         format!("{HEADER}{{\"data\":{},\"iri\":{}}}", self.write(), Json::string(iri).to_text())
     }
 
+    /// Its SHA-256.
     pub fn hash(&self, iri: &str) -> String {
         sha256::hex(self.text(iri).as_bytes())
     }

@@ -26,6 +26,8 @@ fn main() {
     let _ = Person::upsert(|p| p.name().set("Moa")).for_all();
     // upsert/where
     let _ = Person::upsert(|p| p.name().set("Moa")).filter(|p| p.name().eq("Moa"));
+    // shape-sync.failures/no-shape
+    let _ = linked_core::registry::current().sync_shape(String::shape().id());
     // upsert/top-level-id
     let _ = Person::upsert(|p| p.name().set("Moa")).with_id(one);
     // delete/no-mode

@@ -199,20 +199,20 @@ pub fn class_without_shape(class: impl Into<String>) {
 }
 
 /// The shape for the class of a relation that is read as `read_as`: the most general one, and of
-/// unrelated ones the first by IRI.
+/// unrelated ones the first by IRI. Nothing for a class that has none.
 pub(crate) fn shape_of_class(
     property: &'static PropertyMeta,
     class: &str,
     read_as: &'static ShapeMeta,
-) -> Result<&'static ShapeMeta, String> {
+) -> Result<Option<&'static ShapeMeta>, String> {
     // A shape that a query names is known, registered or not.
     let named = read_as.lineage().filter(|shape| shape.target_class() == Some(class));
     let registered = current().shapes_for_class(class);
     if let Some(shape) = most_general(registered.into_iter().chain(named)).first() {
-        return Ok(shape);
+        return Ok(Some(shape));
     }
     let known = WITHOUT_SHAPE.read().unwrap_or_else(|poisoned| poisoned.into_inner()).contains(class);
-    known.then(builtin::root).ok_or_else(|| {
+    known.then_some(None).ok_or_else(|| {
         format!(
             "'{}' points to nodes of the class <{class}>, and no registered shape describes that class. What is \
              written depends on it: register the shape at the start of the program with \

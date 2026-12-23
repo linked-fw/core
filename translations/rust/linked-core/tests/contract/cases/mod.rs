@@ -9,9 +9,13 @@ pub mod fieldset;
 pub mod fixtures;
 pub mod graphs;
 pub mod group;
+pub mod hash;
 pub mod mutation;
+pub mod registry;
 pub mod select;
 pub mod shape;
+pub mod sync;
+pub mod turtle;
 pub mod values;
 pub mod where_;
 

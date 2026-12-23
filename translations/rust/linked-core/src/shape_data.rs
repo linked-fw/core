@@ -1,7 +1,7 @@
 use crate::ast::Ast;
 use crate::canonical::Canonical;
 use crate::error::{Error, Result};
-use crate::meta::{Constant, NodeKind, PropertyMeta, ShapeMeta};
+use crate::meta::{escape_pattern, Constant, NodeKind, PropertyMeta, ShapeMeta};
 use crate::mutation::{cells, Action, Change, Data, NodeData};
 use crate::path::{Path, Step};
 use crate::shacl::{NodeShape, PathList, PathNode, PropertyShape};
@@ -411,7 +411,7 @@ impl PropertyData {
         out.put_some("maxExclusive", self.max_exclusive.map(number));
         out.put_some("minLength", self.min_length.map(number));
         out.put_some("maxLength", self.max_length.map(number));
-        out.put_some("pattern", self.pattern.as_deref().map(text));
+        out.put_some("pattern", self.pattern.as_deref().map(|pattern| text(&escape_pattern(pattern))));
         out.put_some("hasValue", self.has_value.as_ref().map(constant));
         out.put_some("defaultValue", self.default_value.as_ref().map(constant));
         out.put_some("valueShape", filled(&self.value_shape).map(node));

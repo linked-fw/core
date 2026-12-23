@@ -45,12 +45,12 @@ use syn::{parse_macro_input, DeriveInput};
 /// | `node_kind = IriOrLiteral` | a variant of `NodeKind` |
 /// | `contains` | the node owns the values |
 /// | `one_of = ["a", "b"]`, `has_value = …`, `default = …` | constants |
-/// | `pattern = "…"`, `pattern_flags = "i"` | a regular expression of ECMAScript |
+/// | `pattern = "…"`, `pattern_flags = "i"` | a regular expression of ECMAScript, written plainly: `^a/b$` |
 /// | `min_length`, `max_length`, `min_inclusive`, `max_inclusive`, `min_exclusive`, `max_exclusive` | limits |
 /// | `equals`, `disjoint`, `less_than`, `less_than_or_equals` | another property, by IRI |
 /// | `order`, `group`, `display_rank`, `display_hidden`, `sort_by` | how it is shown |
 /// | `deactivated` | declared and not checked |
-/// | `disallow` | the shape does without this inherited property |
+/// | `disallow` | the shape does without this inherited property (a `Vec` that no `max_count` limits is kept: give the inherited one a `max_count`) |
 ///
 /// # What it writes
 ///

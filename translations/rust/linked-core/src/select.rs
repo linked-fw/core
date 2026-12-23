@@ -59,11 +59,13 @@ pub(crate) struct Sub {
     pub limit: Option<u64>,
     pub offset: Option<u64>,
     pub order: Vec<(String, Order)>,
+    /// Whether the fields come from a card, whose aggregates the envelope does not tell.
+    pub card: bool,
 }
 
 impl Sub {
     fn new(shape: &'static ShapeMeta, fields: Option<Vec<Field>>) -> Self {
-        Sub { shape, fields, limit: None, offset: None, order: Vec::new() }
+        Sub { shape, fields, limit: None, offset: None, order: Vec::new(), card: false }
     }
 }
 
@@ -253,7 +255,8 @@ impl<S> SubSelect<S> {
     pub(crate) fn card(trail: Trail, card: &impl Card) -> Self {
         match card.card() {
             Ok((shape, fields)) => {
-                SubSelect { trail, sub: Sub::new(shape, Some(fields)), shape: PhantomData }
+                let sub = Sub { card: true, ..Sub::new(shape, Some(fields)) };
+                SubSelect { trail, sub, shape: PhantomData }
             }
             Err(problem) => SubSelect::new(trail.fail(problem), None),
         }
@@ -686,18 +689,8 @@ impl<S: Shape> Select<S> {
         self
     }
 
-    /// Reads only the nodes that meet a condition.
-    ///
-    /// **A second `filter` replaces the first**, as in every library of this family.
-    /// [`and_filter`](Self::and_filter) adds a condition instead; inside one condition, `&` and
-    /// `|` combine.
-    pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        self.data.filter = Some(condition(self.node()).into_condition());
-        self
-    }
-
-    /// Narrows what the query reads by one more condition: the nodes meet it and what was asked
-    /// before. For queries that are put together step by step.
+    /// Reads only the nodes that meet a condition. Each `filter` adds one: the nodes meet them all,
+    /// as with `&` inside one condition.
     ///
     /// ```
     /// # use linked_core::prelude::*;
@@ -709,13 +702,13 @@ impl<S: Shape> Select<S> {
     /// fn search(name: Option<&str>) -> linked_core::Select<Person> {
     ///     let query = Person::select_all().filter(|p| p.hobby().is_defined());
     ///     match name {
-    ///         Some(name) => query.and_filter(|p| p.name().contains(name)),
+    ///         Some(name) => query.filter(|p| p.name().contains(name)),
     ///         None => query,
     ///     }
     /// }
     /// # search(Some("Moa")).to_json().unwrap();
     /// ```
-    pub fn and_filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+    pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let condition = condition(self.node()).into_condition();
         self.data.filter = Some(narrow(self.data.filter.take(), condition));
         self
@@ -790,7 +783,9 @@ impl SelectData {
         fn uses(fields: &[Field], name: &str) -> bool {
             fields.iter().any(|field| match &field.item {
                 Item::Computed(ast) => ast.calls(&[name]),
-                Item::Sub(_, sub) => sub.fields.as_ref().is_some_and(|fields| uses(fields, name)),
+                Item::Sub(_, sub) if !sub.card => {
+                    sub.fields.as_ref().is_some_and(|fields| uses(fields, name))
+                }
                 _ => false,
             })
         }
@@ -798,7 +793,6 @@ impl SelectData {
             .into_iter()
             .filter(|name| {
                 uses(self.fields.as_deref().unwrap_or_default(), name)
-                    || uses(&self.preloads, name)
                     || self.filter.as_ref().is_some_and(|filter| filter.calls(&[name]))
             })
             .collect()

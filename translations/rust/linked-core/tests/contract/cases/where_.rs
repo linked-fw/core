@@ -34,6 +34,8 @@ pub fn where_equals(t: &mut Feature) {
 }
 
 pub fn where_implicit_some(t: &mut Feature) {
+    let titles = || Article::select(|a| a.title());
+    t.case("untyped-relation", titles().filter(|a| a.sources().eq(field("Archive"))));
     t.case("literal-set", names().filter(|p| p.nick_names().eq("Sem")));
     t.case("through-relation", names().filter(|p| p.friends().name().eq("Moa")));
     t.case("through-two", names().filter(|p| p.friends().friends().name().eq("Moa")));
@@ -78,6 +80,7 @@ pub fn where_one_of(t: &mut Feature) {
     t.case("computed", names().filter(|p| p.name().to_lowercase().is_in(["moa", "jinx"])));
     t.case("computed-not", names().filter(|p| p.name().to_lowercase().not_in(["moa"])));
     t.case("negated", names().filter(|p| !p.hobby().is_in(["Chess"])));
+    t.case("node-paths", names().filter(|p| p.best_friend().is_in((p.first_pet(), p))));
 }
 
 pub fn where_logic(t: &mut Feature) {
@@ -136,6 +139,9 @@ pub fn where_logic(t: &mut Feature) {
 }
 
 pub fn where_quantifiers(t: &mut Feature) {
+    let titles = || Article::select(|a| a.title());
+    t.case("untyped-relation", titles().filter(|a| a.sources().any(|s| s.label().eq("Archive"))));
+    t.case("untyped-relation-none", titles().filter(|a| a.sources().none(|s| s.label().eq("Archive"))));
     t.case("some", names().filter(|p| p.friends().any(|f| f.name().eq("Moa"))));
     t.case("every", names().filter(|p| p.friends().all(|f| f.name().eq("Moa"))));
     t.case("none", names().filter(|p| p.friends().none(|f| f.hobby().eq("Chess"))));

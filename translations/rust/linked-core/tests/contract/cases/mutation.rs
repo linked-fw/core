@@ -14,6 +14,15 @@ fn iri_of<S: Shape>() -> &'static str {
 }
 
 pub fn create(t: &mut Feature) {
+    let quinn = || Person::node(|p| p.name().set("Quinn")).with_id("ex:quinn");
+    t.case(
+        "prefixed-ids",
+        Person::create(|p| {
+            (p.name().set("Moa"), p.best_friend().set(iri("ex:jinx")), p.friends().set([quinn()]))
+        })
+        .with_id("ex:moa"),
+    );
+    t.case("with-prefixed-id", Person::create(|p| p.name().set("Moa")).with_id("ex:moa"));
     t.case("literals", Person::create(|p| (p.name().set("Test Create"), p.hobby().set("Chess"))));
     t.case("order", Person::create(|p| (p.hobby().set("Chess"), p.name().set("Test Create"))));
     t.case(
@@ -152,6 +161,17 @@ pub fn mutation_lists(t: &mut Feature) {
 }
 
 pub fn update(t: &mut Feature) {
+    t.case(
+        "prefixed-references",
+        Person::update(|p| {
+            (
+                p.best_friend().set(iri("ex:p2")),
+                p.friends().add(iri("ex:p3")),
+                p.friends().remove(iri("ex:p4")),
+            )
+        })
+        .for_node("ex:p1"),
+    );
     let chess = || Person::update(|p| p.hobby().set("Chess"));
     let p1 = || entity("p1");
     t.case("one", chess().for_node(p1()));
@@ -291,6 +311,7 @@ pub fn delete(t: &mut Feature) {
     t.case("strings", Person::delete((prefixed("ex:p1"), "https://data.example.org/p2")));
     t.case("string", Person::delete(prefixed("ex:p1")));
     t.case("duplicate", Person::delete([entity("p1"), entity("p1")]));
+    t.case("prefixed-reference", Person::delete("ex:p1"));
     t.case("all", Person::delete_all());
     t.case("all-builder", Person::delete_all());
     t.case("where", Person::delete_where(|p| p.hobby().eq("Chess")));

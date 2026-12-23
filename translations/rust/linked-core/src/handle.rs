@@ -32,6 +32,8 @@ impl Cardinality for Many {}
 pub struct PathFilter {
     pub(crate) index: usize,
     pub(crate) condition: Ast,
+    /// The shape the filtered nodes are read as.
+    pub(crate) member: &'static ShapeMeta,
 }
 
 /// A path as it is being walked.
@@ -97,7 +99,8 @@ impl Trail {
         if self.filter.is_some() {
             return self.fail("A path takes one filter(). To say more about the members, use any(), all() or none() inside it.");
         }
-        self.filter = Some(Arc::new(PathFilter { index: self.path.len().saturating_sub(1), condition }));
+        let index = self.path.len().saturating_sub(1);
+        self.filter = Some(Arc::new(PathFilter { index, condition, member: self.shape }));
         self
     }
 
@@ -508,18 +511,16 @@ impl<S: Shape> NodeIds for Context<S> {
     }
 }
 
-/// The shape that members of a relation have on the wire when a condition names no other: the
-/// shape of its values, or the shape for its class, or the root shape.
+/// The shape that the declaration of a relation gives its members: the shape of its values, or the
+/// shape for its class. Nothing when it names neither, or no shape is for the class.
 pub(crate) fn member_shape(
-    property: Option<&'static PropertyMeta>,
+    property: &'static PropertyMeta,
     read_as: &'static ShapeMeta,
-) -> Result<&'static ShapeMeta, String> {
-    let Some(property) = property else {
-        return Ok(read_as);
-    };
+) -> Result<Option<&'static ShapeMeta>, String> {
     match (property.value_shape(), property.class()) {
-        (Some(shape), _) => Ok(shape),
+        (Some(shape), _) => Ok(Some(shape)),
         (None, Some(class)) => registry::shape_of_class(property, class, read_as),
-        (None, None) => Ok(builtin::root()),
+        // What a node is an instance of is read as nodes of the root shape.
+        (None, None) => Ok((property.label() == "$type").then(builtin::root)),
     }
 }

@@ -308,6 +308,7 @@ impl<T: FieldItems> FieldItem for Nested<'_, T> {
                 Some(filter) => Some(std::sync::Arc::new(PathFilter {
                     index: filter.index + base.len(),
                     condition: filter.condition.clone(),
+                    member: filter.member,
                 })),
                 None => None,
             };

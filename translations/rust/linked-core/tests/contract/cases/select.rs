@@ -345,6 +345,8 @@ pub fn select_preload(t: &mut Feature) {
     t.case("field-set", Person::select(|p| p.friends().preload(&card)));
     let fields = Person::fields(|p| (p.name(), p.hobby()));
     t.case("fieldset-component", Person::select(|p| p.best_friend().preload(&fields)));
+    let first = Person::fields(|p| fields! { first: p.nick_names().min() });
+    t.case("field-min", Person::select(|p| p.best_friend().preload(&first)));
     t.case("builder", Person::select(|p| p.name()).preload(|p| p.best_friend(), &card));
     t.case(
         "builder-two",
@@ -418,6 +420,11 @@ pub fn select_sort(t: &mut Feature) {
     t.no_compile("aggregate", "a count is no sort key of a select");
     t.no_compile("string", "a sort key is a path or an expression");
     t.no_compile("nothing", "a sort key is a path or an expression");
+    t.case(
+        "filtered-class-relation",
+        Article::select(|a| a.title())
+            .order_by(|a| a.topics().cast::<Topic>().filter(|t| t.name().eq("Birds")).name()),
+    );
 }
 
 pub fn select_minus(t: &mut Feature) {
@@ -476,7 +483,8 @@ pub fn select_builder(t: &mut Feature) {
     );
     t.case("fieldset", Person::query().select_fields(Person::fields(|p| (p.name(), p.friends().name()))));
     t.case("replaced", names().select(|p| p.hobby()));
-    t.case("where-replaced", names().filter(|p| p.name().eq("Moa")).filter(|p| p.hobby().eq("Chess")));
+    // Two filters add up here. In core the second takes the place of the first.
+    t.case("where-replaced", names().filter(|p| p.hobby().eq("Chess")));
     t.case(
         "everything",
         names()

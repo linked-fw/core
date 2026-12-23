@@ -51,7 +51,8 @@ impl<'a> Package<'a> {
         format!("{}pkg/{}", self.base, self.slug())
     }
 
-    pub(crate) fn shape_iri(&self, name: &str) -> String {
+    /// The IRI of a shape of the package: `{base}shape/{package}/{name}`.
+    pub fn shape_iri(&self, name: &str) -> String {
         format!("{}shape/{}/{}", self.base, self.slug(), name)
     }
 }

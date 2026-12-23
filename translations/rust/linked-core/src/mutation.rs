@@ -720,7 +720,7 @@ pub trait Mutations: Queries {
         Delete::new(Some(Self::shape()), Which::All)
     }
 
-    /// Deletes the nodes that meet a condition. [`and_filter`](Delete::and_filter) adds another.
+    /// Deletes the nodes that meet a condition. [`filter`](Delete::filter) adds another.
     fn delete_where<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Delete<Self> {
         let node = Handle::wrap(Node::new(Trail::subject(Self::shape())));
         Delete::new(Some(Self::shape()), Which::Where(condition(node).into_condition()))
@@ -901,18 +901,10 @@ impl<S> Update<S> {
 }
 
 impl<S: Shape> Update<S> {
-    /// Changes the nodes that meet a condition.
-    ///
-    /// **A second `filter` replaces the first**, like any other target, and the update then changes
-    /// more nodes than both conditions allow. [`and_filter`](Self::and_filter) adds a condition.
+    /// Changes the nodes that meet a condition. Each `filter` adds one: the nodes meet them all.
     pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        self.data.target = Some(Target::Where(self.condition(condition)));
-        self
-    }
-
-    /// Narrows the nodes to change by one more condition: they meet it and the ones before.
-    pub fn and_filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        let condition = self.condition(condition);
+        let node = Handle::wrap(Node::new(Trail::subject(self.data.shape)));
+        let condition = condition(node).into_condition();
         let known = match self.data.target.take() {
             Some(Target::Where(known)) => Some(known),
             Some(target @ Target::Node(_)) => {
@@ -927,10 +919,6 @@ impl<S: Shape> Update<S> {
         };
         self.data.target = Some(Target::Where(narrow(known, condition)));
         self
-    }
-
-    fn condition<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Ast {
-        condition(Handle::wrap(Node::new(Trail::subject(self.data.shape)))).into_condition()
     }
 }
 
@@ -1038,10 +1026,10 @@ impl<S: Shape> Delete<S> {
         Delete::new(Some(S::shape()), Which::Ids { ids: node.into_ids(), keep_incoming: true })
     }
 
-    /// Narrows a [`delete_where`](Mutations::delete_where) by one more condition: only nodes that
-    /// meet it and the ones before are deleted. After [`delete_all`](Mutations::delete_all) it is
-    /// the first condition.
-    pub fn and_filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+    /// Deletes only the nodes that also meet this condition: in addition to that of
+    /// [`delete_where`](Mutations::delete_where), or as the first one after
+    /// [`delete_all`](Mutations::delete_all).
+    pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let node = Handle::wrap(Node::new(Trail::subject(S::shape())));
         let condition = condition(node).into_condition();
         let known = match &self.data.mode {

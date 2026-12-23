@@ -151,7 +151,7 @@ impl Feature {
     }
 }
 
-fn shown_to_be_refused(id: &str) -> bool {
+pub fn shown_to_be_refused(id: &str) -> bool {
     static EXAMPLES: OnceLock<String> = OnceLock::new();
     let examples = EXAMPLES.get_or_init(|| {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/refused");
@@ -173,29 +173,29 @@ pub fn run(id: &'static str, cases: fn(&mut Feature)) {
 }
 
 macro_rules! features {
-    ($($id:literal => $module:ident::$name:ident;)*) => {
-        mod features {
+    ($tests:ident, $covered:ident, $run:path; $($id:literal => $module:ident::$name:ident;)*) => {
+        mod $tests {
             $(
                 #[test]
                 fn $name() {
-                    crate::suite::run($id, crate::cases::$module::$name);
+                    $run($id, crate::cases::$module::$name);
                 }
             )*
         }
 
-        const COVERED: &[&str] = &[$($id),*];
+        const $covered: &[&str] = &[$($id),*];
     };
 }
 pub(crate) use features;
 
-/// Every feature of the layer `dsl` that has cases has a test, and the other way around.
-pub fn check_features(covered: &[&str]) {
+/// Every feature of the layer that has cases has a test, and the other way around.
+pub fn check_features(layer: &str, covered: &[&str]) {
     let features = contract::json("features.json");
     let features = features["features"].as_array().expect("features");
-    let of_dsl = |feature: &&Value| feature["layer"] == "dsl";
+    let of_layer = |feature: &&Value| feature["layer"] == layer;
     let with_cases: BTreeSet<_> = features
         .iter()
-        .filter(of_dsl)
+        .filter(of_layer)
         .filter(|feature| feature["cases"].as_array().is_some_and(|cases| !cases.is_empty()))
         .map(|feature| feature["id"].as_str().expect("an id"))
         .collect();

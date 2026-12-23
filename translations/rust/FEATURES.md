@@ -6,7 +6,6 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | --- | --- |
 | `done` | every case gives the JSON of the contract, or is refused where the contract refuses it |
 | `done, 1 n/a` | the same, but for a case that Rust cannot express |
-| `todo` | not there yet |
 
 ## Layer `dsl`
 
@@ -36,10 +35,10 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `select.nested-paging` | done | `p.friends().select(…).order_by(\|f\| f.name()).limit(3)` | `select::select_nested_paging`, 10 |
 | `select.cast` | done | `p.pets().cast::<Dog>().guard_dog_level()` | `select::select_cast`, 13 |
 | `select.type` | done | `p.types()` | `select::select_type`, 13 |
-| `select.preload` | done | `p.best_friend().preload(&card)`, `.preload(\|p\| p.best_friend(), &card)` | `select::select_preload`, 6 |
-| `select.target` | done | `.for_node("ex:moa")`, `.for_nodes([…])`, `.for_all()`, `.one()`, `Person::get("ex:moa")` | `select::select_target`, 17 |
+| `select.preload` | done | `p.best_friend().preload(&card)`, `.preload(\|p\| p.best_friend(), &card)` | `select::select_preload`, 7 |
+| `select.target` | done | `.for_node("https://…/moa")`, `.for_nodes([…])`, `.for_all()`, `.one()`, `Person::get("https://…/moa")` | `select::select_target`, 17 |
 | `select.paging` | done | `.limit(10).offset(20)` | `select::select_paging`, 5 |
-| `select.sort` | done | `.order_by(\|p\| (p.hobby(), p.name()))`, `.order_by_desc(…)` | `select::select_sort`, 19 |
+| `select.sort` | done | `.order_by(\|p\| (p.hobby(), p.name()))`, `.order_by_desc(…)` | `select::select_sort`, 20 |
 | `select.minus` | done | `.minus(\|p\| p.hobby().eq("Chess"))`, `.minus(\|p\| p.friends())`, `.minus_shape::<Employee>()` | `select::select_minus`, 12 |
 | `select.graphs` | done | `.from_graph("urn:graph:a")`, `.from_graph([a, graph::names::DEFAULT])` | `select::select_graphs`, 9 |
 | `select.builder` | done | `Person::query().select_fields(["name", "friends.name"])`, `Select::from_iri("…")` | `select::select_builder`, 11 |
@@ -47,11 +46,11 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `select.list-refusals` | done | a `ListProp` has no methods to compare, count or walk it | `select::select_list_refusals`, 6 |
 | `transactions` | done | `.in_transaction("t-1")` | `select::transactions`, 8 |
 | `where.equals` | done | `.filter(\|p\| p.name().eq("Moa"))` | `where_::where_equals`, 18 |
-| `where.implicit-some` | done | `p.friends().name().eq("Moa")` | `where_::where_implicit_some`, 6 |
+| `where.implicit-some` | done | `p.friends().name().eq("Moa")` | `where_::where_implicit_some`, 7 |
 | `where.compare` | done | `ne`, `gt`, `ge`, `lt`, `le` | `where_::where_compare`, 17 |
-| `where.one-of` | done | `is_in(["Chess", "Go"])`, `not_in([…])` | `where_::where_one_of`, 13 |
+| `where.one-of` | done | `is_in(["Chess", "Go"])`, `not_in([…])` | `where_::where_one_of`, 14 |
 | `where.logic` | done | `a & b`, `a \| b`, `!a` | `where_::where_logic`, 21 |
-| `where.quantifiers` | done | `p.friends().any(\|f\| …)`, `all`, `none` | `where_::where_quantifiers`, 22 |
+| `where.quantifiers` | done | `p.friends().any(\|f\| …)`, `all`, `none` | `where_::where_quantifiers`, 24 |
 | `where.quantifier-nesting` | done | `p.friends().any(\|f\| f.friends().none(\|g\| …))` | `where_::where_quantifier_nesting`, 13 |
 | `where.quantifier-logic` | done | `p.friends().any(…) & p.name().eq("Moa")`, in either order | `where_::where_quantifier_logic`, 18 |
 | `where.cast` | done | `p.pets().cast::<Dog>().any(\|d\| d.guard_dog_level().gt(2))` | `where_::where_cast`, 12 |
@@ -75,19 +74,19 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `values.strings` | done, 1 n/a | `&str`, `String` | `values::values_strings`, 10 |
 | `values.dates` | done | `DateTime`, `Date`; from `SystemTime`, and from `chrono` and `time` with a feature | `values::values_dates`, 7 |
 | `values.booleans` | done | `bool` | `values::values_booleans`, 2 |
-| `create` | done | `Person::create(\|p\| (p.name().set("Moa"), p.friends().set([…])))`, `.with_id(…)` | `mutation::create`, 22 |
+| `create` | done | `Person::create(\|p\| (p.name().set("Moa"), p.friends().set([…])))`, `.with_id(…)` | `mutation::create`, 24 |
 | `create.nested` | done | `p.best_friend().set(Person::node(\|f\| f.name().set("Jinx")))` | `mutation::create_nested`, 15 |
 | `mutation.lists` | done | `a.keywords().set(["b", "a"])`, `rdf_list(["a", "b"])` | `mutation::mutation_lists`, 14 |
-| `update` | done | `Person::update(\|p\| p.hobby().unset()).for_node("ex:moa")` | `mutation::update`, 25 |
+| `update` | done | `Person::update(\|p\| p.hobby().unset()).for_node("https://…/moa")` | `mutation::update`, 26 |
 | `update.set-change` | done | `p.friends().add(…)`, `p.friends().remove(…)` | `mutation::update_set_change`, 10 |
 | `update.expression` | done | `m.count().set(m.count() + 1)` | `mutation::update_expression`, 10 |
-| `update.bulk` | done | `.for_all()`, `.filter(\|p\| …)` | `mutation::update_bulk`, 7 |
-| `upsert` | done | `Person::upsert(…).for_node("ex:moa")` | `mutation::upsert`, 8 |
-| `delete` | done | `Person::delete(["ex:a", "ex:b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 14 |
-| `delete.shapeless` | done | `Resource::delete("ex:a")` | `mutation::delete_shapeless`, 7 |
+| `update.bulk` | done | `.for_all()`, `.filter(\|p\| …)`; a second `filter` adds | `mutation::update_bulk`, 7 |
+| `upsert` | done | `Person::upsert(…).for_node("https://…/moa")` | `mutation::upsert`, 8 |
+| `delete` | done | `Person::delete(["https://…/a", "https://…/b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 15 |
+| `delete.shapeless` | done | `Resource::delete("https://…/a")` | `mutation::delete_shapeless`, 7 |
 | `validation` | done | errors of `to_json()`: all that is wrong at once | `mutation::validation`, 34 |
 | `count` | done | `Person::count()`, `query.count()` | `answers::count`, 15 |
-| `ask` | done | `Person::exists("ex:moa")`, `query.exists()`, `Resource::exists("ex:moa")` | `answers::ask`, 12 |
+| `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 12 |
 | `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 29 |
 | `group-by.refusals` | done | errors of `to_json()` | `group::group_by_refusals`, 17 |
 | `triples` | done | `Triples::of_subject(…)`, `to_object`, `of_predicate`, `DraftGraph::read_content(…)` | `graphs::triples`, 17 |
@@ -106,8 +105,25 @@ Of the 152 cases that the contract refuses, 103 are errors of `to_json()` here a
 
 ## Layer `shapes`
 
-| Feature | Status | What is there for it |
-| --- | --- | --- |
-| Listing shapes | `todo` | `registry::register`, `registry::shapes`, `ShapeMeta` |
-| Shapes as Turtle | `todo` | `ShapeMeta::to_json`, `Content::turtle` |
-| Syncing shapes to a dataset | `todo` | `Dataset`, `ShapesGraph`, `ShapesGraph::iri_for` |
+`registry` is a `Registry`: `registry::current()` is that of the program.
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `registry.lookup` | done | `registry::shapes()`, `registry::shape("https://…")` | `registry::registry_lookup`, 6 |
+| `registry.inheritance` | done | `shape.super_shapes()`, `registry.sub_shapes(shape)`, `shape.is_sub_shape_of(other)` | `registry::registry_inheritance`, 9 |
+| `registry.target-class` | done | `shape.target_class()`, `registry.shapes_for_class("https://…")` | `registry::registry_target_class`, 8 |
+| `registry.properties` | done | `shape.properties()`, `shape.all_properties()`, `shape.property("name")` | `registry::registry_properties`, 8 |
+| `registry.packages` | done | `registry.packages()`, `registry.package_shapes("@example/notes")` | `registry::registry_packages`, 6 |
+| `turtle.shapes` | done | `Turtle::new().prefix("ex", "https://…").shapes([Person::shape()])`, also of a `ShapeData` | `turtle::turtle_shapes`, 19 |
+| `turtle.options` | done | `.prefix(…)`, `.own_namespace(…)` | `turtle::turtle_options`, 18 |
+| `turtle.single-owner` | done | `Turtle::new().single_owner_shapes([Article::shape()])` | `turtle::turtle_single_owner`, 6 |
+| `turtle.packages` | done | `Turtle::new().package(&registry::current(), "@example/notes")` | `turtle::turtle_packages`, 5 |
+| `shape-hash.values` | done | inside of the hash | `hash::shape_hash_values`, 11 |
+| `shape-hash.shapes` | done | `ShapeData::from(Person::shape()).hash()` | `hash::shape_hash_shapes`, 27 |
+| `shape-sync.data` | done | what a task sends: `task.run(&store)`, `task.requests()` | `sync::shape_sync_data`, 11 |
+| `shape-sync.one` | done | `registry.sync_shape(Person::shape().id())`, then `.tasks(&store)`, or `.plan()` without a store | `sync::shape_sync_one`, 8 |
+| `shape-sync.all` | done | `registry.sync_shapes()`, `.force()` | `sync::shape_sync_all`, 7 |
+| `shape-sync.orphans` | done | `.orphans(Orphans::DeleteInOwnNamespaces)`, `DeleteAll`, `Keep` | `sync::shape_sync_orphans`, 5 |
+| `shape-sync.failures` | done | errors of `tasks`, `plan` and each task | `sync::shape_sync_failures`, 14 |
+
+Each of the 168 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.

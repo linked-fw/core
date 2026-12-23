@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 
 use crate::builtin;
-use crate::date::DateTime;
+use crate::date::{Date, DateTime};
 use crate::error::{Error, ErrorKind};
 use crate::iri::{expand_term, xsd, Iri};
 use crate::json::Json;
@@ -90,6 +90,7 @@ constants! {
     f64 => |number| Constant::Number(number);
     bool => |value| Constant::Bool(value);
     DateTime => |moment| Constant::Date(moment);
+    Date => |day| Constant::Date(day.into());
     Iri => |iri| Constant::Node(iri);
     &Iri => |iri| Constant::Node(iri.clone());
 }
@@ -100,7 +101,7 @@ impl Constant {
             Constant::Text(text) => Json::string(text),
             Constant::Number(number) => Json::Number(*number),
             Constant::Bool(value) => Json::Bool(*value),
-            Constant::Date(moment) => Json::string(moment.to_string()),
+            Constant::Date(moment) => Json::single("@date", Json::string(moment.to_string())),
             Constant::Node(iri) => id_json(iri.as_str()),
         }
     }
@@ -113,8 +114,46 @@ pub struct Pattern {
     pub(crate) flags: String,
 }
 
+/// A pattern as JavaScript gives it back, `RegExp.source`: the text of the contract. `/` and line
+/// ends become escapes, and a text that is one already stays as it is.
+pub(crate) fn escape_pattern(pattern: &str) -> String {
+    if pattern.is_empty() {
+        return "(?:)".to_owned();
+    }
+    let line_end = |c| match c {
+        '\n' => Some("\\n"),
+        '\r' => Some("\\r"),
+        '\u{2028}' => Some("\\u2028"),
+        '\u{2029}' => Some("\\u2029"),
+        _ => None,
+    };
+    let mut out = String::new();
+    let mut in_class = false;
+    let mut chars = pattern.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next() {
+                Some(next) => match line_end(next) {
+                    Some(escape) => out.push_str(escape),
+                    None => out.extend(['\\', next]),
+                },
+                None => out.push('\\'),
+            },
+            '/' if !in_class => out.push_str("\\/"),
+            c => {
+                in_class = c == '[' || (in_class && c != ']');
+                match line_end(c) {
+                    Some(escape) => out.push_str(escape),
+                    None => out.push(c),
+                }
+            }
+        }
+    }
+    out
+}
+
 impl Pattern {
-    /// The expression.
+    /// The expression, with `/` and line ends escaped as JavaScript writes them.
     pub fn source(&self) -> &str {
         &self.source
     }
@@ -166,6 +205,8 @@ pub struct PropertyMeta {
     pub(crate) path: Path,
     pub(crate) min_count: Option<u32>,
     pub(crate) max_count: Option<u32>,
+    /// Whether this declaration says so, and not one that it narrows.
+    pub(crate) states_max_count: bool,
     pub(crate) node_kind: Option<NodeKind>,
     pub(crate) datatype: Option<String>,
     pub(crate) class: Option<String>,
@@ -816,7 +857,7 @@ impl PropertyDef {
     term_setters!(group equals disjoint less_than less_than_or_equals);
 
     pub fn pattern(mut self, source: &str, flags: &str) -> Self {
-        self.details.pattern = Some(Pattern { source: source.to_owned(), flags: flags.to_owned() });
+        self.details.pattern = Some(Pattern { source: escape_pattern(source), flags: flags.to_owned() });
         self
     }
 
@@ -834,13 +875,10 @@ impl PropertyDef {
         if self.disallow {
             return match inherited {
                 Some(inherited) => {
-                    let copy = PropertyMeta {
-                        id,
-                        owner: shape.this,
-                        max_count: Some(0),
-                        min_count: None,
-                        ..inherited.clone()
-                    };
+                    // Without a count of its own the property keeps what it has. The contract
+                    // has this from the TypeScript library, and the hash of a shape depends on it.
+                    let max_count = if inherited.states_max_count { Some(0) } else { inherited.max_count };
+                    let copy = PropertyMeta { id, owner: shape.this, max_count, ..inherited.clone() };
                     (copy, problems)
                 }
                 None => {
@@ -918,6 +956,7 @@ impl PropertyDef {
             id,
             path: self.path,
             min_count: self.min_count.or(spec.min_count).or_else(|| inherited.and_then(|p| p.min_count)),
+            states_max_count: self.max_count.is_some() || (spec.max_count.is_some() && !spec.list),
             max_count: self.max_count.or(spec.max_count).or_else(|| inherited.and_then(|p| p.max_count)),
             node_kind: if spec.list {
                 None

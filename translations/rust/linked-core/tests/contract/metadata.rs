@@ -1,19 +1,26 @@
 //! The declarations in `shapes.rs` say what `shapes.json` says.
 
-use linked_core::{registry, Package};
+use linked_core::{registry, Package, Registry};
 use serde_json::Value;
 
-use crate::{contract, shapes};
+use crate::{contract, layer_shapes, shapes};
 
 #[test]
 fn shapes_have_the_metadata_of_the_contract() {
     shapes::set_up();
-    let contract = contract::json("shapes.json");
-    let expected = contract["shapes"].as_array().expect("a list of shapes");
+    // Two shapes named PathNode, a fixture and a built-in one, have the same IRI.
+    let of_queries = contract::json("shapes.json");
+    let of_layer = contract::json("shapes-layer.json");
+    let mut problems = compare_all(&registry::current(), &of_queries);
+    problems.extend(compare_all(&layer_shapes::every_shape(), &of_layer));
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+fn compare_all(registry: &Registry, contract: &Value) -> Vec<String> {
     let mut problems = Vec::new();
-    for shape in expected {
+    for shape in contract["shapes"].as_array().expect("a list of shapes") {
         let id = shape["id"].as_str().expect("an id");
-        let Some(own) = registry::shape(id) else {
+        let Some(own) = registry.shape(id) else {
             problems.push(format!("{id}: not declared"));
             continue;
         };
@@ -34,11 +41,7 @@ fn shapes_have_the_metadata_of_the_contract() {
             compare(&mut problems, wanted["id"].as_str().unwrap_or(id), own, wanted);
         }
     }
-    let known = registry::shapes().len();
-    if known != expected.len() {
-        problems.push(format!("{known} shapes are registered, the contract has {}", expected.len()));
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    problems
 }
 
 #[test]

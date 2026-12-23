@@ -2,6 +2,8 @@
 
 mod cases;
 mod contract;
+mod layer;
+mod layer_shapes;
 mod lock;
 mod matrix;
 mod metadata;
@@ -9,6 +11,7 @@ mod shapes;
 mod suite;
 
 suite::features! {
+    features, DSL, crate::suite::run;
     "shape.iri" => shape::shape_iri;
     "shape.lists" => shape::shape_lists;
     "shape.paths" => shape::shape_paths;
@@ -90,7 +93,28 @@ suite::features! {
     "fixtures.asks" => fixtures::asks;
 }
 
+suite::features! {
+    shape_features, SHAPES, crate::layer::run;
+    "registry.lookup" => registry::registry_lookup;
+    "registry.inheritance" => registry::registry_inheritance;
+    "registry.target-class" => registry::registry_target_class;
+    "registry.properties" => registry::registry_properties;
+    "registry.packages" => registry::registry_packages;
+    "turtle.shapes" => turtle::turtle_shapes;
+    "turtle.options" => turtle::turtle_options;
+    "turtle.single-owner" => turtle::turtle_single_owner;
+    "turtle.packages" => turtle::turtle_packages;
+    "shape-hash.values" => hash::shape_hash_values;
+    "shape-hash.shapes" => hash::shape_hash_shapes;
+    "shape-sync.one" => sync::shape_sync_one;
+    "shape-sync.data" => sync::shape_sync_data;
+    "shape-sync.all" => sync::shape_sync_all;
+    "shape-sync.orphans" => sync::shape_sync_orphans;
+    "shape-sync.failures" => sync::shape_sync_failures;
+}
+
 #[test]
 fn every_feature_has_a_test() {
-    suite::check_features(COVERED);
+    suite::check_features("dsl", DSL);
+    suite::check_features("shapes", SHAPES);
 }

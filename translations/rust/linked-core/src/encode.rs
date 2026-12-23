@@ -3,7 +3,7 @@
 use crate::ast::{Ast, Logic, Quantified};
 use crate::error::{Error, ErrorKind, Result};
 use crate::group::Grouping;
-use crate::handle::{context_problem, member_shape, Trail};
+use crate::handle::{context_problem, member_shape, PathFilter, Trail};
 use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::select::{Field, Item, Minus, Order, SelectData, Sub, Subject};
@@ -166,8 +166,9 @@ impl Encoder {
             (false, _) => ("some", predicate),
         };
         let mut key = self.path(path, shape);
-        let usual = self.take(member_shape(path.last().copied(), member));
-        if usual.is_some_and(|usual| usual.id() != member.id()) {
+        let declared = path.last().map(|relation| member_shape(relation, member));
+        let declared = declared.and_then(|shape| self.take(shape)).flatten();
+        if declared.is_none_or(|declared| declared.id() != member.id()) {
             key.push_str(&format!(".as({})", member.name()));
         }
         let mut json = Json::single(format!("{key}.{kind}"), self.condition(predicate, member));
@@ -214,8 +215,9 @@ impl Encoder {
             out.put("aggregation", Json::string("count"));
         }
         out.put_some("customKey", name);
-        if !counted {
-            self.path_filter(trail, shape, &mut out);
+        if let Some(filter) = trail.filter.as_ref().filter(|_| !counted) {
+            let members = trail.path.get(filter.index).and_then(|property| property.value_shape());
+            self.path_filter(filter, members.unwrap_or(shape), &mut out);
         }
         if let Some(sub) = sub {
             page(sub, &mut out);
@@ -231,24 +233,25 @@ impl Encoder {
         }
     }
 
-    fn path_filter(&mut self, trail: &Trail, shape: &'static ShapeMeta, out: &mut Object) {
-        if let Some(filter) = &trail.filter {
-            let segment = trail.path.get(filter.index).and_then(|property| property.value_shape());
-            out.put("where", self.condition(&filter.condition, segment.unwrap_or(shape)));
-            out.put("whereIndex", Json::Number(filter.index as f64));
-        }
+    /// The filter of a path, whose paths start at `from`.
+    fn path_filter(&mut self, filter: &PathFilter, from: &'static ShapeMeta, out: &mut Object) {
+        out.put("where", self.condition(&filter.condition, from));
+        out.put("whereIndex", Json::Number(filter.index as f64));
     }
 
     pub fn sort_path(&mut self, trail: &Trail, order: Order, shape: &'static ShapeMeta) -> Json {
         self.trail(trail);
         let path = self.path(&trail.path, shape);
         let direction = Json::string(order.as_str());
-        if trail.filter.is_none() {
+        let Some(filter) = &trail.filter else {
             return Json::single(path, direction);
-        }
+        };
+        // A sort key looks further than a field does: a class can give the shape too.
+        let members = trail.path.get(filter.index).map(|property| member_shape(property, filter.member));
+        let members = members.and_then(|shape| self.take(shape)).flatten();
         let mut out = Object::new();
         out.put("direction", direction);
-        self.path_filter(trail, shape, &mut out);
+        self.path_filter(filter, members.unwrap_or(shape), &mut out);
         Json::single(path, out.into_json())
     }
 
