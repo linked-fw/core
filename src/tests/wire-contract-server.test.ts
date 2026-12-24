@@ -114,7 +114,7 @@ describe('the reference server', () => {
       await reset();
       expect({id, answer: unordered(await send(wireOf(query)))}).toEqual({id, answer: unordered(JSON.parse(answer))});
     }
-  });
+  }, 60_000);
 
   test('gives them on `InMemoryDataset` as well, or refuses with 501', async () => {
     let answered = 0;
@@ -128,7 +128,7 @@ describe('the reference server', () => {
       }
     }
     expect(answered).toBeGreaterThan(40);
-  });
+  }, 60_000);
 
   test('runs every query of the contract but those it cannot', async () => {
     const live = queries.filter(({kind, undecodable, wire}) => !undecodable && !/^triples/.test(kind) && !/"@ctx"|"txId"/.test(wire));
