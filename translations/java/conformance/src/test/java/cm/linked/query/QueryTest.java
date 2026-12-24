@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import static cm.linked.query.Linked.fields;
+import static cm.linked.query.Linked.ref;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -10,9 +11,11 @@ import cm.linked.Prefixes;
 import cm.linked.Ref;
 import cm.linked.UnknownPrefixException;
 import cm.linked.fixtures.notes.Article_;
+import cm.linked.fixtures.notes.Notice_;
 import cm.linked.fixtures.people.Person_;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -241,5 +244,45 @@ class QueryTest {
         assertTrue(Person_.exists("people:moa").toJson().contains("https://people.example/moa"));
         assertEquals(Ref.of("https://people.example/moa"), Linked.iri("people:moa"));
         assertTrue(Person_.create(p -> p.withId("people:moa")).toJson().contains("\"people:moa\""));
+    }
+
+    @Test
+    void readsLiteralsOfAnyType() {
+        String start = "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",";
+        assertEquals(
+                start + "\"fields\":[{\"remarks\":{\"aggregation\":\"count\"}},"
+                        + "{\"subtitle\":{\"where\":{\"\":\"x\"},\"whereIndex\":0}}]}",
+                Notice_.select(n -> fields(n.remarks.size(), n.subtitle.filter(s -> s.eq("x"))))
+                        .toJson());
+        assertEquals(
+                start + "\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"digits\"],"
+                        + "\"where\":[\">\",[\"max\",{\"@path\":\"remarks\"}],3]}",
+                Notice_.select(n -> n.digits).where(n -> n.remarks.max().gt(3)).toJson());
+        assertEquals(
+                Notice_.select(n -> n.digits)
+                        .where(n -> n.remarks.min().eq("a"))
+                        .toJson(),
+                DynamicShape.of(Notice_.SHAPE.definition())
+                        .select(n -> n.string("digits"))
+                        .where(n -> n.values("remarks").min().eq("a"))
+                        .toJson());
+        assertEquals(
+                Notice_.select(n -> n.subtitle).toJson(),
+                DynamicShape.of(Notice_.SHAPE.definition())
+                        .select(n -> n.value("subtitle"))
+                        .toJson());
+    }
+
+    @Test
+    void looksUpAContextOnce() {
+        AtomicInteger looks = new AtomicInteger();
+        Context user = Context.named("user").withValue(() -> {
+            looks.incrementAndGet();
+            return ref("urn:a");
+        });
+        Person_.select(p -> p.name).forId(user).toJson();
+        assertEquals(1, looks.get());
+        Person_.select(p -> p.name).where(p -> p.eq(user)).toJson();
+        assertEquals(1, looks.get());
     }
 }

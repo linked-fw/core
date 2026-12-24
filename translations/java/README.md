@@ -145,7 +145,8 @@ Person_.update((p, old) -> p.name(old.name.upper())).where(p -> p.hobby.eq("Ches
 Person_.deleteWhere(p -> p.name.eq("Moa"));
 ```
 
-**Who asks.** A context value is filled in where the query runs.
+**Who asks.** A context is filled in where the query runs. `user.withValue(…)` gives it a node here, or a lookup such as
+`() -> session.user()`; a query `forId(user)` is then for that node.
 
 ```java
 Context user = Context.named("user");
@@ -200,8 +201,12 @@ sync.one(Person_.SHAPE).run();
 CompletableFuture.allOf(sync.all().stream().map(CompletableFuture::runAsync).toArray(CompletableFuture[]::new)).join();
 ```
 
-Shapes that are stored but no longer in the code stay, unless you ask otherwise:
-`sync.orphans(ShapeSync.Orphans.DELETE_IN_OWN_NAMESPACES)`. A sync reads rows from the dataset, so its answer to a select must be
+Stored shapes that are not registered stay. `sync.orphans(ShapeSync.Orphans.DELETE_IN_OWN_NAMESPACES)` deletes those in
+the namespaces of your packages, and `DELETE_ALL` every one. **Both delete data**: "not registered" only means that this
+application did not load the shape. Use the first when every shape of your packages is on the class path, the second
+only for the one application that writes to the dataset, with all shapes loaded.
+
+A sync reads rows from the dataset, so its answer to a select must be
 JSON: `[{"id": "…", "shapeHash": "…"}]`.
 
 ## Work on the library

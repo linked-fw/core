@@ -32,13 +32,20 @@ import java.util.stream.Collectors;
  */
 public final class ShapeSync {
 
-    /** What to do with stored shapes that are not in the code. */
+    /**
+     * What to do with stored shapes that are not registered. That a shape is not registered only means that this
+     * application did not load it: it may belong to another one that writes to the same dataset, or to a jar that is not
+     * on the class path here.
+     */
     public enum Orphans {
         /** Leave them. */
         KEEP,
-        /** Delete those in the namespaces of the shapes that are synced, such as {@code https://acme.example/shape/crm/}. */
+        /**
+         * Delete those in the namespaces of the shapes that are synced, such as {@code https://acme.example/shape/crm/}.
+         * This leaves other packages alone, but not the rest of a package that is loaded in part.
+         */
         DELETE_IN_OWN_NAMESPACES,
-        /** Delete them all: only when this application is the only one to write shapes in the dataset. */
+        /** Delete them all. Only for the one application that writes to the dataset, with every shape loaded. */
         DELETE_ALL
     }
 
