@@ -92,11 +92,17 @@ public sealed interface Term {
      * @param path the path to the set
      * @param castTo the shape the members are read as, when it is not the one the path leads to
      * @param memberShape the shape the predicate is written for
+     * @param member the member, where the paths of the predicate start
      * @param predicate the condition on a member
      * @param negated whether no member may meet the predicate
      */
     record Quantifier(
-            PropertyPath path, ShapeDefinition castTo, ShapeDefinition memberShape, Term predicate, boolean negated)
+            PropertyPath path,
+            ShapeDefinition castTo,
+            ShapeDefinition memberShape,
+            PropertyPath member,
+            Term predicate,
+            boolean negated)
             implements Term {}
 
     /**

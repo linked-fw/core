@@ -33,6 +33,9 @@ public final class Encoder {
     private static final DateTimeFormatter TO_MILLISECONDS =
             DateTimeFormatter.ofPattern("-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
 
+    /** The last date of JavaScript, in seconds from 1970; the first is as far away. */
+    private static final long LAST_SECOND = 8_640_000_000_000L;
+
     private Encoder() {}
 
     /** The JSON of a select. */
@@ -117,14 +120,8 @@ public final class Encoder {
         return write(() -> object("shape", shape.id(), "fields", fields(fields, shape)));
     }
 
-    /** Conditions and data can be nested without a limit; the stack cannot. */
     private static String write(Supplier<Map<String, Object>> json) {
-        try {
-            return Json.write(json.get());
-        } catch (StackOverflowError deep) {
-            throw new IllegalArgumentException(
-                    "The query is nested too deeply to write. To compare with many values, use in(…).", deep);
-        }
+        return Depth.guard(() -> Json.write(json.get()));
     }
 
     private static Map<String, Object> select(SelectModel query) {
@@ -426,14 +423,36 @@ public final class Encoder {
         return object("@unset", true);
     }
 
-    private static Map<String, Object> description(Data.Description description) {
-        Map<String, Object> json = new LinkedHashMap<>();
-        putIfSet(json, "__id", description.id());
-        if (description.shape() != null) {
-            json.put("__shape", description.shape().id());
+    /**
+     * A described node. The last value is not nested in the program, only in the JSON, so that a list spelled out cell by
+     * cell can have any length.
+     */
+    private static Map<String, Object> description(Data.Description described) {
+        Map<String, Object> first = new LinkedHashMap<>();
+        Map<String, Object> json = first;
+        Data.Description next = described;
+        while (next != null) {
+            Data.Description description = next;
+            next = null;
+            putIfSet(json, "__id", description.id());
+            if (description.shape() != null) {
+                json.put("__shape", description.shape().id());
+            }
+            Map<String, Object> last = null;
+            int left = description.properties().size();
+            for (Map.Entry<String, Data> property : description.properties().entrySet()) {
+                left--;
+                if (left == 0 && property.getValue() instanceof Data.Description nested) {
+                    last = new LinkedHashMap<>();
+                    json.put(property.getKey(), last);
+                    next = nested;
+                } else {
+                    json.put(property.getKey(), data(property.getValue()));
+                }
+            }
+            json = last;
         }
-        description.properties().forEach((label, value) -> json.put(label, data(value)));
-        return json;
+        return first;
     }
 
     /** Which of min and max a select computes, in its fields or its condition. Sorting, filters and preloads do not count. */
@@ -482,12 +501,27 @@ public final class Encoder {
 
     /** A date as it is written, always in UTC and with milliseconds. */
     public static String date(Instant instant) {
+        checkDate(instant);
         var utc = instant.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
         int year = utc.getYear();
         String digits = year >= 0 && year <= 9999
                 ? String.format(Locale.ROOT, "%04d", year)
                 : (year < 0 ? "-" : "+") + String.format(Locale.ROOT, "%06d", Math.abs(year));
         return digits + TO_MILLISECONDS.format(utc);
+    }
+
+    /**
+     * Refuses a date that JavaScript does not have.
+     *
+     * @throws IllegalArgumentException when the date is more than 100 million days from 1970
+     */
+    public static Instant checkDate(Instant instant) {
+        if (Math.abs(instant.getEpochSecond()) > LAST_SECOND
+                || (instant.getEpochSecond() == LAST_SECOND && instant.getNano() >= 1_000_000)) {
+            throw new IllegalArgumentException(instant
+                    + " cannot be written: dates go from -271821-04-20 to +275760-09-13, as they do in JavaScript.");
+        }
+        return instant;
     }
 
     private static Map<String, Object> object(Object... keysAndValues) {

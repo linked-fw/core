@@ -5,7 +5,6 @@ import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.Term;
 import java.time.temporal.Temporal;
 import java.util.Collection;
-import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -31,7 +30,7 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
 
     /** Whether this is one of these nodes: references, or paths such as {@code p.firstPet()}. */
     public final BooleanExpression in(NodeOperand... nodes) {
-        return in(List.of(nodes));
+        return in(Checks.each("The nodes", nodes));
     }
 
     /** Whether this is one of these nodes: references, or paths such as {@code p.firstPet()}. */
@@ -44,7 +43,7 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
 
     /** Whether this is none of these nodes: references, or paths such as {@code p.firstPet()}. */
     public final BooleanExpression notIn(NodeOperand... nodes) {
-        return notIn(List.of(nodes));
+        return notIn(Checks.each("The nodes", nodes));
     }
 
     /** Whether this is none of these nodes: references, or paths such as {@code p.firstPet()}. */
@@ -105,7 +104,20 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
 
     /** What to read of the node: {@code p.bestFriend().select(f -> fields(f.name, f.hobby))}. */
     public final SubSelect<N> select(Function<? super N, ? extends Selection> selection) {
-        return new SubSelect<>(route, this::self, Fields.nested(selection.apply(self(Route.start(route.shape)))));
+        return new SubSelect<>(
+                route,
+                this::self,
+                Fields.nested(Checks.<N, Selection>call(selection, self(Route.start(route.shape)), "The selection")));
+    }
+
+    /** Several things to read of the node: {@code p.bestFriend().select(f -> f.name, f -> f.hobby)}. */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
+    public final SubSelect<N> select(
+            Function<? super N, ? extends Selection> first,
+            Function<? super N, ? extends Selection> second,
+            Function<? super N, ? extends Selection>... more) {
+        return select(Fields.each(first, second, more));
     }
 
     /** Every property of the node's shape. */

@@ -49,14 +49,18 @@ public class AnyExpression extends Expression {
 
     /** Whether the value is one of these. */
     public final BooleanExpression in(Object... values) {
-        return new BooleanExpression(
-                new Term.In(false, term(), Stream.of(values).map(Terms::of).toList()));
+        return new BooleanExpression(new Term.In(
+                false,
+                term(),
+                Stream.of(Checks.given(values, "The values")).map(Terms::of).toList()));
     }
 
     /** Whether the value is none of these. */
     public final BooleanExpression notIn(Object... values) {
-        return new BooleanExpression(
-                new Term.In(true, term(), Stream.of(values).map(Terms::of).toList()));
+        return new BooleanExpression(new Term.In(
+                true,
+                term(),
+                Stream.of(Checks.given(values, "The values")).map(Terms::of).toList()));
     }
 
     /** The same expression, known to be a string. */

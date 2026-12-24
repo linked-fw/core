@@ -61,6 +61,25 @@ public final class ShapeRegistry {
         }
     }
 
+    /**
+     * Refuses a shape that should have been found and was not. Generated models call this on {@link #global()} before
+     * their first query.
+     *
+     * @throws IllegalStateException with what is missing
+     */
+    public void checkFound(ShapeDefinition shape) {
+        if (!shape.isDiscovered() || find(shape.id()).filter(shape::isSameAs).isPresent()) {
+            return;
+        }
+        throw new IllegalStateException("The shape " + shape.id() + " (" + shape.declaredBy()
+                + ") was not found on the class path, so queries could be written wrongly and ShapeSync would leave it "
+                + "out. The file META-INF/services/" + ShapeProvider.class.getName() + " should list it. When jars are "
+                + "merged into one, these files must be merged too: in the Maven Shade plugin with the "
+                + "ServicesResourceTransformer. With a module-info.java, add: provides " + ShapeProvider.class.getName()
+                + " with " + shape.name() + "_.Provider. Or register the shape before its first query: "
+                + "ShapeRegistry.global().register(" + shape.name() + "_.SHAPE).");
+    }
+
     /** The shapes that come with the library, in the order every implementation has them. */
     private static List<ShapeDefinition> builtIn() {
         return BuiltIn.SHAPES;
@@ -93,7 +112,7 @@ public final class ShapeRegistry {
      */
     public synchronized ShapeRegistry register(ShapeSource... added) {
         for (ShapeSource source : added) {
-            ShapeDefinition shape = source.definition();
+            ShapeDefinition shape = ShapeDefinition.of(source);
             ShapeDefinition present = find(shape.id()).orElse(null);
             checkSame(present, shape);
             if (present == null || shapes.containsKey(shape.id())) {
@@ -137,7 +156,7 @@ public final class ShapeRegistry {
      */
     public List<ShapeDefinition> subShapes(ShapeSource source) {
         List<ShapeDefinition> found = new ArrayList<>();
-        ShapeDefinition root = source.definition();
+        ShapeDefinition root = ShapeDefinition.of(source);
         if (root.parent() == null) {
             return found;
         }

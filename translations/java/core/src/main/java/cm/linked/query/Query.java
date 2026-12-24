@@ -12,6 +12,6 @@ public interface Query {
      * @return what the dataset answers
      */
     default String run(Dataset dataset) {
-        return dataset.send(toJson());
+        return Checks.given(dataset, "The dataset").send(toJson());
     }
 }

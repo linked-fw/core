@@ -1,7 +1,9 @@
 package cm.linked.query;
 
 import cm.linked.shape.ShapeDefinition;
+import cm.linked.shape.ShapeRegistry;
 import cm.linked.shape.ShapeSource;
+import cm.linked.wire.DebugText;
 import java.util.Collection;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -23,6 +25,7 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
     private final Function<Route, N> node;
     private final Function<Route, S> nodes;
     private final Function<NodeData.State, D> data;
+    private volatile boolean found;
 
     /** For generated models. */
     public ShapeType(
@@ -41,14 +44,36 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
         return definition;
     }
 
+    /**
+     * The definition, for a query. The registry must have found the shape: some conditions are written by what it knows,
+     * and a sync would leave the shape out.
+     */
+    ShapeDefinition queried() {
+        if (!found) {
+            ShapeRegistry.global().checkFound(definition);
+            found = true;
+        }
+        return definition;
+    }
+
     /** Starts a query with nothing selected: for its count, or to select later. */
     public Select<N> select() {
-        return new Select<>(definition, node);
+        return new Select<>(queried(), node);
     }
 
     /** Selects one property, or several with {@link Linked#fields}. */
     public Select<N> select(Function<? super N, ? extends Selection> selection) {
         return select().select(selection);
+    }
+
+    /** Selects several properties: {@code select(p -> p.name, p -> p.hobby)}. */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
+    public final Select<N> select(
+            Function<? super N, ? extends Selection> first,
+            Function<? super N, ? extends Selection> second,
+            Function<? super N, ? extends Selection>... more) {
+        return select().select(first, second, more);
     }
 
     /** Selects properties by label: {@code select("name", "friends.name")}. */
@@ -83,12 +108,12 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
 
     /** An empty description of a node. */
     public D data() {
-        return data.apply(NodeData.State.of(definition));
+        return data.apply(NodeData.State.of(queried()));
     }
 
     /** Creates a node: {@code create(p -> p.name("Moa").bestFriend(moa))}. */
     public Create create(Function<? super D, ? extends D> describe) {
-        return create(describe.apply(data()));
+        return create(Checks.<D, D>call(describe, data(), "The data"));
     }
 
     /** Creates a node. */
@@ -98,12 +123,12 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
 
     /** Changes nodes; name them next with {@code forId}, {@code where} or {@code forAll}. */
     public UpdateTarget<N> update(Function<? super D, ? extends D> describe) {
-        return update(describe.apply(data()));
+        return update(Checks.<D, D>call(describe, data(), "The data"));
     }
 
     /** Changes nodes, computing from what they have now: {@code update((m, old) -> m.count(old.count.plus(1)))}. */
     public UpdateTarget<N> update(BiFunction<? super D, ? super N, ? extends D> describe) {
-        return update(describe.apply(data(), node(Route.start(definition))));
+        return update(Checks.given(describe, "The data").apply(data(), node(Route.start(definition))));
     }
 
     /** Changes nodes. */
@@ -113,12 +138,12 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
 
     /** Changes a node, or creates it when it does not exist; name it next with {@code forId}. */
     public UpsertTarget upsert(Function<? super D, ? extends D> describe) {
-        return upsert(describe.apply(data()));
+        return upsert(Checks.<D, D>call(describe, data(), "The data"));
     }
 
     /** Changes a node, or creates it when it does not exist, computing from what it has now. */
     public UpsertTarget upsert(BiFunction<? super D, ? super N, ? extends D> describe) {
-        return upsert(describe.apply(data(), node(Route.start(definition))));
+        return upsert(Checks.given(describe, "The data").apply(data(), node(Route.start(definition))));
     }
 
     /** Changes a node, or creates it when it does not exist. */
@@ -159,19 +184,21 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
                         + "update and delete of " + definition.name() + "_.");
             }
         }
-        return definition;
+        return queried();
     }
 
     N node(Route place) {
+        queried();
         return node.apply(place);
     }
 
     S nodes(Route place) {
+        queried();
         return nodes.apply(place);
     }
 
     @Override
     public String toString() {
-        return definition.toString();
+        return DebugText.of(this, definition.name());
     }
 }

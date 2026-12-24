@@ -97,12 +97,30 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
   turn, after a failure, or with `CompletableFuture.runAsync`. The dataset stays one method, `send(json)`; a sync reads
   its answers with a small JSON reader of its own.
 - **A sync writes nothing that is not checked**: a shape is described and hashed before its stored form is deleted.
-- **Numbers** that a double cannot hold are refused instead of rounded.
+- **Numbers** that a double cannot hold are refused instead of rounded. A `Float` counts as the decimal it prints, both
+  for the JSON and for the limits of a property. Values that can change (`AtomicLong`, a list, an array) are read when
+  they are given.
+- **A shape that was not found is an error** at its first query and in a sync: the core writes some conditions by what
+  is registered, so a lost line in `META-INF/services` would change queries. The message has the fixes. A sync also
+  stops when a shape that another one extends or leads to is missing, or when one cannot be loaded.
+- **The processor** refuses `@Property` on a method with a body, two shapes with one IRI in one compilation, and
+  properties whose names meet in the model (`tags` and `addTags`). It drops an interface that is no shape any more from
+  the services file. An interface inside a method is not shown to processors, so it cannot be refused.
+- **The module** `cm.linked.core` does not export `cm.linked.wire`. `Route` stays public, as generated models use it.
+- **No `friends("https://…")` for one node**: such a text could be a full IRI or a prefixed name, which data does not
+  expand. `ref(…)` and `iri(…)` say which.
 
 ### Refused, where the core loses something silently
 
-- A filter before `any`, `all`, `none`, `has`, a comparison, `min` or `max`, before `size()` in a condition, and in
-  `minus`. Only a selected `friends.filter(…).size()` drops the filter as the core does, because a case asks for it.
+- A filter before `any`, `all`, `none`, `has`, a comparison, `min`, `max` or `preload`, before `size()` in a condition,
+  and in `minus`. Only a selected `friends.filter(…).size()` drops the filter as the core does, because a case asks for
+  it.
+- The size, extremes or members of a set of a context, `user.friends().size()`: the core writes the path without the
+  context, so of the node that is asked for.
+- A path of the outer node inside `any`, `all` or `none` in the condition of an **update or delete**: the JSON reads it
+  from the member, and other nodes would change. A select writes the bytes of the core, and the README warns. The outer
+  node itself is refused everywhere, as in the core.
+- Two fields of a result with one name.
 - A second, different computed field when field sets are merged or added: the core keeps the first only.
 - A computed field in a nested field set, and a sort key in a sub-select that is not a property
   of its own: the core keeps the last label of `bestFriend.name`.
@@ -112,12 +130,17 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
 - `orderBy` with nothing to sort by, and one path filtered in two ways when field sets are put together.
 - A step after `inTransaction`, which loses the transaction in the core. It does not compile: a query in a transaction
   is a `TransactionQuery`.
-- A path or expression joined into a text, `"Dr. " + p.name`: Java calls `toString()`, which marks what it gives, and
-  values with that mark are refused.
+- A path, expression, context or shape joined into a text, `"Dr. " + p.name`: Java calls `toString()`, which marks what
+  it gives. Values, names, ids, graphs and transaction ids with that mark are refused.
+- A date outside what JavaScript has (after +275760-09-13), and nesting so deep that the core runs out of stack.
+
+Also refused, as the core refuses it or cannot read it back: a boolean that stands alone where the JSON has no form for
+it, `p.active.and(p.friends().any(…))` or `where(p -> val(true))`. `p.active.and(p.name.eq("x"))`, which the core
+writes, stays.
 
 ### Beyond core
 
-The core cannot build these, but its `fromJSON` reads them and writes the same bytes again:
+The core cannot build these, but its `fromJSON` reads them and writes the same bytes again (checked for each):
 
 - A bare property as an argument of a static function: `concat(p.name, p.hobby)`. The core refuses it there and writes
   the same for `p.name.concat(p.hobby)`.
@@ -126,9 +149,18 @@ The core cannot build these, but its `fromJSON` reads them and writes the same b
 - An IRI with `?` or parentheses between `<` and `>` in a property path, `<https://example.org/q?r=1>`. The core refuses
   the characters there; in the stored shape it is an IRI like any other.
 - A condition before a quantifier, written in the other order (above).
+- In `having`: `in`, and arithmetic on the aggregate.
+- String functions in the filter of a literal: `p.nickNames.filter(n -> n.upper().eq("X"))`.
+- `countDistinct()` of a node, and `has` with a path or a function.
+- Two casts in one path, `p.contacts().as(Child_.SHAPE).guardians().as(Child_.SHAPE)`.
+- A bare property in `ifThenElse` and in `p.name.concat(…)`, and a property of a context in `concat`.
+- `fields` inside `fields`, which is one flat list, and a label that is a number in a path given as text, `"next.10"`.
 
 ### Beyond the contract
 
+- An independent review compared 468 more results with the core. 336 are the same and both refuse 43. Java refuses 13
+  that the core writes, all with a loss named above or refused by its own `fromJSON`. The core cannot build 25, which
+  its `fromJSON` reads and writes back byte for byte. Two differ: a second `where`.
 - More than 120 queries that combine features in ways no case does were compared with the output of the core, and what
   Java gives for them was sent through the core's `fromJSON`. What came out different is refused now, or listed under
   "Beyond core".
@@ -151,4 +183,6 @@ The cases record these, or they turned up on the way:
 - The options of the core's property decorators declare `uniqueLang`, but it never reaches the shape. `@Property`
   therefore has no such option; `PropertyDefinition.uniqueLang` does.
 - `@disallowProperty` does nothing for a property that states no maximum.
+- Half a surrogate pair in a description goes into the Turtle as it is. Java does the same, so that the text and the hash
+  stay equal; in JSON both escape it.
 - The sweep of stored shapes fails in the core when the dataset answers `null`; Java reads that as no shapes.

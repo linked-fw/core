@@ -3,6 +3,7 @@ package cm.linked.query;
 import cm.linked.Ref;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
+import cm.linked.wire.Depth;
 import cm.linked.wire.MutationModel.Data;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,15 +30,46 @@ final class DataTerms {
     }
 
     private static Data.Description checked(NodeData<?> data, boolean complete) {
-        DataRules.check(data, complete);
-        return description(data, null);
+        return Depth.guard(() -> {
+            DataRules.check(data, complete);
+            return description(data, null);
+        });
     }
 
+    /**
+     * What a described node becomes. The last value is described in the same loop, so that a list spelled out cell by
+     * cell can have any length.
+     */
     private static Data.Description description(NodeData<?> data, ShapeDefinition written) {
+        Map<String, Data> first = new LinkedHashMap<>();
+        Map<String, Data> properties = first;
         NodeData.State state = data.state();
-        Map<String, Data> properties = new LinkedHashMap<>();
-        state.values.forEach((label, value) -> properties.put(label, value(state.shape.property(label), value)));
-        return new Data.Description(state.id, written, properties);
+        while (state != null) {
+            NodeData.State current = state;
+            state = null;
+            Map<String, Data> last = null;
+            int left = current.values.size();
+            for (Map.Entry<String, Object> entry : current.values.entrySet()) {
+                PropertyDefinition property = current.shape.property(entry.getKey());
+                left--;
+                if (left == 0 && entry.getValue() instanceof NodeData<?> nested) {
+                    state = nested.state();
+                    last = new LinkedHashMap<>();
+                    properties.put(
+                            entry.getKey(), new Data.Description(state.id, writtenShape(property, state.shape), last));
+                } else {
+                    properties.put(entry.getKey(), value(property, entry.getValue()));
+                }
+            }
+            properties = last;
+        }
+        return new Data.Description(data.state().id, written, first);
+    }
+
+    /** The shape to write with a node: its own, unless the property says the same. */
+    private static ShapeDefinition writtenShape(PropertyDefinition property, ShapeDefinition own) {
+        ShapeDefinition known = property.valueShape();
+        return known != null && known.id().equals(own.id()) ? null : own;
     }
 
     private static Data value(PropertyDefinition property, Object value) {
@@ -52,9 +84,7 @@ final class DataTerms {
                             ? null
                             : change.removed().stream().map(DataTerms::removed).toList());
         } else if (value instanceof NodeData<?> nested) {
-            ShapeDefinition own = nested.state().shape;
-            ShapeDefinition known = property.valueShape();
-            return description(nested, known != null && known.id().equals(own.id()) ? null : own);
+            return description(nested, writtenShape(property, nested.state().shape));
         }
         try {
             return new Data.Single(Terms.of(value));

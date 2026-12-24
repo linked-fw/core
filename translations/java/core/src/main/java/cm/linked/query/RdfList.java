@@ -2,6 +2,7 @@ package cm.linked.query;
 
 import cm.linked.Ref;
 import cm.linked.shape.RdfListCell_;
+import cm.linked.wire.DebugText;
 import java.util.List;
 
 /**
@@ -22,10 +23,11 @@ public final class RdfList {
 
     /** A list whose cells have the ids {@code <base>.0}, {@code <base>.1} and so on. */
     public static NodeValue at(String base, Object... members) {
-        return cells(Checks.given(base, "The base of the ids"), members);
+        return cells(DebugText.fixed(Checks.given(base, "The base of the ids"), "The base of the ids"), members);
     }
 
     private static NodeValue cells(String base, Object... members) {
+        Checks.given(members, "The members");
         NodeValue list = NIL;
         for (int i = members.length - 1; i >= 0; i--) {
             RdfListCell_.Data cell = RdfListCell_.data().first(members[i]).rest(list);

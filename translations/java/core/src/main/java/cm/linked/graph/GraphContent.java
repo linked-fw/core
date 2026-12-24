@@ -1,5 +1,6 @@
 package cm.linked.graph;
 
+import cm.linked.wire.DebugText;
 import java.util.Objects;
 
 /**
@@ -13,7 +14,7 @@ public record GraphContent(String mediaType, String text) {
     /** Checks that neither is missing. */
     public GraphContent {
         Objects.requireNonNull(mediaType, "mediaType");
-        Objects.requireNonNull(text, "text");
+        DebugText.value(Objects.requireNonNull(text, "text"));
     }
 
     /** Triples in Turtle. */

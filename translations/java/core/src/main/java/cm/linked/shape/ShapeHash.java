@@ -37,7 +37,7 @@ public final class ShapeHash {
      * @throws UnsupportedOperationException when the shape has a path that cannot be stored
      */
     public static String of(ShapeSource shape) {
-        ShapeDefinition definition = shape.definition();
+        ShapeDefinition definition = ShapeDefinition.of(shape);
         return of(
                 definition.id(),
                 NodeShape_.create(ShapeData.complete(definition)).data());

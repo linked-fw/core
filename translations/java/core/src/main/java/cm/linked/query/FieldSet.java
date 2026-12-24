@@ -2,6 +2,7 @@ package cm.linked.query;
 
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
+import cm.linked.wire.Depth;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel;
@@ -39,7 +40,7 @@ public final class FieldSet extends Selection implements Fragment {
 
     /** Properties by label; {@code "friends.name"} follows a relation and {@code "$type"} is the classes of a node. */
     public static FieldSet of(ShapeType<?, ?, ?> shape, String... paths) {
-        return of(shape.definition(), paths);
+        return of(Checks.given(shape, "The shape").queried(), paths);
     }
 
     /** Properties by label, of a shape found at run time, as with {@link cm.linked.shape.ShapeRegistry}. */
@@ -52,7 +53,11 @@ public final class FieldSet extends Selection implements Fragment {
             ShapeType<N, ?, ?> shape, Function<? super N, ? extends Selection> selection) {
         return new FieldSet(
                 shape.definition(),
-                selection.apply(shape.node(Route.start(shape.definition()))).toFields());
+                Checks.given(
+                                Checks.<N, Selection>call(
+                                        selection, shape.node(Route.start(shape.definition())), "The selection"),
+                                "The selection")
+                        .toFields());
     }
 
     /** Every property of a shape. */
@@ -68,7 +73,7 @@ public final class FieldSet extends Selection implements Fragment {
         if (depth < 1) {
             throw new IllegalArgumentException("FieldSet.all needs a depth of 1 or more; got " + depth + ".");
         }
-        ShapeDefinition root = shape.definition();
+        ShapeDefinition root = Checks.given(shape, "The shape").queried();
         return new FieldSet(root, all(root, depth, new HashSet<>(Set.of(root.id()))));
     }
 
@@ -100,6 +105,7 @@ public final class FieldSet extends Selection implements Fragment {
                 }
             }
         }
+        Fields.checkNames(merged);
         return new FieldSet(shape, merged);
     }
 
@@ -120,12 +126,13 @@ public final class FieldSet extends Selection implements Fragment {
                         ? addsComputed(shape, fields, field)
                         : addsPath(present.get(field.path().labels()), field))
                 .forEach(longer::add);
+        Fields.checkNames(longer);
         return new FieldSet(shape, longer);
     }
 
     /** Whether a path is new. One that is there with another filter cannot be added, nor left out unnoticed. */
     private static boolean addsPath(Field present, Field path) {
-        if (present != null && !Objects.equals(present.filter(), path.filter())) {
+        if (present != null && !Depth.guard(() -> Objects.equals(present.filter(), path.filter()))) {
             throw new IllegalArgumentException(
                     "Field sets that are put together cannot filter one path in two ways, as " + "they do '"
                             + path.path().labels() + "'. Read both in one FieldSet.of(shape, p -> fields(…)).");
@@ -261,7 +268,9 @@ public final class FieldSet extends Selection implements Fragment {
     }
 
     static List<Field> paths(ShapeDefinition shape, String... paths) {
-        return Arrays.stream(paths).map(path -> plain(path(shape, path))).toList();
+        return Checks.each("The paths", paths).stream()
+                .map(path -> plain(path(shape, path)))
+                .toList();
     }
 
     private static Field plain(PropertyPath path) {
@@ -271,7 +280,7 @@ public final class FieldSet extends Selection implements Fragment {
     private static PropertyPath path(ShapeDefinition shape, String dotted) {
         PropertyPath path = PropertyPath.SELF;
         ShapeDefinition current = shape;
-        for (String label : dotted.split("\\.", -1)) {
+        for (String label : Checks.given(dotted, "A path").split("\\.", -1)) {
             if (current == null) {
                 throw new IllegalArgumentException("Cannot follow \"" + dotted + "\": '"
                         + path.last().label() + "' leads to no known shape, so '" + label + "' is unknown.");

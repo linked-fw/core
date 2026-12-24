@@ -11,29 +11,6 @@ import javax.lang.model.element.Modifier;
 /** Writes the query model of a shape. */
 final class ModelWriter {
 
-    /** Methods without parameters that the base classes of paths have, and every object. */
-    private static final Set<String> PATH_METHODS = Set.of(
-            "isNotNull",
-            "isNull",
-            "str",
-            "isIri",
-            "isBlank",
-            "countDistinct",
-            "rdfType",
-            "selectAll",
-            "size",
-            "toString",
-            "hashCode",
-            "getClass",
-            "notify",
-            "notifyAll",
-            "wait",
-            "clone",
-            "finalize");
-
-    private static final Set<String> DATA_METHODS =
-            Set.of("withId", "set", "unset", "add", "remove", "self", "equals", "wait");
-
     private final ShapeModel shape;
     private final Collection<PropertyModel> properties;
     private final Set<String> imports = new TreeSet<>();
@@ -49,6 +26,8 @@ final class ModelWriter {
         boolean root = shape.parent() == null;
         String visibility = shape.type().getModifiers().contains(Modifier.PUBLIC) ? "public " : "";
         doc("Queries on nodes with the shape {@link " + shape.type().getQualifiedName() + "}.");
+        line("@" + core("shape.ModelOf") + "("
+                + Source.string(shape.type().getQualifiedName().toString()) + ")");
         open(visibility + "final class " + shape.modelName());
         line("");
         definition();
@@ -141,6 +120,18 @@ final class ModelWriter {
                 select,
                 "select(" + use(function) + "<? super Node, ? extends " + query("Selection") + "> selection)",
                 "select(selection)");
+        line("");
+        doc("Selects several properties: {@code select(p -> p.…, p -> p.…)}.");
+        line("@SafeVarargs");
+        line("@SuppressWarnings(\"varargs\")");
+        open("public static " + select + " select(");
+        out.setLength(out.length() - 3);
+        out.append("\n");
+        line("    Function<? super Node, ? extends Selection> first,");
+        line("    Function<? super Node, ? extends Selection> second,");
+        line("    Function<? super Node, ? extends Selection>... more) {");
+        line("return SHAPE.select(first, second, more);");
+        close();
         operation(
                 "Selects properties by label: {@code select(\"name\", \"friends.name\")}.",
                 select,
@@ -313,7 +304,7 @@ final class ModelWriter {
         return properties.stream()
                 .filter(property -> property.type().kind() == Kind.STRING && !property.disallowed())
                 .findFirst()
-                .map(property -> "." + setter(property) + "(\"…\")")
+                .map(property -> "." + ModelNames.setter(property) + "(\"…\")")
                 .orElse("");
     }
 
@@ -322,7 +313,7 @@ final class ModelWriter {
         doc("One node, with its properties.");
         open("public static final class Node extends " + query("NodePath") + "<Node>");
         for (PropertyModel property : properties) {
-            if (isField(property)) {
+            if (ModelNames.isField(property)) {
                 line("");
                 doc(meaning(property));
                 line("public final " + fieldType(property, false) + " " + property.member() + ";");
@@ -333,14 +324,14 @@ final class ModelWriter {
         open("public Node(" + query("Route") + " place)");
         line("super(place);");
         for (PropertyModel property : properties) {
-            if (isField(property)) {
+            if (ModelNames.isField(property)) {
                 line("this." + property.member() + " = " + fieldFactory(property, false) + "("
                         + Source.string(property.label()) + ");");
             }
         }
         close();
         for (PropertyModel property : properties) {
-            if (!isField(property)) {
+            if (!ModelNames.isField(property)) {
                 boolean set = property.type().many() == Many.SET;
                 relation(property, relatedModel(property) + (set ? ".NodeSet" : ".Node"));
             }
@@ -358,7 +349,7 @@ final class ModelWriter {
         doc("A set of nodes, with the properties of its members.");
         open("public static final class NodeSet extends " + query("NodeSetPath") + "<Node, NodeSet>");
         for (PropertyModel property : properties) {
-            if (isField(property)) {
+            if (ModelNames.isField(property)) {
                 line("");
                 doc(meaning(property));
                 line("public final " + fieldType(property, true) + " " + property.member() + ";");
@@ -369,14 +360,14 @@ final class ModelWriter {
         open("public NodeSet(Route place)");
         line("super(place);");
         for (PropertyModel property : properties) {
-            if (isField(property)) {
+            if (ModelNames.isField(property)) {
                 line("this." + property.member() + " = " + fieldFactory(property, true) + "("
                         + Source.string(property.label()) + ");");
             }
         }
         close();
         for (PropertyModel property : properties) {
-            if (!isField(property)) {
+            if (!ModelNames.isField(property)) {
                 relation(property, relatedModel(property) + ".NodeSet");
             }
         }
@@ -394,18 +385,12 @@ final class ModelWriter {
     }
 
     private void relation(PropertyModel property, String type) {
-        String member = PATH_METHODS.contains(property.member()) ? property.member() + "_" : property.member();
+        String member = ModelNames.relation(property);
         line("");
         doc(meaning(property));
         open("public " + type + " " + member + "()");
         line("return new " + type + "(to(" + Source.string(property.label()) + "));");
         close();
-    }
-
-    /** Literals and lists are fields. Relations are methods, as a shape may lead to itself. */
-    private static boolean isField(PropertyModel property) {
-        Kind kind = property.type().kind();
-        return property.type().many() == Many.LIST || (kind != Kind.NODE && kind != Kind.ANY);
     }
 
     private String fieldType(PropertyModel property, boolean ofSet) {
@@ -465,12 +450,8 @@ final class ModelWriter {
         close();
     }
 
-    private static String setter(PropertyModel property) {
-        return DATA_METHODS.contains(property.member()) ? property.member() + "_" : property.member();
-    }
-
     private void setters(PropertyModel property) {
-        String name = setter(property);
+        String name = ModelNames.setter(property);
         String label = Source.string(property.label());
         String value = valueType(property);
         String expression = expressionType(property);
@@ -481,8 +462,7 @@ final class ModelWriter {
             String all = property.type().many() == Many.LIST
                     ? "Sets the members of the list " + subject + ", in order."
                     : "Sets all values of " + subject + ".";
-            use("java.util.List");
-            setter(all, name + "(" + value + "... values)", "set(" + label + ", List.of(values))");
+            setter(all, name + "(" + value + "... values)", "set(" + label + ", values)");
             setter(
                     all,
                     name + "(" + use("java.util.Collection") + "<? extends " + value + "> values)",
@@ -506,34 +486,23 @@ final class ModelWriter {
                             ? "Sets " + subject + " to one node, described here."
                             : "Describes the node of " + subject + ".",
                     name + "(" + builder + ")",
-                    "set(" + label + ", " + (many ? "List.of(" + applied + ")" : applied) + ")");
+                    "set(" + label + ", " + (many ? use("java.util.List") + ".of(" + applied + ")" : applied) + ")");
         }
-        String capitalized = Source.capitalized(property.member());
-        if (isFree("unset" + capitalized)) {
-            setter("Clears " + subject + ".", "unset" + capitalized + "()", "unset(" + label + ")");
-        }
+        setter("Clears " + subject + ".", ModelNames.unset(property) + "()", "unset(" + label + ")");
         if (described && many) {
-            if (isFree("add" + capitalized)) {
-                setter(
-                        "Adds nodes to " + subject + ".",
-                        "add" + capitalized + "(" + value + "... nodes)",
-                        "add(" + label + ", nodes)");
-                setter(
-                        "Adds a node to " + subject + ", described here.",
-                        "add" + capitalized + "(" + builder + ")",
-                        "add(" + label + ", " + applied + ")");
-            }
-            if (isFree("remove" + capitalized)) {
-                setter(
-                        "Takes nodes away from " + subject + ".",
-                        "remove" + capitalized + "(" + query("NodeReference") + "... nodes)",
-                        "remove(" + label + ", nodes)");
-            }
+            setter(
+                    "Adds nodes to " + subject + ".",
+                    ModelNames.add(property) + "(" + value + "... nodes)",
+                    "add(" + label + ", nodes)");
+            setter(
+                    "Adds a node to " + subject + ", described here.",
+                    ModelNames.add(property) + "(" + builder + ")",
+                    "add(" + label + ", " + applied + ")");
+            setter(
+                    "Takes nodes away from " + subject + ".",
+                    ModelNames.remove(property) + "(" + query("NodeReference") + "... nodes)",
+                    "remove(" + label + ", nodes)");
         }
-    }
-
-    private boolean isFree(String method) {
-        return properties.stream().noneMatch(property -> setter(property).equals(method));
     }
 
     private void setter(String doc, String signature, String call) {

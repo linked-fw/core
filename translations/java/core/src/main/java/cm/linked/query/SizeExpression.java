@@ -12,6 +12,7 @@ public final class SizeExpression extends Selection.Item {
     private final Route set;
 
     SizeExpression(Route set) {
+        set.checkSubject();
         this.set = set;
     }
 
@@ -52,7 +53,7 @@ public final class SizeExpression extends Selection.Item {
 
     @Override
     Field toField() {
-        if (set.filter != null && set.filter.segment() < set.path.segments().size() - 1) {
+        if (set.filter != null && set.filter.segment() < set.path.length() - 1) {
             set.checkUnfiltered();
         }
         return new Field(set.selectable(), null, true, null, null, null);

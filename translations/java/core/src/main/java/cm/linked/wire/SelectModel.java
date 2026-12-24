@@ -24,8 +24,8 @@ public record SelectModel(
         List<Field> fields,
         List<Field> preloads,
         Target target,
-        Integer limit,
-        Integer offset,
+        Long limit,
+        Long offset,
         Term where,
         List<SortKey> sort,
         List<Minus> minus,
@@ -98,12 +98,7 @@ public record SelectModel(
      * @param preload whether a component asks for it, rather than the select itself
      */
     public record SubSelect(
-            ShapeDefinition shape,
-            List<Field> fields,
-            Integer limit,
-            Integer offset,
-            List<SortKey> sort,
-            boolean preload) {}
+            ShapeDefinition shape, List<Field> fields, Long limit, Long offset, List<SortKey> sort, boolean preload) {}
 
     /**
      * One key to sort by.
@@ -159,13 +154,13 @@ public record SelectModel(
     }
 
     /** A copy with this limit. */
-    public SelectModel withLimit(Integer value) {
+    public SelectModel withLimit(Long value) {
         return new SelectModel(
                 shape, fields, preloads, target, value, offset, where, sort, minus, graphs, transactionId);
     }
 
     /** A copy with this offset. */
-    public SelectModel withOffset(Integer value) {
+    public SelectModel withOffset(Long value) {
         return new SelectModel(
                 shape, fields, preloads, target, limit, value, where, sort, minus, graphs, transactionId);
     }

@@ -32,16 +32,7 @@ public final class Json {
 
     private static void append(StringBuilder out, Object value) {
         if (value instanceof Map<?, ?> map) {
-            out.append('{');
-            String separator = "";
-            for (Map.Entry<?, ?> entry : inOrder(map)) {
-                out.append(separator);
-                appendString(out, (String) entry.getKey());
-                out.append(':');
-                append(out, entry.getValue());
-                separator = ",";
-            }
-            out.append('}');
+            appendObject(out, map);
         } else if (value instanceof List<?> list) {
             out.append('[');
             String separator = "";
@@ -61,6 +52,30 @@ public final class Json {
             throw new IllegalArgumentException(
                     "Cannot write a " + value.getClass().getName() + " as JSON.");
         }
+    }
+
+    /** An object. One in the last place of another is written in the same loop, so that a chain can have any length. */
+    private static void appendObject(StringBuilder out, Map<?, ?> first) {
+        int open = 0;
+        Map<?, ?> next = first;
+        while (next != null) {
+            List<? extends Map.Entry<?, ?>> entries = inOrder(next);
+            next = null;
+            open++;
+            out.append('{');
+            for (int i = 0; i < entries.size(); i++) {
+                Map.Entry<?, ?> entry = entries.get(i);
+                out.append(i == 0 ? "" : ",");
+                appendString(out, (String) entry.getKey());
+                out.append(':');
+                if (i == entries.size() - 1 && entry.getValue() instanceof Map<?, ?> last) {
+                    next = last;
+                } else {
+                    append(out, entry.getValue());
+                }
+            }
+        }
+        out.append("}".repeat(open));
     }
 
     /** The entries as a JavaScript object has them: names that are array indexes first, ascending, then the rest. */
@@ -118,7 +133,7 @@ public final class Json {
      * @throws IllegalArgumentException when the number is not finite, or has digits a double cannot hold
      */
     public static double toDouble(Number number) {
-        double value = number instanceof Float ? Double.parseDouble(number.toString()) : number.doubleValue();
+        double value = nearest(number);
         if (Double.isNaN(value) || Double.isInfinite(value)) {
             throw new IllegalArgumentException(number + " is not a number that can be written.");
         }
@@ -132,6 +147,11 @@ public final class Json {
                     number + " has more digits than a double holds; it would be written as " + number(value) + ".");
         }
         return value;
+    }
+
+    /** The double nearest to a number. A {@link Float} counts as the decimal it is shown as: 0.1f is 0.1. */
+    public static double nearest(Number number) {
+        return number instanceof Float ? Double.parseDouble(number.toString()) : number.doubleValue();
     }
 
     /** A finite double as ECMAScript prints it. */

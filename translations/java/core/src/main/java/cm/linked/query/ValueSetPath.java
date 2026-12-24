@@ -38,11 +38,13 @@ public abstract class ValueSetPath<V, O extends Expression, E extends LiteralExp
 
     /** The smallest value. */
     public final E min() {
+        route.checkSubject();
         return wrap(new Term.Aggregate("min", route.term()));
     }
 
     /** The largest value. */
     public final E max() {
+        route.checkSubject();
         return wrap(new Term.Aggregate("max", route.term()));
     }
 

@@ -3,6 +3,7 @@ package cm.linked.query;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.MutationModel;
+import cm.linked.wire.Term;
 import java.util.function.Function;
 
 /**
@@ -33,9 +34,9 @@ public final class ConditionalMutation<N extends NodePath<N>> implements Query {
 
     /** Only for the nodes that meet another condition too. */
     public ConditionalMutation<N> where(Function<? super N, ? extends Condition> condition) {
-        N subject = model.apply(Route.start(mutation.shape()));
-        return new ConditionalMutation<>(
-                model, mutation.withWhere(Terms.both(mutation.where(), Terms.of(condition.apply(subject)))));
+        Route start = Route.start(mutation.shape());
+        Term added = Scopes.forChange(Terms.condition(condition, model.apply(start)), start.path);
+        return new ConditionalMutation<>(model, mutation.withWhere(Terms.both(mutation.where(), added)));
     }
 
     /** The same query inside a transaction. */

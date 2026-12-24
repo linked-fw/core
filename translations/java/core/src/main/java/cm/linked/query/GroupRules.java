@@ -4,7 +4,6 @@ import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.Term;
 import java.util.List;
-import java.util.stream.Stream;
 
 /** What a select must look like to be grouped. */
 final class GroupRules {
@@ -80,30 +79,11 @@ final class GroupRules {
     }
 
     private static boolean hasAggregate(Term term) {
-        return term instanceof Term.Aggregate || parts(term).anyMatch(GroupRules::hasAggregate);
+        return term instanceof Term.Aggregate || Terms.parts(term).anyMatch(GroupRules::hasAggregate);
     }
 
     private static boolean readsOutsideAggregate(Term term) {
         return term instanceof Term.Path
-                || (!(term instanceof Term.Aggregate) && parts(term).anyMatch(GroupRules::readsOutsideAggregate));
-    }
-
-    private static Stream<Term> parts(Term term) {
-        if (term instanceof Term.Binary binary) {
-            return Stream.of(binary.left(), binary.right());
-        } else if (term instanceof Term.In in) {
-            return Stream.concat(Stream.of(in.value()), in.members().stream());
-        } else if (term instanceof Term.Not not) {
-            return Stream.of(not.condition());
-        } else if (term instanceof Term.Call call) {
-            return call.arguments().stream();
-        } else if (term instanceof Term.Aggregate aggregate) {
-            return Stream.of(aggregate.argument());
-        } else if (term instanceof Term.Quantifier quantifier) {
-            return Stream.of(quantifier.predicate());
-        } else if (term instanceof Term.Chain chain) {
-            return Stream.of(chain.left(), chain.right());
-        }
-        return Stream.empty();
+                || (!(term instanceof Term.Aggregate) && Terms.parts(term).anyMatch(GroupRules::readsOutsideAggregate));
     }
 }

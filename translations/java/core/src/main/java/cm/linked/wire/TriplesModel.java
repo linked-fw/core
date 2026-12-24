@@ -23,7 +23,7 @@ public record TriplesModel(
         List<String> predicates,
         List<String> objects,
         List<String> graphs,
-        Integer limit,
+        Long limit,
         String recordClass) {
 
     /** A read of nothing yet. */
@@ -60,7 +60,7 @@ public record TriplesModel(
     }
 
     /** A copy with another limit. */
-    public TriplesModel withLimit(Integer value) {
+    public TriplesModel withLimit(Long value) {
         return new TriplesModel(subject, predicate, object, predicates, objects, graphs, value, recordClass);
     }
 

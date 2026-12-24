@@ -30,6 +30,7 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
     }
 
     static Selection.Item preload(Route route, Fragment component) {
+        route.checkUnfiltered();
         FieldSet fields = Checks.given(component, "The component to preload").toFieldSet();
         SelectModel.SubSelect selection =
                 new SelectModel.SubSelect(fields.shape(), fields.toFields(), null, null, List.of(), true);
@@ -37,13 +38,13 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
     }
 
     /** At most so many nodes for each subject. */
-    public SubSelect<N> limit(int count) {
-        return with(Checks.notNegative(count, "The limit"), selection.offset(), selection.sort());
+    public SubSelect<N> limit(long count) {
+        return with(Checks.count(count, "The limit"), selection.offset(), selection.sort());
     }
 
     /** Skips so many nodes for each subject. */
-    public SubSelect<N> offset(int count) {
-        return with(selection.limit(), Checks.notNegative(count, "The offset"), selection.sort());
+    public SubSelect<N> offset(long count) {
+        return with(selection.limit(), Checks.count(count, "The offset"), selection.sort());
     }
 
     /** Sorts by properties, by label, smallest first. */
@@ -72,12 +73,13 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
 
     /** Sorts by a property, or several with {@link Linked#fields}. */
     public SubSelect<N> orderBy(Function<? super N, ? extends Selection> keys, Order order) {
-        return sorted(SortKeys.of(keys.apply(model.apply(Route.start(route.shape))), order));
+        return sorted(SortKeys.of(
+                Checks.<N, Selection>call(keys, model.apply(Route.start(route.shape)), "The order"), order));
     }
 
     private SubSelect<N> sorted(List<SortKey> sort) {
         for (SortKey key : sort) {
-            if (key.path() == null || key.path().segments().size() != 1 || key.filter() != null) {
+            if (key.path() == null || key.path().length() != 1 || key.filter() != null) {
                 throw new IllegalArgumentException("A select on a relation sorts by its own properties only: the JSON "
                         + "names each by its label. A longer path, a filter or a computed value works in the orderBy "
                         + "of the query itself.");
@@ -86,7 +88,7 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
         return with(selection.limit(), selection.offset(), List.copyOf(sort));
     }
 
-    private SubSelect<N> with(Integer limit, Integer offset, List<SortKey> sort) {
+    private SubSelect<N> with(Long limit, Long offset, List<SortKey> sort) {
         return new SubSelect<>(
                 route,
                 model,

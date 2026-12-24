@@ -54,7 +54,7 @@ public final class Triples implements Query {
     }
 
     /** Reads at most so many triples. */
-    public Triples limit(int count) {
+    public Triples limit(long count) {
         if (count < 1) {
             throw new IllegalArgumentException("The limit of triples must be 1 or more; got " + count + ".");
         }

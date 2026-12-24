@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -68,7 +69,11 @@ public final class ShapeSync {
 
     /** A sync of the shapes in a registry that writes to a dataset. */
     public static ShapeSync to(Dataset dataset, ShapeRegistry registry) {
-        return new ShapeSync(dataset, registry, false, Orphans.KEEP);
+        return new ShapeSync(
+                Objects.requireNonNull(dataset, "The dataset must not be null."),
+                Objects.requireNonNull(registry, "The registry must not be null."),
+                false,
+                Orphans.KEEP);
     }
 
     /** The same sync, writing every shape without looking whether it changed. */
@@ -97,6 +102,9 @@ public final class ShapeSync {
             throw new IllegalStateException("There are no shapes to sync but those of the library. Is the annotation "
                     + "processor running, and are the shapes on the class path?");
         }
+        if (registry == ShapeRegistry.global()) {
+            shapes.forEach(this::checkRelated);
+        }
         shapes.forEach(this::checkGenerated);
         List<Task> tasks = new ArrayList<>();
         if (forced) {
@@ -116,9 +124,26 @@ public final class ShapeSync {
         return List.copyOf(tasks);
     }
 
+    /**
+     * Refuses to sync when a shape that others extend or lead to was not found: then more may be missing, and what is
+     * missing would count as an orphan.
+     */
+    private void checkRelated(ShapeDefinition shape) {
+        if (shape.parent() != null) {
+            registry.checkFound(shape.parent());
+        }
+        shape.properties().stream()
+                .map(PropertyDefinition::valueShape)
+                .filter(Objects::nonNull)
+                .forEach(registry::checkFound);
+    }
+
     /** The task to write one shape, if it changed. It reads what is stored when it runs. */
     public Task one(ShapeSource shape) {
-        ShapeDefinition definition = shape.definition();
+        ShapeDefinition definition = ShapeDefinition.of(shape);
+        if (registry == ShapeRegistry.global()) {
+            registry.checkFound(definition);
+        }
         ShapeDefinition registered = registered(definition.id());
         ShapeRegistry.checkSame(registered, definition);
         return one(registered);

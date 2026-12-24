@@ -3,7 +3,6 @@ package cm.linked.query;
 import cm.linked.Prefixes;
 import cm.linked.Ref;
 import cm.linked.wire.SelectModel.NodeId;
-import java.util.stream.Stream;
 
 /** Reads the ids that queries are given. */
 final class Ids {
@@ -20,7 +19,7 @@ final class Ids {
     }
 
     static NodeReference[] references(String... ids) {
-        return Stream.of(ids).map(Ids::reference).toArray(NodeReference[]::new);
+        return Checks.each("The ids", ids).stream().map(Ids::reference).toArray(NodeReference[]::new);
     }
 
     /** The node as a target that is read or changed, where a context with a value stands for that value. */
@@ -37,6 +36,7 @@ final class Ids {
         } else if (node instanceof Ref ref) {
             return new NodeId(ref.id(), false);
         }
-        throw new IllegalArgumentException("Not a reference to a node: " + node);
+        throw new IllegalArgumentException(
+                node == null ? "The id must not be null." : "Not a reference to a node: " + node);
     }
 }

@@ -1,5 +1,7 @@
 package cm.linked.query;
 
+import cm.linked.wire.DebugText;
+import cm.linked.wire.Depth;
 import cm.linked.wire.Term;
 
 /**
@@ -32,18 +34,19 @@ public final class SetCondition implements Condition {
 
     /** Whether this does not hold. */
     public SetCondition not() {
-        return new SetCondition(opposite(term));
+        return Depth.guard(() -> new SetCondition(opposite(term)));
     }
 
     @Override
     public String toString() {
-        return DebugText.of(this, term.toString());
+        return DebugText.of(this, "");
     }
 
     /** The opposite of a condition, pushed down to the sets in it and to the conditions chained to them. */
     static Term opposite(Term term) {
         if (term instanceof Term.Quantifier set) {
-            return new Term.Quantifier(set.path(), set.castTo(), set.memberShape(), set.predicate(), !set.negated());
+            return new Term.Quantifier(
+                    set.path(), set.castTo(), set.memberShape(), set.member(), set.predicate(), !set.negated());
         } else if (term instanceof Term.Chain chain) {
             String operator = chain.operator().equals("and") ? "or" : "and";
             return new Term.Chain(operator, opposite(chain.left()), opposite(chain.right()));

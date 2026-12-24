@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.wire.DebugText;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -23,7 +24,8 @@ public final class Context implements NodeReference {
 
     /** The context with this name. */
     public static Context named(String name) {
-        return new Context(Checks.given(name, "The name of a context"), () -> null);
+        return new Context(
+                DebugText.fixed(Checks.given(name, "The name of a context"), "The name of a context"), () -> null);
     }
 
     /** The same context, with the node it stands for here. */

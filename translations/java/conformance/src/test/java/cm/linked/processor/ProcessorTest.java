@@ -11,6 +11,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** What the annotation processor generates, and what it says about wrong declarations. */
 class ProcessorTest {
@@ -257,6 +258,66 @@ class ProcessorTest {
     void explains(String member, String message) {
         String error = errorOf(shape(member));
         assertTrue(error.contains(message), error);
+    }
+
+    /** Names that are apart in the interface, and not in the model. */
+    @ParameterizedTest
+    @CsvSource({
+        "Thing size, Thing size_, size_",
+        "String set, String set_, set_",
+        "String node, String Node, unsetNode",
+        "Set<Thing> tags, String addTags, addTags",
+        "Set<Thing> tags, Thing unsetTags, unsetTags"
+    })
+    void refusesNamesThatMeetInTheModel(String one, String other, String method) {
+        List<Problem> errors = compile(
+                        """
+                        @LinkedShape interface Thing extends Shape {
+                            @Property(path = "https://a.example/1") %s();
+                            @Property(path = "https://a.example/2") %s();
+                        }
+                        """
+                                .formatted(one, other))
+                .errors();
+        assertEquals(1, errors.size(), errors::toString);
+        assertTrue(errors.get(0).message().contains("both need a method " + method + " in"), errors::toString);
+        assertEquals(8, errors.get(0).line());
+    }
+
+    /** They would be left out of the shape. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "@Property(path = \"https://a.example/n\") default String name() { return null; }",
+                "@Property(path = \"https://a.example/n\") static String name() { return null; }",
+                "@Property(path = \"https://a.example/n\") private String name() { return null; }",
+                "@Disallowed default String name() { return null; }"
+            })
+    void refusesAPropertyWithABody(String member) {
+        String error = errorOf(shape(member));
+        assertTrue(error.contains("A property is a method without a body"), error);
+    }
+
+    @Test
+    void refusesTwoShapesWithOneIri() {
+        List<Problem> errors = compile(
+                        """
+                        @LinkedShape interface Order extends Shape {}
+                        @LinkedShape(name = "Order") interface Sale extends Shape {}
+                        """)
+                .errors();
+        assertEquals(1, errors.size(), errors::toString);
+        assertTrue(
+                errors.get(0).message().contains("Order has the IRI https://linked.cm/shape/crm/Order too"),
+                errors::toString);
+        assertEquals(
+                List.of(),
+                compile(
+                                """
+                                @LinkedShape interface Order extends Shape {}
+                                @LinkedShape(name = "Order", discovered = false) interface Sale extends Shape {}
+                                """)
+                        .errors());
     }
 
     @Test

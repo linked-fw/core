@@ -26,6 +26,7 @@ import cm.linked.query.StringPath;
 import cm.linked.query.StringSetPath;
 import cm.linked.query.UpdateTarget;
 import cm.linked.query.UpsertTarget;
+import cm.linked.shape.ModelOf;
 import cm.linked.shape.NodeKind;
 import cm.linked.shape.PackageInfo;
 import cm.linked.shape.PropertyDefinition;
@@ -37,6 +38,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.shacl.NodeShape}. */
+@ModelOf("cm.linked.shacl.NodeShape")
 public final class NodeShape_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
@@ -149,6 +151,16 @@ public final class NodeShape_ {
     /** Selects one property, or several with {@code fields(…)}. */
     public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
+    }
+
+    /** Selects several properties: {@code select(p -> p.…, p -> p.…)}. */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
+    public static Select<Node> select(
+            Function<? super Node, ? extends Selection> first,
+            Function<? super Node, ? extends Selection> second,
+            Function<? super Node, ? extends Selection>... more) {
+        return SHAPE.select(first, second, more);
     }
 
     /** Selects properties by label: {@code select("name", "friends.name")}. */
@@ -521,7 +533,7 @@ public final class NodeShape_ {
 
         /** Sets all values of {@code properties}. */
         public Data properties(NodeValue... values) {
-            return set("properties", List.of(values));
+            return set("properties", values);
         }
 
         /** Sets all values of {@code properties}. */
@@ -596,7 +608,7 @@ public final class NodeShape_ {
 
         /** Sets all values of {@code targetNode}. */
         public Data targetNode(NodeValue... values) {
-            return set("targetNode", List.of(values));
+            return set("targetNode", values);
         }
 
         /** Sets all values of {@code targetNode}. */
@@ -631,7 +643,7 @@ public final class NodeShape_ {
 
         /** Sets all values of {@code extends}. */
         public Data superShapes(NodeValue... values) {
-            return set("extends", List.of(values));
+            return set("extends", values);
         }
 
         /** Sets all values of {@code extends}. */
@@ -681,7 +693,7 @@ public final class NodeShape_ {
 
         /** Sets the members of the list {@code ignoredProperties}, in order. */
         public Data ignoredProperties(NodeReference... values) {
-            return set("ignoredProperties", List.of(values));
+            return set("ignoredProperties", values);
         }
 
         /** Sets the members of the list {@code ignoredProperties}, in order. */
@@ -726,7 +738,7 @@ public final class NodeShape_ {
 
         /** Sets all values of {@code targetObjectsOf}. */
         public Data targetObjectsOf(NodeValue... values) {
-            return set("targetObjectsOf", List.of(values));
+            return set("targetObjectsOf", values);
         }
 
         /** Sets all values of {@code targetObjectsOf}. */
@@ -776,7 +788,7 @@ public final class NodeShape_ {
 
         /** Sets all values of {@code generatedShapes}. */
         public Data generatedShapes(NodeValue... values) {
-            return set("generatedShapes", List.of(values));
+            return set("generatedShapes", values);
         }
 
         /** Sets all values of {@code generatedShapes}. */
@@ -866,7 +878,7 @@ public final class NodeShape_ {
 
         /** Sets all values of {@code targetSubjectsOf}. */
         public Data targetSubjectsOf(NodeValue... values) {
-            return set("targetSubjectsOf", List.of(values));
+            return set("targetSubjectsOf", values);
         }
 
         /** Sets all values of {@code targetSubjectsOf}. */
@@ -916,7 +928,7 @@ public final class NodeShape_ {
 
         /** Sets all values of {@code message}. */
         public Data message(String... values) {
-            return set("message", List.of(values));
+            return set("message", values);
         }
 
         /** Sets all values of {@code message}. */

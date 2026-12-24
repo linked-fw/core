@@ -22,6 +22,7 @@ import cm.linked.query.StringPath;
 import cm.linked.query.StringSetPath;
 import cm.linked.query.UpdateTarget;
 import cm.linked.query.UpsertTarget;
+import cm.linked.shape.ModelOf;
 import cm.linked.shape.PackageInfo;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
@@ -32,6 +33,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.graph.OntologySync}. */
+@ModelOf("cm.linked.graph.OntologySync")
 public final class OntologySync_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
@@ -61,6 +63,16 @@ public final class OntologySync_ {
     /** Selects one property, or several with {@code fields(…)}. */
     public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
+    }
+
+    /** Selects several properties: {@code select(p -> p.…, p -> p.…)}. */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
+    public static Select<Node> select(
+            Function<? super Node, ? extends Selection> first,
+            Function<? super Node, ? extends Selection> second,
+            Function<? super Node, ? extends Selection>... more) {
+        return SHAPE.select(first, second, more);
     }
 
     /** Selects properties by label: {@code select("name", "friends.name")}. */
@@ -261,7 +273,7 @@ public final class OntologySync_ {
 
         /** Sets all values of {@code type}. */
         public Data type(NodeValue... values) {
-            return set("type", List.of(values));
+            return set("type", values);
         }
 
         /** Sets all values of {@code type}. */

@@ -15,7 +15,8 @@ Java 17 or later, no dependencies at run time.
 
 ## Install
 
-Not published yet: run `./mvnw install -DskipTests` here first. Then add the library and its annotation processor:
+Not published yet: run `./mvnw install -DskipTests` here first. Then add the library, and its annotation processor to the
+compiler plugin (in Gradle: `implementation` and `annotationProcessor`):
 
 ```xml
 <dependency>
@@ -23,15 +24,20 @@ Not published yet: run `./mvnw install -DskipTests` here first. Then add the lib
   <artifactId>linked-core</artifactId>
   <version>0.1.0-SNAPSHOT</version>
 </dependency>
-<dependency>
-  <groupId>cm.linked</groupId>
-  <artifactId>linked-processor</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
-  <scope>provided</scope>
-</dependency>
-```
 
-From JDK 23 on, `javac` only runs processors it is told to: set `<proc>full</proc>` in the compiler plugin.
+<plugin>
+  <artifactId>maven-compiler-plugin</artifactId>
+  <configuration>
+    <annotationProcessorPaths>
+      <path>
+        <groupId>cm.linked</groupId>
+        <artifactId>linked-processor</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+      </path>
+    </annotationProcessorPaths>
+  </configuration>
+</plugin>
+```
 
 ## Shapes
 
@@ -80,9 +86,14 @@ public interface Employee extends Person {
 ```
 
 The interfaces only declare; you do not implement them. For each, the processor generates a model, `Person_`, and
-registers the shape. (In a project with a `module-info.java`, add `provides cm.linked.shape.ShapeProvider with
-com.acme.crm.Person_.Provider;`.) A declaration that makes no sense is a compile error at the line that causes it. `@Property` lists
-what each Java type means and all other options.
+lists the shape in `META-INF/services`, where the library finds it. A declaration that makes no sense is a compile error
+at the line that causes it. `@Property` lists what each Java type means and all other options.
+
+A shape that is not found is an error at its first query, in two setups:
+
+- **A `module-info.java`** needs `requires cm.linked.core;` and, for each shape, `provides
+  cm.linked.shape.ShapeProvider with com.acme.crm.Person_.Provider;`.
+- **Jars merged into one** must merge the services files too: the `ServicesResourceTransformer` of the Shade plugin.
 
 ## Queries
 
@@ -90,7 +101,7 @@ In a model, literals are fields and relations are methods, so that a shape can r
 `p.bestFriend().name`, `p.friends().friends().name`. The examples import `cm.linked.query.Linked.*` and
 `cm.linked.query.Order.*` statically.
 
-**Select.** Several fields go in `fields(…)`, and `as` names one.
+**Select.** Several fields go in `fields(…)`, or in a function each. `as` names one.
 
 ```java
 Person_.select(p -> fields(
@@ -99,6 +110,7 @@ Person_.select(p -> fields(
         p.friends().size().as("friendCount"),
         p.friends().filter(f -> f.hobby.eq("Chess")).select(f -> f.name).orderBy("name", DESC).limit(5).as("players"),
         p.friends().as(Employee_.SHAPE).department));
+Person_.select(p -> p.name, p -> p.bestFriend().name);
 Person_.select("name", "bestFriend.name");
 Person_.selectAll();
 ```
@@ -123,9 +135,6 @@ Person_.select().where(p -> p.friends().all(f -> f.birthDate.lt(LocalDate.of(200
 
 A second `where` adds to the first, here and on updates and deletes; in `@_linked/core` it replaces it.
 
-Inside `any`, `all`, `none` and `filter`, a path always starts at the member: the JSON cannot tell a path of the outer
-node apart. `p.friends().any(f -> f.name.eq(p.name))` compares the friend's name with itself.
-
 **Groups.**
 
 ```java
@@ -133,6 +142,14 @@ Person_.select(p -> fields(p.hobby.as("hobby"), count().as("people")))
         .groupBy("hobby")
         .having("people", n -> n.gt(1))
         .orderBy("people", DESC);
+```
+
+What is no key needs an aggregate: `count()`, `min()`, `max()` or `countDistinct()`. There is no sum or average: the
+query language of Linked has none.
+
+```java
+Person_.select(p -> fields(p.hobby.as("hobby"), p.birthDate.max().as("youngest"), p.bestFriend().countDistinct().as("friends")))
+        .groupBy("hobby");
 ```
 
 **Changes.** Data is checked against the shape when the query is made; the exception lists every problem. Setting `null`
@@ -159,6 +176,21 @@ Person_.select(p -> p.name).where(p -> p.bestFriend().eq(user).or(p.name.eq(user
 DynamicShape.of("https://linked.cm/shape/acme-crm/Person")
         .select(p -> fields(p.string("name"), p.nodes("friends").strings("name")));
 ```
+
+### Common mistakes
+
+| Instead of | Write | Why |
+| --- | --- | --- |
+| `p.friends.name`, `p.name()` | `p.friends().name`, `p.name` | A relation is a method, a literal or a list a field. |
+| `p.name == "Moa"`, `p.name.equals("Moa")` | `p.name.eq("Moa")` | Java compares the path itself; the first two give a `boolean`, which is no condition. |
+| `a && b`, `!a` | `a.and(b)`, `a.not()` or `not(a)` | The same. |
+| `.where(p -> val(true))`, `p.active.and(p.friends().any(…))` | `p.active.eq(true).and(…)` | A boolean alone has no form in the JSON there. |
+| `p.name.eq("Dr. " + p.hobby)` | `p.name.eq(concat("Dr. ", p.hobby))` | A query cannot read a value while it is built. |
+| `p.friends().name.eq("Moa")` | `p.friends().any(f -> f.name.eq("Moa"))`, `p.friends().name.has("Moa")` | Of several, say how many must match. |
+| `p.friends().filter(…).size().gt(2)` | `any`, `all` or `none` with the condition | Only what is selected or sorted by keeps a filter. |
+| `Person_.select().where(p -> p.eq(ref))` | `Person_.select().forId(ref)` | `forId` gives one node, `forIds` several. |
+| `forId("moa")` | `forId("https://acme.example/moa")` | An id is an IRI, or a prefixed name of a registered prefix. |
+| `p.friends().any(f -> f.name.eq(p.name))` | no form | **Inside `any`, `all`, `none` and `filter` every path starts at the member**: this compares the friend's name with itself. A select sends it like that, as the TypeScript library does; an update or delete refuses it. |
 
 [FEATURES.md](FEATURES.md) has every feature: triples, named graphs, property paths, lists, field sets and more.
 

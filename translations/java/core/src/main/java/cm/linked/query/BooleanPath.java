@@ -1,7 +1,5 @@
 package cm.linked.query;
 
-import cm.linked.wire.PropertyPath;
-import cm.linked.wire.Term;
 import java.util.function.Function;
 
 /**
@@ -15,7 +13,10 @@ public final class BooleanPath extends BooleanValue {
 
     /** The value, when it meets a condition. */
     public BooleanPath filter(Function<BooleanExpression, ? extends Condition> condition) {
-        BooleanExpression value = new BooleanExpression(new Term.Path(PropertyPath.SELF));
-        return new BooleanPath(route.filtered(Terms.of(condition.apply(value)), null));
+        return new BooleanPath(route.filteredValue(BooleanExpression::new, value -> {
+            Condition given = Checks.call(condition, value, "The condition");
+            Terms.compared(Terms.of(given));
+            return given;
+        }));
     }
 }

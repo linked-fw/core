@@ -238,7 +238,7 @@ final class RawCases {
                         "limit-fraction",
                         "a limit is an int",
                         "Triples.forNode(Ref.of(\"urn:p1\")).limit(1.5)",
-                        "possible lossy conversion from double to int")
+                        "possible lossy conversion from double to long")
                 .refused("predicate-alone", () -> Triples.ofPredicate(field("tag")))
                 .refused("graph-from", () -> DraftGraph_.readContent("urn:graph:draft")
                         .from("urn:graph:a"))

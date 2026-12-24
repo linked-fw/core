@@ -3,7 +3,9 @@ package cm.linked.query;
 import cm.linked.Ref;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
+import cm.linked.wire.DebugText;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -31,24 +33,26 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
 
     /** The id of the node, used exactly as given. Without one, whoever runs the query makes one up. */
     public final D withId(String id) {
-        return self(new State(state.shape, Checks.given(id, "The id"), state.values));
+        return self(
+                new State(state.shape, DebugText.fixed(Checks.given(id, "The id"), "The id of a node"), state.values));
     }
 
     /** The id of the node. */
     public final D withId(Ref id) {
-        return withId(id.id());
+        return withId(Checks.given(id, "The id").id());
     }
 
     /**
-     * Sets a property by label, for code that learns the label at run time. A collection is all values of the property, sorted
-     * when it is a set without an order of its own,
-     * {@code null} clears it.
+     * Sets a property by label, for code that learns the label at run time. A collection or an array is all values of the
+     * property, sorted when it is a set without an order of its own; {@code null} clears it.
      */
     public final D set(String label, Object value) {
-        if (value instanceof Collection<?> values) {
+        if (value instanceof Object[] values) {
+            return with(label, new Many(copy(label, Arrays.asList(values))));
+        } else if (value instanceof Collection<?> values) {
             return with(label, new Many(copy(label, values)));
         }
-        return with(label, value);
+        return with(label, constant(value));
     }
 
     /** Clears a property by label. */
@@ -59,13 +63,17 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
     /** Adds values to a relation by label, keeping those it has. */
     public final D add(String label, NodeValue... nodes) {
         Change change = change(label);
-        return with(label, new Change(joined(change.added, List.of(nodes)), change.removed));
+        return with(
+                label,
+                new Change(joined(change.added, Checks.each("The nodes for '" + label + "'", nodes)), change.removed));
     }
 
     /** Takes nodes away from a relation by label. */
     public final D remove(String label, NodeReference... nodes) {
         Change change = change(label);
-        return with(label, new Change(change.added, joined(change.removed, List.of(nodes))));
+        return with(
+                label,
+                new Change(change.added, joined(change.removed, Checks.each("The nodes for '" + label + "'", nodes))));
     }
 
     private Change change(String label) {
@@ -90,10 +98,18 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
 
     private static List<Object> copy(String label, Collection<?> values) {
         List<Object> copy = Checks.ordered(values);
+        copy.replaceAll(NodeData::constant);
         if (copy.contains(null)) {
             throw new IllegalArgumentException("The values of '" + label + "' hold null.");
         }
         return Collections.unmodifiableList(copy);
+    }
+
+    private static Object constant(Object value) {
+        if (value instanceof String text) {
+            return DebugText.value(text);
+        }
+        return value instanceof Number number ? Checks.fixed(number) : value;
     }
 
     private static <T> List<T> joined(List<T> first, List<T> more) {
@@ -102,9 +118,10 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
         return Collections.unmodifiableList(all);
     }
 
+    /** The shape and the labels that are set. The values are in the JSON of the query. */
     @Override
     public String toString() {
-        return state.shape.name() + " " + state.values;
+        return DebugText.of(this, state.shape.name() + state.values.keySet());
     }
 
     /** What a description holds. Generated models pass it on. */
@@ -126,12 +143,7 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
     }
 
     /** All values of a property. */
-    record Many(List<Object> values) {
-        @Override
-        public String toString() {
-            return values.toString();
-        }
-    }
+    record Many(List<Object> values) {}
 
     /** Values to add and to take away; {@code null} when there are none of a kind. */
     record Change(List<NodeValue> added, List<NodeReference> removed) {}

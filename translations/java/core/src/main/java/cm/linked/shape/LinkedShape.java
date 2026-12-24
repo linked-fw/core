@@ -19,6 +19,9 @@ import java.lang.annotation.Target;
  *     Set<Person> friends();
  * }
  * }</pre>
+ *
+ * <p>Declare it in a file of its own, or as a member of a type. An interface declared inside a method is no shape: the
+ * compiler does not show those to annotation processors, so no model comes out.
  */
 @Documented
 @Target(ElementType.TYPE)

@@ -1,7 +1,5 @@
 package cm.linked.query;
 
-import cm.linked.wire.PropertyPath;
-import cm.linked.wire.Term;
 import java.util.function.Function;
 
 /**
@@ -15,7 +13,6 @@ public final class NumberPath extends NumberExpression {
 
     /** The value, when it meets a condition. */
     public NumberPath filter(Function<NumberExpression, ? extends Condition> condition) {
-        NumberExpression value = new NumberExpression(new Term.Path(PropertyPath.SELF));
-        return new NumberPath(route.filtered(Terms.of(condition.apply(value)), null));
+        return new NumberPath(route.filteredValue(NumberExpression::new, condition));
     }
 }

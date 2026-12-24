@@ -7,6 +7,7 @@ import cm.linked.shape.Shape_;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel.Filter;
 import cm.linked.wire.Term;
+import java.util.function.Function;
 
 /**
  * Where a path stands: how it got there and the shape of the nodes it leads to. Generated models pass these on; there
@@ -28,7 +29,7 @@ public final class Route {
 
     /** The start of a path: a node of this shape. */
     static Route start(ShapeDefinition shape) {
-        return new Route(PropertyPath.SELF, shape, null, null);
+        return new Route(PropertyPath.start(), shape, null, null);
     }
 
     /** The start of a path from a node that is known by a name. */
@@ -62,7 +63,14 @@ public final class Route {
             throw new IllegalArgumentException(
                     "A path takes one filter. Use any, all or none inside it, or filter in a select on the relation.");
         }
-        return new Route(path, shape, new Filter(condition, path.segments().size() - 1, scope), context);
+        return new Route(path, shape, new Filter(condition, path.length() - 1, scope), context);
+    }
+
+    /** The same place, for the literals that meet a condition. */
+    <E> Route filteredValue(Function<Term, E> expression, Function<E, ? extends Condition> condition) {
+        PropertyPath value = PropertyPath.start();
+        Term term = Terms.condition(condition, expression.apply(new Term.Path(value)));
+        return filtered(Scopes.forMember(term, value, true), null);
     }
 
     /** The shape a relation says its values have: the value shape, or that of its class; {@code null} without either. */
@@ -104,6 +112,15 @@ public final class Route {
             throw new IllegalArgumentException(
                     "The filter on '" + path.labels() + "' would be lost: only a path that is "
                             + "selected or sorted by keeps one. Put it in the condition: any(x -> filter.and(condition)).");
+        }
+    }
+
+    /** Refuses a set of a context: for its size, extremes and members the core writes the path without the context. */
+    void checkSubject() {
+        if (context != null) {
+            throw new IllegalArgumentException("'" + path.labels() + "' of the context \"" + context
+                    + "\" is a set, and the JSON has no form for its size, its min or max, or a condition on its "
+                    + "members: the context would be lost. Read it in a query for that node.");
         }
     }
 

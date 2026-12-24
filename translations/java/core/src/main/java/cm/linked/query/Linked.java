@@ -21,7 +21,7 @@ public final class Linked {
 
     /** A reference to a node by its id, used exactly as given. */
     public static Ref ref(String id) {
-        return Ref.of(id);
+        return Ref.of(Checks.given(id, "The id"));
     }
 
     /** A reference to a node by a full IRI or a prefixed name; the prefix is written out. */
@@ -63,7 +63,7 @@ public final class Linked {
     public static StringExpression concat(Object first, Object second, Object... more) {
         return new StringExpression(new Term.Call(
                 "CONCAT",
-                Stream.concat(Stream.of(first, second), Stream.of(more))
+                Stream.concat(Stream.of(first, second), Stream.of(Checks.given(more, "The values")))
                         .map(Terms::of)
                         .toList()));
     }
@@ -74,7 +74,7 @@ public final class Linked {
     public static <E extends LiteralExpression<?, ?, E>> E coalesce(
             LiteralExpression<?, ?, E> first, LiteralExpression<?, ?, E> second, LiteralExpression<?, ?, E>... more) {
         List<Term> terms = Stream.concat(Stream.of(first, second), Stream.of(more))
-                .map(expression -> expression.term())
+                .map(expression -> Checks.given(expression, "The expression").term())
                 .toList();
         return first.wrap(new Term.Call("COALESCE", terms));
     }
@@ -82,7 +82,12 @@ public final class Linked {
     /** One of two values, depending on a condition. */
     public static <E extends LiteralExpression<?, ?, E>> E ifThenElse(
             BooleanExpression condition, LiteralExpression<?, ?, E> then, LiteralExpression<?, ?, E> otherwise) {
-        return then.wrap(new Term.Call("IF", List.of(condition.term(), then.term(), otherwise.term())));
+        return then.wrap(new Term.Call(
+                "IF",
+                List.of(
+                        Terms.of((Condition) condition),
+                        Checks.given(then, "The first value").term(),
+                        Checks.given(otherwise, "The second value").term())));
     }
 
     /** One of two strings, depending on a condition. */
@@ -97,11 +102,11 @@ public final class Linked {
 
     /** Whether a condition does not hold; the same as {@code condition.not()}. */
     public static BooleanExpression not(BooleanExpression condition) {
-        return condition.not();
+        return Checks.given(condition, "The condition").not();
     }
 
     /** Whether a condition on a set does not hold; the same as {@code condition.not()}. */
     public static SetCondition not(SetCondition condition) {
-        return condition.not();
+        return Checks.given(condition, "The condition").not();
     }
 }

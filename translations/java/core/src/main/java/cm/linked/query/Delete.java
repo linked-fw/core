@@ -19,12 +19,12 @@ public final class Delete implements Query {
 
     static Delete ids(ShapeDefinition shape, NodeReference first, NodeReference... more) {
         List<NodeReference> ids = new ArrayList<>(List.of(Checks.given(first, "The id")));
-        ids.addAll(List.of(more));
+        ids.addAll(Checks.each("The ids", more));
         return ids(shape, ids);
     }
 
     static Delete ids(ShapeDefinition shape, Collection<? extends NodeReference> ids) {
-        if (ids.isEmpty()) {
+        if (Checks.given(ids, "The ids").isEmpty()) {
             throw new IllegalArgumentException("delete needs at least one id. To delete every node, use deleteAll().");
         }
         return new Delete(new MutationModel("delete", shape, "ids", null, null, nodeIds(ids), false, null, null));
@@ -37,7 +37,7 @@ public final class Delete implements Query {
     /** Deletes nodes whatever their shape. */
     public static Delete nodes(NodeReference first, NodeReference... more) {
         List<NodeReference> ids = new ArrayList<>(List.of(Checks.given(first, "The id")));
-        ids.addAll(List.of(more));
+        ids.addAll(Checks.each("The ids", more));
         return nodes(ids);
     }
 
@@ -48,7 +48,7 @@ public final class Delete implements Query {
 
     /** Deletes nodes whatever their shape; there must be at least one. */
     public static Delete nodes(Collection<? extends NodeReference> ids) {
-        if (ids.isEmpty()) {
+        if (Checks.given(ids, "The ids").isEmpty()) {
             throw new IllegalArgumentException("delete needs at least one id.");
         }
         return new Delete(new MutationModel("delete", null, "shapeless", null, null, nodeIds(ids), false, null, null));

@@ -146,7 +146,7 @@ public final class ShapeTurtle {
     private static Collection<ShapeDefinition> different(Collection<? extends ShapeSource> shapes) {
         Map<String, ShapeDefinition> byIri = new TreeMap<>();
         for (ShapeSource source : shapes) {
-            ShapeDefinition shape = source.definition();
+            ShapeDefinition shape = ShapeDefinition.of(source);
             ShapeRegistry.checkSame(byIri.put(shape.id(), shape), shape);
         }
         return byIri.values();

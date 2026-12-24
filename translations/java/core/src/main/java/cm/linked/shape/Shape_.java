@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.shape.Shape}. */
+@ModelOf("cm.linked.shape.Shape")
 public final class Shape_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
@@ -144,7 +145,7 @@ public final class Shape_ {
 
         /** Sets all values of {@code type}. */
         public Data type(NodeValue... values) {
-            return set("type", List.of(values));
+            return set("type", values);
         }
 
         /** Sets all values of {@code type}. */

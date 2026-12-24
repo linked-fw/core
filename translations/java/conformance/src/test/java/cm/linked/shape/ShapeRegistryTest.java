@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.DynamicShape;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Shapes that are found, and shapes that are built by hand. */
@@ -74,5 +75,22 @@ class ShapeRegistryTest {
                         () -> Person_.SHAPE.definition().property("nme"))
                 .getMessage();
         assertTrue(message.contains("nme") && message.contains("Person") && message.contains("name"), message);
+    }
+
+    /** The order decides what a select of all fields asks for, and in what order a shape is stored. */
+    @Test
+    void keepsADisallowedPropertyWhereItIsDeclared() {
+        ShapeDefinition old = shape("Old")
+                .property(PropertyDefinition.literal("a")
+                        .path("https://acme.example/a")
+                        .maxCount(3))
+                .build();
+        ShapeDefinition young = ShapeDefinition.builder(ACME, "Young")
+                .parent(old)
+                .property(PropertyDefinition.literal("b").path("https://acme.example/b"))
+                .disallow("a")
+                .property(PropertyDefinition.literal("c").path("https://acme.example/c"))
+                .build();
+        assertEquals(List.of("b", "a", "c"), young.labels().subList(0, 3));
     }
 }

@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.wire.DebugText;
 import java.util.function.UnaryOperator;
 
 /**
@@ -15,7 +16,7 @@ public final class TransactionQuery implements Query {
         if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("A transaction id must not be empty.");
         }
-        this.id = id;
+        this.id = DebugText.fixed(id, "The id of a transaction");
         this.jsonFor = jsonFor;
     }
 

@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.wire.Depth;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.GroupModel;
 import cm.linked.wire.GroupModel.GroupSort;
@@ -29,14 +30,15 @@ public final class GroupedSelect implements Query {
     }
 
     static GroupedSelect of(SelectModel select, List<String> keys) {
-        GroupRules.check(select, keys);
-        return new GroupedSelect(new GroupModel(select, keys, null, List.of(), select.transactionId()));
+        return Depth.guard(() -> {
+            GroupRules.check(select, keys);
+            return new GroupedSelect(new GroupModel(select, keys, null, List.of(), select.transactionId()));
+        });
     }
 
     /** Keeps only the groups of which a field meets a condition. A second one is added to the first. */
     public GroupedSelect having(String field, Function<? super AnyExpression, ? extends BooleanExpression> condition) {
-        Term added = Checks.given(condition.apply(new AnyExpression(valueOf(find(field)))), "The condition")
-                .term();
+        Term added = Terms.condition(condition, new AnyExpression(valueOf(find(field))));
         Term having = query.having() == null ? added : new Term.Binary("and", query.having(), added);
         return new GroupedSelect(
                 new GroupModel(query.select(), query.keys(), having, query.sort(), query.transactionId()));
@@ -64,13 +66,13 @@ public final class GroupedSelect implements Query {
     }
 
     /** Reads at most so many groups. */
-    public GroupedSelect limit(int count) {
-        return with(query.select().withLimit(Checks.notNegative(count, "The limit")));
+    public GroupedSelect limit(long count) {
+        return with(query.select().withLimit(Checks.count(count, "The limit")));
     }
 
     /** Skips so many groups. */
-    public GroupedSelect offset(int count) {
-        return with(query.select().withOffset(Checks.notNegative(count, "The offset")));
+    public GroupedSelect offset(long count) {
+        return with(query.select().withOffset(Checks.count(count, "The offset")));
     }
 
     /** Reads from these graphs, by name. */

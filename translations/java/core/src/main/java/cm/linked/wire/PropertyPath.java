@@ -3,39 +3,73 @@ package cm.linked.wire;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
  * The properties walked from a node; none for the node itself.
  *
- * @param segments the properties, in order
+ * <p>A path holds the one it continues, so that a step costs the same however long the path is: a model makes the path
+ * of each of its properties at every step.
  */
-public record PropertyPath(List<PropertyDefinition> segments) {
+public final class PropertyPath {
 
     /** The node itself. */
-    public static final PropertyPath SELF = new PropertyPath(List.of());
+    public static final PropertyPath SELF = new PropertyPath(null, null, 0);
 
-    /** Copies the list. */
-    public PropertyPath {
-        segments = List.copyOf(segments);
+    private final PropertyPath root;
+    private final PropertyPath start;
+    private final PropertyDefinition last;
+    private final int length;
+
+    private PropertyPath(PropertyPath start, PropertyDefinition last, int length) {
+        this.root = start == null ? this : start.root;
+        this.start = start;
+        this.last = last;
+        this.length = length;
+    }
+
+    /**
+     * The node itself, told apart from every other: {@link #startsAt} says which paths go on from it. It equals {@link
+     * #SELF}, as nothing of this is written.
+     */
+    public static PropertyPath start() {
+        return new PropertyPath(null, null, 0);
+    }
+
+    /** Whether the path starts at this node, or at one that is not told apart. */
+    public boolean startsAt(PropertyPath node) {
+        return root == node.root || root == SELF;
     }
 
     /** The path one property further. */
     public PropertyPath then(PropertyDefinition property) {
-        List<PropertyDefinition> longer = new ArrayList<>(segments);
-        longer.add(property);
-        return new PropertyPath(longer);
+        return new PropertyPath(this, property, length + 1);
     }
 
     /** The last property, or {@code null} for the node itself. */
     public PropertyDefinition last() {
-        return segments.isEmpty() ? null : segments.get(segments.size() - 1);
+        return last;
+    }
+
+    /** The number of properties. */
+    public int length() {
+        return length;
+    }
+
+    /** The properties, in order. */
+    public List<PropertyDefinition> segments() {
+        PropertyDefinition[] segments = new PropertyDefinition[length];
+        for (PropertyPath path = this; path.length > 0; path = path.start) {
+            segments[path.length - 1] = path.last;
+        }
+        return Arrays.asList(segments);
     }
 
     /** The labels joined by dots. */
     public String labels() {
-        return segments.stream().map(PropertyDefinition::label).collect(Collectors.joining("."));
+        return segments().stream().map(PropertyDefinition::label).collect(Collectors.joining("."));
     }
 
     /**
@@ -45,7 +79,7 @@ public record PropertyPath(List<PropertyDefinition> segments) {
     public String labelsFrom(ShapeDefinition start) {
         List<String> parts = new ArrayList<>();
         ShapeDefinition current = start;
-        for (PropertyDefinition segment : segments) {
+        for (PropertyDefinition segment : segments()) {
             PropertyDefinition found = current == null ? null : current.findProperty(segment.label());
             if (found == null || !found.id().equals(segment.id())) {
                 current = segment.declaringShape();
@@ -57,5 +91,20 @@ public record PropertyPath(List<PropertyDefinition> segments) {
             }
         }
         return String.join(".", parts);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof PropertyPath path && segments().equals(path.segments());
+    }
+
+    @Override
+    public int hashCode() {
+        return segments().hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return labels();
     }
 }

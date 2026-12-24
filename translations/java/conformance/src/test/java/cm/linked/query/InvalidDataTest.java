@@ -9,6 +9,10 @@ import cm.linked.fixtures.notes.Section_;
 import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person_;
+import cm.linked.shape.PackageInfo;
+import cm.linked.shape.PropertyDefinition;
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.shape.ShapeRegistry;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -64,5 +68,34 @@ class InvalidDataTest {
         String message =
                 refusal(() -> Section_.update(s -> s.heading((String) null))).getMessage();
         assertTrue(message.contains("'heading' is required and cannot be cleared"), message);
+    }
+
+    /** A float is written with its own digits, not those of the double next to it. */
+    @Test
+    void comparesTheNumberThatIsWritten() {
+        ShapeDefinition box = ShapeDefinition.builder(new PackageInfo("@acme/data"), "Box")
+                .property(PropertyDefinition.literal("low")
+                        .path("https://acme.example/low")
+                        .minInclusive(0.1))
+                .property(PropertyDefinition.literal("high")
+                        .path("https://acme.example/high")
+                        .maxInclusive(0.3)
+                        .minExclusive(0.1))
+                .build();
+        ShapeRegistry.global().register(box);
+        ShapeType<DynamicShape.Node, DynamicShape.NodeSet, DynamicShape.Data> boxes = DynamicShape.of(box.id());
+        assertEquals(
+                boxes.create(b -> b.set("low", 0.1).set("high", 0.3)).toJson(),
+                boxes.create(b -> b.set("low", 0.1f).set("high", 0.3f)).toJson());
+        assertTrue(refusal(() -> boxes.create(b -> b.set("high", 0.1f)))
+                .getMessage()
+                .contains("must be greater than 0.1; got 0.1"));
+    }
+
+    /** As the core does: JSON has an escape for it. */
+    @Test
+    void escapesHalfACharacter() {
+        String json = Person_.create(p -> p.name("a\ud83d")).toJson();
+        assertTrue(json.contains("\"a\\ud83d\""), json);
     }
 }

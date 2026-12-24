@@ -32,6 +32,7 @@ public final class ShapeDefinition implements ShapeSource {
     private final List<String> xoneShapes;
     private final String notShape;
     private final String declaredBy;
+    private final boolean discovered;
     private final List<PropertyDefinition> properties;
 
     private ShapeDefinition(Builder builder) {
@@ -54,12 +55,13 @@ public final class ShapeDefinition implements ShapeSource {
         this.xoneShapes = List.copyOf(builder.xoneShapes);
         this.notShape = builder.notShape;
         this.declaredBy = builder.declaredBy;
+        this.discovered = builder.discovered;
         List<PropertyDefinition> own = new ArrayList<>();
-        for (PropertyDefinition.Builder property : builder.properties) {
-            own.add(new PropertyDefinition(PropertyRules.complete(property, name, parent), id, this));
-        }
-        for (String label : builder.disallowed) {
-            own.add(new PropertyDefinition(PropertyRules.disallowed(label, name, parent), id, this));
+        for (Declaration declared : builder.properties) {
+            PropertyDefinition.Builder property = declared.property() == null
+                    ? PropertyRules.disallowed(declared.disallowed(), name, parent)
+                    : PropertyRules.complete(declared.property(), name, parent);
+            own.add(new PropertyDefinition(property, id, this));
         }
         for (int i = 0; i < own.size(); i++) {
             String label = own.get(i).label();
@@ -68,6 +70,10 @@ public final class ShapeDefinition implements ShapeSource {
             }
         }
         this.properties = List.copyOf(own);
+    }
+
+    static ShapeDefinition of(ShapeSource source) {
+        return Objects.requireNonNull(source, "The shape must not be null.").definition();
     }
 
     /** Starts the definition of a shape. */
@@ -193,6 +199,11 @@ public final class ShapeDefinition implements ShapeSource {
         return declaredBy == null ? "a definition built by hand" : declaredBy;
     }
 
+    /** Whether {@link ShapeRegistry#global()} should have it: it is generated, and not declared to be left out. */
+    boolean isDiscovered() {
+        return declaredBy != null && discovered;
+    }
+
     /** Whether both come from the same interface, perhaps loaded twice, or are one definition. */
     boolean isSameAs(ShapeDefinition other) {
         return this == other || declaredBy != null && declaredBy.equals(other.declaredBy);
@@ -242,7 +253,7 @@ public final class ShapeDefinition implements ShapeSource {
                 }
             }
         }
-        return label.equals("$type") ? PropertyDefinition.NODE_TYPE : null;
+        return "$type".equals(label) ? PropertyDefinition.NODE_TYPE : null;
     }
 
     /**
@@ -273,7 +284,7 @@ public final class ShapeDefinition implements ShapeSource {
 
     /** Whether this extends the given shape, directly or not. No shape extends itself. */
     public boolean isSubShapeOf(ShapeSource other) {
-        ShapeDefinition shape = other.definition();
+        ShapeDefinition shape = of(other);
         return !shape.id.equals(id) && isOrExtends(shape);
     }
 
@@ -314,6 +325,9 @@ public final class ShapeDefinition implements ShapeSource {
         return id;
     }
 
+    /** A property that is declared, or the label of one that is disallowed: in one list, as their order is kept. */
+    private record Declaration(PropertyDefinition.Builder property, String disallowed) {}
+
     /** Collects the parts of a shape. */
     public static final class Builder {
 
@@ -334,9 +348,9 @@ public final class ShapeDefinition implements ShapeSource {
         private List<String> xoneShapes = List.of();
         private String notShape;
         private String declaredBy;
+        private boolean discovered = true;
         private List<String> ignoredProperties = List.of();
-        private final List<PropertyDefinition.Builder> properties = new ArrayList<>();
-        private final List<String> disallowed = new ArrayList<>();
+        private final List<Declaration> properties = new ArrayList<>();
 
         private Builder(PackageInfo packageInfo, String name) {
             this.packageInfo = Objects.requireNonNull(packageInfo, "packageInfo");
@@ -439,15 +453,21 @@ public final class ShapeDefinition implements ShapeSource {
             return this;
         }
 
-        /** Adds a property. */
-        public Builder property(PropertyDefinition.Builder property) {
-            properties.add(property);
+        /** Says that {@link ShapeRegistry#global()} does not have the shape by itself. */
+        public Builder notDiscovered() {
+            this.discovered = false;
             return this;
         }
 
-        /** Says that nodes have no value for an inherited property. */
+        /** Adds a property. */
+        public Builder property(PropertyDefinition.Builder property) {
+            properties.add(new Declaration(Objects.requireNonNull(property, "property"), null));
+            return this;
+        }
+
+        /** Says that nodes have no value for an inherited property, which then stands here among the shape's own. */
         public Builder disallow(String label) {
-            disallowed.add(label);
+            properties.add(new Declaration(null, Objects.requireNonNull(label, "label")));
             return this;
         }
 

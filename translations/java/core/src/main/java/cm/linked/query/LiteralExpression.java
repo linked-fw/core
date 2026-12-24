@@ -49,38 +49,38 @@ public abstract class LiteralExpression<V, O extends Expression, E extends Liter
     @SafeVarargs
     @SuppressWarnings("varargs")
     public final BooleanExpression in(V... values) {
-        return oneOf(false, Stream.of(values));
+        return oneOf(false, Checks.given(values, "The values"));
     }
 
     /** Whether the value is that of one of these expressions; {@link Linked#val} makes one of a plain value. */
     @SafeVarargs
     @SuppressWarnings("varargs")
     public final BooleanExpression in(O... others) {
-        return oneOf(false, Stream.of(others));
+        return oneOf(false, Checks.given(others, "The values"));
     }
 
     /** Whether the value is in the collection. */
     public final BooleanExpression in(Collection<? extends V> values) {
-        return oneOf(false, Checks.ordered(values).stream());
+        return oneOf(false, Checks.ordered(values).toArray());
     }
 
     /** Whether the value is none of these. */
     @SafeVarargs
     @SuppressWarnings("varargs")
     public final BooleanExpression notIn(V... values) {
-        return oneOf(true, Stream.of(values));
+        return oneOf(true, Checks.given(values, "The values"));
     }
 
     /** Whether the value is that of none of these expressions. */
     @SafeVarargs
     @SuppressWarnings("varargs")
     public final BooleanExpression notIn(O... others) {
-        return oneOf(true, Stream.of(others));
+        return oneOf(true, Checks.given(others, "The values"));
     }
 
     /** Whether the value is not in the collection. */
     public final BooleanExpression notIn(Collection<? extends V> values) {
-        return oneOf(true, Checks.ordered(values).stream());
+        return oneOf(true, Checks.ordered(values).toArray());
     }
 
     /** The value, or this one when there is none. */
@@ -103,8 +103,8 @@ public abstract class LiteralExpression<V, O extends Expression, E extends Liter
         return wrap(new Term.Aggregate("max", term()));
     }
 
-    private BooleanExpression oneOf(boolean negated, Stream<?> values) {
-        List<Term> members = values.map(Terms::of).toList();
+    private BooleanExpression oneOf(boolean negated, Object[] values) {
+        List<Term> members = Stream.of(values).map(Terms::of).toList();
         return new BooleanExpression(new Term.In(negated, term(), members));
     }
 }

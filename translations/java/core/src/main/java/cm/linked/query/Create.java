@@ -27,6 +27,7 @@ public final class Create implements Query {
     }
 
     /** What is written, after it was checked: for code that stores or prints it in another form. */
+    @SuppressWarnings("exports")
     public MutationModel.Data.Description data() {
         return mutation.data();
     }

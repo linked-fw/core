@@ -114,6 +114,9 @@ final class ShapeReader {
                     + String.join(", ", ignored.stream().map(Source::string).toList()) + ")");
         }
         code.add("declaredBy(" + Source.string(type.getQualifiedName().toString()) + ")");
+        if (shape.denies("discovered")) {
+            code.add("notDiscovered()");
+        }
         try {
             for (PropertyModel property : properties) {
                 if (property.disallowed()) {
@@ -215,6 +218,7 @@ final class ShapeReader {
         Map<String, PropertyModel> properties = new LinkedHashMap<>();
         for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
             if (!method.getModifiers().contains(Modifier.ABSTRACT)) {
+                checkNoProperty(method);
                 continue;
             }
             PropertyModel redeclared = inherited.get(method.getSimpleName().toString());
@@ -227,6 +231,17 @@ final class ShapeReader {
             }
         }
         return List.copyOf(properties.values());
+    }
+
+    /** Refuses a property with a body, which would be left out of the shape without a word. */
+    private static void checkNoProperty(ExecutableElement method) throws DeclarationException {
+        if (Annotations.find(method, Annotations.PROPERTY) != null
+                || Annotations.find(method, Annotations.DISALLOWED) != null) {
+            throw new DeclarationException(
+                    method,
+                    "A property is a method without a body, and not static or private: " + method.getReturnType() + " "
+                            + method.getSimpleName() + "();");
+        }
     }
 
     private PropertyModel property(ExecutableElement method, PropertyModel inherited, PropertyDefinition narrowed)

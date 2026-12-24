@@ -8,8 +8,11 @@ import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.Json;
 import java.time.temporal.Temporal;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -34,28 +37,87 @@ final class DataRules {
      */
     static void check(NodeData<?> data, boolean complete) {
         DataRules rules = new DataRules(complete);
-        rules.checkNode(data.state(), "");
+        rules.checkNode(data.state(), Place.ROOT);
         if (!rules.problems.isEmpty()) {
             throw new InvalidDataException(rules.problems);
         }
     }
 
-    private void checkNode(NodeData.State node, String prefix) {
-        if (complete) {
-            for (String label : node.shape.labels()) {
-                PropertyDefinition property = node.shape.property(label);
-                if (required(property) && !property.deactivated() && !node.values.containsKey(label)) {
-                    report(
-                            prefix + label,
-                            "'" + label + "' needs a value: " + node.shape.name() + " requires at least "
-                                    + property.minCount() + ".");
+    /** Where a property stands in what is described, for the messages. */
+    private record Place(Place outer, String label) {
+
+        static final Place ROOT = new Place(null, null);
+
+        Place at(String property) {
+            return new Place(this, property);
+        }
+
+        String text() {
+            Deque<String> labels = new ArrayDeque<>();
+            for (Place place = this; place.outer != null; place = place.outer) {
+                labels.push(place.label);
+            }
+            return String.join(".", labels);
+        }
+    }
+
+    /** Checks a node. The last value is checked in the same loop: a list spelled out cell by cell can be long. */
+    private void checkNode(NodeData.State first, Place place) {
+        NodeData.State node = first;
+        Place outer = place;
+        while (node != null) {
+            NodeData.State current = node;
+            node = null;
+            if (complete) {
+                checkComplete(current, outer);
+            }
+            int left = current.values.size();
+            for (Map.Entry<String, Object> entry : current.values.entrySet()) {
+                PropertyDefinition property = current.shape.property(entry.getKey());
+                Place at = outer.at(entry.getKey());
+                left--;
+                if (left == 0 && entry.getValue() instanceof NodeData<?> nested && !property.list()) {
+                    if (!property.deactivated()) {
+                        checkCount(property, 1, at);
+                        checkKind(property, nested, at);
+                    }
+                    if (fits(property, nested.state(), at)) {
+                        node = nested.state();
+                        outer = at;
+                    }
+                } else {
+                    checkValue(property, entry.getValue(), at);
                 }
             }
         }
-        node.values.forEach((label, value) -> checkValue(node.shape.property(label), value, prefix + label));
     }
 
-    private void checkValue(PropertyDefinition property, Object value, String at) {
+    private void checkComplete(NodeData.State node, Place place) {
+        for (String label : node.shape.labels()) {
+            PropertyDefinition property = node.shape.property(label);
+            if (required(property) && !property.deactivated() && !node.values.containsKey(label)) {
+                report(
+                        place.at(label),
+                        "'" + label + "' needs a value: " + node.shape.name() + " requires at least "
+                                + property.minCount() + ".");
+            }
+        }
+    }
+
+    /** Whether a described node has a shape that the property takes. */
+    private boolean fits(PropertyDefinition property, NodeData.State node, Place at) {
+        ShapeDefinition expected = property.valueShape();
+        if (expected == null || node.shape.isOrExtends(expected)) {
+            return true;
+        }
+        report(
+                at,
+                "'" + property.label() + "' takes nodes of " + expected.name() + "; " + node.shape.name()
+                        + " does not extend it.");
+        return false;
+    }
+
+    private void checkValue(PropertyDefinition property, Object value, Place at) {
         if (value instanceof Expression expression && expression.route != null) {
             report(
                     at,
@@ -87,7 +149,7 @@ final class DataRules {
         return value == NodeData.Unset.INSTANCE || value instanceof Expression || value instanceof Context;
     }
 
-    private void checkCount(PropertyDefinition property, int count, String at) {
+    private void checkCount(PropertyDefinition property, int count, Place at) {
         if (property.maxCount() != null && count > property.maxCount()) {
             report(
                     at,
@@ -102,7 +164,7 @@ final class DataRules {
         }
     }
 
-    private void checkList(PropertyDefinition property, Object value, String at) {
+    private void checkList(PropertyDefinition property, Object value, Place at) {
         if (!(value instanceof NodeData.Many many)) {
             report(at, "'" + property.label() + "' is a list: set all its members at once, in order.");
             return;
@@ -121,7 +183,7 @@ final class DataRules {
         }
     }
 
-    private void checkEach(PropertyDefinition property, List<?> values, String at) {
+    private void checkEach(PropertyDefinition property, List<?> values, Place at) {
         for (Object value : values) {
             if (value instanceof Expression expression && expression.route != null) {
                 checkValue(property, value, at);
@@ -132,24 +194,17 @@ final class DataRules {
         checkNested(property, values, at);
     }
 
-    private void checkNested(PropertyDefinition property, List<?> values, String at) {
+    private void checkNested(PropertyDefinition property, List<?> values, Place at) {
         for (Object value : values) {
             if (value instanceof NodeData<?> nested) {
-                ShapeDefinition expected = property.valueShape();
-                NodeData.State node = nested.state();
-                if (expected != null && !node.shape.isOrExtends(expected)) {
-                    report(
-                            at,
-                            "'" + property.label() + "' takes nodes of " + expected.name() + "; " + node.shape.name()
-                                    + " does not extend it.");
-                } else {
-                    checkNode(node, at + ".");
+                if (fits(property, nested.state(), at)) {
+                    checkNode(nested.state(), at);
                 }
             }
         }
     }
 
-    private void checkKind(PropertyDefinition property, Object value, String at) {
+    private void checkKind(PropertyDefinition property, Object value, Place at) {
         String label = "'" + property.label() + "' ";
         boolean node = value instanceof NodeValue;
         if (expectsLiteral(property) && node) {
@@ -211,9 +266,9 @@ final class DataRules {
         };
     }
 
-    private void checkLimits(PropertyDefinition property, Object value, String label, String at) {
+    private void checkLimits(PropertyDefinition property, Object value, String label, Place at) {
         if (value instanceof Number number) {
-            double amount = number.doubleValue();
+            double amount = Json.nearest(number);
             String got = "; got " + number + ".";
             if (property.minInclusive() != null && amount < property.minInclusive()) {
                 report(at, label + "must be at least " + Json.write(property.minInclusive()) + got);
@@ -246,7 +301,7 @@ final class DataRules {
         }
     }
 
-    private void checkAllowed(PropertyDefinition property, Object value, String label, String at) {
+    private void checkAllowed(PropertyDefinition property, Object value, String label, Place at) {
         List<Object> allowed = property.in();
         if (allowed.isEmpty() || allowed.stream().anyMatch(one -> same(one, value))) {
             return;
@@ -259,7 +314,7 @@ final class DataRules {
 
     private static boolean same(Object one, Object other) {
         if (one instanceof Number number && other instanceof Number given) {
-            return number.doubleValue() == given.doubleValue();
+            return Json.nearest(number) == Json.nearest(given);
         }
         return one.equals(other);
     }
@@ -277,7 +332,7 @@ final class DataRules {
         return value instanceof Temporal ? "a date" : "a " + value.getClass().getSimpleName();
     }
 
-    private void report(String property, String message) {
-        problems.add(new Problem(property, message));
+    private void report(Place at, String message) {
+        problems.add(new Problem(at.text(), message));
     }
 }

@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 /**
  * Reads nodes of a shape. Every method gives a new query and leaves this one as it is.
@@ -43,8 +42,18 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
 
     /** Selects one property, or several with {@link Linked#fields}, in place of what was selected. */
     public Select<N> select(Function<? super N, ? extends Selection> selection) {
-        return with(query.withFields(
-                Checks.given(selection.apply(subject()), "The selection").toFields()));
+        Selection selected = Checks.call(selection, subject(), "The selection");
+        return with(query.withFields(Checks.given(selected, "The selection").toFields()));
+    }
+
+    /** Selects several properties, in place of what was selected: {@code select(p -> p.name, p -> p.hobby)}. */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
+    public final Select<N> select(
+            Function<? super N, ? extends Selection> first,
+            Function<? super N, ? extends Selection> second,
+            Function<? super N, ? extends Selection>... more) {
+        return select(Fields.each(first, second, more));
     }
 
     /** Selects properties by label, in place of what was selected. */
@@ -54,7 +63,7 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
 
     /** Selects the fields of a set, in place of what was selected. */
     public Select<N> select(FieldSet fields) {
-        return with(query.withFields(fields.toFields()));
+        return with(query.withFields(Checks.given(fields, "The fields").toFields()));
     }
 
     /** Selects every property. */
@@ -74,19 +83,20 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
 
     /** Reads only nodes that meet a condition. A second one is added: {@code where(a).where(b)} is {@code where(a.and(b))}. */
     public Select<N> where(Function<? super N, ? extends Condition> condition) {
-        return with(query.withWhere(Terms.both(query.where(), Terms.of(condition.apply(subject())))));
+        return with(query.withWhere(Terms.both(query.where(), Terms.condition(condition, subject()))));
     }
 
     /** Leaves out the nodes that also have another shape. */
     public Select<N> minus(ShapeType<?, ?, ?> shape) {
-        return with(query.withMinus(new Minus.OfShape(shape.definition())));
+        return with(query.withMinus(
+                new Minus.OfShape(Checks.given(shape, "The shape").queried())));
     }
 
     /** Leaves out nodes: those that meet a condition, or that have a value for one path or for {@code fields(…)}. */
     public Select<N> minus(Function<? super N, ? extends Exclusion> excluded) {
-        Exclusion exclusion = excluded.apply(subject());
+        Exclusion exclusion = Checks.call(excluded, subject(), "What to leave out");
         if (exclusion instanceof Condition condition) {
-            return with(query.withMinus(new Minus.Matching(Terms.of(condition))));
+            return with(query.withMinus(new Minus.Matching(Terms.whole(condition))));
         }
         List<PropertyPath> paths = new ArrayList<>();
         for (Selection item : SortKeys.items((Selection) exclusion)) {
@@ -108,7 +118,7 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
 
     /** Sorts by a path or an expression, or by several with {@link Linked#fields}, all in one direction. */
     public Select<N> orderBy(Function<? super N, ? extends Selection> keys, Order order) {
-        List<SortKey> sort = SortKeys.of(keys.apply(subject()), order);
+        List<SortKey> sort = SortKeys.of(Checks.call(keys, subject(), "The order"), order);
         if (sort.isEmpty()) {
             throw new IllegalArgumentException("orderBy needs something to sort by; leave it out for no order.");
         }
@@ -116,13 +126,13 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
     }
 
     /** Reads at most so many nodes. */
-    public Select<N> limit(int count) {
-        return with(query.withLimit(Checks.notNegative(count, "The limit")));
+    public Select<N> limit(long count) {
+        return with(query.withLimit(Checks.count(count, "The limit")));
     }
 
     /** Skips so many nodes. */
-    public Select<N> offset(int count) {
-        return with(query.withOffset(Checks.notNegative(count, "The offset")));
+    public Select<N> offset(long count) {
+        return with(query.withOffset(Checks.count(count, "The offset")));
     }
 
     /** Reads one node. With {@code null} the query is about a node that does not exist, and finds nothing. */
@@ -143,12 +153,12 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
 
     /** Reads these nodes; the ids are full IRIs or prefixed names. */
     public Select<N> forIds(String... ids) {
-        return forIds(Stream.of(ids).map(Linked::iri).toList());
+        return forIds(Checks.each("The ids", ids).stream().map(Linked::iri).toList());
     }
 
     /** Reads these nodes. */
     public Select<N> forIds(NodeReference... ids) {
-        return forIds(List.of(ids));
+        return forIds(Checks.each("The ids", ids));
     }
 
     /** Reads these nodes. An empty collection chooses none in particular, so every node is read. */
@@ -177,7 +187,7 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
     /** Asks for one node instead of a list. */
     public Select<N> one() {
         Target target = query.target();
-        return with(query.withLimit(1)
+        return with(query.withLimit(1L)
                 .withTarget(new Target(target.subject(), target.subjects(), true, target.nullSubject())));
     }
 
@@ -188,7 +198,7 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
 
     /** Groups the rows by fields of the select, which all need a name. */
     public GroupedSelect groupBy(String... names) {
-        return GroupedSelect.of(query, List.of(names));
+        return GroupedSelect.of(query, Checks.each("The names", names));
     }
 
     /** Asks for the number of nodes. What is selected, the order and the paging do not count. */

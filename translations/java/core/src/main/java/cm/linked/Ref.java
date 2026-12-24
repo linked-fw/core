@@ -1,6 +1,7 @@
 package cm.linked;
 
 import cm.linked.query.NodeReference;
+import cm.linked.wire.DebugText;
 import java.util.Objects;
 
 /**
@@ -14,7 +15,7 @@ public final class Ref implements NodeReference {
     private final String id;
 
     private Ref(String id) {
-        this.id = Objects.requireNonNull(id, "id");
+        this.id = DebugText.fixed(Objects.requireNonNull(id, "The id of a node must not be null."), "The id of a node");
     }
 
     /** A reference to the node with this id. */

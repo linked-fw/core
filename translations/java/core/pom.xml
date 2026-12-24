@@ -11,20 +11,4 @@
   <artifactId>linked-core</artifactId>
   <name>Linked for Java: core</name>
   <description>Shape annotations, shape metadata, the query DSL and its JSON.</description>
-
-  <build>
-    <plugins>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-jar-plugin</artifactId>
-        <configuration>
-          <archive>
-            <manifestEntries>
-              <Automatic-Module-Name>cm.linked.core</Automatic-Module-Name>
-            </manifestEntries>
-          </archive>
-        </configuration>
-      </plugin>
-    </plugins>
-  </build>
 </project>

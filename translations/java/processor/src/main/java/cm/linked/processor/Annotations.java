@@ -14,6 +14,7 @@ final class Annotations {
     static final String LINKED_SHAPE = "cm.linked.shape.LinkedShape";
     static final String LINKED_PACKAGE = "cm.linked.shape.LinkedPackage";
     static final String PROPERTY = "cm.linked.shape.Property";
+    static final String MODEL_OF = "cm.linked.shape.ModelOf";
     static final String DISALLOWED = "cm.linked.shape.Disallowed";
 
     private Annotations() {}
