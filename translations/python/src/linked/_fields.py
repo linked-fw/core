@@ -144,7 +144,11 @@ def _field(item: object, name: str | None) -> m.Field:
     if isinstance(item, NumExpr) and item._form == "size":
         call = item._expression
         assert isinstance(call, m.Call)
-        assert isinstance(call.args[0], m.PathValue)
+        if not isinstance(call.args[0], m.PathValue):
+            raise QueryError(
+                "the .size() of a context can be used in a condition, not selected; count with a "
+                "select of that node"
+            )
         return m.PathField(call.args[0].path, name, item._filter, count=True)
     if isinstance(item, (ExpressionNode, LiteralSet, ListExpr)):
         if is_property(item):

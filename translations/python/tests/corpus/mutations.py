@@ -13,6 +13,7 @@ from linked import (
     Node,
     Shape,
     change,
+    get_query_context,
     rdf_list,
 )
 
@@ -424,6 +425,12 @@ refused(
         "null-required": lambda: Section.update(heading=None).for_(entity.s1),
         "too-many": lambda: Person.create(name=["a", "b"]),  # type: ignore[arg-type]
         "disallowed": lambda: PressReleaseShape.update(legacy_id="x").for_(entity.r1),
+        "disallowed-computed": lambda: PressReleaseShape.update(legacy_id=Expr.now()).for_(
+            entity.r1
+        ),
+        "disallowed-context": lambda: PressReleaseShape.update(
+            legacy_id=get_query_context("user")
+        ).for_(entity.r1),
         "literal-for-relation": lambda: Person.create(
             best_friend="Moa"  # type: ignore[arg-type]
         ),

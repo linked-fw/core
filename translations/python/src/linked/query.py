@@ -110,7 +110,3 @@ class Transactional(Query[AnswerT_co]):
         if current != transaction:
             raise QueryError(f"this query runs in transaction {current!r} already")
         return self
-
-    def _refuse_in_transaction(self) -> None:
-        if self._model.transaction is not None:
-            raise QueryError("this makes another query; use in_transaction() on that one, after it")

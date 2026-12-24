@@ -39,6 +39,8 @@ cases(
         "by-id": lambda: Person.exists(entity.p1),
         "by-string": lambda: Person.exists("ex:p1"),
         "where": lambda: Person.select().where(lambda p: p.name.equals("Semmy")).exists(),
+        "nobody": lambda: Person.select().for_(None).exists(),
+        "nobody-shapeless": lambda: Shape.exists(None),
         "projection-dropped": lambda: (
             Person.select(lambda p: p.friends.name)
             .order_by(lambda p: p.name)
@@ -88,6 +90,9 @@ cases(
         "minus": lambda: Person.select().minus(Employee).minus(lambda p: p.hobby).count(),
         "context": lambda: Person.select().for_(get_query_context("user")).count(),
         "nobody": lambda: Person.select().for_(None).count(),
+        "nobody-where": lambda: (
+            Person.select().where(lambda p: p.name.equals("Semmy")).for_(None).count()
+        ),
         "one": lambda: Person.select().one().count(),
         "graphs": lambda: Person.select().from_("urn:graph:a").count(),
         "graphs-on-count": lambda: Person.select().count().from_(["urn:graph:a", graphs.default]),
@@ -219,6 +224,22 @@ cases(
                 lambda p: p.title.contains(person().name)
             )
         ),
+        "path-size": lambda: as_user(
+            lambda: Person.select(lambda p: p.name).where(
+                lambda p: p.friends.size().gt(person().friends.size())
+            )
+        ),
+        "path-size-first": lambda: as_user(
+            lambda: Person.select(lambda p: p.name).where(lambda p: person().friends.size().gt(1))
+        ),
+        "path-size-other-shape": lambda: as_user(
+            lambda: Article.select(lambda p: p.title).where(
+                lambda p: p.word_count.gt(person().friends.size())
+            )
+        ),
+        "sort-computed": lambda: as_user(
+            lambda: Person.select(lambda p: p.name).order_by(lambda p: p.name.equals(person().name))
+        ),
         "path-field": lambda: as_user(
             lambda: Person.select(lambda p: {"mine": p.name, "theirs": person().name})
         ),
@@ -273,6 +294,9 @@ cases(
 refused(
     "context",
     {
+        "sort": lambda: as_user(
+            lambda: Person.select(lambda p: p.name).order_by(lambda p: person().name)
+        ),
         "path-nested": lambda: as_user(
             lambda: Person.select(lambda p: p.name).where(
                 lambda p: p.name.equals(person().best_friend.name)
@@ -301,6 +325,8 @@ cases(
         "same-again": lambda: (
             Person.select(lambda p: p.name).in_transaction("t-1").in_transaction("t-1")
         ),
+        "count-after": lambda: Person.select(lambda p: p.name).in_transaction("t-1").count(),
+        "exists-after": lambda: Person.select(lambda p: p.name).in_transaction("t-1").exists(),
         "step-after": lambda: Person.select(lambda p: p.name).in_transaction("t-1").limit(3),
         "target-after": lambda: Person.update(name="Moa").in_transaction("t-1").for_(entity.p1),
     },

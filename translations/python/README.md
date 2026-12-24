@@ -337,6 +337,10 @@ or as the last part, it needs `p.active.equals(True)`.
 
 ### Missing values in a condition
 
+A comparison over several values holds when one of them fits, and its negation when none does:
+`p.knows.name.equals("Moa").not_()` finds everybody who knows no Moa, also who knows nobody. That one is
+called something else is `p.knows.some(lambda k: k.name.not_equals("Moa"))`.
+
 A comparison with a value the node does not have is false, and its negation is true. So `~` keeps the
 nodes without the value, `every` fails for a member without it, and an `|` holds when one of its sides
 does, also for a node that lacks what the other side reads:
@@ -506,7 +510,8 @@ with use_query_context(user=semmy):
 ```
 
 `get_query_context("user", Member).name` is a property of that node, for a store that knows the contexts.
-It is one property: `me.best_friend.name` is an error.
+It is one property: `me.best_friend.name` is an error. Of several values it can be how many there are:
+`p.knows.size().gt(me.knows.size())`.
 
 ### Preload, and fields to use again
 
@@ -650,7 +655,8 @@ gives the same answer as one that is, a computed value is `None`, and `count` of
 read says what is in the store.
 
 A context without a node is an `UnresolvedContextError` for a write through a `RemoteDataset`. A read
-waits for its node: `None`, or `[]` for a list.
+waits for its node: `None`, or `[]` for a list, which also is what no match looks like.
+`get_query_context("user").node` is `None` while there is no node.
 
 `print(query)` shows the JSON, and `query.exec(dataset)` runs it in that dataset, whatever its shape.
 

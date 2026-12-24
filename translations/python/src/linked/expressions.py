@@ -801,7 +801,6 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
 
     def size(self) -> NumExpr:
         """How many values there are."""
-        self._refuse_of_context("size")
         return size_of(self)
 
     def _refuse_of_context(self, what: str) -> None:
@@ -959,6 +958,8 @@ def _is_size(value: object) -> bool:
 
 
 def size_of(value: LiteralSet[Any] | Relation) -> NumExpr:
+    if isinstance(value, LiteralSet) and isinstance(value._expression, m.ContextRef):
+        return NumExpr(m.Call("count", (value._expression,)), None, "size")
     path, filter_ = path_of(value), value._filter
     if filter_ and isinstance(value, LiteralSet) and filter_.segment == len(path.steps) - 1:
         raise QueryError(

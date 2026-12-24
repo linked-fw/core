@@ -100,14 +100,15 @@ class _Reader:
                 self._problem(prop, "is required and cannot be cleared")
             return m.Unset()
         if prop.is_list:
-            if prop.max_count == 0:
-                self._count(prop, 1)  # the list itself, which can be empty
+            self._refuse_disallowed(prop)  # also an empty list
             return self._list(prop, value)
         if isinstance(value, Change):
             return self._change(prop, value)
         if isinstance(value, (ExpressionNode, LiteralSet, Relation, Quantifier)):
+            self._refuse_disallowed(prop)
             return self._expression(value)
         if isinstance(value, Context):
+            self._refuse_disallowed(prop)
             return m.ContextRef(value.name)
         if isinstance(value, (Mapping, bytes, bytearray)):
             raise QueryError(
@@ -128,6 +129,10 @@ class _Reader:
                 "compute something from it, or read it first"
             )
         return expression
+
+    def _refuse_disallowed(self, prop: PropertyInfo, count: int = 1) -> None:
+        if prop.max_count == 0 and not prop.deactivated:
+            self._count(prop, count)
 
     def _count(self, prop: PropertyInfo, count: int) -> None:
         if prop.max_count == 0 and count:
@@ -166,8 +171,7 @@ class _Reader:
         add = remove = None
         if change.add is not None:
             values = listed(change.add) if is_many(change.add) else (change.add,)
-            if prop.max_count == 0:
-                self._count(prop, len(values))
+            self._refuse_disallowed(prop, len(values))
             add = tuple(self._item(prop, value) for value in values)
         if change.remove is not None:
             nodes = change.remove if is_many(change.remove) else [change.remove]

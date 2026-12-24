@@ -29,6 +29,13 @@ def chess_friends(person: type[Person]) -> type[Person]:
     return person.friends.where(lambda f: f.hobby.equals("Chess"))
 
 
+def moa_far_inside(person: type[Person]) -> Predicate:
+    moa = person.name.equals("Moa")
+    return person.friends.some(
+        lambda f: f.friends.some(lambda g: g.hobby.equals("Chess").and_(moa))
+    )
+
+
 cases(
     "where.compare",
     {
@@ -153,6 +160,18 @@ cases(
             lambda p: p.name.equals("Moa").and_(p.hobby.equals("Go").or_(p.hobby.equals("Chess")))
         ),
         "double-not": lambda: people(lambda p: p.name.equals("Moa").not_().not_()),
+        "several-not": lambda: people(lambda p: p.friends.name.equals("Moa").not_()),
+        "several-some-neq": lambda: people(
+            lambda p: p.friends.some(lambda f: f.name.not_equals("Moa"))
+        ),
+        "several-literals-not": lambda: people(lambda p: p.nick_names.equals("S").not_()),
+        "several-double-not": lambda: people(lambda p: p.nick_names.equals("S").not_().not_()),
+        "several-not-or": lambda: people(
+            lambda p: p.nick_names.equals("S").or_(p.name.equals("Moa")).not_()
+        ),
+        "several-not-field": lambda: Person.select(lambda p: p.nick_names).where(
+            lambda p: p.nick_names.equals("X").not_()
+        ),
         "boolean-property": lambda: people(lambda p: p.is_real_person.and_(p.name.equals("Moa"))),
         "boolean-property-not": lambda: people(lambda p: p.is_real_person.not_()),
         "boolean-property-or": lambda: people(lambda p: p.is_real_person.or_(p.name.equals("Moa"))),
@@ -163,6 +182,18 @@ cases(
         ),
         "boolean-property-not-and": lambda: people(
             lambda p: p.name.equals("Moa").and_(p.is_real_person.not_())
+        ),
+    },
+)
+refused(
+    "where.logic",
+    {
+        "boolean-property-alone": lambda: people(lambda p: p.is_real_person),  # type: ignore[arg-type, return-value]
+        "boolean-property-last": lambda: people(
+            lambda p: p.name.equals("Moa").and_(p.is_real_person)
+        ),
+        "boolean-property-last-or": lambda: people(
+            lambda p: p.name.equals("Moa").or_(p.is_real_person)
         ),
     },
 )
@@ -206,6 +237,7 @@ cases(
 cases(
     "where.size",
     {
+        "one-of-member": lambda: metrics(lambda p: p.count.one_of([p.scores.size(), 7])),
         "equals": lambda: people(lambda p: p.friends.size().equals(2)),
         "eq": lambda: people(lambda p: p.friends.size().equals(2)),
         "neq": lambda: people(lambda p: p.friends.size().not_equals(2)),
@@ -345,6 +377,7 @@ refused(
         "filtered-earlier": lambda: people(
             lambda p: chess_friends(p).friends.some(lambda f: f.name.equals("Moa"))
         ),
+        "outer-prebuilt": lambda: people(moa_far_inside),
         "outer-alone": lambda: people(lambda p: p.friends.every(lambda f: p.name.equals("Moa"))),
     },
 )

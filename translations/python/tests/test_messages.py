@@ -92,7 +92,6 @@ QUERIES: dict[str, tuple[Callable[[], Any], str]] = {
         "must all be properties",
     ),
     "a node that is none": (lambda: P.select().for_(3), "a node is needed"),
-    "exists of nothing": (lambda: P.exists(None), "needs a node"),
     "sorting by a size": (lambda: P.select().order_by(lambda p: p.friends.size()), "aggregate"),
     "a direction that is none": (
         lambda: P.select().order_by(lambda p: p.name, "down"),

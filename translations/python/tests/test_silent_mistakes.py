@@ -279,11 +279,26 @@ def test_a_count_does_not_lose_a_filter() -> None:
 def test_what_is_read_of_a_context_stays_with_it() -> None:
     known: Any = get_query_context("user", Person)
     writer: Any = get_query_context("user", Article)
-    refused("is several values", lambda: known.friends, lambda: writer.keywords)
+    refused(
+        "is several values",
+        lambda: writer.keywords,
+        lambda: known.friends.name,
+        lambda: known.friends.equals(entity.a),
+        lambda: known.friends == entity.a,
+    )
+    refused(
+        "cannot be selected|not selected|condition is needed",
+        lambda: Person.select(lambda p: {"friends": known.friends}),
+        lambda: Person.select(lambda p: {"friends": known.friends.size()}),
+        lambda: Person.select().where(lambda p: known.friends),
+    )
+    assert where(known.nick_names.size().gt(1)) == (
+        '[">",["count",{"@ctx":"user","@path":"nickNames"}],1]'
+    )
     refused("is no property", lambda: known.some, lambda: known.id)
     refused("two steps from a context", lambda: known.best_friend.name)
     names = known.nick_names
-    refused("have no", names.size, names.max, names.min)
+    refused("have no", names.max, names.min)
     refused("can hold several values", lambda: Person.select(lambda p: {"names": names}))
     # One node is read as one.
     assert where(known.best_friend == entity.a) == (
@@ -425,6 +440,9 @@ def test_a_transaction_stays_with_the_query() -> None:
     query = Person.select(lambda p: {"n": p.name}).in_transaction("t")
     steps: tuple[Any, ...] = (
         query.limit(3),
+        query.count(),
+        query.exists(),
+        query.group_by("n"),
         query.where(lambda m: m.name.equals("a")),
         query.for_(entity.a),
         Person.update(name="a").in_transaction("t").for_all(),
@@ -432,12 +450,6 @@ def test_a_transaction_stays_with_the_query() -> None:
     )
     for step in steps:
         assert step.to_json().endswith('"txId":"t"}')
-    refused(
-        "this makes another query",
-        lambda: query.count(),
-        lambda: query.exists(),
-        lambda: query.group_by("n"),
-    )
     refused(
         "not for a nested select",
         lambda: Person.select(lambda p: p.friends.select(lambda f: f.name).in_transaction("t")),
@@ -628,3 +640,11 @@ def test_a_query_shows_its_json() -> None:
     query = Person.select(lambda p: p.name)
     assert repr(query) == f"<Select {query.to_json()}>"
     assert repr(Person.update(name="a")).startswith("<Update incomplete: say which nodes")
+
+
+def test_a_deactivated_property_is_not_checked() -> None:
+    class Loose(Shape):
+        old: One[Any] = literal_property(path=ex.old, max_count=0, deactivated=True)
+
+    for value in ("x", Expr.now()):
+        assert '"old"' in Loose.update(old=value).for_(entity.a).to_json()

@@ -232,6 +232,11 @@ refused(
         "order-path": lambda: Person.select(
             lambda p: p.friends.select(lambda f: f.name).order_by(lambda f: f.best_friend.name)
         ),
+        "order-filtered": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: f.name).order_by(
+                lambda f: f.friends.where(lambda g: g.name.equals("Moa"))
+            )
+        ),
         "order-outer": lambda: Person.select(
             lambda p: p.friends.select(lambda f: f.name).order_by(lambda f: p.name)
         ),

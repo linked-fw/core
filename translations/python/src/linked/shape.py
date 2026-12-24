@@ -153,14 +153,18 @@ class ShapeMeta(type):
         """Reads every property."""
         return cls.select(cls.__shape__.labels)
 
-    def exists(cls, node: Target) -> AskQuery:
-        """Asks whether a node exists and has this shape; on `Shape`, whether it exists."""
+    def exists(cls, node: Target | None) -> AskQuery:
+        """Asks whether a node exists and has this shape; on `Shape`, whether it exists. `None` is
+        nobody, as in `for_(None)`."""
         from .select import AskQuery, Select, subject
 
-        if node is None:
-            raise QueryError("exists() needs a node")
         if cls.__iri__ == ROOT_SHAPE:
-            return AskQuery(m.TallyQuery("ask", m.SelectQuery(None, subject=subject(node))))
+            who = (
+                m.SelectQuery(None, no_subject=True)
+                if node is None
+                else m.SelectQuery(None, subject=subject(node))
+            )
+            return AskQuery(m.TallyQuery("ask", who))
         return Select._of_shape(cls.__iri__).for_(node).exists()
 
     def create(

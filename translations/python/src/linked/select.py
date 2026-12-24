@@ -237,14 +237,12 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         """Asks how many nodes there are. Fields, order and paging do not matter."""
         if self._refuse_nested("count") == ROOT_SHAPE:
             raise QueryError("counting every node of the store is not possible; count a shape")
-        self._refuse_in_transaction()
-        return CountQuery(m.TallyQuery("count", self._model))
+        return CountQuery(m.TallyQuery("count", self._model, transaction=self._model.transaction))
 
     def exists(self) -> AskQuery:
         """Asks whether there is any such node."""
         self._refuse_nested("exists")
-        self._refuse_in_transaction()
-        return AskQuery(m.TallyQuery("ask", self._model))
+        return AskQuery(m.TallyQuery("ask", self._model, transaction=self._model.transaction))
 
     def in_transaction(self, transaction: str) -> Self:
         self._refuse_nested("in_transaction")
@@ -313,7 +311,6 @@ class Select(SelectBase[list[RowT], ShapeT_co, RowT], Generic[ShapeT_co, RowT]):
         from .grouping import GroupedSelect
 
         self._refuse_nested("group_by")
-        self._refuse_in_transaction()
         return GroupedSelect._of(self._model, names)
 
 

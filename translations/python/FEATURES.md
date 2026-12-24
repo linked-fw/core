@@ -47,7 +47,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `select.builder` | done | `shape_by_iri(iri).select(["name", "bestFriend.name"])` | `corpus/select.py` |
 | `select.combinations` | done | the parts above together | `corpus/select.py` |
 | `select.list-refusals` | done | `a.keywords.equals("x")` does not exist; `a.keywords == "x"` raises `QueryError` | `corpus/select.py` |
-| `transactions` | done | `.in_transaction("t-1")`; later steps keep it | `corpus/other.py` |
+| `transactions` | done | `.in_transaction("t-1")`; later steps keep it, also `.count()` and `.exists()` | `corpus/other.py` |
 | `where.equals` | done | `p.name.equals("Moa")`, `p.best_friend.equals(node)`, `p.equals(node)`; `==` | `corpus/where.py` |
 | `where.implicit-some` | done | `p.nick_names.equals("Sem")`, `p.friends.name.equals("Moa")`, `p.friends.equals(node)` | `corpus/where.py` |
 | `where.compare` | done | `not_equals`, `lt`, `lte`, `gt`, `gte`; `!=`, `<`, `<=`, `>`, `>=` | `corpus/where.py` |
@@ -61,7 +61,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `where.terms` | done | `p.id.is_iri()`, `p.id.is_blank()` | `corpus/where.py` |
 | `where.size` | done | `p.friends.size().gte(2)` | `corpus/where.py` |
 | `where.special-labels` | done | `p.label.equals("Moa")`, `p.type.equals(node)` | `corpus/where.py` |
-| `context` | done | `get_query_context("user")` wherever a node goes, `get_query_context("user", Person).name`, `set_query_context("user", node)` | `corpus/other.py` |
+| `context` | done | `get_query_context("user")` wherever a node goes, `get_query_context("user", Person).name`, `.friends.size()`, `set_query_context("user", node)` | `corpus/other.py` |
 | `expr.arithmetic` | done | `.plus()`, `.minus()`, `.times()`, `.divide()`, `.power(2)`, `.abs()`, `.round()`, `.ceil()`, `.floor()`; `+ - * /`, `** 2` | `corpus/expressions.py` |
 | `expr.compare` | done | `Person.select(lambda p: {"is_moa": p.name.equals("Moa")})` | `corpus/expressions.py` |
 | `expr.string` | done | `.concat()`, `.contains()`, `.starts_with()`, `.ends_with()`, `.matches()`, `.replace()`, `.substr()`, `.before()`, `.after()`, `.ucase()`, `.lcase()`, `.strlen()`, `.encode_for_uri()`; `+` | `corpus/expressions.py` |

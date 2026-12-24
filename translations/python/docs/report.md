@@ -149,20 +149,20 @@ def write_ontologies() -> None:
 
 | Run | Tests |
 | --- | --- |
-| Contract 1.10.5 | 2742 passed |
+| Contract 1.10.6 | 2785 passed |
 
-| Cases of contract 1.10.5 | Count |
+| Cases of contract 1.10.6 | Count |
 | --- | --- |
-| Queries: JSON, byte for byte | 1051 of 1051 |
-| Queries: refused with an error | 177 |
+| Queries: JSON, byte for byte | 1067 of 1067 |
+| Queries: refused with an error | 185 |
 | Queries: refused because they cannot be written | 14 |
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
 | Shapes: registry, Turtle, hashes, syncing | 179 of 179 |
-| Ontologies, results, stores, routing, config | 415 of 415 |
+| Ontologies, results, stores, routing, config | 434 of 434 |
 | Sync of shapes as graphs | 31 of 31 |
 | Sync of ontologies | 49 of 49 |
 | Turtle files | 33 of 33; `turtle.other/graph` is refused, which the contract allows |
-| Shape catalogs | 23 of 28; the other 5 read a query from its JSON |
+| Shape catalogs | 23 of 29; the other 6 read a query from its JSON |
 
 `RemoteDataset` and the example run against local HTTP servers that check every request. The results and the syncs of shapes and of ontologies also ran against the reference server of the contract.
 
@@ -184,14 +184,13 @@ def write_ontologies() -> None:
 | Two targets on one write are refused | Core keeps the last and drops the other, which would write to other nodes. |
 | A `datetime` for an `xsd:date` that is on another day in UTC is refused | It would be stored as the day before or after. A `date` is always written as that day. |
 | A commit without an answer of the server gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. That is also so for a gateway that gives up (408, 502, 504, 524), an empty answer, and one that is not `null`. |
-| On a store without transactions a rollback gives the state `"failed"`, core `rolledBack` | What was written stays. The test of `routing.transactions/unsupported` expects this. |
+| On a store without transactions a rollback gives the state `"failed"`, core `rolledBack` | What was written stays. The contract asks this of a library. |
 | An update of many nodes gives `None` | Core gives a node with an empty id. |
 | After `change()` the attribute of the relation is an error, and `person["knows"]` is what was added and removed | The attribute is typed as a sequence of what the relation holds, which is not known. |
 | A node that was read as another shape is refused in a relation | `Person.create(knows=[dog])` is a mistake. A node read as something more general is taken, and so is `Node(iri)`. |
 | An awaited query runs in a new thread, not in one that asyncio has used before | In those another request may have left its user in a `threading.local`, which `headers` would read. |
 | `await query.exec_async(tx)` | `await query` has no place for a transaction, and `exec(tx)` would hold up the event loop. |
-| A select through a `RemoteDataset` that waits for a context gives `None` for one node, and `[]` for several | Core gives null for both. A list is what the caller has a type for. |
-| `count()`, `exists()` and `group_by()` after `in_transaction()` are refused | They make another query, and whether it is of the transaction would not show. |
+| A select through a `RemoteDataset` that waits for a context gives `None` for one node, and `[]` for several | Core gives null for both. A list is what the caller has a type for, and the contract allows it. |
 | A transaction inside the block of another gives a warning | They have nothing to do with each other, and it looks as if they had. |
 | A cancelled query makes its transaction fail; a block that ends with queries nobody awaited fails too, core waits for them | A commit without one of its queries would be wrong without a word, and a coroutine that never began cannot be waited for. |
 | A pattern that is long, deep, or repeats a repeat is not checked, with a warning | Python cannot stop a pattern that runs. |
@@ -267,7 +266,6 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 ### Open points
 
 - `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
-- `routing.transactions/unsupported` of the contract expects `rolledBack` where this library says `"failed"`. The test expects that until the contract marks it.
 - After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
-- The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
+- The six cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
 - `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes. Two programs with different copies that share a store each write the graph of `@_linked/core` again.
