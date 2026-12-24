@@ -60,7 +60,8 @@ public partial class ReadmeTests
     public async Task Every_other_example_works()
     {
         // Nothing of a test leaves the machine.
-        var statements = string.Join('\n', Blocks(await ReadAsync("README.md")).Where(b => b.File is null).Select(b => b.Code))
+        var program = await ProgramAsync();
+        var statements = string.Join('\n', Blocks(await ReadAsync("README.md")).Where(b => b.File is null && b.Code != program).Select(b => b.Code))
             .Replace("https://data.example.org", Fixtures.TestServer.ClosedUrl(), StringComparison.Ordinal);
         var queries = Variable().Matches(statements).Select(m => m.Groups[1].Value).ToList();
         var source = $$"""
@@ -86,6 +87,20 @@ public partial class ReadmeTests
         Assert.True(sent.Count > 80);
         Assert.Contains(":Person", turtle, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task The_first_program_is_whole()
+    {
+        await using var server = new Fixtures.TestServer("""[{"id":"https://example.org/a","name":"Moa"}]""");
+        var source = "global using System;\nglobal using System.Threading.Tasks;\n" + (await ProgramAsync()).Replace("http://localhost:4000", server.Url, StringComparison.Ordinal);
+        var (problems, assembly) = Compiler.Compile(source, "FirstProgram", isolated: true, Microsoft.CodeAnalysis.OutputKind.ConsoleApplication);
+        Assert.Empty(problems);
+        assembly!.EntryPoint!.Invoke(null, [Array.Empty<string>()]);
+        Assert.Contains("/people/Person\"", Assert.Single(server.Received).Body, StringComparison.Ordinal);
+    }
+
+    private static async Task<string> ProgramAsync() =>
+        Assert.Single(Blocks(await ReadAsync("README.md")), b => b.Code.StartsWith("// Program.cs\n", StringComparison.Ordinal)).Code;
 
     private static Task<string> ReadAsync(string file) => File.ReadAllTextAsync(Path.Combine(ContractFiles.Library, file));
 

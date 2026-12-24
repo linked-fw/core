@@ -28,7 +28,11 @@ public abstract class LinkedQuery
     /// <exception cref="QueryException">The query is not complete.</exception>
     /// <exception cref="ShapeValidationException">The data does not fit the shape. Nothing is sent.</exception>
     /// <exception cref="DatasetException">No dataset is set, or it cannot answer the query, or its answer does not fit.</exception>
-    public virtual Task ExecAsync(CancellationToken cancellationToken = default) => RunAsync(null, cancellationToken);
+    public virtual Task ExecAsync(CancellationToken cancellationToken = default)
+    {
+        LinkedTransaction.WarnOfPassing(this);
+        return RunAsync(null, cancellationToken);
+    }
 
     /// <summary>Runs the query on this dataset, whichever its shape belongs to.</summary>
     /// <inheritdoc cref="ExecAsync(CancellationToken)"/>
@@ -78,7 +82,11 @@ public abstract class LinkedQuery<TResult> : LinkedQuery
     }
 
     /// <inheritdoc/>
-    public override Task<TResult> ExecAsync(CancellationToken cancellationToken = default) => Typed(RunAsync(null, cancellationToken));
+    public override Task<TResult> ExecAsync(CancellationToken cancellationToken = default)
+    {
+        LinkedTransaction.WarnOfPassing(this);
+        return Typed(RunAsync(null, cancellationToken));
+    }
 
     /// <inheritdoc/>
     public override Task<TResult> ExecAsync(IDataset dataset, CancellationToken cancellationToken = default)

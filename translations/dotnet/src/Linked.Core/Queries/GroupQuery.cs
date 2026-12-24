@@ -181,7 +181,7 @@ public sealed class GroupedQuery<TRow> : LinkedQuery<IReadOnlyList<TRow>>, ITran
     internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
     {
         var answer = await SendAsync(dataset, (d, json, token) => d.ReadQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
-        return AnswerReader.Rows(answer).Select(row => (TRow)_plan.Read(row.Value, row.Place)!).ToList();
+        return AnswerReader.Rows(answer, this).Select(row => (TRow)_plan.Read(row.Value, row.Place)!).ToList();
     }
 
     private SortKey Key(LambdaExpression field, bool descending)

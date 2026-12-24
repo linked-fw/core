@@ -93,6 +93,7 @@ internal sealed partial class Validation
             foreach (var item in values.Where(IsData))
             {
                 CheckKind(property, item);
+                CheckClass(property, item);
                 CheckDatatype(property, item);
                 CheckRange(property, item);
                 CheckText(property, item);
@@ -168,6 +169,10 @@ internal sealed partial class Validation
                     _ => "a literal or a reference to a node.",
                 });
             }
+            else
+            {
+                CheckIsText(property, member);
+            }
         }
     }
 
@@ -199,10 +204,24 @@ internal sealed partial class Validation
         }
     }
 
+    /// <summary>
+    /// Refuses a reference of a shape that has nothing to do with that of the property. A node can still be both, and an IRI alone
+    /// says nothing.
+    /// </summary>
+    private void CheckClass(PropertyMetadata property, Term value)
+    {
+        if (value is ReferenceTerm { Class: { } type, Id: var id } && property is { Catalog: null, ValueShapeMetadata: { } expected }
+            && Shapes.Get(type) is var given && !given.IsOrExtends(expected) && !expected.IsOrExtends(given))
+        {
+            _errors.Add($"A value of '{property.Label}' must be a {expected.Name}, not a {given.Name}. If <{id}> is both, write Node.Ref<{expected.Name}>(id).");
+        }
+    }
+
     private void CheckDatatype(PropertyMetadata property, Term value)
     {
         if (property.Datatype is null || value is ReferenceTerm)
         {
+            CheckIsText(property, value);
             return;
         }
 
@@ -221,6 +240,16 @@ internal sealed partial class Validation
         {
             var datatype = "xsd:" + property.Datatype[Xsd.Namespace.Length..];
             _errors.Add($"Property '{property.Label}' expects {datatype} ({expected}), but was given {Describe(value)}.");
+        }
+    }
+
+    /// <summary>The shape states no datatype for a string, but the class does, and data without one can hold anything.</summary>
+    private void CheckIsText(PropertyMetadata property, Term value)
+    {
+        if (property is { Datatype: null, Member: { } member } && (ValueType.SetElement(member.PropertyType) ?? member.PropertyType) == typeof(string)
+            && value is DateTerm or LiteralTerm { Value: not string })
+        {
+            _errors.Add($"Property '{property.Label}' holds text, but was given {Describe(value)}.");
         }
     }
 

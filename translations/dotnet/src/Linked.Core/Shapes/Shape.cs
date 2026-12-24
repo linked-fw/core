@@ -19,7 +19,14 @@ public class Shape
     /// <summary>
     /// The IRI of the node. In a query it stands for the node itself: <c>p.Id == "https://example.org/moa"</c> compares the node.
     /// </summary>
-    public string? Id { get; set; }
+    /// <exception cref="QueryException">The node is the one of a context: it is known by name, and has no IRI here.</exception>
+    public string? Id
+    {
+        get => ContextName is null
+            ? field
+            : throw new QueryException($"The node of the context \"{ContextName}\" has no Id to read: use the node itself in a query, as in p == {ContextName}.");
+        set;
+    }
 
     /// <summary>Set when the instance stands for a node known by name where the query runs.</summary>
     internal string? ContextName { get; set; }

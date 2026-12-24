@@ -3,8 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace Linked;
 
 /// <summary>
-/// Names a node where a query takes one: a string (<c>"https://…"</c> or a prefixed name) or a <see cref="Shape"/>
-/// instance, both of which convert to it. The id of an instance is taken as it is; a prefix in a string is expanded.
+/// Names a node where a query takes one: a string (<c>"https://…"</c> or a prefixed name), a <see cref="Shape"/>
+/// instance or a <see cref="Row"/>, which all convert to it. The id of an instance is taken as it is; a prefix in a string is expanded.
 /// </summary>
 public sealed record NodeId
 {
@@ -37,6 +37,14 @@ public sealed record NodeId
     /// <summary>Names the node an instance stands for.</summary>
     [return: NotNullIfNotNull(nameof(node))]
     public static implicit operator NodeId?(Shape? node) => FromShape(node);
+
+    /// <summary>Names the node a row is of.</summary>
+    [return: NotNullIfNotNull(nameof(row))]
+    public static implicit operator NodeId?(Row? row) => FromRow(row);
+
+    /// <summary>Names the node a row is of.</summary>
+    [return: NotNullIfNotNull(nameof(row))]
+    public static NodeId? FromRow(Row? row) => row is null ? null : new NodeId(row.Id, isReference: true);
 
     /// <summary>Names the node an instance stands for.</summary>
     [return: NotNullIfNotNull(nameof(node))]

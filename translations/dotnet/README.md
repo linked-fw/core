@@ -17,14 +17,57 @@ dotnet add package Linked.Core
 
 The package is not published yet. Until then, reference `src/Linked.Core/Linked.Core.csproj`. The queries use static extension members, so they need C# 14: the .NET 10 SDK, and `<LangVersion>14</LangVersion>` for a project that targets .NET 8. Before C# 14, and in code that is generic over the shape, write `Linked<Person>.Select(…)` for `Person.Select(…)`.
 
+A whole program is a project file and one more file. `Nullable` matters: the library reads from `string` and `string?` what is required, and refuses a shape that does not say.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="path/to/src/Linked.Core/Linked.Core.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+```csharp
+// Program.cs
+using Linked;
+
+// The name of your package, once: the IRIs of your shapes start with it.
+[assembly: LinkedPackage("people")]
+
+LinkedStorage.SetDefaultDataset(new RemoteDataset("http://localhost:4000", token: null));
+
+foreach (var person in await Person.Select(p => new { p.Name, p.Email }).OrderBy(p => p.Name))
+{
+    Console.WriteLine($"{person.Name} <{person.Email}>");
+}
+
+[Shape("https://schema.org/Person")]
+public class Person : Shape
+{
+    [Property("https://schema.org/name")]
+    public string Name { get; set; } = "";
+
+    [Property("https://schema.org/email")]
+    public string? Email { get; set; }
+}
+```
+
 ## An application
 
-The code below is that of [`examples/People`](examples/People), which runs as a test. `dotnet run --project examples/People -f net10.0` runs it here, and needs no server.
+The code below is that of [`examples/People`](examples/People), which runs as a test. Its project also has `<Using Include="Linked" />`, and copies `linked.datasets.json` to the output. `dotnet run --project examples/People -f net10.0` runs it here, and needs no server.
 
 **The ontology.** A class of constants. A constant has the name of its term, so it can be found; `class` becomes `class_`, `3DModel` becomes `_3DModel`.
 
 ```csharp
 // examples/People/Ontologies/Schema.cs
+namespace People.Ontologies;
+
 [Ontology("schema", SuggestedPrefix = "schema")]
 public static class Schema
 {
@@ -37,6 +80,12 @@ public static class Schema
 
 ```csharp
 // examples/People/Shapes/Person.cs
+using People.Ontologies;
+
+[assembly: LinkedPackage("people")]
+
+namespace People.Shapes;
+
 [Shape(Schema.Person)]
 public class Person : Shape
 {
@@ -129,13 +178,20 @@ var stores = DatasetsConfig.Load(config).LoadStores();
 LinkedStorage.SetDefaultDataset(stores["people"]);
 LinkedStorage.SetDatasetForShapes(stores["billing"], typeof(Invoice), typeof(InvoiceLine));
 
-// A query is checked by the compiler, and so is its result.
+// A query is checked by the compiler, and so is its result. Select the person itself to go on with it later.
 var people = await Person
-    .Select(p => new { p.Id, p.Name, p.BirthDate, Friends = p.Knows.Select(f => f.Name) })
+    .Select(p => new { Person = p, p.Name, p.BirthDate, Friends = p.Knows.Select(f => f.Name) })
     .Where(p => p.Name == "Semmy");
 ```
 
-`people` is a list of what the lambda makes: `people[0].Name` is a `string`, `people[0].BirthDate` a `DateOnly?`.
+`people` is a list of what the lambda makes: `people[0].Name` is a `string`, `people[0].BirthDate` a `DateOnly?`. A row has an id only when you ask for it, with `p.Id` or the node itself. A node that was read stands wherever a node is wanted:
+
+```csharp
+// examples/People/Program.cs
+var customer = people[0].Person;
+
+await Person.Update(p => new Person { Knows = p.Knows.Add(jinx) }).For(customer);
+```
 
 ## Shapes
 
@@ -152,7 +208,7 @@ var people = await Person
 
 A subclass inherits properties and may narrow them, with `new`; the new declaration replaces the old one, so repeat a pattern, a range, a length or a list of allowed values you want to keep.
 
-`[assembly: LinkedPackage("people")]` names your package; the IRIs of your shapes start with it. A path can use SPARQL's operators: `[Property("^<" + Schema.knows + ">/<" + Schema.name + ">")]`.
+A path can use SPARQL's operators: `[Property("^<" + Schema.knows + ">/<" + Schema.name + ">")]`.
 
 ## Ontologies
 
@@ -173,7 +229,7 @@ A prefix that is not loaded is refused, never passed on. The id a query is about
 
 ## Queries
 
-A query starts at the shape, and never changes: each method gives a new one. Awaiting it runs it; so does `ExecAsync`, which takes a `CancellationToken`, a store or a transaction. A query that nobody awaits is not sent, and the compiler warns of it (CS4014). `ToJson()` shows what is sent.
+A query starts at the shape, and never changes: each method gives a new one. Awaiting it runs it; so does `ExecAsync`, which takes a `CancellationToken`, a store or a transaction. A query that nobody awaits is not sent. In an `async` method the compiler warns of it (CS4014); elsewhere nothing does. `ToJson()` shows what is sent.
 
 ```csharp
 var adults = Person
@@ -189,7 +245,7 @@ string json = adults.ToJson();
 
 The same in query syntax: `from p in Person.Select() where p.Name == "Moa" select p.Name`.
 
-What the lambda gives is the type of a row: one value, an anonymous object, a record of yours, or an array. A value that is absent is `null` or an empty list. Where the C# type has no room for that, an `int` or a required `string`, a missing value is an `AnswerException` that names the field; write `(int?)` when a value can be missing. An answer is never trusted: what does not fit is refused, not converted.
+What the lambda gives is the type of a row: one value, an anonymous object, a record of yours, or an array. A value that is absent is `null` or an empty list. Where the C# type has no room for that, an `int` or a required `string`, a missing value is an `AnswerException` that names the field; write `(int?)` when a value can be missing. A text behind a relation, `p.Address!.Street`, can be `null` although its type says `string`, as the compiler cannot tell. An answer is never trusted: what does not fit is refused, not converted.
 
 Variables of your program are evaluated when the query is built. What a condition, a field or a sort key cannot do is refused at that moment, with the part that is wrong: `p.Name.Trim()` *cannot be used in a query: of a string, a query has Length, ToUpper, …*
 
@@ -221,13 +277,15 @@ var deep = Person.Select(p => p.Knows.Each(f => f.Address!.Street));
 
 #### Sub-queries
 
-A sub-select can be filtered, sorted and paged. `SelectAll` gives objects of the class.
+A sub-select can be filtered, sorted and paged. A page of it needs a query of one node, with `For(id)`: stores refuse `Take` and `Skip` in a sub-select over several nodes. `SelectAll` gives objects of the class. The nodes they lead to have only an id: `Node.IsReference(person.Address!)` tells one from the other. Two objects are equal when they are the same object, so compare nodes by their `Id`.
 
 ```csharp
 var detailed = Person.Select(p => p.Knows.Select(f => f.Name));
 IReadOnlyList<Person> allPeople = await Person.SelectAll();
 var detailedAll = Person.Select(p => p.Knows.SelectAll());
-var oldest = Person.Select(p => p.Knows.Where(f => f.BirthDate != null).OrderBy(f => f.BirthDate).Take(3).Select(f => new { f.Name, f.BirthDate }));
+var oldest = Person
+    .Select(p => p.Knows.Where(f => f.BirthDate != null).OrderBy(f => f.BirthDate).Take(3).Select(f => new { f.Name, f.BirthDate }))
+    .For("https://my.app/node1");
 ```
 
 #### Where and equals
@@ -238,6 +296,17 @@ A term of an ontology, or an IRI, is a node where one is expected.
 var filtered = Person.Select().Where(p => p.Name == "Semmy");
 var byRef = Invoice.Select().Where(i => i.Customer == "https://my.app/node3");
 ```
+
+#### Missing values in a condition
+
+A comparison with a value the node does not have is false, `!=` too, and its negation is true. So `!(…)` keeps the nodes without the value, `All` fails for a member without it, and an `||` holds when one of its sides does.
+
+```csharp
+var otherAddress = Person.Select(p => p.Name).Where(p => p.Email != "a@example.org");           // only people with an address
+var notThatOne = Person.Select(p => p.Name).Where(p => !(p.Email == "a@example.org"));          // also those without
+```
+
+C# would find the people without an address in both. Between nodes, `p.Address != address` is the negation. A variable that is `null` asks for the absence of a value, as in C#; as the text to search for, or compared with `p` or `p.Id`, it is refused.
 
 #### And, or
 
@@ -342,7 +411,7 @@ var birthYear = Person.Select(p => new { Year = (int?)p.BirthDate!.Value.Year })
 | Boolean | `&&`, `\|\|`, `!` |
 | Comparison | `==`, `!=`, `>`, `>=`, `<`, `<=`, `CompareTo` for texts, `list.Contains(p.Name)`, `Expr.NotOneOf` |
 | Null | `!= null`, `== null`, `??`, `Expr.FirstDefined` |
-| Type | `ToString()`, `Expr.Iri`, `Expr.IsIri`, `Expr.IsLiteral`, `Expr.IsBlank`, `Expr.IsNumeric`, `Expr.Lang`, `Expr.Datatype` |
+| Type | `ToString()`, `Expr.Str`, `Expr.Iri`, `Expr.IsIri`, `Expr.IsLiteral`, `Expr.IsBlank`, `Expr.IsNumeric`, `Expr.Lang`, `Expr.Datatype` |
 | Hash | `Expr.Md5`, `Expr.Sha256`, `Expr.Sha512` |
 | Set | `Any`, `All`, `Contains`, `Count`, `Min`, `Max`, `Select`, `Where`, `OrderBy`, `Take`, `Skip`, `OfType`, `Each`; `Expr.CountDistinct` |
 
@@ -415,7 +484,9 @@ using (QueryContext.Set("user", "https://my.app/user1"))
 }
 ```
 
-`For` and `ForAll` read the value when they are called, `Remove(…)` when the query is sent, so send it within the scope. Everywhere else the query holds the name, and a data server refuses a name it is sent.
+A `RemoteDataset` fills in the value when it sends the query, so send it within the scope. Without a value nothing is sent: `For` gives `null`, `Count` 0 and `Exists` `false`, as core does; a condition or a write is an `UnresolvedContextException`. `ToJson()` and other stores keep the name. `For` and `ForAll` read a value that is there when they are called, and `Remove(…)` one that is there when the JSON is written.
+
+`Set` lasts until its result is disposed, and only from there on: set in a helper method that you await, it is gone when that method returns. Call it where the queries are.
 
 #### Preload
 
@@ -470,7 +541,7 @@ var ofAnyShape = Shape.Delete(["https://my.app/node1", "https://my.app/node2"]);
 
 #### Transactions
 
-Committed when the function returns, rolled back when it throws. A transaction is of one store: a second store it reaches gets one of its own, with a warning. A store that holds none runs the queries at once, with a warning. Both go to `System.Diagnostics.Trace`.
+Committed when the function returns, rolled back when it throws. A transaction is of one store: a second store it reaches gets one of its own, with a warning. A store that holds none runs the queries at once, with a warning. A query that fails, is cancelled or takes too long ends the transaction: it is rolled back, also when you catch the exception.
 
 ```csharp
 await LinkedStorage.TransactionAsync(async tx =>
@@ -480,13 +551,18 @@ await LinkedStorage.TransactionAsync(async tx =>
 });
 ```
 
-`await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand. When the store does not answer the commit, `State` is `Unknown`: the writes last or they do not. Read them back.
+Inside the function, give every query the `tx`. One that is awaited plainly runs outside the transaction, and lasts when it is rolled back; a warning says so.
+
+`await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand. When the store gives no clear answer to the commit, `State` is `Unknown`: the writes last or they do not. Read them back.
 
 ## Stores
 
-`LinkedStorage` knows which store has which shapes: `SetDefaultDataset`, `SetDatasetForShapes`, `UnsetDatasetForShape`. A shape without a store of its own has that of the nearest shape it derives from. A query goes where its *shape* belongs; a relation into another store cannot be followed in one query, as `Customer` of an invoice shows.
+`LinkedStorage` knows which store has which shapes: `SetDefaultDataset`, `SetDatasetForShapes`, `UnsetDatasetForShape`. A shape without a store of its own has that of the nearest shape it derives from. A query goes where its *shape* belongs; a relation into another store cannot be followed in one query, as `Customer` of an invoice shows. Such a node has no fields there: select it, and ask its own store for the rest with `ForAll`.
+
+Warnings go to the standard error stream, or to your logger: `LinkedStorage.OnWarning = text => logger.LogWarning(text)`.
 
 `RemoteDataset` talks to a data server, as `RemoteDataset` of `@_linked/server` does. Nothing is sent when it is made; `InitAsync` asks whether the server is there. A request is sent once and never repeated, redirects are not followed, and neither the token nor that of the user is in a message.
+
 ```csharp
 var remote = new RemoteDataset("https://data.example.org", Environment.GetEnvironmentVariable("DATA_TOKEN"))
 {
@@ -505,9 +581,11 @@ catch (RemoteDatasetException error)
 }
 ```
 
-Give it an `HttpClient` of your own for a proxy or for logging, with `AllowAutoRedirect = false` on its handler: an answer that comes from elsewhere after a redirect is refused. Another kind of store implements `IDataset`, four methods that take the JSON and give the answer. `query.ExecAsync(dataset)` goes past the routing.
+`Timeout` covers the token of the user as well. When `UserToken` throws, the request goes without one, with a warning; a token that cannot be sent is an error. An answer longer than `MaxAnswerSize`, 256 MB, is refused. For a proxy, a certificate or a log give it a `Handler`, an `HttpMessageHandler` that does not follow redirects: `new HttpClientHandler { AllowAutoRedirect = false }`, or a `DelegatingHandler` around one. It stays yours to dispose.
 
-**From a file.** `DatasetsConfig` reads `linked.datasets.json`: `${VAR}` and `${VAR:-default}` are filled in from the environment, and a key that begins with `_` is a comment. The file is the same for an application in any language: `@_linked/server/shapes/quadstores/RemoteDataset` is the `RemoteDataset` of this library. Name other kinds in code; a name in the file is never loaded as code.
+Another kind of store implements `IDataset`, four methods that take the JSON and give the answer. `query.ExecAsync(dataset)` goes past the routing.
+
+**From a file.** `DatasetsConfig` reads `linked.datasets.json`: `${VAR}` and `${VAR:-default}` are filled in from the environment, and a key that begins with `_` is a comment. The file is the same for an application in any language: `@_linked/server/shapes/quadstores/RemoteDataset` is the `RemoteDataset` of this library. Name other kinds in code; a name in the file is never loaded as code. Where a sync puts the shapes is said by variables too, see [below](#your-shapes-list-export-sync).
 
 ```csharp
 var own = DatasetsConfig.Parse("""{"datasets": {"main": {"store": "my-app/MyDataset", "config": {}}}}""")
@@ -519,8 +597,8 @@ LinkedStorage.SetDefaultDataset(own["main"]);
 
 - A new node with an id of your choice, `Create(…).WithId(…)`, is refused with 403. `Upsert(…).For(id)` writes one.
 - An update of a node that does not exist gives a row all the same, and an update or a delete of many does not say how many there were.
-- A write that ends as `RemoteDatasetUnreachableException` may have been done: `MayHaveRun` says whether that is possible. It is not sent again.
-- Reads of triples and terms, a query that names a context without a value, and `Shape.Delete` are refused. So is what the store behind it cannot do, such as grouping on some.
+- A write that fails may have been done all the same, when the connection breaks, or when a proxy gives up on the server (408, 502, 504, 524). `RemoteDatasetException.MayHaveRun` says whether that is possible. It is not sent again.
+- Reads of triples and terms, a property of a context, and `Shape.Delete` are refused. So is what the store behind it cannot do, such as grouping on some.
 
 ## Shapes known only at run time
 
@@ -589,7 +667,23 @@ string turtle = ShapeTurtle.Write(
 string hash = ShapeHash.Of(Shapes.Get<Person>());
 ```
 
-**Sync.** Stores the shapes in a dataset, for tools and validators. Only shapes that changed are written, whichever language stored them last.
+**Sync.** Stores the shapes, for tools and validators. Each package is a graph of its own, `https://linked.cm/pkg/people/graph/shapes`. It goes to the store its shapes belong to, and is written only when it changed, whichever language stored it last.
+
+```csharp
+RoutedShapeGraphSyncResult synced = await LinkedStorage.SyncShapeGraphsAsync();
+foreach (var (store, result) in synced.Synced)
+{
+    Console.WriteLine($"{store}: wrote {string.Join(", ", result.Written)}");
+}
+
+synced.ThrowIfFailed();       // a store that fails does not stop the others
+```
+
+It covers `Shapes.All`: the shapes of the library, and those that are registered or used so far, so register every assembly first. `ShapeGraphSyncOptions` has the rest: only some `Packages`, `Force`, `DropOrphans` for the graphs of packages this program does not know, and `AppGraph`, a graph for the rule that an owned node has one owner. `remote.SyncShapeGraphsAsync()` is the same for one store.
+
+The environment can choose other graphs, for every program that syncs to the store alike: `LINKED_SHAPE_GRAPH` is `package`, `default` for the default graph, or the IRI of one graph for all. `Targets` in the options says it in code.
+
+**One by one.** A store without graphs gets each shape as nodes of its default graph. The sync above does so by itself when it must, except over a `RemoteDataset`: a data server lets no client replace a stored shape. Then nothing changes, and the error says so.
 
 ```csharp
 IDataset dataset = new MyDataset();
@@ -597,8 +691,6 @@ using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(1));
 var written = await dataset.SyncShapesAsync(cancellationToken: stop.Token);
 bool changed = await dataset.SyncShapeAsync<Person>();
 ```
-
-Not over a `RemoteDataset` yet: a data server lets no client choose the id of a new node, or replace a shape while the links to it stay. Nothing changes then, and the error says so. Use a dataset that talks to the store itself.
 
 `SyncShapesAsync` stops at the first failure. To go on, or to show progress, run the steps yourself:
 
@@ -616,7 +708,7 @@ foreach (var step in await dataset.PlanShapeSyncAsync(new() { Orphans = OrphanSc
 }
 ```
 
-A sync covers `Shapes.All`: the shapes of the library, and those that are registered or used so far. Print that list, or the steps of `PlanShapeSyncAsync` (`write https://…`, `remove https://…`), to see what a sync would do. Without shapes of your own, only the library's are written.
+Print the steps (`write https://…`, `remove https://…`) to see what a sync would do. Without shapes of your own, only the library's are written.
 
 `Orphans` says what happens to stored shapes that this process does not know. They stay by default. `OwnedNamespaces` removes those of your packages, so register every assembly of a package first. `All` removes every other shape in the store: only for the one app that writes shapes there, with all of them registered. It is refused when none of yours is.
 
@@ -657,6 +749,10 @@ if (ids.Count > 0)
 
 **Ignoring case.** A query compares exactly. A `HashSet` with a comparer of its own is refused; compare `p.Name.ToLower()` with a list in lower case.
 
+**The text of an enum or a boolean.** `i.Status.ToString()` is `Sent` in C# and `sent` in a store, so it is refused, in `$"…"` too. `Expr.Str(i.Status)` is the text as it is stored.
+
+**Rounding.** `Math.Round` in a query is the one of the store, which rounds a half up: 2.5 is 3. In C# it is 2.
+
 **Days.** Use `DateOnly` for an `xsd:date`. The day is that of UTC, so in a property of another type with `Datatype = Xsd.date` a local midnight is the day before, east of Greenwich. Such a value is refused.
 
 **Dates without a zone.** A `DateTime` whose `Kind` is `Unspecified`, such as `new DateTime(2024, 1, 1)`, is read as UTC, not as local time. Use `DateTimeOffset`, or give the kind.
@@ -676,6 +772,7 @@ if (ids.Count > 0)
 - Numbers travel as doubles. A `long` that a double cannot hold is refused, not rounded; a `decimal` keeps the 15 to 17 digits of a double.
 - A property that a subclass hides with `[Disallowed]` keeps its other options in the metadata, with a `MaxCount` of 0.
 - A query of thousands of nested conditions is refused, as the stack has an end. Give a list instead: `names.Contains(p.Name)`.
+- `Pattern` and `Regex` in a query are JavaScript's syntax, as every store reads them; what only .NET knows is refused.
 - Shapes and expressions are read by reflection. The library is not annotated for trimming or native AOT; do not trim it.
 
 ## Testing

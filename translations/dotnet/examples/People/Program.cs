@@ -10,18 +10,18 @@ var stores = DatasetsConfig.Load(config).LoadStores();
 LinkedStorage.SetDefaultDataset(stores["people"]);
 LinkedStorage.SetDatasetForShapes(stores["billing"], typeof(Invoice), typeof(InvoiceLine));
 
-// A query is checked by the compiler, and so is its result.
+// A query is checked by the compiler, and so is its result. Select the person itself to go on with it later.
 var people = await Person
-    .Select(p => new { p.Id, p.Name, p.BirthDate, Friends = p.Knows.Select(f => f.Name) })
+    .Select(p => new { Person = p, p.Name, p.BirthDate, Friends = p.Knows.Select(f => f.Name) })
     .Where(p => p.Name == "Semmy");
 
-foreach (var person in people)
+foreach (var row in people)
 {
-    Console.WriteLine($"{person.Name}, born in {person.BirthDate?.Year}, knows {string.Join(" and ", person.Friends)}");
+    Console.WriteLine($"{row.Name}, born in {row.BirthDate?.Year}, knows {string.Join(" and ", row.Friends)}");
 }
 
 // Goes to the other store, as Invoice does.
-var customer = Node.Ref(people[0].Id!);
+var customer = people[0].Person;
 var open = await Invoice
     .Select(i => new { i.Number, Lines = i.Lines.Select(l => new { l.Product, l.Quantity, l.UnitPrice }) })
     .Where(i => i.Customer == customer && i.Status == InvoiceStatus.Sent)
@@ -41,7 +41,7 @@ var jinx = await Person.Create(() => new Person
 });
 Console.WriteLine($"{jinx.Name} is {jinx.Id}");
 
-await Person.Update(p => new Person { Knows = p.Knows.Add(jinx) }).For(people[0].Id!);
+await Person.Update(p => new Person { Knows = p.Knows.Add(jinx) }).For(customer);
 await Invoice.Update(i => new Invoice { Status = InvoiceStatus.Paid }).Where(i => i.Number == "2026-001");
 
 // What does not fit the shape is not sent.

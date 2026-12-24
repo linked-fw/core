@@ -147,6 +147,13 @@ internal sealed class PropertyReader(
             JavaScriptPattern.Check(pattern, option.PatternFlags);
         }
 
+        if (type.IsUnknown && option is { GivenRequired: null, GivenMinCount: null })
+        {
+            throw new ShapeException(
+                $"{Name} does not say whether it needs a value: nullable reference types are off where it is declared. Put <Nullable>enable</Nullable> in the project, " +
+                "or say Required = true or false.");
+        }
+
         var property = new PropertyMetadata
         {
             Path = path,
@@ -302,7 +309,8 @@ internal sealed class PropertyReader(
 
         return from.Path.ToString() == own.Path.ToString()
             ? narrowed
-            : throw Invalid($"the path cannot change ({from.Path} -> {own.Path}).");
+            : throw Invalid($"the path cannot change ({from.Path} -> {own.Path})." +
+                (from.DeclaringShape == Shapes.Root.Id ? $" Every node has '{from.Label}' already, so give yours another name." : ""));
     }
 
     private ShapeException Invalid(string reason) => new($"{Name} cannot override the inherited property: {reason}");
@@ -337,6 +345,9 @@ internal sealed class PropertyReader(
 /// <summary>What the C# type of a property says about its values.</summary>
 internal sealed record ValueType(Type Element, bool IsMany, bool IsNullable)
 {
+    /// <summary>Whether <c>string</c> and <c>string?</c> cannot be told apart, as nullable reference types are off.</summary>
+    public bool IsUnknown { get; init; }
+
     public static ValueType Of(PropertyInfo member)
     {
         var type = member.PropertyType;
@@ -347,9 +358,11 @@ internal sealed record ValueType(Type Element, bool IsMany, bool IsNullable)
         }
 
         var underlying = Nullable.GetUnderlyingType(type);
-        var nullable = underlying is not null
-            || (!type.IsValueType && new NullabilityInfoContext().Create(member).ReadState != NullabilityState.NotNull);
-        return new ValueType(underlying ?? type, IsMany: false, nullable).Checked(member);
+        var state = type.IsValueType ? NullabilityState.NotNull : new NullabilityInfoContext().Create(member).ReadState;
+        return new ValueType(underlying ?? type, IsMany: false, underlying is not null || state != NullabilityState.NotNull)
+        {
+            IsUnknown = state == NullabilityState.Unknown,
+        }.Checked(member);
     }
 
     /// <summary>The element type of a list type; null for anything else, a string included.</summary>

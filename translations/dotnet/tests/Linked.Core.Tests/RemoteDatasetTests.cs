@@ -126,15 +126,21 @@ public sealed class RemoteDatasetTests : IDisposable
     public async Task An_answer_that_hides_a_failure_is_refused()
     {
         const string other = """{"id":"https://example.org/b","name":"Moa"}""";
-        await using var server = new TestServer("{}", "null", "", other, other, "null", "", "{}", "[{}]", Deep(300), "{\"id\":\"\\ud800\"}");
+        await using var server = new TestServer("{}", "null", "", "", other, other, "null", "", "{}", "[{}]", Deep(300), "{\"id\":\"\\ud800\"}");
         var dataset = new RemoteDataset(server.Url);
-        foreach (var expected in new[] { "an object", "null", "empty" })
+        foreach (var expected in new[] { "an object", "null" })
         {
             var list = await Assert.ThrowsAsync<AnswerException>(() => Person.Select(p => p.Name).ExecAsync(dataset));
             Assert.Contains($"it is {expected}, not a list", list.Message, StringComparison.Ordinal);
         }
 
+        // Only the text `null` says that nothing was found.
         var one = Person.Select(p => p.Name).For("https://example.org/a");
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Contains("nothing at all", (await Assert.ThrowsAsync<RemoteDatasetException>(() => one.ExecAsync(dataset))).Message, StringComparison.Ordinal);
+        }
+
         Assert.Equal("id", (await Assert.ThrowsAsync<AnswerException>(() => one.ExecAsync(dataset))).Field);
         var update = Person.Update(p => new Person { Name = "Moa" }).For("https://example.org/a");
         Assert.Contains("about <https://example.org/a>", (await Assert.ThrowsAsync<AnswerException>(() => update.ExecAsync(dataset))).Message, StringComparison.Ordinal);
@@ -168,7 +174,7 @@ public sealed class RemoteDatasetTests : IDisposable
     }
 
     [Fact]
-    public async Task A_redirect_is_not_followed_and_a_client_that_did_is_refused()
+    public async Task A_redirect_is_not_followed_and_a_handler_that_would_is_refused()
     {
         await using var elsewhere = new TestServer(_ => Task.FromResult<Reply>("[]"));
         Reply redirect = new(307, "", new Dictionary<string, string> { ["location"] = elsewhere.Url + "/call/x" });
@@ -177,9 +183,19 @@ public sealed class RemoteDatasetTests : IDisposable
         await Assert.ThrowsAsync<RemoteDatasetException>(() => Person.Select().ExecAsync(new RemoteDataset(server.Url, Secret)));
         Assert.Empty(elsewhere.Received);
 
-        using var follows = new HttpClient();
-        var error = await Assert.ThrowsAsync<RemoteDatasetException>(() => Person.Select().ExecAsync(new RemoteDataset(server.Url) { HttpClient = follows }));
-        Assert.Contains("AllowAutoRedirect", error.Message, StringComparison.Ordinal);
+        foreach (var follows in new HttpMessageHandler[] { new HttpClientHandler(), new SocketsHttpHandler(), new Passing(new HttpClientHandler()) })
+        {
+            using (follows)
+            {
+                Assert.Contains("AllowAutoRedirect", Assert.Throws<ArgumentException>(() => new RemoteDataset(server.Url) { Handler = follows }).Message, StringComparison.Ordinal);
+            }
+        }
+
+        // One that follows by itself cannot be known before, and is noticed after.
+        using var strange = new Passing(new HttpClientHandler { AllowAutoRedirect = false }) { Elsewhere = new Uri(elsewhere.Url + "/call/x") };
+        var error = await Assert.ThrowsAsync<RemoteDatasetException>(() => Person.DeleteAll().ExecAsync(new RemoteDataset(server.Url) { Handler = strange }));
+        Assert.Contains("went to another address", error.Message, StringComparison.Ordinal);
+        Assert.True(error.MayHaveRun);
     }
 
     [Fact]
@@ -328,6 +344,17 @@ public sealed class RemoteDatasetTests : IDisposable
         {
             var store = DatasetsConfig.Parse(file.Replace("?", value, StringComparison.Ordinal)).LoadStores(userToken: Ask)["a"];
             Assert.Equal(forwards, Assert.IsType<RemoteDataset>(store).UserToken is not null);
+        }
+    }
+
+    private sealed class Passing(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        public Uri? Elsewhere { get; init; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            request.RequestUri = Elsewhere ?? request.RequestUri;
+            return base.SendAsync(request, cancellationToken);
         }
     }
 }

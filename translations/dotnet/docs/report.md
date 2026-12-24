@@ -114,25 +114,25 @@ var stores = DatasetsConfig.Load(config).LoadStores();
 LinkedStorage.SetDefaultDataset(stores["people"]);
 LinkedStorage.SetDatasetForShapes(stores["billing"], typeof(Invoice), typeof(InvoiceLine));
 
-// A query is checked by the compiler, and so is its result.
+// A query is checked by the compiler, and so is its result. Select the person itself to go on with it later.
 var people = await Person
-    .Select(p => new { p.Id, p.Name, p.BirthDate, Friends = p.Knows.Select(f => f.Name) })
+    .Select(p => new { Person = p, p.Name, p.BirthDate, Friends = p.Knows.Select(f => f.Name) })
     .Where(p => p.Name == "Semmy");
 ```
 
-`people[0].Name` is a `string`, and `people[0].BirthDate` a `DateOnly?`. This is what was sent, byte for byte what the TypeScript core writes:
+`people[0].Name` is a `string`, and `people[0].BirthDate` a `DateOnly?`. `people[0].Person` can be used in the next query as it is. This is what was sent, byte for byte what the TypeScript core writes:
 
 ```text
-{"v":"1.10","shape":"https://linked.cm/shape/people/Person","fields":[{"name":{"customKey":"name"}},{"birthDate":{"customKey":"birthDate"}},{"knows":{"customKey":"friends","fields":["name"]}}],"where":{"name":"Semmy"}}
+{"v":"1.10","shape":"https://linked.cm/shape/people/Person","fields":[{"":{"customKey":"person"}},{"name":{"customKey":"name"}},{"birthDate":{"customKey":"birthDate"}},{"knows":{"customKey":"friends","fields":["name"]}}],"where":{"name":"Semmy"}}
 ```
 
 What does not fit the shape is refused before anything is sent: `Property 'name' must be at least 1 character(s), but was given 0.`
 
-- **What is in it:** the DSL, ontologies and prefixes, typed results, `LinkedStorage` with routing and transactions, `RemoteDataset`, stores from a file, shape catalogs, and the list, Turtle, hash and sync of shapes. [`FEATURES.md`](../FEATURES.md) has the table.
+- **What is in it:** the DSL, ontologies and prefixes, typed results, `LinkedStorage` with routing and transactions, `RemoteDataset`, stores from a file, shape catalogs, and the list, Turtle, hash and sync of shapes, each package as a graph in the store its shapes belong to. [`FEATURES.md`](../FEATURES.md) has the table.
 - **Coverage of the JSON:** contract 1.10.4. All 1174 `dsl` cases: 1153 are written in C#, 19 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 175 `shapes` cases: 174, and one that does not compile. No case with a JSON form is missing.
-- **Coverage of the rest:** the coming contract has 404 cases for stores, results, routing, ontologies, configuration and catalogs. 381 pass. 4 are calls C# cannot write, 5 read a query back from JSON, which the library does not do, and 14 name graphs for the sync that is not here yet. They run against the pinned contract once it has them; until then CI does not run them.
+- **Coverage of the rest:** the coming contract has 435 cases for stores, results, routing, ontologies, configuration, catalogs and the sync of shape graphs. 426 pass. 4 are calls C# cannot write, and 5 read a query back from JSON, which the library does not do. They run against the pinned contract once it has them; until then CI does not run them.
 - **Checks:** the suite compares bytes, runs the store against a real HTTP server, runs the example as a program, and compiles and runs the README.
-- **Not in this PR:** the package is not published. The sync of ontologies and of whole shape graphs comes later. The sync of single shapes does not work over a data server, which refuses `keepIncoming` and a new node with a chosen id from a client.
+- **Not in this PR:** the package is not published. The sync of ontologies comes later, with a reader of Turtle.
 
 To review, start with the example and the [README](../README.md), then `Translation/Translator.cs` (C# to terms), `Encoding/` (terms to JSON), `Results/` (answers to rows) and `Storage/`.
 
@@ -164,7 +164,13 @@ To review, start with the example and the [README](../README.md), then `Translat
 | rows without types | the anonymous type, record or value of the lambda. A missing value without room for `null` is an `AnswerException` | A wrong `0` or `""` would go unnoticed |
 | what is created comes back as an object | the same, as a reference with the values the store gave | |
 | `setDefaultDataset` calls `init` | it does not; call `InitAsync` | A setter cannot be awaited, and a failure would be lost |
-| `console.warn` | `System.Diagnostics.Trace` | The library has no dependency for logging |
+| `console.warn` | the standard error stream, or `LinkedStorage.OnWarning` | The library has no dependency for logging, and `Trace` shows nothing in a console program |
+| `syncShapeGraphs({graphTargets, appShapes, prune, …})` | `ShapeGraphSyncOptions` with `Targets`, `AppGraph`, `DropOrphans`, `DropMoved`; the environment unless given | The names say what happens |
+| a routed sync gives the failures back | the same, and `ThrowIfFailed()` | It is one word to not overlook them |
+| old shapes in the default graph that a data server will not remove stop the sync | a warning, and the sync goes on | The graphs are written already, and no client can do more |
+| a commit is what the server answers with 2xx | only the answer `null` is one; anything else leaves `Unknown` | A proxy or a login page answers with 2xx too |
+| the client's `fetch` | `Handler`, an `HttpMessageHandler` that does not follow redirects | An `HttpClient` hides whether it follows them, and has a timeout of its own |
+| a shape without types for its fields is taken as it is | a class compiled without `<Nullable>enable</Nullable>` is refused, unless each text says `Required` or `MinCount` | Every `string` would be required by accident |
 | a store of the file is imported by its name | own kinds are given in code, by name; an unknown name is refused | A name in a file must not load code |
 | `"config": null` is read as nothing | refused | It is a mistake in the file |
 | `ShapeCatalog.with` is synchronous | `ShapeCatalog.With` holds through `await`; `catalog.Open(iri)` needs no scope | A request in .NET is an async flow |
@@ -193,7 +199,12 @@ To review, start with the example and the [README](../README.md), then `Translat
 - **A sub-select sorts by one property of its own members**; the wire has no other form.
 - **Trimming and native AOT are not claimed**: shapes and expressions are read by reflection.
 - **An assembly with several packages** names the package on each shape.
-- **A context has a value within a scope**, `using (QueryContext.Set("user", id))`, that travels with the async flow. There is no value for the whole process. `For` and `ForAll` read it when they are called, `Remove(…)` when the query is written, so a removal is sent within the scope.
+- **A context has a value within a scope**, `using (QueryContext.Set("user", id))`, that travels with the async flow. There is no value for the whole process. `RemoteDataset` fills it in when it sends. Without a value core's answer "not ready" is `null` for one node, and an `UnresolvedContextException` for a list, which has no such value: an empty list would say that nobody was found. `me.Id` of a context is the context in a query, and an error anywhere else.
+- **Missing values.** `null` as the text to search for is refused, as core's JSON would find everything; so is a comparison of the node itself with `null`. A missing value for a column of a value type, or for a required property of an object, is an error.
+- **The text of an enum or a boolean** is refused in `ToString()` and `$"…"`, as a store writes it otherwise than C#; `Expr.Str` gives the stored text.
+- **A plain `await` inside `TransactionAsync`** runs outside the transaction, as C# cannot see what was meant. A warning says so, once for each transaction.
+- **What a server says is cleaned** before it is in a message: tokens in any encoding, control characters, and all but the first 1000 characters. An answer is limited in size and depth.
+- **Patterns from a catalog** have at most 10,000 characters, as they come from data.
 - **`InTransaction` comes last.** In core, a step after it leaves the transaction without a word.
 - **A shape given as data** loses what says nothing (empty texts and lists, false marks) before it is hashed or written, as in core. An empty `defaultValue` or `hasValue` is a value and stays.
 - **A set as the key of groups** is written `p.NickNames.Each()`; the set itself is refused, as each group has one member of it.
@@ -203,7 +214,7 @@ To review, start with the example and the [README](../README.md), then `Translat
 - **Two shapes with one IRI are refused** when registered, by the names of both classes. `ShapeRegistry.Replace<T>()` is the deliberate way.
 - **A sync runs one step after the other** and stops at the first failure. `PlanShapeSyncAsync` gives the steps to an app that wants to go on. Cancelling between the delete and the create of a shape has no effect until the shape is written.
 - **A sync that removes every other shape is refused without registered shapes**, as it would empty the store of shapes. The other two scopes do what core does: they write the shapes of the library, and remove nothing.
-- **Patterns run as in JavaScript.** `JavaScriptPattern` rewrites them for .NET's engine, with the flags `i`, `m`, `s` and `u`. Of `\p{…}` only general categories are supported, by their short names; .NET has no table of scripts. Others, as `\p{Script=Greek}`, are refused when the shape is read. One difference is left: a group in a repetition keeps what it matched in an earlier round, where JavaScript forgets it, so `/^(?:(a)|b)*\1$/` can answer differently. A pattern on which .NET's engine fails, or takes more than five seconds, gives a `ShapeException`; one of the random patterns made the engine fail.
+- **Patterns run as in JavaScript.** `JavaScriptPattern` rewrites them for .NET's engine, with the flags `i`, `m`, `s` and `u`. Of `\p{…}` only general categories are supported, by their short names; .NET has no table of scripts. Others, as `\p{Script=Greek}`, are refused when the shape is read. One difference is left: a group in a repetition keeps what it matched in an earlier round, where JavaScript forgets it, so `/^(?:(a)|b)*\1$/` can answer differently. A pattern on which .NET's engine fails, or takes more than a second, gives a `ShapeException`; one of the random patterns made the engine fail.
 - **A property cannot be called `Id`** in C#, as that is the node. Its label can be `id`.
 - **A set without an order** (`ImmutableHashSet`, `FrozenSet`) is written sorted, as its own order changes from run to run.
 - **Nested data is checked at every depth.** Core stops checking after ten levels.
@@ -250,7 +261,7 @@ Each is a query core refuses as well. `NotExpressible.cs` has the C# and the com
 - 490 random shapes in seven runs, with inheritance, long and nested paths, constraints and odd text: the Turtle, the generated constraints, the hash and the envelopes of a sync are the same for 475. One is refused by both. The other 14 have a property that core refuses, or inherit one, and were not compared. This found a limit of ten levels on nested data, which refused long paths; it is gone.
 - About 200,000 numbers and all 65,536 UTF-16 code units are written as `JSON.stringify` writes them.
 
-- The 96 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 95 give the same rows. The example runs against it as well. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either.
+- The 96 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 95 give the same rows. The example runs against it as well, and so does the sync of its shapes as graphs, twice: the second time nothing is written. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either.
 
 These comparisons were scripts, and are not in the repository.
 
@@ -266,6 +277,6 @@ These comparisons were scripts, and are not in the repository.
 
 ### Open
 
-- The sync of ontologies and of whole shape graphs, and the graph names of the configuration that belong to it.
+- The sync of ontologies. `GraphTargets` reads its variable already, so that a wrong one is found.
 - The cases of the coming contract are read from `LINKED_CONTRACT_NEXT`. When the contract is pinned again, `Sparse` joins the shapes of `turtle.shapes` and `shape-hash.shapes`.
 - `Shape.Delete(id)`, a delete without a shape, is refused over `RemoteDataset`, as in core. The reference server would answer it.

@@ -51,7 +51,8 @@ internal static partial class Local
         }
         catch (Exception error) when (error is not QueryException)
         {
-            throw new QueryException($"`{Show(expression)}` could not be evaluated: {error.Message}", error);
+            throw new QueryException($"`{Show(expression)}` could not be evaluated: {error.Message}" +
+                (error is InvalidCastException ? " To refer to a node of a shape, write Node.Ref<Person>(id)." : ""), error);
         }
     }
 
@@ -165,8 +166,10 @@ internal static partial class Local
         protected override Expression VisitMember(MemberExpression node)
         {
             base.VisitMember(node);
-            if (!Found && node.Expression is not null && node.Member.IsDefined(typeof(PropertyAttribute))
-                && Evaluate(node.Expression) is Shape { IsReference: true, HasValues: false })
+            if (!Found && node.Expression is not null && typeof(Shape).IsAssignableFrom(node.Expression.Type)
+                && (node.Member.IsDefined(typeof(PropertyAttribute)) || node.Member.Name == nameof(Shape.Id))
+                && Evaluate(node.Expression) is Shape shape
+                && (node.Member.Name == nameof(Shape.Id) ? shape.ContextName is not null : shape is { IsReference: true, HasValues: false }))
             {
                 Found = true;
             }

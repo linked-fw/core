@@ -18,11 +18,13 @@ internal static class Compiler
     /// <param name="source">The code.</param>
     /// <param name="name">The name of the assembly.</param>
     /// <param name="isolated">Whether the assembly gets a copy of the library of its own, without the shapes of the tests.</param>
-    public static (IReadOnlyList<Diagnostic> Errors, Assembly? Assembly) Compile(string source, string name, bool isolated = false)
+    /// <param name="kind">What it is; a program has an entry point.</param>
+    public static (IReadOnlyList<Diagnostic> Errors, Assembly? Assembly) Compile(
+        string source, string name, bool isolated = false, OutputKind kind = OutputKind.DynamicallyLinkedLibrary)
     {
         var compilation = CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(source)], References,
             new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary,
+                kind,
                 nullableContextOptions: NullableContextOptions.Enable,
                 // Off in every SDK project: the library may be built against an older runtime than this one.
                 specificDiagnosticOptions: [KeyValuePair.Create("CS1701", ReportDiagnostic.Suppress)]));

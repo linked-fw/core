@@ -18,6 +18,9 @@ internal sealed record Reply(int Status, string? Body = null, IReadOnlyDictionar
     /// <summary>Closes the connection without an answer.</summary>
     public static readonly Reply Closed = new(0);
 
+    /// <summary>Closes the connection in the middle of the headers.</summary>
+    public static readonly Reply ClosedInHeaders = new(-1);
+
     public static implicit operator Reply(string json) => new(200, json);
 }
 
@@ -93,6 +96,12 @@ internal sealed class TestServer : IAsyncDisposable
                     var reply = await _answer(request);
                     if (reply == Reply.Closed)
                     {
+                        return;
+                    }
+
+                    if (reply == Reply.ClosedInHeaders)
+                    {
+                        await stream.WriteAsync("HTTP/1.1 200 OK\r\ncontent-len"u8.ToArray(), _stop.Token);
                         return;
                     }
 

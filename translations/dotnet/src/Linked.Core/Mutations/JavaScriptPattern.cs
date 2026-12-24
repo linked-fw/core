@@ -86,7 +86,7 @@ internal static partial class JavaScriptPattern
 
     // Case is handled by the reader, as JavaScript and .NET pair different letters.
     private static Regex Compile(string pattern, string? flags) => Compiled.GetOrAdd((pattern, flags ?? ""), static key =>
-        new Regex(new Reader(key.Pattern, key.Flags).Read(), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)));
+        new Regex(new Reader(key.Pattern, key.Flags).Read(), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)));
 
     private static string? EscapedLineEnd(char c) => c switch
     {

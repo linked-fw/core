@@ -116,10 +116,12 @@ internal static class Values
                 return new LiteralTerm(time.ToString(time.Ticks % TimeSpan.TicksPerSecond == 0 ? "HH:mm:ss" : "HH:mm:ss.fff", CultureInfo.InvariantCulture));
             case NodeId node:
                 return node.ToTerm(iri => iri);
+            case Row row:
+                return new ReferenceTerm(row.Id);
             case Shape { ContextName: { } context }:
                 return new ContextTerm(context);
             case Shape { IsReference: true, Id: { } id }:
-                return new ReferenceTerm(id);
+                return new ReferenceTerm(id) { Class = value is UntypedNode ? null : value.GetType() };
             case Shape node:
                 return AsMember(Describe(node, around));
             case NodeData { Shape: null } data:

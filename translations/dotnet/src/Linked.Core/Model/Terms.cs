@@ -34,7 +34,11 @@ internal sealed record DateTerm(DateTime Utc) : Term
 }
 
 /// <summary>A node known by its IRI.</summary>
-internal sealed record ReferenceTerm(string Id) : Term;
+internal sealed record ReferenceTerm(string Id) : Term
+{
+    /// <summary>The class of the object that was given for it, when that says what the node is.</summary>
+    public Type? Class { get; init; }
+}
 
 /// <summary>A node known by name where the query runs.</summary>
 internal sealed record ContextTerm(string Name) : Term;

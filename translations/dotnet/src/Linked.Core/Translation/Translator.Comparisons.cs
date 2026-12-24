@@ -57,6 +57,11 @@ internal sealed partial class Translator
             (left, right, name) = (right, left, Mirror(name));
         }
 
+        if (left is PathTerm { Segments.IsEmpty: true, IsKey: false } && right is NothingTerm)
+        {
+            throw Unsupported(expression, "every node has an id, so this is about none or about all of them. The value to compare with is missing.");
+        }
+
         if (right is NothingTerm)
         {
             return name switch

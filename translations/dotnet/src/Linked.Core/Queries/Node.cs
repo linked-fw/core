@@ -32,6 +32,16 @@ public static class Node
     }
 
     /// <summary>
+    /// Whether only the id of the node is known: the nodes a relation of a loaded one leads to. Its other properties are null, empty or 0
+    /// and say nothing of what is stored.
+    /// </summary>
+    public static bool IsReference(Shape node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node is { IsReference: true, HasValues: false };
+    }
+
+    /// <summary>
     /// Describes an ordered list by its cells, for a property that is not declared as a list. A property declared with
     /// <see cref="PropertyAttribute.List"/> takes its members directly.
     /// </summary>

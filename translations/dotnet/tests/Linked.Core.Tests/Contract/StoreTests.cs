@@ -35,10 +35,21 @@ public partial class StoreTests
             JsonElement answer = default;
             var error = await Record.ExceptionAsync(async () => answer = await CallAsync(dataset, step));
 
+            // Where core is silent or says less, the contract has a rule for libraries.
+            var rule = step.TryGetProperty("library", out var library) ? library.GetString() : null;
+            if (rule is "unknown" or "rolledBack")
+            {
+                Assert.Equal(rule == "unknown", Assert.IsAssignableFrom<RemoteDatasetException>(error).MayHaveRun);
+            }
+
             if (step.TryGetProperty("error", out var wrong))
             {
                 Assert.NotNull(error);
                 Same(wrong, error, server.Url, closed);
+            }
+            else if (rule is "unknown" or "error")
+            {
+                Assert.IsType<RemoteDatasetException>(error);
             }
             else
             {
@@ -109,15 +120,17 @@ public partial class StoreTests
             : query.TryGetProperty("op", out var op) ? op.GetString()! : "read";
     }
 
-    private static Reply ReplyOf(JsonElement answer, string url) => answer.ValueKind == JsonValueKind.String ? Reply.Closed : new(
+    private static Reply ReplyOf(JsonElement answer, string url) => answer.ValueKind == JsonValueKind.String
+        ? answer.GetString() switch { "closed" => Reply.Closed, "closed-in-headers" => Reply.ClosedInHeaders, var other => throw new NotSupportedException(other) }
+        : new(
         answer.GetProperty("status").GetInt32(),
         answer.TryGetProperty("body", out var body) ? body.GetString() : null,
         answer.TryGetProperty("headers", out var headers)
             ? headers.EnumerateObject().ToDictionary(h => h.Name, h => h.Value.GetString()!.Replace("{base}", url, StringComparison.Ordinal))
             : null)
-    {
-        Cut = answer.TryGetProperty("cut", out var cut) && cut.GetBoolean(),
-    };
+        {
+            Cut = answer.TryGetProperty("cut", out var cut) && cut.GetBoolean(),
+        };
 
     /// <summary>The store hands on the JSON of the server; that it is read as a date is the matter of <see cref="ResultTests"/>.</summary>
     private static JsonNode? Json(JsonElement value) => JsonNode.Parse(DateValue().Replace(value.GetRawText(), "{\"__dt\":$1}"));
@@ -150,7 +163,13 @@ public partial class StoreTests
         }, error.GetType());
         if (Text("message") is { } message)
         {
-            Assert.Equal(message, error.Message);
+            Assert.StartsWith(message, error.Message, StringComparison.Ordinal);
+            Assert.True(message == error.Message || error is RemoteDatasetException { MayHaveRun: true }, error.Message);
+        }
+        else if (error is RemoteDatasetException { Status: 0 })
+        {
+            // The words are the library's own: "cannot reach" would be untrue of a server that has the request.
+            Assert.Contains(url, error.Message.Replace(closed, url, StringComparison.Ordinal), StringComparison.Ordinal);
         }
         else
         {

@@ -243,7 +243,7 @@ public sealed class SelectQuery<T, TRow> : ShapeQuery<T, TRow, IReadOnlyList<TRo
     private protected override SelectQuery<T, TRow> Self(SelectModel model) => new(model, Plan);
 
     private protected override object Read(JsonElement answer) =>
-        (IsAnswered ? [] : AnswerReader.Rows(answer)).Select(row => (TRow)RowPlan.ReadRow(Plan, row.Value, row.Place)!).ToList();
+        (IsAnswered ? [] : AnswerReader.Rows(answer, this)).Select(row => (TRow)RowPlan.ReadRow(Plan, row.Value, row.Place)!).ToList();
 }
 
 /// <summary>Reads one instance of a shape: its row, or null.</summary>

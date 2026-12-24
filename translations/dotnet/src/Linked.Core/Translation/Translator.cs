@@ -556,9 +556,25 @@ internal sealed partial class Translator
     private Term TextOf(Expression expression)
     {
         expression = StripConversions(expression);
+        if (IsEnum(expression) && Local.IsLocal(expression, _scope) && Local.Evaluate(expression) is { } constant)
+        {
+            return new LiteralTerm(constant.ToString()!);
+        }
+
+        RejectOwnText(expression);
         return IsSet(expression)
             ? throw Unsupported(expression, "a set has no text. Select it, and join its values in the result.")
             : AsText(Translate(expression), expression.Type);
+    }
+
+    /// <summary>Refuses a value that C# writes in another way than a store does: <c>Paid</c> and <c>paid</c>, <c>True</c> and <c>true</c>.</summary>
+    private void RejectOwnText(Expression value)
+    {
+        value = StripConversions(value);
+        if ((IsEnum(value) || (Nullable.GetUnderlyingType(value.Type) ?? value.Type) == typeof(bool)) && !Local.IsLocal(value, _scope))
+        {
+            throw Unsupported(value, $"C# and a store write it as different texts. For the text of the store, write Expr.Str({Local.Show(value)}).");
+        }
     }
 
     private bool IsSet(Expression expression) =>

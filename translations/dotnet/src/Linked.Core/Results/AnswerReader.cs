@@ -54,8 +54,10 @@ internal static partial class AnswerReader
     }
 
     /// <summary>The rows of an answer, which must be a list: no answer is not the same as no rows.</summary>
-    public static IEnumerable<(JsonElement Value, Place Place)> Rows(JsonElement answer) => answer.ValueKind == JsonValueKind.Array
+    /// <exception cref="UnresolvedContextException">There is no list as a context has no value: core's "not ready".</exception>
+    public static IEnumerable<(JsonElement Value, Place Place)> Rows(JsonElement answer, LinkedQuery query) => answer.ValueKind == JsonValueKind.Array
         ? Items(answer, Place.Answer)
+        : answer.ValueKind == JsonValueKind.Null && ContextValues.FirstMissing(query.ToJson()) is { } context ? throw new UnresolvedContextException(context)
         : throw Place.Answer.Wrong($"is {Kind(answer)}, not a list.");
 
     /// <summary>Checks that the answer is about the node that was asked for. A prefix may come back in full.</summary>
@@ -64,6 +66,15 @@ internal static partial class AnswerReader
         if (asked is ReferenceTerm { Id: var id } && Prefix.IsFullIri(id) && Id(row, Place.Answer) is var given && given != id)
         {
             throw Place.Answer.Field("id").Wrong($"is <{given}>, and the query is about <{id}>.");
+        }
+    }
+
+    /// <summary>Checks the answer to a write of many nodes, which says nothing of them: an object, or nothing.</summary>
+    public static void RequireDone(JsonElement answer)
+    {
+        if (answer.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined))
+        {
+            throw Place.Answer.Wrong($"is {Kind(answer)}, and a write of many is answered with an object or with nothing.");
         }
     }
 
@@ -120,7 +131,7 @@ internal static partial class AnswerReader
     {
         if (property is { MustHaveValue: true, Member: { } member } && value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
-            throw place.Wrong($"has no value, and {member.DeclaringType!.Name}.{member.Name} is required. Declare it as {NameOf(member.PropertyType)}? when it can be missing.");
+            throw place.Wrong($"has no value, and {member.DeclaringType!.Name}.{member.Name} is required. Declare it as {NameOf(member.PropertyType)}? when it can be missing. A node of another dataset has only its id here: select that, and read the node there.");
         }
     }
 

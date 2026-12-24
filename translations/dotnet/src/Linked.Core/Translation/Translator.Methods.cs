@@ -8,6 +8,8 @@ namespace Linked;
 /// <content>Method calls.</content>
 internal sealed partial class Translator
 {
+    private const string ComparedWithZero = "compare the result with 0, on the right: a.CompareTo(b) > 0.";
+
     private Term Method(MethodCallExpression call)
     {
         var declaring = call.Method.DeclaringType!;
@@ -59,9 +61,8 @@ internal sealed partial class Translator
 
         if (name == nameof(ToString) && call is { Object: { } value, Arguments.Count: 0 })
         {
-            return IsSet(value)
-                ? throw Unsupported(value, "a set has no text. Select it, and join its values in the result.")
-                : new CallTerm("STR", Translate(value));
+            RejectOwnText(value);
+            return Str(value);
         }
 
         if (declaring == typeof(Uri) && name == nameof(Uri.EscapeDataString))
@@ -76,9 +77,13 @@ internal sealed partial class Translator
         }
 
         throw Unsupported(call, name == nameof(string.CompareTo)
-            ? "compare its result with 0: a.CompareTo(b) > 0."
+            ? ComparedWithZero
             : "it has no counterpart in a query. Call it before the query, on values of your own.");
     }
+
+    private CallTerm Str(Expression value) => IsSet(StripConversions(value))
+        ? throw Unsupported(value, "a set has no text. Select it, and join its values in the result.")
+        : new CallTerm("STR", Translate(value));
 
     private Term EqualsMethod(MethodCallExpression call)
     {
@@ -130,6 +135,8 @@ internal sealed partial class Translator
         var arguments = call.Arguments;
         switch (call.Method.Name)
         {
+            case nameof(Expr.Str):
+                return Str(arguments[0]);
             case nameof(Expr.Now):
                 return new CallTerm("NOW");
             case nameof(Expr.Count):
@@ -281,6 +288,8 @@ internal sealed partial class Translator
                 return Quantifier(receiver, lambda!, every: true, call);
             case nameof(Enumerable.Count) or nameof(Enumerable.LongCount) when lambda is null:
                 return Size(receiver, call);
+            case nameof(Enumerable.Count) or nameof(Enumerable.LongCount):
+                throw Unsupported(call, "filter first: p.Friends.Where(f => …).Count().");
             case nameof(Enumerable.Min) or nameof(Enumerable.Max):
                 RejectEnums(lambda?.Body, call);
                 var values = lambda is null ? receiver : Inner(lambda, receiver).Translate(lambda.Body);
@@ -460,6 +469,8 @@ internal sealed partial class Translator
                 nameof(string.Format) => Format(call),
                 nameof(string.IsNullOrEmpty) or nameof(string.IsNullOrWhiteSpace) =>
                     throw Unsupported(call, "say which you mean: p.Name == null, a node without the property, or p.Name == \"\"."),
+                nameof(string.Compare) when call.Arguments.Count > 2 => throw Unsupported(call, "a query compares text exactly. To ignore case, compare ToLower() of both."),
+                nameof(string.Compare) or nameof(string.CompareOrdinal) => throw Unsupported(call, ComparedWithZero),
                 _ => throw Unsupported(call, "it has no counterpart in a query."),
             };
         }
@@ -489,6 +500,8 @@ internal sealed partial class Translator
                 return new CallTerm("REPLACE", text,
                     new LiteralTerm(EscapePattern(LocalText(call.Arguments[0]))),
                     new LiteralTerm(LocalText(call.Arguments[1]).Replace("\\", "\\\\", StringComparison.Ordinal).Replace("$", "\\$", StringComparison.Ordinal)));
+            case nameof(string.CompareTo):
+                throw Unsupported(call, ComparedWithZero);
             default:
                 throw Unsupported(call, "of a string, a query has Length, ToUpper, ToLower, Contains, StartsWith, EndsWith, Substring, Replace and Regex.");
         }

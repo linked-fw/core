@@ -104,7 +104,7 @@ public sealed class UpdateQuery<T> : LinkedQuery, ITransactional
 
     internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
     {
-        await SendAsync(dataset, (d, json, token) => d.UpdateQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        AnswerReader.RequireDone(await SendAsync(dataset, (d, json, token) => d.UpdateQueryAsync(json, token), cancellationToken).ConfigureAwait(false));
         return null;
     }
 
@@ -217,9 +217,16 @@ public sealed class DeleteQuery : LinkedQuery<DeleteResult>, ITransactional
         var answer = await SendAsync(dataset, (d, json, token) => d.DeleteQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
         var deleted = AnswerReader.Field(answer, "deleted", Place.Answer);
         var place = Place.Answer.Field("deleted");
-        return new DeleteResult(
-            [.. AnswerReader.Items(deleted, place).Select(node => AnswerReader.Id(node.Value, node.Place))],
-            (long)AnswerReader.Read(AnswerReader.Field(answer, "count", Place.Answer), typeof(long), Place.Answer.Field("count"))!);
+        var ids = AnswerReader.Items(deleted, place).Select(node => AnswerReader.Id(node.Value, node.Place)).ToList();
+        var asked = _model.Ids.OfType<ReferenceTerm>().Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        if (asked.Count == _model.Ids.Length && asked.All(Prefix.IsFullIri) && ids.Find(id => !asked.Contains(id)) is { } other)
+        {
+            throw place.Wrong($"has <{other}>, which the query did not name.");
+        }
+
+        var counted = Place.Answer.Field("count");
+        var count = (long)AnswerReader.Read(AnswerReader.Field(answer, "count", Place.Answer), typeof(long), counted)!;
+        return count >= 0 ? new DeleteResult(ids, count) : throw counted.Wrong($"is {count}.");
     }
 }
 
@@ -253,7 +260,7 @@ public sealed class DeleteManyQuery : LinkedQuery, ITransactional
 
     internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
     {
-        await SendAsync(dataset, (d, json, token) => d.DeleteQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        AnswerReader.RequireDone(await SendAsync(dataset, (d, json, token) => d.DeleteQueryAsync(json, token), cancellationToken).ConfigureAwait(false));
         return null;
     }
 }

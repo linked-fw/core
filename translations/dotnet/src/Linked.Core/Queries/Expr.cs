@@ -43,6 +43,12 @@ public static class Expr
     /// </summary>
     public static T Where<T>(T value, Func<T, bool> condition) => throw Unusable();
 
+    /// <summary>
+    /// A value as the store writes it: <c>paid</c> for <c>InvoiceStatus.Paid</c>, <c>true</c> for a boolean, <c>2024-03-01T00:00:00Z</c> for a
+    /// date. <c>ToString()</c> of an enum or a boolean is refused in a query, as C# writes those in another way.
+    /// </summary>
+    public static string Str(object? value) => throw Unusable();
+
     /// <summary>The part of the text before the first occurrence of another.</summary>
     public static string Before(string? text, string? separator) => throw Unusable();
 

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 namespace Linked;
@@ -12,10 +11,13 @@ public enum TransactionState
     /// <summary>Its writes last.</summary>
     Committed,
 
-    /// <summary>Its writes are taken back.</summary>
+    /// <summary>Its writes are taken back, in every dataset that has transactions.</summary>
     RolledBack,
 
-    /// <summary>One store committed and another did not.</summary>
+    /// <summary>
+    /// A part of the writes lasts and a part does not: one store committed and another did not, or it was rolled back and a store without
+    /// transactions keeps what it was sent.
+    /// </summary>
     Failed,
 
     /// <summary>The store did not answer the commit: its writes last, or they do not. Read them back to know.</summary>
@@ -28,16 +30,21 @@ public enum TransactionState
 /// </summary>
 /// <remarks>
 /// Queries go to the dataset of their shape. When they reach a second one, that has a transaction of its own, and the two together are
-/// not atomic. A dataset without transactions runs its queries at once. Both are said with <see cref="Trace.TraceWarning(string)"/>.
+/// not atomic. A dataset without transactions runs its queries at once. Both are said with <see cref="LinkedStorage.OnWarning"/>.
 /// </remarks>
 public sealed class LinkedTransaction : IAsyncDisposable
 {
     private static readonly ConditionalWeakTable<IDataset, object> Warned = [];
 
+    private static readonly AsyncLocal<LinkedTransaction?> Block = new();
+
     private readonly object _gate = new();
     private readonly List<Branch> _branches = [];
     private readonly HashSet<Task> _running = [];
+    private readonly HashSet<IDataset> _kept = new(ReferenceEqualityComparer.Instance);
     private bool _isEnding;
+    private bool _isRolledBack;
+    private int _isPassed;
     private Task? _rollback;
 
     internal LinkedTransaction()
@@ -82,18 +89,19 @@ public sealed class LinkedTransaction : IAsyncDisposable
             }
             catch (Exception error)
             {
-                // The one that refused as well: it may have kept the transaction.
-                await RollBackAsync(opened.Skip(i)).ConfigureAwait(false);
-                (State, Failure) = (i > 0 ? TransactionState.Failed : error is RemoteDatasetUnreachableException { MayHaveRun: true } ? TransactionState.Unknown
-                    : TransactionState.RolledBack, error);
+                // The one that refused as well: it may have kept the transaction. One that may have committed has nothing to say to that.
+                var isUnknown = error is RemoteDatasetException { MayHaveRun: true };
+                await RollBackAsync(opened.Skip(i), isUnknown ? dataset : null).ConfigureAwait(false);
+                _isRolledBack = i == 0 && !isUnknown;
+                (State, Failure) = (i > 0 ? TransactionState.Failed : isUnknown ? TransactionState.Unknown : RolledBack, error);
                 if (i == 0)
                 {
                     throw;
                 }
 
                 throw new DatasetException(
-                    $"The transaction is committed in {string.Join(", ", opened.Take(i).Select(o => QueryFeatures.NameOf(o.Dataset)))}, and failed in " +
-                    $"{QueryFeatures.NameOf(dataset)}: {error.Message}",
+                    $"The transaction is committed in {string.Join(", ", opened.Take(i).Select(o => QueryFeatures.NameOf(o.Dataset)))}, and " +
+                    $"{(isUnknown ? "may be committed or not" : "failed")} in {QueryFeatures.NameOf(dataset)}: {error.Message}",
                     error);
             }
         }
@@ -103,7 +111,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
 
     /// <summary>
     /// Takes the writes back, once the queries that still run are done. Does nothing when that has happened already. A dataset that
-    /// fails to is said with a trace warning: the transaction expires there.
+    /// fails to is said with a warning: the transaction expires there.
     /// </summary>
     /// <exception cref="TransactionEndedException">The transaction is committed.</exception>
     public Task RollbackAsync()
@@ -112,7 +120,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
         {
             if (_rollback is null)
             {
-                if (State == TransactionState.RolledBack)
+                if (_isRolledBack)
                 {
                     return Task.CompletedTask;
                 }
@@ -145,6 +153,36 @@ public sealed class LinkedTransaction : IAsyncDisposable
         }
     }
 
+    /// <summary>What a rollback did not take back, for a message; empty when it took back everything.</summary>
+    internal string Kept
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _kept.Count == 0 ? "" : $", except what was written in {string.Join(", ", _kept.Select(QueryFeatures.NameOf))}, which has no transactions";
+            }
+        }
+    }
+
+    private TransactionState RolledBack => _kept.Count > 0 ? TransactionState.Failed : TransactionState.RolledBack;
+
+    /// <summary>The transaction whose function runs now, for a warning when a query goes past it.</summary>
+    internal static LinkedTransaction? Around
+    {
+        get => Block.Value;
+        set => Block.Value = value;
+    }
+
+    /// <summary>Says it, once, when a query is run in the block of a transaction and not in the transaction.</summary>
+    internal static void WarnOfPassing(LinkedQuery query)
+    {
+        if (Around is { State: TransactionState.Open } around && query is ITransactional { TransactionId: null } && Interlocked.Exchange(ref around._isPassed, 1) == 0)
+        {
+            Warning.Write("A query was run inside TransactionAsync, but not in the transaction: write query.ExecAsync(tx). To run it apart on purpose, name the dataset: query.ExecAsync(dataset).");
+        }
+    }
+
     /// <summary>Runs a query, on the dataset it is routed to.</summary>
     internal async Task<object?> RunAsync(LinkedQuery query, CancellationToken cancellationToken)
     {
@@ -159,7 +197,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
             throw new QueryException($"This query runs in the transaction \"{own}\" already. Leave InTransaction out.");
         }
 
-        query.ToJson();
+        var isWrite = QueryText.Read(query.ToJson(), "op") is not (null or "count" or "ask");
         var isDone = new TaskCompletionSource();
         lock (_gate)
         {
@@ -181,7 +219,28 @@ public sealed class LinkedTransaction : IAsyncDisposable
                 throw Ended("run a query in it");
             }
 
-            return await (id is null ? query : TransactionExtensions.Join(query, id)).RunAsync(dataset, cancellationToken).ConfigureAwait(false);
+            if (id is not null || !isWrite)
+            {
+                return await (id is null ? query : TransactionExtensions.Join(query, id)).RunAsync(dataset, cancellationToken).ConfigureAwait(false);
+            }
+
+            try
+            {
+                var result = await query.RunAsync(dataset, cancellationToken).ConfigureAwait(false);
+                Keep(dataset);
+                return result;
+            }
+            catch (Exception error) when (error is not (UnresolvedContextException or RemoteDatasetException { MayHaveRun: false }))
+            {
+                // Refused or half done: only a data server says that nothing was.
+                Keep(dataset);
+                throw;
+            }
+        }
+        catch (UnresolvedContextException)
+        {
+            // Nothing was sent, as with any other query that is not complete.
+            throw;
         }
         catch (Exception error)
         {
@@ -271,13 +330,17 @@ public sealed class LinkedTransaction : IAsyncDisposable
         return opened;
     }
 
-    private static async Task RollBackAsync(IEnumerable<(IDataset Dataset, string Id)> opened)
+    private static async Task RollBackAsync(IEnumerable<(IDataset Dataset, string Id)> opened, IDataset? mayBeCommitted = null)
     {
         foreach (var (dataset, id) in opened)
         {
             try
             {
                 await dataset.RollbackAsync(id, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception) when (ReferenceEquals(dataset, mayBeCommitted))
+            {
+                // The error of the commit says it.
             }
             catch (Exception error)
             {
@@ -315,8 +378,22 @@ public sealed class LinkedTransaction : IAsyncDisposable
                 return false;
             }
 
-            (State, Failure) = (TransactionState.RolledBack, failure);
+            _isRolledBack = true;
+            (State, Failure) = (RolledBack, failure);
             return true;
+        }
+    }
+
+    /// <summary>Remembers that a dataset without transactions has written, also when the transaction has ended meanwhile.</summary>
+    private void Keep(IDataset dataset)
+    {
+        lock (_gate)
+        {
+            _kept.Add(dataset);
+            if (_isRolledBack)
+            {
+                State = RolledBack;
+            }
         }
     }
 
@@ -333,10 +410,9 @@ public sealed class LinkedTransaction : IAsyncDisposable
         {
             TransactionState.Open => "is ending",
             TransactionState.Committed => "is committed",
-            TransactionState.Failed => "is committed in some datasets only",
+            TransactionState.Failed when !_isRolledBack => "is committed in some datasets only",
             TransactionState.Unknown => $"may be committed or not ({Failure!.Message})",
-            _ when Failure is { } failure => $"was rolled back after a failure ({failure.Message})",
-            _ => "was rolled back",
+            _ => (Failure is { } failure ? $"was rolled back after a failure ({failure.Message})" : "was rolled back") + Kept,
         }}; you cannot {action}.",
         Failure);
 

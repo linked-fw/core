@@ -194,6 +194,9 @@ internal sealed class CatalogReader(ShapeCatalog catalog, IReadOnlyDictionary<st
         };
     }
 
+    /// <summary>A pattern here comes from data. The time it takes is limited too, see <see cref="JavaScriptPattern"/>.</summary>
+    private const int LongestPattern = 10_000;
+
     private PropertyMetadata Property(JsonElement property, string shape)
     {
         if (property.ValueKind != JsonValueKind.Object || Text(property, "label", shape) is not { Length: > 0 } label)
@@ -208,6 +211,11 @@ internal sealed class CatalogReader(ShapeCatalog catalog, IReadOnlyDictionary<st
         var flags = pattern is null ? null : JavaScriptPattern.Flags(Text(property, "patternFlags", at));
         if (pattern is not null)
         {
+            if (pattern.Length > LongestPattern)
+            {
+                throw new ShapeException($"The pattern of {at} has {pattern.Length} characters, and one that a program is given has at most {LongestPattern}.");
+            }
+
             JavaScriptPattern.Check(pattern, flags);
         }
 

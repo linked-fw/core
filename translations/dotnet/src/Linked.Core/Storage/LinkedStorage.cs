@@ -11,6 +11,12 @@ public static class LinkedStorage
     private static readonly object Gate = new();
     private static volatile Routes _routes = new(null, []);
 
+    /// <summary>
+    /// Gets what the library warns of: a store without transactions, a rollback that failed, a user whose token cannot be had. Without
+    /// one, warnings go to the standard error stream. Give your logger here: <c>LinkedStorage.OnWarning = text =&gt; logger.LogWarning(text)</c>.
+    /// </summary>
+    public static Action<string>? OnWarning { get; set; }
+
     /// <summary>Sets the dataset for every shape without one of its own; <c>null</c> for none.</summary>
     /// <remarks>Nothing is sent. To stop at once when a remote store is not there, await its <see cref="IDataset.InitAsync"/>.</remarks>
     public static void SetDefaultDataset(IDataset? dataset)
@@ -121,9 +127,15 @@ public static class LinkedStorage
     public static async Task<TResult> TransactionAsync<TResult>(Func<LinkedTransaction, Task<TResult>> work, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(work);
+        if (LinkedTransaction.Around is { State: TransactionState.Open })
+        {
+            Warning.Write("TransactionAsync was called inside another one. The two are independent: the inner one lasts when the outer one is rolled back. To make them one, pass the transaction on.");
+        }
+
         var transaction = Begin();
         await using (transaction.ConfigureAwait(false))
         {
+            LinkedTransaction.Around = transaction;
             var result = await work(transaction).ConfigureAwait(false);
             if (transaction.State == TransactionState.Open)
             {
@@ -132,7 +144,7 @@ public static class LinkedStorage
             else if (transaction.Failure is { } failure)
             {
                 throw new TransactionEndedException(
-                    "The transaction was rolled back after a failed query, and the function returned as if it had not: nothing it wrote lasts.", failure);
+                    $"The transaction was rolled back after a failed query{transaction.Kept}, and the function returned as if it had not failed: {failure.Message}", failure);
             }
 
             return result;

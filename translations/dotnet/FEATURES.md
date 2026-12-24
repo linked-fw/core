@@ -113,13 +113,14 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 
 ## Beside the JSON
 
-These parts are held to cases that contract 1.10.4 does not have yet: ontologies, results, routing, stores, configuration and catalogs. The tests read them from the folder `LINKED_CONTRACT_NEXT` names, and from the pinned contract once it has them.
+These parts are held to cases that contract 1.10.4 does not have yet: ontologies, results, routing, stores, configuration, catalogs and the sync of shape graphs. The tests read them from the folder `LINKED_CONTRACT_NEXT` names, and from the pinned contract once it has them.
 
 - **Ontologies** (`OntologyTests`): `[Ontology("schema")] static class Schema` · `Schema.name` · `Schema.Ns("jobTitle")` · `Ontology.Register(assembly)` · `Prefix.Load(Ontology.SuggestedPrefixes())`
 - **Results** (`ResultTests`): `await query` · `ExecAsync(cancellationToken)`, typed by the lambda of the select
 - **Routing** (`RoutingTests`): `LinkedStorage.SetDefaultDataset(store)` · `SetDatasetForShapes(store, typeof(Invoice))` · `TransactionAsync(async tx => …)` · `Begin()`
-- **Remote store** (`StoreTests`, `RemoteDatasetTests`): `new RemoteDataset(url, token)`
-- **Configuration** (`ConfigTests`): `DatasetsConfig.Load("linked.datasets.json").LoadStores()`
+- **Remote store** (`StoreTests`, `RemoteDatasetTests`, `RemoteWriteTests`): `new RemoteDataset(url, token)`
+- **Configuration** (`ConfigTests`): `DatasetsConfig.Load("linked.datasets.json").LoadStores()` · `GraphTargets.FromVariables()`
 - **Catalogs** (`CatalogTests`, `ShapeCatalogTests`): `ShapeCatalog.FromJson(json).Open(iri)` · `ShapeCatalog.With(catalog, …)`
+- **Shapes as graphs** (`ShapeGraphTests`, `ShapeGraphSyncTests`): `LinkedStorage.SyncShapeGraphsAsync()` · `dataset.SyncShapeGraphsAsync(new() { Packages = ["people"] })`
 
-Not there yet: the sync of whole graphs, of ontologies and of shapes, with the graph names of the configuration that belong to it. Nor does the library read a query back from JSON.
+Not there yet: the sync of ontologies, and reading Turtle, which it needs. Nor does the library read a query back from JSON.

@@ -1,16 +1,21 @@
-using System.Diagnostics;
-
 namespace Linked;
 
 /// <summary>What a program should know, and what does not stop it.</summary>
 internal static class Warning
 {
-    /// <summary>Writes a warning to the listeners of <see cref="Trace"/>. One that throws does not end what is under way half-way.</summary>
+    /// <summary>Hands a warning to <see cref="LinkedStorage.OnWarning"/>. One that throws does not end what is under way half-way.</summary>
     public static void Write(string message)
     {
         try
         {
-            Trace.TraceWarning(message);
+            if (LinkedStorage.OnWarning is { } handler)
+            {
+                handler(message);
+            }
+            else
+            {
+                Console.Error.WriteLine("[Linked] " + message);
+            }
         }
         catch (Exception)
         {
