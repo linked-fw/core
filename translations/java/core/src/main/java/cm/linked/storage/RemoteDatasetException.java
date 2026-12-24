@@ -13,12 +13,18 @@ public class RemoteDatasetException extends RuntimeException {
     private final String url;
     private final int status;
     private final String code;
+    private final String detail;
 
     RemoteDatasetException(String message, String url, int status, String code) {
+        this(message, url, status, code, null);
+    }
+
+    RemoteDatasetException(String message, String url, int status, String code, String detail) {
         super(message);
         this.url = url;
         this.status = status;
         this.code = code;
+        this.detail = detail;
     }
 
     /** The url of the data server. */
@@ -34,5 +40,10 @@ public class RemoteDatasetException extends RuntimeException {
     /** What the server calls the problem, such as {@code transaction-unknown}; {@code null} when it did not say. */
     public String code() {
         return code;
+    }
+
+    /** The server's own words for the problem, without the url; {@code null} when it had none. */
+    public String detail() {
+        return detail;
     }
 }

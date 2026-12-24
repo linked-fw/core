@@ -82,7 +82,7 @@ final class PropertyRules {
         return new ShapeException(label, "Invalid override " + shapeName + "." + label + ": " + reason + ".");
     }
 
-    private static void checkLabel(String label) {
+    static void checkLabel(String label) {
         if (label.startsWith("$")) {
             throw new ShapeException(
                     label,

@@ -66,6 +66,7 @@ public final class ShapeSync {
 
     /** A sync of the shapes in a registry that writes to a dataset. */
     public static ShapeSync to(Dataset dataset, ShapeRegistry registry) {
+        ShapeCatalog.checkNone("A sync of shapes");
         return new ShapeSync(
                 Objects.requireNonNull(dataset, "The dataset must not be null."),
                 Objects.requireNonNull(registry, "The registry must not be null."),
@@ -93,6 +94,7 @@ public final class ShapeSync {
      * @throws UnsupportedOperationException when a shape has a path that cannot be stored, unless {@link #forced()}
      */
     public List<Task> all() {
+        ShapeCatalog.checkNone("A sync of shapes");
         List<ShapeDefinition> shapes = registry.all().stream()
                 .filter(shape -> ShapeRegistry.isBuiltIn(shape) || !isOfTheLibrary(shape))
                 .toList();
@@ -161,6 +163,7 @@ public final class ShapeSync {
     }
 
     private Task one(ShapeDefinition shape) {
+        ShapeCatalog.checkNone("A sync of shapes");
         if (isOfTheLibrary(shape)) {
             throw new IllegalArgumentException("The shape " + shape.id() + " belongs to the package of the library; "
                     + "all() writes those that come with it.");
@@ -255,6 +258,7 @@ public final class ShapeSync {
 
         @Override
         public void run() {
+            ShapeCatalog.checkNone("A sync of shapes");
             steps.run();
         }
 

@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.shape.ShapeCatalog;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.storage.Dataset;
 import cm.linked.storage.LinkedStorage;
@@ -93,7 +94,8 @@ public abstract class Query<R> {
     public R exec(Dataset dataset) {
         checkSupported(dataset);
         checkReadable();
-        return read(send(dataset));
+        // The dataset may look up shapes of its own, which have nothing to do with the catalog this runs in.
+        return read(ShapeCatalog.withShapeCatalog(null, () -> send(dataset)));
     }
 
     /** Sends the query as part of a transaction, and waits for the answer. */

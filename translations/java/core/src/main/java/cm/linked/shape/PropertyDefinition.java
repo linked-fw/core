@@ -28,7 +28,7 @@ public final class PropertyDefinition {
     PropertyDefinition(Builder data, String shapeId, ShapeDefinition declaringShape) {
         this.declaringShape = declaringShape;
         this.data = new Builder(data);
-        this.id = shapeId + "." + data.label;
+        this.id = data.id == null ? shapeId + "." + data.label : data.id;
     }
 
     /** A property whose values are literals. */
@@ -294,6 +294,7 @@ public final class PropertyDefinition {
     public static final class Builder {
 
         final String label;
+        String id;
         PathExpression path;
         NodeKind nodeKind;
         boolean nodeKindGiven;
@@ -406,6 +407,12 @@ public final class PropertyDefinition {
         /** The label the property was started with. */
         public String label() {
             return label;
+        }
+
+        /** For a shape that is data: the IRI of the property. */
+        Builder id(String value) {
+            this.id = value;
+            return this;
         }
 
         /** The path, as {@link PathExpression#parse} reads it. */

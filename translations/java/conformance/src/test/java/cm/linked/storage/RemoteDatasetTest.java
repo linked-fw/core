@@ -171,7 +171,7 @@ class RemoteDatasetTest {
                     return null;
                 });
                 TestServer stuck =
-                        new TestServer(request -> new Answer(200, Map.of("content-length", "100"), "[", true))) {
+                        new TestServer(request -> new Answer(200, Map.of("content-length", "100"), "[", true, false))) {
             for (String url : List.of(silent.url(), stuck.url())) {
                 RemoteDataset dataset = RemoteDataset.builder(url)
                         .timeout(Duration.ofMillis(300))

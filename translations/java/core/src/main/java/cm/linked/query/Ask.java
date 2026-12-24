@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.shape.ShapeCatalog;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.storage.Dataset;
 import cm.linked.storage.QueryFeature;
@@ -71,7 +72,9 @@ public final class Ask extends Query<Boolean> {
                     + dataset.getClass().getSimpleName() + ") does not name ask in supports(). Ask through a shape.");
         }
         checkSupported(dataset);
-        return query.target().nullSubject() ? false : anyRow(dataset.readQuery(firstNode()));
+        return query.target().nullSubject()
+                ? false
+                : anyRow(ShapeCatalog.withShapeCatalog(null, () -> dataset.readQuery(firstNode())));
     }
 
     /** The select of the first node that the ask is about. */

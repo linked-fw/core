@@ -75,6 +75,11 @@ public final class LinkedStorage {
         Objects.requireNonNull(dataset, "The dataset must not be null.");
         Map<String, Dataset> byShape = new LinkedHashMap<>(routes.byShape);
         for (ShapeSource shape : shapes) {
+            if (shape.definition().catalog() != null) {
+                throw new IllegalArgumentException(
+                        "The shape " + shape.definition().id() + " belongs to a catalog. "
+                                + "Those are data and always kept in the default dataset.");
+            }
             byShape.put(shape.definition().id(), dataset);
         }
         routes = new Routes(routes.main, Collections.unmodifiableMap(byShape));
@@ -105,14 +110,16 @@ public final class LinkedStorage {
 
     /**
      * The dataset for a shape: its own, else that of the nearest shape it extends, else the default one. For {@code null},
-     * the default one.
+     * the default one, and for a shape of a {@link cm.linked.shape.ShapeCatalog} too, unless it extends one of the
+     * library that has its own.
      *
      * @throws IllegalStateException when there is none
      */
     public static Dataset getDatasetForShapeClass(ShapeSource shape) {
         Routes now = routes;
         for (ShapeDefinition one = shape == null ? null : shape.definition(); one != null; one = one.parent()) {
-            Dataset own = now.byShape.get(one.id());
+            // A shape of a catalog may have the IRI of a registered one, and its data is not kept with that.
+            Dataset own = one.catalog() == null ? now.byShape.get(one.id()) : null;
             if (own != null) {
                 return own;
             }

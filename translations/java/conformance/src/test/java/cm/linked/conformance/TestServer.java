@@ -35,11 +35,12 @@ public final class TestServer implements AutoCloseable {
      * An answer; a {@code null} for a whole answer cuts the line.
      *
      * @param stuck whether the line stays open after the body
+     * @param cut whether the line is cut before all of the body has been sent
      */
-    public record Answer(int status, Map<String, String> headers, String body, boolean stuck) {
+    public record Answer(int status, Map<String, String> headers, String body, boolean stuck, boolean cut) {
 
         public Answer(int status, Map<String, String> headers, String body) {
-            this(status, headers, body, false);
+            this(status, headers, body, false, false);
         }
     }
 
@@ -121,7 +122,7 @@ public final class TestServer implements AutoCloseable {
             StringBuilder head = new StringBuilder("HTTP/1.1 " + answer.status() + " \r\n");
             Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             headers.put("content-type", "application/json");
-            headers.put("content-length", String.valueOf(body.length));
+            headers.put("content-length", String.valueOf(body.length + (answer.cut() ? 10 : 0)));
             headers.put("connection", "close");
             headers.putAll(answer.headers());
             headers.forEach((name, value) ->

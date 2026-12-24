@@ -8,7 +8,7 @@ public final class RemoteDatasetUnreachableException extends RemoteDatasetExcept
 
     private static final long serialVersionUID = 1L;
 
-    RemoteDatasetUnreachableException(String message, String url, int status, String code) {
-        super(message, url, status, code);
+    RemoteDatasetUnreachableException(String message, String url, int status, String code, String detail) {
+        super(message, url, status, code, detail);
     }
 }

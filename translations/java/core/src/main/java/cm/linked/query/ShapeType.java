@@ -76,6 +76,14 @@ public final class ShapeType<T, N extends NodePath<N>, S extends NodeSetPath<N, 
         return select().select(fields);
     }
 
+    /**
+     * Selects properties by label, and what relations lead to with dots: {@code select("name", "friends.name")}. For
+     * shapes that are only known at run time; a generated model has the properties themselves.
+     */
+    public Select<T, N> select(String path, String... more) {
+        return select(FieldSet.of(queried(), path).add(more));
+    }
+
     /** Selects every property. */
     public Select<T, N> selectAll() {
         return select().selectAll();

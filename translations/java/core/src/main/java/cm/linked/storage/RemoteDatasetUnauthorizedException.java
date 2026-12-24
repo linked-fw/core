@@ -5,7 +5,7 @@ public final class RemoteDatasetUnauthorizedException extends RemoteDatasetExcep
 
     private static final long serialVersionUID = 1L;
 
-    RemoteDatasetUnauthorizedException(String message, String url, int status, String code) {
-        super(message, url, status, code);
+    RemoteDatasetUnauthorizedException(String message, String url, int status, String code, String detail) {
+        super(message, url, status, code, detail);
     }
 }

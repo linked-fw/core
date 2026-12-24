@@ -17,6 +17,8 @@ import cm.linked.storage.RemoteDatasetUnauthorizedException;
 import cm.linked.storage.RemoteDatasetUnreachableException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -119,7 +121,11 @@ class StoreTest {
                 .forEachRemaining(
                         one -> headers.put(one.getKey(), one.getValue().textValue()));
         return new TestServer.Answer(
-                answer.get("status").intValue(), headers, answer.path("body").asText());
+                answer.get("status").intValue(),
+                headers,
+                answer.path("body").asText(),
+                false,
+                answer.path("cut").booleanValue());
     }
 
     private static void checkRequest(JsonNode expected, TestServer.Request sent) {
@@ -152,8 +158,24 @@ class StoreTest {
         if (step.path("nothing").booleanValue()) {
             assertNull(value);
         } else {
-            assertEquals(numbers(step.get("value")), numbers(JSON.valueToTree(value)));
+            assertEquals(numbers(plainDates(step.get("value"))), numbers(JSON.valueToTree(value)));
         }
+    }
+
+    /** A dataset hands dates on as they came; the query reads them, which ResultsTest is about. */
+    private static JsonNode plainDates(JsonNode value) {
+        if (value.isObject() && value.path("@type").asText().equals("xsd:dateTime")) {
+            return JSON.createObjectNode().set("__dt", value.get("@value"));
+        } else if (value instanceof ArrayNode list) {
+            ArrayNode plain = JSON.createArrayNode();
+            list.forEach(one -> plain.add(plainDates(one)));
+            return plain;
+        } else if (value instanceof ObjectNode object) {
+            ObjectNode plain = JSON.createObjectNode();
+            object.fields().forEachRemaining(one -> plain.set(one.getKey(), plainDates(one.getValue())));
+            return plain;
+        }
+        return value;
     }
 
     /** The same JSON, whatever class of number holds a value. */
@@ -219,6 +241,9 @@ class StoreTest {
             assertEquals(at(expected.get("url").textValue(), base, closed), remote.url());
             assertEquals(expected.get("status").intValue(), remote.status());
             assertEquals(code, remote.code());
+            if (expected.has("detail")) {
+                assertEquals(expected.get("detail").textValue(), remote.detail());
+            }
             if (expected.has("message")) {
                 assertEquals(at(expected.get("message").textValue(), base, closed), remote.getMessage());
             } else {

@@ -268,7 +268,7 @@ final class Columns {
         boolean relation = !property.list()
                 && (property.valueShape() != null
                         || property.valueClass() != null
-                        || NODES.contains(property.nodeKind()));
+                        || property.nodeKind() != null && NODES.contains(property.nodeKind()));
         return relation
                 ? new Nodes(property, many, new Columns(property.valueShape(), true))
                 : new Values(property, many || property.list());

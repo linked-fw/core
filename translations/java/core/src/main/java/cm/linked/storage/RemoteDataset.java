@@ -48,7 +48,8 @@ public final class RemoteDataset implements Dataset {
             GraphQueryException.UNSUPPORTED,
             GraphQueryException.NOT_REGISTERED,
             GraphQueryException.NAME_READ_ONLY,
-            GraphQueryException.EXISTS);
+            GraphQueryException.EXISTS,
+            GraphQueryException.NOT_ROUTED);
 
     /** What a status means, for a server that says nothing about it. */
     private static final Map<Integer, String> REASONS = Map.ofEntries(
@@ -220,6 +221,7 @@ public final class RemoteDataset implements Dataset {
                     "RemoteDataset: no data server url is set (the configured url is empty); cannot " + method,
                     url,
                     0,
+                    null,
                     null);
         }
         HttpResponse<String> response = send(method, "{\"args\":[" + String.join(",", arguments) + "]}");
@@ -240,24 +242,25 @@ public final class RemoteDataset implements Dataset {
             String message = "RemoteDataset: the data server at " + url + " answered " + method
                     + " with a body that is not JSON";
             throw ping
-                    ? new RemoteDatasetUnreachableException(message, url, status, null)
+                    ? new RemoteDatasetUnreachableException(message, url, status, null, null)
                     : new RemoteDatasetException(message, url, status, null);
         }
         Map<?, ?> said = body instanceof Map<?, ?> entries ? entries : Map.of();
         String code = said.get("code") instanceof String given ? given : null;
-        String detail = said.get("error") instanceof String error
-                ? error
+        String own = said.get("error") instanceof String error ? withoutToken(error) : null;
+        String detail = own != null
+                ? own
                 : noJson != null
                         ? text
                         : body instanceof String plain && !plain.isEmpty() ? plain : REASONS.get(status);
         String message = withoutToken("RemoteDataset: the data server at " + url + " answered " + method + " with "
                 + status + (code == null ? "" : " (" + code + ")") + (detail == null ? "" : ": " + shortened(detail)));
         if (status == 401 || status == 403) {
-            throw new RemoteDatasetUnauthorizedException(message, url, status, code);
+            throw new RemoteDatasetUnauthorizedException(message, url, status, code, own);
         } else if (ping && (NOT_THERE.contains(status) || noJson != null || text.isEmpty())) {
-            throw new RemoteDatasetUnreachableException(message, url, status, code);
+            throw new RemoteDatasetUnreachableException(message, url, status, code, own);
         }
-        throw new RemoteDatasetException(message, url, status, code);
+        throw new RemoteDatasetException(message, url, status, code, own);
     }
 
     private HttpResponse<String> send(String method, String body) {
@@ -271,8 +274,11 @@ public final class RemoteDataset implements Dataset {
             request.header("Authorization", "Bearer " + token);
         }
         addHeaders(request, target);
-        CompletableFuture<HttpResponse<String>> answer =
-                client.sendAsync(request.build(), response -> new LimitedBody(longestAnswer));
+        AtomicBoolean begun = new AtomicBoolean();
+        CompletableFuture<HttpResponse<String>> answer = client.sendAsync(request.build(), response -> {
+            begun.set(true);
+            return new LimitedBody(longestAnswer);
+        });
         try {
             // The timeout of a request ends with its headers; this one is for all of the answer.
             return answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
@@ -280,14 +286,17 @@ public final class RemoteDataset implements Dataset {
             throw unreachable(method, "no answer within " + timeout.toMillis() + " ms");
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
-            boolean late = cause instanceof java.net.http.HttpTimeoutException;
-            throw unreachable(
-                    method,
-                    late
-                            ? "no answer within " + timeout.toMillis() + " ms"
-                            : cause instanceof IOException && cause.getMessage() != null
-                                    ? cause.getMessage()
-                                    : cause.getClass().getSimpleName());
+            if (cause instanceof java.net.http.HttpTimeoutException) {
+                throw unreachable(method, "no answer within " + timeout.toMillis() + " ms");
+            }
+            String problem = cause instanceof IOException && cause.getMessage() != null
+                    ? cause.getMessage()
+                    : cause.getClass().getSimpleName();
+            if (begun.get()) {
+                throw unreachable("RemoteDataset: the answer of the data server at " + url + " broke off (" + method
+                        + "): " + problem);
+            }
+            throw unreachable(method, problem);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw unreachable(method, "the thread was interrupted");
@@ -327,11 +336,11 @@ public final class RemoteDataset implements Dataset {
     }
 
     private RemoteDatasetUnreachableException unreachable(String method, String problem) {
-        return new RemoteDatasetUnreachableException(
-                withoutToken("RemoteDataset: cannot reach the data server at " + url + " (" + method + "): " + problem),
-                url,
-                0,
-                null);
+        return unreachable("RemoteDataset: cannot reach the data server at " + url + " (" + method + "): " + problem);
+    }
+
+    private RemoteDatasetUnreachableException unreachable(String message) {
+        return new RemoteDatasetUnreachableException(withoutToken(message), url, 0, null, null);
     }
 
     /** A server, or something in front of it, may repeat what it was sent. */

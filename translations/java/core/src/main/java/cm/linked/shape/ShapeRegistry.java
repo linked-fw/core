@@ -57,7 +57,7 @@ public final class ShapeRegistry {
 
     private void discover(ClassLoader loader) {
         for (ShapeProvider provider : ServiceLoader.load(ShapeProvider.class, loader)) {
-            register(provider.shape());
+            add(provider.shape());
         }
     }
 
@@ -81,7 +81,7 @@ public final class ShapeRegistry {
     }
 
     /** The shapes that come with the library, in the order every implementation has them. */
-    private static List<ShapeDefinition> builtIn() {
+    static List<ShapeDefinition> builtIn() {
         return BuiltIn.SHAPES;
     }
 
@@ -108,18 +108,27 @@ public final class ShapeRegistry {
     /**
      * Adds shapes. One that is there already stays in its place.
      *
-     * @throws IllegalStateException when another shape has the IRI
+     * @throws IllegalStateException when another shape has the IRI, or in the scope of a {@link ShapeCatalog}
      */
-    public synchronized ShapeRegistry register(ShapeSource... added) {
+    public ShapeRegistry register(ShapeSource... added) {
+        ShapeCatalog.checkNone("Registering a shape");
         for (ShapeSource source : added) {
-            ShapeDefinition shape = ShapeDefinition.of(source);
-            ShapeDefinition present = find(shape.id()).orElse(null);
-            checkSame(present, shape);
-            if (present == null || shapes.containsKey(shape.id())) {
-                shapes.put(shape.id(), shape);
-            }
+            add(source);
         }
         return this;
+    }
+
+    private synchronized void add(ShapeSource source) {
+        ShapeDefinition shape = ShapeDefinition.of(source);
+        if (shape.catalog() != null) {
+            throw new IllegalArgumentException("The shape " + shape.id() + " belongs to the catalog '"
+                    + shape.catalog().name() + "' and cannot be registered.");
+        }
+        ShapeDefinition present = find(shape.id()).orElse(null);
+        checkSame(present, shape);
+        if (present == null || shapes.containsKey(shape.id())) {
+            shapes.put(shape.id(), shape);
+        }
     }
 
     /** Refuses two shapes with one IRI: whichever is written last would take the place of the other. */
@@ -181,7 +190,11 @@ public final class ShapeRegistry {
      * shape it extends is about the whole class.
      */
     public List<ShapeDefinition> shapesForClass(String classIri) {
-        List<ShapeDefinition> about = all().stream()
+        return shapesForClass(all(), classIri);
+    }
+
+    static List<ShapeDefinition> shapesForClass(List<ShapeDefinition> all, String classIri) {
+        List<ShapeDefinition> about = all.stream()
                 .filter(shape -> classIri.equals(shape.targetClass()))
                 .toList();
         return about.stream()

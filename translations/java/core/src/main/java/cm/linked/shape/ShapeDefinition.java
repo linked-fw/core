@@ -19,6 +19,7 @@ public final class ShapeDefinition implements ShapeSource {
     private final Function<Row, ? extends Shape> result;
     private final String name;
     private final String id;
+    private final ShapeCatalog catalog;
     private final ShapeDefinition parent;
     private final String targetClass;
     private final String description;
@@ -42,9 +43,12 @@ public final class ShapeDefinition implements ShapeSource {
         this.packageInfo = builder.packageInfo;
         this.name = builder.name;
         this.result = builder.result;
-        this.id = packageInfo.shapeIri(name);
+        this.id = builder.id == null ? packageInfo.shapeIri(name) : builder.id;
+        this.catalog = builder.catalog;
         this.parent = builder.parent;
-        this.targetClass = builder.targetClass == null && parent != null ? parent.targetClass : builder.targetClass;
+        this.targetClass = builder.targetClass == null && parent != null && catalog == null
+                ? parent.targetClass
+                : builder.targetClass;
         this.description = builder.description;
         this.sharedTargetClass = builder.sharedTargetClass;
         this.dependent = builder.dependent;
@@ -62,6 +66,12 @@ public final class ShapeDefinition implements ShapeSource {
         this.discovered = builder.discovered;
         List<PropertyDefinition> own = new ArrayList<>();
         for (Declaration declared : builder.properties) {
+            if (catalog != null) {
+                // Data is taken as it is: whoever made it has filled in what is inherited.
+                PropertyRules.checkLabel(declared.property().label);
+                own.add(new PropertyDefinition(declared.property(), id, this));
+                continue;
+            }
             PropertyDefinition.Builder property = declared.property() == null
                     ? PropertyRules.disallowed(declared.disallowed(), name, parent)
                     : PropertyRules.complete(declared.property(), name, parent);
@@ -88,6 +98,11 @@ public final class ShapeDefinition implements ShapeSource {
     @Override
     public ShapeDefinition definition() {
         return this;
+    }
+
+    /** The catalog the shape belongs to, or {@code null} when it comes from code. */
+    public ShapeCatalog catalog() {
+        return catalog;
     }
 
     /** Whether there is an interface for the shape, which rows can be given as. */
@@ -354,6 +369,8 @@ public final class ShapeDefinition implements ShapeSource {
 
         private final PackageInfo packageInfo;
         private final String name;
+        private String id;
+        private ShapeCatalog catalog;
         private Function<Row, ? extends Shape> result;
         private ShapeDefinition parent;
         private String targetClass;
@@ -377,6 +394,13 @@ public final class ShapeDefinition implements ShapeSource {
         private Builder(PackageInfo packageInfo, String name) {
             this.packageInfo = Objects.requireNonNull(packageInfo, "packageInfo");
             this.name = Objects.requireNonNull(name, "name");
+        }
+
+        /** For a shape that is data: its IRI is given, and so is everything about its properties. */
+        Builder fromCatalog(ShapeCatalog value, String iri) {
+            this.catalog = value;
+            this.id = iri;
+            return this;
         }
 
         /** For generated models: how a row of an answer is given as the interface of the shape. */

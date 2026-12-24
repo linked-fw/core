@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.shape.PropertyDefinition;
+import cm.linked.shape.ShapeCatalog;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeRegistry;
 import java.time.temporal.Temporal;
@@ -24,11 +25,15 @@ public final class DynamicShape {
     }
 
     /**
-     * The registered shape with this IRI.
+     * The registered shape with this IRI, or the one of the {@link ShapeCatalog} whose scope this runs in.
      *
      * @throws IllegalArgumentException when there is none
      */
     public static ShapeType<Row, Node, NodeSet, Data> of(String shapeId) {
+        ShapeCatalog catalog = ShapeCatalog.active().orElse(null);
+        if (catalog != null) {
+            return catalog.shape(shapeId);
+        }
         return of(ShapeRegistry.global()
                 .find(shapeId)
                 .orElseThrow(() -> new IllegalArgumentException("No shape is registered as " + shapeId + ".")));

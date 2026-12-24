@@ -1,12 +1,14 @@
 package cm.linked.query;
 
 import cm.linked.shape.PropertyDefinition;
+import cm.linked.shape.ShapeCatalog;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeRegistry;
 import cm.linked.shape.Shape_;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel.Filter;
 import cm.linked.wire.Term;
+import java.util.List;
 import java.util.function.Function;
 
 /**
@@ -81,9 +83,11 @@ public final class Route {
         if (relation.valueShape() != null || relation.valueClass() == null) {
             return relation.valueShape();
         }
-        return ShapeRegistry.global().shapesForClass(relation.valueClass()).stream()
-                .findFirst()
-                .orElse(null);
+        ShapeCatalog catalog = relation.declaringShape().catalog();
+        List<ShapeDefinition> shapes = catalog == null
+                ? ShapeRegistry.global().shapesForClass(relation.valueClass())
+                : catalog.shapesForClass(relation.valueClass());
+        return shapes.stream().findFirst().orElse(null);
     }
 
     /** The filter, for a key to sort by. */
