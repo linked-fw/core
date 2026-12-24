@@ -7,7 +7,7 @@ namespace Linked\Tests\Contract;
 use Linked\GraphDataset;
 use Linked\Query\Query;
 
-final class RoutedStoreOfAll extends RoutedStoreOfTransactions implements GraphDataset
+class RoutedStoreOfAll extends RoutedStoreOfTransactions implements GraphDataset
 {
     public function graphQuery(Query $query): mixed
     {

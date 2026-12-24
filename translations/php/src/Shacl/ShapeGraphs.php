@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Linked\Shacl;
 
 use Linked\Dataset;
-use Linked\Dispatch;
 use Linked\Exception\GraphQueryException;
 use Linked\Exception\ShapeException;
 use Linked\Graph\Content;
+use Linked\Graph\Records;
+use Linked\Graph\Routed;
 use Linked\Graph\ShapesGraph;
 use Linked\GraphDataset;
 use Linked\GraphTargets;
@@ -16,6 +17,7 @@ use Linked\LinkedStorage;
 use Linked\Meta;
 use Linked\Ontology\Shacl;
 use Linked\Shapes;
+use Linked\Warnings;
 
 /**
  * Writes the registered shapes to a store, each package as a whole graph, so that others can read them there.
@@ -26,6 +28,8 @@ use Linked\Shapes;
  * says which graphs those are. It works through a data server, which {@see ShapeSync} does not.
  *
  * It covers what is registered at that moment, so register all shapes first: `Shapes::discover()`.
+ *
+ * @phpstan-import-type Record from Records
  */
 final class ShapeGraphs
 {
@@ -99,59 +103,22 @@ final class ShapeGraphs
         bool $prune = true,
     ): RoutedShapeGraphsResult {
         self::check($packages, $dropOrphans);
-        $datasets = LinkedStorage::isInitialised() ? LinkedStorage::getDatasets() : [];
         [$byPackage, $ofApp] = self::routes();
         $turtleOf = self::turtle();
-        $targets = $failed = $isFailed = [];
-        foreach ($datasets as $id => $dataset) {
-            $members = array_keys(array_filter($byPackage, static fn(array $to) => \in_array($dataset, $to, true)));
+        $routed = new Routed($byPackage, static function (Dataset $dataset, array $members) use ($byPackage, $ofApp, $turtleOf, $packages, $appGraph, $appPackage, $force, $dropOrphans): ?ShapeGraphsResult {
             $hasApp = \in_array($dataset, $ofApp, true);
             if ($members === [] && !$hasApp) {
-                continue;
+                return null;
             }
             $only = $packages !== null ? array_values(array_intersect($members, $packages)) : (\count($members) === \count($byPackage) ? null : $members);
-            try {
-                $sync = new self($dataset, $turtleOf, $only, $hasApp ? $appGraph : null, $appPackage, $force, $dropOrphans);
-                $targets[] = ['dataset' => Dispatch::nameOf($dataset), 'result' => $sync->run()];
-            } catch (\Exception $error) {
-                $failed[] = ['dataset' => Dispatch::nameOf($dataset), 'error' => $error];
-                $isFailed[$id] = true;
-            }
-        }
-        $pruned = $leftovers = [];
-        foreach ($prune && GraphTargets::get()->shapeGraph === GraphTargets::PACKAGE ? array_diff_key($datasets, $isFailed) : [] as $dataset) {
-            if (!$dataset instanceof GraphDataset) {
-                continue;
-            }
-            try {
-                foreach (self::records($dataset) as $graph => $record) {
-                    $package = $record['package'] ?? '';
-                    if (!isset($byPackage[$package]) || $record['packageHashes'] !== [] || $graph !== ShapesGraph::iriFor($package)
-                        || $packages !== null && !\in_array($package, $packages, true) || \in_array($dataset, $byPackage[$package], true)) {
-                        continue;
-                    }
-                    $found = ['dataset' => Dispatch::nameOf($dataset), 'package' => $package, 'graph' => $graph];
-                    if ($dataset === LinkedStorage::getDefaultDataset()) {
-                        ShapesGraph::delete($graph)->exec($dataset);
-                        $pruned[] = $found;
-                    } else {
-                        $leftovers[] = $found;
-                    }
-                }
-            } catch (\Exception $error) {
-                if (!self::isUnsupported($error)) {
-                    $failed[] = ['dataset' => Dispatch::nameOf($dataset), 'error' => $error];
-                }
-            }
-        }
-        if ($leftovers !== []) {
-            trigger_error(\sprintf(
-                'The shapes of these packages no longer go to the dataset that has them: %s. They stay, for another program may use them there. When none does, drop them: ShapesGraph::delete($graph)->exec($dataset).',
-                implode('; ', array_map(static fn(array $found) => \sprintf('<%s> (%s) in %s', $found['graph'], $found['package'], $found['dataset']), $leftovers)),
-            ), \E_USER_WARNING);
+
+            return (new self($dataset, $turtleOf, $only, $hasApp ? $appGraph : null, $appPackage, $force, $dropOrphans))->run();
+        });
+        if ($prune && GraphTargets::get()->shapeGraph === GraphTargets::PACKAGE) {
+            $routed->cleanUp(ShapesGraph::class, $packages);
         }
 
-        return new RoutedShapeGraphsResult($targets, $pruned, $leftovers, $failed);
+        return new RoutedShapeGraphsResult($routed->targets, $routed->pruned, $routed->leftovers, $routed->failed);
     }
 
     /** @param list<string>|null $packages */
@@ -187,33 +154,18 @@ final class ShapeGraphs
     private static function routes(): array
     {
         $all = Shapes::all();
-        $ofShapes = self::datasetsOf(array_filter($all, static fn(Meta\NodeShape $shape) => \in_array($shape->targetClass, self::OF_SHAPES, true)));
+        $ofShapes = Routed::datasetsOf(array_filter($all, static fn(Meta\NodeShape $shape) => \in_array($shape->targetClass, self::OF_SHAPES, true)));
         $byPackage = $owners = [];
         foreach (Shapes::packages() as $package) {
             $shapes = Shapes::ofPackage($package);
-            $byPackage[$package] = [...self::datasetsOf($shapes), ...$ofShapes];
+            $byPackage[$package] = [...Routed::datasetsOf($shapes), ...$ofShapes];
             foreach ($shapes as $shape) {
                 $owners += ShapeData::constraintIris($shape) === [] ? [] : [$shape->id => true];
             }
         }
         $owning = array_filter($all, static fn(Meta\NodeShape $shape) => array_intersect_key(array_column($shape->lineage(), null, 'id'), $owners) !== []);
 
-        return [$byPackage, [...self::datasetsOf($owning), ...$ofShapes]];
-    }
-
-    /**
-     * @param array<Meta\NodeShape> $shapes
-     *
-     * @return list<Dataset>
-     */
-    private static function datasetsOf(array $shapes): array
-    {
-        $datasets = [];
-        foreach ($shapes as $shape) {
-            $datasets[] = $shape->class === null ? null : LinkedStorage::getDatasetForShapeClass($shape->class);
-        }
-
-        return array_values(array_filter($datasets));
+        return [$byPackage, [...Routed::datasetsOf($owning), ...$ofShapes]];
     }
 
     private function run(): ShapeGraphsResult
@@ -221,7 +173,7 @@ final class ShapeGraphs
         $target = GraphTargets::get()->shapeGraph;
         if ($target === GraphTargets::DEFAULT) {
             try {
-                self::warn($target, self::records($this->dataset));
+                self::warn($target, Records::of(ShapesGraph::class, $this->dataset));
             } catch (\Exception) {
                 // Without records there are no graphs of another setting to tell about.
             }
@@ -235,7 +187,7 @@ final class ShapeGraphs
             return $target === GraphTargets::PACKAGE ? $this->toGraphsOfPackages() : $this->toSharedGraph($target);
         } catch (GraphQueryException $error) {
             // A dataset takes queries on whole graphs or it does not: when the first was refused, nothing is written.
-            return !$this->hasWritten && self::isUnsupported($error) ? $this->toDefaultGraph($target, isFallback: true) : throw $error;
+            return !$this->hasWritten && Records::isUnsupported($error) ? $this->toDefaultGraph($target, isFallback: true) : throw $error;
         }
     }
 
@@ -251,7 +203,7 @@ final class ShapeGraphs
 
     private function toGraphsOfPackages(): ShapeGraphsResult
     {
-        $records = self::records($this->dataset);
+        $records = Records::of(ShapesGraph::class, $this->dataset);
         self::warn(GraphTargets::PACKAGE, $records);
         $written = $skipped = $shapes = [];
         foreach ($this->packages() as $package) {
@@ -277,7 +229,7 @@ final class ShapeGraphs
         return new ShapeGraphsResult(GraphTargets::PACKAGE, $written, $skipped, $pruned, \count($inDefault), $app);
     }
 
-    /** @param array<string, array{package: string|null, contentHash: string|null, packageHashes: list<string>}> $records */
+    /** @param array<string, Record> $records */
     private function writeAppGraph(string $graph, array $records): string
     {
         $text = self::singleOwners();
@@ -294,8 +246,8 @@ final class ShapeGraphs
     }
 
     /**
-     * @param array<string, string>                                                                             $record
-     * @param array<string, array{package: string|null, contentHash: string|null, packageHashes: list<string>}> $records
+     * @param array<string, string> $record
+     * @param array<string, Record> $records
      *
      * @return bool whether it had changed
      */
@@ -316,7 +268,7 @@ final class ShapeGraphs
 
     private function toSharedGraph(string $graph): ShapeGraphsResult
     {
-        $records = self::records($this->dataset);
+        $records = Records::of(ShapesGraph::class, $this->dataset);
         $packages = $this->packages();
         $texts = array_map($this->turtleOf, $packages);
         $lines = array_map(static fn(string $package, string $text) => $package . ' ' . self::hash($text), $packages, $texts);
@@ -331,30 +283,9 @@ final class ShapeGraphs
         }
         $content = Content::turtle(implode("\n", [...$texts, ...$owners === null ? [] : [$owners]]));
         $record = ['sources' => array_map(static fn(string $package) => $package . '/' . self::SOURCE, $packages), 'packageHashes' => $lines];
-        $create = fn() => ShapesGraph::create(['id' => $graph, ...$record])->withContent($content, $hash)->exec($this->dataset);
-        $replace = fn() => ShapesGraph::update($record)->for($graph)->replaceContent($content, $hash)->exec($this->dataset);
-        if (isset($records[$graph])) {
-            $replace();
-        } else {
-            try {
-                $create();
-            } catch (GraphQueryException $error) {
-                $error->errorCode === 'graph-exists' ?: throw $error;
-                // Another program made it in the meantime, or it has triples and no record.
-                try {
-                    $replace();
-                } catch (GraphQueryException $error) {
-                    $error->errorCode === 'graph-not-registered' ?: throw $error;
-                    ShapesGraph::delete($graph)->exec($this->dataset);
-                    $create();
-                }
-            }
-        }
-        $before = array_map(static fn(string $line) => explode(' ', $line)[0], $records[$graph]['packageHashes'] ?? []);
-        $pruned = array_values(array_diff(array_unique($before), $packages));
-        sort($pruned, \SORT_STRING);
+        Records::write(ShapesGraph::class, $graph, isset($records[$graph]), [], $record, $content, $hash, $this->dataset);
 
-        return new ShapeGraphsResult($graph, $packages, pruned: $pruned, appGraph: $this->appGraph === null ? null : $app('written'));
+        return new ShapeGraphsResult($graph, $packages, pruned: Records::gone($records[$graph] ?? null, $packages), appGraph: $this->appGraph === null ? null : $app('written'));
     }
 
     /** @return list<string> those to write, sorted */
@@ -375,34 +306,17 @@ final class ShapeGraphs
         return hash('sha256', "linked-shape-graph/1\n" . $turtle);
     }
 
-    /** @return array<string, array{package: string|null, contentHash: string|null, packageHashes: list<string>}> what the dataset says of its graphs of shapes, sorted by their names */
-    private static function records(?Dataset $dataset): array
-    {
-        $records = [];
-        foreach (ShapesGraph::select(static fn($graph) => [$graph->package, $graph->contentHash, $graph->packageHashes])->exec($dataset) as $row) {
-            $records[$row->iri()] = ['package' => $row->package, 'contentHash' => $row->contentHash, 'packageHashes' => $row->packageHashes];
-        }
-        ksort($records, \SORT_STRING);
-
-        return $records;
-    }
-
     /** @param array{packageHashes: list<string>, ...} $record */
     private static function isOfPackage(string $graph, array $record): bool
     {
         return $record['packageHashes'] === [] && preg_match('~/pkg/[^/]+/graph/shapes$~D', $graph) === 1;
     }
 
-    private static function isUnsupported(\Exception $error): bool
-    {
-        return $error instanceof GraphQueryException && $error->errorCode === 'unsupported-query-kind';
-    }
-
     /**
      * Tells about shapes that another setting left in the store. They are not moved.
      *
-     * @param array<string, array{package: string|null, contentHash: string|null, packageHashes: list<string>}> $records
-     * @param int                                                                                               $inDefault how many of the registered shapes are in the default graph
+     * @param array<string, Record> $records
+     * @param int                   $inDefault how many of the registered shapes are in the default graph
      */
     private static function warn(string $target, array $records, int $inDefault = 0): void
     {
@@ -416,7 +330,7 @@ final class ShapeGraphs
             $found[] = \sprintf('the default graph, with %d of the registered shapes', $inDefault);
         }
         if ($found !== []) {
-            trigger_error(\sprintf('Shapes go to "%s" (GraphTargets), and the dataset has some elsewhere as well: %s. They stay as they are; remove them once nothing reads them there.', $target, implode(', ', $found)), \E_USER_WARNING);
+            Warnings::say(\sprintf('Shapes go to "%s" (GraphTargets), and the dataset has some elsewhere as well: %s. They stay as they are; remove them once nothing reads them there.', $target, implode(', ', $found)));
         }
     }
 }

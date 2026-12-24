@@ -26,13 +26,20 @@ class RoutedStore implements Dataset, \Stringable
      * @param list<string> $supports
      * @param list<string> $without  the methods it does not have
      */
-    public static function named(string $name, array $supports, array $without, Exchanges $exchanges): self
+    public static function named(string $name, array $supports, array $without, Exchanges $exchanges, ?string $dataRoot = null): self
     {
         $class = match ($without) {
             [] => RoutedStoreOfAll::class,
             ['graphQuery'] => RoutedStoreOfTransactions::class,
             default => throw new \UnexpectedValueException('No dataset is without ' . implode(', ', $without)),
         };
+
+        if ($dataRoot !== null) {
+            $store = new RoutedStoreWithRoot($name, array_map(QueryFeature::from(...), $supports), $exchanges);
+            $store->root = $dataRoot;
+
+            return $store;
+        }
 
         return new $class($name, array_map(QueryFeature::from(...), $supports), $exchanges);
     }

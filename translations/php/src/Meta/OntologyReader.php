@@ -43,6 +43,10 @@ final class OntologyReader
             throw new ShapeException(\sprintf('%s`data` of "%s" names no files. Leave it out for an ontology without data.', $where, $name));
         }
 
+        if (array_unique($given->data ?? []) !== ($given->data ?? [])) {
+            throw new ShapeException(\sprintf('%s`data` of "%s" names a file twice.', $where, $name));
+        }
+
         return new Registration($package, $name, $namespace, $given->suggestedPrefix, $ontology, $given->data ?? [], \dirname((string) $enum->getFileName()));
     }
 }

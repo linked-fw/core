@@ -7,7 +7,7 @@ namespace Linked\Ontology;
 use Linked\Attribute\Ontology;
 
 /** The terms of Linked itself. */
-#[Ontology(name: 'core', suggestedPrefix: 'core')]
+#[Ontology(name: 'core', suggestedPrefix: 'core', data: ['../../data/core.ttl'])]
 enum LinkedCore: string implements Term
 {
     use Terms;

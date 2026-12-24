@@ -17,8 +17,8 @@ final class PackageRegistry
     /** @var array<string, Package> by namespace prefix */
     private static array $byNamespace = [];
 
-    /** @var array<string, Registration> by package and name */
-    private static array $ontologies = [];
+    /** @var array<string, Registration>|null by package and name; null before the first use, with that of Linked itself from then on */
+    private static ?array $ontologies = null;
 
     private static bool $toleratesUnknown = false;
 
@@ -30,13 +30,19 @@ final class PackageRegistry
 
     public static function addOntology(Registration $ontology): void
     {
-        self::$ontologies[$ontology->packageName . "\0" . $ontology->name] = $ontology;
+        self::$ontologies = [...self::byKey(), $ontology->packageName . "\0" . $ontology->name => $ontology];
     }
 
     /** @return list<Registration> */
     public static function ontologies(): array
     {
-        return [OntologyReader::read(LinkedCore::class, self::CORE), ...array_values(self::$ontologies)];
+        return array_values(self::byKey());
+    }
+
+    /** @return array<string, Registration> */
+    private static function byKey(): array
+    {
+        return self::$ontologies ??= [self::CORE . "\0core" => OntologyReader::read(LinkedCore::class, self::CORE)];
     }
 
     public static function byName(string $name): ?Package

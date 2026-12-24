@@ -13,11 +13,16 @@
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-phpunit": "^2.0",
         "phpunit/phpunit": "^11.5",
+        "pietercolpaert/hardf": "^0.6.3",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.0",
         "symfony/http-client": "^6.4 || ^7.0"
     },
+    "conflict": {
+        "pietercolpaert/hardf": "<0.6"
+    },
     "suggest": {
+        "pietercolpaert/hardf": "To write ontologies to a store: it reads their Turtle files",
         "ext-curl": "To send queries to a data server without an HTTP client of your own",
         "psr/http-client-implementation": "To send them with your own HTTP client, through Psr18Transport",
         "psr/http-factory-implementation": "To send them with your own HTTP client, through Psr18Transport"
