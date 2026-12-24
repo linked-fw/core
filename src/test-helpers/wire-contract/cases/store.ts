@@ -138,6 +138,12 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('redirect', 'a redirect is not followed', [query(SELECT, {status: 302, headers: {location: '{base}/elsewhere'}, body: ''})], {config: {url: '{base}', token: 'secret-1'}}),
     store('redirect-ping', 'nor from `init`', [init({status: 307, headers: {location: '{base}/elsewhere'}, body: ''})]),
     store('closed', 'the connection is cut: nothing is sent again', [query('create/literals', 'closed')]),
+    store('closed-reused', 'a connection that served before is cut after the request: that one is not sent again either', [
+      query(SELECT, ROWS),
+      {...query('create/literals', 'closed'), reused: true},
+      query(SELECT, ROWS),
+      {...query(SELECT, 'closed'), reused: true},
+    ], {note: 'The server has read the request, so it may have carried it out. Many HTTP clients send again on a connection they reused; turn that off.'}),
     store('cut-off', 'the answer breaks off in its body: a write may have been carried out', [
       query(SELECT, {status: 200, body: '[{"id":', cut: true}),
       query('create/literals', {status: 200, body: '{"id":', cut: true}),

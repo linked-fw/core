@@ -10,7 +10,7 @@ One line, no spaces, UTF-8. **Key order is part of the contract**: each envelope
 
 - **Strings**: `"` → `\"`, `\` → `\\`, U+0008 `\b`, U+0009 `\t`, U+000A `\n`, U+000C `\f`, U+000D `\r`, every other character below U+0020 → `\u00xx` with lowercase hex. A lone surrogate → `\udxxx`, lowercase (a language whose strings cannot hold one cannot express `values.strings/lone-surrogate`). Everything else is written raw: `/`, `<`, `>`, `&`, `'`, U+007F, U+2028, U+2029, all non-ASCII. Turn off the "HTML safe" and "ASCII only" options of your JSON library.
 - **Numbers**: every number is an IEEE double, printed as ECMAScript prints it: the shortest digits that read back as the same double. With `d` the digits and `e` the decimal exponent of the first one (`d.ddd × 10^e`): plain notation when `-7 < e < 21`, otherwise exponent notation `1.5e+300`, `1e-7` (sign always, no leading zeros, no `.0`). So `1.0` → `1`, `1e20` → `100000000000000000000`, `1e21` → `1e+21`, `0.000001` stays, `0.0000001` → `1e-7`. `-0` → `0`. (`values.numbers`)
-- **Dates**: `YYYY-MM-DDTHH:mm:ss.sssZ`, UTC, always three fraction digits, whatever the property's datatype. An `xsd:date` property is no exception: the time of day it is given is written, never cut off or set to midnight, in data and in conditions alike. (A value without a time, `2020-01-01`, is midnight UTC.) Years 0–9999 have four digits; others `±YYYYYY`. (`values.dates`)
+- **Dates**: `YYYY-MM-DDTHH:mm:ss.sssZ`, UTC, always three fraction digits, whatever the property's datatype. An `xsd:date` property is no exception: the time of day it is given is written, never cut off or set to midnight, in data and in conditions alike. (A value without a time, `2020-01-01`, is midnight UTC.) The store keeps the day of the UTC instant, so a day must be written as midnight UTC of it, never as midnight in the time zone of the machine: east of Greenwich that is the day before (`values.dates/date-only-local`, `results.rows/local-day`). Years 0–9999 have four digits; others `±YYYYYY`. (`values.dates`)
 - **Booleans** as they are.
 
 ## 2. Shapes
@@ -738,7 +738,7 @@ A computed value has no property, so no declared datatype. Give it the type its 
 Core hands an answer on as it is. A typed library cannot, so two groups of cases state a rule of the libraries and not of core; they are marked `authored`:
 
 - `results.lenient`: a date as text, a key nobody asked for (ignored), a key that is missing (no value).
-- `results.misfits`: an answer that does not fit is an error that names the field in `misfit`, also in a nested row. Never convert, truncate or drop it silently.
+- `results.misfits`: an answer that does not fit is an error that names the field in `misfit`, also in a nested row; `misfit` is empty when the whole answer is no list of rows, or `null` for a delete. A number beyond the largest double and a grouped row without its count do not fit either. Never convert, truncate or drop it silently.
 
 ### Count, ask, writes
 
@@ -798,7 +798,7 @@ What the published `RemoteDataset` sends and makes of each answer (`store.*`; `s
 | `commit`, `rollback` | the id | nothing |
 
 - **Url and token**: white space around both is dropped, and so are slashes at the end of the url. Without a url nothing is sent: that is an "unreachable" error with status 0. An empty token is none.
-- **Nothing is sent twice.** A write that ends as unreachable with status 0 may have been carried out; say so in your documentation.
+- **Nothing is sent twice**, also not when a connection that was used before closes without an answer (`store.answers/closed-reused`). Many HTTP clients do that on their own. A write that ends as unreachable with status 0 may have been carried out; say so in your documentation.
 - **A redirect is not followed**: the token belongs to this server and to no other. A 3xx is an ordinary error.
 - **`supports`** is always `ask`, `groupBy`, `min` and `max`, also before `init`, and `transactions` once a `ping` listed them; nothing else is taken from that list. So grouped selects and `min`/`max` are sent (`store.features`). The server checks each against the store it routes the query to, and refuses what that one lacks with 501 and the code `unsupported-query-feature` (`store.features/unsupported`). Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the store of `@_linked/server` may expand them itself from the graph registry, which is an optimisation.
 - **`init`** sends `ping` and gives its object. A success is remembered, a failure is not, and two calls at once make one request. An answer of 200 that is no object counts as an empty one.

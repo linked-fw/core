@@ -12,15 +12,15 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | Layer | SPEC | Features | Cases | Where the outcome comes from |
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
-| `results` | 26 | 10 | 108 | core's `SparqlDataset` on an in-memory SPARQL engine; 14 are rules of the libraries, marked `authored` |
+| `results` | 26 | 10 | 116 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
 | `routing` | 27 | 8 | 69 | core's `LinkedStorage` and `Transaction`, on recording stores |
-| `store` | 28 | 8 | 86 | `RemoteDataset` of the coming `@_linked/server` against a local server |
+| `store` | 28 | 8 | 87 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
 | `turtle` | 30 | 4 | 33 | core's Turtle reader |
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
 | `catalogs` | 33 | 5 | 28 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` keeps its 1174 cases unchanged; `shapes` has two more (177), for a shape given as data with empty texts, empty lists, false marks and noughts.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` keeps its 1174 cases unchanged and has two more, for a day given in local time; `shapes` has two more (177), for a shape given as data with empty texts, empty lists, false marks and noughts.
 
 The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version was not raised: that follows when the core fixes are in.
 
@@ -42,14 +42,15 @@ The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime
 14. **The review comments on PR 443** were checked against the code. Taken over: operand counts, dates, nested lists, labels and grouping in the schema; the case folding of patterns; the order of delete and create in a sync. A key of several steps can be grouped by, so that sentence in SPEC was wrong.
 15. **Grouping, `min` and `max` go through the store of a data server.** It always lists `ask`, `groupBy`, `min` and `max`, by the owner's decision, and the server refuses what its own store lacks (501, `unsupported-query-feature`). The generator fails when the store lists anything else. `transactions` waits for `ping`. Everything is upgraded together, so there are no rules for older servers.
 16. **The reference server takes ids the client chose**, where the real one answers 403: tests need known ids. SPEC and its README say so.
+17. **The reference server runs core's SPARQL store on `oxigraph`**, so that example apps work on it; `--store memory` keeps `InMemoryDataset` for transactions. An app gives its shapes and data as files. It gives a node the classes above its own itself, since the engine infers nothing and core counts on a store that does.
 
 ## Checks
 
-The drift test compares every file with what core writes, checks each envelope in every layer against the schema, and the namespace of each vocabulary. A second test runs the queries of the corpus through the reference server. `npm test` runs both.
+The drift test compares every file with what core writes, checks each envelope in every layer against the schema, and the namespace of each vocabulary. A second test runs every query of the corpus through the reference server and lists those core cannot run, and compares the answers of its two stores with those recorded. `npm test` runs both.
 
 ## Open
 
-- Findings 62 to 84 in `docs/backlog/121-dsl-json-encoder-findings.md`.
+- Findings 62 to 87 in `docs/backlog/121-dsl-json-encoder-findings.md`.
 - Routes of shapes to graphs within a store (`setDatasetForShapes(…, {graph})`) are not covered: they act when a store writes SPARQL.
 - When `@_linked/server` is released with this store, compare the released file with the copy and state its version in `STORE_SOURCE`.
 - After the fixes in core: regenerate, raise the contract version, and drop the findings that are fixed.

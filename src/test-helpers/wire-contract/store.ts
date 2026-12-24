@@ -40,6 +40,8 @@ export interface StoreStep {
   args?: string[];
   /** `init` called this often before the first answer. */
   together?: number;
+  /** The request comes on the connection of the step before. */
+  reused?: true;
   answers: Answer[];
 }
 
@@ -99,8 +101,13 @@ class ScriptedServer {
   base = '';
   answers: Answer[] = [];
   exchanges: Exchange[] = [];
+  /** The connection of the last request, and whether the one before came on it too. */
+  private socket?: unknown;
+  reused = false;
   private readonly server = createServer(async (request, response) => {
     const body = await readBody(request);
+    this.reused = this.socket === request.socket;
+    this.socket = request.socket;
     const answer = this.answers.shift();
     const headers = STATED_HEADERS.flatMap((name) => (request.headers[name] === undefined ? [] : [[name, String(request.headers[name])]]));
     this.exchanges.push({request: {method: request.method, path: request.url, headers: Object.fromEntries(headers), body}, answer});
@@ -194,6 +201,8 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
       server.answers = answers.map((answer) => (answer === 'closed' ? answer : {...answer, ...(answer.headers && {headers: JSON.parse(real(JSON.stringify(answer.headers)))})}));
       server.exchanges = [];
       const result: StoreStepResult = {...step, exchanges: [], supports: []};
+      // The client gives a connection back to its pool a moment after the answer.
+      if (step.reused) await new Promise((resolve) => setTimeout(resolve, 50));
       const call = (): Promise<unknown> => {
         if (step.call !== 'query') return store[step.call](...(step.args ?? []));
         const wire = wireOf(corpus, step.query);
@@ -210,6 +219,7 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
       }
       if (server.answers.length > 0) throw new Error(`${id} sent fewer requests than it has answers.`);
       if (server.exchanges.length !== answers.length) throw new Error(`${id} sent more requests than it has answers.`);
+      if (step.reused && !server.reused) throw new Error(`${id} opened a new connection, so it does not show what it says.`);
       result.exchanges = server.exchanges;
       checkSupports(id, store.supports);
       result.supports = [...store.supports];

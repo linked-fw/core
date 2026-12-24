@@ -1,32 +1,43 @@
 # The reference server
 
-A data server for tests: core's `InMemoryDataset` behind the protocol the store of `@_linked/server` speaks (SPEC section 28). It exists so that the libraries of all languages can run their stores against one and the same server. Use it for nothing else: it keeps its data in memory, knows one token, and has no users and no access rules.
+A data server for tests: core's SPARQL store, on the engine `oxigraph` in the same process, behind the protocol the store of `@_linked/server` speaks (SPEC section 28). It exists so that the libraries of all languages, and their example apps, can run against one and the same server. Use it for nothing else: it keeps its data in memory, knows one token, and has no users and no access rules.
 
-It needs Node 22 or later and `@_linked/core`. In core's repository that is the repository itself, compiled:
+It needs Node 22 or later, `@_linked/core` and `oxigraph`. In core's repository that is the repository itself, compiled:
 
 ```bash
 npm ci && npm run compile
 node translations/contract/server/server.mjs --port 0 --token secret --seed
 ```
 
-Elsewhere, install `@_linked/core` where Node finds it from this folder.
+Elsewhere, install `@_linked/core` and `oxigraph` where Node finds them from this folder.
 
 | Option | Meaning |
 | --- | --- |
 | `--port <n>` | The port. `0`, the default, takes a free one |
 | `--token <text>` | Every request must have `Authorization: Bearer <text>`. Without the option none is asked for |
 | `--seed` | Start with the data of `../results-data.json`, which the cases of the layer `results` ask about |
+| `--shapes <file>` | The shapes of an app, beside those of the contract: a JSON list of node shapes in their wire form (SPEC section 21, and `../shapes.json` with `label` for `name`), a date as `{"@date"}` |
+| `--data <file>` | Start with this Turtle. A relation to the class above, `rdfs:subClassOf`, belongs in it |
+| `--store memory` | Core's `InMemoryDataset` instead: it has transactions, and answers fewer queries. The default is `sparql` |
 | `--until-stdin-closes` | Stop when the standard input ends, so that the server does not outlive the test run that started it |
 
 The first line it prints is its address, `http://127.0.0.1:<port>`: that is the `url` of a store. It listens on this machine only. It knows the shapes of `../shapes.json`, as data, and loads the prefixes there. (The fixture `PathNode` is not among them: it has the IRI of a shape of core, which keeps its own.)
 
 `POST /reset` (with the token) ends all transactions and brings back the data it started with. It is not part of the protocol; call it before each test that writes, or start a server for each.
 
-From JavaScript, `createReferenceServer({token, seed})` and `listen(server, port)` do the same without a process.
+From JavaScript, `createReferenceServer({token, seed, store, shapes, data})` (the shapes as a list, the data as text) and `listen(server, port)` do the same without a process.
 
 ## What it answers
 
-`ping`, `beginTransaction`, `commit`, `rollback`, `readQuery`, `createQuery`, `updateQuery` and `deleteQuery`. The cases of the layer `results` with `"reference": true` get the same answer from it as from a SPARQL store, but for the order of rows and values that nobody sorted, and of the keys.
+`ping`, `readQuery`, `createQuery`, `updateQuery`, `deleteQuery`, `graphQuery`, and with `--store memory` `beginTransaction`, `commit` and `rollback`. The cases of the layer `results`, all but the made up ones, get the same answer from it (`"reference": true`), but for the order of rows and values that nobody sorted, and of the keys.
+
+It runs every query of the layer `dsl` but those core cannot turn into SPARQL; `src/tests/wire-contract-server.test.ts` in core lists them. The largest group is `limit` in a sub-select of several subjects. Such a query is answered with 500 and core's message.
+
+An instance of a class is found through the classes above it, as in the stores core expects: after each write a node gets the classes that `rdfs:subClassOf` puts above its own, in the graph that holds the node. They stay when the statement about the class goes. Shapes say nothing of classes here, so put `rdfs:subClassOf` in `--data`.
+
+The store has no name for its default graph: a query that reads it together with others is refused with 501. It has no transactions either (501, `transactions-unsupported`).
+
+### With `--store memory`
 
 `InMemoryDataset` answers a part of what can be asked, and refuses the rest with status 501 rather than answer a part of it: grouping, `min` and `max` with the code `unsupported-query-feature`, as the real server does for a store that lacks them, the others without a code. Refused are:
 
@@ -41,7 +52,9 @@ From JavaScript, `createReferenceServer({token, seed})` and `listen(server, port
 - updates of all nodes or with a condition, computed values in a write, deletes with a condition;
 - a delete of a shape with a property that owns its values (`contains`).
 
-It refuses what the real data server refuses: reads of triples and terms, a context reference (`@ctx`), and a delete with `keepIncoming` (400).
+### With both
+
+The server refuses what the real data server refuses: reads of triples and terms, a context reference (`@ctx`), and a delete with `keepIncoming` (400).
 
 ## Where it differs from the real server
 

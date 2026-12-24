@@ -146,3 +146,11 @@ The store and the server:
 82. *(Fixed on the same branch.)* `graph-not-routed` of the server is not among the codes the store knows as a refusal; it arrives as an ordinary error.
 83. The store has no `replaceDefaultGraphTerms`, so the ontology mode `default` cannot work through a data server.
 84. *(Fixed on the same branch.)* An answer that breaks off while its body is read is not made a `RemoteDatasetUnreachableError`. Read from the code, not run.
+
+## From running every query on the reference server
+
+Every query of the layer `dsl` ran once on `SparqlDataset` over `oxigraph`; `src/tests/wire-contract-server.test.ts` lists those that fail. The invalid SPARQL is that of finding 64, nothing else. Where `InMemoryDataset` answers too, the answers and the data after each write were compared, which gave these.
+
+85. **A property without a value changes the outcome of `not` and `every`.** `not(name = 'Moa' and hobby = 'Go')` leaves out a person without a hobby, though the name alone already makes it true (`where.logic/not-and`, `fixtures.queries/where-expr-not`); `where.logic/not-or` leaves the same person out. `InMemoryDataset` finds them in all three. And `every` counts a member without the property as fitting: `friends.every(isRealPerson = true)` and `friends.every(isRealPerson = false)` both hold for the same person.
+86. **A delete of all nodes of a shape leaves them in lists.** `references` still names a deleted person after `delete/all`; `InMemoryDataset` takes them out.
+87. **The path `rdf:rest*` of a list is written with the prefixes of the moment the module loads** (`REST_STAR` in `src/sparql/irToAlgebra.ts`). When a map with `rdf` is loaded before core and another without it later, every select of a list property is invalid SPARQL.

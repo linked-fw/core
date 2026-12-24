@@ -24,7 +24,8 @@
           "id": "linked://tmp/entities/p4",
           "first": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.min-max/numbers",
@@ -48,7 +49,8 @@
           "low": null,
           "high": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.min-max/largest",
@@ -67,7 +69,8 @@
           "id": "linked://tmp/entities/m2",
           "best": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.min-max/single",
@@ -89,14 +92,16 @@
             "@value": "10"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.min-max/where",
       "title": "in a condition",
       "query": "expr.aggregates/where",
       "answer": "[]",
-      "value": []
+      "value": [],
+      "reference": true
     }
   ]
 }

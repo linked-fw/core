@@ -25,6 +25,9 @@ export const whereFeatures = [
     wire('date', 'an xsd:date property still writes the full timestamp', () =>
       Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2020-06-15'))),
     ),
+    wire('date-only-local', 'an xsd:date given as a local midnight asks for the day before', () =>
+      Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-02-29T00:00:00+02:00'))),
+    ),
     wire('node', 'a node', () => Person.select((p) => p.name).where((p) => p.bestFriend.equals(entity('p3')))),
     wire('subject', 'the subject: the empty path', () => Person.select((p) => p.name).where((p) => p.equals(entity('p1')))),
     wire('nested', 'a nested path', () => Person.select((p) => p.name).where((p) => p.bestFriend.name.equals('Moa'))),

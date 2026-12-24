@@ -204,7 +204,8 @@
           "bestFriend": null,
           "friends": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.labels/subselect",
@@ -243,6 +244,7 @@
           "friends": []
         }
       ],
+      "reference": true,
       "note": "The name in the query is not in the answer: core names a relation by its property."
     },
     {
@@ -272,6 +274,7 @@
           "friends": []
         }
       ],
+      "reference": true,
       "note": "The name in the query is not in the answer: core names a relation by its property."
     },
     {
@@ -308,7 +311,8 @@
             "@value": "9"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.labels/computed-named",
@@ -348,7 +352,8 @@
             "@value": "9"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.labels/size",
@@ -400,7 +405,8 @@
             "@value": "0"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.labels/size-named",
@@ -436,7 +442,8 @@
             "@value": "0"
           }
         }
-      ]
+      ],
+      "reference": true
     }
   ]
 }

@@ -1,8 +1,10 @@
 /**
- * The reference server: core's `InMemoryDataset` behind the protocol of a data server, so that the
- * libraries of all languages can run against one and the same store. For tests only; see README.md.
+ * The reference server: a store of core behind the protocol of a data server, so that the libraries
+ * of all languages, and their example apps, can run against one and the same store. For tests only;
+ * see README.md.
  *
  *     node server.mjs --port 0 --token secret --seed
+ *     node server.mjs --shapes app-shapes.json --data app-data.ttl
  *
  * prints its address, `http://127.0.0.1:<port>`, as the first line.
  */
@@ -14,10 +16,11 @@ import {parseArgs} from 'node:util';
 import '@_linked/core';
 import {InMemoryDataset} from '@_linked/core/memory/InMemoryDataset';
 import {fromJSON} from '@_linked/core/queries/fromJSON';
-import {parseGraphQuery} from '@_linked/core/queries/graphQuery';
+import {isGraphQueryError, parseGraphQuery} from '@_linked/core/queries/graphQuery';
 import {assertQuerySupported} from '@_linked/core/queries/queryDispatch';
 import {readKindOf, readKindOfJSON} from '@_linked/core/queries/readQuery';
 import {fromWire} from '@_linked/core/shapes/nodeShapeWire';
+import {SparqlDataset} from '@_linked/core/sparql/SparqlDataset';
 import {Prefix} from '@_linked/core/utils/Prefix';
 import {ShapeCatalog} from '@_linked/core/utils/ShapeCatalog';
 
@@ -33,21 +36,69 @@ class Refusal extends Error {
 
 const readJson = (name) => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'));
 
-/** The shapes of the contract, as data. */
-function contractCatalog(shapes) {
-  const untag = (value) => (value && typeof value === 'object' && '@date' in value ? new Date(value['@date']) : value);
-  const own = shapes.filter(({builtIn}) => !builtIn);
-  return ShapeCatalog.from(
-    own.map(({name, package: _package, ts, labels, propertyShapes, ...shape}) =>
-      fromWire({
-        ...shape,
-        label: name,
-        propertyShapes: propertyShapes.map((property) =>
-          Object.fromEntries(Object.entries(property).map(([key, value]) => [key, untag(value)])),
-        ),
-      }),
+/** A node shape in its wire form, with each date as `{"@date"}`, as data. */
+function shapeOf({propertyShapes = [], ...shape}) {
+  const untag = (value) => {
+    if (Array.isArray(value)) return value.map(untag);
+    return value && typeof value === 'object' && '@date' in value ? new Date(value['@date']) : value;
+  };
+  return fromWire({
+    ...shape,
+    propertyShapes: propertyShapes.map((property) =>
+      Object.fromEntries(Object.entries(property).map(([key, value]) => [key, untag(value)])),
     ),
-  );
+  });
+}
+
+/** The shapes of the contract and, before one with the same IRI, those of the app. */
+function catalogOf(contractShapes, appShapes) {
+  const given = new Set(appShapes.map(({id}) => id));
+  const contract = contractShapes
+    .filter(({id, builtIn}) => !builtIn && !given.has(id))
+    .map(({name, package: _package, ts, labels, ...shape}) => shapeOf({...shape, label: name}));
+  return ShapeCatalog.from([...contract, ...appShapes.map(shapeOf)]);
+}
+
+const SUBCLASS_OF = 'http://www.w3.org/2000/01/rdf-schema#subClassOf';
+const SUPER = `{ ?class <${SUBCLASS_OF}>+ ?super } UNION { GRAPH ?any { ?class <${SUBCLASS_OF}>+ ?super } } FILTER(isIRI(?super))`;
+
+/** Core's SPARQL store on an engine in this process. Like the stores core expects, it finds the instances of subclasses. */
+class SparqlStore extends SparqlDataset {
+  /** @param {typeof import('oxigraph')} engine */
+  constructor(engine, turtle) {
+    super();
+    this.engine = engine;
+    this.store = new engine.Store();
+    if (turtle) this.store.load(turtle, {format: 'text/turtle'});
+    this.infer();
+  }
+
+  /** Give each node the classes above its own, where some triple says that a class has one. */
+  infer() {
+    if (this.store.match(null, this.engine.namedNode(SUBCLASS_OF), null, null).length === 0) return;
+    this.store.update(`INSERT { ?x a ?super } WHERE { ?x a ?class . ${SUPER} }`);
+    this.store.update(`INSERT { GRAPH ?g { ?x a ?super } } WHERE { GRAPH ?g { ?x a ?class } ${SUPER} }`);
+  }
+
+  async executeSparqlSelect(sparql) {
+    return JSON.parse(this.store.query(sparql, {results_format: 'json'}));
+  }
+
+  async executeSparqlUpdate(sparql) {
+    this.store.update(sparql);
+    this.infer();
+  }
+}
+
+/** Makes an empty store, or one with the data of an app. */
+async function storeMaker(kind, turtle) {
+  if (kind === 'sparql') {
+    const {default: engine} = await import('oxigraph');
+    return () => new SparqlStore(engine, turtle);
+  }
+  if (kind !== 'memory') throw new Error(`There is no store '${kind}': 'sparql' or 'memory'.`);
+  if (turtle) throw new Error("The store 'memory' does not read Turtle.");
+  return () => new InMemoryDataset({id: 'reference'});
 }
 
 function hasContext(value) {
@@ -99,9 +150,18 @@ function supported(dataset, query) {
   return query;
 }
 
+const GRAPH_REFUSALS = {
+  'unsupported-query-kind': 501,
+  'graph-name-read-only': 400,
+  'graph-not-registered': 409,
+  'graph-exists': 409,
+  'graph-not-routed': 400,
+};
+
 /** The same status and code for a failure as the data server of `@_linked/server`. */
 function refusalOf(error) {
   if (error instanceof Refusal) return error;
+  if (isGraphQueryError(error)) return new Refusal(GRAPH_REFUSALS[error.code] ?? 400, error.message, error.code);
   if (error?.name === 'InMemoryQueryRefusal') return new Refusal(501, error.message);
   if (/ is unknown or expired\.$/.test(error?.message)) return new Refusal(409, error.message, 'transaction-unknown');
   return new Refusal(500, error?.message ?? String(error));
@@ -119,32 +179,39 @@ function toJson(value) {
 }
 
 class Store {
-  constructor(catalog, seed) {
+  constructor(make, catalog, seed) {
+    this.make = make;
     this.catalog = catalog;
     this.seed = seed;
   }
 
+  get transactions() {
+    return this.dataset.supports.includes('transactions');
+  }
+
   async reset() {
-    this.dataset = new InMemoryDataset({id: 'reference'});
+    this.dataset = this.make();
     for (const wire of this.seed) await this.dataset.createQuery(decode(JSON.parse(wire), this.catalog));
   }
 
   ping() {
-    return {ok: true, supports: ['transactions']};
+    return {ok: true, supports: this.transactions ? ['transactions'] : []};
   }
 
   beginTransaction() {
+    if (!this.transactions) throw new Refusal(501, 'This store has no transactions: start the server with --store memory', 'transactions-unsupported');
     return this.dataset.beginTransaction();
   }
 
   async commit(txId) {
     this.checkTxId(txId);
+    this.refuseUnknown(txId);
     await this.dataset.commit(txId);
   }
 
   async rollback(txId) {
     this.checkTxId(txId);
-    await this.dataset.rollback(txId);
+    if (this.transactions) await this.dataset.rollback(txId);
   }
 
   readQuery(json) {
@@ -168,12 +235,20 @@ class Store {
       await this.abandon(json);
       throw new Refusal(400, 'A graph query does not run in a transaction');
     }
+    let query;
     try {
-      parseGraphQuery(json);
-    } catch {
+      query = parseGraphQuery(json);
+    } catch (error) {
+      if (isGraphQueryError(error)) throw error;
       throw new Refusal(400, 'Invalid graph query');
     }
-    throw new Refusal(501, 'This server has no named graphs', 'unsupported-query-kind');
+    if (!this.dataset.graphQuery) throw new Refusal(501, 'This store has no named graphs', 'unsupported-query-kind');
+    return this.dataset.graphQuery(query);
+  }
+
+  /** Without transactions, no id is one. */
+  refuseUnknown(txId) {
+    if (!this.transactions) throw new Refusal(409, `Transaction ${txId} is unknown`, 'transaction-unknown');
   }
 
   checkTxId(txId) {
@@ -183,6 +258,7 @@ class Store {
   /** A query that fails ends its transaction. */
   async query(json, run) {
     try {
+      if (typeof json?.txId === 'string') this.refuseUnknown(json.txId);
       return await run();
     } catch (error) {
       await this.abandon(json);
@@ -191,7 +267,7 @@ class Store {
   }
 
   async abandon(json) {
-    if (typeof json?.txId === 'string') await this.dataset.rollback(json.txId);
+    if (this.transactions && typeof json?.txId === 'string') await this.dataset.rollback(json.txId);
   }
 }
 
@@ -226,13 +302,16 @@ async function answer(store, token, request) {
 /**
  * A server that is not listening yet.
  *
- * @param {{token?: string, seed?: boolean}} options `token`: required as bearer token; `seed`: start,
- *   and start again at `/reset`, with the data of `results-data.json`.
+ * @param {{token?: string, store?: 'sparql' | 'memory', seed?: boolean, shapes?: object[], data?: string}} options
+ *   `token`: required as bearer token. `store`: core's SPARQL store on an engine in this process, or
+ *   its `InMemoryDataset`, which has transactions and answers fewer queries. `shapes`: those of an
+ *   app, in their wire form. The server starts, and starts again at `/reset`, with the data of
+ *   `results-data.json` when `seed` is set, and with `data`, which is Turtle.
  */
-export async function createReferenceServer({token, seed = false} = {}) {
+export async function createReferenceServer({token, store: kind = 'sparql', seed = false, shapes: appShapes = [], data} = {}) {
   const {prefixes, shapes} = readJson('shapes.json');
   Prefix.load(prefixes);
-  const store = new Store(contractCatalog(shapes), seed ? readJson('results-data.json').creates : []);
+  const store = new Store(await storeMaker(kind, data), catalogOf(shapes, appShapes), seed ? readJson('results-data.json').creates : []);
   await store.reset();
   return createServer(async (request, response) => {
     let [status, body] = [200, undefined];
@@ -260,11 +339,17 @@ async function main() {
     options: {
       port: {type: 'string', default: '0'},
       token: {type: 'string'},
+      store: {type: 'string', default: 'sparql'},
       seed: {type: 'boolean', default: false},
+      shapes: {type: 'string'},
+      data: {type: 'string'},
       'until-stdin-closes': {type: 'boolean', default: false},
     },
   });
-  const server = await createReferenceServer(values);
+  const shapes = values.shapes && JSON.parse(readFileSync(values.shapes, 'utf8'));
+  if (shapes && !Array.isArray(shapes)) throw new Error(`${values.shapes} is not a list of node shapes.`);
+  const data = values.data && readFileSync(values.data, 'utf8');
+  const server = await createReferenceServer({...values, shapes, data});
   console.log(await listen(server, Number(values.port)));
   if (values['until-stdin-closes']) process.stdin.resume().once('end', () => process.exit(0));
 }

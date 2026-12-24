@@ -75,8 +75,8 @@ export interface ResultCaseDefinition {
   /** The id of a case of the `dsl` layer. */
   query: string;
   note?: string;
-  /** An answer no store of core gives, and what the library does with it. */
-  authored?: {answer: unknown; value?: unknown; misfit?: string};
+  /** An answer no store of core gives (as `text` when JavaScript cannot write it), and what the library does with it. */
+  authored?: {answer?: unknown; text?: string; value?: unknown; misfit?: string};
 }
 
 export interface ResultCaseResult {
@@ -87,7 +87,7 @@ export interface ResultCaseResult {
   answer: string;
   /** The typed value, unless the answer does not fit. */
   value?: unknown;
-  /** The label of the field that does not fit. */
+  /** The label of the field that does not fit; empty for the answer as a whole. */
   misfit?: string;
   /** The answer is made up: no store of core gives it. */
   authored?: true;
@@ -121,19 +121,18 @@ const unordered = (value: unknown): unknown =>
       ? Object.fromEntries(Object.entries(entriesOf(value, unordered)).sort(([a], [b]) => compare(a, b)))
       : value;
 
-/** Whether `InMemoryDataset`, and so the reference server, answers the query, and as recorded. */
-async function answeredInMemory(id: string, wire: string, seed: Seed, answer: string): Promise<boolean> {
+/** The reference server can run on `InMemoryDataset` too: it answers as recorded, or refuses. */
+async function checkInMemory(id: string, wire: string, seed: Seed, answer: string): Promise<void> {
   const store = await seeded(new InMemoryDataset(), seed);
   let own: unknown;
   try {
     own = await (store[methodOf(wire)] as (query: unknown) => Promise<unknown>)(decode(wire));
   } catch (error) {
-    if (error instanceof InMemoryQueryRefusal) return false;
+    if (error instanceof InMemoryQueryRefusal) return;
     throw error;
   }
   const [a, b] = [serverJson(own), answer].map((json) => JSON.stringify(unordered(JSON.parse(json))));
   if (a !== b) throw new Error(`${id}: InMemoryDataset answers ${a}, SparqlDataset ${b}.`);
-  return true;
 }
 
 export async function runResultCase(id: string, definition: ResultCaseDefinition, corpus: Corpus, seed: Seed): Promise<ResultCaseResult> {
@@ -141,8 +140,8 @@ export async function runResultCase(id: string, definition: ResultCaseDefinition
   const wire = wireOf(corpus, query);
   const rest = note ? {note} : {};
   if (authored) {
-    const {answer, ...outcome} = authored;
-    return {id, title, query, answer: JSON.stringify(answer), ...outcome, authored: true, ...rest};
+    const {answer, text, ...outcome} = authored;
+    return {id, title, query, answer: text ?? JSON.stringify(answer), ...outcome, authored: true, ...rest};
   }
   const {warn} = console;
   // An update that matches no node is said on the console, by each store.
@@ -158,8 +157,8 @@ export async function runResultCase(id: string, definition: ResultCaseDefinition
     const value = method === 'readQuery' ? typed(result, await run(true)) : given(result);
     const answer = serverJson(result);
     if (/_[0-9A-HJKMNP-TV-Z]{26}"/.test(answer)) throw new Error(`${id}: the store made an id, so the answer differs each time.`);
-    const reference = await answeredInMemory(id, wire, seed, answer);
-    return {id, title, query, answer, value, ...(reference && {reference}), ...rest};
+    await checkInMemory(id, wire, seed, answer);
+    return {id, title, query, answer, value, reference: true, ...rest};
   } finally {
     console.warn = warn;
   }

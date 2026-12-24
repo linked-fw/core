@@ -30,7 +30,8 @@
           "id": "linked://tmp/entities/p4",
           "bestFriend": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/path-set",
@@ -68,7 +69,8 @@
           "id": "linked://tmp/entities/p4",
           "friends": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/deep",
@@ -109,7 +111,8 @@
           "id": "linked://tmp/entities/p4",
           "friends": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/mixed",
@@ -167,6 +170,7 @@
           "bestFriend": null
         }
       ],
+      "reference": true,
       "note": "Fields of the subject come before nested rows, whatever the order in the query."
     },
     {
@@ -208,7 +212,8 @@
           "id": "linked://tmp/entities/p4",
           "friends": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/subselect-single",
@@ -240,7 +245,8 @@
           "id": "linked://tmp/entities/p4",
           "bestFriend": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/subselect-deep",
@@ -281,7 +287,8 @@
           "id": "linked://tmp/entities/p4",
           "friends": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/subselect-dates",
@@ -331,7 +338,8 @@
           "id": "linked://tmp/entities/p4",
           "friends": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/subselect-one",
@@ -352,7 +360,8 @@
             "hobby": "Jogging"
           }
         ]
-      }
+      },
+      "reference": true
     },
     {
       "id": "results.nested/siblings",
@@ -404,7 +413,8 @@
           "friends": [],
           "bestFriend": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/empty",
@@ -476,7 +486,8 @@
           "id": "linked://tmp/entities/p4",
           "friends": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/filtered-text",
@@ -500,7 +511,8 @@
           "id": "linked://tmp/entities/p4",
           "hobby": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/cast",
@@ -541,7 +553,8 @@
           "id": "linked://tmp/entities/p4",
           "pets": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/size",
@@ -591,7 +604,8 @@
           "id": "linked://tmp/entities/p4",
           "friends": []
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.nested/list",
@@ -612,7 +626,8 @@
           "id": "linked://tmp/entities/a2",
           "related": []
         }
-      ]
+      ],
+      "reference": true
     }
   ]
 }

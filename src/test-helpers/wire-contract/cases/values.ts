@@ -39,6 +39,9 @@ export const valueFeatures = [
     wire('early-year', 'years have four digits', () => Person.create({birthDate: new Date('0099-03-01T00:00:00Z')})),
     wire('date-only-datatype', 'an xsd:date property writes the same form', () => Metric.create({joinedOn: new Date('2024-12-31')})),
     wire('date-only-with-time', 'also when it holds a time of day: nothing is cut off', () => Metric.create({joinedOn: new Date('2024-12-31T14:30:00Z')})),
+    wire('date-only-local', 'an xsd:date given as midnight two hours east of Greenwich: the day before', () =>
+      Metric.create({id: entity('m3').id, joinedOn: new Date('2024-12-31T00:00:00+02:00')} as any),
+      '`xsd:date` keeps the day of the UTC instant. A local midnight (`new Date(2024, 11, 31)`) east of Greenwich is the day before; west of it the day is right by luck. Make a day from midnight UTC: `new Date(\'2024-12-31\')`. A language with a type for a day writes midnight UTC of it, whatever the time zone of the machine.'),
     wire('time', 'an xsd:time value is a string', () => Article.update({embargo: '14:30:00.250Z'}).for(entity('a1'))),
   ]),
   feature('values.booleans', 'Booleans', [

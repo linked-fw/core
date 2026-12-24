@@ -76,6 +76,7 @@ const madeUp = (
 ): ResultCaseDefinition => ({id, title, query, authored, note});
 
 const NAME_LOST = 'The name in the query is not in the answer: core names a relation by its property.';
+const LOCAL_DAY = 'The node has the day 2024-02-29. Midnight of it two hours east of Greenwich is 2024-02-28 in UTC, so nothing matches.';
 const LIBRARY_RULE = 'A rule of the libraries. Core hands the answer on as it is.';
 
 const row = (id: string, fields: object) => ({id: at(id), ...fields});
@@ -133,6 +134,7 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('for-all-no-match', 'a subject that is not there has no row', 'select.target/several-strings'),
     result('one', '`.one` of a sorted select', 'select.target/one-filtered'),
     result('none', 'no match is an empty list', 'select.combinations/named-where-mixed'),
+    result('local-day', 'a day given as a local time matches the day before', 'where.equals/date-only-local', LOCAL_DAY),
     result('sorted', 'sorted rows keep the order of the answer', 'select.sort/descending'),
   ]),
   dataFeature('results.grouped', 'Grouped rows', [
@@ -172,6 +174,7 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
   ]),
   dataFeature('results.writes', 'What a write answers', [
     result('create', 'the new node: its id and the fields as they were given', 'create/with-id'),
+    result('create-local-day', 'a day given as a local time: the instant comes back, the store keeps the day before', 'values.dates/date-only-local', 'Stored is `"2024-12-30"^^xsd:date`.'),
     result('create-prefixed', 'nested nodes, and ids as they were written', 'create/prefixed-ids'),
     result('update', 'the fields that were given', 'update/several'),
     result('update-date', 'a date comes back as it was given', 'update/date'),
@@ -219,6 +222,12 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     madeUp('list-for-one', 'a list where one value belongs', 'select.fields/literal', {answer: [row('p1', {name: ['Semmy']})], misfit: 'name'}, LIBRARY_RULE),
     madeUp('text-for-node', 'a text where a node belongs', 'select.fields/relation', {answer: [row('p1', {bestFriend: 'Moa'})], misfit: 'bestFriend'}, LIBRARY_RULE),
     madeUp('nested', 'in a nested row', 'select.combinations/subselect-three', {answer: [row('p1', {friends: [row('p2', {name: 'Moa', hobby: null, birthDate: 5})]})], misfit: 'birthDate'}, LIBRARY_RULE),
+    madeUp('object-for-list', 'an object where a list belongs', 'select.fields/literal-set', {answer: [row('p1', {nickNames: {}})], misfit: 'nickNames'}, LIBRARY_RULE),
+    madeUp('object-for-rows', 'an object where the rows belong', 'select.fields/literal', {answer: {}, misfit: ''}, LIBRARY_RULE),
+    madeUp('too-large', 'a number no double can hold', 'select.fields/every-datatype', {text: `[{"id":"${at('m1')}","rating":1e400}]`, misfit: 'rating'}, `${LIBRARY_RULE} JavaScript reads it as infinity.`),
+    madeUp('no-count', 'a grouped row without its count', 'group-by/count', {answer: [{hobby: 'Chess'}], misfit: 'n'}, `${LIBRARY_RULE} A count is never missing, unlike a property (\`results.lenient/missing-key\`).`),
+    madeUp('null-count', 'nor is it `null`', 'group-by/count', {answer: [{hobby: 'Chess', n: null}], misfit: 'n'}, LIBRARY_RULE),
+    madeUp('null-delete', 'no answer to a delete by id', 'delete/several', {answer: null, misfit: ''}, `${LIBRARY_RULE} A server says which nodes it deleted; \`null\` leaves open whether it did anything.`),
     madeUp('no-id', 'a row without an id', 'select.fields/literal', {answer: [{name: 'Semmy'}], misfit: 'id'}, LIBRARY_RULE),
   ]),
 ];

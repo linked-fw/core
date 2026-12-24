@@ -29,7 +29,8 @@
             "@value": "1"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/two-keys",
@@ -69,7 +70,8 @@
             "@value": "1"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/relation-key",
@@ -102,7 +104,8 @@
             "@value": "1"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/dates",
@@ -131,7 +134,8 @@
           "first": null,
           "last": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/ordered",
@@ -160,7 +164,8 @@
             "@value": "1"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/number-key",
@@ -185,7 +190,8 @@
             "@value": "3"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/computed",
@@ -214,7 +220,8 @@
             "@value": "4"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/key-only",
@@ -231,7 +238,8 @@
         {
           "hobby": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/nested-key",
@@ -260,7 +268,8 @@
             "@value": "2"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/set-key",
@@ -289,7 +298,8 @@
             "@value": "3"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/subject-key",
@@ -333,7 +343,8 @@
             "@value": "0"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/size",
@@ -362,7 +373,8 @@
             "@value": "0"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/max",
@@ -385,7 +397,8 @@
           "hobby": null,
           "last": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/having",
@@ -400,14 +413,16 @@
             "@value": "2"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/having-none",
       "title": "no group left",
       "query": "group-by/having-date",
       "answer": "[]",
-      "value": []
+      "value": [],
+      "reference": true
     },
     {
       "id": "results.grouped/list",
@@ -436,7 +451,8 @@
             "@value": "2"
           }
         }
-      ]
+      ],
+      "reference": true
     }
   ]
 }

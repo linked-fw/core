@@ -84,6 +84,60 @@
       "note": "A rule of the libraries. Core hands the answer on as it is."
     },
     {
+      "id": "results.misfits/object-for-list",
+      "title": "an object where a list belongs",
+      "query": "select.fields/literal-set",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"nickNames\":{}}]",
+      "misfit": "nickNames",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/object-for-rows",
+      "title": "an object where the rows belong",
+      "query": "select.fields/literal",
+      "answer": "{}",
+      "misfit": "",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/too-large",
+      "title": "a number no double can hold",
+      "query": "select.fields/every-datatype",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"rating\":1e400}]",
+      "misfit": "rating",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is. JavaScript reads it as infinity."
+    },
+    {
+      "id": "results.misfits/no-count",
+      "title": "a grouped row without its count",
+      "query": "group-by/count",
+      "answer": "[{\"hobby\":\"Chess\"}]",
+      "misfit": "n",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is. A count is never missing, unlike a property (`results.lenient/missing-key`)."
+    },
+    {
+      "id": "results.misfits/null-count",
+      "title": "nor is it `null`",
+      "query": "group-by/count",
+      "answer": "[{\"hobby\":\"Chess\",\"n\":null}]",
+      "misfit": "n",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/null-delete",
+      "title": "no answer to a delete by id",
+      "query": "delete/several",
+      "answer": "null",
+      "misfit": "",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is. A server says which nodes it deleted; `null` leaves open whether it did anything."
+    },
+    {
       "id": "results.misfits/no-id",
       "title": "a row without an id",
       "query": "select.fields/literal",

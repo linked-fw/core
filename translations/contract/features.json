@@ -618,6 +618,7 @@
         "where.equals/boolean-false",
         "where.equals/date-time",
         "where.equals/date",
+        "where.equals/date-only-local",
         "where.equals/node",
         "where.equals/subject",
         "where.equals/nested",
@@ -1166,6 +1167,7 @@
         "values.dates/early-year",
         "values.dates/date-only-datatype",
         "values.dates/date-only-with-time",
+        "values.dates/date-only-local",
         "values.dates/time"
       ]
     },
@@ -2324,6 +2326,7 @@
         "results.rows/for-all-no-match",
         "results.rows/one",
         "results.rows/none",
+        "results.rows/local-day",
         "results.rows/sorted"
       ]
     },
@@ -2383,6 +2386,7 @@
       "title": "What a write answers",
       "cases": [
         "results.writes/create",
+        "results.writes/create-local-day",
         "results.writes/create-prefixed",
         "results.writes/update",
         "results.writes/update-date",
@@ -2428,6 +2432,12 @@
         "results.misfits/list-for-one",
         "results.misfits/text-for-node",
         "results.misfits/nested",
+        "results.misfits/object-for-list",
+        "results.misfits/object-for-rows",
+        "results.misfits/too-large",
+        "results.misfits/no-count",
+        "results.misfits/null-count",
+        "results.misfits/null-delete",
         "results.misfits/no-id"
       ]
     },
@@ -2540,6 +2550,7 @@
         "store.answers/redirect",
         "store.answers/redirect-ping",
         "store.answers/closed",
+        "store.answers/closed-reused",
         "store.answers/cut-off",
         "store.answers/cut-off-status",
         "store.answers/cut-off-ping",

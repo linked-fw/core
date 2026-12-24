@@ -15,7 +15,8 @@
       "title": "nothing to count",
       "query": "count/graphs",
       "answer": "0",
-      "value": 0
+      "value": 0,
+      "reference": true
     },
     {
       "id": "results.scalars/ask",
@@ -61,7 +62,8 @@
             "@value": "1e+22"
           }
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.scalars/computed-year",
@@ -91,7 +93,8 @@
           "id": "linked://tmp/entities/p4",
           "x": null
         }
-      ]
+      ],
+      "reference": true
     },
     {
       "id": "results.scalars/computed-boolean",
@@ -123,7 +126,8 @@
           "y": true,
           "z": null
         }
-      ]
+      ],
+      "reference": true
     }
   ]
 }

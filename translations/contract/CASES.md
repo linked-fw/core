@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1174 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1176 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -36,7 +36,7 @@ Generated from core by `npm run contract:update`; do not edit. 1174 cases. The J
 - [`select.combinations`](#selectcombinations) Features together (17)
 - [`select.list-refusals`](#selectlist-refusals) What a list property cannot do (6)
 - [`transactions`](#transactions) Queries that run in a store transaction (8)
-- [`where.equals`](#whereequals) Equality (22)
+- [`where.equals`](#whereequals) Equality (23)
 - [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
 - [`where.compare`](#wherecompare) Comparison operators (21)
 - [`where.one-of`](#whereone-of) Membership (15)
@@ -63,7 +63,7 @@ Generated from core by `npm run contract:update`; do not edit. 1174 cases. The J
 - [`expr.where`](#exprwhere) Computed conditions (10)
 - [`values.numbers`](#valuesnumbers) How numbers are written (12)
 - [`values.strings`](#valuesstrings) How strings are written (10)
-- [`values.dates`](#valuesdates) How dates are written (8)
+- [`values.dates`](#valuesdates) How dates are written (9)
 - [`values.booleans`](#valuesbooleans) Booleans (2)
 - [`create`](#create) Creating nodes (24)
 - [`create.nested`](#createnested) Creating nodes inside nodes (15)
@@ -7203,6 +7203,29 @@ Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2020-06-1
   "where": {
     "joinedOn": {
       "@date": "2020-06-15T00:00:00.000Z"
+    }
+  }
+}
+```
+
+#### `where.equals/date-only-local`
+
+An xsd:date given as a local midnight asks for the day before.
+
+```ts
+Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-02-29T00:00:00+02:00')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "fields": [
+    "count"
+  ],
+  "where": {
+    "joinedOn": {
+      "@date": "2024-02-28T22:00:00.000Z"
     }
   }
 }
@@ -16943,6 +16966,30 @@ Metric.create({joinedOn: new Date('2024-12-31T14:30:00Z')})
   }
 }
 ```
+
+#### `values.dates/date-only-local`
+
+An xsd:date given as midnight two hours east of Greenwich: the day before.
+
+```ts
+Metric.create({id: entity('m3').id, joinedOn: new Date('2024-12-31T00:00:00+02:00')} as any)
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "data": {
+    "__id": "linked://tmp/entities/m3",
+    "joinedOn": {
+      "@date": "2024-12-30T22:00:00.000Z"
+    }
+  }
+}
+```
+
+`xsd:date` keeps the day of the UTC instant. A local midnight (`new Date(2024, 11, 31)`) east of Greenwich is the day before; west of it the day is right by luck. Make a day from midnight UTC: `new Date('2024-12-31')`. A language with a type for a day writes midnight UTC of it, whatever the time zone of the machine.
 
 #### `values.dates/time`
 

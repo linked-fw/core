@@ -4,6 +4,7 @@ import type {Server} from 'node:http';
 import {join} from 'node:path';
 import type {ResultCaseResult} from '../test-helpers/wire-contract/results';
 import type {CaseResult} from '../test-helpers/wire-contract/run';
+import {Prefix} from '../utils/Prefix';
 
 /**
  * The reference server of the wire contract, as a library uses it: the store of `@_linked/server` talks to it
@@ -24,17 +25,23 @@ const METHODS: Record<string, string> = {create: 'createQuery', update: 'updateQ
 let server: Server;
 let url: string;
 let store: any;
+let memory: any;
+let memoryUrl: string;
+let memoryServer: Server;
+let createReferenceServer: (options: object) => Promise<Server>;
+let listen: (server: Server) => Promise<string>;
 
 /** Send an envelope with the store of `@_linked/server`, as core's query would be. */
-const send = (wire: string, txId?: string): Promise<unknown> => {
+const send = (wire: string, txId?: string, to = store): Promise<unknown> => {
   const json = {...JSON.parse(wire), ...(txId && {txId})};
-  return store[METHODS[json.op] ?? 'readQuery']({__queryKind: json.op ?? 'select', toJSON: () => json});
+  const method = String(json.kind).startsWith('graph_') ? 'graphQuery' : METHODS[json.op] ?? 'readQuery';
+  return to[method]({__queryKind: json.op ?? 'select', ...json, toJSON: () => json});
 };
 
-const post = (path: string, body: unknown, token = TOKEN) =>
-  fetch(`${url}${path}`, {method: 'POST', headers: {authorization: `Bearer ${token}`}, body: JSON.stringify(body)});
+const post = (path: string, body: unknown, token = TOKEN, address = url) =>
+  fetch(`${address}${path}`, {method: 'POST', headers: {authorization: `Bearer ${token}`}, body: JSON.stringify(body)});
 const call = (method: string, ...args: unknown[]) => post(`/call/@_linked/server/${method}`, {args});
-const reset = () => post('/reset', {});
+const reset = (address = url) => post('/reset', {}, TOKEN, address);
 
 /** Sorted at every level, as the server promises no order nobody asked for; a date as the server writes it. */
 const unordered = (value: unknown): unknown => {
@@ -47,72 +54,162 @@ const unordered = (value: unknown): unknown => {
 beforeAll(async () => {
   // Core says it when an update matches no node, which many cases do on purpose.
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const {createReferenceServer, listen} = await import('../../translations/contract/server/server.mjs' as string);
+  // The setup of the tests loads prefixes, which a server that starts by itself does not have.
+  Prefix.load({});
+  ({createReferenceServer, listen} = await import('../../translations/contract/server/server.mjs' as string));
   const {RemoteDataset} = await import('../test-helpers/wire-contract/published/shapes/quadstores/RemoteDataset.js' as string);
   server = await createReferenceServer({token: TOKEN, seed: true});
   url = await listen(server);
   store = new RemoteDataset({url, token: TOKEN});
   await store.init();
+  memoryServer = await createReferenceServer({token: TOKEN, seed: true, store: 'memory'});
+  memoryUrl = await listen(memoryServer);
+  memory = new RemoteDataset({url: memoryUrl, token: TOKEN});
+  await memory.init();
   // Compiling core for the first time can take longer than the default.
 }, 60_000);
-afterAll(() => new Promise<void>((resolve) => {
+const stop = (running: Server) =>
+  new Promise<void>((resolve) => {
+    running.close(() => resolve());
+    running.closeAllConnections();
+  });
+afterAll(async () => {
   jest.restoreAllMocks();
-  server.close(() => resolve());
-  server.closeAllConnections();
-}));
+  await Promise.all([stop(server), stop(memoryServer)]);
+});
+
+/** What core cannot turn into SPARQL (`docs/backlog/121-dsl-json-encoder-findings.md`), or refuses to: the server answers with 500. */
+const NOT_LOWERED = [
+  'count/aggregate-where',
+  'count/nobody',
+  'create/expression',
+  'expr.aggregates/arithmetic',
+  'expr.aggregates/arithmetic-all',
+  'expr.fields/unnamed-list',
+  'select.all/no-properties',
+  'select.combinations/report',
+  'select.fields/duplicate',
+  'select.nested-paging/everything',
+  'select.nested-paging/limit',
+  'select.nested-paging/limit-offset',
+  'select.nested-paging/order-callback',
+  'select.nested-paging/order-callback-list',
+  'select.nested-paging/order-direction',
+  'select.nested-paging/order-label',
+  'select.nested-paging/order-list',
+  'select.nested-paging/two-levels',
+  'select.nested-paging/zero',
+  'shape.iri/own-root',
+  'update.expression/aggregate',
+  'update/blank-id',
+  'update/plain-id',
+  'where.size/in-quantifier',
+];
+/** The store has no name for its default graph, so it cannot read it beside others. */
+const NO_DEFAULT_GRAPH_NAME = ['count/graphs-on-count', 'select.graphs/portable'];
+/** The fixture `PathNode` has the IRI of a shape of core, which keeps its own. */
+const OWN_PATH_NODE = ['select.fields/complex-paths', 'where.equals/complex-path'];
 
 describe('the reference server', () => {
   const results = casesOf<ResultCaseResult>('results').filter(({authored}) => !authored);
 
   test('gives the answers of the contract', async () => {
-    const cases = results.filter(({reference}) => reference);
-    expect(cases.length).toBeGreaterThan(40);
-    for (const {id, query, answer} of cases) {
+    expect(results.filter(({reference}) => !reference)).toEqual([]);
+    for (const {id, query, answer} of results) {
       await reset();
       expect({id, answer: unordered(await send(wireOf(query)))}).toEqual({id, answer: unordered(JSON.parse(answer))});
     }
   });
 
-  test('refuses the rest with 501', async () => {
-    for (const {id, query} of results.filter(({reference}) => !reference)) {
-      await reset();
-      const status = await send(wireOf(query)).then(() => 200, (error) => error.status);
-      expect({id, status}).toEqual({id, status: 501});
+  test('gives them on `InMemoryDataset` as well, or refuses with 501', async () => {
+    let answered = 0;
+    for (const {id, query, answer} of results) {
+      await reset(memoryUrl);
+      const own = await send(wireOf(query), undefined, memory).catch((error) => error);
+      if (own instanceof Error) expect({id, status: (own as any).status}).toEqual({id, status: 501});
+      else {
+        answered++;
+        expect({id, answer: unordered(own)}).toEqual({id, answer: unordered(JSON.parse(answer))});
+      }
     }
+    expect(answered).toBeGreaterThan(40);
   });
 
-  test('decodes every query core can', async () => {
-    // The fixture `PathNode` has the IRI of a shape of core, which keeps its own.
-    const ownPathNode = ['select.fields/complex-paths', 'where.equals/complex-path'];
-    const live = queries.filter(({kind, undecodable, wire}) => !undecodable && !/^(graph|triples)/.test(kind) && !wire.includes('"@ctx"'));
-    const invalid: string[] = [];
+  test('runs every query of the contract but those it cannot', async () => {
+    const live = queries.filter(({kind, undecodable, wire}) => !undecodable && !/^triples/.test(kind) && !/"@ctx"|"txId"/.test(wire));
+    expect(live.length).toBeGreaterThan(850);
+    const failed: Record<number, string[]> = {};
     for (const {id, wire} of live) {
-      await send(wire).catch((error) => error.status === 400 && invalid.push(id));
+      await reset();
+      const {kind, graph, recordClass} = JSON.parse(wire);
+      if (/^graph_(replace|patch)$/.test(kind)) {
+        const record = recordClass.endsWith('/DraftGraph') ? {} : {package: '@example/app'};
+        await send(JSON.stringify({kind: 'graph_create', graph, recordClass, record}));
+      }
+      await send(wire).catch((error) => (failed[error.status ?? error.cause?.status] ??= []).push(id));
     }
-    expect(invalid).toEqual(ownPathNode);
+    for (const ids of Object.values(failed)) ids.sort();
+    expect(failed).toEqual({400: OWN_PATH_NODE, 500: NOT_LOWERED, 501: NO_DEFAULT_GRAPH_NAME});
+  }, 60_000);
+
+  test('takes the shapes and the data of an app, and finds instances of subclasses', async () => {
+    const NS = 'https://app.example.org/';
+    const shape = (name: string, rest: object = {}) => ({
+      id: `${NS}shape/${name}`,
+      label: name,
+      targetClass: {id: `${NS}${name}`},
+      propertyShapes: [{id: `${NS}shape/${name}.title`, label: 'title', path: {id: `${NS}title`}, maxCount: 1}],
+      ...rest,
+    });
+    const app = await createReferenceServer({
+      shapes: [shape('Work'), shape('Book', {extends: {id: `${NS}shape/Work`}})],
+      data: `@prefix : <${NS}> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        :Book rdfs:subClassOf :Work . :a a :Work ; :title "A" . :b a :Book ; :title "B" .`,
+    });
+    const address = await listen(app);
+    const ask = async (method: string, query: object) =>
+      (await post(`/call/@_linked/server/${method}`, {args: [{v: '1.10', shape: `${NS}shape/Work`, ...query}]}, TOKEN, address)).json();
+    try {
+      await ask('createQuery', {op: 'create', shape: `${NS}shape/Book`, data: {__id: `${NS}c`, title: 'C'}});
+      expect(await ask('readQuery', {fields: ['title'], where: {title: {'>': 'A'}}, sortBy: [{title: 'DESC'}]})).toEqual([
+        {id: `${NS}c`, title: 'C'},
+        {id: `${NS}b`, title: 'B'},
+      ]);
+      await post('/reset', {}, TOKEN, address);
+      expect(await ask('readQuery', {op: 'count'})).toBe(2);
+    } finally {
+      await stop(app);
+    }
   });
 
-  test('holds transactions', async () => {
-    await reset();
+  test('holds transactions on `InMemoryDataset`', async () => {
+    await reset(memoryUrl);
     const [count, all] = [wireOf('count/shape'), wireOf('delete/all')];
-    const txId = await store.beginTransaction();
-    await send(all, txId);
-    expect([await send(count, txId), await send(count)]).toEqual([0, 4]);
-    await store.commit(txId);
-    expect(await send(count)).toBe(0);
-    await expect(store.commit(txId)).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
-    await expect(store.rollback(txId)).resolves.toBeUndefined();
+    const txId = await memory.beginTransaction();
+    await send(all, txId, memory);
+    expect([await send(count, txId, memory), await send(count, undefined, memory)]).toEqual([0, 4]);
+    await memory.commit(txId);
+    expect(await send(count, undefined, memory)).toBe(0);
+    await expect(memory.commit(txId)).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
+    await expect(memory.rollback(txId)).resolves.toBeUndefined();
   });
 
   test('ends a transaction with a failed query, and refuses a commit after another write', async () => {
-    await reset();
-    const failed = await store.beginTransaction();
-    await expect(send(wireOf('group-by/count'), failed)).rejects.toMatchObject({status: 501, code: 'unsupported-query-feature', detail: expect.stringContaining('groupBy')});
-    await expect(send(wireOf('count/shape'), failed)).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
-    const late = await store.beginTransaction();
-    await send(wireOf('delete/all'), late);
-    await send(wireOf('update/several'));
-    await expect(store.commit(late)).rejects.toMatchObject({status: 500});
+    await reset(memoryUrl);
+    const failed = await memory.beginTransaction();
+    await expect(send(wireOf('group-by/count'), failed, memory)).rejects.toMatchObject({status: 501, code: 'unsupported-query-feature', detail: expect.stringContaining('groupBy')});
+    await expect(send(wireOf('count/shape'), failed, memory)).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
+    const late = await memory.beginTransaction();
+    await send(wireOf('delete/all'), late, memory);
+    await send(wireOf('update/several'), undefined, memory);
+    await expect(memory.commit(late)).rejects.toMatchObject({status: 500});
+  });
+
+  test('has none on the SPARQL store', async () => {
+    expect(store.supports).not.toContain('transactions');
+    await expect(store.beginTransaction()).rejects.toMatchObject({status: 501, code: 'transactions-unsupported'});
+    await expect(send(wireOf('count/shape'), 't-1')).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
+    await expect(store.commit('t-1')).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
   });
 
   test('refuses what the data server refuses', async () => {
@@ -124,7 +221,10 @@ describe('the reference server', () => {
     expect((await call('deleteQuery', {...JSON.parse(wireOf('delete/one')), keepIncoming: true})).status).toBe(400);
     expect((await call('readQuery', JSON.parse(wireOf('context/where')))).status).toBe(400);
     expect((await call('commit')).status).toBe(400);
-    const graph = await call('graphQuery', JSON.parse(wireOf('graph-queries/drop')));
-    expect([graph.status, await graph.json()]).toEqual([501, {error: expect.any(String), code: 'unsupported-query-kind'}]);
+    await reset();
+    const graph = await call('graphQuery', JSON.parse(wireOf('graph-queries/replace')));
+    expect([graph.status, await graph.json()]).toEqual([409, {error: expect.any(String), code: 'graph-not-registered'}]);
+    const inMemory = send(wireOf('graph-queries/drop'), undefined, memory);
+    await expect(inMemory).rejects.toMatchObject({code: 'unsupported-query-kind'});
   });
 });

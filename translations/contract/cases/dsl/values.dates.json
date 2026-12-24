@@ -52,6 +52,14 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"joinedOn\":{\"@date\":\"2024-12-31T14:30:00.000Z\"}}}"
     },
     {
+      "id": "values.dates/date-only-local",
+      "title": "an xsd:date given as midnight two hours east of Greenwich: the day before",
+      "kind": "create",
+      "ts": "Metric.create({id: entity('m3').id, joinedOn: new Date('2024-12-31T00:00:00+02:00')} as any)",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"__id\":\"linked://tmp/entities/m3\",\"joinedOn\":{\"@date\":\"2024-12-30T22:00:00.000Z\"}}}",
+      "note": "`xsd:date` keeps the day of the UTC instant. A local midnight (`new Date(2024, 11, 31)`) east of Greenwich is the day before; west of it the day is right by luck. Make a day from midnight UTC: `new Date('2024-12-31')`. A language with a type for a day writes midnight UTC of it, whatever the time zone of the machine."
+    },
+    {
       "id": "values.dates/time",
       "title": "an xsd:time value is a string",
       "kind": "update",
