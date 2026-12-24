@@ -831,6 +831,27 @@ export const processWhereClause = (
   }
 };
 
+/**
+ * A builder's whole filter: the condition it was restored with (from JSON) and every `.where()`
+ * added since, all of which must hold. Undefined when it has none.
+ */
+export const processWhereClauses = (
+  restored: WherePath | undefined,
+  clauses: readonly WhereClause<any>[] | undefined,
+  shape: ShapeConstructor<any>,
+): WherePath | undefined =>
+  (clauses ?? []).reduce<WherePath | undefined>((all, clause) => {
+    const next = processWhereClause(clause, shape);
+    if (!all) return next;
+    // A quantifier takes an expression as a chained condition, not the other way round.
+    if ('existsCondition' in all) return {existsCondition: all.existsCondition.and(conditionOf(next))};
+    if ('existsCondition' in next) return {existsCondition: next.existsCondition.and(all.expressionNode)};
+    return {expressionNode: all.expressionNode.and(next.expressionNode)};
+  }, restored);
+
+const conditionOf = (where: WherePath) =>
+  'existsCondition' in where ? where.existsCondition : where.expressionNode;
+
 // ---------------------------------------------------------------------------
 // Expression method proxy for QueryPrimitive
 // ---------------------------------------------------------------------------

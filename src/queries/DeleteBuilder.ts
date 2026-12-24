@@ -13,7 +13,7 @@ import type {IDataset} from '../interfaces/IDataset.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
-import {type WhereClause, type WherePath, processWhereClause} from './SelectQuery.js';
+import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
 import {type DeleteMutationJSON, type InboundMutationOptions, readKeepIncoming} from './MutationSerialization.js';
 import {serializeWherePath, deserializeWherePath} from './QueryBuilderSerialization.js';
 import type {DeleteLowerSpec} from './mutationLowerSpec.js';
@@ -21,6 +21,7 @@ import {PendingQueryContext, asContextRef} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON} from './ContextRef.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
+import {targetWithFilterError} from './targetWithFilter.js';
 
 type DeleteMode = 'ids' | 'all' | 'where' | 'shapeless';
 
@@ -40,7 +41,8 @@ interface DeleteBuilderInit<S extends Shape> {
   catalog?: ShapeCatalog;
   ids?: DeleteId[];
   mode?: DeleteMode;
-  whereFn?: WhereClause<S>;
+  /** Every `.where()` called, in order; all must hold (with `where`). */
+  whereFns?: readonly WhereClause<S>[];
   /** A pre-resolved where path (used by fromJSON; no live callback). */
   where?: WherePath;
   /** The graph `.into()` names; never serialized (`toJSON` refuses a builder that has one). */
@@ -67,7 +69,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   private readonly _shape: ShapeConstructor<S> | undefined;
   private readonly _ids?: DeleteId[];
   private readonly _mode?: DeleteMode;
-  private readonly _whereFn?: WhereClause<S>;
+  private readonly _whereFns?: readonly WhereClause<S>[];
   private readonly _where?: WherePath;
   private readonly _into?: string;
   private readonly _keepIncoming?: boolean;
@@ -80,7 +82,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
     this._catalog = 'catalog' in init ? init.catalog : captureCatalog(init.shape ?? null);
     this._ids = init.ids;
     this._mode = init.mode;
-    this._whereFn = init.whereFn;
+    this._whereFns = init.whereFns;
     this._where = init.where;
     this._into = init.into;
     this._keepIncoming = init.keepIncoming;
@@ -91,7 +93,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
       shape: this._shape,
       ids: this._ids,
       mode: this._mode,
-      whereFn: this._whereFn,
+      whereFns: this._whereFns,
       where: this._where,
       into: this._into,
       keepIncoming: this._keepIncoming,
@@ -175,16 +177,21 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   // Fluent API
   // ---------------------------------------------------------------------------
 
-  /** Delete all instances of this shape type. Returns void. */
+  /** Delete all instances of this shape type. Returns void. Refused after `.where()`. */
   all(): DeleteBuilder<S, void> {
     this.refuseOnShapeless('.all()');
-    return this.clone({mode: 'all', ids: undefined, whereFn: undefined}) as DeleteBuilder<S, void>;
+    if (this._mode === 'where') throw targetWithFilterError('delete', '.all()', '.where()');
+    return this.clone({mode: 'all', ids: undefined}) as DeleteBuilder<S, void>;
   }
 
-  /** Delete instances matching a condition. Returns void. */
+  /**
+   * Delete instances matching a condition. Returns void. Several calls must all hold (AND). A
+   * delete by ids takes no condition: put the id in it, `.where((p) => p.equals({id}).and(…))`.
+   */
   where(fn: WhereClause<S>): DeleteBuilder<S, void> {
     this.refuseOnShapeless('.where()');
-    return this.clone({mode: 'where', whereFn: fn, ids: undefined}) as DeleteBuilder<S, void>;
+    if (this._mode === 'ids') throw targetWithFilterError('delete', '.where()', 'ids');
+    return this.clone({mode: 'where', whereFns: [...(this._whereFns ?? []), fn]}) as DeleteBuilder<S, void>;
   }
 
   // ---------------------------------------------------------------------------
@@ -213,6 +220,13 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
    */
   requiredFeatures(): QueryFeature[] {
     return this._mode === 'shapeless' ? ['shapelessDelete'] : [];
+  }
+
+  /** The whole filter: the one restored from JSON and every `.where()` since. */
+  private wherePath(shapeClass: ShapeConstructor<S>): WherePath {
+    const wherePath = processWhereClauses(this._where, this._whereFns, shapeClass);
+    if (!wherePath) throw new Error('DeleteBuilder.where() requires a condition callback.');
+    return wherePath;
   }
 
   private refuseOnShapeless(method: string): void {
@@ -283,12 +297,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
     }
 
     if (mode === 'where') {
-      const wherePath =
-        this._where ?? (this._whereFn ? processWhereClause(this._whereFn, shapeClass) : undefined);
-      if (!wherePath) {
-        throw new Error('DeleteBuilder.where() requires a condition callback.');
-      }
-      return {shapeClass, mode: 'where', wherePath};
+      return {shapeClass, mode: 'where', wherePath: this.wherePath(shapeClass)};
     }
 
     // Default: ID-based delete
@@ -319,16 +328,12 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
       return {v: WIRE_VERSION, op: 'delete', shape, mode: 'all'};
     }
     if (mode === 'where') {
-      const wherePath = this._where ?? (this._whereFn ? processWhereClause(this._whereFn, shapeClass) : undefined);
-      if (!wherePath) {
-        throw new Error('DeleteBuilder.where() requires a condition callback.');
-      }
       return {
         v: WIRE_VERSION,
         op: 'delete',
         shape,
         mode: 'where',
-        where: serializeWherePath(wherePath, shapeClass.shape),
+        where: serializeWherePath(this.wherePath(shapeClass), shapeClass.shape),
       };
     }
     if (!this._ids || this._ids.length === 0) {

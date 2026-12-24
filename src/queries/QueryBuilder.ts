@@ -9,6 +9,7 @@ import {
   type SelectAllQueryResponse,
   type QueryComponentLike,
   processWhereClause,
+  processWhereClauses,
   evaluateSortCallback,
 } from './SelectQuery.js';
 import type {SortByPath, WherePath} from './SelectQuery.js';
@@ -102,7 +103,8 @@ interface QueryBuilderInit<S extends Shape, R> {
   /** The catalog the builder resolves in; absent = captured from the active one. */
   catalog?: ShapeCatalog;
   selectFn?: QueryBuildFn<S, R>;
-  whereFn?: WhereClause<S>;
+  /** Every `.where()` called, in order; all must hold (with `_where`). */
+  whereFns?: readonly WhereClause<S>[];
   sortByFn?: QueryBuildFn<S, any>;
   sortDirection?: 'ASC' | 'DESC';
   limit?: number;
@@ -142,7 +144,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
 {
   private readonly _shape: ShapeConstructor<S>;
   private readonly _selectFn?: QueryBuildFn<S, R>;
-  private readonly _whereFn?: WhereClause<S>;
+  private readonly _whereFns?: readonly WhereClause<S>[];
   private readonly _sortByFn?: QueryBuildFn<S, any>;
   private readonly _sortDirection?: 'ASC' | 'DESC';
   private readonly _limit?: number;
@@ -167,7 +169,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     this._shape = init.shape;
     this._catalog = 'catalog' in init ? init.catalog : captureCatalog(init.shape);
     this._selectFn = init.selectFn;
-    this._whereFn = init.whereFn;
+    this._whereFns = init.whereFns;
     this._sortByFn = init.sortByFn;
     this._sortDirection = init.sortDirection;
     this._limit = init.limit;
@@ -192,7 +194,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     return new SelectBuilder<S, NR, NResult>({
       shape: this._shape,
       selectFn: this._selectFn as any,
-      whereFn: this._whereFn,
+      whereFns: this._whereFns,
       sortByFn: this._sortByFn,
       sortDirection: this._sortDirection,
       limit: this._limit,
@@ -270,9 +272,14 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     return this.clone({selectFn, selectAllLabels: propertyLabels});
   }
 
-  /** Add a where clause. */
+  /** Keep only the instances a condition holds for. Several calls must all hold (AND). */
   where(fn: WhereClause<S>): SelectBuilder<S, R, Result> {
-    return this.clone({whereFn: fn});
+    return this.clone({whereFns: [...(this._whereFns ?? []), fn]});
+  }
+
+  /** The whole filter: the one restored from JSON and every `.where()` since. */
+  private _wherePath(): WherePath | undefined {
+    return processWhereClauses(this._where, this._whereFns, this._shape);
   }
 
   /**
@@ -443,7 +450,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (catalog !== getActiveShapeCatalog()) {
       return withShapeCatalog(catalog, () => this.whereExpression());
     }
-    const where = this._whereFn ? processWhereClause(this._whereFn, this._shape) : this._where;
+    const where = this._wherePath();
     if (!where) return [];
     if ('expressionNode' in where) return [where.expressionNode.ir];
     const trees: IRExpression[] = [];
@@ -638,12 +645,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (catalog !== getActiveShapeCatalog()) {
       return withShapeCatalog(catalog, () => this._patternSpec());
     }
-    let where: WherePath | undefined;
-    if (this._whereFn) {
-      where = processWhereClause(this._whereFn, this._shape);
-    } else if (this._where) {
-      where = this._where;
-    }
+    const where = this._wherePath();
 
     let minusEntries: RawMinusEntry[] | undefined;
     if (this._minusEntries && this._minusEntries.length > 0) {
@@ -861,10 +863,9 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       json.one = true;
     }
 
-    if (this._whereFn) {
-      json.where = serializeWherePath(processWhereClause(this._whereFn, this._shape), this._shape.shape);
-    } else if (this._where) {
-      json.where = serializeWherePath(this._where, this._shape.shape);
+    const where = this._wherePath();
+    if (where) {
+      json.where = serializeWherePath(where, this._shape.shape);
     }
 
     if (this._sortByFn) {
@@ -1020,12 +1021,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     const fs = this._fieldsWithPreloads();
     const entries = fs ? fs.entries : [];
 
-    let where: WherePath | undefined;
-    if (this._whereFn) {
-      where = processWhereClause(this._whereFn, this._shape);
-    } else if (this._where) {
-      where = this._where;
-    }
+    const where = this._wherePath();
 
     let sortBy: SortByPath | undefined;
     if (this._sortByFn) {

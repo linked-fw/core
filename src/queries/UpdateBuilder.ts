@@ -13,7 +13,7 @@ import {refuseTxIdIn} from './transactionQuery.js';
 import {PendingQueryContext, getQueryContext, UnresolvedContextError} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON} from './ContextRef.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
-import {type WhereClause, type WherePath, processWhereClause} from './SelectQuery.js';
+import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
 import {
   encodeNodeData,
@@ -25,6 +25,7 @@ import {serializeWherePath, deserializeWherePath} from './QueryBuilderSerializat
 import type {UpdateLowerSpec} from './mutationLowerSpec.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
+import {targetWithFilterError} from './targetWithFilter.js';
 
 type UpdateMode = 'for' | 'forAll' | 'where';
 
@@ -38,7 +39,8 @@ interface UpdateBuilderInit<S extends Shape> {
   data?: UpdatePartial<S>;
   targetId?: string;
   mode?: UpdateMode;
-  whereFn?: WhereClause<S>;
+  /** Every `.where()` called, in order; all must hold (with `where`). */
+  whereFns?: readonly WhereClause<S>[];
   /** A pre-resolved where path (used by fromJSON; no live callback). */
   where?: WherePath;
   /** A query-context name used as the target subject (resolved at lowering). */
@@ -74,7 +76,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
   private readonly _data?: UpdatePartial<S>;
   private readonly _targetId?: string;
   private readonly _mode?: UpdateMode;
-  private readonly _whereFn?: WhereClause<S>;
+  private readonly _whereFns?: readonly WhereClause<S>[];
   private readonly _where?: WherePath;
   private readonly _targetContextName?: string;
   private readonly _upsert: boolean;
@@ -89,7 +91,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     this._data = init.data;
     this._targetId = init.targetId;
     this._mode = init.mode;
-    this._whereFn = init.whereFn;
+    this._whereFns = init.whereFns;
     this._where = init.where;
     this._targetContextName = init.targetContextName;
     this._upsert = init.upsert ?? false;
@@ -102,7 +104,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
       data: this._data,
       targetId: this._targetId,
       mode: this._mode,
-      whereFn: this._whereFn,
+      whereFns: this._whereFns,
       where: this._where,
       targetContextName: this._targetContextName,
       upsert: this._upsert,
@@ -174,6 +176,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
    * unknown prefix throws).
    */
   for(id: string | NodeReferenceValue | PendingQueryContext): UpdateBuilder<S, U, AddId<U>> {
+    this._refuseLosingFilter('.for(id)');
     if (isLinkedInstance(id, PendingQueryContext)) {
       return this.clone({targetContextName: id.contextName, targetId: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
     }
@@ -181,16 +184,21 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     return this.clone({targetId: resolvedId, targetContextName: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
   }
 
-  /** Update all instances of this shape type. Returns void. */
+  /** Update all instances of this shape type. Returns void. Refused after `.where()`. */
   forAll(): UpdateBuilder<S, U, void> {
     this._assertNotUpsert('forAll()');
-    return this.clone({mode: 'forAll', targetId: undefined, whereFn: undefined}) as unknown as UpdateBuilder<S, U, void>;
+    this._refuseLosingFilter('.forAll()');
+    return this.clone({mode: 'forAll', targetId: undefined, targetContextName: undefined}) as unknown as UpdateBuilder<S, U, void>;
   }
 
-  /** Update instances matching a condition. Returns void. */
+  /**
+   * Update instances matching a condition. Returns void. Several calls must all hold (AND). An
+   * update by id takes no condition: put the id in it, `.where((p) => p.equals({id}).and(…))`.
+   */
   where(fn: WhereClause<S>): UpdateBuilder<S, U, void> {
     this._assertNotUpsert('where()');
-    return this.clone({mode: 'where', whereFn: fn, targetId: undefined}) as unknown as UpdateBuilder<S, U, void>;
+    if (this._mode === 'for') throw targetWithFilterError('update', '.where()', '.for(id)');
+    return this.clone({mode: 'where', whereFns: [...(this._whereFns ?? []), fn]}) as unknown as UpdateBuilder<S, U, void>;
   }
 
   /**
@@ -205,6 +213,18 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
           `so use .for(id). (.${method} selects existing nodes, which is what update does.)`,
       );
     }
+  }
+
+  /** A target after `.where()` would drop the filter and change more than the code says. */
+  private _refuseLosingFilter(method: string): void {
+    if (this._mode === 'where') throw targetWithFilterError('update', method, '.where()');
+  }
+
+  /** The whole filter: the one restored from JSON and every `.where()` since. */
+  private _wherePath(): WherePath {
+    const wherePath = processWhereClauses(this._where, this._whereFns, this._shape);
+    if (!wherePath) throw new Error('UpdateBuilder.where() requires a condition callback.');
+    return wherePath;
   }
 
   /** Replace the update data. */
@@ -269,12 +289,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     }
 
     if (mode === 'where') {
-      if (!this._whereFn && !this._where) {
-        throw new Error('UpdateBuilder.where() requires a condition callback.');
-      }
-      const wherePath =
-        this._where ?? processWhereClause(this._whereFn!, this._shape);
-      return {shapeClass: this._shape, data: this._data, mode: 'where', wherePath};
+      return {shapeClass: this._shape, data: this._data, mode: 'where', wherePath: this._wherePath()};
     }
 
     // Default: ID-based update (target id may come from a query context)
@@ -369,13 +384,9 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
       else json.targetId = this._targetId;
     }
     if (mode === 'where') {
-      const wherePath = this._where ?? (this._whereFn ? processWhereClause(this._whereFn, this._shape) : undefined);
-      if (!wherePath) {
-        throw new Error('UpdateBuilder.where() requires a condition callback.');
-      }
       // `mode === 'where'` is unreachable for an upsert (guarded in `.where()` and again
       // above), so this branch is always the update envelope.
-      (json as UpdateMutationJSON).where = serializeWherePath(wherePath, this._shape.shape);
+      (json as UpdateMutationJSON).where = serializeWherePath(this._wherePath(), this._shape.shape);
     }
     return json;
   }
