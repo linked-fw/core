@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -15,7 +19,7 @@ class JsonReaderTest {
             strings = {
                 "[]",
                 " [ { \"id\" : \"a\" , \"shapeHash\" : null } ,\n{} ] ",
-                "{\"a\":[1.0,-2.5e3,0.0],\"b\":{\"c\":[true,false,[[]]]}}",
+                "{\"a\":[\"\",null],\"b\":{\"c\":[true,false,[[]]]}}",
                 "\"\\\"\\\\\\/\\b\\f\\n\\r\\t\\u00e9\\ud83c\\udf89 é 🎉\"",
                 "null"
             })
@@ -56,7 +60,28 @@ class JsonReaderTest {
         assertThrows(IllegalArgumentException.class, () -> JsonReader.read(json));
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
+    void readsNumbersWithoutLoss() {
+        assertEquals(
+                List.of(
+                        new BigDecimal("1.0"),
+                        new BigDecimal("-0.10"),
+                        9007199254740993L,
+                        new BigDecimal("3.14159265358979323846264338327950288")),
+                JsonReader.read("[1.0,-0.10,9007199254740993,3.14159265358979323846264338327950288]"));
+        assertEquals(
+                List.of(7L, -12L, new BigInteger("123456789012345678901234567890")),
+                JsonReader.read("[7,-12,123456789012345678901234567890]"));
+        assertEquals(List.of(-2500.0, 1e22), JsonReader.read("[-2.5e3,1e+22]"));
+    }
+
+    @Test
+    void refusesNumbersThatWouldFillTheMemory() {
+        assertThrows(IllegalArgumentException.class, () -> JsonReader.read("9".repeat(100_000)));
+        assertThrows(IllegalArgumentException.class, () -> JsonReader.read("1e999"));
+    }
+
+    @Test
     void refusesDepthThatWouldOverflowTheStack() {
         assertThrows(IllegalArgumentException.class, () -> JsonReader.read("[".repeat(1_000_000)));
     }

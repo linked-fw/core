@@ -18,6 +18,7 @@ import cm.linked.query.NodeReference;
 import cm.linked.query.NodeSetPath;
 import cm.linked.query.NodeValue;
 import cm.linked.query.Route;
+import cm.linked.query.Row;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import cm.linked.query.ShapeType;
@@ -40,13 +41,14 @@ import java.util.function.Function;
 public final class NamedGraph_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
-    public static final ShapeType<Node, NodeSet, Data> SHAPE =
-            new ShapeType<>(define(), Node::new, NodeSet::new, Data::new);
+    public static final ShapeType<cm.linked.graph.NamedGraph, Node, NodeSet, Data> SHAPE =
+            new ShapeType<>(define(), cm.linked.graph.NamedGraph.class, Node::new, NodeSet::new, Data::new);
 
     private static final GraphType<Data> GRAPH = new GraphType<>(SHAPE);
 
     private static ShapeDefinition define() {
         return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "NamedGraph")
+                .result(Result::new)
                 .parent(cm.linked.shape.Shape_.SHAPE.definition())
                 .targetClass("http://www.w3.org/ns/sparql-service-description#NamedGraph")
                 .description("A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)")
@@ -78,22 +80,22 @@ public final class NamedGraph_ {
     private NamedGraph_() {}
 
     /** Starts a query with nothing selected. */
-    public static Select<Node> select() {
+    public static Select<cm.linked.graph.NamedGraph, Node> select() {
         return SHAPE.select();
     }
 
     /** Selects one property, or several with {@code fields(…)}. */
-    public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
+    public static Select<cm.linked.graph.NamedGraph, Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
     }
 
     /** Selects the fields of a set. */
-    public static Select<Node> select(FieldSet fields) {
+    public static Select<cm.linked.graph.NamedGraph, Node> select(FieldSet fields) {
         return SHAPE.select(fields);
     }
 
     /** Selects every property. */
-    public static Select<Node> selectAll() {
+    public static Select<cm.linked.graph.NamedGraph, Node> selectAll() {
         return SHAPE.selectAll();
     }
 
@@ -380,6 +382,59 @@ public final class NamedGraph_ {
         @Override
         protected Data self(NodeData.State changed) {
             return new Data(changed);
+        }
+    }
+
+    private record Result(Row $row) implements cm.linked.graph.NamedGraph {
+
+        @Override
+        public String id() {
+            return $row.id();
+        }
+
+        @Override
+        public cm.linked.shape.Shape name() {
+            return $row.get("name", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.lang.String contentHash() {
+            return $row.get("contentHash", java.lang.String.class);
+        }
+
+        @Override
+        public boolean feedsHierarchy() {
+            return $row.get("feedsHierarchy", boolean.class);
+        }
+
+        @Override
+        public java.time.Instant modified() {
+            return $row.get("modified", java.time.Instant.class);
+        }
+
+        @Override
+        public java.util.Set<java.lang.String> sources() {
+            return $row.getSet("sources", java.lang.String.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape attributedTo() {
+            return $row.get("attributedTo", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.lang.String label() {
+            return $row.get("label", java.lang.String.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shape.Shape> type() {
+            return $row.getSet("type", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public String toString() {
+            return $row.toString();
         }
     }
 

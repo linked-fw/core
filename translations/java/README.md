@@ -114,7 +114,7 @@ Person_.select(p -> fields(p.name, p.bestFriend().name));
 Person_.selectAll();
 ```
 
-**One node, or some.** An id is a full IRI, or a prefixed name after `Prefixes.register`.
+**One node, or some.** An id is a full IRI, or a prefixed name after `Prefix.add`.
 
 ```java
 Person_.select(p -> p.name).forId("https://acme.example/moa");
@@ -125,7 +125,7 @@ Person_.exists("https://acme.example/moa");
 **`forIds` with an empty collection reads every node**, as in the TypeScript library. Check for it before you pass a list
 of ids that can be empty.
 
-**Conditions.** A path only has the methods its type allows: a string has `startsWith`, a set of nodes `any`, `all` and
+**Conditions.** A path only has the methods its type allows: a string has `startsWith`, a set of nodes `some`, `every` and
 `none`.
 
 ```java
@@ -197,10 +197,10 @@ DynamicShape.of("https://linked.cm/shape/acme-crm/Person")
 | `.where(p -> val(true))`, `p.active.and(p.friends().some(…))` | `p.active.eq(true).and(…)` | A boolean alone has no form in the JSON there. |
 | `p.name.eq("Dr. " + p.hobby)` | `p.name.eq(concat("Dr. ", p.hobby))` | A query cannot read a value while it is built. |
 | `p.friends().name.eq("Moa")` | `p.friends().some(f -> f.name.eq("Moa"))`, `p.friends().name.eq("Moa")` | Of several, say how many must match. |
-| `p.friends().filter(…).size().gt(2)` | `any`, `all` or `none` with the condition | Only what is selected or sorted by keeps a filter. |
+| `p.friends().where(…).size().gt(2)` | `some`, `every` or `none` with the condition | Only what is selected or sorted by keeps a filter. |
 | `Person_.select().where(p -> p.eq(ref))` | `Person_.select().forId(ref)` | `forId` gives one node, `forIds` several. |
 | `forId("moa")` | `forId("https://acme.example/moa")` | An id is an IRI, or a prefixed name of a registered prefix. |
-| `p.friends().some(f -> f.name.eq(p.name))` | no form | **Inside `any`, `all`, `none` and `filter` every path starts at the member**: this compares the friend's name with itself. A select sends it like that, as the TypeScript library does; an update or delete refuses it. |
+| `p.friends().some(f -> f.name.eq(p.name))` | no form | **Inside `some`, `every`, `none` and `where` every path starts at the member**: this compares the friend's name with itself. A select sends it like that, as the TypeScript library does; an update or delete refuses it. |
 
 **Patterns** mean what they mean in JavaScript, with one difference to know: a reference to a group that took no part
 matches nothing here, and the empty text there. So data for `^(a)?b\1$` may not be `"b"`, which JavaScript accepts.
@@ -209,11 +209,12 @@ matches nothing here, and the empty text there. So data for `^(a)?b\1$` may not 
 
 ## Run a query
 
-`Dataset` is one method, so a lambda will do:
+Tell the library where the data is, once, when the application starts. `exec()` then waits for the answer and
+`execAsync()` does not.
 
 ```java
-Dataset dataset = json -> post("https://acme.example/query", json);
-String answer = Person_.select(p -> p.name).run(dataset);
+LinkedStorage.setDefaultDataset(new RemoteDataset("https://data.acme.example", System.getenv("DATA_TOKEN")));
+List<Person> people = Person_.select(p -> p.name).exec();
 ```
 
 Queries, field sets and descriptions of nodes never change: each method gives a new one, so they can be shared and built

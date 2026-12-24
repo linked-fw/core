@@ -220,6 +220,14 @@ final class ShapeReader {
             if (!method.getModifiers().contains(Modifier.ABSTRACT)) {
                 checkNoProperty(method);
                 continue;
+            } else if (method.getSimpleName().contentEquals("id")) {
+                if (parent == null) {
+                    continue;
+                }
+                throw new DeclarationException(
+                        method,
+                        "Every shape has id(), which is the IRI of the node. Give the method another name; with "
+                                + "label = \"id\" the property keeps this one in queries.");
             }
             PropertyModel redeclared = inherited.get(method.getSimpleName().toString());
             PropertyDefinition narrowed =

@@ -39,7 +39,7 @@ public final class FieldSet extends Selection implements Fragment {
     }
 
     /** Properties by label; {@code "friends.name"} follows a relation and {@code "$type"} is the classes of a node. */
-    public static FieldSet of(ShapeType<?, ?, ?> shape, String... paths) {
+    public static FieldSet of(ShapeType<?, ?, ?, ?> shape, String... paths) {
         return of(Checks.given(shape, "The shape").queried(), paths);
     }
 
@@ -50,7 +50,7 @@ public final class FieldSet extends Selection implements Fragment {
 
     /** What a callback selects, as in a query. */
     public static <N extends NodePath<N>> FieldSet of(
-            ShapeType<N, ?, ?> shape, Function<? super N, ? extends Selection> selection) {
+            ShapeType<?, N, ?, ?> shape, Function<? super N, ? extends Selection> selection) {
         return new FieldSet(
                 shape.definition(),
                 Checks.given(
@@ -61,7 +61,7 @@ public final class FieldSet extends Selection implements Fragment {
     }
 
     /** Every property of a shape. */
-    public static FieldSet all(ShapeType<?, ?, ?> shape) {
+    public static FieldSet all(ShapeType<?, ?, ?, ?> shape) {
         return all(shape, 1);
     }
 
@@ -69,7 +69,7 @@ public final class FieldSet extends Selection implements Fragment {
      * Every property of a shape and, for a depth above 1, of the shapes its relations lead to. Each shape is written
      * out once at most.
      */
-    public static FieldSet all(ShapeType<?, ?, ?> shape, int depth) {
+    public static FieldSet all(ShapeType<?, ?, ?, ?> shape, int depth) {
         if (depth < 1) {
             throw new IllegalArgumentException("FieldSet.all needs a depth of 1 or more; got " + depth + ".");
         }

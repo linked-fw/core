@@ -3,6 +3,7 @@ package cm.linked.query;
 import cm.linked.graph.GraphContent;
 import cm.linked.graph.GraphPatch;
 import cm.linked.ontology.Graphs;
+import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.Json;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,43 +14,43 @@ import java.util.Map;
 record GraphModel(
         String kind,
         String graph,
-        String recordClass,
-        Map<String, Object> record,
+        ShapeDefinition record,
+        Map<String, Object> fields,
         GraphContent content,
         GraphPatch patch,
         String contentHash) {
 
-    static GraphModel of(String kind, String graph, String recordClass) {
+    static GraphModel of(String kind, String graph, ShapeDefinition record) {
         Checks.absoluteIri(graph, "A graph name");
         if (Graphs.isReadOnly(graph)) {
             throw new IllegalArgumentException("The graph <" + graph + "> can be read, but not written.");
         }
-        return new GraphModel(kind, graph, recordClass, null, null, null, null);
+        return new GraphModel(kind, graph, record, null, null, null, null);
     }
 
     GraphModel withRecord(NodeData<?> data) {
-        return new GraphModel(kind, graph, recordClass, recordOf(data), content, patch, contentHash);
+        return new GraphModel(kind, graph, record, recordOf(data), content, patch, contentHash);
     }
 
     GraphModel withContent(String newKind, GraphContent value) {
-        return new GraphModel(newKind, graph, recordClass, record, Checks.given(value, "The content"), null, null);
+        return new GraphModel(newKind, graph, record, fields, Checks.given(value, "The content"), null, null);
     }
 
     GraphModel withPatch(GraphPatch value) {
-        return new GraphModel(kind, graph, recordClass, record, null, Checks.given(value, "The patch"), null);
+        return new GraphModel(kind, graph, record, fields, null, Checks.given(value, "The patch"), null);
     }
 
     GraphModel withContentHash(String value) {
-        return new GraphModel(kind, graph, recordClass, record, content, patch, value);
+        return new GraphModel(kind, graph, record, fields, content, patch, value);
     }
 
     String toJson() {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("kind", kind);
         json.put("graph", graph);
-        json.put("recordClass", recordClass);
-        if (record != null) {
-            json.put("record", record);
+        json.put("recordClass", record.targetClass());
+        if (fields != null) {
+            json.put("record", fields);
         }
         if (content != null) {
             json.put("content", json(content));

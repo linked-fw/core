@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Set;
 import java.util.TreeSet;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.type.TypeMirror;
 
 /** Writes the query model of a shape. */
 final class ModelWriter {
@@ -46,6 +47,7 @@ final class ModelWriter {
         node();
         nodeSet();
         data();
+        results();
         provider();
         close();
         return header() + out;
@@ -69,8 +71,8 @@ final class ModelWriter {
 
     private void definition() {
         doc("The shape as a value, for casts and for code that works with any shape.");
-        line("public static final " + query("ShapeType") + "<Node, NodeSet, Data> SHAPE =");
-        line("        new ShapeType<>(define(), Node::new, NodeSet::new, Data::new);");
+        line("public static final " + query("ShapeType") + "<" + result() + ", Node, NodeSet, Data> SHAPE =");
+        line("        new ShapeType<>(define(), " + result() + ".class, Node::new, NodeSet::new, Data::new);");
         if (shape.isGraphRecord()) {
             line("");
             line("private static final " + query("GraphType") + "<Data> GRAPH = new GraphType<>(SHAPE);");
@@ -82,6 +84,7 @@ final class ModelWriter {
                 info.baseUri().equals(PackageInfo.DEFAULT_BASE_URI) ? "" : ", " + Source.string(info.baseUri());
         line("return ShapeDefinition.builder(new " + core("shape.PackageInfo") + "(" + Source.string(info.name())
                 + baseUri + "), " + Source.string(shape.name()) + ")");
+        line("        .result(Result::new)");
         shape.options().forEach(option -> line("        ." + option));
         for (PropertyModel property : shape.properties()) {
             if (property.disallowed()) {
@@ -112,7 +115,7 @@ final class ModelWriter {
     }
 
     private void readOperations() {
-        String select = query("Select") + "<Node>";
+        String select = query("Select") + "<" + result() + ", Node>";
         String function = "java.util.function.Function";
         operation("Starts a query with nothing selected.", select, "select()", "select()");
         operation(
@@ -141,15 +144,16 @@ final class ModelWriter {
         String build = "java.util.function.Function<? super Data, ? extends Data>"
                 .replace("java.util.function.Function", use("java.util.function.Function"));
         String buildFrom = use("java.util.function.BiFunction") + "<? super Data, ? super Node, ? extends Data>";
-        String update = query("UpdateTarget") + "<Node>";
-        String upsert = query("UpsertTarget");
+        String update = query("UpdateTarget") + "<" + result() + ", Node>";
+        String upsert = query("UpsertTarget") + "<" + result() + ">";
+        String written = query("Mutation") + "<" + result() + ">";
         dataOperation();
         operation(
                 "Creates a node: {@code create(d -> d" + example() + ")}.",
-                query("Create"),
+                written,
                 "create(" + build + " describe)",
                 "create(describe)");
-        operation("Creates a node.", "Create", "create(Data node)", "create(node)");
+        operation("Creates a node.", written, "create(Data node)", "create(node)");
         operation(
                 "Changes nodes; say which next, with {@code forId}, {@code where} or {@code forAll}.",
                 update,
@@ -172,7 +176,7 @@ final class ModelWriter {
                 "upsert(" + buildFrom + " describe)",
                 "upsert(describe)");
         operation("Changes a node, or creates it.", upsert, "upsert(Data changes)", "upsert(changes)");
-        String delete = query("Delete");
+        String delete = query("Mutation") + "<" + query("DeleteResult") + ">";
         operation(
                 "Deletes nodes.", delete, "delete(NodeReference first, NodeReference... more)", "delete(first, more)");
         operation(
@@ -188,7 +192,7 @@ final class ModelWriter {
         operation("Deletes every node of this shape.", delete, "deleteAll()", "deleteAll()");
         operation(
                 "Deletes the nodes that meet a condition.",
-                query("ConditionalMutation") + "<Node>",
+                query("ConditionalMutation") + "<Node, DeleteResult>",
                 "deleteWhere(Function<? super Node, ? extends " + query("Condition") + "> condition)",
                 "deleteWhere(condition)");
     }
@@ -198,32 +202,32 @@ final class ModelWriter {
                 "Asks whether a node exists, whatever its shape.",
                 query("Ask"),
                 "exists(" + query("NodeReference") + " id)",
-                "Ask.node(id)",
+                "Ask.forNode(id)",
                 "");
         operation(
                 "Asks whether a node exists, whatever its shape; the id is a full IRI or a prefixed name.",
                 "Ask",
                 "exists(String id)",
-                "Ask.node(" + query("Linked") + ".iri(id))",
+                "Ask.forNode(" + query("Linked") + ".iri(id))",
                 "");
-        String delete = query("Delete");
+        String delete = query("Mutation") + "<" + query("DeleteResult") + ">";
         operation(
                 "Deletes nodes, whatever their shape.",
                 delete,
                 "delete(NodeReference first, NodeReference... more)",
-                "Delete.nodes(first, more)",
+                "Mutation.deleteNodes(first, more)",
                 "");
         operation(
                 "Deletes nodes, whatever their shape; the ids are full IRIs or prefixed names.",
                 delete,
                 "delete(String first, String... more)",
-                "Delete.nodes(first, more)",
+                "Mutation.deleteNodes(first, more)",
                 "");
         operation(
                 "Deletes the nodes in a collection, which must not be empty.",
                 delete,
                 "delete(" + use("java.util.Collection") + "<? extends NodeReference> ids)",
-                "Delete.nodes(ids)",
+                "Mutation.deleteNodes(ids)",
                 "");
         dataOperation();
     }
@@ -519,6 +523,43 @@ final class ModelWriter {
             case DATE -> query("DateTimeExpression") + "<?>";
             case NODE, LITERAL, ANY -> null;
         };
+    }
+
+    /** What a row is given as: the interface, over the values of the row. */
+    private void results() {
+        line("");
+        open("private record Result(" + query("Row") + " $row) implements " + result());
+        if (properties.stream().noneMatch(property -> property.member().equals("id"))) {
+            line("");
+            line("@Override");
+            open("public String id()");
+            line("return $row.id();");
+            close();
+        }
+        for (PropertyModel property : properties) {
+            TypeMirror type = property.method().getReturnType();
+            String member = ValueType.memberOf(type);
+            String read = member == null ? "get" : ValueType.isList(type) ? "getList" : "getSet";
+            line("");
+            line("@Override");
+            open("public " + type + " " + property.member() + "()");
+            line("return $row." + read + "(" + Source.string(property.label()) + ", " + (member == null ? type : member)
+                    + ".class);");
+            close();
+        }
+        if (properties.stream().noneMatch(property -> property.member().equals("toString"))) {
+            line("");
+            line("@Override");
+            open("public String toString()");
+            line("return $row.toString();");
+            close();
+        }
+        close();
+    }
+
+    /** The interface of the shape. It is written in full, as it can have the name of something that is imported. */
+    private String result() {
+        return shape.type().getQualifiedName().toString();
     }
 
     private void provider() {

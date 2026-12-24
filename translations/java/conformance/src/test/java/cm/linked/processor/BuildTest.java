@@ -47,12 +47,21 @@ class BuildTest {
     private static final String APP =
             """
             package acme.wards;
+            import cm.linked.query.Query;
             import cm.linked.shape.*;
+            import cm.linked.storage.Dataset;
+            import java.util.List;
             public class App {
+                private static final Dataset EMPTY = new Dataset() {
+                    @Override public Object readQuery(Query<?> query) { return List.of(); }
+                    @Override public Object createQuery(Query<?> query) { return null; }
+                    @Override public Object updateQuery(Query<?> query) { return null; }
+                    @Override public Object deleteQuery(Query<?> query) { return null; }
+                };
                 public static String patients() { return Patient_.select(p -> p.ward().code).toJson(); }
                 public static String wards() { return Ward_.select(w -> w.code).toJson(); }
-                public static int sync() { return ShapeSync.to(json -> "[]").all().size(); }
-                public static void syncOne() { ShapeSync.to(json -> "[]").one(Ward_.SHAPE); }
+                public static int sync() { return ShapeSync.to(EMPTY).all().size(); }
+                public static void syncOne() { ShapeSync.to(EMPTY).one(Ward_.SHAPE); }
                 public static String registered() {
                     ShapeRegistry.global().register(Ward_.SHAPE);
                     return wards();

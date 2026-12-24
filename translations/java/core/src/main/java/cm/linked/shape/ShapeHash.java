@@ -1,8 +1,8 @@
 package cm.linked.shape;
 
 import cm.linked.shacl.NodeShape_;
-import cm.linked.wire.CreatedData;
 import cm.linked.wire.Encoder;
+import cm.linked.wire.Internals;
 import cm.linked.wire.Json;
 import cm.linked.wire.MutationModel.Data;
 import cm.linked.wire.Term;
@@ -39,7 +39,7 @@ public final class ShapeHash {
      */
     public static String of(ShapeSource shape) {
         ShapeDefinition definition = ShapeDefinition.of(shape);
-        return of(definition.id(), CreatedData.of(NodeShape_.create(ShapeData.complete(definition))));
+        return of(definition.id(), Internals.dataOf(NodeShape_.create(ShapeData.complete(definition))));
     }
 
     static String of(String iri, Data.Description data) {

@@ -47,7 +47,8 @@ final class Terms {
         return node instanceof NodePath<?> path ? path.route.term() : of((NodeReference) node);
     }
 
-    static Term of(NodeReference node) {
+    static Term of(NodeReference given) {
+        NodeReference node = Ids.reference(given);
         if (node instanceof Ref ref) {
             return new Term.Node(ref.id());
         } else if (node instanceof Context context) {

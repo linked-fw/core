@@ -14,10 +14,10 @@ public final class GraphType<D extends NodeData<D>> {
     static final String REPLACE = "graph_replace";
     private static final String PATCH = "graph_patch";
 
-    private final ShapeType<?, ?, D> shape;
+    private final ShapeType<?, ?, ?, D> shape;
 
     /** For generated models. */
-    public GraphType(ShapeType<?, ?, D> shape) {
+    public GraphType(ShapeType<?, ?, ?, D> shape) {
         this.shape = shape;
     }
 
@@ -53,14 +53,10 @@ public final class GraphType<D extends NodeData<D>> {
 
     /** Reads the triples of a graph. */
     public Triples readContent(String graph) {
-        return Triples.ofGraph(graph, recordClass());
+        return Triples.ofGraph(graph, shape.definition());
     }
 
     private GraphModel on(String kind, String graph) {
-        return GraphModel.of(kind, graph, recordClass());
-    }
-
-    private String recordClass() {
-        return shape.definition().targetClass();
+        return GraphModel.of(kind, graph, shape.definition());
     }
 }

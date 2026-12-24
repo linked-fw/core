@@ -96,7 +96,7 @@ class InvalidDataTest {
                         .minExclusive(0.1))
                 .build();
         ShapeRegistry.global().register(box);
-        ShapeType<DynamicShape.Node, DynamicShape.NodeSet, DynamicShape.Data> boxes = DynamicShape.of(box.id());
+        ShapeType<Row, DynamicShape.Node, DynamicShape.NodeSet, DynamicShape.Data> boxes = DynamicShape.of(box.id());
         assertEquals(
                 boxes.create(b -> b.set("low", 0.1).set("high", 0.3)).toJson(),
                 boxes.create(b -> b.set("low", 0.1f).set("high", 0.3f)).toJson());

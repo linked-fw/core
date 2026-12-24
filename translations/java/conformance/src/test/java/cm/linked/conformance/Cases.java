@@ -1,5 +1,9 @@
 package cm.linked.conformance;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import cm.linked.fixtures.FakeDataset;
+import cm.linked.query.AnswerException;
 import cm.linked.query.FieldSet;
 import cm.linked.query.Query;
 import java.util.LinkedHashMap;
@@ -10,6 +14,7 @@ import java.util.function.Supplier;
 final class Cases {
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
+    private final Map<String, Supplier<? extends Query<?>>> queries = new LinkedHashMap<>();
     private String feature;
 
     /** What this library makes of a case. */
@@ -51,24 +56,26 @@ final class Cases {
         return this;
     }
 
-    Cases query(String name, Supplier<Query> query) {
+    Cases query(String name, Supplier<? extends Query<?>> query) {
+        queries.put(feature + "/" + name, query);
         return put(name, new Wire(() -> query.get().toJson()));
     }
 
-    Cases queryLike(String name, String other, Supplier<Query> query) {
+    Cases queryLike(String name, String other, Supplier<? extends Query<?>> query) {
         return put(name, new SameAs(other, () -> query.get().toJson()));
     }
 
     /** Like {@link #query}, with the JSON that a dataset gets. */
-    Cases sent(String name, Supplier<Query> query) {
-        return put(name, new Wire(() -> query.get().run(json -> json)));
+    Cases sent(String name, Supplier<? extends Query<?>> query) {
+        queries.put(feature + "/" + name, query);
+        return put(name, new Wire(() -> sent(query.get())));
     }
 
     Cases fields(String name, Supplier<FieldSet> fields) {
         return put(name, new Wire(() -> fields.get().toJson()));
     }
 
-    Cases refused(String name, Supplier<Query> query) {
+    Cases refused(String name, Supplier<? extends Query<?>> query) {
         return put(name, new Refused(() -> query.get().toJson()));
     }
 
@@ -80,8 +87,20 @@ final class Cases {
         return put(name, new DoesNotCompile(reason, code, error));
     }
 
+    /** What a dataset is sent. The answer fits no query, which does not matter here. */
+    private static String sent(Query<?> query) {
+        FakeDataset dataset = FakeDataset.answering("0");
+        assertThrows(AnswerException.class, () -> query.exec(dataset));
+        return dataset.sent.get(0);
+    }
+
     Map<String, Entry> entries() {
         return entries;
+    }
+
+    /** The queries that are not refused, by the id of their case. */
+    Map<String, Supplier<? extends Query<?>>> queries() {
+        return queries;
     }
 
     private Cases put(String name, Entry entry) {

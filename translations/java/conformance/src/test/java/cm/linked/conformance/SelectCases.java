@@ -15,6 +15,7 @@ import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Employee_;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.PathNode_;
+import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.ontology.Graphs;
 import cm.linked.query.DynamicShape;
@@ -37,19 +38,19 @@ final class SelectCases {
 
     private SelectCases() {}
 
-    private static Supplier<Query> people(Function<Person_.Node, Selection> selection) {
+    private static Supplier<? extends Query<?>> people(Function<Person_.Node, Selection> selection) {
         return () -> Person_.select(selection);
     }
 
-    private static Select<Person_.Node> names() {
+    private static Select<Person, Person_.Node> names() {
         return Person_.select(p -> p.name);
     }
 
-    private static Supplier<Query> namesWithout(Function<Person_.Node, Exclusion> excluded) {
+    private static Supplier<? extends Query<?>> namesWithout(Function<Person_.Node, Exclusion> excluded) {
         return () -> names().minus(excluded);
     }
 
-    private static Supplier<Query> namesBy(Function<Person_.Node, Selection> keys) {
+    private static Supplier<? extends Query<?>> namesBy(Function<Person_.Node, Selection> keys) {
         return () -> names().orderBy(keys);
     }
 
@@ -221,11 +222,11 @@ final class SelectCases {
                 .query("report", SelectCases::report);
     }
 
-    private static Select<Person_.Node> named() {
+    private static Select<Person, Person_.Node> named() {
         return Person_.select(p -> p.name.as("name"));
     }
 
-    private static Query report() {
+    private static Query<?> report() {
         return Article_.select(a -> fields(
                         a.title.as("title"),
                         a.wordCount.as("words"),

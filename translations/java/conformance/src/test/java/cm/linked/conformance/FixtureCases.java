@@ -6,6 +6,7 @@ import static cm.linked.query.Linked.fields;
 import cm.linked.Ref;
 import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Employee_;
+import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.Condition;
 import cm.linked.query.Context;
@@ -29,35 +30,35 @@ final class FixtureCases {
 
     private FixtureCases() {}
 
-    private static Supplier<Query> people(Function<Person_.Node, Selection> selection) {
+    private static Supplier<? extends Query<?>> people(Function<Person_.Node, Selection> selection) {
         return () -> Person_.select(selection);
     }
 
-    private static Supplier<Query> where(Function<Person_.Node, Condition> condition) {
+    private static Supplier<? extends Query<?>> where(Function<Person_.Node, Condition> condition) {
         return () -> Person_.select().where(condition);
     }
 
-    private static Supplier<Query> namesWhere(Function<Person_.Node, Condition> condition) {
+    private static Supplier<? extends Query<?>> namesWhere(Function<Person_.Node, Condition> condition) {
         return () -> names().where(condition);
     }
 
-    private static Supplier<Query> namesWithout(Function<Person_.Node, Exclusion> excluded) {
+    private static Supplier<? extends Query<?>> namesWithout(Function<Person_.Node, Exclusion> excluded) {
         return () -> names().minus(excluded);
     }
 
-    private static Supplier<Query> update(Function<Person_.Data, Person_.Data> changes) {
+    private static Supplier<? extends Query<?>> update(Function<Person_.Data, Person_.Data> changes) {
         return () -> Person_.update(changes).forId(entity("p1"));
     }
 
-    private static Select<Person_.Node> names() {
+    private static Select<Person, Person_.Node> names() {
         return Person_.select(p -> p.name);
     }
 
-    private static Select<Person_.Node> named() {
+    private static Select<Person, Person_.Node> named() {
         return Person_.select(p -> p.name.as("name"));
     }
 
-    private static UpdateTarget<Person_.Node> archived() {
+    private static UpdateTarget<Person, Person_.Node> archived() {
         return Person_.update(p -> p.hobby("Archived"));
     }
 

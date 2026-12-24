@@ -1,10 +1,14 @@
 package cm.linked.query;
 
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.storage.Dataset;
+import cm.linked.storage.QueryFeature;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.SelectModel;
+import java.util.Set;
 
 /** Asks how many nodes a select reads. */
-public final class Count implements Query {
+public final class Count extends Query<Long> {
 
     private final SelectModel query;
 
@@ -17,9 +21,19 @@ public final class Count implements Query {
         return new Count(query.withGraphs(Checks.graphs(graphs)));
     }
 
-    /** The same query inside a transaction. */
-    public TransactionQuery inTransaction(String id) {
-        return new TransactionQuery(id, transaction -> Encoder.encodeCount(query.withTransactionId(transaction)));
+    @Override
+    public ShapeDefinition shape() {
+        return query.shape();
+    }
+
+    @Override
+    public Set<QueryFeature> requires() {
+        return Features.of(query, super.requires());
+    }
+
+    @Override
+    public String transactionId() {
+        return query.transactionId();
     }
 
     @Override
@@ -28,7 +42,17 @@ public final class Count implements Query {
     }
 
     @Override
-    public String toString() {
-        return toJson();
+    Count withTransactionId(String id) {
+        return new Count(query.withTransactionId(id));
+    }
+
+    @Override
+    Object send(Dataset dataset) {
+        return query.target().nullSubject() ? 0L : dataset.readQuery(this);
+    }
+
+    @Override
+    Long read(Object answer) {
+        return Answers.count(answer);
     }
 }

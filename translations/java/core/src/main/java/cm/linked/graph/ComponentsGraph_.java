@@ -18,6 +18,7 @@ import cm.linked.query.NodeReference;
 import cm.linked.query.NodeSetPath;
 import cm.linked.query.NodeValue;
 import cm.linked.query.Route;
+import cm.linked.query.Row;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import cm.linked.query.ShapeType;
@@ -40,13 +41,14 @@ import java.util.function.Function;
 public final class ComponentsGraph_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
-    public static final ShapeType<Node, NodeSet, Data> SHAPE =
-            new ShapeType<>(define(), Node::new, NodeSet::new, Data::new);
+    public static final ShapeType<cm.linked.graph.ComponentsGraph, Node, NodeSet, Data> SHAPE =
+            new ShapeType<>(define(), cm.linked.graph.ComponentsGraph.class, Node::new, NodeSet::new, Data::new);
 
     private static final GraphType<Data> GRAPH = new GraphType<>(SHAPE);
 
     private static ShapeDefinition define() {
         return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "ComponentsGraph")
+                .result(Result::new)
                 .parent(cm.linked.graph.NamedGraph_.SHAPE.definition())
                 .targetClass("https://linked.cm/ont/core/ComponentsGraph")
                 .description("The registry record of a package's component index graph. (graph registry, components graph)")
@@ -69,22 +71,22 @@ public final class ComponentsGraph_ {
     private ComponentsGraph_() {}
 
     /** Starts a query with nothing selected. */
-    public static Select<Node> select() {
+    public static Select<cm.linked.graph.ComponentsGraph, Node> select() {
         return SHAPE.select();
     }
 
     /** Selects one property, or several with {@code fields(…)}. */
-    public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
+    public static Select<cm.linked.graph.ComponentsGraph, Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
     }
 
     /** Selects the fields of a set. */
-    public static Select<Node> select(FieldSet fields) {
+    public static Select<cm.linked.graph.ComponentsGraph, Node> select(FieldSet fields) {
         return SHAPE.select(fields);
     }
 
     /** Selects every property. */
-    public static Select<Node> selectAll() {
+    public static Select<cm.linked.graph.ComponentsGraph, Node> selectAll() {
         return SHAPE.selectAll();
     }
 
@@ -440,6 +442,74 @@ public final class ComponentsGraph_ {
         @Override
         protected Data self(NodeData.State changed) {
             return new Data(changed);
+        }
+    }
+
+    private record Result(Row $row) implements cm.linked.graph.ComponentsGraph {
+
+        @Override
+        public String id() {
+            return $row.id();
+        }
+
+        @Override
+        public java.lang.String packageName() {
+            return $row.get("package", java.lang.String.class);
+        }
+
+        @Override
+        public java.lang.String version() {
+            return $row.get("version", java.lang.String.class);
+        }
+
+        @Override
+        public java.lang.String commit() {
+            return $row.get("commit", java.lang.String.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape name() {
+            return $row.get("name", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.lang.String contentHash() {
+            return $row.get("contentHash", java.lang.String.class);
+        }
+
+        @Override
+        public boolean feedsHierarchy() {
+            return $row.get("feedsHierarchy", boolean.class);
+        }
+
+        @Override
+        public java.time.Instant modified() {
+            return $row.get("modified", java.time.Instant.class);
+        }
+
+        @Override
+        public java.util.Set<java.lang.String> sources() {
+            return $row.getSet("sources", java.lang.String.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape attributedTo() {
+            return $row.get("attributedTo", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.lang.String label() {
+            return $row.get("label", java.lang.String.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shape.Shape> type() {
+            return $row.getSet("type", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public String toString() {
+            return $row.toString();
         }
     }
 

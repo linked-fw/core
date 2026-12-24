@@ -20,17 +20,17 @@ final class ExpressionCases {
     private ExpressionCases() {}
 
     /** One computed field of every person, called x. */
-    private static Supplier<Query> person(Function<Person_.Node, Selection.Item> computed) {
+    private static Supplier<? extends Query<?>> person(Function<Person_.Node, Selection.Item> computed) {
         return () -> Person_.select(p -> computed.apply(p).as("x"));
     }
 
     /** One computed field of every metric, called x. */
-    private static Supplier<Query> metric(Function<Metric_.Node, Selection.Item> computed) {
+    private static Supplier<? extends Query<?>> metric(Function<Metric_.Node, Selection.Item> computed) {
         return () -> Metric_.select(m -> computed.apply(m).as("x"));
     }
 
     /** The names of the people that meet a condition. */
-    private static Supplier<Query> people(Function<Person_.Node, Condition> condition) {
+    private static Supplier<? extends Query<?>> people(Function<Person_.Node, Condition> condition) {
         return () -> Person_.select(p -> p.name).where(condition);
     }
 

@@ -1,10 +1,12 @@
 package cm.linked.shape;
 
 import cm.linked.UnknownPrefixException;
+import cm.linked.query.Row;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -14,6 +16,7 @@ import java.util.function.Supplier;
 public final class ShapeDefinition implements ShapeSource {
 
     private final PackageInfo packageInfo;
+    private final Function<Row, ? extends Shape> result;
     private final String name;
     private final String id;
     private final ShapeDefinition parent;
@@ -38,6 +41,7 @@ public final class ShapeDefinition implements ShapeSource {
     private ShapeDefinition(Builder builder) {
         this.packageInfo = builder.packageInfo;
         this.name = builder.name;
+        this.result = builder.result;
         this.id = packageInfo.shapeIri(name);
         this.parent = builder.parent;
         this.targetClass = builder.targetClass == null && parent != null ? parent.targetClass : builder.targetClass;
@@ -84,6 +88,23 @@ public final class ShapeDefinition implements ShapeSource {
     @Override
     public ShapeDefinition definition() {
         return this;
+    }
+
+    /** Whether there is an interface for the shape, which rows can be given as. */
+    public boolean hasResult() {
+        return result != null;
+    }
+
+    /**
+     * A row of an answer as the interface of the shape.
+     *
+     * @throws IllegalStateException when the shape has none, as one that was made at run time
+     */
+    public Shape result(Row row) {
+        if (result == null) {
+            throw new IllegalStateException("The shape " + name + " has no interface in this application.");
+        }
+        return result.apply(row);
     }
 
     /** The IRI of the shape. */
@@ -333,6 +354,7 @@ public final class ShapeDefinition implements ShapeSource {
 
         private final PackageInfo packageInfo;
         private final String name;
+        private Function<Row, ? extends Shape> result;
         private ShapeDefinition parent;
         private String targetClass;
         private String description;
@@ -355,6 +377,12 @@ public final class ShapeDefinition implements ShapeSource {
         private Builder(PackageInfo packageInfo, String name) {
             this.packageInfo = Objects.requireNonNull(packageInfo, "packageInfo");
             this.name = Objects.requireNonNull(name, "name");
+        }
+
+        /** For generated models: how a row of an answer is given as the interface of the shape. */
+        public Builder result(Function<Row, ? extends Shape> value) {
+            this.result = value;
+            return this;
         }
 
         /** The shape to inherit from. */

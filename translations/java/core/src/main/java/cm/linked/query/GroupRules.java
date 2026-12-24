@@ -14,9 +14,6 @@ final class GroupRules {
         if (keys.isEmpty()) {
             throw refused("needs at least one field to group by");
         }
-        if (select.target().one()) {
-            throw refused("groups many rows; it cannot follow forId or one()");
-        }
         if (!select.sort().isEmpty()) {
             throw refused("cannot follow orderBy, which sorts single nodes; sort the groups after it: "
                     + "groupBy(…).orderBy(\"n\", DESC)");

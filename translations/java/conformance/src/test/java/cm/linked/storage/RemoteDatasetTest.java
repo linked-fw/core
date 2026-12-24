@@ -1,0 +1,290 @@
+package cm.linked.storage;
+
+import static cm.linked.query.Expr.count;
+import static cm.linked.query.Linked.fields;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import cm.linked.conformance.TestServer;
+import cm.linked.conformance.TestServer.Answer;
+import cm.linked.fixtures.people.Metric_;
+import cm.linked.fixtures.people.Person;
+import cm.linked.fixtures.people.Person_;
+import cm.linked.query.AnswerException;
+import cm.linked.query.Query;
+import cm.linked.query.Row;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** What the cases of the contract do not say about a data server, over HTTP. */
+class RemoteDatasetTest {
+
+    private static final String TOKEN = "s3cret-t0ken";
+
+    private static final Query<List<Person>> NAMES = Person_.select(p -> p.name);
+
+    @AfterEach
+    void forgetDatasets() {
+        LinkedStorage.setDefaultDataset(null);
+        LinkedStorage.unsetDatasetForShape(Metric_.SHAPE);
+    }
+
+    @Test
+    void readsTypedRows() {
+        try (TestServer server = TestServer.answering(
+                200, "[{\"id\":\"urn:p1\",\"name\":\"Moa\",\"friends\":[{\"id\":\"urn:p2\",\"name\":\"Jinx\"}]}]")) {
+            List<Person> people =
+                    Person_.select(p -> fields(p.name, p.friends().name)).exec(new RemoteDataset(server.url(), TOKEN));
+            assertEquals("Moa", people.get(0).name());
+            assertEquals("Jinx", people.get(0).friends().iterator().next().name());
+            String problem = assertThrows(IllegalStateException.class, people.get(0)::hobby)
+                    .getMessage();
+            assertTrue(problem.contains("'hobby' was not selected"), problem);
+            assertEquals("Bearer " + TOKEN, server.requests.get(0).headers().get("authorization"));
+        }
+    }
+
+    @Test
+    void sendsGroupedQueries() {
+        var groups = Person_.select(p -> fields(
+                        p.hobby.as("hobby"),
+                        count().as("n"),
+                        p.birthDate.min().as("first"),
+                        p.birthDate.max().as("last")))
+                .groupBy("hobby");
+        try (TestServer server = TestServer.answering(
+                200,
+                "[{\"hobby\":\"Chess\",\"n\":2,\"first\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"},\"last\":null}]")) {
+            List<Row> rows = groups.exec(new RemoteDataset(server.url()));
+            assertEquals(2L, rows.get(0).get("n"));
+        }
+        try (TestServer old = TestServer.answering(501, "{\"error\":\"This store knows no groupBy\"}")) {
+            String refusal = assertThrows(RemoteDatasetException.class, () -> groups.exec(new RemoteDataset(old.url())))
+                    .getMessage();
+            assertTrue(refusal.contains("501: This store knows no groupBy"), refusal);
+        }
+    }
+
+    @Test
+    void sendsEachBackendOnlyItsShapes() {
+        try (TestServer people = TestServer.answering(200, "[]");
+                TestServer metrics = TestServer.answering(200, "[]")) {
+            LinkedStorage.setDefaultDataset(new RemoteDataset(people.url(), "for-people"));
+            LinkedStorage.setDatasetForShapes(new RemoteDataset(metrics.url(), "for-metrics"), Metric_.SHAPE);
+            NAMES.exec();
+            Metric_.select(m -> m.score).exec();
+            NAMES.execAsync().join();
+            List<TestServer.Request> toPeople = queries(people);
+            List<TestServer.Request> toMetrics = queries(metrics);
+            assertEquals(2, toPeople.size());
+            assertEquals(1, toMetrics.size());
+            assertTrue(toPeople.stream()
+                    .allMatch(one -> one.body().contains("/Person\"")
+                            && one.headers().get("authorization").equals("Bearer for-people")));
+            assertTrue(toMetrics.get(0).body().contains("/Metric\""));
+            assertEquals("Bearer for-metrics", toMetrics.get(0).headers().get("authorization"));
+        }
+    }
+
+    /** Without the question whether the server is there, which goes on beside the queries. */
+    private static List<TestServer.Request> queries(TestServer server) {
+        return server.requests.stream()
+                .filter(one -> !one.path().endsWith("/ping"))
+                .toList();
+    }
+
+    @Test
+    void neverShowsTheToken() {
+        List<String> said = new ArrayList<>();
+        try (TestServer server = new TestServer(request -> new Answer(
+                500, Map.of(), "{\"error\":\"bad header: " + request.headers().get("authorization") + "\"}"))) {
+            RemoteDataset dataset = new RemoteDataset(server.url(), TOKEN);
+            said.add(dataset.toString());
+            said.add(LinkedStorage.name(dataset));
+            for (Throwable e = assertThrows(RemoteDatasetException.class, () -> NAMES.exec(dataset));
+                    e != null;
+                    e = e.getCause()) {
+                said.add(e.toString());
+            }
+            said.add(assertThrows(CompletionException.class, () -> NAMES.execAsync(dataset)
+                            .join())
+                    .toString());
+        }
+        said.add(assertThrows(
+                        RemoteDatasetUnreachableException.class,
+                        () -> NAMES.exec(new RemoteDataset(TestServer.closedUrl(), TOKEN)))
+                .toString());
+        said.add(assertThrows(
+                        IllegalArgumentException.class, () -> new RemoteDataset("https://a.example", TOKEN + "\nx"))
+                .toString());
+        said.add(assertThrows(
+                        IllegalArgumentException.class, () -> new RemoteDataset("https://me:" + TOKEN + "@a.example"))
+                .toString());
+        said.forEach(text -> assertFalse(text.contains(TOKEN), text));
+    }
+
+    @Test
+    void neverSendsAWriteAgain() {
+        AtomicInteger seen = new AtomicInteger();
+        try (TestServer server = new TestServer(request -> {
+            seen.incrementAndGet();
+            return null;
+        })) {
+            RemoteDataset dataset = new RemoteDataset(server.url());
+            RemoteDatasetException lost =
+                    assertThrows(RemoteDatasetUnreachableException.class, () -> Person_.create(p -> p.name("Moa"))
+                            .exec(dataset));
+            assertEquals(0, lost.status());
+            assertEquals(1, seen.get());
+        }
+    }
+
+    @Test
+    void takesNoTokenToAnotherServer() {
+        try (TestServer other = TestServer.answering(200, "[]");
+                TestServer server =
+                        new TestServer(request -> new Answer(307, Map.of("location", other.url() + "/x"), ""))) {
+            RemoteDatasetException refused = assertThrows(
+                    RemoteDatasetException.class, () -> NAMES.exec(new RemoteDataset(server.url(), TOKEN)));
+            assertEquals(307, refused.status());
+            assertEquals(List.of(), other.requests);
+        }
+    }
+
+    @Test
+    void waitsNoLongerThanItMay() {
+        try (TestServer silent = new TestServer(request -> {
+                    sleep();
+                    return null;
+                });
+                TestServer stuck =
+                        new TestServer(request -> new Answer(200, Map.of("content-length", "100"), "[", true))) {
+            for (String url : List.of(silent.url(), stuck.url())) {
+                RemoteDataset dataset = RemoteDataset.builder(url)
+                        .timeout(Duration.ofMillis(300))
+                        .build();
+                RuntimeException late = assertTimeoutPreemptively(
+                        Duration.ofSeconds(5),
+                        () -> assertThrows(RemoteDatasetUnreachableException.class, () -> NAMES.exec(dataset)));
+                assertTrue(late.getMessage().contains("no answer within 300 ms"), late.getMessage());
+            }
+        }
+    }
+
+    private static void sleep() {
+        try {
+            Thread.sleep(2000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Test
+    void readsNoMoreThanItMay() {
+        try (TestServer server = TestServer.answering(200, "[" + " ".repeat(5000) + "]")) {
+            RemoteDataset dataset =
+                    RemoteDataset.builder(server.url()).longestAnswer(1000).build();
+            String problem = assertThrows(RemoteDatasetException.class, () -> NAMES.exec(dataset))
+                    .getMessage();
+            assertTrue(problem.contains("longer than 1000 bytes"), problem);
+        }
+    }
+
+    @Test
+    void survivesAnAnswerNestedWithoutEnd() {
+        try (TestServer server = TestServer.answering(200, "[".repeat(200_000))) {
+            RemoteDatasetException refused =
+                    assertThrows(RemoteDatasetException.class, () -> NAMES.exec(new RemoteDataset(server.url())));
+            assertTrue(refused.getMessage().contains("not JSON"), refused.getMessage());
+        }
+    }
+
+    @Test
+    void namesTheFieldThatDoesNotFit() {
+        try (TestServer server = TestServer.answering(200, "[{\"id\":\"urn:p1\",\"name\":5,\"birthDate\":5}]")) {
+            RemoteDataset dataset = new RemoteDataset(server.url());
+            AnswerException misfit = assertThrows(AnswerException.class, () -> Person_.select(p -> p.birthDate)
+                    .exec(dataset));
+            assertEquals("birthDate", misfit.field());
+            // The shape states no datatype for the name, so the method of the interface finds out.
+            Person person = NAMES.exec(dataset).get(0);
+            assertEquals(
+                    "name", assertThrows(AnswerException.class, person::name).field());
+        }
+    }
+
+    @Test
+    void asksForHeadersEachTime() {
+        AtomicInteger proofs = new AtomicInteger();
+        try (TestServer server = TestServer.answering(200, "null")) {
+            RemoteDataset dataset = RemoteDataset.builder(server.url())
+                    .headers(address -> Map.of("DPoP", address.getPath() + "#" + proofs.incrementAndGet()))
+                    .build();
+            assertEquals(Optional.empty(), Person_.select().forId("urn:p1").exec(dataset));
+            assertEquals(Optional.empty(), Person_.select().forId("urn:p1").exec(dataset));
+            assertEquals(
+                    List.of("/call/@_linked/server/readQuery#1", "/call/@_linked/server/readQuery#2"),
+                    server.requests.stream()
+                            .map(one -> one.headers().get("dpop"))
+                            .toList());
+        }
+    }
+
+    @Test
+    void runsATransactionOnOneServer() {
+        try (TestServer server = new TestServer(request -> new Answer(
+                200,
+                Map.of(),
+                request.path().endsWith("ping")
+                        ? "{\"supports\":[\"transactions\"]}"
+                        : request.path().endsWith("beginTransaction") ? "\"t-1\"" : "{\"id\":\"urn:p1\"}"))) {
+            LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
+            LinkedStorage.transaction(tx -> Person_.create(p -> p.name("Moa")).exec(tx));
+            List<TestServer.Request> sent = queries(server);
+            assertEquals(3, sent.size());
+            assertTrue(sent.get(1).body().contains("\"txId\":\"t-1\""));
+            assertEquals("{\"args\":[\"t-1\"]}", sent.get(2).body());
+            assertTrue(sent.get(2).path().endsWith("/commit"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "a.example",
+                "ftp://a.example",
+                "https://",
+                "https://a.example/?x=1",
+                "https://a b",
+                "file:///etc"
+            })
+    void refusesWhatIsNoAddress(String url) {
+        String problem = assertThrows(IllegalArgumentException.class, () -> new RemoteDataset(url))
+                .getMessage();
+        assertTrue(problem.startsWith("The url of a data server"), problem);
+    }
+
+    @Test
+    void passesTheFailureOn() {
+        try (TestServer server = TestServer.answering(403, "{\"error\":\"not yours\",\"code\":\"no-access\"}")) {
+            CompletionException late =
+                    assertThrows(CompletionException.class, () -> NAMES.execAsync(new RemoteDataset(server.url()))
+                            .join());
+            RemoteDatasetException cause = assertInstanceOf(RemoteDatasetUnauthorizedException.class, late.getCause());
+            assertEquals("no-access", cause.code());
+        }
+    }
+}

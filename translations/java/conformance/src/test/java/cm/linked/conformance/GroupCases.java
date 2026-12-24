@@ -9,6 +9,7 @@ import cm.linked.fixtures.notes.Notice_;
 import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Employee_;
 import cm.linked.fixtures.people.Metric_;
+import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.AnyExpression;
 import cm.linked.query.BooleanExpression;
@@ -27,25 +28,25 @@ final class GroupCases {
     private GroupCases() {}
 
     /** Hobbies, with the number of people that have them. */
-    private static Select<Person_.Node> hobbies() {
+    private static Select<Person, Person_.Node> hobbies() {
         return Person_.select(p -> fields(p.hobby.as("hobby"), Expr.count().as("n")));
     }
 
     /** Hobbies, with another value of the people that have them. */
-    private static Supplier<Query> hobbiesWith(Function<Person_.Node, Selection> field) {
+    private static Supplier<? extends Query<?>> hobbiesWith(Function<Person_.Node, Selection> field) {
         return () ->
                 Person_.select(p -> fields(p.hobby.as("hobby"), field.apply(p))).groupBy("hobby");
     }
 
     /** The number of people for each value of a key. */
-    private static Supplier<Query> countBy(String name, Function<Person_.Node, Selection.Item> key) {
+    private static Supplier<? extends Query<?>> countBy(String name, Function<Person_.Node, Selection.Item> key) {
         return () -> Person_.select(
                         p -> fields(key.apply(p).as(name), Expr.count().as("n")))
                 .groupBy(name);
     }
 
     /** The same, for the values that meet a condition. */
-    private static Supplier<Query> countBy(
+    private static Supplier<? extends Query<?>> countBy(
             String name,
             Function<Person_.Node, Selection.Item> key,
             Function<AnyExpression, BooleanExpression> condition) {
@@ -172,8 +173,16 @@ final class GroupCases {
                                 m.count.as("c"),
                                 m.score.max().plus(m.rating.abs()).as("x")))
                         .groupBy("c"))
-                .refused("after-for", () -> hobbies().forId(entity("p1")).groupBy("hobby"))
-                .refused("after-one", () -> hobbies().one().groupBy("hobby"))
+                .doesNotCompile(
+                        "after-for",
+                        "One node has no groups: only a select of several can be grouped.",
+                        "Person_.select(p -> p.hobby.as(\"hobby\")).forId(\"ex:p1\").groupBy(\"hobby\")",
+                        "cannot find symbol")
+                .doesNotCompile(
+                        "after-one",
+                        "One node has no groups: only a select of several can be grouped.",
+                        "Person_.select(p -> p.hobby.as(\"hobby\")).one().groupBy(\"hobby\")",
+                        "cannot find symbol")
                 .refused("after-order", () -> hobbies().orderBy(p -> p.name).groupBy("hobby"))
                 .refused("after-preload", () -> hobbies()
                         .preload("bestFriend", SelectCases.PERSON_CARD)

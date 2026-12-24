@@ -19,8 +19,8 @@ public final class DynamicShape {
     private DynamicShape() {}
 
     /** The shape with this definition. */
-    public static ShapeType<Node, NodeSet, Data> of(ShapeDefinition definition) {
-        return new ShapeType<>(definition, Node::new, NodeSet::new, Data::new);
+    public static ShapeType<Row, Node, NodeSet, Data> of(ShapeDefinition definition) {
+        return new ShapeType<>(definition, Row.class, Node::new, NodeSet::new, Data::new);
     }
 
     /**
@@ -28,7 +28,7 @@ public final class DynamicShape {
      *
      * @throws IllegalArgumentException when there is none
      */
-    public static ShapeType<Node, NodeSet, Data> of(String shapeId) {
+    public static ShapeType<Row, Node, NodeSet, Data> of(String shapeId) {
         return of(ShapeRegistry.global()
                 .find(shapeId)
                 .orElseThrow(() -> new IllegalArgumentException("No shape is registered as " + shapeId + ".")));

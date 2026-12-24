@@ -5,10 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import cm.linked.query.Dataset;
+import cm.linked.fixtures.FakeDataset;
 import cm.linked.shape.ShapeSync.OrphanScope;
 import cm.linked.shape.ShapeSync.Task;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
@@ -29,19 +28,8 @@ class ShapeSyncTest {
     private static final ShapeDefinition OTHER_BOX = shape(ACME, "Box", "Boxing", "com.acme.sport.Box");
 
     /** Answers every read with the same rows. */
-    private static final class Store implements Dataset {
-        final List<String> sent = new ArrayList<>();
-        final String rows;
-
-        Store(String rows) {
-            this.rows = rows;
-        }
-
-        @Override
-        public synchronized String send(String json) {
-            sent.add(json);
-            return json.contains("\"op\"") ? "{}" : rows;
-        }
+    private static FakeDataset store(String rows) {
+        return new FakeDataset(json -> json.contains("\"op\"") ? "{}" : rows);
     }
 
     private static void namesBoth(Runnable action) {
@@ -54,14 +42,14 @@ class ShapeSyncTest {
         ShapeRegistry registry = new ShapeRegistry().register(BOX, BOX);
         assertEquals(1, registry.inPackage("@acme/sync").size());
         namesBoth(() -> registry.register(OTHER_BOX));
-        namesBoth(() -> ShapeSync.to(json -> null, registry).one(OTHER_BOX));
+        namesBoth(() -> ShapeSync.to(store(null), registry).one(OTHER_BOX));
         namesBoth(() -> new ShapeTurtle().write(BOX, OTHER_BOX));
         namesBoth(() -> new ShapeTurtle().writeSingleOwnerConstraints(OTHER_BOX, BOX));
     }
 
     @Test
     void refusesToDeleteAllShapesWhenItKnowsNone() {
-        Store store = new Store("[{\"id\":\"https://acme.example/shape/x/Gone\"}]");
+        FakeDataset store = store("[{\"id\":\"https://acme.example/shape/x/Gone\"}]");
         ShapeSync nothing = ShapeSync.to(store, new ShapeRegistry());
         assertEquals(13, nothing.all().size());
         assertEquals(13, nothing.orphans(OrphanScope.OWNED_NAMESPACES).all().size());
@@ -75,7 +63,7 @@ class ShapeSyncTest {
 
     @Test
     void runsTasksSideBySide() {
-        Store store = new Store("");
+        FakeDataset store = store("[]");
         List<Task> tasks =
                 ShapeSync.to(store, new ShapeRegistry().register(BOX)).all();
         CompletableFuture.allOf(tasks.stream().map(CompletableFuture::runAsync).toArray(CompletableFuture[]::new))
@@ -87,7 +75,7 @@ class ShapeSyncTest {
 
     @Test
     void saysSoWhenTheAnswerIsNoJson() {
-        ShapeSync sync = ShapeSync.to(json -> "<html>", new ShapeRegistry().register(BOX));
+        ShapeSync sync = ShapeSync.to(store("<html>"), new ShapeRegistry().register(BOX));
         String message = assertThrows(IllegalArgumentException.class, sync::all).getMessage();
         assertTrue(message.contains("no JSON"), message);
     }

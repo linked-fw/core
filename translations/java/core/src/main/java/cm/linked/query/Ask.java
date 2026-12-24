@@ -1,11 +1,17 @@
 package cm.linked.query;
 
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.storage.Dataset;
+import cm.linked.storage.QueryFeature;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Target;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Asks whether a select reads any node. */
-public final class Ask implements Query {
+public final class Ask extends Query<Boolean> {
 
     private final SelectModel query;
 
@@ -14,7 +20,7 @@ public final class Ask implements Query {
     }
 
     /** Asks whether a node exists, whatever its shape. */
-    public static Ask node(NodeReference id) {
+    public static Ask forNode(NodeReference id) {
         NodeReference node = Checks.given(id, "The id");
         return new Ask(SelectModel.of(null).withTarget(new Target(Ids.target(node), null, true, false)));
     }
@@ -24,9 +30,19 @@ public final class Ask implements Query {
         return new Ask(query.withGraphs(Checks.graphs(graphs)));
     }
 
-    /** The same query inside a transaction. */
-    public TransactionQuery inTransaction(String id) {
-        return new TransactionQuery(id, transaction -> Encoder.encodeAsk(query.withTransactionId(transaction)));
+    @Override
+    public ShapeDefinition shape() {
+        return query.shape();
+    }
+
+    @Override
+    public Set<QueryFeature> requires() {
+        return Features.of(query, super.requires());
+    }
+
+    @Override
+    public String transactionId() {
+        return query.transactionId();
     }
 
     @Override
@@ -34,8 +50,60 @@ public final class Ask implements Query {
         return Encoder.encodeAsk(query);
     }
 
+    /** Asks the dataset for the shape; without a shape, asks each dataset in turn until one says yes. */
     @Override
-    public String toString() {
-        return toJson();
+    public Boolean exec() {
+        if (shape() != null) {
+            return super.exec();
+        }
+        List<Dataset> all = FanOut.datasets(false, "An ask without a shape", "asks them in turn until one says yes");
+        // A dataset that fails is no dataset without the node, so the failure is passed on.
+        return all.stream().anyMatch(this::exec);
+    }
+
+    /** Asks one dataset. One that does not know the question is asked for the first node instead. */
+    @Override
+    public Boolean exec(Dataset dataset) {
+        if (Checks.given(dataset, "The dataset").supports().contains(QueryFeature.ASK)) {
+            return super.exec(dataset);
+        } else if (shape() == null) {
+            throw new UnsupportedOperationException("This ask has no shape, and the dataset it was sent to ("
+                    + dataset.getClass().getSimpleName() + ") does not name ask in supports(). Ask through a shape.");
+        }
+        checkSupported(dataset);
+        return query.target().nullSubject() ? false : anyRow(dataset.readQuery(firstNode()));
+    }
+
+    /** The select of the first node that the ask is about. */
+    private Query<?> firstNode() {
+        SelectModel first =
+                query.withFields(null).withSort(List.of()).withOffset(null).withLimit(1L);
+        return new Select<Row, DynamicShape.Node>(first, null, Row.class);
+    }
+
+    private static boolean anyRow(Object answer) {
+        if (answer == null) {
+            return false;
+        } else if (answer instanceof List<?> rows) {
+            return !rows.isEmpty();
+        } else if (answer instanceof Map) {
+            return true;
+        }
+        throw new AnswerException(null, "a select is answered with rows, not " + Answers.kind(answer) + ".");
+    }
+
+    @Override
+    Ask withTransactionId(String id) {
+        return new Ask(query.withTransactionId(id));
+    }
+
+    @Override
+    Object send(Dataset dataset) {
+        return dataset.readQuery(this);
+    }
+
+    @Override
+    Boolean read(Object answer) {
+        return Answers.ask(answer);
     }
 }

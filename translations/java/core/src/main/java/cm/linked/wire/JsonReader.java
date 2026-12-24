@@ -1,17 +1,23 @@
 package cm.linked.wire;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Reads the few answers of a dataset that the library itself needs. It gives a {@link Map}, a {@link List}, a {@link
- * String}, a {@link Double}, a {@link Boolean} or {@code null}.
+ * Reads the answers of datasets. It gives a {@link Map}, a {@link List}, a {@link String}, a {@link Boolean}, {@code
+ * null} or a {@link Number}: a {@link Long} or {@link BigInteger} for digits only, a {@link Double} when there is an
+ * exponent, as only a double is written with one, and otherwise a {@link BigDecimal}.
  */
 public final class JsonReader {
 
-    private static final int DEEPEST = 200;
+    /** More digits than any number needs, and few enough to be read fast. */
+    private static final int LONGEST = 1000;
+
+    private static final int DEEPEST = 250;
 
     private final String text;
     private int position;
@@ -130,7 +136,7 @@ public final class JsonReader {
         return value;
     }
 
-    private Double number() {
+    private Number number() {
         int start = position;
         while (position < text.length() && "+-.0123456789eE".indexOf(text.charAt(position)) >= 0) {
             position++;
@@ -140,7 +146,19 @@ public final class JsonReader {
             position = start;
             throw error("unexpected text");
         }
-        return Double.valueOf(digits);
+        if (digits.length() > LONGEST) {
+            throw error("a number with too many digits");
+        } else if (digits.indexOf('e') >= 0 || digits.indexOf('E') >= 0) {
+            double value = Double.parseDouble(digits);
+            if (Double.isInfinite(value)) {
+                throw error("a number that is too large");
+            }
+            return value;
+        } else if (digits.indexOf('.') >= 0) {
+            return new BigDecimal(digits);
+        }
+        BigInteger whole = new BigInteger(digits);
+        return whole.bitLength() < Long.SIZE ? (Number) whole.longValue() : whole;
     }
 
     private char peek() {

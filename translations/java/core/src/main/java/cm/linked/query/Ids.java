@@ -2,6 +2,7 @@ package cm.linked.query;
 
 import cm.linked.Prefix;
 import cm.linked.Ref;
+import cm.linked.shape.Shape;
 import cm.linked.wire.SelectModel.NodeId;
 
 /** Reads the ids that queries are given. */
@@ -30,7 +31,20 @@ final class Ids {
                 : id;
     }
 
-    static NodeId id(NodeReference node) {
+    /** The value, where a node of an answer stands for a reference to it. */
+    static Object plain(Object value) {
+        if (value instanceof Shape node) {
+            return Ref.of(node.id());
+        }
+        return value instanceof Row row ? Ref.of(row.id()) : value;
+    }
+
+    static NodeReference reference(NodeReference node) {
+        return (NodeReference) plain(node);
+    }
+
+    static NodeId id(NodeReference given) {
+        NodeReference node = reference(given);
         if (node instanceof Context context) {
             return new NodeId(context.name(), true);
         } else if (node instanceof Ref ref) {

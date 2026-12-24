@@ -11,12 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import cm.linked.Ref;
 import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.people.Metric_;
+import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.fixtures.people.Pet_;
 import cm.linked.processor.Compiler;
 import cm.linked.shape.ShapeSource;
 import cm.linked.shape.ShapeSync;
 import cm.linked.shape.ShapeTurtle;
+import cm.linked.storage.Dataset;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -271,13 +273,13 @@ class RefusalsTest {
                 () -> Person_.select().where(p -> p.friends().some(null)),
                 () -> FieldSet.of(Person_.SHAPE, text),
                 () -> Person_.select().forIds(text),
-                () -> Person_.select().minus((ShapeType<?, ?, ?>) null),
+                () -> Person_.select().minus((ShapeType<?, ?, ?, ?>) null),
                 () -> Person_.select().groupBy(text),
                 () -> Person_.delete(Ref.of("urn:a"), node),
                 () -> Person_.update(d -> d.addFriends(Ref.of("urn:a"), null)),
                 () -> Person_.create(d -> d.friends(Ref.of("urn:a"), null)),
                 () -> Person_.create(d -> d.set(null, 1)),
-                () -> Person_.count().run(null),
+                () -> Person_.count().exec((Dataset) null),
                 () -> Person_.select(p -> Expr.firstDefined(p.name, null)),
                 () -> Person_.select(p -> Expr.ifThen(null, "a", "b")),
                 () -> Linked.ref(null),
@@ -306,7 +308,7 @@ class RefusalsTest {
 
     @Test
     void endsWithTheTransaction() {
-        TransactionQuery query = Person_.select(p -> p.name).inTransaction("t-1");
+        Query<List<Person>> query = Person_.select(p -> p.name).inTransaction("t-1");
         assertEquals(query.toJson(), query.inTransaction("t-1").toJson());
         refused("already runs", () -> query.inTransaction("t-2"));
         refused("empty", () -> Person_.count().inTransaction(null));

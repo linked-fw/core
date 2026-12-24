@@ -23,7 +23,7 @@ public interface Person extends Shape {
     Instant birthDate();
 
     @LiteralProperty(path = "https://example.org/props/isRealPerson")
-    boolean isRealPerson();
+    Boolean isRealPerson();
 
     @ObjectProperty(path = "https://example.org/props/bestFriend")
     Person bestFriend();

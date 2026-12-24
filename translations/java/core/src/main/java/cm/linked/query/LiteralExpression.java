@@ -52,7 +52,7 @@ public abstract class LiteralExpression<V, O extends Expression, E extends Liter
         return membership(false, Checks.given(values, "The values"));
     }
 
-    /** Whether the value is that of one of these expressions; {@link Linked#val} makes one of a plain value. */
+    /** Whether the value is that of one of these expressions; {@link Expr#val} makes one of a plain value. */
     @SafeVarargs
     @SuppressWarnings("varargs")
     public final BooleanExpression oneOf(O... others) {

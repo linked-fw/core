@@ -8,16 +8,17 @@ import cm.linked.query.BooleanSetPath;
 import cm.linked.query.Condition;
 import cm.linked.query.ConditionalMutation;
 import cm.linked.query.Count;
-import cm.linked.query.Create;
-import cm.linked.query.Delete;
+import cm.linked.query.DeleteResult;
 import cm.linked.query.FieldSet;
 import cm.linked.query.ListPath;
+import cm.linked.query.Mutation;
 import cm.linked.query.NodeData;
 import cm.linked.query.NodePath;
 import cm.linked.query.NodeReference;
 import cm.linked.query.NodeSetPath;
 import cm.linked.query.NodeValue;
 import cm.linked.query.Route;
+import cm.linked.query.Row;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import cm.linked.query.ShapeType;
@@ -42,11 +43,12 @@ import java.util.function.Function;
 public final class NodeShape_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
-    public static final ShapeType<Node, NodeSet, Data> SHAPE =
-            new ShapeType<>(define(), Node::new, NodeSet::new, Data::new);
+    public static final ShapeType<cm.linked.shacl.NodeShape, Node, NodeSet, Data> SHAPE =
+            new ShapeType<>(define(), cm.linked.shacl.NodeShape.class, Node::new, NodeSet::new, Data::new);
 
     private static ShapeDefinition define() {
         return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "NodeShape")
+                .result(Result::new)
                 .parent(cm.linked.shape.Shape_.SHAPE.definition())
                 .targetClass("http://www.w3.org/ns/shacl#NodeShape")
                 .description("Represents a SHACL NodeShape; defines constraints for a class of RDF nodes. Links to multiple PropertyShapes. (schema, constraint, class validation)")
@@ -144,22 +146,22 @@ public final class NodeShape_ {
     private NodeShape_() {}
 
     /** Starts a query with nothing selected. */
-    public static Select<Node> select() {
+    public static Select<cm.linked.shacl.NodeShape, Node> select() {
         return SHAPE.select();
     }
 
     /** Selects one property, or several with {@code fields(…)}. */
-    public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
+    public static Select<cm.linked.shacl.NodeShape, Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
     }
 
     /** Selects the fields of a set. */
-    public static Select<Node> select(FieldSet fields) {
+    public static Select<cm.linked.shacl.NodeShape, Node> select(FieldSet fields) {
         return SHAPE.select(fields);
     }
 
     /** Selects every property. */
-    public static Select<Node> selectAll() {
+    public static Select<cm.linked.shacl.NodeShape, Node> selectAll() {
         return SHAPE.selectAll();
     }
 
@@ -184,67 +186,67 @@ public final class NodeShape_ {
     }
 
     /** Creates a node: {@code create(d -> d.description("…"))}. */
-    public static Create create(Function<? super Data, ? extends Data> describe) {
+    public static Mutation<cm.linked.shacl.NodeShape> create(Function<? super Data, ? extends Data> describe) {
         return SHAPE.create(describe);
     }
 
     /** Creates a node. */
-    public static Create create(Data node) {
+    public static Mutation<cm.linked.shacl.NodeShape> create(Data node) {
         return SHAPE.create(node);
     }
 
     /** Changes nodes; say which next, with {@code forId}, {@code where} or {@code forAll}. */
-    public static UpdateTarget<Node> update(Function<? super Data, ? extends Data> describe) {
+    public static UpdateTarget<cm.linked.shacl.NodeShape, Node> update(Function<? super Data, ? extends Data> describe) {
         return SHAPE.update(describe);
     }
 
     /** Changes nodes, computing from what they have now: the second parameter is the node as it is. */
-    public static UpdateTarget<Node> update(BiFunction<? super Data, ? super Node, ? extends Data> describe) {
+    public static UpdateTarget<cm.linked.shacl.NodeShape, Node> update(BiFunction<? super Data, ? super Node, ? extends Data> describe) {
         return SHAPE.update(describe);
     }
 
     /** Changes nodes. */
-    public static UpdateTarget<Node> update(Data changes) {
+    public static UpdateTarget<cm.linked.shacl.NodeShape, Node> update(Data changes) {
         return SHAPE.update(changes);
     }
 
     /** Changes a node, or creates it when it does not exist; say which next, with {@code forId}. */
-    public static UpsertTarget upsert(Function<? super Data, ? extends Data> describe) {
+    public static UpsertTarget<cm.linked.shacl.NodeShape> upsert(Function<? super Data, ? extends Data> describe) {
         return SHAPE.upsert(describe);
     }
 
     /** Changes a node, or creates it, computing from what it has now. */
-    public static UpsertTarget upsert(BiFunction<? super Data, ? super Node, ? extends Data> describe) {
+    public static UpsertTarget<cm.linked.shacl.NodeShape> upsert(BiFunction<? super Data, ? super Node, ? extends Data> describe) {
         return SHAPE.upsert(describe);
     }
 
     /** Changes a node, or creates it. */
-    public static UpsertTarget upsert(Data changes) {
+    public static UpsertTarget<cm.linked.shacl.NodeShape> upsert(Data changes) {
         return SHAPE.upsert(changes);
     }
 
     /** Deletes nodes. */
-    public static Delete delete(NodeReference first, NodeReference... more) {
+    public static Mutation<DeleteResult> delete(NodeReference first, NodeReference... more) {
         return SHAPE.delete(first, more);
     }
 
     /** Deletes nodes; the ids are full IRIs or prefixed names. */
-    public static Delete delete(String first, String... more) {
+    public static Mutation<DeleteResult> delete(String first, String... more) {
         return SHAPE.delete(first, more);
     }
 
     /** Deletes the nodes in a collection, which must not be empty. */
-    public static Delete delete(Collection<? extends NodeReference> ids) {
+    public static Mutation<DeleteResult> delete(Collection<? extends NodeReference> ids) {
         return SHAPE.delete(ids);
     }
 
     /** Deletes every node of this shape. */
-    public static Delete deleteAll() {
+    public static Mutation<DeleteResult> deleteAll() {
         return SHAPE.deleteAll();
     }
 
     /** Deletes the nodes that meet a condition. */
-    public static ConditionalMutation<Node> deleteWhere(Function<? super Node, ? extends Condition> condition) {
+    public static ConditionalMutation<Node, DeleteResult> deleteWhere(Function<? super Node, ? extends Condition> condition) {
         return SHAPE.deleteWhere(condition);
     }
 
@@ -999,6 +1001,144 @@ public final class NodeShape_ {
         @Override
         protected Data self(NodeData.State changed) {
             return new Data(changed);
+        }
+    }
+
+    private record Result(Row $row) implements cm.linked.shacl.NodeShape {
+
+        @Override
+        public String id() {
+            return $row.id();
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shacl.PropertyShape> properties() {
+            return $row.getSet("properties", cm.linked.shacl.PropertyShape.class);
+        }
+
+        @Override
+        public java.lang.String description() {
+            return $row.get("description", java.lang.String.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shape.Shape> type() {
+            return $row.getSet("type", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape targetClass() {
+            return $row.get("targetClass", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shape.Shape> targetNode() {
+            return $row.getSet("targetNode", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shacl.NodeShape> superShapes() {
+            return $row.getSet("extends", cm.linked.shacl.NodeShape.class);
+        }
+
+        @Override
+        public java.lang.Boolean closed() {
+            return $row.get("closed", java.lang.Boolean.class);
+        }
+
+        @Override
+        public java.util.List<cm.linked.shape.Shape> ignoredProperties() {
+            return $row.getList("ignoredProperties", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.lang.Boolean dependent() {
+            return $row.get("dependent", java.lang.Boolean.class);
+        }
+
+        @Override
+        public java.lang.Boolean sharedTargetClass() {
+            return $row.get("sharedTargetClass", java.lang.Boolean.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shape.Shape> targetObjectsOf() {
+            return $row.getSet("targetObjectsOf", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.lang.Boolean generated() {
+            return $row.get("generated", java.lang.Boolean.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shacl.NodeShape> generatedShapes() {
+            return $row.getSet("generatedShapes", cm.linked.shacl.NodeShape.class);
+        }
+
+        @Override
+        public java.lang.String shapeHash() {
+            return $row.get("shapeHash", java.lang.String.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape valueClass() {
+            return $row.get("class", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape orShapes() {
+            return $row.get("orShapes", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.lang.String name() {
+            return $row.get("name", java.lang.String.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shape.Shape> targetSubjectsOf() {
+            return $row.getSet("targetSubjectsOf", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public java.lang.Boolean deactivated() {
+            return $row.get("deactivated", java.lang.Boolean.class);
+        }
+
+        @Override
+        public java.util.Set<java.lang.String> message() {
+            return $row.getSet("message", java.lang.String.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape severity() {
+            return $row.get("severity", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape andShapes() {
+            return $row.get("andShapes", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public cm.linked.shape.Shape xoneShapes() {
+            return $row.get("xoneShapes", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public cm.linked.shacl.NodeShape notShape() {
+            return $row.get("notShape", cm.linked.shacl.NodeShape.class);
+        }
+
+        @Override
+        public java.lang.String label() {
+            return $row.get("label", java.lang.String.class);
+        }
+
+        @Override
+        public String toString() {
+            return $row.toString();
         }
     }
 

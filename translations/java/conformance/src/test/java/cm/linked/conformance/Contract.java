@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import org.junit.jupiter.api.Assumptions;
 
 /** The files of the wire contract. Only assertions read them. */
 final class Contract {
@@ -58,7 +59,21 @@ final class Contract {
 
     /** Every case about shapes, as it is in the files. */
     static List<JsonNode> shapeCases() {
-        try (Stream<Path> files = Files.list(FOLDER.resolve("cases/shapes"))) {
+        return raw(FOLDER, "shapes");
+    }
+
+    /**
+     * The cases of an area that the pinned contract does not have yet, from the copy that {@code
+     * LINKED_CONTRACT_NEXT_DIR} names. Without that variable the tests of these areas do not run.
+     */
+    static List<JsonNode> nextCases(String area) {
+        String folder = System.getenv("LINKED_CONTRACT_NEXT_DIR");
+        Assumptions.assumeTrue(folder != null, "LINKED_CONTRACT_NEXT_DIR is not set");
+        return raw(Path.of(folder), area);
+    }
+
+    private static List<JsonNode> raw(Path contract, String area) {
+        try (Stream<Path> files = Files.list(contract.resolve("cases").resolve(area))) {
             return files.sorted()
                     .flatMap(
                             file -> StreamSupport.stream(read(file).get("cases").spliterator(), false))

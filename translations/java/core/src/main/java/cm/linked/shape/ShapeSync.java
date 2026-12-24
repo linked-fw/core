@@ -2,15 +2,12 @@ package cm.linked.shape;
 
 import cm.linked.Ref;
 import cm.linked.ontology.Graphs;
-import cm.linked.query.Dataset;
 import cm.linked.query.Query;
+import cm.linked.shacl.NodeShape;
 import cm.linked.shacl.NodeShape_;
-import cm.linked.wire.Encoder;
-import cm.linked.wire.JsonReader;
-import cm.linked.wire.MutationModel;
-import cm.linked.wire.SelectModel.NodeId;
+import cm.linked.storage.Dataset;
+import cm.linked.wire.Internals;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -121,7 +118,9 @@ public final class ShapeSync {
             }
         }
         if (orphans != OrphanScope.NONE) {
-            orphans(shapes).forEach(iri -> tasks.add(new Task(iri, () -> delete(iri, false))));
+            orphans(shapes)
+                    .forEach(
+                            iri -> tasks.add(new Task(iri, () -> dataset.deleteQuery(NodeShape_.delete(Ref.of(iri))))));
         }
         return List.copyOf(tasks);
     }
@@ -191,10 +190,10 @@ public final class ShapeSync {
     private Map<String, String> storedHashes(List<ShapeDefinition> shapes) {
         List<Ref> iris = shapes.stream().map(shape -> Ref.of(shape.id())).toList();
         Map<String, String> hashes = new HashMap<>();
-        for (Map<?, ?> row :
-                rows(NodeShape_.select(n -> n.shapeHash).forIds(iris).from(Graphs.default_))) {
-            if (row.get("id") instanceof String id && row.get("shapeHash") instanceof String hash) {
-                hashes.put(id, hash);
+        for (NodeShape stored :
+                stored(NodeShape_.select(n -> n.shapeHash).forIds(iris).from(Graphs.default_))) {
+            if (stored.shapeHash() != null) {
+                hashes.put(stored.id(), stored.shapeHash());
             }
         }
         return hashes;
@@ -211,55 +210,31 @@ public final class ShapeSync {
                 .map(shape -> namespace(shape.id()))
                 .collect(Collectors.toSet());
         List<String> found = new ArrayList<>();
-        for (Map<?, ?> row : rows(NodeShape_.select().from(Graphs.default_))) {
-            if (row.get("id") instanceof String iri
-                    && !known.contains(iri)
-                    && (orphans == OrphanScope.ALL || own.contains(namespace(iri)))) {
+        for (NodeShape stored : stored(NodeShape_.select().from(Graphs.default_))) {
+            String iri = stored.id();
+            if (!known.contains(iri) && (orphans == OrphanScope.ALL || own.contains(namespace(iri)))) {
                 found.add(iri);
             }
         }
         return found;
     }
 
-    private static String namespace(String iri) {
-        return iri.substring(0, Math.max(iri.lastIndexOf('/'), iri.lastIndexOf('#')) + 1);
+    /** The stored shapes. A dataset that has none may say so with no answer at all: then every shape is written. */
+    private List<NodeShape> stored(Query<List<NodeShape>> query) {
+        Object answer = dataset.readQuery(query);
+        return answer == null ? List.of() : Internals.read(query, answer);
     }
 
-    private List<Map<?, ?>> rows(Query query) {
-        String answer = query.run(dataset);
-        if (answer == null || answer.isBlank()) {
-            return List.of();
-        }
-        List<Map<?, ?>> rows = new ArrayList<>();
-        if (JsonReader.read(answer) instanceof Collection<?> all) {
-            for (Object one : all) {
-                if (one instanceof Map<?, ?> row) {
-                    rows.add(row);
-                }
-            }
-        }
-        return rows;
+    private static String namespace(String iri) {
+        return iri.substring(0, Math.max(iri.lastIndexOf('/'), iri.lastIndexOf('#')) + 1);
     }
 
     /** Replaces the shape. Everything it owns goes with it, so a property that is gone from the code is gone here too. */
     private void write(ShapeDefinition shape) {
         NodeShape_.Data data = ShapeData.complete(shape);
         String hash = ShapeHash.of(shape);
-        delete(shape.id(), true);
-        NodeShape_.create(data.shapeHash(hash).withId(shape.id())).run(dataset);
-    }
-
-    private void delete(String iri, boolean keepIncoming) {
-        dataset.send(Encoder.encode(new MutationModel(
-                "delete",
-                NodeShape_.SHAPE.definition(),
-                "ids",
-                null,
-                null,
-                List.of(new NodeId(iri, false)),
-                keepIncoming,
-                null,
-                null)));
+        dataset.deleteQuery(Internals.keepingIncoming(NodeShape_.delete(Ref.of(shape.id()))));
+        dataset.createQuery(NodeShape_.create(data.shapeHash(hash).withId(shape.id())));
     }
 
     /** Writes or deletes one shape. */

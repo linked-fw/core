@@ -4,8 +4,8 @@ import cm.linked.Iri;
 import cm.linked.ontology.Xsd;
 import cm.linked.query.RdfList;
 import cm.linked.shacl.NodeShape_;
-import cm.linked.wire.CreatedData;
 import cm.linked.wire.Encoder;
+import cm.linked.wire.Internals;
 import cm.linked.wire.Json;
 import cm.linked.wire.MutationModel.Data;
 import cm.linked.wire.Term;
@@ -106,7 +106,7 @@ public final class ShapeTurtle {
     public String write(Collection<? extends ShapeSource> shapes) {
         Document document = new Document();
         for (ShapeDefinition shape : different(shapes)) {
-            document.add(shape.id(), CreatedData.of(NodeShape_.create(ShapeData.declared(shape))));
+            document.add(shape.id(), Internals.dataOf(NodeShape_.create(ShapeData.declared(shape))));
         }
         return document.toString();
     }
@@ -137,7 +137,7 @@ public final class ShapeTurtle {
     public Optional<String> writeSingleOwnerConstraints(Collection<? extends ShapeSource> shapes) {
         Document document = new Document();
         for (ShapeDefinition shape : different(shapes)) {
-            document.addGenerated(shape.id(), CreatedData.of(NodeShape_.create(ShapeData.complete(shape))));
+            document.addGenerated(shape.id(), Internals.dataOf(NodeShape_.create(ShapeData.complete(shape))));
         }
         return document.subjects.isEmpty() ? Optional.empty() : Optional.of(document.toString());
     }

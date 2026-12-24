@@ -5,15 +5,16 @@ import cm.linked.query.Ask;
 import cm.linked.query.Condition;
 import cm.linked.query.ConditionalMutation;
 import cm.linked.query.Count;
-import cm.linked.query.Create;
-import cm.linked.query.Delete;
+import cm.linked.query.DeleteResult;
 import cm.linked.query.FieldSet;
+import cm.linked.query.Mutation;
 import cm.linked.query.NodeData;
 import cm.linked.query.NodePath;
 import cm.linked.query.NodeReference;
 import cm.linked.query.NodeSetPath;
 import cm.linked.query.NodeValue;
 import cm.linked.query.Route;
+import cm.linked.query.Row;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import cm.linked.query.ShapeType;
@@ -32,11 +33,12 @@ import java.util.function.Function;
 public final class RdfListCell_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
-    public static final ShapeType<Node, NodeSet, Data> SHAPE =
-            new ShapeType<>(define(), Node::new, NodeSet::new, Data::new);
+    public static final ShapeType<cm.linked.shape.RdfListCell, Node, NodeSet, Data> SHAPE =
+            new ShapeType<>(define(), cm.linked.shape.RdfListCell.class, Node::new, NodeSet::new, Data::new);
 
     private static ShapeDefinition define() {
         return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "List")
+                .result(Result::new)
                 .parent(cm.linked.shape.Shape_.SHAPE.definition())
                 .targetClass("http://www.w3.org/1999/02/22-rdf-syntax-ns#List")
                 .declaredBy("cm.linked.shape.RdfListCell")
@@ -54,22 +56,22 @@ public final class RdfListCell_ {
     private RdfListCell_() {}
 
     /** Starts a query with nothing selected. */
-    public static Select<Node> select() {
+    public static Select<cm.linked.shape.RdfListCell, Node> select() {
         return SHAPE.select();
     }
 
     /** Selects one property, or several with {@code fields(…)}. */
-    public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
+    public static Select<cm.linked.shape.RdfListCell, Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
     }
 
     /** Selects the fields of a set. */
-    public static Select<Node> select(FieldSet fields) {
+    public static Select<cm.linked.shape.RdfListCell, Node> select(FieldSet fields) {
         return SHAPE.select(fields);
     }
 
     /** Selects every property. */
-    public static Select<Node> selectAll() {
+    public static Select<cm.linked.shape.RdfListCell, Node> selectAll() {
         return SHAPE.selectAll();
     }
 
@@ -94,67 +96,67 @@ public final class RdfListCell_ {
     }
 
     /** Creates a node: {@code create(d -> d.label("…"))}. */
-    public static Create create(Function<? super Data, ? extends Data> describe) {
+    public static Mutation<cm.linked.shape.RdfListCell> create(Function<? super Data, ? extends Data> describe) {
         return SHAPE.create(describe);
     }
 
     /** Creates a node. */
-    public static Create create(Data node) {
+    public static Mutation<cm.linked.shape.RdfListCell> create(Data node) {
         return SHAPE.create(node);
     }
 
     /** Changes nodes; say which next, with {@code forId}, {@code where} or {@code forAll}. */
-    public static UpdateTarget<Node> update(Function<? super Data, ? extends Data> describe) {
+    public static UpdateTarget<cm.linked.shape.RdfListCell, Node> update(Function<? super Data, ? extends Data> describe) {
         return SHAPE.update(describe);
     }
 
     /** Changes nodes, computing from what they have now: the second parameter is the node as it is. */
-    public static UpdateTarget<Node> update(BiFunction<? super Data, ? super Node, ? extends Data> describe) {
+    public static UpdateTarget<cm.linked.shape.RdfListCell, Node> update(BiFunction<? super Data, ? super Node, ? extends Data> describe) {
         return SHAPE.update(describe);
     }
 
     /** Changes nodes. */
-    public static UpdateTarget<Node> update(Data changes) {
+    public static UpdateTarget<cm.linked.shape.RdfListCell, Node> update(Data changes) {
         return SHAPE.update(changes);
     }
 
     /** Changes a node, or creates it when it does not exist; say which next, with {@code forId}. */
-    public static UpsertTarget upsert(Function<? super Data, ? extends Data> describe) {
+    public static UpsertTarget<cm.linked.shape.RdfListCell> upsert(Function<? super Data, ? extends Data> describe) {
         return SHAPE.upsert(describe);
     }
 
     /** Changes a node, or creates it, computing from what it has now. */
-    public static UpsertTarget upsert(BiFunction<? super Data, ? super Node, ? extends Data> describe) {
+    public static UpsertTarget<cm.linked.shape.RdfListCell> upsert(BiFunction<? super Data, ? super Node, ? extends Data> describe) {
         return SHAPE.upsert(describe);
     }
 
     /** Changes a node, or creates it. */
-    public static UpsertTarget upsert(Data changes) {
+    public static UpsertTarget<cm.linked.shape.RdfListCell> upsert(Data changes) {
         return SHAPE.upsert(changes);
     }
 
     /** Deletes nodes. */
-    public static Delete delete(NodeReference first, NodeReference... more) {
+    public static Mutation<DeleteResult> delete(NodeReference first, NodeReference... more) {
         return SHAPE.delete(first, more);
     }
 
     /** Deletes nodes; the ids are full IRIs or prefixed names. */
-    public static Delete delete(String first, String... more) {
+    public static Mutation<DeleteResult> delete(String first, String... more) {
         return SHAPE.delete(first, more);
     }
 
     /** Deletes the nodes in a collection, which must not be empty. */
-    public static Delete delete(Collection<? extends NodeReference> ids) {
+    public static Mutation<DeleteResult> delete(Collection<? extends NodeReference> ids) {
         return SHAPE.delete(ids);
     }
 
     /** Deletes every node of this shape. */
-    public static Delete deleteAll() {
+    public static Mutation<DeleteResult> deleteAll() {
         return SHAPE.deleteAll();
     }
 
     /** Deletes the nodes that meet a condition. */
-    public static ConditionalMutation<Node> deleteWhere(Function<? super Node, ? extends Condition> condition) {
+    public static ConditionalMutation<Node, DeleteResult> deleteWhere(Function<? super Node, ? extends Condition> condition) {
         return SHAPE.deleteWhere(condition);
     }
 
@@ -314,6 +316,39 @@ public final class RdfListCell_ {
         @Override
         protected Data self(NodeData.State changed) {
             return new Data(changed);
+        }
+    }
+
+    private record Result(Row $row) implements cm.linked.shape.RdfListCell {
+
+        @Override
+        public String id() {
+            return $row.id();
+        }
+
+        @Override
+        public java.lang.Object first() {
+            return $row.get("first", java.lang.Object.class);
+        }
+
+        @Override
+        public cm.linked.shape.RdfListCell rest() {
+            return $row.get("rest", cm.linked.shape.RdfListCell.class);
+        }
+
+        @Override
+        public java.lang.String label() {
+            return $row.get("label", java.lang.String.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shape.Shape> type() {
+            return $row.getSet("type", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public String toString() {
+            return $row.toString();
         }
     }
 

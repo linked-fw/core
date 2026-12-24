@@ -2,14 +2,16 @@
 package cm.linked.shape;
 
 import cm.linked.query.Ask;
-import cm.linked.query.Delete;
+import cm.linked.query.DeleteResult;
 import cm.linked.query.Linked;
+import cm.linked.query.Mutation;
 import cm.linked.query.NodeData;
 import cm.linked.query.NodePath;
 import cm.linked.query.NodeReference;
 import cm.linked.query.NodeSetPath;
 import cm.linked.query.NodeValue;
 import cm.linked.query.Route;
+import cm.linked.query.Row;
 import cm.linked.query.ShapeType;
 import cm.linked.query.StringExpression;
 import cm.linked.query.StringPath;
@@ -23,11 +25,12 @@ import java.util.function.Function;
 public final class Shape_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
-    public static final ShapeType<Node, NodeSet, Data> SHAPE =
-            new ShapeType<>(define(), Node::new, NodeSet::new, Data::new);
+    public static final ShapeType<cm.linked.shape.Shape, Node, NodeSet, Data> SHAPE =
+            new ShapeType<>(define(), cm.linked.shape.Shape.class, Node::new, NodeSet::new, Data::new);
 
     private static ShapeDefinition define() {
         return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "Shape")
+                .result(Result::new)
                 .declaredBy("cm.linked.shape.Shape")
                 .property(PropertyDefinition.literal("label")
                         .path("http://www.w3.org/2000/01/rdf-schema#label")
@@ -42,27 +45,27 @@ public final class Shape_ {
 
     /** Asks whether a node exists, whatever its shape. */
     public static Ask exists(NodeReference id) {
-        return Ask.node(id);
+        return Ask.forNode(id);
     }
 
     /** Asks whether a node exists, whatever its shape; the id is a full IRI or a prefixed name. */
     public static Ask exists(String id) {
-        return Ask.node(Linked.iri(id));
+        return Ask.forNode(Linked.iri(id));
     }
 
     /** Deletes nodes, whatever their shape. */
-    public static Delete delete(NodeReference first, NodeReference... more) {
-        return Delete.nodes(first, more);
+    public static Mutation<DeleteResult> delete(NodeReference first, NodeReference... more) {
+        return Mutation.deleteNodes(first, more);
     }
 
     /** Deletes nodes, whatever their shape; the ids are full IRIs or prefixed names. */
-    public static Delete delete(String first, String... more) {
-        return Delete.nodes(first, more);
+    public static Mutation<DeleteResult> delete(String first, String... more) {
+        return Mutation.deleteNodes(first, more);
     }
 
     /** Deletes the nodes in a collection, which must not be empty. */
-    public static Delete delete(Collection<? extends NodeReference> ids) {
-        return Delete.nodes(ids);
+    public static Mutation<DeleteResult> delete(Collection<? extends NodeReference> ids) {
+        return Mutation.deleteNodes(ids);
     }
 
     /** An empty description of a node. */
@@ -181,6 +184,29 @@ public final class Shape_ {
         @Override
         protected Data self(NodeData.State changed) {
             return new Data(changed);
+        }
+    }
+
+    private record Result(Row $row) implements cm.linked.shape.Shape {
+
+        @Override
+        public String id() {
+            return $row.id();
+        }
+
+        @Override
+        public java.lang.String label() {
+            return $row.get("label", java.lang.String.class);
+        }
+
+        @Override
+        public java.util.Set<cm.linked.shape.Shape> type() {
+            return $row.getSet("type", cm.linked.shape.Shape.class);
+        }
+
+        @Override
+        public String toString() {
+            return $row.toString();
         }
     }
 

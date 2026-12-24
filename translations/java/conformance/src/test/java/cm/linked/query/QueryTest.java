@@ -11,8 +11,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import cm.linked.Prefix;
 import cm.linked.Ref;
 import cm.linked.UnknownPrefixException;
+import cm.linked.fixtures.FakeDataset;
 import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.notes.Notice_;
+import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.graph.DraftGraph_;
 import cm.linked.graph.GraphContent;
@@ -33,7 +35,7 @@ class QueryTest {
 
     @Test
     void neverChanges() {
-        Select<Person_.Node> names = Person_.select(p -> p.name);
+        Select<Person, Person_.Node> names = Person_.select(p -> p.name);
         String before = names.toJson();
         names.where(p -> p.name.eq("Moa"))
                 .orderBy(p -> p.name)
@@ -65,13 +67,10 @@ class QueryTest {
 
     @Test
     void runsOnAnyDataset() {
-        List<String> sent = new ArrayList<>();
-        Query query = Person_.select(p -> p.name).limit(1);
-        assertEquals("[]", query.run(json -> {
-            sent.add(json);
-            return "[]";
-        }));
-        assertEquals(List.of(query.toJson()), sent);
+        FakeDataset dataset = FakeDataset.answering("[]");
+        Select<Person, Person_.Node> query = Person_.select(p -> p.name).limit(1);
+        assertEquals(List.of(), query.exec(dataset));
+        assertEquals(List.of(query.toJson()), dataset.sent);
     }
 
     @Test
@@ -199,7 +198,7 @@ class QueryTest {
     @Test
     void keepsTheContextItWasGiven() {
         Context nobody = Context.named("user");
-        Update update = Person_.update(p -> p.hobby("Go")).forId(nobody.withValue(Ref.of("urn:p1")));
+        Mutation<Person> update = Person_.update(p -> p.hobby("Go")).forId(nobody.withValue(Ref.of("urn:p1")));
         assertTrue(update.toJson().contains("\"targetId\":\"urn:p1\""), update::toJson);
         assertTrue(Person_.select().forId(nobody).toJson().contains("{\"@ctx\":\"user\"}"));
     }
@@ -321,7 +320,7 @@ class QueryTest {
     @Test
     void keepsWhatEarlierTargetsLeave() {
         Context nobody = Context.named("user");
-        Select<Person_.Node> none = Person_.select().forId((String) null);
+        SelectOne<Person, Person_.Node> none = Person_.select().forId((String) null);
         assertFalse(none.forId(nobody).toJson().contains("nullSubject"));
         assertTrue(none.forId(nobody.withValue(Ref.of("urn:a"))).toJson().contains("\"nullSubject\":true"));
         assertTrue(none.forId("urn:a").toJson().contains("\"nullSubject\":true"));

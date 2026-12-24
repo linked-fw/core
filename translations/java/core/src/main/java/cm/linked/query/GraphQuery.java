@@ -1,7 +1,10 @@
 package cm.linked.query;
 
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.storage.Dataset;
+
 /** Replaces, patches or drops a graph, or creates one with content. */
-public final class GraphQuery implements Query {
+public final class GraphQuery extends Query<GraphResult> {
 
     private final GraphModel query;
 
@@ -18,12 +21,27 @@ public final class GraphQuery implements Query {
     }
 
     @Override
+    public ShapeDefinition shape() {
+        return query.record();
+    }
+
+    @Override
     public String toJson() {
         return query.toJson();
     }
 
     @Override
-    public String toString() {
-        return toJson();
+    public boolean runsInTransaction() {
+        return false;
+    }
+
+    @Override
+    Object send(Dataset dataset) {
+        return dataset.graphQuery(this);
+    }
+
+    @Override
+    GraphResult read(Object answer) {
+        return GraphResult.read(answer);
     }
 }

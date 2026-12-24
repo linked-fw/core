@@ -32,9 +32,11 @@ import org.junit.jupiter.api.TestFactory;
 /** Every case of the wire contract, against the queries this library builds for it. */
 class CorpusTest {
 
-    private static final Map<String, Entry> ENTRIES = entries();
+    static final Cases CASES = define();
 
-    private static Map<String, Entry> entries() {
+    private static final Map<String, Entry> ENTRIES = CASES.entries();
+
+    private static Cases define() {
         Cases cases = new Cases();
         WhereCases.define(cases);
         ExpressionCases.define(cases);
@@ -46,7 +48,7 @@ class CorpusTest {
         ValueCases.define(cases);
         ShapeCases.define(cases);
         FixtureCases.define(cases);
-        return cases.entries();
+        return cases;
     }
 
     @BeforeAll

@@ -9,6 +9,7 @@ import cm.linked.fixtures.inventory.Part_;
 import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.people.Employee_;
 import cm.linked.fixtures.people.Metric_;
+import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.graph.ComponentsGraph_;
 import cm.linked.graph.DraftGraph_;
@@ -45,11 +46,11 @@ final class RawCases {
 
     private RawCases() {}
 
-    private static Select<Person_.Node> names() {
+    private static Select<Person, Person_.Node> names() {
         return Person_.select(p -> p.name);
     }
 
-    private static Supplier<Query> names(Function<Person_.Node, Condition> condition) {
+    private static Supplier<? extends Query<?>> names(Function<Person_.Node, Condition> condition) {
         return () -> names().where(condition);
     }
 
@@ -133,9 +134,9 @@ final class RawCases {
                         .where(p -> p.friends().some(f -> f.name.eq("Moa")))
                         .exists())
                 .query("shapeless", () -> Shape_.exists(entity("p1")))
-                .query("shapeless-builder", () -> Ask.node(entity("p1")))
-                .query("shapeless-graphs", () -> Ask.node(entity("p1")).from("urn:graph:a", "urn:graph:b"))
-                .refused("no-graphs", () -> Ask.node(entity("p1")).from());
+                .query("shapeless-builder", () -> Ask.forNode(entity("p1")))
+                .query("shapeless-graphs", () -> Ask.forNode(entity("p1")).from("urn:graph:a", "urn:graph:b"))
+                .refused("no-graphs", () -> Ask.forNode(entity("p1")).from());
     }
 
     private static void context(Cases cases) {
@@ -202,9 +203,9 @@ final class RawCases {
     }
 
     /** Builds a query for a user, who is another one by the time it is written. */
-    private static Query changing(String before, Function<Context, Query> build) {
+    private static Query<?> changing(String before, Function<Context, Query<?>> build) {
         AtomicReference<Ref> current = new AtomicReference<>(before == null ? null : entity(before));
-        Query query = build.apply(Context.named("user").withValue(current::get));
+        Query<?> query = build.apply(Context.named("user").withValue(current::get));
         current.set(entity("p4"));
         return query;
     }

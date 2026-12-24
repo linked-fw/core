@@ -16,12 +16,12 @@ import org.junit.jupiter.api.function.Executable;
 /** Queries on a shape that is only known at run time are the queries of its generated model. */
 class DynamicShapeTest {
 
-    private static final ShapeType<DynamicShape.Node, DynamicShape.NodeSet, DynamicShape.Data> PERSON =
+    private static final ShapeType<Row, DynamicShape.Node, DynamicShape.NodeSet, DynamicShape.Data> PERSON =
             DynamicShape.of(Person_.SHAPE.definition());
 
     private static final Instant IN_2000 = Instant.parse("2000-01-01T00:00:00Z");
 
-    private static void same(Query typed, Query dynamic) {
+    private static void same(Query<?> typed, Query<?> dynamic) {
         assertEquals(typed.toJson(), dynamic.toJson());
     }
 

@@ -98,7 +98,7 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
     }
 
     /** The node read as another shape, to reach the properties of that shape. */
-    public final <T extends NodePath<T>> T as(ShapeType<T, ?, ?> shape) {
+    public final <T extends NodePath<T>> T as(ShapeType<?, T, ?, ?> shape) {
         return shape.node(route.as(shape.definition()));
     }
 

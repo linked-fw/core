@@ -52,7 +52,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         return new SetCondition(quantifier(PropertyPath.SELF, isNode, false));
     }
 
-    /** The number of members. Selected, it counts all of them: the JSON has no place for a {@link #filter}
+    /** The number of members. Selected, it counts all of them: the JSON has no place for a {@link #where}
      * before it. In a condition or a computation such a filter is refused. */
     public final SizeExpression size() {
         return new SizeExpression(route);
@@ -67,7 +67,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     }
 
     /** The members read as another shape, to reach the properties of that shape. */
-    public final <T extends NodeSetPath<?, T>> T as(ShapeType<?, T, ?> shape) {
+    public final <T extends NodeSetPath<?, T>> T as(ShapeType<?, ?, T, ?> shape) {
         return shape.nodes(route.as(shape.definition()));
     }
 

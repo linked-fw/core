@@ -31,17 +31,17 @@ final class WhereCases {
     private WhereCases() {}
 
     /** The names of the people that meet a condition. */
-    private static Supplier<Query> people(Function<Person_.Node, Condition> condition) {
+    private static Supplier<? extends Query<?>> people(Function<Person_.Node, Condition> condition) {
         return () -> Person_.select(p -> p.name).where(condition);
     }
 
     /** The counts of the metrics that meet a condition. */
-    private static Supplier<Query> metrics(Function<Metric_.Node, Condition> condition) {
+    private static Supplier<? extends Query<?>> metrics(Function<Metric_.Node, Condition> condition) {
         return () -> Metric_.select(m -> m.count).where(condition);
     }
 
     /** The digits of the notices that meet a condition. */
-    private static Supplier<Query> notices(Function<Notice_.Node, Condition> condition) {
+    private static Supplier<? extends Query<?>> notices(Function<Notice_.Node, Condition> condition) {
         return () -> Notice_.select(n -> n.digits).where(condition);
     }
 

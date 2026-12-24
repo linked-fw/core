@@ -1,9 +1,14 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.storage.Dataset;
+import cm.linked.storage.QueryFeature;
 import cm.linked.wire.TriplesModel;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -13,12 +18,19 @@ import java.util.stream.Stream;
  * Triples.forNode(moa).withPredicate(iri("foaf:knows")).limit(10);
  * }</pre>
  */
-public final class Triples implements Query {
+public final class Triples extends Query<List<Triple>> {
 
     private final TriplesModel query;
 
+    private final ShapeDefinition record;
+
     private Triples(TriplesModel query) {
+        this(query, null);
+    }
+
+    private Triples(TriplesModel query, ShapeDefinition record) {
         this.query = query;
+        this.record = record;
     }
 
     /** The triples about a node. */
@@ -36,14 +48,15 @@ public final class Triples implements Query {
         return new Triples(TriplesModel.EMPTY.withPredicate(term(predicate)));
     }
 
-    /** Every triple in a graph whose record is of this class. Generated graph models offer this as readContent. */
-    public static Triples ofGraph(String graph, String recordClass) {
-        return new Triples(TriplesModel.EMPTY.withGraphs(Checks.graphs(graph)).withRecordClass(recordClass));
+    /** Every triple in a graph whose record has this shape. */
+    static Triples ofGraph(String graph, ShapeDefinition record) {
+        return new Triples(
+                TriplesModel.EMPTY.withGraphs(Checks.graphs(graph)).withRecordClass(record.targetClass()), record);
     }
 
     /** Only the triples with this predicate. */
     public Triples withPredicate(Ref predicate) {
-        return new Triples(query.withPredicate(term(predicate)));
+        return new Triples(query.withPredicate(term(predicate)), record);
     }
 
     /** Reads from these graphs, by name. */
@@ -59,7 +72,7 @@ public final class Triples implements Query {
         if (count < 1) {
             throw new IllegalArgumentException("The limit of triples must be 1 or more; got " + count + ".");
         }
-        return new Triples(query.withLimit(count));
+        return new Triples(query.withLimit(count), record);
     }
 
     /** Reads one triple, to see whether there is any. */
@@ -67,14 +80,58 @@ public final class Triples implements Query {
         return limit(1);
     }
 
+    /** The shape of the record of the graph that is read; {@code null} for any other read. */
+    @Override
+    public ShapeDefinition shape() {
+        return record;
+    }
+
+    @Override
+    public Set<QueryFeature> requires() {
+        boolean pattern = query.predicate() != null || query.object() != null;
+        return pattern ? Set.of(QueryFeature.TRIPLES, QueryFeature.TRIPLES_PATTERN) : Set.of(QueryFeature.TRIPLES);
+    }
+
     @Override
     public String toJson() {
         return query.toJson();
     }
 
+    /** Reads one graph where it is kept; any other read is sent to every dataset, and the answers are joined. */
     @Override
-    public String toString() {
-        return toJson();
+    public List<Triple> exec() {
+        if (record != null) {
+            return super.exec();
+        }
+        List<Dataset> all =
+                FanOut.datasets(query.graphs() != null, "A read of triples", "reads them all and joins the answers");
+        all.forEach(this::checkSupported);
+        List<Triple> triples = new ArrayList<>();
+        for (Dataset dataset : all) {
+            triples.addAll(exec(dataset));
+            if (query.limit() != null && triples.size() >= query.limit()) {
+                return List.copyOf(triples.subList(0, (int) Math.min(query.limit(), triples.size())));
+            }
+        }
+        return List.copyOf(triples);
+    }
+
+    @Override
+    public boolean runsInTransaction() {
+        return false;
+    }
+
+    @Override
+    Object send(Dataset dataset) {
+        return dataset.readQuery(this);
+    }
+
+    @Override
+    List<Triple> read(Object answer) {
+        if (answer instanceof List<?> items) {
+            return items.stream().map(Triple::read).toList();
+        }
+        throw new AnswerException(null, "a list of triples is needed, not " + Answers.kind(answer) + ".");
     }
 
     static String term(Ref node) {

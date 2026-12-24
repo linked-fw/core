@@ -114,12 +114,13 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
         if (value instanceof String text) {
             return DebugText.value(text);
         }
-        return value instanceof Number number ? Checks.fixed(number) : value;
+        return value instanceof Number number ? Checks.fixed(number) : Ids.plain(value);
     }
 
+    @SuppressWarnings("unchecked")
     private static <T> List<T> joined(List<T> first, List<T> more) {
         List<T> all = new ArrayList<>(first == null ? List.of() : first);
-        all.addAll(more);
+        more.forEach(one -> all.add((T) Ids.plain(one)));
         return Collections.unmodifiableList(all);
     }
 

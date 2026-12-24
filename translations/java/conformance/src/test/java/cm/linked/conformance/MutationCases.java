@@ -9,10 +9,11 @@ import cm.linked.fixtures.notes.Topic_;
 import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Employee_;
 import cm.linked.fixtures.people.Metric_;
+import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
-import cm.linked.query.Delete;
 import cm.linked.query.DynamicShape;
 import cm.linked.query.Expr;
+import cm.linked.query.Mutation;
 import cm.linked.query.Query;
 import cm.linked.query.RdfList;
 import cm.linked.query.UpdateTarget;
@@ -33,17 +34,17 @@ final class MutationCases {
 
     private MutationCases() {}
 
-    private static Supplier<Query> create(Function<Person_.Data, Person_.Data> person) {
+    private static Supplier<? extends Query<?>> create(Function<Person_.Data, Person_.Data> person) {
         return () -> Person_.create(person);
     }
 
     /** An update of p1. */
-    private static Supplier<Query> update(Function<Person_.Data, Person_.Data> changes) {
+    private static Supplier<? extends Query<?>> update(Function<Person_.Data, Person_.Data> changes) {
         return () -> Person_.update(changes).forId(entity("p1"));
     }
 
     /** An update of a1. */
-    private static Supplier<Query> article(Function<Article_.Data, Article_.Data> changes) {
+    private static Supplier<? extends Query<?>> article(Function<Article_.Data, Article_.Data> changes) {
         return () -> Article_.update(changes).forId(entity("a1"));
     }
 
@@ -206,11 +207,11 @@ final class MutationCases {
                         "cannot find symbol");
     }
 
-    private static UpdateTarget<Person_.Node> chess() {
+    private static UpdateTarget<Person, Person_.Node> chess() {
         return Person_.update(p -> p.hobby("Chess"));
     }
 
-    private static UpdateTarget<Person_.Node> archived() {
+    private static UpdateTarget<Person, Person_.Node> archived() {
         return Person_.update(p -> p.hobby("Archived"));
     }
 
@@ -229,7 +230,7 @@ final class MutationCases {
                 .query("one-after-where", () -> chess().forId(entity("p1")));
     }
 
-    private static Supplier<Query> metric(BiFunction<Metric_.Data, Metric_.Node, Metric_.Data> changes) {
+    private static Supplier<? extends Query<?>> metric(BiFunction<Metric_.Data, Metric_.Node, Metric_.Data> changes) {
         return () -> Metric_.update(changes).forId(entity("m1"));
     }
 
@@ -354,7 +355,7 @@ final class MutationCases {
     private static void shapelessDeletes(Cases cases) {
         cases.query("one", () -> Shape_.delete(entity("p1")))
                 .query("several", () -> Shape_.delete(entity("p1"), entity("p2")))
-                .query("builder", () -> Delete.nodes("ex:p1"))
+                .query("builder", () -> Mutation.deleteNodes("ex:p1"))
                 .refused("none", () -> Shape_.delete(List.of()))
                 .doesNotCompile(
                         "where",

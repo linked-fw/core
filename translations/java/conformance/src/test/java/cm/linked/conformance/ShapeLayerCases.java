@@ -441,7 +441,7 @@ final class ShapeLayerCases {
                 .doesNotCompile(
                         "no-shape",
                         "only generated models and definitions are shapes",
-                        "ShapeSync.to(json -> null).one(Object.class)",
+                        "ShapeSync.to((cm.linked.storage.Dataset) null).one(Object.class)",
                         "no suitable method found for one")
                 .sync("core-package", FIXTURES, sync -> List.of(sync.one(Person_.SHAPE)))
                 .sync("built-in", FIXTURES, sync -> List.of(sync.one(Shape_.SHAPE)))

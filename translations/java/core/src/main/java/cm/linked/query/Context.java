@@ -59,7 +59,7 @@ public final class Context implements NodeReference {
      *
      * <p>To read a property, the context must have a value at that moment, as in the core; the value is not written.
      */
-    public <N extends NodePath<N>> N as(ShapeType<N, ?, ?> shape) {
+    public <N extends NodePath<N>> N as(ShapeType<?, N, ?, ?> shape) {
         return shape.node(Route.context(this, shape.definition()));
     }
 

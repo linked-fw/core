@@ -1,17 +1,150 @@
 package cm.linked.query;
 
-/** A finished query, ready to be sent. */
-public interface Query {
+import cm.linked.shape.ShapeDefinition;
+import cm.linked.storage.Dataset;
+import cm.linked.storage.LinkedStorage;
+import cm.linked.storage.QueryFeature;
+import cm.linked.storage.Transaction;
+import cm.linked.wire.DebugText;
+import cm.linked.wire.Internals;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+
+/**
+ * A finished query, ready to be sent.
+ *
+ * <p>{@link #exec()} sends it to the dataset that {@link LinkedStorage} has for its shape and waits for the answer;
+ * {@link #execAsync()} does not wait. A query does not change and can be sent any number of times.
+ *
+ * @param <R> what the answer is read as
+ */
+public abstract class Query<R> {
+
+    static {
+        Internals.connect(
+                query -> ((Mutation<?>) query).mutation.data(),
+                query -> ((Mutation<?>) query).keepingIncoming(),
+                (query, answer) -> ((Query<?>) query).read(answer));
+    }
+
+    Query() {}
 
     /** The query as DSL-JSON. */
-    String toJson();
+    public abstract String toJson();
+
+    /** The shape the query is on, which decides where it goes; {@code null} for a query on nodes of any shape. */
+    public ShapeDefinition shape() {
+        return null;
+    }
+
+    /** What a dataset must know to answer the query. */
+    public Set<QueryFeature> requires() {
+        return transactionId() == null ? Set.of() : Set.of(QueryFeature.TRANSACTIONS);
+    }
+
+    /** The transaction the query runs in; {@code null} for none. */
+    public String transactionId() {
+        return null;
+    }
+
+    /** Whether the query can run in a transaction. A read of triples and a query on a graph cannot. */
+    public boolean runsInTransaction() {
+        return true;
+    }
 
     /**
-     * Sends the query.
+     * The same query inside a transaction, by the id that a dataset gave it. It is finished: whatever else the query
+     * needs comes first. {@link LinkedStorage#transaction} does this by itself.
      *
-     * @return what the dataset answers
+     * @throws IllegalStateException when it is in another transaction
+     * @throws UnsupportedOperationException when it cannot run in one
      */
-    default String run(Dataset dataset) {
-        return Checks.given(dataset, "The dataset").send(toJson());
+    public final Query<R> inTransaction(String id) {
+        if (id == null || id.isEmpty()) {
+            throw new IllegalArgumentException("A transaction id must not be empty.");
+        } else if (!runsInTransaction()) {
+            throw new UnsupportedOperationException("This query does not run in a transaction.");
+        } else if (transactionId() == null) {
+            return withTransactionId(DebugText.fixed(id, "The id of a transaction"));
+        } else if (!transactionId().equals(id)) {
+            throw new IllegalStateException("This query already runs in transaction \"" + transactionId()
+                    + "\"; it cannot run in \"" + id + "\" too.");
+        }
+        return this;
+    }
+
+    /**
+     * Sends the query to the dataset for its shape, and waits for the answer.
+     *
+     * @throws AnswerException when the answer does not fit the query
+     */
+    public R exec() {
+        return exec(LinkedStorage.getDatasetForShapeClass(shape()));
+    }
+
+    /**
+     * Sends the query to one dataset, and waits for the answer.
+     *
+     * @throws AnswerException when the answer does not fit the query
+     * @throws UnsupportedOperationException when the dataset does not know something the query needs
+     */
+    public R exec(Dataset dataset) {
+        checkSupported(dataset);
+        checkReadable();
+        return read(send(dataset));
+    }
+
+    /** Sends the query as part of a transaction, and waits for the answer. */
+    public final R exec(Transaction transaction) {
+        return Checks.given(transaction, "The transaction").exec(this);
+    }
+
+    /** Sends the query to the dataset for its shape. The answer, or the failure, arrives later. */
+    public final CompletableFuture<R> execAsync() {
+        return async(this::exec);
+    }
+
+    /** Sends the query to one dataset. The answer, or the failure, arrives later. */
+    public final CompletableFuture<R> execAsync(Dataset dataset) {
+        return async(() -> exec(dataset));
+    }
+
+    /** The query as DSL-JSON, as {@link #toJson()}. */
+    @Override
+    public final String toString() {
+        return toJson();
+    }
+
+    /** The same query with a transaction, for one that can run in it. */
+    Query<R> withTransactionId(String id) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Hands the query to the method of the dataset for this kind. */
+    abstract Object send(Dataset dataset);
+
+    /** Refuses a query whose answer could not be read, before it is sent. */
+    void checkReadable() {}
+
+    /** Reads the answer. */
+    abstract R read(Object answer);
+
+    final void checkSupported(Dataset dataset) {
+        Set<QueryFeature> missing = EnumSet.noneOf(QueryFeature.class);
+        missing.addAll(requires());
+        missing.removeAll(Checks.given(dataset, "The dataset").supports());
+        if (!missing.isEmpty()) {
+            String names =
+                    String.join(", ", missing.stream().map(QueryFeature::key).toList());
+            throw new UnsupportedOperationException("This query uses " + names + ", which the dataset it was sent to ("
+                    + dataset.getClass().getSimpleName()
+                    + ") does not name in supports(). It was not sent, as the answer could be wrong.");
+        }
+    }
+
+    private static <R> CompletableFuture<R> async(Supplier<R> call) {
+        return CompletableFuture.supplyAsync(call, Background.THREADS);
     }
 }

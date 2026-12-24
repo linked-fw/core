@@ -66,7 +66,8 @@ final class Checks {
     static <T> List<T> ordered(Collection<? extends T> members) {
         List<T> list = new ArrayList<>(given(members, "The collection"));
         if (members instanceof Set && !(members instanceof LinkedHashSet) && !(members instanceof SortedSet)) {
-            list.sort(Comparator.comparing(member -> member instanceof Ref ref ? ref.id() : String.valueOf(member)));
+            list.sort(Comparator.comparing(
+                    member -> Ids.plain(member) instanceof Ref ref ? ref.id() : String.valueOf(member)));
         }
         return list;
     }

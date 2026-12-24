@@ -2,12 +2,15 @@ package cm.linked.processor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cm.linked.processor.Compiler.Problem;
 import cm.linked.processor.Compiler.Result;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -28,9 +31,15 @@ class ProcessorTest {
     private static final Map<String, String> PACKAGE =
             Map.of("acme.crm.package-info", "@cm.linked.shape.LinkedPackage(name = \"@acme/crm\") package acme.crm;");
 
+    private static final Pattern NAME = Pattern.compile("(?:interface|class) (\\w+)");
+
+    /** Compiles each shape in a file of its own. */
     private static Result compile(String declarations) {
         Map<String, String> files = new java.util.TreeMap<>(PACKAGE);
-        files.put("acme.crm.Shapes", START + declarations);
+        for (String declaration : declarations.split("(?m)(?=^@LinkedShape)")) {
+            Matcher name = NAME.matcher(declaration);
+            files.put("acme.crm." + (name.find() ? name.group(1) : "Shapes"), START + declaration);
+        }
         return Compiler.compile(files);
     }
 
@@ -186,7 +195,8 @@ class ProcessorTest {
                         @LinkedShape interface B extends Shape { @LiteralProperty(path = "nope") String name(); }
                         """)
                 .errors();
-        assertEquals(List.of(6L, 7L), errors.stream().map(Problem::line).toList());
+        assertEquals(List.of(6L, 6L), errors.stream().map(Problem::line).toList());
+        assertNotEquals(errors.get(0).message(), errors.get(1).message());
     }
 
     /** As in every other implementation, disallowing only works where the inherited property says how many it takes. */

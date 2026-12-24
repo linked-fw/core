@@ -24,27 +24,28 @@ final class ValueCases {
 
     private ValueCases() {}
 
-    private static Supplier<Query> person(Function<Person_.Data, Person_.Data> person) {
+    private static Supplier<? extends Query<?>> person(Function<Person_.Data, Person_.Data> person) {
         return () -> Person_.create(person);
     }
 
-    private static Supplier<Query> named(String name) {
+    private static Supplier<? extends Query<?>> named(String name) {
         return person(p -> p.name(name));
     }
 
-    private static Supplier<Query> born(String instant) {
+    private static Supplier<? extends Query<?>> born(String instant) {
         return person(p -> p.birthDate(Instant.parse(instant)));
     }
 
-    private static Supplier<Query> metric(Function<Metric_.Data, Metric_.Data> metric) {
+    private static Supplier<? extends Query<?>> metric(Function<Metric_.Data, Metric_.Data> metric) {
         return () -> Metric_.create(metric);
     }
 
-    private static Supplier<Query> article(Function<Article_.Data, Article_.Data> changes) {
+    private static Supplier<? extends Query<?>> article(Function<Article_.Data, Article_.Data> changes) {
         return () -> Article_.update(changes).forId(entity("a1"));
     }
 
-    private static Supplier<Query> release(Function<PressReleaseShape_.Data, PressReleaseShape_.Data> changes) {
+    private static Supplier<? extends Query<?>> release(
+            Function<PressReleaseShape_.Data, PressReleaseShape_.Data> changes) {
         return () -> PressReleaseShape_.update(changes).forId(entity("r1"));
     }
 
@@ -130,7 +131,7 @@ final class ValueCases {
                 .refused("line-other", notice(n -> n.line("nok")));
     }
 
-    private static Supplier<Query> notice(Function<Notice_.Data, Notice_.Data> data) {
+    private static Supplier<? extends Query<?>> notice(Function<Notice_.Data, Notice_.Data> data) {
         return () -> Notice_.create(data);
     }
 

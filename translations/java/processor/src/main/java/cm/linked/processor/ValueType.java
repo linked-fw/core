@@ -67,8 +67,7 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             "java.time.ZonedDateTime", "dateTime",
             "java.time.LocalDate", "date");
 
-    private static final Set<String> SETS =
-            Set.of("java.util.Set", "java.util.Collection", "java.lang.Iterable", "java.util.SortedSet");
+    private static final Set<String> SETS = Set.of("java.util.Set", "java.util.Collection", "java.lang.Iterable");
 
     private static final Map<String, String> HINTS = Map.of(
             "java.util.Optional",
@@ -85,6 +84,8 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             "Declare Shape, or the shape of the node.",
             "java.lang.Number",
             "Declare the type of number, such as Integer or BigDecimal.",
+            "java.util.SortedSet",
+            "Declare a Set: the order of the values is not stored.",
             "java.util.Map",
             "Declare a relation to a shape with the keys as properties.");
 
@@ -104,6 +105,19 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
     /** One value, for an inherited set of which a shape allows one: Java keeps the return type. */
     ValueType narrowedToOne() {
         return new ValueType(kind, Many.ONE, javaType, datatype, shape);
+    }
+
+    /** The type of what a collection holds, as it is written; {@code null} for any other type. */
+    static String memberOf(TypeMirror type) {
+        if (type instanceof DeclaredType declared && (isList(type) || SETS.contains(name(type)))) {
+            TypeMirror member = declared.getTypeArguments().get(0);
+            return (member instanceof WildcardType wildcard ? wildcard.getExtendsBound() : member).toString();
+        }
+        return null;
+    }
+
+    static boolean isList(TypeMirror type) {
+        return name(type).equals("java.util.List");
     }
 
     /** Reads a return type. */

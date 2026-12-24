@@ -456,7 +456,8 @@ public final class Encoder {
     }
 
     /** Which of min and max a select computes, in its fields or its condition. Sorting, filters and preloads do not count. */
-    private static List<String> extremes(SelectModel query, Term having) {
+    /** Which of {@code min} and {@code max} a query uses. */
+    public static List<String> extremes(SelectModel query, Term having) {
         Set<String> found = new HashSet<>();
         if (query.fields() != null) {
             collectExtremes(query.fields(), found);

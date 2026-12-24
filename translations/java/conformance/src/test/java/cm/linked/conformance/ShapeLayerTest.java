@@ -15,7 +15,7 @@ import cm.linked.conformance.ShapeLayer.Hash;
 import cm.linked.conformance.ShapeLayer.Result;
 import cm.linked.conformance.ShapeLayer.Sync;
 import cm.linked.conformance.ShapeLayer.Turtle;
-import cm.linked.query.Dataset;
+import cm.linked.fixtures.FakeDataset;
 import cm.linked.shape.ShapeSync;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -139,10 +139,14 @@ class ShapeLayerTest {
         return refusal;
     }
 
-    private static final class Store implements Dataset {
+    private static final class Store extends FakeDataset {
 
         private final Deque<JsonNode> expected = new ArrayDeque<>();
         private RuntimeException failure;
+
+        Store() {
+            super(null);
+        }
 
         void expect(JsonNode exchanges) {
             exchanges.forEach(expected::add);
@@ -166,7 +170,7 @@ class ShapeLayerTest {
         }
 
         @Override
-        public String send(String json) {
+        protected String answer(String json) {
             JsonNode exchange = expected.poll();
             assertNotNull(exchange, () -> "One more query: " + json);
             assertEquals(exchange.get("wire").textValue(), json);
