@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 181 suites passed, 19 skipped; 3304 tests passed, 630 skipped, 0 failed (`main`: 162 and
+- `npm test`: 181 suites passed, 19 skipped; 3319 tests passed, 630 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -351,6 +351,15 @@ Numbered as in the review. Each has a test that failed before.
   shared a variable everywhere. A count kept its own names, which could mix up graphs on a store with shape graphs. A SPARQL text changes only where names met.
   Checked against plain JavaScript on routed stores in oxigraph: 28,000 computed updates and 36,000 selects, `minus`, counts, deletes, sorts and
   groups with shared labels and such ids, and 300 updates in Jena. The commit before gets 251 of 6,000 updates and 808 of 12,000 of the others wrong.
+- 36: a second decorator without a `nodeKind` replaced the one the first stated by its default (`BlankNode` became `IRI`), and gave a list
+  one. The other defaults of a decorator are absent keys, which replace nothing.
+- 37: `@disallowProperty` copied `deactivated: true` from the parent, so nothing checked it. The prohibition is active, and drops what
+  would ask for a value: `minCount`, `hasValue` and `equals`. The stored data, hash and Turtle of such a shape change; no contract case has one.
+- 38: a filtered `minus` in hand-written IR with a link beside another pattern kept the link only. It is refused; the DSL makes links, or a single type check.
+- 39: with the labels `expr` and `expr-`, a computed field of a sub-select had the variable of a property, and the store refused the query (also
+  `agg`, `agg-`). Computed names are reserved first, in the result mapper too, and so are the names of a list's cells.
+- 40: `p.hobby.equals('Go').equals(false)` left out a node without a hobby, as on `main`, and with several values it held when one did not fit.
+  `InMemoryDataset` and `.not()` say otherwise. A condition compared with a boolean or with another condition is now lowered as `and`, `or` and `not`.
 - From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
   `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property
@@ -478,3 +487,5 @@ Seen while fixing; none of them gives a wrong answer that is new.
 17. `{add: […]}` for a relation in a create, which only an envelope or an untyped call holds, is dropped without an error.
 18. A property is no argument of an already computed value: `p.name.ucase().concat(p.hobby)` throws "Invalid expression input", while
     `p.name.concat(p.hobby)` works.
+19. A comparison inside a function still has no value when its property is missing: `.where((p) => Expr.ifThen(p.hobby.equals('Go').not(), 'y', 'n').equals('y'))`
+   leaves out a node without a hobby, as on `main`.
