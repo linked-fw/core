@@ -754,8 +754,10 @@ impl Trial {
         if self.is_found(store, "named").await? {
             return Ok(Inference::NamedGraphs);
         }
-        *in_default_graph = true;
-        state_subclass(store, &self.token, true).await?;
+        let stated = state_subclass(store, &self.token, true).await;
+        // One that was refused left nothing to take back.
+        *in_default_graph = stated.as_ref().err().is_none_or(ExecError::outcome_unknown);
+        stated?;
         Ok(if self.is_found(store, "default").await? { Inference::DefaultGraph } else { Inference::Nothing })
     }
 

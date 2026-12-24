@@ -141,6 +141,35 @@ fn a_trial_that_fails_is_cleaned_up() {
     assert_eq!(of("graph_create"), of("graph_drop"));
 }
 
+/// The graphs of a trial go too when the statement in the default graph is refused. Then there is
+/// nothing to take back.
+#[test]
+fn a_trial_whose_statement_is_refused_leaves_no_graph() {
+    let sent = Sent::default();
+    let log = sent.clone();
+    let store = Fake::new(move |method, json| {
+        let query: Value = serde_json::from_str(json).expect("JSON");
+        log.lock().unwrap().push((method.to_owned(), query.clone()));
+        match method {
+            "graphQuery" => Ok(json!({"graph": query["graph"], "changed": true})),
+            "updateQuery" if query["shape"].as_str().is_some_and(|shape| shape.ends_with("ClassAxioms")) => {
+                Err("ClassAxioms is not a shape of this store".into())
+            }
+            _ if query["op"] == "ask" => Ok(json!(false)),
+            _ => Ok(json!([])),
+        }
+    });
+    block_on(sync([words("a", "<urn:a> a <urn:b> .")]).run_on(&store)).expect("synced");
+    let sent = sent.lock().unwrap();
+    let steps: Vec<_> = sent
+        .iter()
+        .filter(|(_, query)| query.to_string().contains("nference"))
+        .map(|(method, query)| query["kind"].as_str().unwrap_or(method))
+        .collect();
+    let trial = ["graph_create", "graph_create", "readQuery", "updateQuery", "graph_drop", "graph_drop"];
+    assert_eq!(steps, trial);
+}
+
 /// What a store answers is not trusted: another kind of value is an error, and no graph is written.
 #[test]
 fn an_answer_that_is_no_list_of_records_is_an_error() {
