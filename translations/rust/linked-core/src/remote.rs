@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use reqwest::StatusCode;
@@ -15,6 +15,7 @@ use crate::dataset::{
     Answer, BoxFuture, Dataset, DatasetError, GraphQueryCode, GraphQueryError, QueryFeature, QueryKind,
     Request,
 };
+use crate::warning::{printable, warn_loudly};
 
 /// How much of an answer that is no JSON goes into a message.
 const MAX_DETAIL: usize = 500;
@@ -45,14 +46,15 @@ pub struct RemoteDataset(Arc<Remote>);
 #[derive(Clone)]
 struct Remote {
     url: String,
-    /// The url came with a user name or a password, which every message would show.
-    credentials: bool,
+    /// What is wrong with the url, when something is.
+    problem: Option<&'static str>,
     token: Option<String>,
     forward_user_token: bool,
     user_token: Option<Arc<UserTokenHook>>,
     warned: Arc<AtomicBool>,
     connect_timeout: Duration,
     timeout: Duration,
+    answer_limit: usize,
     client: OnceLock<Result<reqwest::Client, String>>,
     info: OnceCell<Map<String, Value>>,
 }
@@ -102,23 +104,31 @@ impl RemoteDataset {
     /// url is an error of every query, and not of this call: it is often a setting that is missing.
     pub fn new(url: impl AsRef<str>) -> Self {
         let mut url = url.as_ref().trim().trim_end_matches('/').trim().to_owned();
-        let mut credentials = false;
+        let mut problem = None;
         if let Ok(mut parsed) = reqwest::Url::parse(&url) {
             if !parsed.username().is_empty() || parsed.password().is_some() {
-                credentials = true;
+                problem =
+                    Some("its url holds a user name or a password, and a data server takes a token instead");
                 let _ = parsed.set_username("").and_then(|()| parsed.set_password(None));
                 url = parsed.to_string();
             }
         }
+        if let Some(end) = url.find(['?', '#']) {
+            // What follows could be a secret too.
+            url.truncate(end);
+            problem = problem
+                .or(Some("its url goes on after a `?` or a `#`, which leaves no place for the method"));
+        }
         RemoteDataset(Arc::new(Remote {
             url,
-            credentials,
+            problem,
             token: None,
             forward_user_token: true,
             user_token: None,
             warned: Arc::default(),
             connect_timeout: Duration::from_secs(10),
             timeout: Duration::from_secs(60),
+            answer_limit: 100 << 20,
             client: OnceLock::new(),
             info: OnceCell::new(),
         }))
@@ -175,11 +185,17 @@ impl RemoteDataset {
         self.with(|remote| remote.connect_timeout = timeout)
     }
 
+    /// How many bytes an answer may have: 100 MiB, unless you say otherwise. A longer one is an error.
+    pub fn with_answer_limit(self, bytes: usize) -> Self {
+        self.with(|remote| remote.answer_limit = bytes)
+    }
+
     /// Lets the server act for the user that a query is for.
     ///
     /// The function is asked before every request and gives the token of the user with a proof for
     /// that request, or nothing when the program acts for itself. When it fails, the query goes
-    /// without them, and the log warns once.
+    /// without them, and the log warns once. The time it takes counts for the
+    /// [timeout](Self::with_timeout), and nothing is sent when that is over.
     ///
     /// ```
     /// # use linked_core::{RemoteDataset, UserToken};
@@ -244,10 +260,9 @@ impl Dataset for RemoteDataset {
         }
     }
 
-    /// No whole answer, or one of a gateway that waited in vain.
+    /// The request was sent, and what came back is no whole answer, or not one of the data server.
     fn may_have_happened(&self, error: &DatasetError) -> bool {
-        let error = error.downcast_ref::<RemoteDatasetError>();
-        error.is_some_and(|error| matches!(error.status, 0 | 200..=299 | 502 | 504))
+        error.downcast_ref::<RemoteDatasetError>().is_some_and(|error| error.unknown)
     }
 
     /// Asks the server for its `ping`. A success is remembered; after a failure the next call asks
@@ -369,9 +384,10 @@ impl Remote {
     ) -> RemoteDatasetError {
         // A server may repeat what it was sent.
         if let Some(token) = &self.token {
-            message = message.replace(token.as_str(), "…");
+            mask(&mut message, token);
         }
-        RemoteDatasetError { kind, url: self.url.clone(), status, code, message }
+        let message = printable(&message);
+        RemoteDatasetError { kind, url: self.url.clone(), status, code, message, unknown: false }
     }
 
     fn unreachable(&self, method: &str, cause: &str) -> RemoteDatasetError {
@@ -404,9 +420,9 @@ impl Remote {
         if let Some(hook) = self.user_token.as_ref().filter(|_| self.forward_user_token) {
             let warn = |problem: &str| {
                 if !self.warned.swap(true, Ordering::Relaxed) {
-                    log::warn!(
+                    warn_loudly(format_args!(
                         "RemoteDataset: the user token function {problem}; queries go without the token of the user."
-                    );
+                    ));
                 }
             };
             match hook(UserTokenRequest { method: "POST", url: url.to_owned() }).await {
@@ -434,28 +450,53 @@ impl Remote {
             return Err(self.error_with(Kind::Unreachable, 0, None, message));
         }
         let unreachable = |cause: String| self.unreachable(method, &cause);
-        if self.credentials {
-            let cause = "its url holds a user name or a password, and a data server takes a token instead";
-            return Err(unreachable(cause.to_owned()));
+        if let Some(problem) = self.problem {
+            return Err(unreachable(problem.to_owned()));
         }
+        let started = Instant::now();
         let url = format!("{}/call/@_linked/server/{method}", self.url);
-        let headers = self.headers(&url).await.map_err(unreachable)?;
+        let headers = tokio::time::timeout(self.timeout, self.headers(&url)).await;
+        let headers = headers.unwrap_or_else(|_| Err("the user token function took too long".to_owned()));
+        let headers = headers.map_err(unreachable)?;
         // A server may repeat what it was sent.
         let sent = ["x-linked-user-token", "dpop"].map(|name| headers.get(name).cloned());
-        let request = self.client().map_err(unreachable)?.post(&url).headers(headers);
+        let left = self.timeout.saturating_sub(started.elapsed());
+        let request = self.client().map_err(unreachable)?.post(&url).headers(headers).timeout(left);
         let request = request.body(format!("{{\"args\":[{argument}]}}"));
-        let answer = request.send().await.map_err(|error| unreachable(cause(error)))?;
+        let writes = !matches!(method, "readQuery" | "ping");
+        let unanswered = |mut error: RemoteDatasetError| {
+            error.unknown = true;
+            if writes {
+                error.message += "; the server may have carried it out";
+            }
+            error
+        };
+        let mut answer = request.send().await.map_err(|error| match error.is_connect() {
+            true => unreachable(cause(error)),
+            false => unanswered(unreachable(cause(error))),
+        })?;
         let status = answer.status();
-        let body = answer.bytes().await.map_err(|error| {
-            // A write may have been carried out all the same.
+        let mut body = Vec::new();
+        while let Some(more) = answer.chunk().await.map_err(|error| {
             let what = "RemoteDataset: the answer of the data server at";
             let message = format!("{what} {} broke off ({method}): {}", self.url, cause(error));
-            self.error_with(Kind::Unreachable, 0, None, message)
-        })?;
+            unanswered(self.error_with(Kind::Unreachable, 0, None, message))
+        })? {
+            if body.len() + more.len() > self.answer_limit {
+                let what =
+                    format!("answered {method} with more than the {} bytes allowed", self.answer_limit);
+                return Err(unanswered(self.error(Kind::Other, status.as_u16(), None, &what)));
+            }
+            body.extend_from_slice(&more);
+        }
         self.read(method, status, &body).map_err(|mut error| {
             for secret in sent.iter().flatten().filter_map(|value| value.to_str().ok()) {
-                error.message = error.message.replace(secret, "…");
+                mask(&mut error.message, secret);
             }
+            // A gateway that waited in vain, or a page that is not from the data server.
+            let is_from_server = matches!(serde_json::from_slice(&body), Ok(Value::Object(_)));
+            let status = status.as_u16();
+            error.unknown = matches!(status, 200..=299 | 502 | 504) || (status >= 500 && !is_from_server);
             error
         })
     }
@@ -503,6 +544,13 @@ impl Remote {
         let shown = code.as_ref().map(|code| format!(" ({code})")).unwrap_or_default();
         let what = format!("answered {method} with {}{shown}: {detail}", status.as_u16());
         Err(self.error(kind, status.as_u16(), code, &what))
+    }
+}
+
+/// Takes a secret out of a message. One of a few letters stays: it would take parts of words with it.
+fn mask(message: &mut String, secret: &str) {
+    if secret.len() >= 8 {
+        *message = message.replace(secret, "…");
     }
 }
 
@@ -567,6 +615,8 @@ pub struct RemoteDatasetError {
     status: u16,
     code: Option<String>,
     message: String,
+    /// The request was sent, and nothing tells whether it was carried out.
+    unknown: bool,
 }
 
 impl RemoteDatasetError {

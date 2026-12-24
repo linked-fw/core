@@ -35,6 +35,7 @@ use crate::handle::labels;
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::seal::Seal;
 use crate::shape::Shape;
+use crate::shape_graphs::ShapeGraphSync;
 use crate::sync::ShapeSync;
 
 /// A list of shapes, in order of registration. It starts with the shapes of the library itself.
@@ -160,7 +161,14 @@ impl Registry {
         sorted(self.shapes.iter().copied().filter(|shape| shape.published_in() == Some(package)))
     }
 
-    /// Prepares writing every shape that changed to a store. See [`ShapeSync`].
+    /// Prepares writing the shapes of every package to a named graph, which is how a store gets the
+    /// shapes of a program. See [`ShapeGraphSync`].
+    pub fn sync_shape_graphs(&self) -> ShapeGraphSync {
+        ShapeGraphSync::new(self)
+    }
+
+    /// Prepares writing every shape that changed to the default graph of a store. See
+    /// [`ShapeSync`].
     pub fn sync_shapes(&self) -> ShapeSync {
         ShapeSync::all(self)
     }

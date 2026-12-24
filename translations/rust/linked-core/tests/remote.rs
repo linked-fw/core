@@ -315,8 +315,12 @@ async fn a_write_on_a_used_connection_is_sent_once() {
 
 /// A server that breaks off before its answer to `method`, and lists `supports`.
 fn breaks_off(method: &'static str, supports: &'static str) -> Server {
+    fails_with(Reply::Close, method, supports)
+}
+
+fn fails_with(reply: Reply, method: &'static str, supports: &'static str) -> Server {
     Server::start(move |request| match request.path.rsplit('/').next().unwrap_or_default() {
-        last if last == method => Reply::Close,
+        last if last == method => reply.clone(),
         "ping" => Reply::json(
             200,
             json!({"ok": true, "supports": serde_json::from_str::<Value>(supports).unwrap()}),
@@ -364,4 +368,121 @@ async fn a_store_without_transactions_behaves_the_same_each_time() {
         assert!(!calls.iter().any(|call| call == "beginTransaction" || call == "rollback"), "{calls:?}");
         assert_eq!(calls.iter().filter(|call| *call == "deleteQuery").count(), 2);
     }
+}
+
+/// Whether a commit counted is known when the data server said no, and when nothing reached it.
+#[tokio::test]
+async fn only_the_data_server_itself_can_say_that_a_commit_failed() {
+    let refused = json!({"error": "the disk is full"});
+    for (reply, wanted) in [
+        (Reply::CutHeaders, TransactionState::Unknown),
+        (Reply::json(502, ""), TransactionState::Unknown),
+        (Reply::json(504, &refused), TransactionState::Unknown),
+        (Reply::json(500, "<h1>Oops</h1>"), TransactionState::Unknown),
+        (Reply::json(200, "<h1>Welcome</h1>"), TransactionState::Unknown),
+        (Reply::json(500, &refused), TransactionState::RolledBack),
+        (Reply::json(409, &refused), TransactionState::RolledBack),
+    ] {
+        let server = fails_with(reply.clone(), "commit", r#"["transactions"]"#);
+        let storage = Storage::default();
+        storage.set_default_dataset(RemoteDataset::new(&server.url));
+        let tx = storage.begin();
+        Person::delete("urn:a").exec_on(&tx).await.expect("deleted");
+        tx.commit().await.expect_err("not committed");
+        assert_eq!(tx.state(), wanted, "{reply:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_write_without_an_answer_may_have_been_carried_out() {
+    let create = Person::create(|p| p.name().set("Moa"));
+    for reply in [Reply::Close, Reply::CutHeaders, Reply::Silence] {
+        let server = fails_with(reply, "createQuery", "[]");
+        let store = RemoteDataset::new(&server.url).with_timeout(Duration::from_millis(300));
+        let error = create.exec_on(&store).await.expect_err("no answer");
+        assert!(remote(&error).is_unreachable(), "{error}");
+        assert!(error.to_string().ends_with("; the server may have carried it out"), "{error}");
+        let error = failure(&fails_with(Reply::CutHeaders, "readQuery", "[]")).await;
+        assert!(remote(&error).is_unreachable() && !error.to_string().contains("carried"), "{error}");
+    }
+    let error = create.exec_on(&RemoteDataset::new(closed())).await.expect_err("nobody there");
+    assert!(remote(&error).is_unreachable() && !error.to_string().contains("carried"), "{error}");
+
+    // What was written to a store without transactions is never said to be undone.
+    let server = fails_with(Reply::json(400, json!({"error": "no"})), "deleteQuery", "[]");
+    let storage = Storage::default();
+    storage.set_default_dataset(RemoteDataset::new(&server.url));
+    let tx = storage.begin();
+    create.exec_on(&tx).await.expect("created");
+    Person::delete("urn:a").exec_on(&tx).await.expect_err("refused");
+    let error = tx.commit().await.expect_err("over").to_string();
+    assert!(error.contains("What it wrote to RemoteDataset") && error.contains("stays"), "{error}");
+}
+
+#[tokio::test]
+async fn an_answer_has_a_limit_and_its_words_stay_on_one_line() {
+    let long = Server::start(|_| Reply::json(200, format!("[{}]", " ".repeat(5000))));
+    let store = RemoteDataset::new(&long.url);
+    assert!(Person::query().exec_on(&store).await.expect("no rows").is_empty());
+    let error = Person::query().exec_on(&store.with_answer_limit(4000)).await.expect_err("too long");
+    assert!(error.to_string().ends_with("with more than the 4000 bytes allowed"), "{error}");
+
+    let bell = Server::start(|_| Reply::json(400, json!({"error": "a\u{1b}[2Jb\nc", "code": "d\re"})));
+    let error = failure(&bell).await.to_string();
+    assert!(error.ends_with("with 400 (d e): a [2Jb c"), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_url_that_goes_on_is_refused_and_a_short_token_does_not_garble() {
+    for end in ["?key=hidden", "#hidden", "/app?hidden"] {
+        let store = RemoteDataset::new(format!("https://data.example.org{end}"));
+        let error = store.init().await.expect_err("an error").to_string();
+        assert!(error.contains("goes on after") && !error.contains("hidden"), "{error}");
+    }
+    let server = Server::start(|_| Reply::json(400, json!({"error": "a name is missing"})));
+    let store = RemoteDataset::new(&server.url).with_token("a");
+    let error = Person::query().exec_on(&store).await.expect_err("an error").to_string();
+    assert!(error.ends_with("a name is missing"), "{error}");
+}
+
+#[tokio::test]
+async fn the_user_token_has_no_more_time_than_the_query() {
+    let server = backend("data");
+    let store = RemoteDataset::new(&server.url).with_timeout(Duration::from_millis(50));
+    let store = store.with_user_token(|_| std::future::pending());
+    let error = Person::query().exec_on(&store).await.expect_err("an error").to_string();
+    assert!(error.ends_with("the user token function took too long"), "{error}");
+    assert!(server.received().is_empty());
+}
+
+/// A node that was read or made is a node wherever one can be named.
+#[tokio::test]
+async fn a_row_names_its_node() {
+    let server = backend("data");
+    let store = RemoteDataset::new(&server.url);
+    let made = Person::create(|p| p.name().set("Moa")).exec_on(&store).await.expect("a node");
+    let rows = Person::select(|p| p.name()).exec_on(&store).await.expect("rows");
+    let id = made.id.clone();
+    let same = |of_row: Result<String, linked_core::Error>, of_id: Result<String, linked_core::Error>| {
+        let of_id = of_id.expect("a query");
+        assert!(of_id.contains("https://example.org/data"));
+        assert_eq!(of_row.expect("a query"), of_id);
+    };
+    same(Person::query().for_(&made).to_json(), Person::query().for_(&id).to_json());
+    same(Person::query().for_all(&rows).to_json(), Person::query().for_all([&id]).to_json());
+    same(Person::exists(&made).to_json(), Person::exists(&id).to_json());
+    same(Person::delete(&made).to_json(), Person::delete(&id).to_json());
+    same(Person::delete(&rows).to_json(), Person::delete([&id]).to_json());
+    same(
+        Person::update(|p| p.friends().set([&made])).for_("urn:a").to_json(),
+        Person::update(|p| p.friends().set([&id])).for_("urn:a").to_json(),
+    );
+    same(
+        Person::update(|p| (p.friends().add([&made]), p.friends().remove(&made))).for_(&made).to_json(),
+        Person::update(|p| (p.friends().add([&id]), p.friends().remove(&id))).for_(&id).to_json(),
+    );
+    same(
+        Person::query().where_(|p| p.friends().some(|f| f.equals(&made))).to_json(),
+        Person::query().where_(|p| p.friends().some(|f| f.equals(&id))).to_json(),
+    );
 }

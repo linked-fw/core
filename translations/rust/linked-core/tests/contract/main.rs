@@ -14,6 +14,7 @@ mod metadata;
 mod ontologies;
 mod results;
 mod routing;
+mod shape_graphs;
 mod shapes;
 mod store;
 mod suite;

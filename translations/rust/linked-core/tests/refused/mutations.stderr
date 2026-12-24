@@ -21,6 +21,7 @@ error[E0277]: `(&str, &str)` cannot be stored in a relation
    = help: the trait `NodeValue<Resource>` is not implemented for `(&str, &str)`
    = note: name a node with `iri("https://…")`, or describe a new one with `Person::node(|p| …)`
    = help: the following other types implement trait `NodeValue<S>`:
+             `&Row<T>` implements `NodeValue<S>`
              `&linked_core::Context<T>` implements `NodeValue<S>`
              `&linked_core::Iri` implements `NodeValue<S>`
              `&std::string::String` implements `NodeValue<Anything>`
@@ -28,7 +29,6 @@ error[E0277]: `(&str, &str)` cannot be stored in a relation
              `DateTime` implements `NodeValue<Anything>`
              `Expr<K, V>` implements `NodeValue<Anything>`
              `NodeData` implements `NodeValue<S>`
-             `bool` implements `NodeValue<Anything>`
            and $N others
 note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S, C>>::set`
   --> src/mutation.rs
@@ -47,6 +47,7 @@ error[E0277]: `[linked_core::Iri; 1]` cannot be stored in a relation
    = help: the trait `NodeValue<shapes::Person>` is not implemented for `[linked_core::Iri; 1]`
    = note: name a node with `iri("https://…")`, or describe a new one with `Person::node(|p| …)`
    = help: the following other types implement trait `NodeValue<S>`:
+             `&Row<T>` implements `NodeValue<S>`
              `&linked_core::Context<T>` implements `NodeValue<S>`
              `&linked_core::Iri` implements `NodeValue<S>`
              `&std::string::String` implements `NodeValue<Anything>`
@@ -54,7 +55,6 @@ error[E0277]: `[linked_core::Iri; 1]` cannot be stored in a relation
              `DateTime` implements `NodeValue<Anything>`
              `Expr<K, V>` implements `NodeValue<Anything>`
              `NodeData` implements `NodeValue<S>`
-             `bool` implements `NodeValue<Anything>`
            and $N others
    = note: required for `[linked_core::Iri; 1]` to implement `Storable<Nodes<shapes::Person>>`
    = note: required for `[[linked_core::Iri; 1]; 1]` to implement `linked_core::Values<Nodes<shapes::Person>>`

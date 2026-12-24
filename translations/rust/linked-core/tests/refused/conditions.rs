@@ -25,6 +25,9 @@ fn main() {
     let _ = Person::query().where_(|p| p.is_real_person() & p.friends().some(|f| f.name().equals("Moa")));
     // Several values where one is asked for.
     let _ = Person::query().where_(|p| p.friends().name().contains("x"));
+    // Nothing to compare with, which must not match everything.
+    let _ = Person::delete_where(|p| p.name().contains(None::<&str>));
+    let _ = Person::query().where_(|p| p.name().equals(None::<String>));
     // Text and numbers do not mix.
     let _ = Person::query().where_(|p| p.name().equals(1));
     let _ = Metric::query().where_(|m| m.counted().gt("1"));

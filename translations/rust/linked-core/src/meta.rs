@@ -286,6 +286,7 @@ pub struct ShapeMeta {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) package: String,
+    pub(crate) package_iri: String,
     pub(crate) description: Option<String>,
     pub(crate) dependent: bool,
     pub(crate) shared_target_class: bool,
@@ -312,6 +313,8 @@ pub struct PropertyMeta {
     pub(crate) states_max_count: bool,
     pub(crate) node_kind: Option<NodeKind>,
     pub(crate) datatype: Option<String>,
+    /// The Rust type of the field is a text.
+    pub(crate) text: bool,
     pub(crate) class: Option<String>,
     pub(crate) value_shape: Option<Link>,
     pub(crate) contains: bool,
@@ -724,6 +727,7 @@ impl ShapeMeta {
             id: data.id.clone(),
             name: data.label.clone().unwrap_or_else(|| name.to_owned()),
             package: String::new(),
+            package_iri: String::new(),
             description: data.description.clone(),
             dependent: data.dependent,
             shared_target_class: data.shared_target_class,
@@ -770,6 +774,7 @@ impl PropertyMeta {
             states_max_count: data.max_count.is_some(),
             node_kind: data.node_kind,
             datatype: data.datatype.clone(),
+            text: false,
             class: data.class.clone(),
             value_shape: data.value_shape.as_deref().and_then(|shape| find.find(shape)),
             contains: data.contains,
@@ -812,24 +817,30 @@ pub struct ValueSpec {
     /// The datatype a number, a boolean or a date has unless the declaration names another.
     pub(crate) datatype: Option<Iri>,
     pub(crate) value_shape: Option<ShapeRef>,
+    /// Texts and nothing else, whatever the datatype.
+    pub(crate) text: bool,
 }
 
 impl ValueSpec {
     /// Values of another shape.
     pub fn shape(shape: ShapeRef) -> Self {
-        ValueSpec { node_kind: Some(NodeKind::Iri), datatype: None, value_shape: Some(shape) }
+        ValueSpec { node_kind: Some(NodeKind::Iri), datatype: None, value_shape: Some(shape), text: false }
     }
 
     pub(crate) fn node() -> Self {
-        ValueSpec { node_kind: Some(NodeKind::Iri), datatype: None, value_shape: None }
+        ValueSpec { node_kind: Some(NodeKind::Iri), datatype: None, value_shape: None, text: false }
     }
 
     pub(crate) fn anything() -> Self {
-        ValueSpec { node_kind: None, datatype: None, value_shape: None }
+        ValueSpec { node_kind: None, datatype: None, value_shape: None, text: false }
     }
 
     pub(crate) fn literal(datatype: Option<Iri>) -> Self {
-        ValueSpec { node_kind: Some(NodeKind::Literal), datatype, value_shape: None }
+        ValueSpec { node_kind: Some(NodeKind::Literal), datatype, value_shape: None, text: false }
+    }
+
+    pub(crate) fn text() -> Self {
+        ValueSpec { text: true, ..ValueSpec::literal(None) }
     }
 }
 
@@ -856,6 +867,7 @@ impl ShapeDef {
             id: package.shape_iri(name),
             name: name.to_owned(),
             package: package.name().to_owned(),
+            package_iri: package.iri(),
             description: None,
             dependent: false,
             shared_target_class: false,
@@ -1220,6 +1232,7 @@ impl PropertyDef {
                 node_kind.or(spec.value.node_kind).or_else(|| inherited.and_then(|p| p.node_kind))
             },
             datatype: if spec.list { None } else { datatype },
+            text: spec.value.text,
             class: if spec.list { None } else { class },
             value_shape: if spec.list { Some(Link::Declared(builtin::list)) } else { value_shape },
             contains: spec.list || contains,

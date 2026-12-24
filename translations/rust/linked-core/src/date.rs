@@ -17,11 +17,11 @@ const LIMIT: i64 = 100_000_000 * DAY;
 /// ```
 ///
 /// With the features `chrono` and `time` the types of those crates convert into it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DateTime(i64);
 
 /// A calendar day, for `xsd:date` values. The wire writes it as its midnight in UTC.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Date(i64);
 
 /// A date that does not exist, is written in another form, or lies outside the years the wire can
@@ -151,6 +151,18 @@ impl std::ops::Add<std::time::Duration> for DateTime {
     fn add(self, duration: std::time::Duration) -> DateTime {
         let millis = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
         DateTime(self.0.saturating_add(millis).min(LIMIT))
+    }
+}
+
+impl fmt::Debug for DateTime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "DateTime({self})")
+    }
+}
+
+impl fmt::Debug for Date {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Date({self})")
     }
 }
 

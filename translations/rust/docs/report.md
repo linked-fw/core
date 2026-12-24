@@ -93,11 +93,11 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 - **Ontologies** as modules of constants, with registration, prefixes, and data files that become part of the program.
 - **Routing** as in core: a default dataset, datasets for shapes and those that extend them, transactions, a config file. The same as a value, for tests and tenants.
 - **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, follows no redirect and shows no token.
-- **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that writes only what changed, and catalogs of shapes read at run time.
+- **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that gives each store the shapes of its data and writes only what changed, and catalogs of shapes read at run time.
 - One crate to add. No `unsafe`. Rust 1.88 or later.
 - All 1,349 cases of contract 1.10.4 are covered; one of them holds a string that Rust cannot. `FEATURES.md` has the list.
 - On purpose, an update or a delete with two targets is refused, and what core would lose without a word, such as a filter in some places, is an error that says how to write it instead.
-- Not in this change: SPARQL, stores, file storage, live queries, the server side, and the sync of whole shape graphs and ontologies. The sync of single shapes needs a dataset that writes to a store itself: a data server refuses it.
+- Not in this change: SPARQL, stores, file storage, live queries, the server side, and the sync of ontologies.
 
 ## Details
 
@@ -118,9 +118,9 @@ Patterns were compared with JavaScript on 20,000 random expressions and 240,000 
 
 The shapes layer was compared with core on 43,000 random shapes with odd values (empty and non-ASCII texts, IRIs that Turtle cannot shorten, large and negative numbers, nested paths): Turtle, generated constraints and hash were equal, or both refused. That found two mistakes, now fixed: of two properties with one label the first counts, and an empty IRI is written where core writes it. A sync of four declared shapes against a store with changed, unchanged and orphaned shapes sent the same queries as core; the built-in shapes come in the order of the contract, which core only has when its modules are loaded in that order.
 
-The new layers, tested against contract commit 6e63293 and not pinned yet, are all met but for five marked `untyped`, which a typed language cannot write: ontologies 52, results 116, routing 69, store 87, config 52, catalogs 28.
+The new layers, tested against contract commit 6e63293 and not pinned yet, are all met but for five marked `untyped`, which a typed language cannot write: ontologies 52, results 116, routing 69, store 87, config 52, catalogs 28, and the 31 cases of the layer `sync` that are about shapes.
 
-Two cases added to the pinned layer since, `date-only-local`, wait for the move to that contract.
+The example and some 60 other queries were run by hand against the reference server of the contract (commit ba27a9f), with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
 
 Every query in the README is compiled and run by a test, and so are the blocks above.
 
@@ -199,6 +199,18 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 59 ⚠ | catalogs | how long shapes live | until the program ends; equal ones are kept once | counted references in every query | shapes refer to each other in circles, and types and catalogs share the code. A program that makes different ones without end needs more memory |
 | 60 | catalogs | reading a query from JSON | there is no reader; the cases are met by building the same query | write one | nothing in a client needs it |
 | 61 | example | it needs data servers | two stand-ins of a hundred lines inside, with prepared answers, which print what they get | the server of the contract, which needs Node | one command from a clean checkout |
+| 62 | shape graphs | core sees that a store has no method for graph queries | the store is asked, and refuses: one read more before the shapes go to the default graph. The test of that case expects the read | a second method on `Dataset` that says so | a dataset states a thing once |
+| 63 | shape graphs | `syncShapeGraphs` and its routed form | one builder with `run`, `run_on`, `run_routed` | two functions with options | the options are the same |
+| 64 | shape graphs | a package that is not registered, in `packages` | an error; also `drop_unregistered` with `packages` | ignored, as core | in one shared graph a typing mistake deletes the shapes of a package |
+| 65 | shape graphs | a store answers shapes that nobody asked for | they are not deleted | deleted, as core | an answer is not trusted |
+| 66 | shapes | a data server refuses single shapes | the error says to use `sync_shape_graphs()`, with what the server said | the error of the server alone | "keepIncoming is not accepted" helps nobody |
+| 67 | rows | a row where a node is named | `for_(&row)`, `delete(&rows)`, `equals(&row)`, `set(&row)` | `&row.id` | core takes any object with an id |
+| 68 | remote | which failures leave a commit open | no whole answer, 502, 504, a 5xx that is no JSON object, a success that cannot be read; not a server that could not be reached at all | every failure | the first is what is not known, the second is known |
+| 69 | remote | secrets in messages | those of eight letters or more are taken out | all | a short one garbles the words |
+| 70 | remote | limits | the user token function shares the timeout; an answer has at most 100 MiB; control characters become spaces | none | a server is not trusted |
+| 71 | warnings | a program without a logger | the warnings about lost promises go to standard error | the log alone | nobody would see them |
+| 72 | transactions | a write in the function that is not sent to the transaction | a warning | nothing | easy to write, and it stays when the transaction fails |
+| 73 | writes by name | a number for a `String` field without a datatype | refused | sent, as core | the field could not be read again |
 
 ### Beyond core
 
@@ -239,5 +251,6 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 
 ### Left for later
 
-- The sync of whole shape graphs (`syncShapeGraphs`), which works through a data server, and then that of ontologies.
+- The sync of ontologies.
+- A sync of whole graphs without `async`. What it sends next depends on each answer; a dataset whose futures are ready at once does it.
 - Names for publishing on crates.io (`publish = false` now).

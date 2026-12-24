@@ -176,8 +176,11 @@ fn one_value(property: &PropertyMeta, value: &Data) -> Option<String> {
             }
         ));
     }
+    let text = xsd::string;
+    let of_type = property.text.then_some(text.as_str());
     property
         .datatype()
+        .or(of_type)
         .and_then(|datatype| datatype_problem(datatype, literal))
         .or_else(|| range_problem(property, literal))
         .or_else(|| text_problem(property, literal))

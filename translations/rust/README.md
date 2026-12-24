@@ -202,7 +202,8 @@ A store of your own gets its name in code, with `StoreLoader::with_store`: the f
 - **A create with an id of your choice, `.with_id(…)`, answers 403.** Let the server choose, and read the id from the row.
 - **The answer of a write is an echo.** An update of a node that is not there writes nothing and still answers a row. Only a read tells what is stored.
 - **A delete or an update of many does not know how many.** `delete_all`, `delete_where`, `for_all` and `where_` answer `()`. Count before, if you need the number.
-- **Nothing is sent twice.** A write that ends with `is_unreachable()` may have been carried out: read before you send it again.
+- **Nothing is sent twice.** A write that ends with `is_unreachable()` may have been carried out: read before you send it again. Its message says so.
+- **An answer has limits**: a minute with `with_timeout`, 100 MiB with `with_answer_limit`.
 - It takes no reads of triples. A grouped query that its store cannot run is refused by the server, with the code `unsupported-query-feature`.
 
 ```rust
@@ -266,7 +267,9 @@ LinkedStorage::transaction(|tx| async move {
 .await?;
 ```
 
-A query that fails ends the transaction, and all of it is taken back. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and the log warns of it once.
+A query that fails ends the transaction, and all of it is taken back. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and a warning says so once.
+
+**A query without `exec_on(&tx)` is not in the transaction**, also inside the function: it counts at once and stays when the transaction fails. A warning tells of a write that does this. `sync_shape_graphs()` and other queries on whole graphs do not run in a transaction.
 
 When a store breaks off before it answers the commit, nobody knows whether it committed. The state is then `TransactionState::Unknown` and the error `TransactionError::Unknown`, not a rollback: read what is there.
 
@@ -382,6 +385,18 @@ let every = Person::query()
     .await?;
 let none = Person::query().where_(|p| p.knows().none(|f| f.hobby().equals("Chess"))).await?;
 ```
+
+#### Missing values in a condition
+
+A comparison with a value that a node does not have is false, and its negation is true. So `!` keeps the nodes without the value, `every` fails for a member without it, and `|` holds when one side does:
+
+```rust
+// Everybody but the chess players called Moa, also a person without a hobby.
+let others =
+    Person::select(|p| p.name()).where_(|p| !(p.name().equals("Moa") & p.hobby().equals("Chess"))).await?;
+```
+
+`p.hobby().not_equals("Chess")` is a comparison too: it is false for a person without a hobby. A condition takes no `Option`: a value that is missing in your program adds no condition, as in the example below.
 
 #### Outer where chaining
 
@@ -654,6 +669,8 @@ A query made with a shape of a catalog finds all other shapes in that catalog. A
 
 ## When something is wrong
 
+Warnings go to the crate `log`. The two that say a promise does not hold, no transactions in a store and no token of the user, go to standard error in a program that has no logger.
+
 The compiler refuses values of the wrong kind, properties a shape does not have and declarations that contradict themselves. It warns of a query that is never sent. What it cannot see, such as a text that is too long for its property, a filter that the format would lose or a condition that nests deeper than `MAX_DEPTH`, is an error of sending it, or of `to_json()`, and nothing is sent. The error names everything that is wrong. Building a query never fails and never panics.
 
 `ExecError` says why there is no answer; a failure is never an empty one.
@@ -670,7 +687,24 @@ let package = Turtle::new().package(&registry::current(), "@example/people")?;
 let hash = ShapeData::from(Person::shape()).hash()?;
 ```
 
-A sync writes the registered shapes to a store as data. It reads the stored hashes first and gives a task for each shape that changed:
+A sync gives each store the shapes of its data: one named graph for each package, written as a whole when its hash changed. An app does it when it starts:
+
+```rust
+let sync = registry::current().sync_shape_graphs().app_graph("https://example.org/graph/shapes");
+let done = sync.run_routed().await?;
+for (store, shapes) in done.stores {
+    println!("{store} got the shapes of {} and has those of {}", shapes.written.len(), shapes.skipped.len());
+}
+```
+
+- `run_routed()` goes to every store that has data of a shape of the package, and to the one for `NodeShape`. A store that fails is in `done.failed`, and the others go on. `run()` and `run_on(&dataset)` sync one store, and give the error.
+- `app_graph` names a graph for the rules that follow from `contains`: a node that is owned has one owner. They depend on every shape the app registers. Without it they are not written.
+- `LINKED_SHAPE_GRAPH` in the environment, or `.target(…)`, says where shapes belong: `package`, the IRI of one graph for all, or `default`. A sync warns of what another setting left in the store, and does not delete it.
+- `.packages([…])` syncs some packages, `.force()` writes unchanged ones too. **`.drop_unregistered()` deletes** the graphs of packages that this program does not register: it is for the only program that writes shapes to the store.
+
+#### Shape by shape
+
+`sync_shapes()` writes each shape by itself to the default graph, with a task for each one that changed. **It does not work through a data server**, which takes whole graphs only; the error of the task says so. Shapes it wrote to a store earlier are removed from the default graph by `sync_shape_graphs()`, but not through a data server either: remove them on the server.
 
 ```rust
 for task in registry::current().sync_shapes().tasks().await? {
@@ -678,8 +712,6 @@ for task in registry::current().sync_shapes().tasks().await? {
     task.run().await?;
 }
 ```
-
-**This sync does not work through a data server**, which refuses to create a shape under its own IRI (403) and to replace one while others point to it (400): the error of the task says so. It is for a dataset that writes to a store itself.
 
 `sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::OwnedNamespaces)` or `Orphans::All` says otherwise. **Those delete data.** A shape that this program did not register looks like one that is gone: `Orphans::All` is for the only program that writes shapes to the store, with every shape registered, and `Orphans::OwnedNamespaces` still deletes the rest of a package that is registered in part. With only the built-in shapes registered, `Orphans::All` is refused.
 

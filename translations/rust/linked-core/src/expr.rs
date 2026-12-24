@@ -19,6 +19,7 @@ use std::marker::PhantomData;
 use std::ops;
 
 use crate::answer::Counted;
+use crate::answer::Row;
 use crate::ast::{Ast, Logic, Scope};
 use crate::date::{Date, DateTime};
 use crate::handle::{Context, Count, Exists, Node, Prop, Single};
@@ -343,6 +344,19 @@ values! {
         &Iri => |iri| Ast::Node(iri.into());
     }
 }
+
+impl<T> Operand<Ref> for Row<T> {
+    fn into_ast(self) -> Ast {
+        Operand::<Ref>::into_ast(self.id)
+    }
+}
+impl<T> Operand<Ref> for &Row<T> {
+    fn into_ast(self) -> Ast {
+        Operand::<Ref>::into_ast(&self.id)
+    }
+}
+impl<T> Assignable<Ref> for Row<T> {}
+impl<T> Assignable<Ref> for &Row<T> {}
 
 /// The `f64` that reads like the `f32`: 0.1 stays 0.1 instead of 0.10000000149011612.
 fn shortest(number: f32) -> f64 {

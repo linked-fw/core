@@ -252,10 +252,78 @@ note: required by a bound in `Prop::<K, Many, V>::contains`
    | |_- in this macro invocation
    = note: this error originates in the macro `needs_one_value` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `{integer}` is not a `linked_core::expr::kind::Text` value
+error[E0277]: `Option<&str>` is not a `linked_core::expr::kind::Text` value
   --> tests/refused/conditions.rs:29:56
    |
-29 |     let _ = Person::query().where_(|p| p.name().equals(1));
+29 |     let _ = Person::delete_where(|p| p.name().contains(None::<&str>));
+   |                                               -------- ^^^^^^^^^^^^ expected a `linked_core::expr::kind::Text` value here
+   |                                               |
+   |                                               required by a bound introduced by this call
+   |
+   = help: the trait `Operand<linked_core::expr::kind::Text>` is not implemented for `Option<&str>`
+   = note: text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, and a node takes an `Iri` (`iri("https://…")`) or a `Context`, never a plain string
+   = help: the following other types implement trait `Operand<K>`:
+             &std::string::String
+             &str
+             Expr<linked_core::expr::kind::Any, V>
+             Expr<linked_core::expr::kind::Text, V>
+             Prop<linked_core::expr::kind::Any, C, V>
+             Prop<linked_core::expr::kind::Text, C, V>
+             std::string::String
+note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Text, C, V>>::contains`
+  --> src/expr.rs
+   |
+   |               contains(text: impl Operand<Text>) -> Bool = |x| Ast::call("CONTAINS", [x, text.into_ast()]);
+   |                                   ^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<Text, C, V>>::contains`
+...
+   | /     all_methods! {
+   | |         [V] Expr<Text, V> => Text { ordered text }
+   | |         [C: Single, V] Prop<Text, C, V> => Text { ordered text }
+   | |         [V] Expr<Number, V> => Number { ordered number }
+...  |
+   | |         [C: Single, V] Prop<Any, C, V> => Any { ordered text number moment logic }
+   | |     }
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `text_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Option<std::string::String>` is not a `linked_core::expr::kind::Text` value
+  --> tests/refused/conditions.rs:30:56
+   |
+30 |     let _ = Person::query().where_(|p| p.name().equals(None::<String>));
+   |                                                 ------ ^^^^^^^^^^^^^^ expected a `linked_core::expr::kind::Text` value here
+   |                                                 |
+   |                                                 required by a bound introduced by this call
+   |
+   = help: the trait `Operand<linked_core::expr::kind::Text>` is not implemented for `Option<std::string::String>`
+   = note: text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, and a node takes an `Iri` (`iri("https://…")`) or a `Context`, never a plain string
+   = help: the following other types implement trait `Operand<K>`:
+             &std::string::String
+             &str
+             Expr<linked_core::expr::kind::Any, V>
+             Expr<linked_core::expr::kind::Text, V>
+             Prop<linked_core::expr::kind::Any, C, V>
+             Prop<linked_core::expr::kind::Text, C, V>
+             std::string::String
+note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Text, C, V>>::equals`
+  --> src/expr.rs
+   |
+   |               equals(value: impl Operand<$kind>) -> Bool = |x| beside("=", x, value);
+   |                                  ^^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<Text, C, V>>::equals`
+...
+   | /     all_methods! {
+   | |         [V] Expr<Text, V> => Text { ordered text }
+   | |         [C: Single, V] Prop<Text, C, V> => Text { ordered text }
+   | |         [V] Expr<Number, V> => Number { ordered number }
+...  |
+   | |         [C: Single, V] Prop<Any, C, V> => Any { ordered text number moment logic }
+   | |     }
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `literal_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `{integer}` is not a `linked_core::expr::kind::Text` value
+  --> tests/refused/conditions.rs:32:56
+   |
+32 |     let _ = Person::query().where_(|p| p.name().equals(1));
    |                                                 ------ ^ expected a `linked_core::expr::kind::Text` value here
    |                                                 |
    |                                                 required by a bound introduced by this call
@@ -289,9 +357,9 @@ note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind
    = note: this error originates in the macro `literal_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `&str` is not a `linked_core::expr::kind::Number` value
-  --> tests/refused/conditions.rs:30:55
+  --> tests/refused/conditions.rs:33:55
    |
-30 |     let _ = Metric::query().where_(|m| m.counted().gt("1"));
+33 |     let _ = Metric::query().where_(|m| m.counted().gt("1"));
    |                                                    -- ^^^ expected a `linked_core::expr::kind::Number` value here
    |                                                    |
    |                                                    required by a bound introduced by this call

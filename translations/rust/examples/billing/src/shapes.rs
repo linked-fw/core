@@ -42,3 +42,18 @@ pub struct InvoiceLine {
     #[property(path = billing::amount, datatype = xsd::decimal, min_inclusive = 0, max_inclusive = 10_000)]
     amount: f64,
 }
+
+/// The shapes in the form in which programs exchange them.
+pub fn as_json() -> serde_json::Value {
+    let json = |text: String| -> serde_json::Value { serde_json::from_str(&text).expect("JSON") };
+    let shapes = [Person::shape(), Invoice::shape(), InvoiceLine::shape()].into_iter();
+    shapes
+        .map(|shape| {
+            let mut out = json(shape.to_json());
+            out["label"] = out["name"].take();
+            out["propertyShapes"] =
+                shape.properties().iter().map(|property| json(property.to_json())).collect();
+            out
+        })
+        .collect()
+}

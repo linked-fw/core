@@ -1,4 +1,7 @@
-//! Writing shapes to a store as data, so that whatever reads the store knows its shapes.
+//! Writing single shapes to the default graph of a store.
+//!
+//! This is for a dataset that writes to a store itself. A data server refuses it: there, and
+//! wherever a store has named graphs, use [`ShapeGraphSync`](crate::ShapeGraphSync).
 //!
 //! A sync has two steps. It reads which shapes the store has, and gives a task for each one that
 //! has to be written. An application runs the tasks, one by one or side by side, and can show how
@@ -249,7 +252,7 @@ impl SyncPlan {
         match about {
             About::Hashes => {
                 let stored: BTreeMap<_, _> =
-                    rows.into_iter().filter_map(|(id, hash)| Some((id, hash?))).collect();
+                    rows.into_iter().filter_map(|(id, row)| Some((id, text(&row, "shapeHash")?))).collect();
                 for shape in &self.shapes {
                     if stored.get(shape.id()) != Some(&ShapeData::from(*shape).hash()?) {
                         self.tasks.push(SyncTask::write(shape));
@@ -289,8 +292,24 @@ fn namespace(iri: &str) -> &str {
     iri.rfind(['/', '#']).map_or(iri, |end| &iri[..=end])
 }
 
-/// The id and the hash of each row.
-fn rows(answer: Value) -> Result<Vec<(String, Option<String>)>> {
+/// The refusal of a data server, with what to do about it. Another error stays as it is.
+pub(crate) fn explained(error: ExecError, advice: &str) -> ExecError {
+    #[cfg(feature = "remote")]
+    if error.dataset_error::<crate::RemoteDatasetError>().is_some_and(|e| matches!(e.status(), 400 | 403)) {
+        return ExecError::Unsupported(format!("{advice} The server said: {error}"));
+    }
+    #[cfg(not(feature = "remote"))]
+    let _ = advice;
+    error
+}
+
+/// A field of a row, when it is a text.
+pub(crate) fn text(row: &Value, field: &str) -> Option<String> {
+    row.get(field).and_then(Value::as_str).map(str::to_owned)
+}
+
+/// The rows of an answer, each with its id.
+pub(crate) fn rows(answer: Value) -> Result<Vec<(String, Value)>> {
     let refused = |why: &str| Error::answer(format!("The store did not answer with a list of rows: {why}."));
     let rows = match answer {
         Value::Null => Vec::new(),
@@ -298,11 +317,7 @@ fn rows(answer: Value) -> Result<Vec<(String, Option<String>)>> {
         _ => return Err(refused("it is another kind of value")),
     };
     rows.into_iter()
-        .map(|row| {
-            let text = |key: &str| row.get(key).and_then(Value::as_str).map(str::to_owned);
-            let id = text("id").ok_or_else(|| refused("a row has no id"))?;
-            Ok((id, text("shapeHash")))
-        })
+        .map(|row| Ok((text(&row, "id").ok_or_else(|| refused("a row has no id"))?, row)))
         .collect()
 }
 
@@ -341,7 +356,15 @@ impl SyncTask {
         let requests = self.requests();
         Box::pin(async move {
             for request in requests? {
-                target.run(request).await?;
+                let sent = target.run(request).await;
+                sent.map_err(|error| {
+                    explained(
+                        error,
+                        "A data server takes no single shapes, only whole graphs of them. Those are what \
+                         sync_shape_graphs() writes, when the shapes belong in named graphs and the store has \
+                         them.",
+                    )
+                })?;
             }
             Ok(())
         })

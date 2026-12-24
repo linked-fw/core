@@ -14,7 +14,7 @@ exclude = ["tests/contract", "tests/methods.rs", "tests/readme.rs", "tests/refus
 [features]
 default = ["remote"]
 # `RemoteDataset`, the dataset of a data server. Without it there is no HTTP in the library.
-remote = ["dep:reqwest"]
+remote = ["dep:reqwest", "tokio/time"]
 # `From` conversions between `DateTime`/`Date` and the types of these crates.
 chrono = ["dep:chrono"]
 time = ["dep:time"]

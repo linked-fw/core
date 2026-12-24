@@ -34,7 +34,7 @@
 //! | name the datasets in a file | [`parse_datasets_config`], [`load_stores`] |
 //! | work with shapes as data | [`registry`], [`ShapeMeta`], [`ShapeData`], [`Turtle`] |
 //! | read shapes at run time | [`ShapeCatalog`], [`dynamic`] |
-//! | keep the shapes of a store up to date | [`sync`] |
+//! | keep the shapes of a store up to date | [`ShapeGraphSync`], [`sync`] for each shape by itself |
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 // The derive writes `::linked_core::…`, inside this crate as well.
@@ -79,6 +79,7 @@ mod selection;
 mod sha256;
 mod shape;
 mod shape_data;
+mod shape_graphs;
 mod shape_json;
 pub mod shapes;
 mod storage;
@@ -87,6 +88,7 @@ mod transaction;
 mod triples;
 mod turtle;
 mod validate;
+mod warning;
 
 pub use answer::{Misfit, Row, Written};
 pub use builtin::{
@@ -135,6 +137,9 @@ pub use selection::{Card, Field, NodeRow, Selectable, Selection, ShapeRow, SubSe
 pub use serde_json::Value;
 pub use shape::{AsNode, Handle, Queries, Shape};
 pub use shape_data::{PropertyData, ShapeData};
+pub use shape_graphs::{
+    AppGraph, MovedGraph, RoutedShapeGraphs, ShapeGraphRoutes, ShapeGraphSync, ShapeGraphsResult,
+};
 pub use storage::{LinkedStorage, Storage};
 pub use sync::{Orphans, ShapeSync, SyncTask};
 pub use transaction::{Transaction, TransactionError, TransactionState};

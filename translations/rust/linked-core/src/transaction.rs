@@ -9,6 +9,7 @@ use tokio::sync::{OnceCell, RwLock};
 use crate::dataset::{resolve, BoxFuture, Dataset, DatasetError, QueryFeature, QueryKind, Request, Target};
 use crate::query::ExecError;
 use crate::storage::{same, Shared, Storage};
+use crate::warning::warn_loudly;
 
 /// Queries that count together or not at all: opened by
 /// [`LinkedStorage::begin`](crate::LinkedStorage::begin), used with
@@ -129,9 +130,22 @@ impl State {
             }
             (TransactionState::RolledBack, None) => "was rolled back".to_owned(),
         };
+        let direct = self.direct();
+        let stays = match self.phase {
+            TransactionState::RolledBack if !direct.is_empty() => {
+                format!(" What it wrote to {} stays, as that has no transactions.", direct.join(", "))
+            }
+            _ => String::new(),
+        };
         ExecError::Transaction(TransactionError::Ended(format!(
-            "This transaction {how}; you cannot {action} it."
+            "This transaction {how}; you cannot {action} it.{stays}"
         )))
+    }
+
+    /// The names of the stores that have no transactions and ran the queries at once.
+    fn direct(&self) -> Vec<String> {
+        let direct = self.stores.iter().filter(|reached| matches!(reached.id.get(), Some(None)));
+        direct.map(|reached| reached.dataset.name()).collect()
     }
 }
 
@@ -266,7 +280,7 @@ impl Transaction {
         } else if self.state() == TransactionState::Unknown {
             return Err(self.lock().ended("commit").into());
         } else if let Some(failure) = self.failed_with() {
-            let direct = self.direct();
+            let direct = self.lock().direct();
             let left = match direct.is_empty() {
                 true => "nothing it wrote is there".to_owned(),
                 false => format!("what it wrote to {} before stays", direct.join(", ")),
@@ -321,12 +335,12 @@ impl Transaction {
                 warn_once(dataset);
             }
             if !others.is_empty() {
-                log::warn!(
+                warn_loudly(format_args!(
                     "This transaction now reaches {} as well as {}: each store has a transaction of its own, and \
                      the stores together are not atomic.",
                     dataset.name(),
                     others.join(", ")
-                );
+                ));
             }
             if !supported {
                 return Ok(None);
@@ -338,13 +352,6 @@ impl Transaction {
             Ok(Some(id))
         };
         reached.id.get_or_try_init(open).await.cloned()
-    }
-
-    /// The names of the stores that have no transactions and ran the queries at once.
-    fn direct(&self) -> Vec<String> {
-        let state = self.lock();
-        let direct = state.stores.iter().filter(|reached| matches!(reached.id.get(), Some(None)));
-        direct.map(|reached| reached.dataset.name()).collect()
     }
 
     /// The stores that have an open transaction, with its id.
@@ -436,9 +443,9 @@ fn warn_once(dataset: &Shared) {
         return;
     }
     warned.push(Arc::downgrade(dataset));
-    log::warn!(
+    warn_loudly(format_args!(
         "The store {} does not support transactions; these writes are not atomic. The queries of a transaction \
          run directly on it, one by one.",
         dataset.name()
-    );
+    ));
 }

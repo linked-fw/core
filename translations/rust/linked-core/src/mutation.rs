@@ -59,7 +59,7 @@ pub struct Literals<K>(PhantomData<fn() -> K>);
 #[derive(Clone, Copy, Debug)]
 pub struct Nodes<S>(PhantomData<fn() -> S>);
 
-/// A value to store in a relation: an [`Iri`], a [`Context`], or a new node described with
+/// A value to store in a relation: an [`Iri`], a [`Row`] that a query found or a create gave, a [`Context`], or a new node described with
 /// `Person::node(…)`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be stored in a relation",
@@ -79,6 +79,16 @@ impl<S> NodeValue<S> for Iri {
 impl<S> NodeValue<S> for &Iri {
     fn into_data(self) -> Data {
         Data::Value(Ast::Node(self.into()))
+    }
+}
+impl<S, T> NodeValue<S> for Row<T> {
+    fn into_data(self) -> Data {
+        NodeValue::<S>::into_data(self.id)
+    }
+}
+impl<S, T> NodeValue<S> for &Row<T> {
+    fn into_data(self) -> Data {
+        NodeValue::<S>::into_data(&self.id)
     }
 }
 impl<S, T: Shape> NodeValue<S> for Context<T> {

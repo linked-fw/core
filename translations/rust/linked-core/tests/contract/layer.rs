@@ -235,7 +235,7 @@ impl Feature {
 }
 
 /// The registry that a case starts from: the built-in shapes and those that it names.
-fn registry_of(case: &Value) -> Registry {
+pub fn registry_of(case: &Value) -> Registry {
     let Some(names) = case.get("registered") else {
         return layer_shapes::registry();
     };

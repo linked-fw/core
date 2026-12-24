@@ -193,6 +193,19 @@ The layers below are newer than the contract that is pinned here. Their tests ru
 | `config.refused` | done | an error that names the entry | `config::config_files_are_read_as_the_contract_says`, 16 |
 | `config.graph-targets` | done | `GraphTargets::from_env(env)` | `config::config_files_are_read_as_the_contract_says`, 14 |
 
+## Layer `sync`, its shape part
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `shape-graphs.package` | done | `registry.sync_shape_graphs().run_on(&store)`, `.packages([…])`, `.force()`, `.drop_unregistered()` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 8 |
+| `shape-graphs.app` | done | `.app_graph("https://…").app_package("my-app")` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 5 |
+| `shape-graphs.shared` | done | `.target(GraphTarget::Shared("https://…".into()))`, or `LINKED_SHAPE_GRAPH` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 4 |
+| `shape-graphs.default` | done | `.target(GraphTarget::Default)`; by itself for a store without graph queries, `result.fallback` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 3 |
+| `shape-graphs.failures` | done | the error of the store | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 3 |
+| `routed-sync.shapes` | done | `.run_routed()`, `.run_routed_on(&storage)`, `.routes(&storage)` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 8 |
+
+The syncs of ontologies are not there yet.
+
 ## Layer `catalogs`
 
 | Feature | Status | How it reads | Tests |

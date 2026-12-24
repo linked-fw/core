@@ -31,6 +31,8 @@ pub enum Reply {
         status: u16,
         body: String,
     },
+    /// Cuts the connection inside the headers of a success.
+    CutHeaders,
     /// Waits for longer than any test does.
     Silence,
 }
@@ -98,6 +100,10 @@ fn serve(stream: TcpStream, log: &Mutex<Vec<Received>>, answer: &dyn Fn(&Receive
     let mut stream = stream;
     let (status, headers, body, length) = match reply {
         Reply::Close => return,
+        Reply::CutHeaders => {
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-len");
+            return;
+        }
         Reply::Silence => return std::thread::sleep(Duration::from_secs(60)),
         Reply::CutOff { status, body } => {
             let length = body.len() + 1;

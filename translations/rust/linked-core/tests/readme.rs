@@ -179,6 +179,7 @@ async fn the_queries_run() -> Outcome {
     where_equals().await?;
     and_or().await?;
     set_filtering_some_every().await?;
+    missing_values_in_a_condition().await?;
     outer_where_chaining().await?;
     counting().await?;
     grouping_and_aggregates().await?;
@@ -257,6 +258,14 @@ async fn set_filtering_some_every() -> Result<(), ExecError> {
         .where_(|p| p.knows().every(|f| f.name().equals("Moa") | f.name().equals("Jinx")))
         .await?;
     let none = Person::query().where_(|p| p.knows().none(|f| f.hobby().equals("Chess"))).await?;
+    Ok(())
+}
+
+async fn missing_values_in_a_condition() -> Result<(), ExecError> {
+    // Everybody but the chess players called Moa, also a person without a hobby.
+    let others = Person::select(|p| p.name())
+        .where_(|p| !(p.name().equals("Moa") & p.hobby().equals("Chess")))
+        .await?;
     Ok(())
 }
 

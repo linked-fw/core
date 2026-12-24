@@ -166,14 +166,14 @@ impl ListMember for Resource {}
 impl ListMember for Iri {}
 
 macro_rules! literals {
-    ($($type:ty => $kind:ty, $datatype:expr;)*) => {$(
+    ($($type:ty => $kind:ty, $spec:expr;)*) => {$(
         impl ListMember for $type {}
         impl ValueType for $type {
             type Handle<C: Cardinality> = Prop<$kind, C, $type>;
             type Slot = Literals<$kind>;
             type Value = $type;
             fn value() -> ValueSpec {
-                ValueSpec::literal($datatype)
+                $spec
             }
             fn handle<C: Cardinality>(trail: Trail) -> Self::Handle<C> {
                 Prop::new(trail)
@@ -182,16 +182,16 @@ macro_rules! literals {
     )*};
 }
 literals! {
-    String => Text, None;
-    i32 => Number, Some(xsd::integer);
-    i64 => Number, Some(xsd::integer);
-    u32 => Number, Some(xsd::integer);
-    u64 => Number, Some(xsd::integer);
-    f32 => Number, Some(xsd::double);
-    f64 => Number, Some(xsd::double);
-    bool => Bool, Some(xsd::boolean);
-    DateTime => Moment, Some(xsd::dateTime);
-    Date => Moment, Some(xsd::date);
+    String => Text, ValueSpec::text();
+    i32 => Number, ValueSpec::literal(Some(xsd::integer));
+    i64 => Number, ValueSpec::literal(Some(xsd::integer));
+    u32 => Number, ValueSpec::literal(Some(xsd::integer));
+    u64 => Number, ValueSpec::literal(Some(xsd::integer));
+    f32 => Number, ValueSpec::literal(Some(xsd::double));
+    f64 => Number, ValueSpec::literal(Some(xsd::double));
+    bool => Bool, ValueSpec::literal(Some(xsd::boolean));
+    DateTime => Moment, ValueSpec::literal(Some(xsd::dateTime));
+    Date => Moment, ValueSpec::literal(Some(xsd::date));
 }
 
 macro_rules! nodes {

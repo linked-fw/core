@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
+use crate::answer::Row;
 use crate::ontologies::{owl, rdf, rdfs, shacl, xsd};
 use crate::prefix::{is_full_iri, Prefix};
 use crate::seal::Seal;
@@ -56,6 +57,13 @@ impl From<&Iri> for String {
 impl From<&Iri> for Iri {
     fn from(iri: &Iri) -> Iri {
         iri.clone()
+    }
+}
+
+/// The node that a query found or a create made.
+impl<T> From<&Row<T>> for Iri {
+    fn from(row: &Row<T>) -> Iri {
+        row.id.clone()
     }
 }
 
@@ -168,8 +176,8 @@ fn is_js_space(c: char) -> bool {
 }
 
 /// The id of a node wherever a query asks for one: a string, an [`Iri`], which is written as it is
-/// given, a [`Context`](crate::Context), or an `Option` of those. A string is a full IRI or, where it
-/// says which node a query is about, a name with a prefix that [`Prefix`] knows.
+/// given, a [`Row`] that a query found or a create gave, a [`Context`](crate::Context), or an `Option`
+/// of those. A string is a full IRI or, where it says which node a query is about, a name with a prefix that [`Prefix`] knows.
 ///
 /// All of them convert by themselves, so a call reads `for_("https://…")` or `for_(&moa)`.
 #[derive(Clone, Debug)]
@@ -218,6 +226,20 @@ impl From<&Iri> for NodeId {
     }
 }
 
+/// The node that a query found or a create made.
+impl<T> From<Row<T>> for NodeId {
+    fn from(row: Row<T>) -> Self {
+        row.id.into()
+    }
+}
+
+/// The node that a query found or a create made.
+impl<T> From<&Row<T>> for NodeId {
+    fn from(row: &Row<T>) -> Self {
+        (&row.id).into()
+    }
+}
+
 impl<T: Into<NodeId>> From<Option<T>> for NodeId {
     fn from(id: Option<T>) -> Self {
         id.map_or(NodeId(IdSource::Nobody), Into::into)
@@ -228,7 +250,7 @@ impl<T: Into<NodeId>> From<Option<T>> for NodeId {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not name nodes",
     label = "expected an id, or a list of ids such as `[a, b]`",
-    note = "an id is a string, an `Iri` or a `Context`"
+    note = "an id is a string, an `Iri`, a `Row` or a `Context`"
 )]
 pub trait NodeIds {
     #[doc(hidden)]
@@ -245,6 +267,18 @@ macro_rules! single_ids {
     )*};
 }
 single_ids!(&str, String, &String, Iri, &Iri, NodeId);
+
+impl<T> NodeIds for Row<T> {
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
+        vec![self.into()]
+    }
+}
+
+impl<T> NodeIds for &Row<T> {
+    fn into_ids(self, _: Seal) -> Vec<NodeId> {
+        vec![self.into()]
+    }
+}
 
 impl<T: Into<NodeId>> NodeIds for Vec<T> {
     fn into_ids(self, _: Seal) -> Vec<NodeId> {

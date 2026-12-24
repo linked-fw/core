@@ -17,7 +17,7 @@ fn the_example_runs() {
     ] {
         assert!(text.lines().any(|known| known == line), "no {line:?} in\n{text}");
     }
-    for line in text.lines().filter(|line| line.contains("Query ")) {
+    for line in text.lines().filter(|line| line.contains("Query ") && !line.contains("/core/")) {
         assert_eq!(line.contains("→ billing"), line.contains("/Invoice"), "{line}");
     }
     assert!(!text.contains("→ data: createQuery"), "the refused person was sent:\n{text}");

@@ -1,7 +1,8 @@
 //! An app with people in one data server and their invoices in another.
 //!
 //! `cargo run -p billing-example` starts two small servers with a few prepared answers and talks to
-//! them. With `DATA_URL` and `BILLING_URL` in the environment it talks to those instead.
+//! them. With `DATA_URL` and `BILLING_URL` in the environment it talks to those instead. With the
+//! argument `shapes` it prints its shapes as JSON, for a server that has to know them first.
 
 mod demo;
 mod ontologies;
@@ -27,6 +28,23 @@ fn connect(env: impl Fn(&str) -> Option<String>) -> Result<()> {
     LinkedStorage::set_default_dataset(stores.get("main")?);
     LinkedStorage::set_dataset_for_shapes::<(Invoice, InvoiceLine)>(stores.get("billing")?);
     Ok(())
+}
+
+/// Tells each store about the shapes of its data. A shape that did not change is not sent.
+async fn sync() -> Result<()> {
+    let sync = registry::current().sync_shape_graphs().app_graph("https://example.org/graph/shapes");
+    let done = sync.run_routed().await?;
+    for (store, shapes) in done.stores {
+        println!(
+            "{store} got the shapes of {} and has those of {}",
+            shapes.written.len(),
+            shapes.skipped.len()
+        );
+    }
+    match done.failed.into_iter().next() {
+        Some((_, error)) => Err(error.into()),
+        None => Ok(()),
+    }
 }
 
 async fn read() -> Result<()> {
@@ -110,8 +128,13 @@ async fn refused() {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("shapes") {
+        println!("{}", shapes::as_json());
+        return Ok(());
+    }
     let demo = demo::start_unless(std::env::var("DATA_URL").is_ok());
     connect(|name| demo.get(name).cloned().or_else(|| std::env::var(name).ok()))?;
+    sync().await?;
     read().await?;
     write().await?;
     refused().await;

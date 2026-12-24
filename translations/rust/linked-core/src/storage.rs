@@ -1,5 +1,6 @@
 //! Which dataset a query goes to.
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::future::Future;
 use std::sync::{Arc, OnceLock, RwLock};
@@ -12,6 +13,7 @@ use crate::meta::ShapeMeta;
 use crate::query::ExecError;
 use crate::registry::{self, Shapes};
 use crate::transaction::Transaction;
+use crate::warning::warn_loudly;
 
 pub(crate) type Shared = Arc<dyn Dataset>;
 
@@ -201,7 +203,12 @@ impl Storage {
         Fut: Future<Output = Result<T, E>>,
     {
         let tx = self.begin();
-        tx.finish(work(tx.clone()).await).await
+        let mut working = std::pin::pin!(work(tx.clone()));
+        let worked = std::future::poll_fn(|cx| {
+            let _here = Inside::enter(self);
+            working.as_mut().poll(cx)
+        });
+        tx.finish(worked.await).await
     }
 }
 
@@ -328,8 +335,37 @@ impl Storage {
     }
 }
 
+thread_local! {
+    /// The storage whose transaction function runs on this thread at the moment.
+    static INSIDE: Cell<*const RwLock<Routes>> = const { Cell::new(std::ptr::null()) };
+}
+
+/// Marks the time that a transaction function runs. The place of the storage is only compared.
+struct Inside(*const RwLock<Routes>);
+
+impl Inside {
+    fn enter(storage: &Storage) -> Self {
+        Inside(INSIDE.replace(Arc::as_ptr(&storage.0)))
+    }
+}
+
+impl Drop for Inside {
+    fn drop(&mut self) {
+        INSIDE.set(self.0);
+    }
+}
+
 impl Target for Storage {
     fn run(&self, request: Request) -> BoxFuture<'_, Result<Value, ExecError>> {
+        if INSIDE.get() == Arc::as_ptr(&self.0) && request.kind().is_write() {
+            if let Some(shape) = request.shape() {
+                warn_loudly(format_args!(
+                    "A write of {} in a transaction function goes to the storage and not to the transaction, so it \
+                     stays when the transaction fails. Send it with exec_on(&tx).",
+                    shape.name()
+                ));
+            }
+        }
         Box::pin(self.send(request))
     }
 }

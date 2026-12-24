@@ -368,7 +368,7 @@ fn graph_target(setting: &str, variable: &str, value: String) -> Result<GraphTar
 }
 
 /// `…/pkg/<slug>/graph/ontology` or `…/shapes`.
-fn is_of_package(graph: &str) -> bool {
+pub(crate) fn is_of_package(graph: &str) -> bool {
     let mut parts = graph.rsplit('/');
     matches!(parts.next(), Some("ontology" | "shapes"))
         && parts.next() == Some("graph")

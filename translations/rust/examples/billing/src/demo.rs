@@ -52,7 +52,8 @@ fn answer(name: &str, stream: TcpStream) -> Result<()> {
     let mut body = vec![0; length];
     reader.read_exact(&mut body)?;
     let body = String::from_utf8_lossy(&body);
-    println!("  → {name}: {method} {body}");
+    let shown: String = body.chars().take(400).collect();
+    println!("  → {name}: {method} {shown}{}", if shown.len() < body.len() { "…" } else { "" });
 
     let answer = prepared(name, &method, &body).to_string();
     let head = format!(
@@ -68,6 +69,12 @@ fn prepared(name: &str, method: &str, body: &str) -> Value {
         (_, "ping") => json!({"ok": true, "supports": ["transactions"]}),
         (_, "beginTransaction") => json!("tx-1"),
         (_, "commit" | "rollback") => Value::Null,
+        // These have no shapes yet, and take what they get.
+        (_, "readQuery") if body.contains("/shape/core/") => json!([]),
+        (_, "graphQuery") => {
+            let query: Value = serde_json::from_str(body).unwrap_or_default();
+            json!({"graph": query["args"][0]["graph"], "changed": true})
+        }
         ("data", "updateQuery") => json!({"id": semmy, "email": "semmy@example.org"}),
         ("data", "readQuery") if body.contains(r#""one":true"#) => json!({"id": semmy, "name": "Semmy"}),
         ("data", "readQuery") => json!([{
