@@ -27,7 +27,7 @@ import type {
   IRShapeScanPattern,
   IRTraversePattern,
 } from './IntermediateRepresentation.js';
-import {lowerSelectionPathExpression, projectionKeyFromPath, type ProjectionPathLoweringOptions} from './IRProjection.js';
+import {comparesConditions, isCondition, lowerSelectionPathExpression, projectionKeyFromPath, type ProjectionPathLoweringOptions} from './IRProjection.js';
 import {IRAliasScope} from './IRAliasScope.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
@@ -326,49 +326,37 @@ const readsManyValues = (expr: IRExpression, refs: PropertyRefMap): boolean => {
   return many;
 };
 
-const COMPARISONS = new Set(['=', '!=', '>', '<', '>=', '<=']);
-const TESTS = new Set(['BOUND', 'CONTAINS', 'STRSTARTS', 'STRENDS', 'REGEX', 'LANGMATCHES', 'SAMETERM', 'ISIRI', 'ISURI', 'ISBLANK', 'ISLITERAL', 'ISNUMERIC']);
-const isCondition = (expr: IRExpression): boolean =>
-  ['not_expr', 'logical_expr', 'in_expr', 'exists_expr'].includes(expr.kind) ||
-  (expr.kind === 'binary_expr' && COMPARISONS.has(expr.operator)) ||
-  (expr.kind === 'function_expr' && TESTS.has(expr.name.toUpperCase()));
-
-/**
- * `p.hobby.equals('Go').equals(false)`: a condition compared with a boolean, or with another condition,
- * as the conditions it stands for, so that a missing value and several values count as they do elsewhere.
- */
-const comparedCondition = (expr: IRExpression): IRExpression | undefined => {
-  if (expr.kind !== 'binary_expr' || (expr.operator !== '=' && expr.operator !== '!=')) return undefined;
+/** `p.hobby.equals('Go').equals(false)`, a condition compared with a boolean, as that condition or its negation. */
+const withoutBoolean = (expr: IRExpression): IRExpression => {
+  if (expr.kind !== 'binary_expr' || (expr.operator !== '=' && expr.operator !== '!=')) return expr;
   const [condition, other] = isCondition(expr.left) ? [expr.left, expr.right] : [expr.right, expr.left];
-  if (!isCondition(condition)) return undefined;
-  const is = (e: IRExpression, truth: boolean): IRExpression =>
-    !isCondition(e) ? {kind: 'binary_expr', operator: '=', left: e, right: {kind: 'literal_expr', value: truth}}
-      : truth ? e : {kind: 'not_expr', expression: e};
-  const same = expr.operator === '=';
-  if (other.kind === 'literal_expr' && typeof other.value === 'boolean') return is(condition, other.value === same);
-  const both = (truth: boolean): IRExpression =>
-    ({kind: 'logical_expr', operator: 'and', expressions: [is(condition, truth), is(other, truth === same)]});
-  return {kind: 'logical_expr', operator: 'or', expressions: [both(true), both(false)]};
+  if (!isCondition(condition) || other.kind !== 'literal_expr' || typeof other.value !== 'boolean') return expr;
+  return other.value === (expr.operator === '=') ? withoutBoolean(condition) : {kind: 'not_expr', expression: condition};
 };
 
 /**
  * Resolve a condition. A path with several values asks whether some value fits, so its negation is
  * that none does: `p.friends.name.equals('Moa').not()` is `none`, a NOT EXISTS with paths of its own.
+ * So is each side of a comparison of two conditions: they need not hold for one value.
  */
 const resolveCondition = (node: {ir: IRExpression; _refs: PropertyRefMap}, ctx: AliasGenerator, options: ConditionOptions): IRExpression => {
-  const {ir, _refs} = node;
+  const {_refs} = node;
+  const ir = withoutBoolean(node.ir);
   const resolve = (e: IRExpression, scope = options) => resolveCondition({ir: e, _refs}, ctx, scope);
-  const compared = comparedCondition(ir);
-  if (compared) return resolve(compared);
-  if (ir.kind === 'logical_expr') return {...ir, expressions: ir.expressions.map((e) => resolve(e))};
-  if (ir.kind !== 'not_expr') return resolveValue(node, ctx, options);
-  if (!readsManyValues(ir.expression, _refs)) return {...ir, expression: resolve(ir.expression)};
-  const {resolve: resolveTraversal, patterns} = ownTraversals(ctx);
-  const filter = resolve(ir.expression, {...options, resolveTraversal});
-  return {
-    kind: 'not_expr',
-    expression: {kind: 'exists_expr', pattern: {kind: 'join', patterns: [options.root, ...patterns]}, member: options.rootAlias, filter},
+  /** Whether `e` holds for the node, over whatever values it reads. */
+  const truthOf = (e: IRExpression): IRExpression => {
+    if (e.kind === 'not_expr' || comparesConditions(e) || !readsManyValues(e, _refs)) return resolve(e);
+    const {resolve: resolveTraversal, patterns} = ownTraversals(ctx);
+    const filter = resolve(e, {...options, resolveTraversal});
+    return {kind: 'exists_expr', pattern: {kind: 'join', patterns: [options.root, ...patterns]}, member: options.rootAlias, filter};
   };
+  if (ir.kind === 'logical_expr') return {...ir, expressions: ir.expressions.map((e) => resolve(e))};
+  if (ir.kind === 'not_expr') return {...ir, expression: truthOf(withoutBoolean(ir.expression))};
+  if (ir.kind === 'binary_expr' && (ir.operator === '=' || ir.operator === '!=') && (isCondition(ir.left) || isCondition(ir.right))) {
+    const side = (e: IRExpression) => (isCondition(e) ? truthOf(withoutBoolean(e)) : resolve(e));
+    return {...ir, left: side(ir.left), right: side(ir.right)};
+  }
+  return resolveValue({ir, _refs}, ctx, options);
 };
 
 /** Resolve an expression over the members of a group: its aggregates are over the group's rows. */

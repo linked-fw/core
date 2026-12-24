@@ -77,6 +77,42 @@ describe('a condition compared with a boolean or another condition', () => {
   });
 });
 
+describe('two conditions on one path with several values', () => {
+  const has = (value: string) => (p: any) => p.nickNames.equals(value);
+  const same = (p: any) => has('n1')(p).equals(has('n2')(p));
+  const JUST = ['bob', 'moa'];
+  const BOTH_OR_NONE = ['ann', 'cid'];
+  const ids = (rows: unknown) => (rows as {id: string}[]).map((row) => short(row.id)).sort();
+
+  test('are compared by whether each holds, not for one value', async () => {
+    expect(await found(same)).toEqual(BOTH_OR_NONE);
+    expect(await found((p) => same(p).not())).toEqual(JUST);
+    expect(await found((p) => has('n1')(p).neq(has('n2')(p)))).toEqual(JUST);
+    expect(await found((p) => same(p).equals(false))).toEqual(JUST);
+    expect(await found((p) => p.name.equals('Ann').or(same(p)).equals(has('n2')(p)))).toEqual(['ann', 'moa']);
+    expect(ids(await P.select().minus(same).exec(store))).toEqual(JUST);
+    expect(await found((p) => p.friends.some(same))).toEqual(['ann', 'cid']);
+    expect(await found((p) => p.friends.some((f: any) => same(f).not()))).toEqual(['ann', 'cid']);
+    expect(await found((p) => p.friends.every(same))).toEqual(['bob', 'moa']);
+    const decoded = fromJSON(JSON.parse(JSON.stringify(P.select().where(same)))) as any;
+    expect(ids(await decoded.exec(store))).toEqual(BOTH_OR_NONE);
+  });
+
+  test('in a delete', async () => {
+    await P.delete().where(same).exec(store);
+    expect(await found((p) => p.name.isDefined())).toEqual(JUST);
+  });
+
+  test('make SPARQL that grows with their number, not with its power', () => {
+    const chain = (length: number) => {
+      const where = (p: any) => Array.from({length}, (_, i) => (i % 2 ? has('n1')(p) : p.hobby.equals('Chess'))).reduce((a, b) => a.equals(b));
+      return selectToSparql(lower(fromJSON(JSON.parse(JSON.stringify(P.select().where(where)))) as any) as any).length;
+    };
+    expect(chain(40) - chain(20)).toBeLessThan(1.2 * (chain(20) - chain(2)));
+    expect(chain(40)).toBeLessThan(6000);
+  });
+});
+
 describe('a condition on a path with several values', () => {
   test('negated, holds when none of them fits', async () => {
     expect(await found((p) => p.nickNames.equals('n1').not())).toEqual(['bob', 'cid']);

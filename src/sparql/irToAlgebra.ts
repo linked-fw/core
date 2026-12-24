@@ -48,7 +48,7 @@ import type {
 } from './SparqlAlgebra.js';
 import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars} from './sparqlUtils.js';
 import {VariableNames, projectedNames as nameProjection} from './variableNames.js';
-import {projectedEntityAliases} from '../queries/IRProjection.js';
+import {comparesConditions, isCondition, projectedEntityAliases} from '../queries/IRProjection.js';
 import {referringGraphsForShape, sortGraphSet, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
   selectPlanToSparql,
@@ -2281,8 +2281,11 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
     case 'in_expr':
       // The tested value must be bound; an element of the list need not be, as another may match.
       return requiredValues(expr.value);
-    case 'binary_expr':
-      return mergeKeySets(requiredValues(expr.left), requiredValues(expr.right));
+    case 'binary_expr': {
+      // The truth of a condition is false without its values.
+      const required = (e: IRExpression) => (comparesTruth(expr) && isCondition(e) ? new Set<string>() : requiredValues(e));
+      return mergeKeySets(required(expr.left), required(expr.right));
+    }
     case 'function_expr': {
       // BOUND tests for a value and COALESCE has a fallback for it; the branches of an IF may
       // each read what the other does without.
@@ -2300,6 +2303,10 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
   }
 }
 
+/** Whether a comparison reads a condition as true or false. */
+const comparesTruth = (expr: IRExpression & {kind: 'binary_expr'}): boolean =>
+  (expr.operator === '=' || expr.operator === '!=') && (isCondition(expr.left) || isCondition(expr.right));
+
 /** The bindings an operand has no value without. What it negates, combines or tests with BOUND may still be missing. */
 const requiredValues = (operand: IRExpression): Set<string> =>
   operand.kind === 'not_expr' || operand.kind === 'logical_expr' ||
@@ -2316,7 +2323,7 @@ function alwaysHasValue(expr: IRExpression): boolean {
     case 'entity_aggregate_expr':
       return expr.aggregate.name === 'count';
     case 'binary_expr':
-      return [expr.left, expr.right].every((e) => e.kind !== 'not_expr' && e.kind !== 'logical_expr' && alwaysHasValue(e));
+      return comparesConditions(expr) || [expr.left, expr.right].every((e) => e.kind !== 'not_expr' && e.kind !== 'logical_expr' && alwaysHasValue(e));
     case 'logical_expr':
       return expr.expressions.every(alwaysHasValue);
     case 'function_expr':
@@ -2332,14 +2339,19 @@ function alwaysHasValue(expr: IRExpression): boolean {
  * negation true: `!COALESCE(?a0_hobby = "Go", false)`.
  */
 function convertCondition(expr: IRExpression, registry: VariableRegistry, triples: SparqlTriple[] = []): SparqlExpression {
+  /** True or false, also without a value. */
+  const truthOf = (e: IRExpression): SparqlExpression => {
+    const inner = convertCondition(e, registry, triples);
+    return alwaysHasValue(e) ? inner
+      : {kind: 'function_expr', name: 'COALESCE', args: [inner, {kind: 'literal_expr', value: 'false', datatype: xsd.boolean.id}]};
+  };
   switch (expr.kind) {
-    case 'not_expr': {
-      const inner = convertCondition(expr.expression, registry, triples);
-      return {
-        kind: 'not_expr',
-        inner: alwaysHasValue(expr.expression) ? inner
-          : {kind: 'function_expr', name: 'COALESCE', args: [inner, {kind: 'literal_expr', value: 'false', datatype: xsd.boolean.id}]},
-      };
+    case 'not_expr':
+      return {kind: 'not_expr', inner: truthOf(expr.expression)};
+    case 'binary_expr': {
+      if (!comparesTruth(expr)) return convertExpression(expr, registry, triples);
+      const side = (e: IRExpression) => (isCondition(e) ? truthOf(e) : convertExpression(e, registry, triples));
+      return {kind: 'binary_expr', op: expr.operator, left: side(expr.left), right: side(expr.right)};
     }
     case 'logical_expr':
       return {kind: 'logical_expr', op: expr.operator, exprs: expr.expressions.map((e) => convertCondition(e, registry, triples))};

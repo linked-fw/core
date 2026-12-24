@@ -179,3 +179,15 @@ export function projectedEntityAliases(
   }
   return aliases;
 }
+
+const COMPARISONS = new Set(['=', '!=', '>', '<', '>=', '<=']);
+const TESTS = new Set(['BOUND', 'CONTAINS', 'STRSTARTS', 'STRENDS', 'REGEX', 'LANGMATCHES', 'SAMETERM', 'ISIRI', 'ISURI', 'ISBLANK', 'ISLITERAL', 'ISNUMERIC']);
+/** Whether an expression says yes or no: a comparison, a combination of them, or a test. */
+export const isCondition = (expr: IRExpression): boolean =>
+  ['not_expr', 'logical_expr', 'in_expr', 'exists_expr'].includes(expr.kind) ||
+  (expr.kind === 'binary_expr' && COMPARISONS.has(expr.operator)) ||
+  (expr.kind === 'function_expr' && TESTS.has(expr.name.toUpperCase()));
+
+/** `A = B` or `A != B` of two conditions, which compares their truth. */
+export const comparesConditions = (expr: IRExpression): boolean =>
+  expr.kind === 'binary_expr' && (expr.operator === '=' || expr.operator === '!=') && isCondition(expr.left) && isCondition(expr.right);
