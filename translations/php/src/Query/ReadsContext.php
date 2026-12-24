@@ -53,7 +53,7 @@ trait ReadsContext
             $name,
             $this->queryContext->name,
         ));
-        $value = new ContextId($this->queryContext->name, $property->label, $id);
+        $value = new ContextId($this->queryContext->name, $property->label, $id, $property->datatype);
         $isMany = $this instanceof ContextNodes || $property->isMany();
 
         return match (true) {

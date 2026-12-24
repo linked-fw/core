@@ -44,7 +44,7 @@ final class Expr
     ): AnyExpression {
         Values::refuseBareProperty($condition, 'Expr::ifThen()');
 
-        return new AnyExpression(new Operation('IF', self::values([$condition, $then, $else], 'Expr::ifThen()')));
+        return new AnyExpression(new Operation('IF', Days::together(self::values([$condition, $then, $else], 'Expr::ifThen()'))));
     }
 
     /**
@@ -71,7 +71,7 @@ final class Expr
             throw new QueryException(\sprintf('%s needs at least two values.', $method));
         }
 
-        return new Operation($operation, self::values($values, $method));
+        return new Operation($operation, $operation === 'COALESCE' ? Days::together(self::values($values, $method)) : self::values($values, $method));
     }
 
     /**

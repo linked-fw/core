@@ -118,6 +118,25 @@ final class RemoteDatasetTest extends TestCase
     }
 
     #[Test]
+    public function a_write_is_not_sent_again_when_a_connection_that_was_open_breaks(): void
+    {
+        $dataset = new RemoteDataset($this->server->url());
+        $made = ['status' => 200, 'body' => '{"id":"urn:a"}'];
+        $this->server->answer($made, 'closed', $made, 'closed', $made);
+        $done = 0;
+        for ($i = 0; $i < 4; ++$i) {
+            try {
+                Person::create(['name' => 'Moa ' . $i])->exec($dataset);
+                ++$done;
+            } catch (RemoteDatasetUnreachableException) {
+            }
+        }
+
+        self::assertSame(2, $done);
+        self::assertCount(4, $this->server->requests());
+    }
+
+    #[Test]
     public function an_answer_that_is_cut_off_is_none(): void
     {
         $this->server->answer(['status' => 200, 'body' => '[]', 'length' => 50]);

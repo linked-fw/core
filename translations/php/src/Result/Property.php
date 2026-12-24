@@ -11,6 +11,7 @@ use Linked\Model\ComputedField;
 use Linked\Model\Operation;
 use Linked\Model\Path;
 use Linked\Ontology\Xsd;
+use Linked\Query\Days;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -110,6 +111,9 @@ final class Property
     private static function typed(PropertyShape $property, mixed $value, string $field): mixed
     {
         $read = self::literal($property->literalType, $value, $field);
+        if ($read instanceof \DateTimeImmutable) {
+            return Days::utc($read, $property->datatype);
+        }
         if (!\is_int($read) && !\is_float($read)) {
             return $read;
         }

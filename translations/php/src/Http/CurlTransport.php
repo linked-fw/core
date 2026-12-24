@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Linked\Http;
 
-/** HTTP with the curl extension. The connection stays open for the next request. */
+/**
+ * HTTP with the curl extension. Each request has a connection of its own: curl sends a request again, also one that
+ * writes, when a connection that was open breaks before the answer.
+ */
 final class CurlTransport implements Transport
 {
-    private ?\CurlHandle $handle = null;
-
     /**
      * @param float $timeout        seconds for a whole request
      * @param float $connectTimeout seconds of it to connect
@@ -31,11 +32,12 @@ final class CurlTransport implements Transport
     {
         $reason = $answer = '';
         $isTooLong = false;
-        $handle = $this->handle ??= curl_init() ?: throw new TransportException('curl does not start');
-        curl_reset($handle);
+        $handle = curl_init() ?: throw new TransportException('curl does not start');
         curl_setopt_array($handle, [
             \CURLOPT_URL => $url !== '' ? $url : throw new \InvalidArgumentException('A request needs an address.'),
             \CURLOPT_PROTOCOLS => \CURLPROTO_HTTP | \CURLPROTO_HTTPS,
+            \CURLOPT_FRESH_CONNECT => true,
+            \CURLOPT_FORBID_REUSE => true,
             \CURLOPT_POST => true,
             \CURLOPT_POSTFIELDS => $body,
             // Without a wait for "100 Continue" before a long body.
@@ -63,17 +65,10 @@ final class CurlTransport implements Transport
         $isDone = curl_exec($handle);
         $error = curl_error($handle);
         $status = curl_getinfo($handle, \CURLINFO_RESPONSE_CODE);
-        // The options have the token in them.
-        curl_reset($handle);
         if ($isDone === false) {
-            $this->handle = null;
-
             throw new TransportException($isTooLong ? \sprintf('the answer is longer than %d bytes', $this->maxBytes) : $error);
         }
 
         return new Response($status, $answer, $reason);
     }
-
-    /** A clone would share the connection. */
-    private function __clone() {}
 }

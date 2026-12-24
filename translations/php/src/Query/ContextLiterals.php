@@ -20,7 +20,7 @@ final class ContextLiterals implements Operand
     /** Whether one of them is the given value. */
     public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
-        return new BooleanExpression(new Operation('=', [$this->context, Values::besideComputed($value, 'equals() on ' . $this->describe())]));
+        return new BooleanExpression(new Operation('=', Days::together([$this->context, Values::besideComputed($value, 'equals() on ' . $this->describe())])));
     }
 
     /** @internal */

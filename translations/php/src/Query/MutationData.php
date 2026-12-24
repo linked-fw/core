@@ -21,6 +21,7 @@ use Linked\Model\SetChange;
 use Linked\Model\Value;
 use Linked\NodeDescription;
 use Linked\NodeReference;
+use Linked\Ontology\Xsd;
 use Linked\Shape;
 
 /**
@@ -137,23 +138,25 @@ final class MutationData
             return self::nested($item, $class === null ? null : $property->shape($class), $property);
         }
         $value = $item instanceof Operand ? $item->toValue() : Values::of($item, $name);
-        $property = match (true) {
+        $read = match (true) {
             $value instanceof Path => $value->labels(),
             $value instanceof ContextId => $value->label,
             default => null,
         };
-        if ($property !== null) {
+        if ($read !== null) {
             throw new QueryException(\sprintf(
                 '%s cannot be given a property as it is ("%s"). Make it a value first: ->str(), or another method.',
                 $name,
-                $property,
+                $read,
             ));
         }
         if ($value instanceof Count) {
             throw new QueryException(\sprintf('%s cannot be given a count: that is for reading.', $name));
         }
 
-        return Values::usable($value, $name);
+        $value = Values::usable($value, $name);
+
+        return $property->datatype === Xsd::date->value ? Days::in($value) : $value;
     }
 
     /** @param array<array-key, mixed> $data */

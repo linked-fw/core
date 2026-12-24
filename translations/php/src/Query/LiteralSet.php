@@ -41,7 +41,7 @@ final class LiteralSet implements Operand, Selectable
     {
         $method = 'equals() on ' . $this->describe();
 
-        return new BooleanExpression(new Operation('=', [Values::usable($this->path, $method), Values::besideComputed($value, $method)]));
+        return new BooleanExpression(new Operation('=', Days::together([Values::usable($this->path, $method), Values::besideComputed($value, $method)])));
     }
 
     /** How many there are. */

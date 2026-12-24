@@ -107,6 +107,6 @@ trait ComparesTerms
             $operands[] = $isCount ? $argument->toValue() : $this->operand($argument, $method);
         }
 
-        return new Operation($operation, $operands);
+        return new Operation($operation, Days::together($operands));
     }
 }

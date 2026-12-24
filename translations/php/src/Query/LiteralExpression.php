@@ -13,8 +13,8 @@ use Linked\Model\Field;
 use Linked\Model\Path;
 use Linked\Model\PathField;
 use Linked\Model\Value;
-use Linked\Node;
 use Linked\NodeReference;
+use Linked\Ontology\Xsd;
 
 /**
  * One literal in a query: a property, or something computed.
@@ -140,7 +140,9 @@ abstract class LiteralExpression implements Operand, Selectable
             throw new QueryException(\sprintf('%s: a path can be filtered once.', $method));
         }
 
-        return $this->replacedBy($this->value->filtered(Callbacks::condition($condition, $this->replacedBy(new Path()), $method)));
+        $met = Callbacks::condition($condition, $this->replacedBy(new Path()), $method);
+
+        return $this->replacedBy($this->value->filtered($this->value->last()?->datatype === Xsd::date->value ? Days::filter($met) : $met));
     }
 
     /** @internal */

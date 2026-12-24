@@ -15,7 +15,7 @@ use Linked\Node;
 final class Values
 {
     /** The form that every store of core writes, with or without the time, the fraction and the zone. */
-    private const DATE = '/^-?\d{4,6}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?)?(?:Z|[+-]\d\d:\d\d)?$/D';
+    private const DATE = '/^(\d{4}|[+-]\d{4,6})(-\d\d-(\d\d)(?:T\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?)?(?:Z|[+-]\d\d:\d\d)?)$/D';
 
     /** `{"id": "…"}`. */
     public static function node(mixed $value, string $field): Node
@@ -29,12 +29,14 @@ final class Values
     public static function date(mixed $value, string $field): \DateTimeImmutable
     {
         $text = \is_array($value) && \count($value) === 1 ? $value['__dt'] ?? null : $value;
-        if (\is_string($text) && preg_match(self::DATE, $text) === 1) {
+        if (\is_string($text) && preg_match(self::DATE, $text, $match) === 1) {
+            [, $year, $rest, $day] = $match;
             try {
-                $date = new \DateTimeImmutable($text, new \DateTimeZone('UTC'));
-                // PHP makes 1 March of 30 February.
-                if ($date->format('d') === substr($text, (int) strpos($text, '-', 1) + 4, 2)) {
-                    return $date;
+                // PHP reads years of four digits only, so it gets one with the same days and the year after that.
+                $date = new \DateTimeImmutable(2000 + (400 + (int) $year % 400) % 400 . $rest, new \DateTimeZone('UTC'));
+                // It makes 1 March of 30 February.
+                if ($date->format('d') === $day) {
+                    return $date->setDate((int) $year, (int) $date->format('n'), (int) $day);
                 }
             } catch (\Exception) {
             }

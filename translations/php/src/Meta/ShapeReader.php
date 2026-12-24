@@ -12,6 +12,7 @@ use Linked\Node;
 use Linked\NodeReference;
 use Linked\Package;
 use Linked\Prefix;
+use Linked\Query\Days;
 use Linked\RdfList;
 use Linked\Shape;
 use Linked\Shapes;
@@ -217,8 +218,8 @@ final class ShapeReader
             self::iriOf($given->disjoint),
             self::iriOf($given->lessThan),
             self::iriOf($given->lessThanOrEquals),
-            self::fixed($given->hasValue),
-            self::fixed($given->defaultValue),
+            self::fixed($given->hasValue, $datatype),
+            self::fixed($given->defaultValue, $datatype),
             $given->minInclusive,
             $given->maxInclusive,
             $given->minExclusive,
@@ -267,11 +268,11 @@ final class ShapeReader
     }
 
     /** A value as it is kept: of a date that may change, a copy that does not. */
-    private static function fixed(string|int|float|bool|\BackedEnum|NodeReference|\DateTimeInterface|null $value): string|int|float|bool|Node|\DateTimeImmutable|null
+    private static function fixed(string|int|float|bool|\BackedEnum|NodeReference|\DateTimeInterface|null $value, ?string $datatype): string|int|float|bool|Node|\DateTimeImmutable|null
     {
         return match (true) {
             $value === null => null,
-            $value instanceof \DateTimeInterface => \DateTimeImmutable::createFromInterface($value),
+            $value instanceof \DateTimeInterface => Days::utc($value, $datatype),
             default => self::allowed($value),
         };
     }
