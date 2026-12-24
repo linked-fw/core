@@ -803,14 +803,10 @@ function routedPathsTheStoredWay(
   return inverses.length > 0 ? storedWayRound(algebra, inverses) : algebra;
 }
 
-/** The nodes of the query contexts whose properties `value` (part of an IR query) reads, at any depth. */
-function contextIrisIn(value: unknown, out: Set<string> = new Set()): string[] {
-  if (value && typeof value === 'object') {
-    const node = value as Partial<IRExpression>;
-    if (node.kind === 'context_property_expr') out.add(resolvedContextIri(node.contextIri, node.contextName));
-    for (const child of Object.values(value)) contextIrisIn(child, out);
-  }
-  return [...out];
+/** Whether `value` (part of an IR query) reads a property of a query context, at any depth. */
+function readsContext(value: unknown): boolean {
+  return !!value && typeof value === 'object' &&
+    ((value as Partial<IRExpression>).kind === 'context_property_expr' || Object.values(value).some(readsContext));
 }
 
 /** Every `property_expr` in `value` (part of an IR query), at any depth. */
@@ -865,9 +861,6 @@ const readKey = (expr: IRExpression): string => JSON.stringify(expr, function (t
   return value?.kind === 'property_expr' ? [value.sourceAlias, value.property] : value;
 });
 
-/** The key of a member without a value for it: an unbound variable would join with every group. */
-const NO_KEY: SparqlExpression = {kind: 'iri_expr', value: 'urn:linked:no-key'};
-
 /**
  * A grouped select with a `min`, `max`, `sum` or `avg`. In SPARQL one member without a value makes the
  * aggregate an error, and the values of one path repeat for each value of another. So the groups and
@@ -911,12 +904,16 @@ function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions):
       groupBy: group ? keys : undefined, having: undefined, orderBy: undefined, limit: undefined, offset: undefined,
     }, options, registry);
   };
-  const joinKeys = keys.map((_, i) => `group_${i}`);
+  // A key to join on and whether it has a value: an unbound variable would join with every group.
+  const joinKeys = keys.flatMap((_, i) => [`group_${i}`, `keyed_${i}`]);
   const keyVariables = (registry: VariableRegistry) => keys.map((key) => resolveExpressionVariable(key, registry)!);
   const withJoinKeys = (inner: SparqlAlgebraNode, registry: VariableRegistry): SparqlAlgebraNode =>
     keyVariables(registry).reduce<SparqlAlgebraNode>((node, name, i) => ({
-      type: 'extend', inner: node, variable: joinKeys[i],
-      expression: {kind: 'function_expr', name: 'COALESCE', args: [{kind: 'variable_expr', name}, NO_KEY]},
+      type: 'extend', variable: `keyed_${i}`, expression: {kind: 'bound_expr', variable: name},
+      inner: {
+        type: 'extend', inner: node, variable: `group_${i}`,
+        expression: {kind: 'function_expr', name: 'COALESCE', args: [{kind: 'variable_expr', name}, {kind: 'literal_expr', value: ''}]},
+      },
     }), inner);
 
   const groups = names.scope();
@@ -3465,12 +3462,12 @@ function readLinkedNodesInTheirGraphs(
   const subjectGraph = planSubjectGraph(plan);
   // A query context's node may be of any shape, so it is read wherever the routing writes, as in a select.
   const everywhere = options.routing.allGraphs();
-  const contexts = readsWithSubject(subjectGraph, everywhere) ? [] : contextIrisIn(query);
+  const contexts = !readsWithSubject(subjectGraph, everywhere) && readsContext(query) ? everywhere : undefined;
   const elsewhere = (variable: string): boolean => {
     const set = linked.get(variable);
     return set !== undefined && !readsWithSubject(subjectGraph, set);
   };
-  if (contexts.length === 0 && ![...linked.keys()].some(elsewhere)) return plan;
+  if (!contexts && ![...linked.keys()].some(elsewhere)) return plan;
   const inverses = inverseTraversals(traversals, (t) => elsewhere(t.to));
   let whereAlgebra = plan.whereAlgebra;
   if (inverses.length > 0) {
@@ -3485,7 +3482,7 @@ function readLinkedNodesInTheirGraphs(
     : [];
   return {
     ...plan,
-    whereAlgebra: scopeMutationWhere(whereAlgebra, {subjectGraph, linked, contexts: new Map(contexts.map((iri) => [iri, everywhere])), reserved}, options),
+    whereAlgebra: scopeMutationWhere(whereAlgebra, {subjectGraph, linked, contexts, reserved}, options),
   };
 }
 

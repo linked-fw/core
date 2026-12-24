@@ -135,6 +135,19 @@ describe('a property of a query context as the value of a write', () => {
       expect(() => lower(fromJSON({...filter, where: {name: {'@ctx': 'writer450', '@path': path}}} as any) as any)).toThrow(/Invalid "@path"/);
     }
   });
+
+  test('is refused as one of several values, which are not computed', () => {
+    const envelope = json(P.update({name: 'x'}).for(bob));
+    const property = {'@ctx': 'writer450', '@path': 'name'};
+    for (const decode of [fromJSON, lowerMutationJSON] as ((json: any) => unknown)[]) {
+      for (const list of ['@list', '@add']) {
+        for (const value of [property, {'@path': 'name'}, ['UCASE', {'@path': 'name'}]]) {
+          expect(() => decode({...envelope, data: {nickNames: {[list]: [value]}}})).toThrow(new RegExp(`cannot be in "${list}": a computed value`));
+        }
+      }
+      expect(() => decode({...envelope, data: {nickNames: [property]}})).toThrow(/Several values are written `{"@list"/);
+    }
+  });
 });
 
 const {linkedShape} = linkedPackage('decoded-targets-test');

@@ -356,6 +356,7 @@ function decodeValueToRawInner(
 ): unknown {
   // S-expr computed value
   if (Array.isArray(json)) {
+    if (typeof json[0] !== 'string') throw new Error('Several values are written `{"@list": […]}`: an array is an operator and its operands.');
     const {ir, refs} = decodeValueExpr(json as DslJsonValue, requireShapeForExpr(currentShape));
     return new ExpressionNode(ir, refs);
   }
@@ -369,12 +370,12 @@ function decodeValueToRawInner(
   if ('@ctx' in o && !('@path' in o)) return new PendingQueryContext(o['@ctx'] as string);
   if ('@id' in o) return {id: o['@id']};
   if ('@list' in o) {
-    return (o['@list'] as MutationValueJSON[]).map((i) => decodeValueToRaw(i, currentShape, prop));
+    return (o['@list'] as MutationValueJSON[]).map((i) => decodeListedValue(i, '@list', currentShape, prop));
   }
   if ('@add' in o || '@remove' in o) {
     // Raw DSL set-modifications use `@add`/`@remove` on the wire.
     const mod: {add?: unknown[]; remove?: {id: string}[]} = {};
-    if (o['@add']) mod.add = (o['@add'] as MutationValueJSON[]).map((i) => decodeValueToRaw(i, currentShape, prop));
+    if (o['@add']) mod.add = (o['@add'] as MutationValueJSON[]).map((i) => decodeListedValue(i, '@add', currentShape, prop));
     if (o['@remove']) mod.remove = (o['@remove'] as string[]).map((id) => ({id}));
     return mod;
   }
@@ -385,6 +386,17 @@ function decodeValueToRawInner(
   }
   // Otherwise: a bare path-keyed nested-node create.
   return decodeNestedNodeDataToRaw(o as MutationNodeDataJSON, valueShapeOf(prop) ?? currentShape);
+}
+
+/** One of several values: a write computes a property's value as a whole only. */
+function decodeListedValue(
+  json: MutationValueJSON, list: '@list' | '@add', shape: NodeShapeData | undefined, prop: PropertyShapeData | undefined,
+): unknown {
+  const value = decodeValueToRaw(json, shape, prop);
+  if (isLinkedInstance(value, ExpressionNode)) {
+    throw new Error(`${JSON.stringify(json)} cannot be in "${list}": a computed value, or a property of the node or of a query context, can only be the whole value of a property.`);
+  }
+  return value;
 }
 
 /**

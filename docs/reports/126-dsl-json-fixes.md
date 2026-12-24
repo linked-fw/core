@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 178 suites passed, 19 skipped; 3192 tests passed, 629 skipped, 0 failed (`main`: 162 and
+- `npm test`: 178 suites passed, 19 skipped; 3202 tests passed, 630 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -317,6 +317,14 @@ Numbered as in the review. Each has a test that failed before.
   each argument another, over distinct rows with a value, joined on the keys. A group without any value gives `null`; a count gives 0.
   Checked against plain JavaScript on 2,500 random grouped selects, on oxigraph and Jena, with `having`, order, several keys and `sum`/`avg`.
   With 2,000 groups such a query takes about 1.4 seconds on Jena in memory (0.4 to 0.8 before).
+- From the review of that fix: all properties of one query context shared one graph variable, so of two in different graphs only one was
+  found. An update computed from both deleted the old value and wrote nothing; a select, a delete and a `minus` by both matched nobody. The
+  variable is per property now. A query with one property of a context keeps its SPARQL.
+- The same review: a group without a key and a group whose key is `urn:linked:no-key` shared a join key. The join also compares whether there
+  is a key; with 4,000 groups this costs nothing measurable. A computed value in `@list` or `@add` is refused with a message that says so.
+- Computed updates were then compared with plain JavaScript on random routed stores (19,000 on oxigraph, 1,050 on Jena): one to three
+  fields, computed from the node's own, linked nodes' and two contexts' properties, each context property in any graph. All match; before, 282
+  of 5,000 did not. One case of the same kind remains, backlog item 16.
 - From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
   `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property
@@ -438,3 +446,12 @@ Seen while fixing; none of them gives a wrong answer that is new.
 15. An `exists_expr` whose `member` is the outer node drops every `shape_scan` of that node when its filter needs a property of it. The
     lowering writes only the query's own type check there, which the query makes outside as well (a cast writes none). A type check of another
     shape, which only hand-written IR can hold, is lost.
+16. On a store with shape graphs, a linked node is read in one graph of its shape's read set, by the rule that a node's data stands in one
+    graph. Core writes it that way. Where other software has spread one node over two of these graphs, a query that reads two of its properties
+    finds one. An update computed from both (`{hobby: p.bestFriend.name.concat(p.bestFriend.hobby)}`) then deletes the old value and writes
+    nothing; a select shows the missing one as `null`. The same holds for the written node's own properties outside the graph of its type.
+    Reading each property in every graph, as for a context, must be decided for reads and writes together: a delete by a condition would
+    otherwise match more than the select shows.
+17. `{add: […]}` for a relation in a create, which only an envelope or an untyped call holds, is dropped without an error.
+18. A property is no argument of an already computed value: `p.name.ucase().concat(p.hobby)` throws "Invalid expression input", while
+    `p.name.concat(p.hobby)` works.
