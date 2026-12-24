@@ -573,3 +573,15 @@ fn a_limit_is_exact() {
     refused(linked_core::Triples::of_subject("urn:a").limit(u64::MAX).to_json());
     assert!(Person::query().limit((1 << 53) - 1).to_json().is_ok());
 }
+
+/// The engine would take all memory for the value `b`.
+#[test]
+fn a_pattern_that_could_run_without_end_is_refused() {
+    #[derive(Shape)]
+    struct Loops {
+        #[property(path = "https://example.org/a", pattern = "(?:(?:b|)?)*Q")]
+        a: Option<String>,
+    }
+    let problem = Loops::create(|l| l.a().set("b")).to_json().expect_err("a refusal").to_string();
+    assert!(problem.contains("could be matched without end"), "{problem}");
+}

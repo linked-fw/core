@@ -95,6 +95,7 @@ The shapes layer was compared with core on 35,000 random shapes with odd values 
 | 32 | transactions | a step after `in_transaction` loses the transaction in core | there is none: it is the last step | an error at run time | seen while typing |
 | 33 | public types | adding to them later | data and enums are `#[non_exhaustive]`; traits that are only for use are sealed | open | room for the next contract |
 | 34 | patterns | the engine folds cases by Unicode; JavaScript compares upper case | the pattern is written out, `[kK]`, before it is compiled | another engine | a pattern that refers back to a group, `\1`, keeps the folding of the engine: with `i` it takes the Kelvin sign for `k` |
+| 35 ⚠ | patterns | `regress` loops without end on a repeat of a part that can be empty inside another repeat: `(?:(?:b\|)?)*Q` with the value `b` takes all memory; 0.12 does too | refused when the shape is checked, also where the engine would have ended | a step limit, which the engine does not have | the value comes from users, and one could stop the process. Core accepts these patterns |
 
 ### Beyond core
 
@@ -120,6 +121,13 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 - SPEC says of a node comparison that it takes "a path"; core refuses `p.bestFriend.equals(p)` and takes paths in `oneOf` only.
 - `fixtures.counts/count-by-context-subject` needs the context `user` to be `p3`, which the case does not say.
 - A property with `pattern: /x/i` is synced as `sh:pattern "x"` without `sh:flags`, so the store has a stricter rule than the declaration. The contract records it, and this library writes the same.
+
+### Known limits
+
+- A pattern that repeats a part that can be empty inside another repeat is refused (decision 35). Of 66,428 random patterns with nested repeats, 35,783 are refused, and none of the others ran away on seven short texts under a limit of 600 MB.
+- A pattern such as `(a+)+$` takes exponential time on a value that does not fit, as it does in JavaScript. The engine has no limit of steps to stop it.
+- With the flag `i`, a pattern that refers back to a group compares by the case folding of the engine (decision 34), so it can accept a few characters that core refuses.
+- Queries nest at most `MAX_DEPTH` levels (decision 26), measured on a stack of 2 MB.
 
 ### Left for later
 

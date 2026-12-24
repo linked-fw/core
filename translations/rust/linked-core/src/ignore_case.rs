@@ -101,7 +101,7 @@ fn escape(text: &str) -> Option<(Option<char>, usize)> {
 }
 
 /// How long the class is that the text starts with.
-fn class_length(text: &str) -> Option<usize> {
+pub(crate) fn class_length(text: &str) -> Option<usize> {
     let mut at = 1;
     loop {
         match text[at..].chars().next()? {

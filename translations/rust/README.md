@@ -82,7 +82,10 @@ let query = Employee::select(|e| (e.name(), e.salary()));
 
 A shape can declare an inherited property again, to say more about it. The new declaration stands alone: repeat the pattern, lengths, ranges and `one_of` that should still hold.
 
-A `pattern` means what it means in JavaScript, because that is what the other libraries check, and it is written without delimiters.
+A `pattern` means what it means in JavaScript, because that is what the other libraries check, and it is written without delimiters. Two limits, as the values it meets come from your users:
+
+- A repeat of a part that can be empty, inside another repeat, such as `(?:(?:a|)*)*b`, is refused: the engine could run without end and take all memory. Write `a*b`.
+- Matching backtracks, as in JavaScript: a pattern such as `(a+)+$` takes time that doubles with each character of a value that does not fit. Write it without the nested repeat, `a+$`, or give the property a short `max_length`, which is checked first.
 
 ## Reading
 

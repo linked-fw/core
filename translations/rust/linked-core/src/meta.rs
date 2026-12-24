@@ -2,6 +2,7 @@ use std::sync::OnceLock;
 
 use crate::builtin;
 use crate::date::{Date, DateTime};
+use crate::empty_loops::never_ends;
 use crate::error::{Error, ErrorKind};
 use crate::ignore_case::written_out;
 use crate::iri::{expand_term, xsd, Iri};
@@ -186,6 +187,14 @@ impl Pattern {
     pub(crate) fn compile(&self) -> Result<regress::Regex, String> {
         if let Some(unknown) = self.flags.chars().find(|flag| !"dgimsuvy".contains(*flag)) {
             return Err(format!("the pattern flag '{unknown}' is not one of JavaScript"));
+        }
+        if never_ends(&self.source) {
+            return Err(format!(
+                "the pattern /{}/ repeats a part that can be empty inside another repeat, and could be \
+                 matched without end: write the inner repeat so that its part is never empty, `a*` for \
+                 `(?:a|)*`",
+                self.source
+            ));
         }
         // These say how to search and what to report, not what matches.
         let flags: String = self.flags.chars().filter(|flag| !"dgy".contains(*flag)).collect();
