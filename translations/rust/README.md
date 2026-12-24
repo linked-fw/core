@@ -823,7 +823,7 @@ for task in plan.into_tasks() {
 
 ## Ontologies in a store
 
-A server finds an invoice as a document when it knows that the one class is below the other, and that is in the data files of an ontology, `data = ["../data/billing.ttl"]`. With the feature `ontology-sync` a program writes the ontologies it registered to its stores when it starts:
+A query for documents finds invoices too when the server knows that the class of invoices is below that of documents. That stands in the data files of an ontology, `data = ["../data/billing.ttl"]`. With the feature `ontology-sync` a program writes the ontologies it registered to its stores when it starts:
 
 ```rust
 let done = linked_core::sync_ontologies().run_routed().await?;

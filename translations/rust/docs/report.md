@@ -121,6 +121,8 @@ The shapes layer was compared with core on 43,000 random shapes with odd values 
 
 The example and some 60 other queries were run by hand against the reference server of the contract (commit 01516a5), with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
 
+The sync of ontologies ran against that server with its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before.
+
 Every query in the README is compiled and run by a test, and so are the blocks above.
 
 ### How it is built
