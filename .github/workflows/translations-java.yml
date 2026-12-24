@@ -44,5 +44,7 @@ jobs:
           cache: maven
       - name: Compile, test and check the format
         run: ./mvnw -B -ntp verify
+      - name: Run the example as the README says
+        run: ./mvnw -B -ntp -q package -DskipTests && java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
       - name: Build the API documentation
         run: ./mvnw -B -ntp -pl core,processor package javadoc:javadoc -DskipTests

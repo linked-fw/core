@@ -1,10 +1,13 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.ontology.Xsd;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.Depth;
 import cm.linked.wire.MutationModel.Data;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,10 +90,22 @@ final class DataTerms {
             return description(nested, writtenShape(property, nested.state().shape));
         }
         try {
-            return new Data.Single(Terms.of(value));
+            return new Data.Single(Terms.of(day(property, value)));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("'" + property.label() + "' cannot be written: " + e.getMessage(), e);
         }
+    }
+
+    /** A day with a time and a zone is the day it is there, not the one it is in UTC. */
+    private static Object day(PropertyDefinition property, Object value) {
+        if (Xsd.date.equals(property.datatype())) {
+            if (value instanceof OffsetDateTime dateTime) {
+                return dateTime.toLocalDate();
+            } else if (value instanceof ZonedDateTime dateTime) {
+                return dateTime.toLocalDate();
+            }
+        }
+        return value;
     }
 
     private static List<Data> values(PropertyDefinition property, List<?> values) {

@@ -27,6 +27,14 @@ public class RemoteDatasetException extends RuntimeException {
         this.detail = detail;
     }
 
+    /**
+     * Whether what was asked may have been done all the same: the request was sent, and no answer of the server itself
+     * came back. Read a write back before you repeat it.
+     */
+    public boolean mayHaveBeenDone() {
+        return status == 0 || (status >= 200 && status < 300) || status == 502 || status == 504;
+    }
+
     /** The url of the data server. */
     public String url() {
         return url;

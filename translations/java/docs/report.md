@@ -2,126 +2,251 @@
 
 ## PR
 
-**Linked for Java: queries with the exact JSON of the TypeScript core, and shapes that can be listed, printed and synced.**
+**Linked for Java: the DSL of the core on Java interfaces, with ontologies, routing over data servers and typed answers.**
 
-Adds `translations/java`: a library, an annotation processor and their tests. A developer declares shapes as annotated
-interfaces; the processor generates a typed model for each, in the way of the JPA metamodel and Querydsl. Queries on it
-give DSL-JSON 1.10, and any Linked server can run them.
+**1. The words of your data**, in one class. They are plain constants, so annotations can use them.
 
 ```java
-Person_.select(p -> fields(p.name, p.friends().name))
-        .where(p -> p.name.eq("Semmy").and(p.friends().any(f -> f.name.eq("Moa"))));
+/** The words that the data of the shop is written with. */
+@LinkedOntology(name = "shop", suggestedPrefix = "shop", data = "shop.ttl")
+public final class Shop {
 
-Person_.select(p -> fields(p.hobby.as("hobby"), count().as("people")))
-        .groupBy("hobby").having("people", n -> n.gt(1)).orderBy("people", DESC);
+    public static final String NAMESPACE = "https://acme.example/shop/";
 
-Person_.update((p, old) -> p.name(old.name.upper()).addFriends(moa)).forId("ex:semmy");
+    public static final String Customer = NAMESPACE + "Customer";
+    public static final String Address = NAMESPACE + "Address";
+    public static final String Bike = NAMESPACE + "Bike";
+    public static final String Brand = NAMESPACE + "Brand";
+    public static final String Repair = NAMESPACE + "Repair";
+
+    public static final String name = NAMESPACE + "name";
+    public static final String email = NAMESPACE + "email";
+    public static final String address = NAMESPACE + "address";
+    public static final String street = NAMESPACE + "street";
+    public static final String postcode = NAMESPACE + "postcode";
+    public static final String owns = NAMESPACE + "owns";
+    public static final String kind = NAMESPACE + "kind";
+    public static final String brand = NAMESPACE + "brand";
+    public static final String bike = NAMESPACE + "bike";
+    public static final String minutes = NAMESPACE + "minutes";
+    public static final String finishedOn = NAMESPACE + "finishedOn";
+
+    /** A term, or anything else in this namespace, as a node. */
+    public static Ref ns(String term) {
+        return Ref.of(NAMESPACE + term);
+    }
+
+    private Shop() {}
+}
 ```
 
-The same shapes are data too:
+**2. The shapes**, one interface for each, with what their values must be.
 
 ```java
-ShapeRegistry.global().all();                              // every shape on the class path
-new ShapeTurtle().write(Person_.SHAPE, Pet_.SHAPE);        // SHACL
-ShapeSync.to(dataset).all().forEach(Runnable::run);        // store what changed
+/** Someone who brings bikes. */
+@LinkedShape(targetClass = Shop.Customer)
+public interface Customer extends Shape {
+
+    @LiteralProperty(path = Shop.name, required = true, minLength = 2, maxLength = 80)
+    String name();
+
+    @LiteralProperty(path = Shop.email, pattern = "^[^@\\s]+@[^@\\s]+$")
+    String email();
+
+    /** Part of the customer, and deleted with it. */
+    @ObjectProperty(path = Shop.address, contains = true)
+    Address address();
+
+    @ObjectProperty(path = Shop.owns)
+    Set<Bike> bikes();
+}
 ```
 
-- **Complete.** All 1349 cases of contract 1.10.4 are written by hand. Of the 1174 about queries, 1007 give the expected
-  bytes, 101 are refused when the query is built, 64 do not compile, and 2 that the core refuses are accepted in another
-  order. Of the 175 about shapes, 173 give the expected Turtle, hash, answer or queries, or are refused as they should
-  be, and 2 do not compile. A case without a test fails the suite, and so does a test without a case.
-- **Types do the checking.** A string path has no `plus`, a list no `any`, a create no `forId`. The 66 cases that do not
-  compile are proven by compiling them.
-- **Early, useful errors.** A wrong declaration is a compile error on its line. Wrong data is refused when the mutation
-  is built, with every problem in one message. What the core loses without a word is refused, with what to write instead.
-- **A sync cannot surprise.** It writes only shapes whose hash changed, never deletes unless asked, and refuses to run
-  when two shapes share an IRI, or when it would delete all stored shapes because it found none but the built-in ones.
-- **No dependencies** at run time. Java 17 bytecode; tested on JDK 17 and 21 with `-Xlint:all -Werror`.
-- **CI** in one workflow with read rights only, run for changes to this folder or the contract.
+```java
+/** Where a customer lives. */
+@LinkedShape(targetClass = Shop.Address)
+public interface Address extends Shape {
 
-To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`, then `FEATURES.md`.
+    @LiteralProperty(path = Shop.street, required = true)
+    String street();
+
+    @LiteralProperty(path = Shop.postcode, required = true, pattern = "^\\d{4} [A-Z]{2}$")
+    String postcode();
+}
+```
+
+[Bike](../examples/src/main/java/com/acme/bikes/Bike.java) allows a `kind` from a list and a `brand` that is an IRI, and
+[Repair](../examples/src/main/java/com/acme/bikes/Repair.java) between 5 and 480 `minutes`.
+
+**3. Where the data is**, said once. Here repairs are in the workshop, and everything else is in the main database.
+
+```java
+static void connect(String config, Map<String, String> variables) {
+    Map<String, Dataset> datasets = DatasetsConfig.parse(config, variables).loadStores();
+    LinkedStorage.setDefaultDataset(datasets.get("main"));
+    LinkedStorage.setDatasetForShapes(datasets.get("workshop"), Repair_.SHAPE);
+}
+```
+
+**4. Ask.** `Customer_` is generated from `Customer`. The rows are customers with what you selected.
+
+```java
+void listCargoBikers() {
+    List<Customer> customers = Customer_.select(c -> fields(c.name, c.address().postcode, c.bikes().name))
+            .where(c -> c.bikes().some(b -> b.kind.eq("cargo")))
+            .orderBy(c -> c.name)
+            .exec();
+
+    for (Customer customer : customers) {
+        out.println(customer.name() + " in " + customer.address().postcode());
+        customer.bikes().forEach(bike -> out.println("  " + bike.name()));
+    }
+}
+```
+
+A row can also be a record of your own:
+
+```java
+record Workload(LocalDate day, long repairs, int longest) {}
+
+void showWorkload() {
+    List<Workload> days = Repair_.select(r -> fields(
+                    r.finishedOn.as("day"),
+                    count().as("repairs"),
+                    r.minutes.max().as("longest")))
+            .where(r -> r.finishedOn.gte(LocalDate.of(2026, 3, 1)))
+            .groupBy("day")
+            .orderBy("day", DESC)
+            .as(Workload.class)
+            .exec();
+
+    days.forEach(day ->
+            out.println(day.day() + ": " + day.repairs() + " done, the longest in " + day.longest() + " minutes"));
+}
+```
+
+**5. Write.** Data is checked before it is sent, and the exception lists every problem.
+
+```java
+Ref register() {
+    Customer moa = Customer_.create(c -> c.name("Moa")
+                    .email("moa@acme.example")
+                    .address(a -> a.street("Kade 1").postcode("1011 AB"))
+                    .bikes(ref("https://acme.example/bikes/7")))
+            .exec();
+    return Ref.of(moa.id());
+}
+
+void changeAndDelete(Ref customer) {
+    Customer_.update((c, old) -> c.name(old.name.concat(" Berg")).unsetEmail())
+            .forId(customer)
+            .exec();
+    Customer_.delete(customer).exec();
+}
+
+void refuseAWrongPostcode() {
+    try {
+        Customer_.create(c -> c.name("J").address(a -> a.street("Kade 2").postcode("1011")));
+    } catch (InvalidDataException e) {
+        out.println(e.getMessage());
+    }
+}
+```
+
+**What is sent.** The first query is this DSL-JSON 1.10, byte for byte what `@_linked/core` writes:
+
+```json
+{"v":"1.10","shape":"https://linked.cm/shape/bikes/Customer","fields":["name","address.postcode","bikes.name"],"where":{"bikes.some":{"kind":"cargo"}},"sortBy":[{"name":"ASC"}]}
+```
+
+**Try it** from `translations/java`. The example brings two small servers that stand in for yours:
+
+```bash
+./mvnw verify
+java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
+```
+
+What is in it:
+
+- **The whole DSL**, with the names of the core. Every case of contract 1.10.4 gives the same bytes, or is refused as the
+  case says. The README has the query examples of the core in the same order.
+- **Ontologies** as classes of constants, registered with their Turtle files, and one prefix map for each application.
+- **Routing.** `LinkedStorage` sends a query to the dataset of its shape. `RemoteDataset` speaks with a data server, and
+  the datasets can come from `linked.backend.datasets.json`. Any class that implements `Dataset` is one too.
+- **Typed answers**: your own interface or a record. A property that was not selected throws, and an answer that does not
+  fit names the field.
+- **Transactions**, which say so when the outcome of a commit is not known.
+- **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync for datasets that take it, and catalogs of shapes that
+  are read at run time.
+- **Safe by default.** One request for one write, no redirects, no token in a message, limits on what is read, and no
+  class loaded by a name in a file.
+- No dependencies at run time. Tested on JDK 17 and 21 with every warning an error.
+
+Not in it yet: the sync of whole graphs of shapes, which is the one that works through a data server, and the sync of
+ontologies.
+
+Start reading at `README.md`, then `FEATURES.md`.
 
 ## Details
 
-### How it is built
+### Parts
 
-- `core/cm.linked.shape`: shape and property definitions, the rules for them, the registry, Turtle, the hash and the
-  sync. The last three share one description of a shape as data, `ShapeData`, made with the same generated models that
-  users have.
-- `core/cm.linked.query`: what developers use. Paths and expressions wrap a `Term`; builders wrap a model of the query.
-- `core/cm.linked.wire`: those models and one `Encoder` to JSON. It knows nothing of the DSL, so a second way to build
-  queries could use it as it is.
-- `core/cm.linked.shacl` and `graph`: the built-in shapes, those that describe shapes and those of graphs. Their models are generated by the processor and kept in the source,
-  because the processor needs `core` to be compiled first. `BuiltInModelsTest` fails when they are out of date.
-- `processor`: reads the annotations and then applies the rules of `core` itself, so the compiler and `ShapeDefinition`
-  refuse the same things in the same words.
-- `conformance`: tests only. The expected JSON is read by the assertion and nowhere else.
+- `core`: `cm.linked.shape` (definitions, registry, catalogs, Turtle, hash, sync), `ontology`, `query` (the DSL and the
+  reading of answers), `storage` (routing, `RemoteDataset`, transactions, the file) and `wire` (the encoder and the reader
+  of JSON, which know nothing of the DSL and are not exported).
+- `processor`: reads the annotations, applies the rules of `core` and writes `Customer_` for `Customer`.
+- `examples`: the bike shop. `conformance`: the tests.
+
+### Where it differs from the core, and why
+
+| In the core | Here | Why |
+| --- | --- | --- |
+| `Person.select(…)` | `Person_.select(…)` | An interface of the user cannot be given static methods. |
+| `equals` | `eq` | Every object has `equals(Object)`; an overload would compile and compare the wrong thing. |
+| `.for(id)` | `.forId(id)`, `.forIds(…)` | `for` is a keyword. |
+| `$type()` | `rdfType()` | A `$` in a name is for generated code. |
+| `p.name`, `p.knows` | `p.name`, `p.knows()` | A relation can lead back to its own shape, so its model is made when asked for. |
+| an array or object in `select` | `fields(…)`, with `.as("name")` | Java has no literals for either. |
+| `await` | `exec()`, and `execAsync()` for a `CompletableFuture` | Java 17 code waits; web frameworks bring their own threads. |
+| `null` for no node | `Optional` | The compiler makes the caller look. |
+| the type of the row follows the select | your interface, a record or a `Row` | An interface is there already. An unselected property throws, as `null` would lie. |
+| decorators on a class | `@LiteralProperty` and `@ObjectProperty` on an interface | Two annotations, so that each has only options that make sense for it. |
+| `Shape.exists(id)`, `Shape.delete(id)` | `Ask.forNode(id)`, `Shape_.delete(id)` | A shape type has no static methods of its own here. |
+| ontology modules are generated | constants written by hand | An annotation needs a constant of the compiler. |
+| `import` registers | `ServiceLoader` registers | It works across jars and needs no list. |
+| `loadStores` imports a module by name | names are registered in code | Whoever writes the file could run code. |
+| `forwardUserToken` | `headers(address -> …)` | There is no sign-in package here to take the token from. |
+| `withShapeCatalog` | the same, and `catalog.shape(iri)` | A scope is for one thread; a value has no such trap. |
 
 ### Decisions
 
-- **Interfaces** declare shapes. They allow several parents and `@Override`, and nothing suggests that a shape holds data.
-- **Literals are fields, relations are methods** (`p.name`, `p.friends()`). A relation can lead back to its own shape, so
-  its model is only made when asked for. A model is one flat class with the inherited members in it.
-- **Java names**: `eq`, `ne`, `lt`, `in`, `any`, `all`, `none`, `isNull`, `coalesce`. `has` tells whether one of several
-  values equals another.
-- **`null` clears** a property and is refused for a required one, and so is `unsetName()`. `forceUnset("name")` writes the
-  same without that check, as `undefined` does in the core. `p.name(null)` alone is ambiguous between a value and an expression: use `unsetName()`,
-  a typed `null`, or `set("name", null)`.
-- **A quantifier may come second**: `p.name.eq("a").and(p.friends().any(…))` writes the quantifier first, the only form
-  the JSON has.
-- **A second `where` adds** to the first, as in jOOQ and Querydsl, on selects, updates and deletes. The core replaces it.
-  The case about that, `select.builder/where-replaced`, is written as the query it results in. An update or delete with
-  a condition has its own type, `ConditionalMutation`, because only there a `where` can follow.
-- **The registry** is filled by `ServiceLoader`, with one provider for each shape. That works across jars
-  and needs no central class; an application with a `module-info.java` lists the
-  providers there. The processor merges the services file, so incremental builds keep the other shapes.
-- **IRIs in annotations are full**; only `path` takes prefixed names. Prefixes in the ids of data are not expanded, as in
-  the core.
-- **There is no `into`**: the graph a mutation writes to never is in the JSON.
-- **Patterns** mean what they mean in JavaScript: `JsPattern` rewrites them, including emoji as two characters without
-  the flag `u`. 30,000 made-up patterns and texts gave the answers of V8. Refused at declaration: a lookbehind that
-  repeats a group without end, and Unicode properties Java does not know. Three rare differences are in the documentation
-  of `JsPattern`.
-- **Names that are array indexes** (`"2"`) come first in the JSON, ascending, as in a JavaScript object.
-- **Context values are given to a query**, never kept for the process, so nothing can leak between requests. A value is
-  a node or a lookup (`withValue(() -> session.user())`), and is looked up where the core does it: at the call for the
-  node a query is for, when the query is written for nodes to remove.
-- **Sets without an order** (`HashSet`, `Set.of`) are written in the order of their texts, so the JSON is the same every
-  time. Every other collection keeps its order.
-- **`@Disallowed`** does nothing for a property that states no maximum, as in the core. The compiler warns about it.
-- **A property of type `Object`** with `nodeKind = LITERAL` is a field with the methods of a literal (`AnyPath`); one
-  that also takes nodes is a relation, whose `asValue()` compares with literals.
-- **A registry is an object.** `ShapeRegistry.global()` has the shapes on the class path; `new ShapeRegistry()` has the
-  built-in ones, for tests and for applications that sync a selection.
-- **`ShapeSync.all()` gives tasks**, one for each shape, instead of a second, asynchronous API: a `Runnable` can be run in
-  turn, after a failure, or with `CompletableFuture.runAsync`. The dataset stays one method, `send(json)`; a sync reads
-  its answers with a small JSON reader of its own.
-- **A sync writes nothing that is not checked**: a shape is described and hashed before its stored form is deleted.
-- **Numbers** that a double cannot hold are refused instead of rounded. A `Float` counts as the decimal it prints, both
-  for the JSON and for the limits of a property. Values that can change (`AtomicLong`, a list, an array) are read when
-  they are given.
-- **A shape that was not found is an error** at its first query and in a sync: the core writes some conditions by what
-  is registered, so a lost line in `META-INF/services` would change queries. The message has the fixes. A sync also
-  stops when a shape that another one extends or leads to is missing, or when one cannot be loaded.
-- **The processor** refuses `@Property` on a method with a body, two shapes with one IRI in one compilation, and
-  properties whose names meet in the model (`tags` and `addTags`). It drops an interface that is no shape any more from
-  the services file. An interface inside a method is not shown to processors, so it cannot be refused.
-- **A sync that finds only the built-in shapes** is refused with `ALL` alone. Otherwise it does what the core does, and
-  deletes nothing.
-- **Graph content** is written with its media type first. `withTextFirst()` gives the other order, which the core keeps
-  when a caller writes the keys so.
-- **The module** `cm.linked.core` does not export `cm.linked.wire`. `Route` stays public, as generated models use it.
-- **No `friends("https://…")` for one node**: such a text could be a full IRI or a prefixed name, which data does not
-  expand. `ref(…)` and `iri(…)` say which.
+| Question | Choice |
+| --- | --- |
+| A value of the core that Java cannot tell from another | refused, with what to write instead |
+| A row read back or made | is a node wherever an id goes |
+| A write of many | an update gives nothing, a delete a `DeleteResult` |
+| A computed value in an answer to a write | `null`; a set that was changed by adding throws |
+| `xsd:date` | `LocalDate`, that day in every zone. A date-time with a zone given to `set` is the day it is there |
+| Transactions | `transaction(tx -> …)`, or `begin()` in `try (…)`; `query.exec(tx)`. One inside another does not compile |
+| A commit without an answer of the server itself | state `UNKNOWN`, never rolled back |
+| An empty body for a read or a commit | an error; only `null` is no match |
+| Grouping, `min` and `max` through `RemoteDataset` | always sent; the server refuses what its store cannot do |
+| Limits | 256 MiB for an answer, 250 levels, 1000 digits; each says that it is one |
+| Two datasets that are `equal` | are still two |
+| JSON of a catalog | an unknown key or a missing parent is an error; nothing is half read |
+| A forgotten `exec()` | `@CheckReturnValue`, which Error Prone, SpotBugs and IntelliJ IDEA know |
+| Sets without an order (`HashSet`) | written in the order of their texts, so that the JSON is the same every time |
+| Patterns | those of JavaScript, rewritten for Java |
+| A sync of shapes one by one through a data server | refused there with 400; the message says so |
 
 ### Refused, where the core loses something silently
 
-- A filter before `any`, `all`, `none`, `has`, a comparison, `min`, `max` or `preload`, before `size()` in a condition,
-  and in `minus`. Only a selected `friends.filter(…).size()` drops the filter as the core does, because a case asks for
+- A filter before `some`, `every`, `none`, `eq` of a set, a comparison, `min`, `max` or `preload`, before `size()` in a condition,
+  and in `minus`. Only a selected `friends.where(…).size()` drops the filter as the core does, because a case asks for
   it.
 - The size, extremes or members of a set of a context, `user.friends().size()`: the core writes the path without the
   context, so of the node that is asked for.
-- A path of the outer node inside `any`, `all` or `none` in the condition of an **update or delete**: the JSON reads it
+- A path of the outer node inside `some`, `every` or `none` in the condition of an **update or delete**: the JSON reads it
   from the member, and other nodes would change. A select writes the bytes of the core, and the README warns. The outer
   node itself is refused everywhere, as in the core.
 - Two fields of a result with one name.
@@ -132,7 +257,7 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
   of its own: the core keeps the last label of `bestFriend.name`.
 - `null` as a value to compare with, or inside a collection.
 - A context without a value among the nodes to remove or to read.
-- `size()` as an argument, in arithmetic or in `in`: the core writes the path without its `count`. It does not compile.
+- `size()` as an argument, in arithmetic or in `oneOf`: the core writes the path without its `count`. It does not compile.
 - `orderBy` with nothing to sort by, and one path filtered in two ways when field sets are put together.
 - A step after `inTransaction`, which loses the transaction in the core. It does not compile: a query in a transaction
   is a `TransactionQuery`.
@@ -141,7 +266,7 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
 - A date outside what JavaScript has (after +275760-09-13), and nesting so deep that the core runs out of stack.
 
 Also refused, as the core refuses it or cannot read it back: a boolean that stands alone where the JSON has no form for
-it, `p.active.and(p.friends().any(…))` or `where(p -> val(true))`. `p.active.and(p.name.eq("x"))`, which the core
+it, `p.active.and(p.friends().some(…))` or `where(p -> val(true))`. `p.active.and(p.name.eq("x"))`, which the core
 writes, stays.
 
 ### Beyond core
@@ -150,31 +275,17 @@ The core cannot build these, but its `fromJSON` reads them and writes the same b
 
 - A bare property as an argument of a static function: `concat(p.name, p.hobby)`. The core refuses it there and writes
   the same for `p.name.concat(p.hobby)`.
-- A literal compared with a property that holds nodes and literals: `a.sources().any(s -> s.asValue().eq("x"))`. The
+- A literal compared with a property that holds nodes and literals: `a.sources().some(s -> s.asValue().eq("x"))`. The
   core refuses it in `equals`, but writes it in `oneOf`.
 - An IRI with `?` or parentheses between `<` and `>` in a property path, `<https://example.org/q?r=1>`. The core refuses
   the characters there; in the stored shape it is an IRI like any other.
 - A condition before a quantifier, written in the other order (above).
-- In `having`: `in`, and arithmetic on the aggregate.
-- String functions in the filter of a literal: `p.nickNames.filter(n -> n.upper().eq("X"))`.
-- `countDistinct()` of a node, and `has` with a path or a function.
+- In `having`: `oneOf`, and arithmetic on the aggregate.
+- String functions in the filter of a literal: `p.nickNames.where(n -> n.ucase().eq("X"))`.
+- `countDistinct()` of a node, and `eq` of a set with a path or a function.
 - Two casts in one path, `p.contacts().as(Child_.SHAPE).guardians().as(Child_.SHAPE)`.
-- A bare property in `ifThenElse` and in `p.name.concat(…)`, and a property of a context in `concat`.
+- A bare property in `ifThen` and in `p.name.concat(…)`, and a property of a context in `concat`.
 - `fields` inside `fields`, which is one flat list, and a label that is a number in a path given as text, `"next.10"`.
-
-### Beyond the contract
-
-- An independent review compared 468 more results with the core. 336 are the same and both refuse 43. Java refuses 13
-  that the core writes, all with a loss named above or refused by its own `fromJSON`. The core cannot build 25, which
-  its `fromJSON` reads and writes back byte for byte. Two differ: a second `where`.
-- More than 120 queries that combine features in ways no case does were compared with the output of the core, and what
-  Java gives for them was sent through the core's `fromJSON`. What came out different is refused now, or listed under
-  "Beyond core".
-- 73,000 made-up shapes, with every option, odd IRIs and texts, and nested paths, went through both libraries: the same
-  Turtle, single-owner constraints, hash and create for the 69,513 that both accept. The rest differ in refusals only: the paths under "Beyond core", and Java refuses
-  an IRI in a path that ends in its colon (`urn:x:`), and the hash of a shape that cannot be stored (`order = 2.5`),
-  for which the core computes one before the create fails.
-- 300,000 numbers were compared with `JSON.stringify`, and 30,000 patterns with V8: no difference.
 
 ### Problems of the core
 
@@ -192,3 +303,8 @@ The cases record these, or they turned up on the way:
 - Half a surrogate pair in a description goes into the Turtle as it is. Java does the same, so that the text and the hash
   stay equal; in JSON both escape it.
 - The sweep of stored shapes fails in the core when the dataset answers `null`; Java reads that as no shapes.
+- A computed field in the select of a relation, `p.friends.select((f) => ({n: f.name.strlen()}))`, comes back in the row
+  around it, with the value of one of the friends. Java refuses it when it reads.
+- The name given to a relation is lost when another path goes through the same relation, and for sub-selects and filtered
+  relations always. Java reads those under the label.
+- Two sub-selects of one relation with names of their own make SPARQL that a store refuses ("Duplicated variable name").

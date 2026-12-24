@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** What the cases of the contract do not say about a data server, over HTTP. */
@@ -151,7 +152,7 @@ class RemoteDatasetTest {
                     assertThrows(RemoteDatasetUnreachableException.class, () -> Person_.create(p -> p.name("Moa"))
                             .exec(dataset));
             assertEquals(0, lost.status());
-            assertTrue(lost.getMessage().contains("Whether it was written is not known"), lost.getMessage());
+            assertTrue(lost.getMessage().contains("may have been carried out"), lost.getMessage());
             assertEquals(1, seen.get());
         }
     }
@@ -193,7 +194,11 @@ class RemoteDatasetTest {
             Map<String, String> empty = new HashMap<>();
             empty.put("x-user", null);
             for (Map<String, String> wrong : List.of(
-                    empty, Map.of("x user", "secret-9"), Map.of("Host", "secret-9"), Map.of("x-user", "secret-9\n"))) {
+                    empty,
+                    Map.of("x user", "secret-9"),
+                    Map.of("Host", "secret-9"),
+                    Map.of("Transfer-Encoding", "secret-9"),
+                    Map.of("x-user", "secret-9\n"))) {
                 RemoteDataset dataset = RemoteDataset.builder(server.url())
                         .headers(address -> wrong)
                         .build();
@@ -207,14 +212,47 @@ class RemoteDatasetTest {
     }
 
     @Test
-    void saysThatTheOutcomeOfACommitIsNotKnown() {
+    void takesNoHalfAnswerForAnEmptyOne() {
+        for (String cut : List.of("HTTP/1.1 200 OK\r\ncontent-len", "HTTP/1.1 200 OK\r\n", "HTTP/1.1 20")) {
+            try (TestServer server = TestServer.answering(0, cut)) {
+                RemoteDataset dataset = new RemoteDataset(server.url());
+                assertThrows(RemoteDatasetUnreachableException.class, () -> dataset.commit("tx-1"), cut);
+                assertThrows(RemoteDatasetUnreachableException.class, () -> NAMES.exec(dataset), cut);
+            }
+        }
+        try (TestServer server = TestServer.answering(200, "")) {
+            RemoteDataset dataset = new RemoteDataset(server.url());
+            assertThrows(
+                    RemoteDatasetException.class,
+                    () -> Person_.select().forId("urn:p1").exec(dataset));
+        }
+        try (TestServer server = TestServer.answering(200, "null")) {
+            assertTrue(Person_.select()
+                    .forId("urn:p1")
+                    .exec(new RemoteDataset(server.url()))
+                    .isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0, ''",
+        "502, ''",
+        "504, '{\"error\":\"gateway\"}'",
+        "200, ''",
+        "200, '<html>'",
+        "0, 'HTTP/1.1 200 OK\r\ncon'"
+    })
+    void saysThatTheOutcomeOfACommitIsNotKnown(int status, String body) {
         try (TestServer server = new TestServer(request -> request.path().endsWith("/ping")
                 ? new Answer(200, Map.of(), "{\"supports\":[\"transactions\"]}")
                 : request.path().endsWith("/beginTransaction")
                         ? new Answer(200, Map.of(), "\"tx-1\"")
                         : request.path().endsWith("/createQuery")
                                 ? new Answer(200, Map.of(), "{\"id\":\"urn:p1\"}")
-                                : null)) {
+                                : request.path().endsWith("/commit")
+                                        ? new Answer(status, Map.of(), body)
+                                        : new Answer(200, Map.of(), "null"))) {
             LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
             Transaction transaction = LinkedStorage.begin();
             Person_.create(p -> p.name("Moa")).exec(transaction);

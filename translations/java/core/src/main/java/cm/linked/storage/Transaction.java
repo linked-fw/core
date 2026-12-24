@@ -4,7 +4,7 @@ import cm.linked.query.Query;
 import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,7 +40,10 @@ public final class Transaction implements AutoCloseable {
             Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     /** The datasets that were reached, with the id of the transaction there; {@code null} where there is none. */
-    private final Map<Dataset, String> opened = new LinkedHashMap<>();
+    private final Map<Dataset, String> opened = new IdentityHashMap<>();
+
+    /** The same datasets, in the order they were reached. */
+    private final List<Dataset> reached = new ArrayList<>();
 
     private State state = State.OPEN;
     private RuntimeException failure;
@@ -110,10 +113,11 @@ public final class Transaction implements AutoCloseable {
             LinkedStorage.LOG.log(
                     Level.WARNING,
                     "This transaction now reaches " + name + " as well as "
-                            + String.join(", ", LinkedStorage.names(opened.keySet()))
+                            + String.join(", ", LinkedStorage.names(reached))
                             + ". Each has a transaction of its own, and together they are not atomic.");
         }
         opened.put(dataset, id);
+        reached.add(dataset);
         return id;
     }
 
@@ -136,12 +140,12 @@ public final class Transaction implements AutoCloseable {
         } catch (RuntimeException e) {
             failure = e;
             state = done == 0 ? State.ROLLED_BACK : State.FAILED;
-            boolean undone = rollback(started.subList(done, started.size()));
-            if (e instanceof RemoteDatasetUnreachableException && !undone) {
+            rollback(started.subList(done, started.size()));
+            if (e instanceof RemoteDatasetException remote && remote.mayHaveBeenDone()) {
                 state = done == 0 ? State.UNKNOWN : State.FAILED;
                 throw new IllegalStateException(
                         "Whether the transaction was committed in " + LinkedStorage.name(started.get(done))
-                                + " is not known, as it did not answer: " + e.getMessage()
+                                + " is not known: " + e.getMessage()
                                 + " Read what it wrote before you do it again."
                                 + (done == 0
                                         ? ""
@@ -190,7 +194,7 @@ public final class Transaction implements AutoCloseable {
             commit();
         } else if (failure != null) {
             throw new TransactionEndedException(
-                    "The transaction was rolled back after a query failed, and its code went on as if it had not. "
+                    "The transaction ended when a query failed, and its code went on as if it had not. "
                             + (opened.containsValue(null)
                                     ? "What it wrote before that in a dataset without transactions stays."
                                     : "Nothing it wrote was committed."),
@@ -199,18 +203,15 @@ public final class Transaction implements AutoCloseable {
     }
 
     private List<Dataset> started() {
-        List<Dataset> started = new ArrayList<>(opened.keySet());
+        List<Dataset> started = new ArrayList<>(reached);
         started.removeIf(dataset -> opened.get(dataset) == null);
         return started;
     }
 
-    /** Whether the first of them, which may have been asked to commit, says that it has rolled back. */
-    private boolean rollback(List<Dataset> datasets) {
-        boolean first = false;
+    private void rollback(List<Dataset> datasets) {
         for (Dataset dataset : datasets) {
             try {
                 dataset.rollback(opened.get(dataset));
-                first |= dataset == datasets.get(0);
             } catch (RuntimeException e) {
                 LinkedStorage.LOG.log(
                         Level.WARNING,
@@ -218,7 +219,6 @@ public final class Transaction implements AutoCloseable {
                                 + ", so it expires there: " + e.getMessage());
             }
         }
-        return first;
     }
 
     private void checkOpen(String consequence) {
@@ -229,7 +229,10 @@ public final class Transaction implements AutoCloseable {
                             ? "may or may not have been committed"
                             : state == State.FAILED
                                     ? "failed to commit in every dataset"
-                                    : failure == null ? "was rolled back" : "was rolled back after a query failed";
+                                    : (failure == null ? "was rolled back" : "ended when a query failed")
+                                            + (opened.containsValue(null)
+                                                    ? " and what it wrote in a dataset without transactions stays"
+                                                    : "");
             throw new TransactionEndedException("This transaction " + how + ", so " + consequence + ".", failure);
         }
     }

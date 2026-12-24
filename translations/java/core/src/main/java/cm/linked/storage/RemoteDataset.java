@@ -9,15 +9,18 @@ import java.lang.System.Logger.Level;
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -41,6 +44,12 @@ import java.util.function.Function;
  * the url and nowhere else. No message and no string form of anything here has the token.
  */
 public final class RemoteDataset implements Dataset {
+
+    /** An answer without a body, which is not the text {@code null}. */
+    private static final Object NO_BODY = new Object();
+
+    private static final Set<String> HTTP_ITSELF =
+            Set.of("host", "content-length", "transfer-encoding", "connection", "upgrade", "expect");
 
     private static final Set<String> WRITES = Set.of("createQuery", "updateQuery", "deleteQuery", "graphQuery");
 
@@ -155,7 +164,7 @@ public final class RemoteDataset implements Dataset {
             throw new UnsupportedOperationException(
                     "A data server does not answer a read of triples, so it was not sent to " + url + ".");
         }
-        return post("readQuery", query.toJson());
+        return notEmpty("readQuery", query.toJson());
     }
 
     @Override
@@ -211,7 +220,7 @@ public final class RemoteDataset implements Dataset {
 
     @Override
     public void commit(String transactionId) {
-        post("commit", Json.write(transactionId));
+        notEmpty("commit", Json.write(transactionId));
     }
 
     @Override
@@ -219,8 +228,26 @@ public final class RemoteDataset implements Dataset {
         post("rollback", Json.write(transactionId));
     }
 
-    /** Sends one request, with its arguments as JSON, and reads the answer. */
+    /** The text {@code null} says that there is nothing, or that it was done. An empty answer says neither. */
+    private Object notEmpty(String method, String argument) {
+        Object answer = ask(method, argument);
+        if (answer == NO_BODY) {
+            throw new RemoteDatasetException(
+                    "RemoteDataset: the data server at " + url + " answered " + method + " with an empty body",
+                    url,
+                    200,
+                    null);
+        }
+        return answer;
+    }
+
     private Object post(String method, String... arguments) {
+        Object answer = ask(method, arguments);
+        return answer == NO_BODY ? null : answer;
+    }
+
+    /** Sends one request, with its arguments as JSON, and reads the answer: {@link #NO_BODY} when it is empty. */
+    private Object ask(String method, String... arguments) {
         if (url.isEmpty()) {
             throw new RemoteDatasetUnreachableException(
                     "RemoteDataset: no data server url is set (the configured url is empty); cannot " + method,
@@ -249,7 +276,7 @@ public final class RemoteDataset implements Dataset {
         boolean ping = method.equals("ping");
         if (status >= 200 && status < 300) {
             if (noJson == null && !(ping && text.isEmpty())) {
-                return body;
+                return text.isEmpty() ? NO_BODY : body;
             }
             String message = "RemoteDataset: the data server at " + url + " answered " + method
                     + " with a body that is not JSON" + beyond;
@@ -272,6 +299,9 @@ public final class RemoteDataset implements Dataset {
         if (status == 400 && arguments.length > 0 && arguments[0].contains("\"keepIncoming\":true")) {
             message += " A data server does not let a client replace a stored shape, so ShapeSync cannot write through "
                     + "one; give it a dataset that is not behind a server.";
+        }
+        if (status == 502 || status == 504) {
+            message += outcome(method);
         }
         if (status == 401 || status == 403) {
             throw new RemoteDatasetUnauthorizedException(message, url, status, code, own);
@@ -303,7 +333,7 @@ public final class RemoteDataset implements Dataset {
             throw unreachable(method, "no answer within " + timeout.toMillis() + " ms" + outcome(method));
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
-            if (cause instanceof java.net.http.HttpTimeoutException) {
+            if (cause instanceof HttpTimeoutException && !neverSent(cause)) {
                 throw unreachable(method, "no answer within " + timeout.toMillis() + " ms" + outcome(method));
             }
             String problem = cause instanceof IOException && cause.getMessage() != null
@@ -313,7 +343,7 @@ public final class RemoteDataset implements Dataset {
                 throw unreachable("RemoteDataset: the answer of the data server at " + url + " broke off (" + method
                         + "): " + problem + outcome(method));
             }
-            throw unreachable(method, cause instanceof ConnectException ? problem : problem + outcome(method));
+            throw unreachable(method, neverSent(cause) ? problem : problem + outcome(method));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw unreachable(method, "the thread was interrupted" + outcome(method));
@@ -346,6 +376,10 @@ public final class RemoteDataset implements Dataset {
             throw new IllegalArgumentException("A header for the data server at " + url + " has no "
                     + (name == null ? "name." : "value: " + name + ". Leave it out of the map instead."));
         }
+        if (HTTP_ITSELF.contains(name.toLowerCase(Locale.ROOT))) {
+            throw new IllegalArgumentException("The header " + name + " for the data server at " + url
+                    + " is part of how a request is sent, so it cannot be given.");
+        }
         try {
             request.setHeader(name, value);
         } catch (IllegalArgumentException e) {
@@ -356,6 +390,10 @@ public final class RemoteDataset implements Dataset {
         }
     }
 
+    private static boolean neverSent(Throwable problem) {
+        return problem instanceof ConnectException || problem instanceof HttpConnectTimeoutException;
+    }
+
     private RemoteDatasetUnreachableException unreachable(String method, String problem) {
         return unreachable("RemoteDataset: cannot reach the data server at " + url + " (" + method + "): " + problem);
     }
@@ -363,7 +401,7 @@ public final class RemoteDataset implements Dataset {
     /** Without an answer nobody here knows whether the server did what it was asked. */
     private static String outcome(String method) {
         return WRITES.contains(method)
-                ? ". Whether it was written is not known: read it back before you send it again."
+                ? ". It may have been carried out all the same: read it back before you send it again."
                 : "";
     }
 
@@ -373,7 +411,7 @@ public final class RemoteDataset implements Dataset {
 
     /** A server, or something in front of it, may repeat what it was sent. */
     private String withoutSecrets(String message, Map<String, String> given) {
-        String shown = token == null ? message : message.replace(token, "…");
+        String shown = token == null || token.length() < 4 ? message : message.replace(token, "…");
         for (String value : given.values()) {
             for (String part : value.split("\\s+")) {
                 // Anything shorter is no secret, and would be found in words.

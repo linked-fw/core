@@ -85,7 +85,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `validation` | done | `InvalidDataException`, with every problem | `ValueCases`, `InvalidDataTest` |
 | `validation.patterns` | done | `pattern = "^\\d+$"`, `patternFlags = "i"`: they mean what they mean in JavaScript | `ValueCases`, `PatternTest` |
 | `count` | done | `Person_.count()`, `select.count()` | `RawCases` |
-| `ask` | done | `Person_.exists(id)`, `select.exists()`, `Ask.node(ref)` | `RawCases` |
+| `ask` | done | `Person_.exists(id)`, `select.exists()`, `Ask.forNode(ref)` | `RawCases` |
 | `group-by` | done | `.groupBy("hobby").having("n", n -> n.gt(1)).orderBy("n", DESC)` | `GroupCases` |
 | `group-by.refusals` | done | refused by `groupBy` and by what follows it | `GroupCases` |
 | `triples` | done | `Triples.forNode(ref).withPredicate(ref).limit(10)` | `RawCases` |

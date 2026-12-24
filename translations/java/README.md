@@ -372,9 +372,10 @@ or a log.
 
 | Exception | Means |
 | --- | --- |
-| `RemoteDatasetUnreachableException` | No answer, or half of one. **A write may have been done all the same**: read it back before you repeat it. |
+| `RemoteDatasetUnreachableException` | No answer, or half of one. |
 | `RemoteDatasetUnauthorizedException` | The server does not know you (401) or does not allow it (403). |
 | `RemoteDatasetException` | The server refuses the query. `status()`, `code()` and `detail()` say why. |
+| any of these, with `mayHaveBeenDone()` | The request was sent and no answer of the server itself came back. **A write may have been carried out**: read it back before you repeat it. |
 | `AnswerException` | The answer does not fit the query. `field()` names what is wrong. An answer that is missing is never read as an empty one. |
 
 **What a data server does differently** from a store you own:
@@ -400,7 +401,7 @@ with a transaction of its own.
 
 - **In a dataset without transactions the queries run at once** and stay, also when a later one fails. A warning says so
   the first time. Whether a server has them is what its `ping` says.
-- When a commit gets no answer, `state()` is `UNKNOWN`, and `commit()` says so: all of it was written, or nothing. Read it
+- When a commit gets no answer of the server itself, `state()` is `UNKNOWN`, and `commit()` says so: all of it was written, or nothing. Read it
   back before you do it again.
 
 ## Results

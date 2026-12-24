@@ -17,10 +17,14 @@ import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TimeZone;
 import org.junit.jupiter.api.Test;
 
 /** What the rows of an answer are given as. */
@@ -189,6 +193,59 @@ class RowsTest {
                         () -> Person_.select(p -> p.name).forId("urn:p1").exec(other))
                 .getMessage();
         assertTrue(problem.contains("urn:p2"), problem);
+    }
+
+    @Test
+    void isANodeWhereverOneGoes() {
+        FakeDataset dataset = FakeDataset.answering("{\"id\":\"urn:p1\",\"name\":\"Moa\"}");
+        Person read = Person_.select(p -> p.name).forId("urn:p1").exec(dataset).orElseThrow();
+        Person made = Person_.create(p -> p.name("Moa")).exec(dataset);
+        for (Person node : List.of(read, made)) {
+            Ref ref = Ref.of("urn:p1");
+            assertEquals(
+                    Person_.select().forId(ref).toJson(),
+                    Person_.select().forId(node).toJson());
+            assertEquals(Person_.exists(ref).toJson(), Person_.exists(node).toJson());
+            assertEquals(Person_.delete(ref).toJson(), Person_.delete(node).toJson());
+            assertEquals(
+                    Person_.select().where(p -> p.bestFriend().eq(ref)).toJson(),
+                    Person_.select().where(p -> p.bestFriend().eq(node)).toJson());
+            assertEquals(
+                    Person_.update(p -> p.bestFriend(ref).addFriends(ref))
+                            .forId(ref)
+                            .toJson(),
+                    Person_.update(p -> p.bestFriend(node).addFriends(node))
+                            .forId(node)
+                            .toJson());
+        }
+    }
+
+    @Test
+    void keepsTheDayInEveryZone() {
+        TimeZone before = TimeZone.getDefault();
+        try {
+            for (String zone : List.of("America/Los_Angeles", "Europe/Amsterdam", "Pacific/Auckland")) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone));
+                LocalDate day = LocalDate.of(2024, 7, 1);
+                String written = "{\"@date\":\"2024-07-01T00:00:00.000Z\"}";
+                ZonedDateTime late = day.atTime(23, 30).atZone(ZoneId.of("America/Los_Angeles"));
+                for (String json : List.of(
+                        Metric_.create(m -> m.joinedOn(day)).toJson(),
+                        Metric_.create(m -> m.set("joinedOn", late)).toJson(),
+                        Metric_.create(m -> m.set("joinedOn", late.toOffsetDateTime()))
+                                .toJson(),
+                        Metric_.select().where(m -> m.joinedOn.eq(day)).toJson())) {
+                    assertTrue(json.contains(written), json);
+                }
+                FakeDataset dataset = FakeDataset.answering(
+                        "[{\"id\":\"urn:m1\",\"joinedOn\":{\"__dt\":\"2024-07-01T00:00:00.000Z\"}}]");
+                assertEquals(
+                        day,
+                        Metric_.select(m -> m.joinedOn).exec(dataset).get(0).joinedOn());
+            }
+        } finally {
+            TimeZone.setDefault(before);
+        }
     }
 
     @Test

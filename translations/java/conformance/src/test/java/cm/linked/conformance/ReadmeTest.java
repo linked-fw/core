@@ -139,4 +139,19 @@ class ReadmeTest {
                         + String.join("", queries) + "}\n");
         assertEquals(List.of(), Compiler.compile(sources).errors());
     }
+
+    @Test
+    void showsTheExampleInTheReport() throws IOException {
+        List<String> blocks = blocks("docs/report.md");
+        assertEquals(7, blocks.size());
+        for (String block : blocks) {
+            assertTrue(isInTheExample(block), block);
+        }
+        // The JSON in the report is what the example sends.
+        String report = Files.readString(Contract.LIBRARY.resolve("docs/report.md"));
+        String answers = Files.readString(
+                Contract.LIBRARY.resolve("examples/src/main/resources/com/acme/bikes/main.answers.txt"));
+        Matcher json = Pattern.compile("```json\n(.*?)\n```", Pattern.DOTALL).matcher(report);
+        assertTrue(json.find() && answers.contains(json.group(1)));
+    }
 }

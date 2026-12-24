@@ -129,6 +129,10 @@ public final class TestServer implements AutoCloseable {
         if (answer == null) {
             return false;
         }
+        if (answer.status() == 0) {
+            line.getOutputStream().write(answer.body().getBytes(StandardCharsets.ISO_8859_1));
+            return false;
+        }
         byte[] body = answer.body().getBytes(StandardCharsets.UTF_8);
         StringBuilder head = new StringBuilder("HTTP/1.1 " + answer.status() + " \r\n");
         Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);

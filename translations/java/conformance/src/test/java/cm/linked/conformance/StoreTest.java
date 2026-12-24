@@ -112,8 +112,12 @@ class StoreTest {
             return new TestServer.Answer(599, Map.of(), "\"a request too many\"");
         }
         JsonNode answer = exchange.get("answer");
-        if (answer.isTextual()) {
-            return null;
+        if (answer.textValue() != null) {
+            return switch (answer.textValue()) {
+                case "closed" -> null;
+                case "closed-in-headers" -> new TestServer.Answer(0, Map.of(), "HTTP/1.1 200 OK\r\ncontent-len");
+                default -> throw new IllegalArgumentException(answer.textValue());
+            };
         }
         Map<String, String> headers = new HashMap<>();
         answer.path("headers")
@@ -144,6 +148,18 @@ class StoreTest {
         if (step.has("error")) {
             RuntimeException problem = assertThrows(RuntimeException.class, call::get);
             checkError(step.get("error"), problem, base, closed);
+            if (step.has("library")) {
+                assertEquals(
+                        step.get("library").textValue().equals("unknown"),
+                        ((RemoteDatasetException) problem).mayHaveBeenDone());
+            }
+            return;
+        }
+        if (step.has("library")) {
+            // A rule for libraries, which the core does not follow.
+            assertTrue(assertThrows(RemoteDatasetException.class, call::get)
+                    .getMessage()
+                    .contains("an empty body"));
             return;
         }
         Object value;

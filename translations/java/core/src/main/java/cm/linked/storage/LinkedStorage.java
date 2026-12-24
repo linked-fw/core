@@ -7,7 +7,6 @@ import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -100,12 +99,17 @@ public final class LinkedStorage {
     /** Every dataset, each once: the default one first. */
     public static List<Dataset> getDatasets() {
         Routes now = routes;
-        LinkedHashSet<Dataset> all = new LinkedHashSet<>();
+        List<Dataset> all = new ArrayList<>();
         if (now.main != null) {
             all.add(now.main);
         }
-        all.addAll(now.byShape.values());
-        return List.copyOf(all);
+        for (Dataset own : now.byShape.values()) {
+            // Two datasets that say they are equal are still two.
+            if (all.stream().noneMatch(known -> known == own)) {
+                all.add(own);
+            }
+        }
+        return Collections.unmodifiableList(all);
     }
 
     /**
