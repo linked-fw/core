@@ -6,6 +6,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | --- | --- |
 | `done` | every case gives the JSON of the contract, or is refused where the contract refuses it |
 | `done, 1 n/a` | the same, but for a case that Rust cannot express |
+| `later` | not there yet: the sync of ontologies, and reading Turtle, which only that needs |
 
 ## Layer `dsl`
 

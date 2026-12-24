@@ -95,8 +95,8 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 - **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, follows no redirect and shows no token.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that gives each store the shapes of its data and writes only what changed, and catalogs of shapes read at run time.
 - One crate to add. No `unsafe`. Rust 1.88 or later.
-- All 1,349 cases of contract 1.10.4 are covered; one of them holds a string that Rust cannot. `FEATURES.md` has the list.
-- On purpose, an update or a delete with two targets is refused, and what core would lose without a word, such as a filter in some places, is an error that says how to write it instead.
+- Contract 1.10.5 is pinned. Of its 1,979 cases, 1,897 are covered: all but the 82 for the sync of ontologies. `FEATURES.md` has the list.
+- On purpose, an update or a delete with two targets is refused, and what core would still lose without a word, such as a filter in a nested field set, is an error that says how to write it instead.
 - Not in this change: SPARQL, stores, file storage, live queries, the server side, and the sync of ontologies.
 
 ## Details
@@ -105,20 +105,20 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 
 | | |
 | --- | --- |
-| Contract | 1.10.4, digest pinned in `contract.lock.json` |
-| Query cases with JSON | 1,007: 1,006 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode) |
-| Refused query cases | 167: 119 errors of `to_json()`, 46 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
-| Shapes cases | 175: 158 identical, 17 refused (16 at run time, 1 does not compile) |
-| Features | 104 of 104 |
+| Contract | 1.10.5, digest pinned in `contract.lock.json` |
+| Query cases with JSON | 1,051: 1,048 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
+| Refused query cases | 193: 139 errors of `to_json()`, 52 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
+| Shapes cases | 179: 162 identical, 17 refused (16 at run time, 1 does not compile) |
+| Other layers | results 129, routing 69, store 113, config 52, catalogs 28, ontologies 52 with five marked `untyped`, which a typed language cannot write, and the 31 of `sync` that are about shapes |
+| Not there yet | the sync of ontologies: 49 cases of `sync` and the 33 of `turtle` |
+| Features | 152 of 164 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
-Besides the corpus, an independent reviewer wrote 262 queries and shape checks against shapes of their own. 207 give the bytes of core, 19 are refused by both, and 16 do not compile here. 10 are refused here only: a count as an operand, a filter or an empty name that core would lose, empty ids, a fractional `order`. 8 are what core's builder cannot express, listed below, and 2 clear a required property, which core writes for `undefined` and refuses for `null`. None gives other bytes than core. Two of them name a node by a string that is no IRI, `"x"`, which is refused now; they are counted as written with `iri("x")`.
+Besides the corpus, an independent reviewer wrote 262 queries and shape checks against shapes of their own, with contract 1.10.4. 207 gave the bytes of core, 19 were refused by both, and 16 do not compile here. 10 were refused here only; core has since learned to write or to refuse most of them. 8 are what core's builder cannot express, listed below, and 2 clear a required property, which core writes for `undefined` and refuses for `null`. None gives other bytes than core. Two of them name a node by a string that is no IRI, `"x"`, which is refused now; they are counted as written with `iri("x")`.
 
 Patterns were compared with JavaScript on 20,000 random expressions and 240,000 texts, with the characters where the flag `i` is peculiar. A second comparison tried every pair of 43 parts such as `\w`, `[^\W]` and `\b` with the flags `i`, `u`, `iu` and `iv` on 423 texts. Besides the limits named below it left a lookbehind of `\W` together with `\B`, which misses a match before a character above U+FFFF.
 
 The shapes layer was compared with core on 43,000 random shapes with odd values (empty and non-ASCII texts, IRIs that Turtle cannot shorten, large and negative numbers, nested paths): Turtle, generated constraints and hash were equal, or both refused. That found two mistakes, now fixed: of two properties with one label the first counts, and an empty IRI is written where core writes it. A sync of four declared shapes against a store with changed, unchanged and orphaned shapes sent the same queries as core; the built-in shapes come in the order of the contract, which core only has when its modules are loaded in that order.
-
-The new layers, tested against contract commit 6e63293 and not pinned yet, are all met but for five marked `untyped`, which a typed language cannot write: ontologies 52, results 116, routing 69, store 87, config 52, catalogs 28, and the 31 cases of the layer `sync` that are about shapes.
 
 The example and some 60 other queries were run by hand against the reference server of the contract (commit 01516a5), with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
 
@@ -146,8 +146,8 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 6 | dates | no date crate in the standard library | small `DateTime` and `Date`; `chrono` and `time` as features | force one | the library stays light |
 | 7 | patterns | JavaScript patterns in validation | `regress` | `regex`, no look-around | another engine would refuse other values than core |
 | 8 | order of conditions | `condition & quantifier` | works; the quantifier is written first | compile error | rule K-g 4 |
-| 9 ⚠ | filter inside a path | core drops it in conditions, counts of conditions and computed values | refused, with the fix in the message | write what core writes | a lost filter gives wrong answers (K-g 2) |
-| 10 | count in an update | core writes the path in place of the count | refused | core's bytes | the stored value would be wrong (K-g 1) |
+| 9 | filter inside a path | it has no form before a property in a condition or a computed value | refused, as in core, with the fix in the message. Before a quantifier, `equals` and `preload_for`, and in a selected count, it is written | | contract 1.10.5 |
+| 10 | count as an argument, also in an update | | written, as in core | | contract 1.10.5 |
 | 11 | nested field sets | core drops computed values, counts, sub-selects and names, and misplaces a filter | refused, with a sub-select as the fix | core's bytes | K-g 1 and 2 |
 | 12 | merged field sets | core keeps one computed value or sub-select per path and drops the others | refused when what is dropped differs | core's bytes | K-g 2 |
 | 13 | set and add at once | an object cannot have both in core | refused | the last wins | silent loss of data |
@@ -164,20 +164,19 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 24 | sync | orphans | stay unless asked; asking it of the sync of one shape is refused | silently ignored | deleting is explicit |
 | 25 | patterns | which text matches | as JavaScript does without the `u` flag, on UTF-16 | on characters | equal answers in all libraries |
 | 26 ⚠ | depth | a query that nests without end overflows the stack | refused beyond `MAX_DEPTH`, 256 levels, and 100,000 operations | iterative code everywhere | an error in place of a crash, on a thread of 2 MB in a debug build; lists of values have no limit |
-| 27 | counts | a count after a property, `m.count() + m.scores().size()`, is lost in core | refused; the count goes first | core's bytes | K-g 1 |
 | 28 | registry | two shapes with one IRI | an error that names both types, when registering, syncing and writing Turtle | the first or the last wins | a sync would replace one by the other |
 | 29 | registry | a cast to a shape for the class that is not registered | refused | written with the cast | the bytes would change when the shape is registered |
 | 30 | sync | nothing registered but the built-in shapes | an error | an empty sync | it is a forgotten `register`, and with orphans it would delete all |
 | 31 | contexts | core resolves a context at the call, or in `remove` when serialized | a context is a value: a query keeps the one it was given | a global store | the cases about later changes are written with the context that results; requests cannot mix |
-| 32 | transactions | a step after `in_transaction` loses the transaction in core | there is none: it is the last step | an error at run time | seen while typing |
+| 32 | transactions | a step after `in_transaction` | keeps the transaction, also when it makes a count or a grouping of the query | a type of its own without steps, as before | contract 1.10.5 |
 | 33 | public types | adding to them later | data and enums are `#[non_exhaustive]`; traits that are only for use are sealed | open | room for the next contract |
 | 34 | patterns | the engine folds cases by Unicode; JavaScript compares upper case | the pattern is written out, `[kK]`, before it is compiled | another engine | a pattern that refers back to a group, `\1`, keeps the folding of the engine: with `i` it takes the Kelvin sign for `k` |
 | 35 ⚠ | patterns | `regress` loops without end on a repeat of a part that can be empty inside another repeat: `(?:(?:b\|)?)*Q` with the value `b` takes all memory; 0.12 does too | refused when the shape is checked, also where the engine would have ended | a step limit, which the engine does not have | the value comes from users, and one could stop the process. Core accepts these patterns |
-| 36 | contexts | `user.friends().size()`, and `max()` and `min()` of several values: core writes the path without the context, so it counts for each node found | refused | core's bytes | K-g 1 |
+| 36 | contexts | `user.friends().size()` | written in conditions and refused when selected, both as in core; `max()` and `min()` of its values are refused | | contract 1.10.5 |
 | 37 | depth | a function that calls itself inside closures, `some` in `some`, fills the stack before anything is built | closures of queries nest `MAX_DEPTH` deep, counted for each thread; the next one is not called | leave it | the same error as for other deep input |
-| 38 ⚠ | conditions | a path of an outer node inside `some`, `every` or `none` is read off the member (`where.quantifiers/outer-path`), so an update or a delete touches other nodes than it says | core's bytes in a select, with a warning in the README; refused in the condition of an update or a delete, also at run time shapes and at any depth | core's bytes everywhere | a wrong delete cannot be undone. Every closure's node has a number that its paths carry until the query is written |
+| 38 ⚠ | conditions | a path of an outer node inside `some`, `every` or `none` is read off the member (`where.quantifiers/outer-path`), so the query is about other nodes than it says | refused everywhere, as core does now, also with shapes known at run time and at any depth | | it would ask something else. Every closure's node has a number that its paths carry until the query is written |
 | 39 | selections | two fields with one name in the result, `(p.name().named("x"), p.age().named("x"))`, or a name that another field has as its property: one value is lost | refused, naming both; the same property twice without a name stays, as in `select.fields/duplicate` | leave it | K-g 2: core's named fields are the keys of an object, which cannot repeat |
-| 40 | contexts | a property of a context without a value, `user.name()` | refused, as in core | written by name | the receiver knows neither the node nor its shape |
+| 40 | contexts | a property of a context, `user.name()` | written by name, with a value or without one, with a cast when the shape of the query lacks the property | refused without a value, as before | contract 1.10.5: the shape is enough |
 | 41 | sync | only the built-in shapes are registered | refused with `Orphans::All` alone, which would delete every other shape; the other scopes delete nothing and do what core does | refuse every sync | the same rule in every library |
 | 42 | graphs | the contract writes `text` before `mediaType` when the caller does | `Content::turtle(…).text_first()` | not expressible | every envelope of the contract can be made |
 | 43 | patterns | with `i` and `u`, the engine leaves U+017F and U+212A out of `\w`, and with `v` folds nothing beyond ASCII | `\w`, `\W`, `\b` and `\B` are written out, and `v` is compiled with `u` | another engine | the same data as core |
@@ -185,7 +184,7 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 45 | ontologies | a module of terms per vocabulary | the macro `ontology!`, which writes constants; its data files become part of the program | a struct with a method for each term; reading files at run time | constants work in attributes, and a wrong term does not compile |
 | 46 | rows | what a select answers | `Row` with `id` and the selected types: a tuple, or a struct with the names of `fields!`; `T`, `Option<T>`, `Vec<T>` as the shape says; a path through a relation is one flat `Vec` | nested rows as in JSON | reads like the closure that selected it |
 | 47 ⚠ | rows | an answer lacks what the shape requires, or has another type | an error that names the field | a default, or `Option` everywhere | data that breaks its shape must not look like data that keeps it. Select `.untyped()` to read it all the same |
-| 48 | rows | an answer about another node than the one asked for | an error, for `for_` in selects, updates and upserts. Not for a create: the contract has stores that answer it with an id of their own | believe it | it would be taken for the right node |
+| 48 | rows | an answer about another node than the one asked for | an error, for `for_` in selects, updates and upserts. For a create, decision 91 | believe it | it would be taken for the right node |
 | 49 | writes | what a write to many answers | `()`, as a server does not know how many | its JSON | nobody reads a count that is not there |
 | 50 | routing | shapes as arguments | type arguments, `set_dataset_for_shapes::<(A, B)>(dataset)` | a list of `Person::shape()` | a type is no value in Rust, and this cannot name what is no shape |
 | 51 | routing | one state for the program | `LinkedStorage`, and `Storage` as a value | only one of them | tests run side by side, tenants stay apart |
@@ -216,7 +215,7 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 76 | transactions | a query that is not valid, or a context without a value | not sent, and the transaction stays open; an answer that does not fit ends it | end it in both | as core; nothing happened in the store |
 | 77 | transactions | an unknown commit after one that counted | `Failed`, and the error names both stores | `Unknown` | contract 01516a5 |
 | 78 | remote | a context in a query | its node is sent. The value is the one that `with_value` gave, as there is no store of contexts. A property of a context is refused | the name | the server has contexts of its own |
-| 79 | remote | a select with a context without a value | an empty list or `None` | `null` for both, as core | the types of the rows |
+| 79 | contexts | a select about a context without a value | an empty list or `None`; a count is 0, an ask `false` | `null` for a list, as core | the types of the rows. A program that must tell the two apart looks at the context first |
 | 80 | writes | the answer of a create or update | `Stored`: `read(\|p\| …)` gives typed values, and it is the JSON as well | a row with an `Option` for every property | only what was written is in it, and this says so |
 | 81 | shapes | patterns from data | at most 10,000 bytes, 500 alternatives, 50 groups in each other, 5 that look around; a chain of `extends` has at most 100 shapes | no limit | the engine overflows the stack, which ends the process |
 | 82 ⚠ | catalogs | they stay in memory | one that is refused no longer does; one that is made takes about 1 KB for each property, for good | a way to drop one | queries hold plain references to its shapes. Freeing one safely needs counted references in every path and shape, a change of the whole API |
@@ -228,39 +227,40 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 88 | transactions | taken back, and a store without transactions keeps a write | `Failed`; `rollback()` is still `Ok` | `RolledBack`, as core | the rule for libraries of contract 1.10.6 |
 | 89 | transactions | one inside the function of another | independent, with a warning | refuse it | `begin()` gives no error, and a second storage may be meant. A `Transaction` itself has no `begin` |
 | 90 | remote | a user token or proof with letters outside ASCII or white space around it | not sent, as when there is none, with a warning | send it as it is | it would arrive as another. White space around the token of the program is dropped, as the contract says |
-| 91 | writes | a create with an id of its own, answered with another | an error, as for an update | accept it | it is about another node |
+| 91 | writes | a create with an id of its own, answered with another | an error, as for an update, but in `RemoteDataset` only, and the write may have been carried out | in every dataset; accept it | it is about another node. The routing cases of 1.10.5 have stores that answer so |
+| 92 | dates | a moment for a property that holds days, `birthDate = 2020-01-01T10:00Z` | refused, in data and in comparisons; midnight UTC is that day | cut the time off, as core | the caller has two facts and one would be lost |
+| 93 | shapes | which prefixes count in a path that is stored | those that are loaded, then the well-known ones the library brings (`rdf`, `rdfs`, `owl`, `sh`, `xsd`) | loaded ones only | they are written that way in declarations, and mean one thing |
+| 94 | contexts | what the error for a context without a value is | `UnresolvedContextError`, with `context()` and the words of core | an error of the dataset | the program can ask for a login |
+| 95 | shapes | `language_in` and `unique_lang` on a property that is no text | an error of the shape | recorded | they could never hold |
+| 96 | routing | the cases of 1.10.5 say `rolledBack` where a store without transactions keeps a write, and the rule for libraries says failed | the rule. The test lists the five cases by name | the cases | the coordinator of the libraries decided it, and 1.10.6 will say it in the cases |
+| 97 | contract | the 82 cases for the sync of ontologies | listed as `later` in `FEATURES.md`; the suite prints them on each run and allows that word for these features only | leave them out in silence | nobody should take them for done |
+| 98 | sync | an IRI that no store takes, `https://example.org/not one`, in a shape | refused before the delete of its task is sent | found by the store, after the delete | the shape would be gone |
+| 99 | catalogs | a shape extends one that the catalog lacks | it has its own properties, a warning in the log, and the store of that parent | refused, as before | contract 1.10.5 routes such shapes |
 
 ### Beyond core
 
 Core's builder refuses these or fails on them. Its `fromJSON` reads what this library writes and writes the same bytes again.
 
 - `condition & quantifier` and `condition | quantifier`.
-- A property where core takes literals or computed values only: `one_of((user.name(), "z", p.hobby()))`, `concat((p.name(), "a"))`, `contains(p.hobby())`, `m.count() + 1 - m.rating()`, and a count among them, `one_of((p.friends().size(), 1))`.
-- Two counts compared: `p.friends().size().gt(p.nick_names().size())`.
+- A property of a context in a list, `one_of((user.name(), "z", p.hobby()))`, and arithmetic with a count in front, `p.friends().size() + 1`.
 - A filter on the values of a literal property: `p.nick_names().where_(|n| n.equals("x"))`.
 - A cast after a filter or below another multi-valued relation: `p.friends().pets().as_::<Dog>()`.
 - A property of nodes and literals compared with a literal: `p.sources().literal().equals("x")`.
 
 ### Found in core and in the contract
 
-- The routing cases answer `create/with-id` with another id than the one given.
-- `Article.update((a) => ({wordCount: a.wordCount.plus(a.sections.size())}))` writes `["+",{"@path":"wordCount"},{"@path":"sections"}]`: the count is gone. In a condition it is written.
-- `fromJSON` cannot read `{"@path":"isRealPerson"}` as a condition ("Property '@path' not found"), which core writes for `p.isRealPerson.not()` and which `where.logic/boolean-property-not` and `boolean-property-or` record.
-- `p.friends.pets.as(Dog).some(…)` and `p.pluralTestProp.where(…).pets.as(Dog)` fail with "Cannot read properties of null (reading 'getLeastSpecificShape')".
-- `FieldSet.for(Person, [{friends: FieldSet.for(Person, (p) => [p.friends.where(…).name])}])` writes `"whereIndex":2`, the segment `name`; the filter is on 1. Computed values, counts, sub-selects and names in the inner set are dropped. Both are refused here.
-- `FieldSet.merge` and `.add` tell fields apart by path, so of `name.strlen()` and `name.ucase()`, or of two sub-selects on `friends`, the second is dropped.
-- Computed fields leave `as(Dog)` out of the path (`expr.fields/cast`), conditions keep it (`where.cast/computed`).
-- `select.size/label`: the label given with `.size().as('howMany')` is dropped.
-- A context path of two steps, `user.bestFriend.name`, is written as `"@path":"name"`.
-- SPEC says of a node comparison that it takes "a path"; core refuses `p.bestFriend.equals(p)` and takes paths in `oneOf` only.
-- `fixtures.counts/count-by-context-subject` needs the context `user` to be `p3`, which the case does not say.
-- A property with `pattern: /x/i` is synced as `sh:pattern "x"` without `sh:flags`, so the store has a stricter rule than the declaration. The contract records it, and this library writes the same.
+Still so in 1.10.5; what was fixed since 1.10.4 is not listed.
+
+- The routing cases answer `create/with-id` with another id than the one given, and five of them say `rolledBack` where a write stays (decision 96).
+- `p.friends.pets.as(Dog)` and `p.pluralTestProp.where(…).pets.as(Dog)` fail with "Cannot read properties of null (reading 'getLeastSpecificShape')".
+- `p.bestFriend.equals(p)` and `p.bestFriend.equals(p.bestFriend.bestFriend)` fail in `JSON.stringify` with "Converting circular structure to JSON", not when they are made.
+- A filter in a nested field set, `[{friends: FieldSet.for(Person, (p) => [p.friends.where(…).name])}]`, is written with `"whereIndex":2`, the segment `name`; it is on 1. SPEC lists it under "What a library may refuse", and it is refused here.
 
 ### Known limits
 
 - An `xsd:decimal` is an `f64` here, so an answer keeps about 15 digits of it.
 - An answer with a number that no `f64` holds, `1e400`, is refused with its place in the text and not with the name of its field.
-- A property of a context, `user.name()`, is looked up by the reader of core on the shape of the query, not on that of the context, so a server may refuse the query or read another property when the two differ. The README says so.
+- A property of a context cannot be sent through a data server: the server knows its own contexts only.
 - A pattern that repeats a part that can be empty inside another repeat is refused (decision 35). Of 66,428 random patterns with nested repeats, 35,783 are refused, and none of the others ran away on seven short texts under a limit of 600 MB.
 - A pattern such as `(a+)+$` takes exponential time on a value that does not fit, as it does in JavaScript. The engine has no limit of steps to stop it.
 - With the flag `i` and one of `u` and `v`, a property class that is about case, such as `\p{Lu}`, takes the listed characters only; JavaScript takes their other case too, so data that core accepts can be refused. `[A-Z]`, `\w` and `\p{L}` are right.
@@ -269,6 +269,7 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 
 ### Left for later
 
-- The sync of ontologies.
+- The sync of ontologies, and reading Turtle, which it needs.
+- A way to drop a shape catalog (decision 82).
 - A sync of whole graphs without `async`. What it sends next depends on each answer; a dataset whose futures are ready at once does it.
 - Names for publishing on crates.io (`publish = false` now).

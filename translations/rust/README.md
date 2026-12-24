@@ -178,9 +178,11 @@ struct Survey {
 let query = Survey::select(|s| (s.amount(), s.some().this().size()));
 ```
 
-`path` also takes a list of terms that follow each other, `[ex::author, ex::name]`, and the functions of `linked_core::path`, such as `inv` and `seq`. A string is an IRI in full or a path in SPARQL notation: a prefixed name in it is stored as it is written, so it matches no data.
+`path` also takes a list of terms that follow each other, `[ex::author, ex::name]`, and the functions of `linked_core::path`, such as `inv` and `seq`. A string is an IRI in full or a path in SPARQL notation. A prefixed name in it, `"schema:knows/schema:name"`, is written in full when the shape goes into a store, into Turtle or into its hash, so load its prefix before a sync. An unknown one is refused then.
 
-`extends` inherits the properties of another shape, and their methods. A property that is declared again stands alone: repeat the pattern, lengths, ranges and `in` that should still hold.
+`extends` inherits the properties of another shape, and their methods. A property that is declared again stands alone: repeat the pattern, lengths, ranges and `in` that should still hold. With `disallow` it takes no value at all.
+
+`language_in = ["en", "nl"]` and `unique_lang` go into the shape in the store. This library does not check them: a string here has no language.
 
 A `pattern` means what it means in JavaScript, because that is what the other libraries check, and it is written without delimiters. Three limits, as the values it meets come from your users:
 
@@ -472,6 +474,8 @@ let others =
     Person::select(|p| p.name()).where_(|p| !(p.name().equals("Moa") & p.hobby().equals("Chess"))).await?;
 ```
 
+The same holds in an update or a delete: `delete_where(|p| !p.status().equals("active"))` also deletes the nodes without a status. Of several values, `p.knows().name().equals("Moa")` asks whether one fits, and its negation whether none does.
+
 `p.hobby().not_equals("Chess")` is a comparison too: it is false for a person without a hobby. A condition takes no `Option`: a value that is missing in your program adds no condition, as in the example below.
 
 #### Outer where chaining
@@ -592,7 +596,9 @@ let nested = Person::select(|p| p.name()).where_(|p| p.best_friend().name().strl
 Person::update(|p| p.status().set("archived")).where_(|p| p.age().plus(10).gt(65)).await?;
 ```
 
-A count stands in front of a property in a comparison or a sum, `p.knows().size().gt(p.age())`; behind one it is refused, because the wire would lose that it is a count.
+A count can stand on both sides: `p.knows().size().gt(p.age())`, `p.age().lt(p.knows().size())`. A property that is an argument of a function, or stands behind a comparison, has one value.
+
+`p.knows().where_(…)` is a filter. In a condition or a computed value it needs `some`, `every`, `none` or `equals` right behind it. Elsewhere, as in `p.knows().where_(…).name().equals(…)`, it is refused: put its condition into `some`. A selected count, `p.knows().where_(…).size()`, keeps it.
 
 #### The module `expr`
 
@@ -644,9 +650,9 @@ let user = Person::context("user").with_value("https://my.app/user1");
 let ctx = Person::select(|p| p.name()).where_(|p| p.best_friend().equals(&user)).await?;
 ```
 
-A `RemoteDataset` sends the node in place of the name, because its server has contexts of its own. So a property of a context, as below, cannot be sent to it: read the value first. A context without a value is not sent: a select finds nothing, anything else is an error.
+A `RemoteDataset` sends the node in place of the name, because its server has contexts of its own. So a property of a context, as below, cannot be sent to it: read the value first. A context without a value is not sent. A select, count or question about its node finds nothing: `None`, an empty list, 0, `false`. Anything else is an `UnresolvedContextError`, which names the context.
 
-A context is a value, written by its name where that is enough. There is no store of contexts for the whole program, so two requests cannot see the values of each other. Compare with the context itself where you can. A property of its own, `user.name()`, needs a context with a value, and the receiver looks it up on the shape that the query is about, not on that of the context. Of a longer path, `user.best_friend().name()`, the wire keeps the last step only.
+A context is a value, written by its name where that is enough. There is no store of contexts for the whole program, so two requests cannot see the values of each other. Compare with the context itself where you can. A store that knows the context also takes a property of it, to compare with or to select, `user.name()`, and the count of one with several values in a condition, `user.knows().size()`. One step only: for `user.best_friend().name()`, make a context for the friend.
 
 #### Preload
 
@@ -696,7 +702,7 @@ Person::update(|p| {
 Person::upsert(|p| p.name().set("Moa")).for_("https://my.app/moa").await?;
 ```
 
-An update, an upsert or a delete has one target: a node, all of them, or a condition. A second one is refused, so that none is lost without a word. Only conditions add up.
+An update, an upsert or a delete has one target: a node, all of them, or a condition. A second one is refused, so that none is lost without a word. Only conditions add up, and `for_all()` may be narrowed by a `where_` behind it. To change one node if a condition holds, name it in the condition: `where_(|p| p.equals(iri("https://my.app/node1")) & p.status().equals("new"))`.
 
 #### Delete
 
@@ -717,7 +723,7 @@ An id given as a string is a whole IRI, or a name with a [loaded prefix](#prefix
 
 ### Inner nodes
 
-**A path inside `some`, `every`, `none` or an inner `where_` starts at the inner node.** The wire has no way to point back to the outer one: in `p.knows().some(|f| f.name().equals(p.name()))` the store reads both names off the friend. A select writes it, as core does. In the condition of an update or a delete it is refused, because other nodes would be changed or deleted: put what does not depend on the friend outside, `p.knows().some(…) & p.name().equals("Moa")`.
+**Inside `some`, `every`, `none`, an inner `where_` or a sub-select, use the paths of the inner node only.** The wire has no way to point back to the outer one, so `p.knows().some(|f| f.name().equals(p.name()))` is refused. Put what does not depend on the friend outside: `p.knows().some(…) & p.name().equals("Moa")`.
 
 ## Queries made at run time
 
