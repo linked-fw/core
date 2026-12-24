@@ -796,6 +796,7 @@ export function registerPropertyShape(
   }
   if (existing) {
     Object.assign(existing, propertyShape);
+    if (inherited) validateOverrideTightening(shape, inherited, existing);
     return existing;
   }
   propertyShape.id = childIri(shape.id, propertyShape.label);
@@ -894,8 +895,9 @@ const validateOverrideTightening = (
   shape: NodeShapeData,
   base: PropertyShapeData,
   override: PropertyShapeData,
+  ancestors: NodeShapeData[] = getSuperShapes(shape),
 ) => {
-  const widening = overrideWidenings(base, override)[0];
+  const widening = overrideWidenings(base, override, ancestors)[0];
   if (widening) {
     throwOverrideError(shape, override, widening.reason);
   }
@@ -920,7 +922,7 @@ const checkDeferredValueShape = (override: PropertyShapeData) => {
   const deferred = flags[DEFERRED_BASE_SYMBOL];
   if (!deferred) return;
   delete flags[DEFERRED_BASE_SYMBOL];
-  const widening = overrideWidenings(deferred.base, override, new Set(['valueShape']))[0];
+  const widening = overrideWidenings(deferred.base, override, [], new Set(['valueShape']))[0];
   if (widening) {
     throwOverrideError(deferred.shape, override, widening.reason);
   }
@@ -1190,7 +1192,9 @@ export function disallowProperty(
 ) {
   onShapeSetup(
     target.constructor,
-    (shape: NodeShapeData) => {
+    (setUp: NodeShapeData) => {
+      // Pending decorators are kept on the class, and found through a super class that is set up later.
+      const shape = Object.prototype.hasOwnProperty.call(target.constructor, 'shape') ? (target.constructor as typeof Shape).shape : setUp;
       const superClass = Object.getPrototypeOf(target.constructor) as typeof Shape;
       const superNodeShape = superClass.shape;
       const superPropertyShape = getPropertyShapeData(
@@ -1208,6 +1212,8 @@ export function disallowProperty(
       clonedPropertyShape.maxCount = 0;
       // Stated here: without the mark the inherited `maxCount` would be put back.
       (clonedPropertyShape as unknown as ExplicitFlags)[EXPLICIT_MAX_COUNT_SYMBOL] = true;
+      // Checked against the super class: a sub-shape set up before it does not know it as its super-shape.
+      validateOverrideTightening(shape, superPropertyShape, clonedPropertyShape, [superNodeShape, ...getSuperShapes(superNodeShape)]);
       registerPropertyShape(shape, clonedPropertyShape);
     },
     '',
