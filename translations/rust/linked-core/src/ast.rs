@@ -1,5 +1,6 @@
 //! What a computed value or a condition is made of, before it is written as JSON.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use crate::date::DateTime;
@@ -8,6 +9,21 @@ use crate::meta::{PropertyMeta, ShapeMeta};
 
 /// The properties of a path, from the subject on. Empty: the subject itself.
 pub type Segments = Vec<&'static PropertyMeta>;
+
+/// Which node a path starts at. The wire does not carry it: there, a path starts at the innermost
+/// node. Every closure gets a node with a scope of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Scope(u64);
+
+impl Scope {
+    /// The innermost node, whichever that is.
+    pub const INNERMOST: Scope = Scope(0);
+
+    pub fn next() -> Scope {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        Scope(LAST.fetch_add(1, Ordering::Relaxed) + 1)
+    }
+}
 
 #[derive(Clone, Debug)]
 #[doc(hidden)]
@@ -19,7 +35,7 @@ pub enum Ast {
     Node(String),
     /// A context, or the property with this label read off it.
     Context(String, Option<String>),
-    Path(Segments),
+    Path(Segments, Scope),
     /// An operator, a function or an aggregate with its arguments.
     Call(&'static str, Args),
     /// A condition on the members of a relation.
@@ -90,8 +106,12 @@ pub enum Logic {
 #[derive(Clone, Debug)]
 pub struct Quantified {
     pub path: Segments,
+    /// The node the path starts at.
+    pub scope: Scope,
     /// The shape the members are read as.
     pub member: &'static ShapeMeta,
+    /// The member that the predicate is about.
+    pub member_scope: Scope,
     pub predicate: Ast,
     pub negated: bool,
     /// Conditions on the node the relation belongs to, folded from the left.
@@ -100,9 +120,14 @@ pub struct Quantified {
 }
 
 impl Quantified {
-    pub fn new(path: Segments, member: &'static ShapeMeta, predicate: Ast, negated: bool) -> Self {
+    pub fn new(
+        (path, scope): (Segments, Scope),
+        (member, member_scope): (&'static ShapeMeta, Scope),
+        predicate: Ast,
+        negated: bool,
+    ) -> Self {
         let size = Size::around([predicate.size()]);
-        Quantified { path, member, predicate, negated, chain: Vec::new(), size }
+        Quantified { path, scope, member, member_scope, predicate, negated, chain: Vec::new(), size }
     }
 
     /// The condition with one more link at its end.
@@ -153,9 +178,10 @@ impl Ast {
     pub fn negated(self) -> Ast {
         match self {
             Ast::Quantified(quantified) => {
-                let Quantified { path, member, predicate, negated, chain, .. } =
+                let Quantified { path, scope, member, member_scope, predicate, negated, chain, .. } =
                     Arc::unwrap_or_clone(quantified);
-                let mut opposite = Quantified::new(path, member, predicate, !negated);
+                let mut opposite =
+                    Quantified::new((path, scope), (member, member_scope), predicate, !negated);
                 for (logic, link) in chain {
                     let logic = if logic == Logic::And { Logic::Or } else { Logic::And };
                     let link = match link {
@@ -199,9 +225,36 @@ impl Ast {
     /// Whether it holds the number of values of a property.
     pub fn counts_a_path(&self) -> bool {
         match self {
-            Ast::Call("count", args) => matches!(&args[..], [Ast::Path(path)] if !path.is_empty()),
+            Ast::Call("count", args) => matches!(&args[..], [Ast::Path(path, _)] if !path.is_empty()),
             Ast::Call(_, args) => args.iter().any(Ast::counts_a_path),
             _ => false,
+        }
+    }
+
+    /// A path inside a condition on members that starts at another node than the member, and the
+    /// relation the members are of. The store reads such a path off the member.
+    pub fn outer_path(&self) -> Option<(&Segments, &Segments)> {
+        self.outer_path_among(None)
+    }
+
+    fn outer_path_among<'a>(
+        &'a self,
+        members: Option<(&'a Segments, Scope)>,
+    ) -> Option<(&'a Segments, &'a Segments)> {
+        let outer = |path: &'a Segments, scope: Scope| {
+            let (relation, member) = members?;
+            (scope != member && scope != Scope::INNERMOST).then_some((path, relation))
+        };
+        match self {
+            Ast::Path(path, scope) => outer(path, *scope),
+            Ast::Call(_, args) => args.iter().find_map(|arg| arg.outer_path_among(members)),
+            Ast::Quantified(quantified) => {
+                let Quantified { path, scope, member_scope, predicate, chain, .. } = &**quantified;
+                outer(path, *scope)
+                    .or_else(|| predicate.outer_path_among(Some((path, *member_scope))))
+                    .or_else(|| chain.iter().find_map(|(_, link)| link.outer_path_among(members)))
+            }
+            _ => None,
         }
     }
 
@@ -215,7 +268,7 @@ impl Ast {
         match self {
             Ast::Call("count" | "min" | "max", _) => false,
             Ast::Call(_, args) => args.iter().any(Ast::reads_outside_aggregates),
-            Ast::Path(_) => true,
+            Ast::Path(..) => true,
             _ => false,
         }
     }

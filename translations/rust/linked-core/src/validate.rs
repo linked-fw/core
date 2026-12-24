@@ -77,7 +77,7 @@ fn property(
             return;
         }
         Action::Edit { add, .. } => add.as_deref().unwrap_or_default(),
-        Action::Set(Data::Value(Ast::Context(..) | Ast::Call(..) | Ast::Path(_))) => return,
+        Action::Set(Data::Value(Ast::Context(..) | Ast::Call(..) | Ast::Path(..))) => return,
         Action::Set(Data::List(members)) => {
             if property.is_list() {
                 problems.extend(members.iter().filter_map(|member| list_member(property, member)));

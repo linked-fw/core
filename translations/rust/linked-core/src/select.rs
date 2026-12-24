@@ -106,6 +106,14 @@ impl Field {
         }
     }
 
+    /// What it reads, for a message.
+    pub(crate) fn described(&self) -> String {
+        match self.segments() {
+            [] => "a computed value".to_owned(),
+            path => format!("'{}'", crate::handle::labels(path)),
+        }
+    }
+
     /// The path of the field; empty for a computed one.
     pub(crate) fn segments(&self) -> &[&'static PropertyMeta] {
         match &self.item {

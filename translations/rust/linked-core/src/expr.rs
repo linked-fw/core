@@ -18,7 +18,7 @@
 use std::marker::PhantomData;
 use std::ops;
 
-use crate::ast::{Ast, Logic};
+use crate::ast::{Ast, Logic, Scope};
 use crate::date::{Date, DateTime};
 use crate::handle::{Context, Count, Exists, Node, One, Prop};
 use crate::iri::Iri;
@@ -422,7 +422,7 @@ impl Typed for Count {
 /// the first is a property, and writes the path alone.
 pub(crate) fn beside<K>(name: &'static str, value: Ast, other: impl Operand<K>) -> Ast {
     match &value {
-        Ast::Path(path) if other.is_count() => Ast::Invalid(format!(
+        Ast::Path(path, _) if other.is_count() => Ast::Invalid(format!(
             "A count cannot follow the property '{}': the wire would lose that it is a count. Put the count \
              first: `p.friends().count() + p.score()`, or `p.friends().count().lt(p.score())` for \
              `p.score().gt(p.friends().count())`.",
@@ -779,7 +779,7 @@ pub fn now() -> Expr<Moment> {
 
 /// How many nodes there are; in a grouped select, how many each group has.
 pub fn count() -> Expr<Number> {
-    Expr::call("count", [Ast::Path(Vec::new())])
+    Expr::call("count", [Ast::Path(Vec::new(), Scope::INNERMOST)])
 }
 
 /// Texts one after the other, at least two: `concat((p.name(), " & ", p.hobby()))`.

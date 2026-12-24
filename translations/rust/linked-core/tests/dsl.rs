@@ -8,8 +8,8 @@ use std::task::{Context as TaskContext, Poll, Waker};
 
 use linked_core::{expr, prelude::*, registry};
 use linked_core::{
-    fields, nested, Anything, Context, Dataset, Date, DateTime, FieldSet, QueryKind, Request, Resource,
-    Select,
+    fields, nested, Anything, Context, Dataset, Date, DateTime, Delete, FieldSet, One, QueryKind, Request,
+    Resource, Select,
 };
 
 #[derive(Shape)]
@@ -598,4 +598,72 @@ fn several_values_of_a_context_are_not_summed_up() {
     ] {
         assert!(refusal(query).contains("A path that starts at a context"));
     }
+}
+
+/// The store would read the path off the friend and change other people than the query says.
+#[test]
+fn a_path_of_an_outer_node_does_not_choose_what_is_changed() {
+    fn both<T: expr::Condition>(
+        condition: impl Fn(<Person as Shape>::Fields<Person, One>) -> T,
+    ) -> [String; 3] {
+        assert!(Person::query().filter(&condition).to_json().is_ok(), "a select writes it as core does");
+        [
+            refusal(Person::delete_where(&condition)),
+            refusal(Person::delete_where(|p| p.name().eq("x")).filter(&condition)),
+            refusal(Person::update(|p| p.name().set("x")).filter(&condition)),
+        ]
+    }
+    let refused = [
+        both(|p| p.friends().any(|f| f.name().eq(p.name()))),
+        both(|p| p.friends().all(|f| f.name().len().gt(p.name().len()))),
+        both(|p| p.friends().none(|_| p.name().eq("x"))),
+        both(|p| p.friends().any(|_| p.friends().count().gt(1))),
+        both(|p| p.friends().any(|_| p.eq(iri("urn:x")))),
+        both(|p| p.friends().any(|f| f.partner().is_in((p.partner(),)))),
+        both(|p| p.friends().any(|_| p.friends().any(|g| g.name().eq("x")))),
+        both(|p| p.friends().any(|f| f.friends().any(|g| g.name().eq(f.name())))),
+        both(|p| p.friends().any(|f| f.name().eq("x") & !p.friends().any(|g| g.name().eq("y")))),
+        both(|p| p.name().eq("x") & p.friends().any(|f| f.name().eq(p.name()))),
+        both(|p| !p.friends().any(|f| f.name().eq(p.name()))),
+    ];
+    for text in refused.iter().flatten() {
+        assert!(text.contains("The condition on the members of 'friends' uses"), "{text}");
+        assert!(text.contains("of an outer node") || text.contains("an outer node itself"), "{text}");
+    }
+    registry::register::<Person>().unwrap();
+    let dynamic = Delete::where_from_iri(Person::shape().id(), |p| {
+        p.nodes("friends").any(|f| f.value("name").eq(p.value("name")))
+    });
+    assert!(refusal(dynamic).contains("'name' of an outer node"));
+}
+
+#[test]
+fn a_condition_on_the_members_alone_chooses_what_is_changed() {
+    let query = Person::delete_where(|p| {
+        let named = p.name().eq("x");
+        p.friends().any(|f| f.friends().any(|g| g.name().eq(g.name())) & f.this().is_defined()) & named
+    });
+    query.to_json().unwrap();
+    Person::delete_where(|p| !p.friends().all(|f| f.cast::<Employee>().name().eq(f.name())))
+        .to_json()
+        .unwrap();
+    Person::delete_where(|p| p.friends().eq(iri("urn:x"))).to_json().unwrap();
+    let user = Person::context("user");
+    Person::delete_where(|p| p.friends().any(|f| f.name().eq(user.name()))).to_json().unwrap();
+}
+
+#[test]
+fn two_fields_do_not_share_a_name() {
+    let twice = "Two fields have the name \"x\" in the result: 'name' and 'height'";
+    assert!(refusal(Person::select(|p| (p.name().named("x"), p.height().named("x")))).contains(twice));
+    assert!(refusal(Person::select(|p| fields! { x: p.name(), x: p.height() })).contains(twice));
+    assert!(refusal(Person::select(|p| p.friends().select(|f| fields! { x: f.name(), x: f.height() })))
+        .contains(twice));
+    assert!(
+        refusal(Person::select(|p| (p.height(), p.name().named("height")))).contains("the name \"height\"")
+    );
+    assert!(refusal(Person::select(|p| (p.friends().count().named("friends"), p.friends().name())))
+        .contains("the name \"friends\""));
+    Person::select(|p| fields! { height: p.name(), name: p.height() }).to_json().unwrap();
+    Person::select(|p| (p.name(), p.name(), p.name().len(), p.height() + 1)).to_json().unwrap();
 }

@@ -1000,7 +1000,7 @@ impl Draft {
                 ("for", encoder.take(id).map(|id| ("targetId", id)))
             }
             Target::All => ("forAll", None),
-            Target::Where(condition) => ("where", Some(("where", encoder.condition(condition, self.shape)))),
+            Target::Where(condition) => ("where", Some(("where", encoder.target(condition, self.shape)))),
         };
         encoder.finish()?;
         out.put("mode", Json::string(mode));
@@ -1145,7 +1145,7 @@ impl<S> Delete<S> {
             Which::All => out.put("mode", Json::string("all")),
             Which::Where(condition) => {
                 out.put("mode", Json::string("where"));
-                out.put("where", encoder.condition(condition, shape.unwrap_or(builtin::root())));
+                out.put("where", encoder.target(condition, shape.unwrap_or(builtin::root())));
             }
         }
         encoder.finish()?;

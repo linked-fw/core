@@ -55,8 +55,8 @@ impl GroupedSelect {
         let Some(field) = self.field(field, "having") else { return self };
         let value = match &field.item {
             Item::Computed(ast) => ast.clone(),
-            Item::Count(trail) => Ast::call("count", [Ast::Path(trail.path.clone())]),
-            Item::Path(trail) | Item::Sub(trail, _) => Ast::Path(trail.path.clone()),
+            Item::Count(trail) => Ast::call("count", [Ast::Path(trail.path.clone(), trail.scope)]),
+            Item::Path(trail) | Item::Sub(trail, _) => Ast::Path(trail.path.clone(), trail.scope),
         };
         let condition = condition(Expr::new(value)).into_condition();
         self.data.having = Some(match self.data.having.take() {

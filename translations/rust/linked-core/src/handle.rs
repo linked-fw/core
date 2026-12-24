@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use crate::ast::{inner_condition, Ast, Quantified, Segments};
+use crate::ast::{inner_condition, Ast, Quantified, Scope, Segments};
 use crate::builtin::{self, Resource};
 use crate::depth::one_deeper;
 use crate::expr::kind::{Bool, Number, Text};
@@ -49,6 +49,8 @@ pub struct Trail {
     /// The name of the context the path starts at, instead of the subject.
     pub(crate) context: Option<String>,
     pub(crate) path: Segments,
+    /// The node the path starts at.
+    pub(crate) scope: Scope,
     /// The shape that the node at the end is read as.
     pub(crate) shape: &'static ShapeMeta,
     pub(crate) filter: Option<Arc<PathFilter>>,
@@ -57,7 +59,7 @@ pub struct Trail {
 
 impl Trail {
     pub(crate) fn subject(shape: &'static ShapeMeta) -> Self {
-        Trail { context: None, path: Vec::new(), shape, filter: None, problem: None }
+        Trail { context: None, path: Vec::new(), scope: Scope::next(), shape, filter: None, problem: None }
     }
 
     pub(crate) fn step(&self, property: &'static PropertyMeta, shape: &'static ShapeMeta) -> Self {
@@ -79,7 +81,7 @@ impl Trail {
         }
         match &self.context {
             Some(name) => Ast::Context(name.clone(), self.path.last().map(|property| property.label.clone())),
-            None => Ast::Path(self.path.clone()),
+            None => Ast::Path(self.path.clone(), self.scope),
         }
     }
 
@@ -127,14 +129,15 @@ impl Trail {
         }
     }
 
-    pub(crate) fn quantified(&self, predicate: Ast, negated: bool) -> Ast {
+    pub(crate) fn quantified(&self, (member_scope, predicate): (Scope, Ast), negated: bool) -> Ast {
         if let Some(problem) = self.no_value() {
             return Ast::Invalid(problem);
         }
         if self.context.is_some() {
             return Ast::Invalid(context_problem("asked about its members"));
         }
-        Quantified::new(self.path.clone(), self.shape, predicate, negated).into()
+        Quantified::new((self.path.clone(), self.scope), (self.shape, member_scope), predicate, negated)
+            .into()
     }
 }
 
@@ -332,6 +335,13 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
         Handle::wrap(Node::new(Trail::subject(self.trail.shape)))
     }
 
+    /// A condition on one of the nodes, and which node it is about.
+    fn about_member<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> (Scope, Ast) {
+        let member = Trail::subject(self.trail.shape);
+        let scope = member.scope;
+        (scope, inner_condition(|| condition(Handle::wrap(Node::new(member))).into_condition()))
+    }
+
     /// The node itself, past any property that has the name of a method.
     pub fn this(&self) -> Node<S, C> {
         self.clone()
@@ -431,29 +441,28 @@ impl<S: Shape> Node<S, One> {
 impl<S: Shape> Node<S, Many> {
     /// Whether one of the nodes is this one.
     pub fn eq(&self, node: impl Operand<crate::expr::kind::Ref>) -> Exists {
-        let predicate = Ast::call("=", [Ast::Path(Vec::new()), node.into_ast()]);
-        Exists { ast: self.trail.quantified(predicate, false) }
+        let predicate = Ast::call("=", [Ast::Path(Vec::new(), Scope::INNERMOST), node.into_ast()]);
+        Exists { ast: self.trail.quantified((Scope::INNERMOST, predicate), false) }
     }
 
     /// Holds when at least one of the nodes meets the condition.
     ///
     /// Paths on the wire start at the node the closure is about. A property of an outer node that is
-    /// used inside is written the same way, so the store reads it off the inner node.
+    /// used inside is written the same way, so the store reads it off the inner node. A select writes
+    /// that as core does; the condition of an update or a delete refuses it.
     pub fn any<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        let predicate = inner_condition(|| condition(self.member()).into_condition());
-        Exists { ast: self.trail.quantified(predicate, false) }
+        Exists { ast: self.trail.quantified(self.about_member(condition), false) }
     }
 
     /// Holds when every node meets the condition, also when there is none.
     pub fn all<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        let predicate = inner_condition(|| condition(self.member()).into_condition()).negated();
-        Exists { ast: self.trail.quantified(predicate, true) }
+        let (member, predicate) = self.about_member(condition);
+        Exists { ast: self.trail.quantified((member, predicate.negated()), true) }
     }
 
     /// Holds when no node meets the condition.
     pub fn none<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        let predicate = inner_condition(|| condition(self.member()).into_condition());
-        Exists { ast: self.trail.quantified(predicate, true) }
+        Exists { ast: self.trail.quantified(self.about_member(condition), true) }
     }
 
     /// How many nodes there are. Selected after a [`filter`](Self::filter) on the same relation it

@@ -1,5 +1,7 @@
 //! Queries as DSL-JSON. The order of the keys is part of the wire.
 
+use std::collections::BTreeMap;
+
 use crate::ast::{Ast, Logic, Quantified};
 use crate::error::{Error, ErrorKind, Result};
 use crate::group::Grouping;
@@ -104,7 +106,7 @@ impl Encoder {
                 out.put_some("@path", label.as_ref().map(Json::string));
                 out.into_json()
             }
-            Ast::Path(path) => {
+            Ast::Path(path, _) => {
                 let text = match casts_from {
                     Some(shape) => self.path(path, shape),
                     None => {
@@ -142,6 +144,25 @@ impl Encoder {
 
     // Conditions ------------------------------------------------------------------------------
 
+    /// The condition that chooses what an update or a delete touches. A path of an outer node in it
+    /// would choose other nodes than it says, so it is refused; a select writes it as core does.
+    pub fn target(&mut self, ast: &Ast, shape: &'static ShapeMeta) -> Json {
+        if let Some((path, relation)) = ast.outer_path() {
+            let path = match crate::handle::labels(path) {
+                path if path.is_empty() => "an outer node itself".to_owned(),
+                path => format!("'{path}' of an outer node"),
+            };
+            let relation = crate::handle::labels(relation);
+            self.problem(format!(
+                "The condition on the members of '{relation}' uses {path}. The store would read it off the member, \
+                 and other nodes would be changed or deleted. If it does not depend on the member, put it outside \
+                 any(), all() or none(); otherwise select the nodes, compare them in the program, and name the ones \
+                 to change by id."
+            ));
+        }
+        self.condition(ast, shape)
+    }
+
     pub fn condition(&mut self, ast: &Ast, shape: &'static ShapeMeta) -> Json {
         match ast {
             Ast::Call("and", args) => {
@@ -156,7 +177,7 @@ impl Encoder {
                 Json::single("not", inner)
             }
             Ast::Call(name @ ("in" | "not-in"), args) => match args.split_first() {
-                Some((Ast::Path(path), members)) => {
+                Some((Ast::Path(path, _), members)) => {
                     let path = self.path(path, shape);
                     let members = members.iter().map(|member| self.value(member, Some(shape))).collect();
                     let word = if *name == "in" { "oneOf" } else { "notOneOf" };
@@ -165,7 +186,7 @@ impl Encoder {
                 _ => self.value(ast, Some(shape)),
             },
             Ast::Call(sign @ ("=" | "!=" | ">" | ">=" | "<" | "<="), args) => match &args[..] {
-                [Ast::Path(path), other] => {
+                [Ast::Path(path, _), other] => {
                     let path = self.path(path, shape);
                     let other = self.value(other, Some(shape));
                     Json::single(path, if *sign == "=" { other } else { Json::single(*sign, other) })
@@ -213,7 +234,27 @@ impl Encoder {
     // Fields ----------------------------------------------------------------------------------
 
     pub fn fields(&mut self, fields: &[Field], shape: &'static ShapeMeta) -> Json {
+        self.different_names(fields);
         fields.iter().map(|field| self.field(field, shape)).collect()
+    }
+
+    /// Refuses a name given to a field that another one has in the result: one of the two values
+    /// would be lost.
+    fn different_names(&mut self, fields: &[Field]) {
+        let mut seen: BTreeMap<&str, &Field> = BTreeMap::new();
+        for field in fields {
+            let first = field.segments().first().map(|property| property.label());
+            let Some(name) = field.name.as_deref().or(first) else { continue };
+            let Some(known) = seen.insert(name, field) else { continue };
+            if known.name.is_some() || field.name.is_some() {
+                self.problem(format!(
+                    "Two fields have the name \"{name}\" in the result: {} and {}. Give one of them another name \
+                     with named().",
+                    known.described(),
+                    field.described()
+                ));
+            }
+        }
     }
 
     fn field(&mut self, field: &Field, shape: &'static ShapeMeta) -> Json {

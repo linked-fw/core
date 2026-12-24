@@ -138,7 +138,7 @@ A boolean property is compared like any other: `p.active().eq(true)`. A count st
 
 `in_transaction("…")` is the last step of a query.
 
-A path inside `any`, `all`, `none` or an inner `filter` starts at the inner node. The wire has no way to point back to the outer one: in `p.friends().any(|f| f.name().eq(p.name()))` the store reads both names off the friend.
+**A path inside `any`, `all`, `none` or an inner `filter` starts at the inner node.** The wire has no way to point back to the outer one: in `p.friends().any(|f| f.name().eq(p.name()))` the store reads both names off the friend, so this does not find people who have a friend with their own name. A select writes it, as core does. In the condition of an update or a delete it is refused, because other nodes would be changed or deleted: put what does not depend on the friend outside, `p.friends().any(…) & p.name().eq("Moa")`, or select the nodes, compare them in the program, and name the ones to change.
 
 `Triples` reads statements without a shape, `FieldSet` keeps selections to reuse, and `preload` takes over what a component needs.
 
