@@ -2603,6 +2603,27 @@ function convertExpression(
 const traversePatternsOf = (pattern: IRGraphPattern): IRTraversePattern[] =>
   pattern.kind === 'traverse' ? [pattern] : pattern.kind === 'join' ? pattern.patterns.flatMap(traversePatternsOf) : [];
 
+/**
+ * The links the condition of a bulk write reads. A pattern that asks for more would narrow the write; the
+ * lowering puts that in the condition, so one in hand-written IR is refused rather than dropped.
+ */
+function writeTraversals(query: IRDeleteWhereMutation | IRUpdateWhereMutation): IRTraversePattern[] {
+  const patterns = query.wherePatterns ?? [];
+  const beside = patterns.flatMap(patternsBesideTraversals).map((pattern) => pattern.kind as string);
+  const traversals = patterns.flatMap(traversePatternsOf);
+  if (traversals.some((traversal) => traversal.filter)) beside.push('filter');
+  if (beside.length > 0) {
+    throw new Error(
+      `A ${query.kind} mutation holds only plain links in its \`wherePatterns\`: '${beside[0]}' would be ` +
+      'left out, and the write would reach more nodes. Put it in `where`, for example as an `exists_expr`.',
+    );
+  }
+  if (traversals.length > 0 && !query.where) {
+    throw new Error(`A ${query.kind} mutation has \`wherePatterns\` but no \`where\` that reads them, so it would write every instance.`);
+  }
+  return traversals;
+}
+
 /** The aggregates a condition reads of its own entity, not those inside a quantifier. */
 function entityAggregatesIn(expr: IRExpression): IREntityAggregateExpression[] {
   switch (expr.kind) {
@@ -5005,7 +5026,7 @@ export function deleteWhereToAlgebra(
     triples: union ? [typeTriple] : [typeTriple, rootWildcard],
   };
 
-  whereAlgebra = filterOn(whereAlgebra, query.where, query.wherePatterns.flatMap(traversePatternsOf), registry);
+  whereAlgebra = filterOn(whereAlgebra, query.where, writeTraversals(query), registry);
 
   if (union) {
     whereAlgebra = {type: 'join', left: whereAlgebra, right: union};
@@ -5044,8 +5065,9 @@ export function updateWhereToAlgebra(
   let whereAlgebra: SparqlAlgebraNode = {type: 'bgp', triples: [typeTriple]};
 
   // Process where filter conditions (if any)
-  if (query.where && query.wherePatterns) {
-    whereAlgebra = filterOn(whereAlgebra, query.where, query.wherePatterns.flatMap(traversePatternsOf), new VariableRegistry());
+  const traversals = writeTraversals(query);
+  if (query.where) {
+    whereAlgebra = filterOn(whereAlgebra, query.where, traversals, new VariableRegistry());
   }
 
   // Old-value triples anchored on a traversal *target* belong INSIDE that
