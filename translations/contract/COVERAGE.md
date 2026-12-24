@@ -14,11 +14,11 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 626 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 627 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
-| `update` | `context/update-target-then-changed`, `context/update-target-then-set`, `context/remove-then-changed` and 59 more |
+| `update` | `context/update-target-then-changed`, `context/update-target-then-set`, `context/remove-then-changed` and 60 more |
 | `upsert` | `context/upsert-target-then-changed`, `context/upsert-target`, `upsert/one` and 2 more |
 | `create` | `context/create-value`, `create/literals`, `create/order` and 22 more |
 | `delete` | `context/delete-set`, `context/delete`, `delete/one` and 7 more |
@@ -43,7 +43,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `for` | `select.target/reference`, `select.target/string`, `select.target/prefixed` and 19 more |
 | `hasPendingContext` | none: reads the query back, no JSON of its own |
 | `forAll` | `select.target/several`, `select.target/several-strings`, `select.target/several-none` and 18 more |
-| `groupBy` | `group-by/count`, `group-by/context`, `group-by/two-keys` and 35 more |
+| `groupBy` | `group-by/count`, `group-by/context`, `group-by/two-keys` and 36 more |
 | `expressionTrees` | none: internal to core |
 | `whereExpression` | none: internal to core |
 | `requiredFeatures` | none: internal to core |
@@ -478,9 +478,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 
 | Member | Cases |
 | --- | --- |
-| `countDistinct` | `expr.aggregates/count-distinct`, `group-by/count-distinct` |
-| `min` | `expr.aggregates/min-single`, `group-by/min-max` |
-| `max` | `group-by/min-max`, `group-by/max`, `group-by/having-date` and 1 more |
+| `countDistinct` | `expr.aggregates/count-distinct`, `group-by/count-distinct`, `group-by/missing-values` |
+| `min` | `expr.aggregates/min-single`, `group-by/min-max`, `group-by/missing-values` |
+| `max` | `group-by/min-max`, `group-by/missing-values`, `group-by/max` and 2 more |
 
 ## Expressions: arithmetic on an aggregate
 
@@ -560,9 +560,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `md5` | `expr.hash/md5` |
 | `sha256` | `expr.hash/sha256` |
 | `sha512` | `expr.hash/sha512` |
-| `countDistinct` | `expr.aggregates/count-distinct`, `group-by/count-distinct` |
-| `min` | `expr.aggregates/min-single`, `group-by/min-max` |
-| `max` | `group-by/min-max`, `group-by/max`, `group-by/having-date` and 1 more |
+| `countDistinct` | `expr.aggregates/count-distinct`, `group-by/count-distinct`, `group-by/missing-values` |
+| `min` | `expr.aggregates/min-single`, `group-by/min-max`, `group-by/missing-values` |
+| `max` | `group-by/min-max`, `group-by/missing-values`, `group-by/max` and 2 more |
 
 ## `Expr` functions
 
@@ -702,8 +702,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `buildPropertyShapeData` | none: the property part of `buildNodeShapeData` |
-| `buildNodeShapeData` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 29 more |
-| `shapeSyncHash` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 29 more |
+| `buildNodeShapeData` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 30 more |
+| `shapeSyncHash` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 30 more |
 | `readStoredHashes` | none: the first read of every sync |
 | `syncShapes` | `shape-sync.all/empty-store`, `shape-sync.all/unchanged`, `shape-sync.all/one-changed` and 12 more |
 | `syncShape` | `shape-sync.data/Topic`, `shape-sync.data/Section`, `shape-sync.data/Entry` and 20 more |

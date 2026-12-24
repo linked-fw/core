@@ -52,6 +52,27 @@ How options become metadata:
 
 A list refuses `shape`, `class`, `datatype`, `nodeKind`, `contains` and `maxCount` beside it (`shape.lists`). `contains: true` needs `shape` (`shape.owned-refusals`).
 
+### Datatypes of native types
+
+When the author names no datatype, it follows from the type in the language. Every library takes the same, since the datatype is in the hash: with `xsd:long` here and `xsd:integer` there, two services write the same shape back and forth for ever.
+
+| Type in the language | Datatype |
+| --- | --- |
+| a whole number, of any width, signed or not (`int`, `i64`, `long`, `BigInteger`) | `xsd:integer`, never `xsd:long` or `xsd:int` |
+| a binary float, of any width (`float`, `f32`, `double`) | `xsd:double`, never `xsd:float` |
+| an exact decimal (`Decimal`, `BigDecimal`) | `xsd:decimal` |
+| boolean | `xsd:boolean` |
+| a day (`LocalDate`, `DateOnly`) | `xsd:date` |
+| a moment (`Instant`, `DateTimeOffset`, `datetime`) | `xsd:dateTime` |
+| a time of day (`TimeOnly`), where a library takes one | `xsd:time` |
+| text | none, so that it may have a language |
+| an enum of texts, a type for any literal, or a choice of several types | none |
+
+- **A datatype the author names always wins**, over the type and over this table. For a property of `xsd:long` or `xsd:float`, name it.
+- It comes before what a sub-shape inherits only when the author names it: a property that is declared again keeps the inherited datatype.
+- A type that is not here is refused at the declaration, or takes a datatype named with it. Never guess one.
+- `shape-hash.shapes/NativeTypes` has the hash of a shape with one property for each. Declare it with native types and compare.
+
 ### Patterns
 
 The metadata, the Turtle, the hash and the sync hold the text JavaScript's `RegExp.source` gives, not the text the user wrote. Take a plain pattern from the user (`^a/b$`) and normalise it once, when the shape is declared; the result does not change when normalised again. Read the pattern from left to right, outside a character class at first:
@@ -379,7 +400,7 @@ Made from a select, they drop its fields, preloads, sorting, `limit`, `offset` a
 
 An upsert has mode `"for"` only. **A target and a filter do not combine** on an update, upsert or delete, in either order: `.for(id).where(…)`, `.where(…).for(id)`, `.where(…).forAll()`, a delete by ids with a `where`. The envelope has room for one of them, and dropping the other changes more nodes than the code says, so refuse and name the form that works: `.where(p => p.equals(node).and(…))` (`update.bulk/where-node`). `.forAll().where(…)` and `.all().where(…)` are that filter. (`update.bulk`, `delete`)
 
-**A reader refuses a write that contradicts its mode**: a mode that is missing or unknown, that lacks its member (`targetId`, `ids`, `where`), or that stands beside one it does not use. Read by the mode alone, `{"op":"delete","mode":"all","where":…}` would delete every instance. It matters to a library that decodes. (`catalogs.decode/contradictions`)
+**A reader refuses a write that contradicts its mode**: a mode that is missing or unknown, that lacks its member (`targetId`, `ids`, `where`), or that stands beside one it does not use. Read by the mode alone, `{"op":"delete","mode":"all","where":…}` would delete every instance. A `null` for one of them counts as given, not as absent, since it can be a filter that got lost. An `op` that does not exist is refused, and a reader of one operation refuses an envelope of another: an update read as a delete would delete what it matches. All this matters to a library that decodes. (`catalogs.decode/contradictions`, `/null-members`, `/unknown-op`)
 
 `ids` is always a list, repeats kept; an id or a `targetId` is a string or `{"@ctx":name}`. (`delete` with ids may carry `"keepIncoming":true` as last key; only core's own shape sync writes it.)
 
@@ -458,7 +479,7 @@ Not checked, though declared: `equals`, `disjoint`, `lessThan`, `lessThanOrEqual
 
 Everywhere else it is the reference, whatever happens to its value: conditions, data, `{add}`, the ids of a delete.
 
-**A property read off it** is `{"@ctx":"user","@path":"name"}`. It needs a value, or a shape stated with it, since the shape is known from there. The path is written by the rule of section 3, starting at the shape the expression is read on (that of the query, or of the member in a quantifier or filter): a property that shape does not have under this label, or has with another id, gets a cast, `"as(Person).name"` (`context/path-other-shape`, `/path-override`). The number of its values is `["count",{"@ctx":"user","@path":"friends"}]`, with the same cast (`/path-size*`). Only one property: a longer path and a condition on a relation of the context are refused (`context/path-nested`, `/quantifier`). It is no sort key by itself, being the same for every row; a computed key may use it (`/sort`, `/sort-computed`).
+**A property read off it** is `{"@ctx":"user","@path":"name"}`. It needs a value, or a shape stated with it, since the shape is known from there. The path is written by the rule of section 3, starting at the shape the expression is read on (that of the query, or of the member in a quantifier or filter): a property that shape does not have under this label, or has with another id, gets a cast, `"as(Person).name"` (`context/path-other-shape`, `/path-override`). As a value in mutation data it is the property, not the node: a reader that looks at `@ctx` alone writes the wrong thing (`catalogs.decode/context-path`). The number of its values is `["count",{"@ctx":"user","@path":"friends"}]`, with the same cast (`/path-size*`). Only one property: a longer path and a condition on a relation of the context are refused (`context/path-nested`, `/quantifier`). It is no sort key by itself, being the same for every row; a computed key may use it (`/sort`, `/sort-computed`).
 
 **Without a value**, the JSON of a select can be written with the context as its subject or in its condition: it holds the reference. With the context in `.forAll` there is no form for it, so writing the JSON is refused. **Running** such a select gives `null` in all three cases, "not ready", and sends nothing; so it does in core for a list. A library whose type for a list is a list may give an empty one there, for one node no value. It then cannot tell "not ready" from "no match": say so in the documentation, and how to ask whether the context has a value. A count, an ask and a write are as in section 28.
 
@@ -725,6 +746,7 @@ Values that JSON does not tell apart are written with their datatype, `{"@type":
 - **A computed field and a `.size()` of a sub-select** stand on their member, not on the root. One over a relation that is missing is `null`, a count 0; the row stays. (`results.nested/computed*`, `/size-filtered*`)
 - **No value** is `null` for a single value and `[]` for a multi-valued one. A filtered text that does not match is `null`.
 - An ordered list keeps its order and its repeats.
+- **An aggregate leaves out the members of the group that lack the value**: one without a birthday does not make the first birthday of its group `null`. `min` and `max` are `null`, and a count of values 0, only when no member has one. (`results.grouped/missing-values`)
 - Grouped rows have no `id`: the keys and the aggregates, by name. A node as key is `{"id"}`.
 - **Order counts** for rows of a sorted select and for ordered lists. The order of all other rows and values, and that of the keys of a row, is not part of an answer.
 
@@ -785,11 +807,11 @@ A library has a registry of stores: a default one, and stores for certain shapes
 
 1. Beginning sends nothing. The first query for a store begins one there and takes its id; that query and the following for the store carry it as `txId`. An answer without an id is an error.
 2. Commit goes to the stores in the order they were reached, rollback to all. Without queries neither sends anything.
-3. A query that fails rolls back every store and ends the transaction. (One that was not sent because a query context has no value does not.) So does one that is refused for what its store does not list, or for want of a store. After that, queries and commit are refused with the first error in the message; a rollback does nothing.
+3. A query that fails rolls back every store and ends the transaction. (One that was not sent because a query context has no value does not.) So does one that is refused for what its store does not list, or for want of a store, **and one that is refused because it is not valid**, though it never reaches the store: a value that breaks a rule of the shape, a delete without an id. An application that catches that error and commits gets the refusal of the commit, and nothing is stored. Otherwise half of what it meant would be. (`routing.transactions/invalid-*`, `/unset-context`) A mistake found while a query is being built, before a transaction has it, cannot end one. A library that finds one there which core finds on sending (`when: "serialize"`) should let the transaction refuse it, if it knows the transaction by then. After that, queries and commit are refused with the first error in the message; a rollback does nothing.
 4. Four things are refused and leave it open: a query with a `txId` of its own, triples or terms, a whole-graph query, and a transaction within the transaction.
-5. When a commit fails, that store and the ones after it are rolled back. Those before it keep their writes: the state is then `failed` and the error says which committed. When none had, it is `rolledBack`. **A rule for libraries**: a commit without an answer of the server itself (none, one that breaks off, 408, 502, 504, 524, or a 200 that is not its JSON) has an unknown outcome, since the server may have committed. Say `unknown` then, never `rolledBack`, which is what core says; with earlier stores committed it is `failed`, and the error names the store whose outcome is unknown. Any other error answer is a refusal, as above. (`library` in `store.transactions`)
+5. When a commit fails, that store and the ones after it are rolled back. Those before it keep their writes: the state is then `failed` and the error says which committed. When none had, it is `rolledBack`. **A rule for libraries**: a commit without an answer of the server itself (none, one that breaks off, a 2xx that is not its JSON, or a status that section 28 calls unknown) has an unknown outcome, since the server may have committed. Say `unknown` then, never `rolledBack`, which is what core says; with earlier stores committed it is `failed`, and the error names the store whose outcome is unknown. Any other error answer is a refusal, as above. The caller can tell by the state or by the flag of section 28. (`library` in `store.transactions`)
 6. A store that cannot roll back is reported, not thrown.
-7. A store without `transactions` runs the queries at once, without `txId`: warn, once for each store. What it wrote stays, so a transaction that rolls back after that, by a call, a failed query, a failed commit or a function that throws, has not undone everything. **A rule for libraries**: the state is then `failed`, where core says `rolledBack`. When no write had succeeded there, only reads or a first write that was refused, `rolledBack` is right. The stores with transactions are rolled back in either case, and the call gives the value or error it has in core. (`library` in `routing.transactions/unsupported*`, `/mixed-*`) Warn also when a transaction reaches a second store, for the stores together are not atomic.
+7. A store without `transactions` runs the queries at once, without `txId`: warn, once for each store. What it wrote stays, so a transaction that rolls back after that, by a call, a failed query, a failed commit or a function that throws, has not undone everything. **A rule for libraries**: the state is then `failed`, where core says `rolledBack`. When no write had succeeded there, only reads or a first write that was refused, `rolledBack` is right; a write there with an unknown outcome counts as kept. The stores with transactions are rolled back in either case, and the call gives the value or error it has in core. (`library` in `routing.transactions/unsupported*`, `/mixed-*`) Warn also when a transaction reaches a second store, for the stores together are not atomic.
 8. Without a shape a query needs exactly one store.
 9. A function to run in a transaction: commit when it returns, roll back when it throws. When it returns although a query failed, raise that; when it ended the transaction itself, do nothing.
 
@@ -811,7 +833,15 @@ What the coming `RemoteDataset` sends and makes of each answer (`store.*`; `stor
 | `commit`, `rollback` | the id | `null` |
 
 - **Url and token**: white space around both is dropped, and so are slashes at the end of the url. Without a url nothing is sent: that is an "unreachable" error with status 0. An empty token is none.
-- **Nothing is sent twice**, also not when a connection that was used before closes without an answer (`store.answers/closed-reused`). Many HTTP clients do that on their own. A write that ends as unreachable with status 0, or with 408, 502, 504 or 524 (a gateway gave up waiting), may have been carried out: its outcome is unknown. Say so in the error or the documentation, and never call such a write undone.
+- **Nothing is sent twice**, also not when a connection that was used before closes without an answer (`store.answers/closed-reused`). Many HTTP clients do that on their own. 
+- **A write whose outcome is unknown** may have been carried out. That goes for a create, update, upsert, delete, a query of a whole graph and a commit that ends with
+  - no answer, or one that breaks off (status 0), once the request was made. Without a url nothing is sent, so nothing is unknown;
+  - 408, 502, 504 or 524, whatever the body: a gateway gave up waiting;
+  - any other 5xx whose body is not the server's own JSON, an object with a text `error`. A page or a `{"message"}` is from something before the server. With that JSON it is a refusal (`store.transactions/commit-page`, `/write-page`, `/write-unknown`);
+  - a 2xx that is empty or no JSON.
+
+  A 501 without a code to a whole-graph query stays a refusal: the method is not there (`store.transactions/graph-page`).
+- **A caller must be able to tell such a write by code**: a public flag on the error, or a type of its own, that a program can test, and not by documentation or message alone. A commit and a function that runs in a transaction give it as well, also when they wrap the error. Every other failed write must not have it. The cases mark each with `library: "unknown"`. Never call such a write undone. A write within a transaction of the server need not have it, since nothing stays without the commit.
 - **A redirect is not followed**: the token belongs to this server and to no other. A 3xx is an ordinary error.
 - **`supports`** is always `ask`, `groupBy`, `min` and `max`, also before `init`, and `transactions` once a `ping` listed them; nothing else is taken from that list. So grouped selects and `min`/`max` are sent (`store.features`). The server checks each against the store it routes the query to, and refuses what that one lacks with 501 and the code `unsupported-query-feature` (`store.features/unsupported`). Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the store of `@_linked/server` may expand them itself from the graph registry, which is an optimisation.
 - **Query contexts are filled in when a query is sent** (`store.contexts`): the server refuses `{"@ctx"}` with 400, since a context of its own is not that of the caller. `subject`, `targetId` and the members of `subjects` and `ids` become the IRI as text, every other place `{"@id":"<iri>"}`. The value is that of the moment of sending, in the scope of the caller (the running request or task), also for a query made earlier.

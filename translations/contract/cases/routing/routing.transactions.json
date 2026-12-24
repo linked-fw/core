@@ -1386,6 +1386,488 @@
       ]
     },
     {
+      "id": "routing.transactions/invalid-create",
+      "title": "a create that is not valid ends it as well, though it never reaches the store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "validation.patterns/digits",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "ShapeValidationError",
+            "message": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (Property 'digits' must match /^\\d+$/, but was given \"٣\".); you cannot commit() it."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "rolledBack"
+        }
+      ],
+      "note": "The application catches the error and goes on."
+    },
+    {
+      "id": "routing.transactions/invalid-update",
+      "title": "an update that is not valid",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "validation/min-inclusive",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "ShapeValidationError",
+            "message": "Property 'rating' must be at least 0, but was given -1."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (Property 'rating' must be at least 0, but was given -1.); you cannot run a query in it."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (Property 'rating' must be at least 0, but was given -1.); you cannot commit() it."
+          },
+          "state": "rolledBack"
+        }
+      ],
+      "note": "The application catches the error and goes on."
+    },
+    {
+      "id": "routing.transactions/invalid-delete",
+      "title": "a delete without an id",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "delete/none",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON()."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON().); you cannot commit() it."
+          },
+          "state": "rolledBack"
+        }
+      ],
+      "note": "The application catches the error and goes on."
+    },
+    {
+      "id": "routing.transactions/invalid-block",
+      "title": "a function that goes on after a create that is not valid",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            },
+            {
+              "do": "send",
+              "query": "validation.patterns/digits",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "rollback",
+                  "txId": "tx-a"
+                }
+              ],
+              "error": {
+                "name": "ShapeValidationError",
+                "message": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+              },
+              "state": "rolledBack"
+            }
+          ],
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "The transaction was rolled back after a failed query, and fn returned as if it had not: nothing it wrote was committed.",
+            "cause": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+          },
+          "state": "rolledBack"
+        }
+      ],
+      "note": "The application catches the error and goes on."
+    },
+    {
+      "id": "routing.transactions/unset-context",
+      "title": "the exception: a query context without a value; the transaction goes on",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "context/update-value",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
+              "unset": "user"
+            }
+          ],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "context/where",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"txId\":\"tx-a\"}",
+              "unset": "user"
+            }
+          ],
+          "value": null,
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "context/remove-unset",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "committed"
+        }
+      ],
+      "note": "`unset`: the store cannot run the query, since that context has no value. The store of section 28 finds it before it sends."
+    },
+    {
       "id": "routing.transactions/begin-fails",
       "title": "the store cannot begin",
       "stores": {

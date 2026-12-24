@@ -138,6 +138,73 @@
       "reference": true
     },
     {
+      "id": "results.grouped/missing-values",
+      "title": "an aggregate leaves out the members that lack the value",
+      "query": "group-by/missing-values",
+      "answer": "[{\"real\":false,\"n\":1,\"first\":null,\"last\":null,\"hobbies\":1,\"nicks\":0},{\"real\":null,\"n\":2,\"first\":null,\"last\":null,\"hobbies\":1,\"nicks\":0},{\"real\":true,\"n\":1,\"first\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"},\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"},\"hobbies\":1,\"nicks\":2}]",
+      "value": [
+        {
+          "real": false,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          },
+          "first": null,
+          "last": null,
+          "hobbies": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          },
+          "nicks": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "real": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          },
+          "first": null,
+          "last": null,
+          "hobbies": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          },
+          "nicks": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "real": true,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          },
+          "first": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          },
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          },
+          "hobbies": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          },
+          "nicks": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        }
+      ],
+      "reference": true,
+      "note": "It is `null`, or 0 for a count, only when no member of the group has one."
+    },
+    {
       "id": "results.grouped/ordered",
       "title": "in the order that was asked",
       "query": "group-by/order",

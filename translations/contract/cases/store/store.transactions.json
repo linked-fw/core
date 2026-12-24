@@ -781,6 +781,691 @@
       "note": "A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`."
     },
     {
+      "id": "store.transactions/commit-page",
+      "title": "any 5xx without the JSON of the server leaves a commit unknown; with it, it is a refusal",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 503,
+                "headers": {
+                  "content-type": "text/html"
+                },
+                "body": "<html><body>Service Unavailable</body></html>"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 503: <html><body>Service Unavailable</body></html>",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 500,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Internal Server Error"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 500: Internal Server Error",
+            "url": "{base}",
+            "status": 500
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 503,
+                "body": "{\"message\":\"Service Unavailable\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 503: Service Unavailable",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 520,
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 520: unknown",
+            "url": "{base}",
+            "status": 520
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "rolledBack",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 503,
+                "body": "{\"error\":\"busy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 503: busy",
+            "url": "{base}",
+            "status": 503,
+            "detail": "busy"
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "rolledBack",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 500,
+                "body": "{\"error\":\"internal server error\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 500: internal server error",
+            "url": "{base}",
+            "status": 500,
+            "detail": "internal server error"
+          }
+        }
+      ],
+      "note": "The JSON of the server is an object with a text `error`. 502 and 504 are a gateway even with it (`store.transactions/commit-unknown`)."
+    },
+    {
+      "id": "store.transactions/write-page",
+      "title": "and so a write",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 503,
+                "headers": {
+                  "content-type": "text/html"
+                },
+                "body": "<html><body>Service Unavailable</body></html>"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 503: <html><body>Service Unavailable</body></html>",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 500,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Internal Server Error"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 500: Internal Server Error",
+            "url": "{base}",
+            "status": 500
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 503,
+                "body": "{\"message\":\"Service Unavailable\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 503: Service Unavailable",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 520,
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 520: unknown",
+            "url": "{base}",
+            "status": 520
+          }
+        },
+        {
+          "call": "query",
+          "query": "update/several",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/updateQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+              },
+              "answer": {
+                "status": 503,
+                "headers": {
+                  "content-type": "text/html"
+                },
+                "body": "<html><body>Service Unavailable</body></html>"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered updateQuery with 503: <html><body>Service Unavailable</body></html>",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "query",
+          "query": "delete/several",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/deleteQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}]}"
+              },
+              "answer": {
+                "status": 503,
+                "headers": {
+                  "content-type": "text/html"
+                },
+                "body": "<html><body>Service Unavailable</body></html>"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered deleteQuery with 503: <html><body>Service Unavailable</body></html>",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 503,
+                "body": "{\"error\":\"busy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 503: busy",
+            "url": "{base}",
+            "status": 503,
+            "detail": "busy"
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 500,
+                "body": "{\"error\":\"internal server error\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 500: internal server error",
+            "url": "{base}",
+            "status": 500,
+            "detail": "internal server error"
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 404,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Not Found"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 404: Not Found",
+            "url": "{base}",
+            "status": 404
+          }
+        }
+      ],
+      "note": "The outcome of a write without `library: \"unknown\"` is known: it was not carried out."
+    },
+    {
+      "id": "store.transactions/graph-page",
+      "title": "a query of a whole graph is a write",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 503,
+                "headers": {
+                  "content-type": "text/html"
+                },
+                "body": "<html><body>Service Unavailable</body></html>"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 503: <html><body>Service Unavailable</body></html>",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 503,
+                "body": "{\"error\":\"busy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 503: busy",
+            "url": "{base}",
+            "status": 503,
+            "detail": "busy"
+          }
+        },
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 501,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Not Implemented"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "This dataset does not support graph queries (graph_drop on <urn:graph:d>): RemoteDataset: the data server at {base} answered graphQuery with 501: Not Implemented",
+            "code": "unsupported-query-kind",
+            "graph": "urn:graph:d",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 501
+            }
+          }
+        }
+      ],
+      "note": "501 without a code says that the method is not there (`store.graphs/no-method`), so nothing was done."
+    },
+    {
       "id": "store.transactions/write-unknown",
       "title": "a write outside a transaction that a gateway gave up on",
       "config": {

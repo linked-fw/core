@@ -27,7 +27,7 @@ import {storeFeatures} from './cases/store';
 import {CORE_DATA, turtleFeatures} from './cases/turtleReader';
 import {runCatalogCase} from './catalogs';
 import {runConfigCase} from './config';
-import {corpusOf} from './decode';
+import {corpusOf, refusalsOf} from './decode';
 import type {DataFeature} from './define';
 import {runGraphSyncCase} from './graphSync';
 import {ontologiesDocument, runOntologyCase} from './ontologies';
@@ -49,7 +49,7 @@ import {runTurtleCase} from './turtleReader';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 6;
+export const CONTRACT_REVISION = 7;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
@@ -259,6 +259,7 @@ export async function generateContract(): Promise<GeneratedContract> {
   const dsl = await runFeatures(dslCaseFiles, runCase);
   const shapes = await runFeatures<LayerFeature, LayerResult>(shapesCaseFiles, runLayerCase);
   const corpus = corpusOf(dsl.flatMap((entry) => entry.results));
+  const refusals = refusalsOf(dsl);
   const seed = seedQueries();
   files.set('ontologies.json', jsonFile(ontologiesDocument()));
   files.set('results-data.json', jsonFile({creates: seed}));
@@ -270,7 +271,7 @@ export async function generateContract(): Promise<GeneratedContract> {
     ontologies: await runFeatures(dataFiles(ontologyFeatures), runOntologyCase),
     results: await runFeatures(dataFiles(resultFeatures), (id, definition) => runResultCase(id, definition, corpus, seed)),
     store: await runFeatures(dataFiles(storeFeatures), (id, definition) => runStoreCase(id, definition, corpus)),
-    routing: await runFeatures(dataFiles(routingFeatures), (id, definition) => runRoutingCase(id, definition, corpus)),
+    routing: await runFeatures(dataFiles(routingFeatures), (id, definition) => runRoutingCase(id, definition, corpus, refusals)),
     config: await runFeatures(dataFiles(configFeatures), runConfigCase),
     turtle: await runFeatures(dataFiles(turtleFeatures), runTurtleCase),
     sync: await runFeatures(dataFiles(graphSyncFeatures()), runGraphSyncCase),

@@ -1,6 +1,6 @@
 # Cases of the `shapes` layer
 
-Generated from core by `npm run contract:update`; do not edit. 179 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 180 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`registry.lookup`](#registrylookup) Registered shapes: all of them, and one by its IRI (6)
 - [`registry.inheritance`](#registryinheritance) Super-shapes and sub-shapes (9)
@@ -12,7 +12,7 @@ Generated from core by `npm run contract:update`; do not edit. 179 cases. The JS
 - [`turtle.single-owner`](#turtlesingle-owner) The generated single-owner constraints as Turtle (6)
 - [`turtle.packages`](#turtlepackages) The shapes of a package as Turtle (5)
 - [`shape-hash.values`](#shape-hashvalues) The canonical text of create data, by kind of value (11)
-- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (32)
+- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (33)
 - [`shape-sync.data`](#shape-syncdata) What a sync writes for every fixture shape (11)
 - [`shape-sync.one`](#shape-syncone) Syncing one shape (8)
 - [`shape-sync.all`](#shape-syncall) Syncing every registered shape (7)
@@ -5343,6 +5343,25 @@ linked-shape-sync/6
 ```
 
 SHA-256: `10342eeb82bcf8788a7fefbc5a4cea5c023429d407cec69f1198491e886de737`
+
+#### `shape-hash.shapes/NativeTypes`
+
+The datatypes that follow from native types.
+
+```ts
+shapeSyncHash(buildNodeShapeData(NativeTypes.shape, NativeTypes.shape.id), NativeTypes.shape.id)
+```
+
+Registered after the built-in shapes: `NativeTypes`.
+
+```text
+linked-shape-sync/6
+{"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/NativeTypes.binary","datatype":{"id":"http://www.w3.org/2001/XMLSchema#double"},"label":"binary","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/binary"}},{"__id":"https://linked.cm/shape/field-notes/NativeTypes.day","datatype":{"id":"http://www.w3.org/2001/XMLSchema#date"},"label":"day","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/day"}},{"__id":"https://linked.cm/shape/field-notes/NativeTypes.exact","datatype":{"id":"http://www.w3.org/2001/XMLSchema#decimal"},"label":"exact","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/exact"}},{"__id":"https://linked.cm/shape/field-notes/NativeTypes.flag","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"flag","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/flag"}},{"__id":"https://linked.cm/shape/field-notes/NativeTypes.moment","datatype":{"id":"http://www.w3.org/2001/XMLSchema#dateTime"},"label":"moment","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/moment"}},{"__id":"https://linked.cm/shape/field-notes/NativeTypes.named","datatype":{"id":"http://www.w3.org/2001/XMLSchema#long"},"label":"named","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/named"}},{"__id":"https://linked.cm/shape/field-notes/NativeTypes.text","label":"text","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/text"}},{"__id":"https://linked.cm/shape/field-notes/NativeTypes.whole","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"whole","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/whole"}},{"__id":"https://linked.cm/shape/field-notes/NativeTypes.wholes","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"wholes","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/wholes"}}],"targetClass":{"id":"https://example.org/field/NativeTypes"}},"iri":"https://linked.cm/shape/field-notes/NativeTypes"}
+```
+
+SHA-256: `01d2b4fb3b3353549cebcaf0ade6c4b16955fe9207929d1e7f5b834a54739709`
+
+Declare every property but `named` with the native type and no datatype: whole numbers of any width for `whole` and `wholes`, a float of any width for `binary`, an exact decimal for `exact`. Where the language has no such type, name the datatype.
 
 #### `shape-hash.shapes/core-Shape`
 

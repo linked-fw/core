@@ -32,6 +32,16 @@ const unsupported = (feature: string): Answer =>
   json({error: `The store does not support ${feature}.`, code: 'unsupported-query-feature'}, 501);
 const refusal = (code: string, status = 400): Answer => json({error: 'refused', code}, status);
 
+const unknown = (step: StoreStep): StoreStep => ({...step, library: 'unknown'});
+/** A 5xx that something before the server gives. */
+const NOT_THE_SERVER = [
+  text(503, '<html><body>Service Unavailable</body></html>', {'content-type': 'text/html'}),
+  text(500, 'Internal Server Error'),
+  json({message: 'Service Unavailable'}, 503),
+  {status: 520, body: ''},
+];
+const THE_SERVER = [json({error: 'busy'}, 503), json({error: 'internal server error'}, 500)];
+
 /** One query, made once and sent for each set of values; without an answer nothing may be sent. */
 const withContexts = (id: string, title: string, values: Record<string, string>[], name: string, answer?: Answer) =>
   store(
@@ -159,7 +169,7 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
   ]),
   dataFeature('store.answers', 'What becomes of an answer', [
     store('null', '`null` is a value', [query('select.target/string', json(null))]),
-    store('empty', 'an empty body is no value', [query(SELECT, EMPTY), query('ask/by-id', EMPTY), query('update/several', {status: 204})], {
+    store('empty', 'an empty body is no value', [query(SELECT, EMPTY), query('ask/by-id', EMPTY), unknown(query('update/several', {status: 204}))], {
       note: 'Only `null` is no match. The write may have been carried out.',
     }),
     store('no-json', 'a body that is not JSON', [query(SELECT, text(200, 'ok'))]),
@@ -178,17 +188,17 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('not-found', '404 and 503 are plain errors here', [query(SELECT, text(404, 'Not Found')), query(SELECT, json({error: 'busy'}, 503))]),
     store('redirect', 'a redirect is not followed', [query(SELECT, {status: 302, headers: {location: '{base}/elsewhere'}, body: ''})], {config: {url: '{base}', token: 'secret-1'}}),
     store('redirect-ping', 'nor from `init`', [init({status: 307, headers: {location: '{base}/elsewhere'}, body: ''})]),
-    store('closed', 'the connection is cut: nothing is sent again', [query('create/literals', 'closed')]),
+    store('closed', 'the connection is cut: nothing is sent again', [unknown(query('create/literals', 'closed'))]),
     store('closed-reused', 'a connection that served before is cut after the request: that one is not sent again either', [
       query(SELECT, ROWS),
-      {...query('create/literals', 'closed'), reused: true},
+      {...unknown(query('create/literals', 'closed')), reused: true},
       query(SELECT, ROWS),
       {...query(SELECT, 'closed'), reused: true},
     ], {note: 'The server has read the request, so it may have carried it out. Many HTTP clients send again on a connection they reused; turn that off.'}),
-    store('closed-in-headers', 'the connection is cut within the headers of the answer', [query(SELECT, 'closed-in-headers'), query('create/literals', 'closed-in-headers')]),
+    store('closed-in-headers', 'the connection is cut within the headers of the answer', [query(SELECT, 'closed-in-headers'), unknown(query('create/literals', 'closed-in-headers'))]),
     store('cut-off', 'the answer breaks off in its body: a write may have been carried out', [
       query(SELECT, {status: 200, body: '[{"id":', cut: true}),
-      query('create/literals', {status: 200, body: '{"id":', cut: true}),
+      unknown(query('create/literals', {status: 200, body: '{"id":', cut: true})),
     ]),
     store('cut-off-status', 'also that of a failure, whatever its status', [query(SELECT, {status: 500, body: '{"error":', cut: true})]),
     store('cut-off-ping', 'and that of `ping`', [init({status: 200, body: '{"ok":', cut: true})]),
@@ -213,6 +223,22 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
       ),
       {...commit('t-1', {status: 200, body: 'nul', cut: true}), library: 'unknown'},
     ], {note: 'A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`.'}),
+    store('commit-page', 'any 5xx without the JSON of the server leaves a commit unknown; with it, it is a refusal', [
+      ...NOT_THE_SERVER.map((answer) => unknown(commit('t-1', answer))),
+      ...THE_SERVER.map((answer) => ({...commit('t-1', answer), library: 'rolledBack' as const})),
+    ], {note: 'The JSON of the server is an object with a text `error`. 502 and 504 are a gateway even with it (`store.transactions/commit-unknown`).'}),
+    store('write-page', 'and so a write', [
+      ...NOT_THE_SERVER.map((answer) => unknown(query('create/literals', answer))),
+      unknown(query('update/several', NOT_THE_SERVER[0])),
+      unknown(query('delete/several', NOT_THE_SERVER[0])),
+      ...THE_SERVER.map((answer) => query('create/literals', answer)),
+      query('create/literals', text(404, 'Not Found')),
+    ], {note: 'The outcome of a write without `library: "unknown"` is known: it was not carried out.'}),
+    store('graph-page', 'a query of a whole graph is a write', [
+      unknown(query('graph-queries/drop', NOT_THE_SERVER[0])),
+      query('graph-queries/drop', THE_SERVER[0]),
+      query('graph-queries/drop', text(501, 'Not Implemented')),
+    ], {note: '501 without a code says that the method is not there (`store.graphs/no-method`), so nothing was done.'}),
     store('write-unknown', 'a write outside a transaction that a gateway gave up on', [text(408, 'Request Timeout'), text(502, 'Bad Gateway'), json({error: 'gateway timeout'}, 504), text(524, 'A timeout occurred'), 'closed' as const].map(
       (answer) => ({...query('create/literals', answer), library: 'unknown' as const}),
     ), {note: 'The write may have been carried out; nothing is sent again.'}),

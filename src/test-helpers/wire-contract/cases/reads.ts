@@ -80,6 +80,11 @@ export const readFeatures = [
     wire('min-max', '`min` and `max` add their features', () =>
       Person.select((p) => ({hobby: p.hobby, first: p.birthDate.min(), last: p.birthDate.max()})).groupBy('hobby'),
     ),
+    wire('missing-values', 'aggregates over a property some members lack', () =>
+      Person.select((p) => ({
+        real: p.isRealPerson, n: Expr.count(), first: p.birthDate.min(), last: p.birthDate.max(), hobbies: p.hobby.countDistinct(), nicks: p.nickNames.size(),
+      })).groupBy('real'),
+    ),
     wire('max', '`max` alone', () => Person.select((p) => ({hobby: p.hobby, last: p.birthDate.max()})).groupBy('hobby')),
     wire('arithmetic', 'arithmetic on an aggregate', () => Person.select((p) => ({hobby: p.hobby, n: Expr.count().plus(1).times(2)})).groupBy('hobby')),
     wire('having', '`having` on a count', () => Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('n', (n) => n.gt(1))),

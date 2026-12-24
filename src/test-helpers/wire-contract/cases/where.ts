@@ -633,6 +633,11 @@ export const whereFeatures = [
       setQueryContext('user', entity('p3'), Person);
       return Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(entity('p1'));
     }),
+    wire('update-computed', 'a value computed from a property of the context', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.update(() => ({name: user.name.ucase()})).for(entity('p1'));
+    }),
     wire('delete-set', 'and among the ids of a delete', () => {
       setQueryContext('user', entity('p3'), Person);
       return Person.delete(getQueryContext('user') as any);

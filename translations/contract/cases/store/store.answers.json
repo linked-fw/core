@@ -115,6 +115,7 @@
         {
           "call": "query",
           "query": "update/several",
+          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -855,6 +856,7 @@
         {
           "call": "query",
           "query": "create/literals",
+          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -927,6 +929,7 @@
         {
           "call": "query",
           "query": "create/literals",
+          "library": "unknown",
           "reused": true,
           "exchanges": [
             {
@@ -1062,6 +1065,7 @@
         {
           "call": "query",
           "query": "create/literals",
+          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1135,6 +1139,7 @@
         {
           "call": "query",
           "query": "create/literals",
+          "library": "unknown",
           "exchanges": [
             {
               "request": {

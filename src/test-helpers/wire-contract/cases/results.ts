@@ -163,6 +163,7 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('two-keys', 'two keys', 'group-by/two-keys'),
     result('relation-key', 'a node as key is `{id}`', 'group-by/relation-key'),
     result('dates', 'the first and the last date', 'group-by/min-max'),
+    result('missing-values', 'an aggregate leaves out the members that lack the value', 'group-by/missing-values', 'It is `null`, or 0 for a count, only when no member of the group has one.'),
     result('ordered', 'in the order that was asked', 'group-by/order'),
     result('number-key', 'a number as key', 'group-by/cast-key'),
     result('computed', 'a computed number', 'group-by/arithmetic'),

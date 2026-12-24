@@ -2098,6 +2098,152 @@
         "type"
       ],
       "ts": "@linkedShape\nexport class Reopened extends Sealed {\n  static targetClass = field('Reopened');\n\n  @literalProperty({path: field('stated'), maxLength: 4})\n  get stated(): string[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "NativeTypes",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/NativeTypes",
+      "targetClass": {
+        "id": "https://example.org/field/NativeTypes"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.whole",
+          "label": "whole",
+          "path": {
+            "id": "https://example.org/field/whole"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.wholes",
+          "label": "wholes",
+          "path": {
+            "id": "https://example.org/field/wholes"
+          },
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#integer"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.binary",
+          "label": "binary",
+          "path": {
+            "id": "https://example.org/field/binary"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#double"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.exact",
+          "label": "exact",
+          "path": {
+            "id": "https://example.org/field/exact"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#decimal"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.flag",
+          "label": "flag",
+          "path": {
+            "id": "https://example.org/field/flag"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#boolean"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.day",
+          "label": "day",
+          "path": {
+            "id": "https://example.org/field/day"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#date"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.moment",
+          "label": "moment",
+          "path": {
+            "id": "https://example.org/field/moment"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#dateTime"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.text",
+          "label": "text",
+          "path": {
+            "id": "https://example.org/field/text"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/NativeTypes.named",
+          "label": "named",
+          "path": {
+            "id": "https://example.org/field/named"
+          },
+          "maxCount": 1,
+          "datatype": {
+            "id": "http://www.w3.org/2001/XMLSchema#long"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "whole",
+        "wholes",
+        "binary",
+        "exact",
+        "flag",
+        "day",
+        "moment",
+        "text",
+        "named",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class NativeTypes extends Shape {\n  static targetClass = field('NativeTypes');\n\n  @literalProperty({path: field('whole'), datatype: xsd.integer, maxCount: 1})\n  get whole(): number {\n    return null;\n  }\n\n  @literalProperty({path: field('wholes'), datatype: xsd.integer})\n  get wholes(): number[] {\n    return [];\n  }\n\n  @literalProperty({path: field('binary'), datatype: xsd.double, maxCount: 1})\n  get binary(): number {\n    return null;\n  }\n\n  @literalProperty({path: field('exact'), datatype: xsd.decimal, maxCount: 1})\n  get exact(): number {\n    return null;\n  }\n\n  @literalProperty({path: field('flag'), datatype: xsd.boolean, maxCount: 1})\n  get flag(): boolean {\n    return null;\n  }\n\n  @literalProperty({path: field('day'), datatype: xsd.date, maxCount: 1})\n  get day(): Date {\n    return null;\n  }\n\n  @literalProperty({path: field('moment'), datatype: xsd.dateTime, maxCount: 1})\n  get moment(): Date {\n    return null;\n  }\n\n  @literalProperty({path: field('text'), maxCount: 1})\n  get text(): string {\n    return '';\n  }\n\n  /** Named by the author, in every language. */\n  @literalProperty({path: field('named'), datatype: xsd.long, maxCount: 1})\n  get named(): number {\n    return null;\n  }\n}"
     }
   ],
   "data": [

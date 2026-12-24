@@ -146,6 +146,21 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       {op: 'update', mode: 'some', data: {title: 'y'}},
       {op: 'upsert', mode: 'forAll', data: {title: 'y'}},
     ].map((write) => decode(null, {shape: TASK, ...write}, {with: 'main'})), {note: 'Read by the mode alone, the first would delete every node.'}),
+    catalogs('null-members', 'a target or filter that is `null` is not one that is absent', both, [
+      {op: 'delete', mode: 'all', where: null},
+      {op: 'delete', mode: 'all', ids: null},
+      {op: 'delete', mode: 'where', where: null},
+      {op: 'delete', mode: 'ids', ids: null},
+      {op: 'update', mode: 'forAll', data: {title: 'y'}, where: null},
+      {op: 'update', mode: 'forAll', data: {title: 'y'}, targetId: null},
+      {op: 'update', mode: 'for', data: {title: 'y'}, targetId: null},
+      {op: 'upsert', mode: 'for', data: {title: 'y'}, targetId: null},
+    ].map((write) => decode(null, {shape: TASK, ...write}, {with: 'main'})), {note: 'A `null` can be a filter that got lost.'}),
+    catalogs('unknown-op', 'an operation that does not exist is no select', both, [decode(null, {op: 'remove', shape: TASK, mode: 'all'}, {with: 'main'})]),
+    catalogs('context-path', 'a property of a query context as a value is that property, not the node', both, [
+      decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: {'@ctx': 'user', '@path': 'team'}}}, {with: 'main'}),
+      decode(null, {op: 'update', shape: TASK, mode: 'for', targetId: one, data: {assignee: {'@ctx': 'user'}}}, {with: 'main'}),
+    ]),
   ]),
   dataFeature('catalogs.routing', 'The store of a query made in a catalog', [
     catalogs('default', 'the default store; the store works outside the catalog', both, [send(select('main', TASK, 'title')), send({in: 'draft', do: 'select', shape: TASK, fields: ['priority'], then: 'main'}), send({in: 'draft', do: 'create', shape: TASK, data: {priority: 1}})]),

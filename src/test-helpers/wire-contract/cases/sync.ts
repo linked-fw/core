@@ -6,7 +6,7 @@ import {PathNode} from '../../../shapes/PathNode';
 import {Shape} from '../../../shapes/Shape';
 import {buildNodeShapeData, syncShape, syncShapes} from '../../../shapes/syncShapes';
 import {Person} from '../../query-fixtures';
-import {Blank, Clash, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Translated, Unsealed} from '../moreShapes';
+import {Blank, Clash, Crate, Extended, HalfSealed, NativeTypes, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Translated, Unsealed} from '../moreShapes';
 import {Article, Part, Route, Section, Topic} from '../shapes';
 import {allBuiltInShapes, createDataOf, fails, hashes, layerFixtures, feature, type LayerFeature, syncs, upToDate} from '../shapesLayer';
 
@@ -78,6 +78,11 @@ export const syncFeatures: LayerFeature[] = [
       hashes('Reopened', 'declared again after it was disallowed', () => createDataOf(cls(Reopened)), {
         ...only(Unsealed, HalfSealed, Sealed, Reopened),
         ts: 'shapeSyncHash(buildNodeShapeData(Reopened.shape, Reopened.shape.id), Reopened.shape.id)',
+      }),
+      hashes('NativeTypes', 'the datatypes that follow from native types', () => createDataOf(cls(NativeTypes)), {
+        ...only(NativeTypes),
+        ts: 'shapeSyncHash(buildNodeShapeData(NativeTypes.shape, NativeTypes.shape.id), NativeTypes.shape.id)',
+        note: 'Declare every property but `named` with the native type and no datatype: whole numbers of any width for `whole` and `wholes`, a float of any width for `binary`, an exact decimal for `exact`. Where the language has no such type, name the datatype.',
       }),
       ...allBuiltInShapes.map((shape) =>
         hashes(`core-${shape.shape.label ?? 'Shape'}`, `the built-in shape ${shape.shape.label ?? 'Shape'}`, () => createDataOf(shape), {

@@ -2,6 +2,7 @@
 import {fromJSON} from '../../queries/fromJSON';
 import {isGraphQueryKind, parseGraphQuery} from '../../queries/graphQuery';
 import {parseTriplesQuery, parseTriplesTermsQuery} from '../../queries/triplesQuery';
+import type {CaseDefinition} from './define';
 import type {CaseResult} from './run';
 
 /** The envelope of each `dsl` case that writes one. */
@@ -9,6 +10,17 @@ export type Corpus = ReadonlyMap<string, string>;
 
 export const corpusOf = (results: readonly CaseResult[]): Corpus =>
   new Map(results.flatMap(({id, wire}) => (wire === undefined ? [] : [[id, wire] as const])));
+
+/** The queries core refuses when they are sent, by the id of their case in the `dsl` layer. */
+export type Refusals = ReadonlyMap<string, () => unknown>;
+
+export function refusalsOf(features: readonly {feature: {cases: readonly CaseDefinition[]}; results: readonly CaseResult[]}[]): Refusals {
+  return new Map(
+    features.flatMap(({feature, results}) =>
+      results.flatMap(({id, error}, index) => (error?.when === 'serialize' ? [[id, feature.cases[index].run] as const] : [])),
+    ),
+  );
+}
 
 export function wireOf(corpus: Corpus, id: string): string {
   const wire = corpus.get(id);

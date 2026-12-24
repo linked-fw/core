@@ -94,6 +94,13 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}"
     },
     {
+      "id": "group-by/missing-values",
+      "title": "aggregates over a property some members lack",
+      "kind": "select",
+      "ts": "Person.select((p) => ({\n  real: p.isRealPerson, n: Expr.count(), first: p.birthDate.min(), last: p.birthDate.max(), hobbies: p.hobby.countDistinct(), nicks: p.nickNames.size(),\n})).groupBy('real')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"isRealPerson\":{\"customKey\":\"real\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"},{\"value\":[\"count\",{\"@path\":\"hobby\"}],\"customKey\":\"hobbies\"},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}}],\"groupBy\":[\"real\"]}"
+    },
+    {
       "id": "group-by/max",
       "title": "`max` alone",
       "kind": "select",

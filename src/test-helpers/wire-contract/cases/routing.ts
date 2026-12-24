@@ -19,6 +19,7 @@ const unpin = (shape: RoutedShape): RoutingStep => ({do: 'unpin', shape});
 const stores: RoutingStep = {do: 'stores'};
 const storeOf = (shape: RoutedShape): RoutingStep => ({do: 'storeOf', shape});
 const value = (answer: unknown): StoreAnswer => ({value: answer});
+const unset = (context: string): StoreAnswer => ({unset: context});
 const fails = (message: string): StoreAnswer => ({fails: message});
 const answered = (answers: StoreAnswer[]) => (answers.length > 0 ? {answers} : {});
 const send = (query: string, ...answers: StoreAnswer[]): RoutingStep => ({do: 'send', query, ...answered(answers)});
@@ -36,6 +37,7 @@ const two = {a: ALL, b: ALL};
 const routing = (id: string, title: string, known: Record<string, StoreSettings>, steps: RoutingStep[], note?: string): RoutingCaseDefinition =>
   ({id, title, stores: known, steps, ...(note && {note})});
 
+const CAUGHT = 'The application catches the error and goes on.';
 const PERSON = 'select.fields/literal';
 const CREATE = 'create/with-id';
 const UPDATE = 'update/several';
@@ -137,6 +139,17 @@ export const routingFeatures: DataFeature<RoutingCaseDefinition>[] = [
       ...both, begin, sendIn(CREATE), sendIn(METRIC, value('tx-b'), fails('out of order')), sendIn(CREATE), commit(), rollback(),
     ]),
     routing('refused-query', 'so does one that is refused before it is sent', {a: NO_GROUPS}, [setDefault('a'), begin, sendIn(CREATE), sendIn('group-by/count')]),
+    routing('invalid-create', 'a create that is not valid ends it as well, though it never reaches the store', one, [
+      setDefault('a'), begin, sendIn(CREATE), sendIn('validation.patterns/digits'), commit(), rollback(),
+    ], CAUGHT),
+    routing('invalid-update', 'an update that is not valid', one, [setDefault('a'), begin, sendIn(CREATE), sendIn('validation/min-inclusive'), sendIn(CREATE), commit()], CAUGHT),
+    routing('invalid-delete', 'a delete without an id', one, [setDefault('a'), begin, sendIn(CREATE), sendIn('delete/none'), commit()], CAUGHT),
+    routing('invalid-block', 'a function that goes on after a create that is not valid', one, [
+      setDefault('a'), {do: 'transaction', tx: 'tx', steps: [sendIn(CREATE), sendIn('validation.patterns/digits')]},
+    ], CAUGHT),
+    routing('unset-context', 'the exception: a query context without a value; the transaction goes on', one, [
+      setDefault('a'), begin, sendIn(CREATE), sendIn('context/update-value', unset('user')), sendIn('context/where', unset('user')), sendIn('context/remove-unset'), sendIn(CREATE), commit(),
+    ], '`unset`: the store cannot run the query, since that context has no value. The store of section 28 finds it before it sends.'),
     routing('begin-fails', 'the store cannot begin', one, [setDefault('a'), begin, sendIn(CREATE, fails('out of order')), commit()]),
     routing('begin-without-id', 'nor without an id', one, [setDefault('a'), begin, sendIn(CREATE, value(''))]),
     routing('commit-fails', 'the first store refuses the commit: all are rolled back', two, [...both, begin, sendIn(CREATE), sendIn(METRIC), commit(fails('conflict')), rollback()]),

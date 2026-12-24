@@ -131,7 +131,7 @@ Every query of the layer `dsl` ran once on `SparqlDataset` over `oxigraph`; `src
 
 Found while the rules for libraries were written:
 
-89. **A commit whose answer got lost is reported as `rolledBack`** (`src/utils/Transaction.ts`), also after a 408, 502, 504 or 524 of a gateway, though the server may have committed.
+89. **A commit whose answer got lost is reported as `rolledBack`** (`src/utils/Transaction.ts`), also after a 408, 502, 504 or 524 of a gateway or a 5xx page of a proxy, though the server may have committed.
 
 ## After the fixes of report 126
 

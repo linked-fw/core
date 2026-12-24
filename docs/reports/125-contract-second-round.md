@@ -12,17 +12,17 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | Layer | SPEC | Features | Cases | Where the outcome comes from |
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
-| `results` | 26 | 11 | 140 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
-| `routing` | 27 | 8 | 77 | core's `LinkedStorage` and `Transaction`, on recording stores |
-| `store` | 28 | 9 | 113 | `RemoteDataset` of the coming `@_linked/server` against a local server |
+| `results` | 26 | 11 | 141 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
+| `routing` | 27 | 8 | 82 | core's `LinkedStorage` and `Transaction`, on recording stores |
+| `store` | 28 | 9 | 116 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
 | `turtle` | 30 | 4 | 33 | core's Turtle reader |
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
-| `catalogs` | 33 | 5 | 29 | `ShapeCatalog`, `withShapeCatalog` |
+| `catalogs` | 33 | 5 | 32 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1268 cases and `shapes` 179, with those of the revisions below.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1270 cases and `shapes` 180, with those of the revisions below.
 
-The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.6.
+The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.7.
 
 ## Decisions
 
@@ -74,6 +74,16 @@ On the last commits of report 126, up to those from the review of its pull reque
 - **Four points the author of a library could not find**: count and ask in a transaction, a select with an unset context, a boolean property alone or last, and sorting by a property of a context. SPEC says each, seven cases show them.
 - **From the review of the core fixes**: a count in the list of `oneOf` is written; a filtered path in the sort of a sub-select, a condition made before with a path of an outer node, and a computed value or a context for a disallowed property are refused. Five `dsl` cases. Writes that contradict their mode are refused by the reader, and by the schema: one case of `catalogs`, with 13 envelopes.
 - **A list read with an unset context** may be an empty list in a library.
+
+## Revision 1.10.7
+
+After running the five libraries side by side on live servers. Five cases of `store.answers` have a new mark and 15 cases are new.
+
+- **Datatypes of native types**: a table in SPEC 2 and a shape with its hash. Java and C# gave `long` the datatype `xsd:long`, the others `xsd:integer`, and Java and C# gave `float` `xsd:float`, so services in two languages rewrote each other's shape graph.
+- **A 5xx that is not the server's** leaves a commit or a write unknown. A 502 and 504 stay unknown even with JSON that has an `error`, as before, since the server gives neither. A 501 without a code to a whole-graph query stays a refusal.
+- **A query that is not valid ends its transaction.** Core did so already; the libraries committed the rest. Queries core refuses on sending can stand in a case of `routing` for that.
+- **An unknown outcome can be tested by code** in a library. For that every write in `store` that may have been carried out has the mark now.
+- **Aggregates over members that lack the value** and **what a reader refuses** (`null`, an unknown operation) have cases.
 
 ## Open
 

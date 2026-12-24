@@ -974,6 +974,7 @@
         "context/update-target",
         "context/update-target-set",
         "context/update-value-set",
+        "context/update-computed",
         "context/delete-set",
         "context/upsert-target",
         "context/update-value",
@@ -1610,6 +1611,7 @@
         "group-by/count-distinct",
         "group-by/size",
         "group-by/min-max",
+        "group-by/missing-values",
         "group-by/max",
         "group-by/arithmetic",
         "group-by/having",
@@ -2166,6 +2168,7 @@
         "shape-hash.shapes/Sealed",
         "shape-hash.shapes/Resealed",
         "shape-hash.shapes/Reopened",
+        "shape-hash.shapes/NativeTypes",
         "shape-hash.shapes/core-Shape",
         "shape-hash.shapes/core-NodeShape",
         "shape-hash.shapes/core-PropertyShape",
@@ -2460,6 +2463,7 @@
         "results.grouped/two-keys",
         "results.grouped/relation-key",
         "results.grouped/dates",
+        "results.grouped/missing-values",
         "results.grouped/ordered",
         "results.grouped/number-key",
         "results.grouped/computed",
@@ -2725,6 +2729,9 @@
         "store.transactions/commit-refused",
         "store.transactions/commit-lost",
         "store.transactions/commit-unknown",
+        "store.transactions/commit-page",
+        "store.transactions/write-page",
+        "store.transactions/graph-page",
         "store.transactions/write-unknown"
       ]
     },
@@ -2858,6 +2865,11 @@
         "routing.transactions/mixed",
         "routing.transactions/query-fails",
         "routing.transactions/refused-query",
+        "routing.transactions/invalid-create",
+        "routing.transactions/invalid-update",
+        "routing.transactions/invalid-delete",
+        "routing.transactions/invalid-block",
+        "routing.transactions/unset-context",
         "routing.transactions/begin-fails",
         "routing.transactions/begin-without-id",
         "routing.transactions/commit-fails",
@@ -3244,7 +3256,10 @@
         "catalogs.decode/active",
         "catalogs.decode/unknown-shape",
         "catalogs.decode/writes",
-        "catalogs.decode/contradictions"
+        "catalogs.decode/contradictions",
+        "catalogs.decode/null-members",
+        "catalogs.decode/unknown-op",
+        "catalogs.decode/context-path"
       ]
     },
     {

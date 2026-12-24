@@ -344,8 +344,60 @@ export class Translated extends Shape {
   }
 }
 
+/** The datatypes a library takes from native types; core's `ts` names them, since `number` says less. Registered by its own cases only. */
+@linkedShape
+export class NativeTypes extends Shape {
+  static targetClass = field('NativeTypes');
+
+  @literalProperty({path: field('whole'), datatype: xsd.integer, maxCount: 1})
+  get whole(): number {
+    return null;
+  }
+
+  @literalProperty({path: field('wholes'), datatype: xsd.integer})
+  get wholes(): number[] {
+    return [];
+  }
+
+  @literalProperty({path: field('binary'), datatype: xsd.double, maxCount: 1})
+  get binary(): number {
+    return null;
+  }
+
+  @literalProperty({path: field('exact'), datatype: xsd.decimal, maxCount: 1})
+  get exact(): number {
+    return null;
+  }
+
+  @literalProperty({path: field('flag'), datatype: xsd.boolean, maxCount: 1})
+  get flag(): boolean {
+    return null;
+  }
+
+  @literalProperty({path: field('day'), datatype: xsd.date, maxCount: 1})
+  get day(): Date {
+    return null;
+  }
+
+  @literalProperty({path: field('moment'), datatype: xsd.dateTime, maxCount: 1})
+  get moment(): Date {
+    return null;
+  }
+
+  @literalProperty({path: field('text'), maxCount: 1})
+  get text(): string {
+    return '';
+  }
+
+  /** Named by the author, in every language. */
+  @literalProperty({path: field('named'), datatype: xsd.long, maxCount: 1})
+  get named(): number {
+    return null;
+  }
+}
+
 /** The shapes that are registered by their own cases only. */
-export const separateShapes = [Clash, Patterns, Translated, Blank, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened];
+export const separateShapes = [Clash, Patterns, Translated, Blank, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, NativeTypes];
 
 export const moreShapes = [SubTopic, IndexCard, Trail, Specimen, Crate];
 

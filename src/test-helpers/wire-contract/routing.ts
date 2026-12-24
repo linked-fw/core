@@ -2,18 +2,19 @@
 import type {IDataset} from '../../interfaces/IDataset';
 import {isGraphQueryKind} from '../../queries/graphQuery';
 import {type QueryFeature} from '../../queries/queryFeatures';
+import {UnresolvedContextError} from '../../queries/QueryContext';
 import {resolveGraphQuery, resolveRead} from '../../queries/queryDispatch';
 import {DraftGraph, NamedGraph, OntologyGraph} from '../../shapes/NamedGraph';
 import {LinkedStorage} from '../../utils/LinkedStorage';
 import type {Transaction} from '../../utils/Transaction';
 import {Dog, Employee, Metric, Person, Pet} from '../query-fixtures';
-import {type Corpus, decode, wireOf} from './decode';
+import {type Corpus, decode, type Refusals, wireOf} from './decode';
 
 const shapes = {Person, Employee, Pet, Dog, Metric, NamedGraph, OntologyGraph, DraftGraph};
 export type RoutedShape = keyof typeof shapes;
 
-/** An answer of a store, or its failure. */
-export type StoreAnswer = {value: unknown} | {fails: string};
+/** An answer of a store, its failure, or a query context without a value that keeps it from running the query. */
+export type StoreAnswer = {value: unknown} | {fails: string} | {unset: string};
 
 export type RoutingStep = {
   /** Answers of the stores, in the order they are asked; then the usual ones (see `usual`). */
@@ -53,6 +54,7 @@ interface Sent {
   txId?: string;
   answer?: unknown;
   fails?: string;
+  unset?: string;
 }
 
 type RoutingStepResult = RoutingStep & {
@@ -94,7 +96,7 @@ class RoutingRun {
   private sent: Sent[] = [];
   private warnings: string[] = [];
 
-  constructor(settings: Record<string, StoreSettings>, private readonly corpus: Corpus) {
+  constructor(settings: Record<string, StoreSettings>, private readonly corpus: Corpus, private readonly refusals: Refusals) {
     this.stores = Object.fromEntries(Object.entries(settings).map(([name, store]) => [name, this.store(name, store)]));
   }
 
@@ -106,6 +108,10 @@ class RoutingRun {
       if (given && 'fails' in given) {
         entry.fails = given.fails;
         throw new Error(given.fails);
+      }
+      if (given && 'unset' in given) {
+        entry.unset = given.unset;
+        throw new UnresolvedContextError(given.unset);
       }
       const answer = given ? (given as {value: unknown}).value : usual(name, method, message.wire);
       if (answer !== undefined) entry.answer = answer;
@@ -124,7 +130,7 @@ class RoutingRun {
     Object.keys(this.stores).find((name) => this.stores[name] === store) ?? null;
 
   private send(id: string, target: IDataset | Transaction | undefined): Promise<unknown> {
-    const query = decode(wireOf(this.corpus, id));
+    const query = this.refusals.has(id) ? (this.refusals.get(id)() as any) : decode(wireOf(this.corpus, id));
     if (typeof query.exec === 'function') return query.exec(target);
     if (isGraphQueryKind(query.kind)) return target ? resolveGraphQuery(target as IDataset, query) : LinkedStorage.graphQuery(query);
     return target ? resolveRead(target as IDataset, query) : LinkedStorage.readQuery(query);
@@ -199,9 +205,9 @@ const reset = (): void => {
 };
 
 /** Changes the process's router: install the recorder again afterwards. */
-export async function runRoutingCase(id: string, definition: RoutingCaseDefinition, corpus: Corpus): Promise<RoutingCaseResult> {
+export async function runRoutingCase(id: string, definition: RoutingCaseDefinition, corpus: Corpus, refusals: Refusals): Promise<RoutingCaseResult> {
   const {title, stores, steps, note} = definition;
-  const run = new RoutingRun(stores, corpus);
+  const run = new RoutingRun(stores, corpus, refusals);
   const {warn, error} = console;
   console.warn = console.error = run.note;
   reset();

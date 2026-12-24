@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1268 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1270 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -49,7 +49,7 @@ Generated from core by `npm run contract:update`; do not edit. 1268 cases. The J
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
 - [`where.size`](#wheresize) Conditions on the number of values (27)
 - [`where.special-labels`](#wherespecial-labels) Labels that read like something else (3)
-- [`context`](#context) Values that are known only when the query runs (46)
+- [`context`](#context) Values that are known only when the query runs (47)
 - [`expr.arithmetic`](#exprarithmetic) Arithmetic (18)
 - [`expr.compare`](#exprcompare) Comparisons as values (11)
 - [`expr.string`](#exprstring) Text (21)
@@ -79,7 +79,7 @@ Generated from core by `npm run contract:update`; do not edit. 1268 cases. The J
 - [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
 - [`count`](#count) How many instances match (17)
 - [`ask`](#ask) Whether something exists (15)
-- [`group-by`](#group-by) Grouping and aggregates (38)
+- [`group-by`](#group-by) Grouping and aggregates (39)
 - [`group-by.refusals`](#group-byrefusals) What cannot be grouped (17)
 - [`triples`](#triples) Reading triples without a shape (17)
 - [`triples.terms`](#triplesterms) Which terms of a list occur (17)
@@ -14086,6 +14086,35 @@ return Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(e
 }
 ```
 
+#### `context/update-computed`
+
+A value computed from a property of the context.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Person.update(() => ({name: user.name.ucase()})).for(entity('p1'));
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "name": [
+      "UCASE",
+      {
+        "@ctx": "user",
+        "@path": "name"
+      }
+    ]
+  },
+  "targetId": "linked://tmp/entities/p1"
+}
+```
+
 #### `context/delete-set`
 
 And among the ids of a delete.
@@ -24209,6 +24238,81 @@ Person.select((p) => ({hobby: p.hobby, first: p.birthDate.min(), last: p.birthDa
   ],
   "groupBy": [
     "hobby"
+  ]
+}
+```
+
+#### `group-by/missing-values`
+
+Aggregates over a property some members lack.
+
+```ts
+Person.select((p) => ({
+  real: p.isRealPerson, n: Expr.count(), first: p.birthDate.min(), last: p.birthDate.max(), hobbies: p.hobby.countDistinct(), nicks: p.nickNames.size(),
+})).groupBy('real')
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "groupBy",
+    "min",
+    "max"
+  ],
+  "fields": [
+    {
+      "isRealPerson": {
+        "customKey": "real"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    },
+    {
+      "value": [
+        "min",
+        {
+          "@path": "birthDate"
+        }
+      ],
+      "customKey": "first"
+    },
+    {
+      "value": [
+        "max",
+        {
+          "@path": "birthDate"
+        }
+      ],
+      "customKey": "last"
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": "hobby"
+        }
+      ],
+      "customKey": "hobbies"
+    },
+    {
+      "nickNames": {
+        "aggregation": "count",
+        "customKey": "nicks"
+      }
+    }
+  ],
+  "groupBy": [
+    "real"
   ]
 }
 ```

@@ -195,6 +195,13 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
+      "id": "context/update-computed",
+      "title": "a value computed from a property of the context",
+      "kind": "update",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.update(() => ({name: user.name.ucase()})).for(entity('p1'));",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":[\"UCASE\",{\"@ctx\":\"user\",\"@path\":\"name\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
       "id": "context/delete-set",
       "title": "and among the ids of a delete",
       "kind": "delete",
