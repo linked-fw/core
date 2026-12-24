@@ -8,7 +8,7 @@ import ssl
 import threading
 import warnings
 from collections.abc import Callable, Collection, Mapping
-from typing import TYPE_CHECKING, Any, TypeAlias
+from typing import TYPE_CHECKING, Any, Self, TypeAlias
 from urllib.parse import quote, urlsplit
 
 from . import _model as m
@@ -101,6 +101,28 @@ class RemoteDataset(Dataset):
         self.timeout = timeout
         self._info: dict[str, Any] | None = None
         self._pinging = threading.Lock()
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any]) -> Self:
+        """From an entry of `linked.datasets.json`: `url`, `token`, `forwardUserToken` and
+        `timeout`."""
+        url, token = config.get("url"), config.get("token")
+        if not isinstance(url, str):
+            raise QueryError('needs a text "url"')
+        if token is not None and not isinstance(token, str):
+            raise QueryError('"token" must be a text')
+        # `id` and `name` are of use to core only.
+        unknown = config.keys() - {"url", "token", "forwardUserToken", "timeout", "id", "name"}
+        if unknown:
+            warnings.warn(
+                f"a RemoteDataset does not read {', '.join(sorted(unknown))}", stacklevel=2
+            )
+        try:
+            timeout = float(config.get("timeout", 60))
+        except (TypeError, ValueError):
+            raise QueryError('"timeout" must be a number of seconds') from None
+        forward = config.get("forwardUserToken") not in (False, "false")
+        return cls(url, token, forward_user_token=forward, timeout=timeout)
 
     def __repr__(self) -> str:
         return f"RemoteDataset({self.url!r})"

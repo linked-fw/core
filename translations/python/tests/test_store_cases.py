@@ -49,12 +49,8 @@ class Play:
         self.wrong: list[str] = []
         server.answer = self.answer
         config = self.filled(case["config"])
-        self.store = RemoteDataset(
-            config["url"],
-            config.get("token"),
-            headers=self.user_token(case.get("userToken")),
-            forward_user_token=config.get("forwardUserToken") not in (False, "false"),
-        )
+        self.store = RemoteDataset.from_config(config)
+        self.store.headers = self.user_token(case.get("userToken"))
 
     def filled(self, value: Any) -> Any:
         text = json.dumps(value)

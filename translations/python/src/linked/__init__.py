@@ -20,6 +20,7 @@ from . import metamodel, ontologies, paths
 from ._encode import VERSION as WIRE_VERSION
 from ._hash import shape_hash
 from ._turtle import package_to_turtle, shapes_to_turtle, single_owner_turtle
+from .config import DatasetEntry, load_stores, parse_datasets_config
 from .dataset import Dataset, Feature
 from .errors import (
     AnswerError,
@@ -96,6 +97,7 @@ __all__ = [
     "Content",
     "Context",
     "Dataset",
+    "DatasetEntry",
     "DatasetError",
     "DeleteResult",
     "DraftGraph",
@@ -145,12 +147,14 @@ __all__ = [
     "get_registered_ontologies",
     "linked_property",
     "literal_property",
+    "load_stores",
     "metamodel",
     "ntriples",
     "object_property",
     "ontologies",
     "package_to_turtle",
     "packages",
+    "parse_datasets_config",
     "paths",
     "plan_sync",
     "rdf_list",
