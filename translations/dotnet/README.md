@@ -487,9 +487,11 @@ using (QueryContext.Set("user", "https://my.app/user1"))
 {
     var me = await Person.SelectAll().For(QueryContext.Get("user"));
 }
+
+var isSignedIn = QueryContext.HasValue("user");
 ```
 
-A `RemoteDataset` fills in the value when it sends the query, so send it within the scope. Without a value nothing is sent: `For` gives `null`, `Count` 0 and `Exists` `false`, as core does; a condition or a write is an `UnresolvedContextException`. `ToJson()` and other stores keep the name. `For` and `ForAll` read a value that is there when they are called. `Remove(…)`, and a `ForAll` that had none, read it when the JSON is written.
+A `RemoteDataset` fills in the value when it sends the query, so send it within the scope. Without a value nothing is sent. A select then gives an empty list, or `null` for one node: **"not ready" looks like "no match"**, and `QueryContext.HasValue("user")` tells them apart. The `Count` and `Exists` of that node itself are 0 and `false`. A count or an ask with it in a condition, and a write, are an `UnresolvedContextException`. `ToJson()` and other stores keep the name. `For` and `ForAll` read a value that is there when they are called. `Remove(…)`, and a `ForAll` that had none, read it when the JSON is written, and `ToJson()` is refused without one.
 
 The properties of a context are values too, and the size of its sets: `p.Name == user.Name`, `p.Knows.Count > user.Knows.Count`, with `var user = QueryContext.Get<Person>("user")`. They need no value yet. Only its own properties: for what is behind them, give that node a context of its own.
 

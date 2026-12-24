@@ -128,6 +128,8 @@ public sealed class GroupedQuery<TRow> : LinkedQuery<IReadOnlyList<TRow>>, ITran
 
     internal override IReadOnlyList<string> Features => QueryEncoder.Features(_model);
 
+    internal override bool IsAnswered => _model.IsNotReady;
+
     private RowTerm Row => new([.. _model.Fields!.Value.Select(f => (f.Name!, f.Value))]);
 
     /// <summary>Keeps the rows that meet a condition, and those given before.</summary>
@@ -180,6 +182,11 @@ public sealed class GroupedQuery<TRow> : LinkedQuery<IReadOnlyList<TRow>>, ITran
 
     internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
     {
+        if (IsAnswered)
+        {
+            return new List<TRow>();
+        }
+
         var answer = await SendAsync(dataset, (d, json, token) => d.ReadQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
         return AnswerReader.Rows(answer, this).Select(row => (TRow)_plan.Read(row.Value, row.Place)!).ToList();
     }

@@ -36,6 +36,12 @@ internal sealed record SelectModel(ShapeMetadata Shape)
 
     /// <summary>The query names no node: <c>For(null)</c>, or a context without a value. The answer is known without asking.</summary>
     public bool IsAboutNobody => NullSubject || (Subject is ContextTerm context && QueryContext.Find(context.Name) is null);
+
+    /// <summary>
+    /// A select that has its answer already: it is about nobody, or about a list with a context that has no value. For that list there
+    /// is no JSON, so only a select is answered this way, and a count or an ask of it is refused.
+    /// </summary>
+    public bool IsNotReady => IsAboutNobody || Subjects.Any(node => node is ContextTerm context && QueryContext.Find(context.Name) is null);
 }
 
 /// <summary>What a grouped select adds.</summary>

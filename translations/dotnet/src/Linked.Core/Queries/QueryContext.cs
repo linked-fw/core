@@ -37,6 +37,16 @@ public static class QueryContext
     /// <summary>A node of any shape known by name where the query runs.</summary>
     public static Shape Get(string name) => Get<Shape>(name);
 
+    /// <summary>
+    /// Whether a context has a value here. Without one a select over a <see cref="RemoteDataset"/> finds nothing, as if there were no
+    /// match, and nothing is sent; this tells the two apart.
+    /// </summary>
+    public static bool HasValue(string name)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        return Find(name) is not null;
+    }
+
     internal static string? Find(string name) => Open.Value?.FindLast(scope => scope.Name == name)?.Id;
 
     /// <summary>A value while it holds. Scopes may end in any order, so each takes away its own value only.</summary>

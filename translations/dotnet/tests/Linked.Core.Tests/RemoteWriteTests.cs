@@ -380,7 +380,16 @@ public sealed class RemoteWriteTests : IDisposable
         Assert.Equal(0, await Person.Select().For(user).Count().ExecAsync(dataset));
         Assert.False(await Person.Exists(user).ExecAsync(dataset));
 
-        // What core gives: "not ready" for a select. A list of rows has no such value, and an empty one would be untrue.
+        // A list has no null, so "not ready" is an empty one. HasValue tells it from "no match".
+        Assert.False(QueryContext.HasValue("nobody"));
+        Assert.Empty(await friends.ExecAsync(dataset));
+        Assert.Empty(await Person.Select(p => p.Name).ForAll(user, Linked.Node.Ref<Person>("urn:a")).ExecAsync(dataset));
+        Assert.Null(await Person.Select(p => p.Name).ForAll(user).One().ExecAsync(dataset));
+        Assert.Throws<UnresolvedContextException>(() => Person.Select().ForAll(user).ToJson());
+        Assert.Empty(await Person.Select().Where(p => p.BestFriend == user).GroupBy(p => p.Hobby).Select(g => new { g.Key, N = g.Count() }).ExecAsync(dataset));
+        Assert.Empty(await Person.Select().ForAll(user).GroupBy(p => p.Hobby).Select(g => new { g.Key }).ExecAsync(dataset));
+
+        // What the dataset itself answers.
         Assert.Equal(JsonValueKind.Null, (await dataset.ReadQueryAsync(friends.ToJson())).ValueKind);
         Assert.Equal(JsonValueKind.Null, (await dataset.ReadQueryAsync(Person.Select().For(user).ToJson())).ValueKind);
         Assert.Equal(0, (await dataset.ReadQueryAsync(Person.Select().For(user).Count().ToJson())).GetInt32());
@@ -389,7 +398,7 @@ public sealed class RemoteWriteTests : IDisposable
         Assert.Equal(JsonValueKind.Null, (await dataset.ReadQueryAsync("""{"v":"1.10","shape":"urn:s","subjects":["urn:a",null]}""")).ValueKind);
         foreach (var query in new LinkedQuery[]
         {
-            friends, friends.Count(), friends.Exists(), Person.Select().Where(p => p.BestFriend == user).GroupBy(p => p.Hobby).Select(g => new { g.Key }),
+            friends.Count(), friends.Exists(), Person.Select().ForAll(user).Count(),
             Person.Update(p => new Person { Name = "Moa" }).For(user), Person.Delete(user), Person.DeleteWhere(p => p.BestFriend == user),
             Person.Create(() => new Person { BestFriend = user }), Person.Update(p => new Person { Friends = p.Friends.Add(user) }).ForAll(),
         })
@@ -400,6 +409,7 @@ public sealed class RemoteWriteTests : IDisposable
         await Assert.ThrowsAsync<UnresolvedContextException>(() => dataset.UpdateQueryAsync("""{"v":"1.10","op":"update","shape":"urn:s","data":{"friends":{"@remove":[null]}}}"""));
         using (QueryContext.Set("nobody", "urn:u"))
         {
+            Assert.True(QueryContext.HasValue("nobody"));
             var byName = Person.Select().Where(p => p.Name == user.Name);
             Assert.Contains("Read the value first", (await Assert.ThrowsAsync<DatasetException>(() => byName.ExecAsync(dataset))).Message, StringComparison.Ordinal);
         }
@@ -416,6 +426,7 @@ public sealed class RemoteWriteTests : IDisposable
         await LinkedStorage.TransactionAsync(async tx =>
         {
             await Assert.ThrowsAsync<UnresolvedContextException>(() => Person.Delete(user).ExecAsync(tx));
+            Assert.Empty(await Person.Select().ForAll(user).ExecAsync(tx));
             await CreateMoa.ExecAsync(tx);
         });
         Assert.Equal(["ping", "beginTransaction", "createQuery", "commit"], server.Received.Select(MethodOf));

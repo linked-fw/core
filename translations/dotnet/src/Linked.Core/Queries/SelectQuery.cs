@@ -29,7 +29,7 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
 
     internal override IReadOnlyList<string> Features => QueryEncoder.Features(Model);
 
-    internal override bool IsAnswered => Model.IsAboutNobody;
+    internal override bool IsAnswered => Model.IsNotReady;
 
     private protected SelectModel Model { get; }
 
@@ -160,7 +160,7 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
             throw new QueryException(problem);
         }
 
-        // Nobody: there is nothing to ask.
+        // Nobody, or not known yet who: there is nothing to ask.
         var answer = IsAnswered ? default
             : await SendAsync(dataset, (d, json, token) => d.ReadQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
         return Read(answer);

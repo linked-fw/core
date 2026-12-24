@@ -53,7 +53,7 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | where.terms | done | `Expr.IsIri(p)` · `Expr.IsLiteral(p.Name)` | 7 | `WhereCases` |
 | where.size | done | `p.Friends.Count > 2` | 27 | `WhereCases` |
 | where.special-labels | done | `Select(["name"])` · `p.Get<string>("name")` | 3 | `WhereCases` |
-| context | done | `p.BestFriend == QueryContext.Get("user")` · `QueryContext.Set("user", id)` | 47 | `SelectCases` |
+| context | done | `p.BestFriend == QueryContext.Get("user")` · `QueryContext.Set("user", id)` · `QueryContext.HasValue("user")` | 47 | `SelectCases` |
 | expr.arithmetic | done | `m.Score * 2 + 1` · `Math.Round(m.Rating.Value)` · `Math.Pow(x, 2)` | 18 | `ExpressionCases` |
 | expr.compare | done | `new { IsLong = p.Name.Length > 10 }` | 11 | `ExpressionCases` |
 | expr.string | done | `p.Name.ToUpper()` · `p.Name + "!"` · `p.Name.StartsWith("M")` · `Regex.IsMatch(p.Name, "^m", RegexOptions.IgnoreCase)` | 21 | `ExpressionCases` |

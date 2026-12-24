@@ -207,12 +207,13 @@ public sealed class LinkedTransaction : IAsyncDisposable
 
         try
         {
-            // A query that is wrong ends it as well: a program that catches the error must not commit the rest.
-            var isWrite = QueryText.Read(query.ToJson(), "op") is not (null or "count" or "ask");
             if (query.IsAnswered)
             {
                 return await query.RunAsync(null, cancellationToken).ConfigureAwait(false);
             }
+
+            // A query that is wrong ends it as well: a program that catches the error must not commit the rest.
+            var isWrite = QueryText.Read(query.ToJson(), "op") is not (null or "count" or "ask");
 
             var dataset = query.Route is { } shape ? LinkedStorage.RequireDataset(shape) : LinkedStorage.RequireOnlyDataset("The query");
             var id = await OpenAsync(dataset).ConfigureAwait(false);

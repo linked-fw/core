@@ -127,8 +127,9 @@ public class RoutingTests
 
             if (hasValue && expected.ValueKind == JsonValueKind.Null && exchanges.Exists(e => e.TryGetProperty("unset", out _)))
             {
-                // Core's "not ready". A list that has no value is an error here, so that it is not taken for an empty one.
-                Assert.IsType<UnresolvedContextException>(error);
+                // Core's "not ready". The type is a list here, so it is an empty one.
+                Assert.Null(error);
+                Assert.Empty(Assert.IsAssignableFrom<System.Collections.IEnumerable>(value));
             }
             else if (step.TryGetProperty("error", out var wrong) && Text("do") != "nest")
             {

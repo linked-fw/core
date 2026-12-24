@@ -53,11 +53,13 @@ internal static partial class AnswerReader
         return false;
     }
 
-    /// <summary>The rows of an answer, which must be a list: no answer is not the same as no rows.</summary>
-    /// <exception cref="UnresolvedContextException">There is no list as a context has no value: core's "not ready".</exception>
+    /// <summary>
+    /// The rows of an answer, which must be a list: no answer is not the same as no rows. Only when a context has no value is it null,
+    /// core's "not ready", and there are none.
+    /// </summary>
     public static IEnumerable<(JsonElement Value, Place Place)> Rows(JsonElement answer, LinkedQuery query) => answer.ValueKind == JsonValueKind.Array
         ? Items(answer, Place.Answer)
-        : answer.ValueKind == JsonValueKind.Null && ContextValues.FirstMissing(query.ToJson()) is { } context ? throw new UnresolvedContextException(context)
+        : answer.ValueKind == JsonValueKind.Null && ContextValues.FirstMissing(query.ToJson()) is not null ? []
         : throw Place.Answer.Wrong($"is {Kind(answer)}, not a list.");
 
     /// <summary>Checks that the answer is about the node that was asked for. A prefix may come back in full.</summary>
