@@ -154,6 +154,24 @@ export const whereFeatures = [
     wire('or-inside-and', 'nor does an `or`', () =>
       Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go').or(p.hobby.equals('Chess')))),
     ),
+    wire('several-not', 'negated, on a path with several values', () =>
+      Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa').not()),
+    ),
+    wire('several-some-neq', 'another question: one value is another', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.neq('Moa'))),
+    ),
+    wire('several-literals-not', 'negated, on a property with several values', () =>
+      Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not()),
+    ),
+    wire('several-double-not', 'negated twice', () =>
+      Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not().not()),
+    ),
+    wire('several-not-or', 'an `or` of one and several values, negated', () =>
+      Person.select((p) => p.name).where((p) => p.nickNames.equals('S').or(p.name.equals('Moa')).not()),
+    ),
+    wire('several-not-field', 'with a field of the same path', () =>
+      Person.select((p) => p.nickNames).where((p) => p.nickNames.equals('X').not()),
+    ),
     wire('double-not', 'a double negation is kept', () => Person.select((p) => p.name).where((p) => p.name.equals('Moa').not().not())),
     wire('boolean-property', 'a boolean property as a condition: the array form', () =>
       Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Moa'))),

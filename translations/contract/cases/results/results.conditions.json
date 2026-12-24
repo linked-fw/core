@@ -49,6 +49,123 @@
       "reference": true
     },
     {
+      "id": "results.conditions/several-not",
+      "title": "of several values: `not` holds when none fits",
+      "query": "where.logic/several-not",
+      "answer": "[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/several-some-neq",
+      "title": "another question: one value is another",
+      "query": "where.logic/several-some-neq",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/several-literals-not",
+      "title": "the same for texts",
+      "query": "where.logic/several-literals-not",
+      "answer": "[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/several-double-not",
+      "title": "negated twice: one fits",
+      "query": "where.logic/several-double-not",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/several-not-or",
+      "title": "an `or` around them, negated",
+      "query": "where.logic/several-not-or",
+      "answer": "[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/several-not-field",
+      "title": "a field of the same path keeps all its values",
+      "query": "where.logic/several-not-field",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"nickNames\":[\"S\",\"Sem\"]},{\"id\":\"linked://tmp/entities/p2\",\"nickNames\":[]},{\"id\":\"linked://tmp/entities/p3\",\"nickNames\":[]},{\"id\":\"linked://tmp/entities/p4\",\"nickNames\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "nickNames": [
+            "S",
+            "Sem"
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "nickNames": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "nickNames": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "nickNames": []
+        }
+      ],
+      "reference": true
+    },
+    {
       "id": "results.conditions/every",
       "title": "`every` fails for a member without the value, and holds without members",
       "query": "where.quantifiers/filtered-every",

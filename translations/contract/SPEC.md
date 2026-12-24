@@ -208,6 +208,8 @@ Because `.and` is a chain of two-part nodes, `a.and(b)` merges and `a.and(b).and
 
 **Missing values.** A comparison with a value the node does not have is false, and its negation is true, so `not`, `or`, `every` and `isNotDefined()` keep nodes that lack a value or a relation, and `every` fails for a member without the value. It is the server that does this; nothing on the wire shows it. Say it in your documentation, since an update or a delete with such a condition writes those nodes too. (`results.conditions`)
 
+**Several values.** A comparison on a path with several values holds when one of them fits, and its negation when none does: `p.friends.name.equals('Moa').not()` finds everybody without a friend called Moa, those without friends included. That one value is another is `friends.some(f => f.name.neq('Moa'))`. This too is the server's work, and worth a sentence in your documentation. (`where.logic/several-*`, `results.conditions/several-*`)
+
 **Many values.** `nickNames.equals(v)` and `friends.name.equals(v)` are written like single values: they hold when some value meets them. A multi-valued **relation** (and `$type`, `type`) compared itself is a quantifier: `friends.equals(node)` is `friends.some(f => f.equals(node))`, so `{"friends.some":{"":{"@id":…}}}`. (`where.implicit-some`)
 
 ### Quantifiers

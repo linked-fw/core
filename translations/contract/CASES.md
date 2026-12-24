@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1247 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1253 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -40,7 +40,7 @@ Generated from core by `npm run contract:update`; do not edit. 1247 cases. The J
 - [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
 - [`where.compare`](#wherecompare) Comparison operators (21)
 - [`where.one-of`](#whereone-of) Membership (15)
-- [`where.logic`](#wherelogic) Combining conditions (23)
+- [`where.logic`](#wherelogic) Combining conditions (29)
 - [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (36)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
 - [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
@@ -9552,6 +9552,155 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equal
         ]
       }
     ]
+  }
+}
+```
+
+#### `where.logic/several-not`
+
+Negated, on a path with several values.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa').not())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "not": {
+      "friends.name": "Moa"
+    }
+  }
+}
+```
+
+#### `where.logic/several-some-neq`
+
+Another question: one value is another.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.neq('Moa')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "name": {
+        "!=": "Moa"
+      }
+    }
+  }
+}
+```
+
+#### `where.logic/several-literals-not`
+
+Negated, on a property with several values.
+
+```ts
+Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "not": {
+      "nickNames": "S"
+    }
+  }
+}
+```
+
+#### `where.logic/several-double-not`
+
+Negated twice.
+
+```ts
+Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not().not())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "not": {
+      "not": {
+        "nickNames": "S"
+      }
+    }
+  }
+}
+```
+
+#### `where.logic/several-not-or`
+
+An `or` of one and several values, negated.
+
+```ts
+Person.select((p) => p.name).where((p) => p.nickNames.equals('S').or(p.name.equals('Moa')).not())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "not": {
+      "or": [
+        {
+          "nickNames": "S"
+        },
+        {
+          "name": "Moa"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.logic/several-not-field`
+
+With a field of the same path.
+
+```ts
+Person.select((p) => p.nickNames).where((p) => p.nickNames.equals('X').not())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "nickNames"
+  ],
+  "where": {
+    "not": {
+      "nickNames": "X"
+    }
   }
 }
 ```

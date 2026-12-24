@@ -7,7 +7,7 @@ packages: [core]
 
 Found while writing `translations/contract/` (reports 122 and 123) and the first libraries against it. The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
 
-Report 126 has the fixes of 28 findings. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
+Report 126 has the fixes of 29 findings. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
 
 ## Fix first
 
@@ -147,3 +147,6 @@ Its own open points, and what the contract showed on the new build.
 99. **A `where` with a count on a grouped select is refused**, though the lowering could answer it now.
 100. **A cast names a shape by its label**, so of two registered shapes with one label the first is taken.
 101. **A transaction that kept a write says `rolledBack`** (`failWith`, `rollback` and `commit` in `src/utils/Transaction.ts`). A store without transactions has applied it already, which only a warning tells. The libraries say `failed` (`routing.transactions/unsupported`).
+102. **Two conditions on one path with several values ask for one value that fits both** on a SPARQL store: `p.nickNames.equals('a').and(p.nickNames.equals('b'))` finds nothing, while `InMemoryDataset` tests each apart. Two `some` on a relation work.
+103. **A condition on a relation also limits a field that reads it**: `Person.select((p) => p.friends.name).where((p) => p.friends.name.equals('Moa'))` answers only the friends called Moa. Its negation does not limit.
+104. **A count inside a quantifier is slow on an engine that evaluates each sub-select on its own**, such as the one of the reference server: half a minute for 2,000 people with eight friends each. Jena is fast.

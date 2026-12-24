@@ -62,9 +62,12 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 ## What changes for a library since 1.10.5
 
-- [ ] A transaction that rolls back after a store without transactions kept a write is `failed`, not `rolledBack` (27, point 7). `routing.transactions/unsupported`, `-fails`, `-block`, `/mixed-rollback`, `/mixed-commit-fails`; `library` states it.
-- [ ] A list read whose context has no value may be an empty list instead of `null` (15). `store.contexts/unset-where` and `/unset-grouped` still show core's `null`.
-- [ ] A read of nobody has answers of its own (26): `results.scalars/nobody`, `/count-nobody*`, `/ask-nobody*`. New `dsl` cases: `count/nobody-where`, `ask/nobody`, `ask/nobody-shapeless`.
+One case changed, `routing.transactions/unsupported`; 28 are new. No JSON of an existing case, no hash, no shape and no request changed.
+
+- [ ] **To write**: a transaction that rolls back after a store without transactions kept a write is `failed`, not `rolledBack` (27, point 7). `library` states it: `routing.transactions/unsupported`, `/unsupported-fails`, `/unsupported-block`, `/mixed-rollback`, `/mixed-commit-fails`. Four more cases show where the state stays as in core.
+- [ ] **To add to the tests**: nine `dsl` queries, `where.logic/several-*`, `count/nobody-where`, `ask/nobody` and `ask/nobody-shapeless`, and eleven answers, `results.conditions/several-*` and `results.scalars/*nobody*`. They need no new code when your library already writes `not`, and answers a read of nobody without sending it (26).
+- [ ] **To document**: the negation of a comparison over several values holds when none fits (6).
+- [ ] **Allowed**: a list read whose context has no value may be an empty list instead of `null` (15). `store.contexts/unset-where` and `/unset-grouped` still show core's `null`.
 
 ## What changes for a library since 1.10.4
 

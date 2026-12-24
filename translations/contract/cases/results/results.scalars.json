@@ -35,6 +35,46 @@
       "reference": true
     },
     {
+      "id": "results.scalars/nobody",
+      "title": "one node, and nobody is asked for: `null`",
+      "query": "select.target/null",
+      "answer": "null",
+      "value": null,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/count-nobody",
+      "title": "a count of nobody",
+      "query": "count/nobody",
+      "answer": "0",
+      "value": 0,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/count-nobody-where",
+      "title": "also with a condition",
+      "query": "count/nobody-where",
+      "answer": "0",
+      "value": 0,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask-nobody",
+      "title": "whether nobody exists: no",
+      "query": "ask/nobody",
+      "answer": "false",
+      "value": false,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask-nobody-shapeless",
+      "title": "also without a shape",
+      "query": "ask/nobody-shapeless",
+      "answer": "false",
+      "value": false,
+      "reference": true
+    },
+    {
       "id": "results.scalars/ask-shapeless",
       "title": "without a shape",
       "query": "ask/shapeless",

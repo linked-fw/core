@@ -134,6 +134,12 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
   dataFeature('results.conditions', 'What a missing value and a count mean in a condition', [
     result('not', 'a comparison with a missing value is false, so `not` holds', 'where.logic/not-and'),
     result('not-or', 'also around an `or`', 'where.logic/not-or'),
+    result('several-not', 'of several values: `not` holds when none fits', 'where.logic/several-not'),
+    result('several-some-neq', 'another question: one value is another', 'where.logic/several-some-neq'),
+    result('several-literals-not', 'the same for texts', 'where.logic/several-literals-not'),
+    result('several-double-not', 'negated twice: one fits', 'where.logic/several-double-not'),
+    result('several-not-or', 'an `or` around them, negated', 'where.logic/several-not-or'),
+    result('several-not-field', 'a field of the same path keeps all its values', 'where.logic/several-not-field'),
     result('every', '`every` fails for a member without the value, and holds without members', 'where.quantifiers/filtered-every'),
     result('every-members', 'without a filter', 'where.quantifiers/every'),
     result('or', 'an `or` finds a node that has only one of the values', 'where.logic/boolean-property-nested'),

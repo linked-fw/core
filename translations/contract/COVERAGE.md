@@ -14,7 +14,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 615 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 621 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
@@ -34,7 +34,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `from` | `select.fields/root-shape-properties`, `select.all/builder`, `select.type/label` and 19 more |
 | `select` | `select.fields/root-shape-properties`, `select.type/label`, `select.preload/builder` and 6 more |
 | `selectAll` | `select.all/builder` |
-| `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 239 more |
+| `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 245 more |
 | `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 18 more |
 | `orderBy` | `select.class-relation/sort`, `select.type/sort`, `select.sort/ascending` and 20 more |
 | `sortBy` | `select.sort/old-name` |
@@ -323,7 +323,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `where` | `select.class-relation/filter`, `select.all/filtered`, `select.inline-filter/relation` and 36 more |
 | `select` | `select.subselect/one`, `select.subselect/list`, `select.subselect/object` and 39 more |
 | `selectAll` | `select.all/relation-set`, `select.all/cast`, `select.all/filtered` |
-| `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 49 more |
+| `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 50 more |
 | `every` | `select.class-relation/nested-quantifier`, `where.quantifiers/every`, `where.quantifiers/every-or` and 15 more |
 | `none` | `select.type/where-none`, `where.quantifiers/none`, `where.quantifiers/none-not` and 12 more |
 
@@ -331,7 +331,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 
 | Member | Cases |
 | --- | --- |
-| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 141 more |
+| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 143 more |
 | `oneOf` | `select.combinations/report`, `where.one-of/strings`, `where.one-of/numbers` and 6 more |
 | `notOneOf` | `where.one-of/not-strings`, `where.size/not-one-of`, `expr.compare/not-one-of` |
 | `where` | `select.inline-filter/literal`, `select.inline-filter/literal-nested` |
@@ -344,7 +344,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `add` | none: internal to core |
 | `values` | none: internal to core |
 | `createNew` | none: internal to core |
-| `equals` | `where.implicit-some/literal-set` |
+| `equals` | `where.implicit-some/literal-set`, `where.logic/several-literals-not`, `where.logic/several-double-not` and 2 more |
 | `getPropertyStep` | none: internal to core |
 | `getPropertyPath` | none: internal to core |
 | `size` | `select.size/literal`, `select.size/two`, `where.size/literal` and 4 more |
@@ -385,8 +385,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `eq` | `where.equals/eq` |
-| `equals` | `where.equals/date-with-time`, `where.equals/string`, `where.equals/integer` and 106 more |
-| `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 2 more |
+| `equals` | `where.equals/date-with-time`, `where.equals/string`, `where.equals/integer` and 108 more |
+| `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 3 more |
 | `notEquals` | `where.compare/not-equals` |
 | `oneOf` | `where.one-of/strings`, `where.one-of/numbers`, `where.one-of/dates` and 4 more |
 | `notOneOf` | `where.one-of/not-strings`, `expr.compare/not-one-of` |
@@ -509,8 +509,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `floor` | `expr.arithmetic/floor` |
 | `power` | `expr.arithmetic/power`, `expr.arithmetic/power-one`, `expr.arithmetic/power-of-computed` |
 | `eq` | `where.equals/eq` |
-| `equals` | `where.equals/date-with-time`, `where.equals/string`, `where.equals/integer` and 110 more |
-| `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 2 more |
+| `equals` | `where.equals/date-with-time`, `where.equals/string`, `where.equals/integer` and 112 more |
+| `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 3 more |
 | `notEquals` | `where.compare/not-equals` |
 | `gt` | `where.compare/gt`, `where.compare/date`, `where.compare/string-gt` and 22 more |
 | `greaterThan` | `where.compare/greater-than` |
@@ -544,8 +544,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `timezone` | `expr.date/timezone` |
 | `tz` | `expr.date/tz` |
 | `and` | `where.compare/range`, `where.logic/and`, `where.logic/and-operators` and 27 more |
-| `or` | `where.logic/or`, `where.logic/or-three`, `where.logic/or-then-and` and 10 more |
-| `not` | `where.one-of/negated`, `where.logic/not`, `where.logic/not-and` and 15 more |
+| `or` | `where.logic/or`, `where.logic/or-three`, `where.logic/or-then-and` and 11 more |
+| `not` | `where.one-of/negated`, `where.logic/not`, `where.logic/not-and` and 20 more |
 | `isDefined` | `where.quantifiers/member-defined`, `where.existence/defined`, `where.existence/nested` and 5 more |
 | `isNotDefined` | `where.existence/not-defined`, `where.existence/or`, `expr.null/not-defined` |
 | `defaultTo` | `expr.null/default`, `expr.null/default-path`, `expr.null/default-where` |

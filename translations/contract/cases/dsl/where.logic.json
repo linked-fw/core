@@ -122,6 +122,48 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"or\":[{\"hobby\":\"Go\"},{\"hobby\":\"Chess\"}]}]}}"
     },
     {
+      "id": "where.logic/several-not",
+      "title": "negated, on a path with several values",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa').not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"friends.name\":\"Moa\"}}}"
+    },
+    {
+      "id": "where.logic/several-some-neq",
+      "title": "another question: one value is another",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.neq('Moa')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"!=\":\"Moa\"}}}}"
+    },
+    {
+      "id": "where.logic/several-literals-not",
+      "title": "negated, on a property with several values",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"nickNames\":\"S\"}}}"
+    },
+    {
+      "id": "where.logic/several-double-not",
+      "title": "negated twice",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not().not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"not\":{\"nickNames\":\"S\"}}}}"
+    },
+    {
+      "id": "where.logic/several-not-or",
+      "title": "an `or` of one and several values, negated",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.nickNames.equals('S').or(p.name.equals('Moa')).not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"or\":[{\"nickNames\":\"S\"},{\"name\":\"Moa\"}]}}}"
+    },
+    {
+      "id": "where.logic/several-not-field",
+      "title": "with a field of the same path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.nickNames).where((p) => p.nickNames.equals('X').not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"nickNames\"],\"where\":{\"not\":{\"nickNames\":\"X\"}}}"
+    },
+    {
       "id": "where.logic/double-not",
       "title": "a double negation is kept",
       "kind": "select",
