@@ -18,10 +18,10 @@
  *
  * **The union.** `GRAPH <graphs.union> { … }` loses its `GRAPH`.
  *
- * **Type checks.** A triple marked `instanceOf` in graph `g` is the stored type in `g`, and the hierarchy outside
- * every `GRAPH`: `GRAPH g { ?x a ?t } ?t rdfs:subClassOf* <C>` (zero steps give `C` itself). Any
- * other `rdf:type` triple reads what is stored and stays as it is. A node
- * with two matching types would be two solutions, so the check is written as one of:
+ * **Type checks.** A triple marked `instanceOf` in graph `g` is the stored type in `g`, and the
+ * hierarchy outside every `GRAPH`: `GRAPH g { ?x a ?t } ?t rdfs:subClassOf* <C>` (zero steps give `C`
+ * itself). Any other `rdf:type` triple reads what is stored and stays as it is. A node with two
+ * matching types would be two solutions, so the check is written as one of:
  *
  * - `FILTER(EXISTS { … })`, where the patterns of the same group bind `?x` (and the graph variable);
  * - the same after `VALUES ?x { … }`, where the group's filter names the nodes (`?x = <id>`);
@@ -32,11 +32,18 @@
  * the default graph becomes `{ GRAPH ?g { … } FILTER(?g != <default>) } UNION { VALUES ?g { <default> }
  * GRAPH <default> { … } }`. The filter is for a store that does match it when the variable is bound.
  *
- * With `hierarchyGraphs` the hierarchy is `{ GRAPH <a> { … } } UNION { GRAPH <b> { … } }` instead of
- * a pattern outside `GRAPH`. Where a chain below `<C>` goes from one of them into another
- * (`chainClasses`), the path leads to `?in` with `FILTER(!(?in NOT IN (<C>, …)))`. Written that way so a
- * store follows the hierarchy up from each stored type, a few steps, and then compares: Jena takes
- * `VALUES` and a plain `IN` apart into one path per class, which costs as many paths as there are classes.
+ * With `hierarchyGraphs`, or without `defaultGraphName`, the hierarchy is read in parts: `{ VALUES
+ * ?t { <C> } } UNION { GRAPH <a> { ?t rdfs:subClassOf+ <C> } } UNION { GRAPH <b> { … } }` (without
+ * `hierarchyGraphs` the second part is the pattern outside `GRAPH`, and there is no third). The class
+ * itself has its own part, since zero steps in `GRAPH <a>` match only what `<a>` names, and a class
+ * without subclasses or superclasses need not be in the hierarchy at all.
+ *
+ * A check for several classes has these parts for each of them, not a variable for the class: the
+ * filter or `VALUES` that limits the plan's own variable is left out. Where a chain below `<C>` goes
+ * from one of the graphs into another (`chainClasses`), there may be many classes to lead to, and the
+ * path leads to `?in` with `FILTER(!(?in NOT IN (<C>, …)))` instead. Written that way so a store follows
+ * the hierarchy up from each stored type, a few steps, and then compares: Jena takes `VALUES` and a
+ * plain `IN` apart into one path per class.
  */
 import type {
   SparqlAlgebraNode,
@@ -62,27 +69,39 @@ export function hasStoreForm(options: SparqlOptions | undefined): options is Spa
   return !!options && (!!options.defaultGraphName || options.typeChecks === 'hierarchy' || !!options.unionGraph);
 }
 
-const SUB_CLASS_STAR: SparqlTerm = {
+const subClassPath = (steps: 'zeroOrMore' | 'oneOrMore'): SparqlTerm => ({
   kind: 'path',
-  value: pathExprToSparql({zeroOrMore: {id: rdfs.subClassOf.id}}),
+  value: pathExprToSparql(steps === 'oneOrMore' ? {oneOrMore: {id: rdfs.subClassOf.id}} : {zeroOrMore: {id: rdfs.subClassOf.id}}),
   uris: [rdfs.subClassOf.id],
-};
+});
+
+/**
+ * The graphs the hierarchy is read from, each on its own: `hierarchyGraphs`, or the default graph
+ * (`undefined`) where a pattern outside `GRAPH` reads only that. `null`: one pattern outside `GRAPH`
+ * reads every graph, the stored types with them.
+ */
+const hierarchyParts = (options: SparqlOptions | undefined): readonly (string | undefined)[] | null =>
+  options?.hierarchyGraphs?.length ? options.hierarchyGraphs : options?.defaultGraphName ? null : [undefined];
 
 /**
  * The text of `typed` (a pattern binding `?<stored>` to stored types, its `GRAPH` included) with the
  * classes above them as `target`, for the queries written as text. `target` is a variable or `<C>`.
- * With `SparqlOptions.hierarchyGraphs` a class found in two of them is two solutions; a variable
- * `target` is bound to the classes a chain within one of them reaches (`withChainedClasses` adds the rest).
+ * With several `SparqlOptions.hierarchyGraphs` a class found in two of them is two solutions; a variable
+ * `target` is bound to the stored type and the classes a chain within one of them reaches
+ * (`withChainedClasses` adds the rest).
  */
 export function throughHierarchy(typed: string, stored: string, target: string, options?: SparqlOptions): string {
   const chained = target.startsWith('<') ? (options?.chainClasses?.(target.slice(1, -1)) ?? []) : [];
-  const above = `?${stored} <${rdfs.subClassOf.id}>* ${chained.length ? `?${stored}_in` : target}`;
-  const names = options?.hierarchyGraphs;
-  if (!names?.length) return `${typed} ${above}`;
-  names.forEach(assertSafeIri);
+  const above = (steps: '*' | '+') => `?${stored} <${rdfs.subClassOf.id}>${steps} ${chained.length ? `?${stored}_in` : target}`;
+  const parts = hierarchyParts(options);
+  if (!parts) return `${typed} ${above('*')}`;
+  parts.forEach((name) => name !== undefined && assertSafeIri(name));
   chained.forEach(assertSafeIri);
   const targets = chained.length ? ` FILTER(!(?${stored}_in NOT IN (${[target, ...chained.map((c) => `<${c}>`)].join(', ')})))` : '';
-  return `${typed} ${names.map((name) => `{ GRAPH <${name}> { ${above} } }`).join(' UNION ')}${targets}`;
+  const higher = parts.map((name) => `{ ${name === undefined ? above('+') : `GRAPH <${name}> { ${above('+')} }`} }`).join(' UNION ');
+  return target.startsWith('<')
+    ? `${typed} { VALUES ?${stored} { ${target} } } UNION ${targets ? `{ ${higher}${targets} }` : higher}`
+    : `{ ${typed} BIND(?${stored} AS ${target}) } UNION { ${typed} ${higher} }`;
 }
 
 /**
@@ -114,10 +133,16 @@ type Group = {
 
 class StoreForm {
   private readonly used: Set<string>;
+  /** The variables that stand for one of several classes in a type check. */
+  private readonly classVariables = new Set<string>();
   readonly defaultRef: GraphRef;
 
   constructor(plan: unknown, private readonly options: SparqlOptions) {
     this.used = variableNames(plan);
+    some(plan, (v) => {
+      if (isTriple(v) && this.isTypeCheck(v) && v.object.kind === 'variable') this.classVariables.add(v.object.name);
+      return false;
+    });
     this.defaultRef = options.defaultGraphName ? {iri: options.defaultGraphName} : null;
   }
 
@@ -140,8 +165,16 @@ class StoreForm {
     return some(value, (v) => isTriple(v) && this.isTypeCheck(v));
   }
 
-  private isTypeCheck(triple: SparqlTriple): boolean {
+  private isTypeCheck(triple: SparqlTriple): triple is SparqlTriple & {instanceOf: readonly string[]} {
     return this.options.typeChecks === 'hierarchy' && !!triple.instanceOf;
+  }
+
+  /** `expr` without the lists of a check for several classes, which the check itself compares with. */
+  private withoutClassLists(expr: SparqlExpression): SparqlExpression | undefined {
+    if (expr.kind === 'in_expr' && expr.value.kind === 'variable_expr' && this.classVariables.has(expr.value.name)) return undefined;
+    if (expr.kind !== 'logical_expr' || expr.op !== 'and') return expr;
+    const exprs = expr.exprs.flatMap((e) => this.withoutClassLists(e) ?? []);
+    return exprs.length > 1 ? {...expr, exprs} : exprs[0];
   }
 
   private open(node: SparqlAlgebraNode, ref: GraphRef, from: Omit<Group, 'bound'>): Group {
@@ -155,7 +188,7 @@ class StoreForm {
         return this.placeBgp(node, ref, group);
       case 'join': {
         const left = this.place(node.left, ref, group);
-        return {...node, left, right: this.place(node.right, ref, group)};
+        return join(left, this.place(node.right, ref, group));
       }
       case 'left_join': {
         const left = this.place(node.left, ref, group);
@@ -171,7 +204,8 @@ class StoreForm {
       case 'filter': {
         for (const [variable, iris] of pinnedBy(node.expression)) group.pins.set(variable, iris);
         const inner = this.place(node.inner, ref, group);
-        return {...node, expression: this.placeExpression(node.expression, ref, group), inner};
+        const expression = this.withoutClassLists(node.expression);
+        return expression ? {...node, expression: this.placeExpression(expression, ref, group), inner} : inner;
       }
       case 'extend': {
         const inner = this.place(node.inner, ref, group);
@@ -198,6 +232,7 @@ class StoreForm {
         return this.place(node.inner, own, group);
       }
       case 'values':
+        if (this.classVariables.has(node.variable)) return EMPTY;
         group.values.set(node.variable, node.iris);
         return node;
       case 'subselect': {
@@ -223,7 +258,7 @@ class StoreForm {
 
   private placeBgp(bgp: SparqlBGP, ref: GraphRef, group: Group): SparqlAlgebraNode {
     const inline = (t: SparqlTriple) => group.repeats || t.object.kind === 'variable';
-    const checks = bgp.triples.filter((t) => this.isTypeCheck(t));
+    const checks: SparqlTriple[] = bgp.triples.filter((t) => this.isTypeCheck(t));
     const alone = checks.filter((t) => !inline(t));
     let out = this.storedTypes(bgp.triples.filter((t) => !alone.includes(t)), ref);
     const filters: SparqlExpression[] = [];
@@ -263,41 +298,41 @@ class StoreForm {
   /** `triples` in `ref`, each type check as the stored type there and the hierarchy outside. */
   private storedTypes(triples: SparqlTriple[], ref: GraphRef): SparqlAlgebraNode {
     if (triples.length === 0) return EMPTY;
-    const above: SparqlTriple[] = [];
+    const above: {type: string; classes: readonly string[]}[] = [];
     const stored = triples.map((triple) => {
       if (!this.isTypeCheck(triple)) return triple;
-      const type: SparqlTerm = {kind: 'variable', name: this.typeVariable(triple.subject)};
-      above.push({subject: type, predicate: SUB_CLASS_STAR, object: triple.object});
-      return {subject: triple.subject, predicate: triple.predicate, object: type};
+      const type = this.typeVariable(triple.subject);
+      above.push({type, classes: triple.instanceOf});
+      return {subject: triple.subject, predicate: triple.predicate, object: {kind: 'variable' as const, name: type}};
     });
-    const inGraph = inRef(ref, {type: 'bgp', triples: stored});
-    return above.length ? join(inGraph, this.hierarchy(above)) : inGraph;
+    return above.map((check) => this.hierarchy(check)).reduce(join, inRef(ref, {type: 'bgp', triples: stored}));
   }
 
-  /** The `rdfs:subClassOf*` triples where the store holds them (`SparqlOptions.hierarchyGraphs`). */
-  private hierarchy(above: SparqlTriple[]): SparqlAlgebraNode {
-    const names = this.options.hierarchyGraphs;
-    if (!names?.length) return {type: 'bgp', triples: above};
-    const inEach = (triple: SparqlTriple) =>
-      names
-        .map((iri): SparqlAlgebraNode => ({type: 'graph', iri, inner: {type: 'bgp', triples: [triple]}}))
-        .reduce((left, right) => ({type: 'union', left, right}));
-    return above
-      .map((triple): SparqlAlgebraNode => {
-        const target = triple.object.kind === 'iri' ? triple.object.value : undefined;
-        const chained = target === undefined ? [] : (this.options.chainClasses?.(target) ?? []);
-        if (target === undefined || !chained.length) return inEach(triple);
-        const variable = this.freeName(`${triple.subject.kind === 'variable' ? triple.subject.name : 'type'}_in`);
-        return {
-          type: 'filter' as const,
-          expression: {
-            kind: 'not_expr' as const,
-            inner: {kind: 'in_expr' as const, negated: true, value: {kind: 'variable_expr' as const, name: variable}, list: [target, ...chained].map((value) => ({kind: 'iri_expr' as const, value}))},
-          },
-          inner: inEach({...triple, object: {kind: 'variable', name: variable}}),
-        };
-      })
-      .reduce(join);
+  /** That `?type` is one of `classes` or below one, where the store holds the hierarchy (`SparqlOptions.hierarchyGraphs`). */
+  private hierarchy({type, classes}: {type: string; classes: readonly string[]}): SparqlAlgebraNode {
+    const parts = hierarchyParts(this.options);
+    const path = (steps: 'zeroOrMore' | 'oneOrMore', object: SparqlTerm): SparqlBGP => ({
+      type: 'bgp',
+      triples: [{subject: {kind: 'variable', name: type}, predicate: subClassPath(steps), object}],
+    });
+    const iriOf = (value: string): SparqlTerm => ({kind: 'iri', value});
+    if (!parts) return classes.map((c): SparqlAlgebraNode => path('zeroOrMore', iriOf(c))).reduce(union);
+    const inEach = (object: SparqlTerm) => parts.map((iri) => inRef(iri === undefined ? null : {iri}, path('oneOrMore', object)));
+    const itself: SparqlAlgebraNode = {type: 'values', variable: type, iris: [...classes]};
+    const chained = classes.flatMap((c) => this.options.chainClasses?.(c) ?? []);
+    if (!chained.length) return [itself, ...classes.flatMap((c) => inEach(iriOf(c)))].reduce(union);
+    const variable = this.freeName(`${type}_in`);
+    const compared: SparqlExpression = {
+      kind: 'not_expr',
+      inner: {
+        kind: 'in_expr',
+        negated: true,
+        value: {kind: 'variable_expr', name: variable},
+        list: [...new Set([...classes, ...chained])].map((value) => ({kind: 'iri_expr' as const, value})),
+      },
+    };
+    // One filter for all graphs: its list may be long.
+    return union(itself, {type: 'filter', expression: compared, inner: inEach({kind: 'variable', name: variable}).reduce(union)});
   }
 
   private typeVariable(subject: SparqlTerm): string {
@@ -444,6 +479,8 @@ function variablesOfRequired(node: SparqlAlgebraNode): Set<string> {
 
 const join = (left: SparqlAlgebraNode, right: SparqlAlgebraNode): SparqlAlgebraNode =>
   left === EMPTY ? right : right === EMPTY ? left : {type: 'join', left, right};
+
+const union = (left: SparqlAlgebraNode, right: SparqlAlgebraNode): SparqlAlgebraNode => ({type: 'union', left, right});
 
 const inRef = (ref: GraphRef, inner: SparqlAlgebraNode): SparqlAlgebraNode =>
   ref ? {type: 'graph', ...ref, inner} : inner;

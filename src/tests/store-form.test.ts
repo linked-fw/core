@@ -69,6 +69,35 @@ class SFBox extends Shape {
   }
 }
 
+/** Its sub-shapes have two classes, so a walk through it checks for either. */
+@linkedShape
+class SFUnclassed extends Shape {
+  @objectProperty({path: {id: `${SF}crate`}, shape: ['store-form-test', 'SFCrate'], contains: true})
+  get crates(): Shape[] {
+    return [];
+  }
+}
+
+@linkedShape
+class SFCrate extends Shape {
+  static targetClass = {id: `${SF}Crate`};
+
+  @objectProperty({path: {id: `${SF}part`}, shape: SFUnclassed, contains: true})
+  get parts(): SFUnclassed[] {
+    return [];
+  }
+}
+
+@linkedShape
+class SFPartA extends SFUnclassed {
+  static targetClass = {id: `${SF}PartA`};
+}
+
+@linkedShape
+class SFPartB extends SFUnclassed {
+  static targetClass = {id: `${SF}PartB`};
+}
+
 const ALL: SparqlOptions = {
   defaultGraphName: DEFAULT,
   typeChecks: 'hierarchy',
@@ -275,7 +304,7 @@ describe('reads', () => {
   test('hierarchy alone: the default graph stays outside GRAPH', async () => {
     expect(await read(names, new CaptureStore({typeChecks: 'hierarchy'}))).toBe(
       'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { ?a0 rdf:type ?type_a0 . ' +
-        '?type_a0 rdfs:subClassOf* t:Person . } } OPTIONAL { ?a0 p:name ?a0_name . } }',
+        '{ VALUES ?type_a0 { t:Person } } UNION { ?type_a0 rdfs:subClassOf+ t:Person . } } } OPTIONAL { ?a0 p:name ?a0_name . } }',
     );
   });
 });
@@ -407,17 +436,17 @@ describe('writes', () => {
       'DELETE { GRAPH ?g_del { ?x_del ?p_del ?o_del . ?s_del ?p2_del ?x_del . } } WHERE { VALUES ?x_del ' +
         '{ e:p1 } GRAPH ?g_del { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } ' +
         'FILTER(?g_del NOT IN (<https://linked.cm/pkg/core/graph/registry>, <urn:store:derived>)) ' +
-        'FILTER(NOT EXISTS { VALUES ?structure_del { core:ShapesGraph core:OntologyGraph } GRAPH ' +
-        '<https://linked.cm/pkg/core/graph/registry> { ?g_del rdf:type ?type_g_del . } ?type_g_del ' +
-        'rdfs:subClassOf* ?structure_del . }) }',
+        'FILTER(NOT EXISTS { GRAPH <https://linked.cm/pkg/core/graph/registry> { ?g_del rdf:type ?type_g_del . } ' +
+        '{ ?type_g_del rdfs:subClassOf* core:ShapesGraph . } UNION ' +
+        '{ ?type_g_del rdfs:subClassOf* core:OntologyGraph . } }) }',
     );
   });
 
   test('hierarchy alone, in a named graph: the graph is written out instead of WITH', async () => {
     expect(await update(Person.update({hobby: 'Chess'}).forAll(), routedTo(G1, {typeChecks: 'hierarchy'}))).toBe(
       'DELETE { GRAPH g:one { ?a0 p:hobby ?old_hobby . } } INSERT { GRAPH g:one { ?a0 p:hobby "Chess" . ' +
-        '} } WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH g:one { ?a0 rdf:type ?type_a0 . } ?type_a0 ' +
-        'rdfs:subClassOf* t:Person . } } OPTIONAL { GRAPH g:one { ?a0 p:hobby ?old_hobby . } } }',
+        '} } WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH g:one { ?a0 rdf:type ?type_a0 . } ' +
+        '{ VALUES ?type_a0 { t:Person } } UNION { ?type_a0 rdfs:subClassOf+ t:Person . } } } OPTIONAL { GRAPH g:one { ?a0 p:hobby ?old_hobby . } } }',
     );
   });
 
@@ -474,7 +503,7 @@ describe('queries written as text', () => {
   test('a graph query checks the class of a record through the hierarchy', () => {
     const recorded =
       `GRAPH <${graphs.registry}> { g:one sd:name g:one } FILTER EXISTS { GRAPH <${graphs.registry}> ` +
-      `{ g:one a ?type_r } ?type_r rdfs:subClassOf* core:OntologyGraph }`;
+      `{ g:one a ?type_r } { VALUES ?type_r { core:OntologyGraph } } UNION { ?type_r rdfs:subClassOf+ core:OntologyGraph } }`;
     expect(compact(graphRegisteredAsk(G1, coreOntology.OntologyGraph.id, HIERARCHY))).toBe(`ASK { ${recorded} }`);
     const replace = graphQueryToSparql(
       {kind: 'graph_replace', graph: G1, recordClass: OntologyGraph.targetClass.id} as never,
@@ -583,13 +612,13 @@ describe('a store whose graph variables never bind the default graph', () => {
 
   test('a class check reads the hierarchy from each of the graphs', async () => {
     expect(await read(names, new CaptureStore(NAMED))).toEqual(
-      'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf* t:Person . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf* t:Person . } } } } OPTIONAL { GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } }',
+      'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } { VALUES ?type_a0 { t:Person } } UNION { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf+ t:Person . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf+ t:Person . } } } } OPTIONAL { GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } }',
     );
   });
 
   test('a read over graphs with the default graph among them is written for both', async () => {
     expect(await read(names.from([graphs.default, G1]), new CaptureStore(NAMED))).toEqual(
-      'SELECT DISTINCT ?a0 ?a0_name WHERE { VALUES ?g_a0 { <urn:store:default> g:one } { SELECT DISTINCT ?a0 ?g_a0 WHERE { VALUES ?g_a0 { <urn:store:default> g:one } { GRAPH ?g_a0 { ?a0 rdf:type ?type_a0 . } FILTER(?g_a0 != <urn:store:default>) } UNION { VALUES ?g_a0 { <urn:store:default> } GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } } { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf* t:Person . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf* t:Person . } } } } OPTIONAL { { GRAPH ?g_a0 { ?a0 p:name ?a0_name . } FILTER(?g_a0 != <urn:store:default>) } UNION { VALUES ?g_a0 { <urn:store:default> } GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } } }',
+      'SELECT DISTINCT ?a0 ?a0_name WHERE { VALUES ?g_a0 { <urn:store:default> g:one } { SELECT DISTINCT ?a0 ?g_a0 WHERE { VALUES ?g_a0 { <urn:store:default> g:one } { GRAPH ?g_a0 { ?a0 rdf:type ?type_a0 . } FILTER(?g_a0 != <urn:store:default>) } UNION { VALUES ?g_a0 { <urn:store:default> } GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } } { VALUES ?type_a0 { t:Person } } UNION { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf+ t:Person . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf+ t:Person . } } } } OPTIONAL { { GRAPH ?g_a0 { ?a0 p:name ?a0_name . } FILTER(?g_a0 != <urn:store:default>) } UNION { VALUES ?g_a0 { <urn:store:default> } GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } } }',
     );
   });
 
@@ -607,7 +636,7 @@ describe('a store whose graph variables never bind the default graph', () => {
 
   test('the shapeless delete reaches the default graph', async () => {
     expect(await sent(Shape.delete(e('p1')), new CaptureStore(NAMED), 'deleteQuery')).toEqual([
-      'DELETE { GRAPH ?g_del { ?x_del ?p_del ?o_del . ?s_del ?p2_del ?x_del . } } WHERE { VALUES ?x_del { e:p1 } { GRAPH ?g_del { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } FILTER(?g_del != <urn:store:default>) } UNION { VALUES ?g_del { <urn:store:default> } GRAPH <urn:store:default> { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } } FILTER(?g_del NOT IN (<https://linked.cm/pkg/core/graph/registry>)) FILTER(NOT EXISTS { VALUES ?structure_del { core:ShapesGraph core:OntologyGraph } GRAPH <https://linked.cm/pkg/core/graph/registry> { ?g_del rdf:type ?type_g_del . } { GRAPH <urn:store:default> { ?type_g_del rdfs:subClassOf* ?structure_del . } } UNION { GRAPH <urn:store:union> { ?type_g_del rdfs:subClassOf* ?structure_del . } } }) }',
+      'DELETE { GRAPH ?g_del { ?x_del ?p_del ?o_del . ?s_del ?p2_del ?x_del . } } WHERE { VALUES ?x_del { e:p1 } { GRAPH ?g_del { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } FILTER(?g_del != <urn:store:default>) } UNION { VALUES ?g_del { <urn:store:default> } GRAPH <urn:store:default> { { ?x_del ?p_del ?o_del . } UNION { ?s_del ?p2_del ?x_del . } } } FILTER(?g_del NOT IN (<https://linked.cm/pkg/core/graph/registry>)) FILTER(NOT EXISTS { GRAPH <https://linked.cm/pkg/core/graph/registry> { ?g_del rdf:type ?type_g_del . } { VALUES ?type_g_del { core:ShapesGraph core:OntologyGraph } } UNION { GRAPH <urn:store:default> { ?type_g_del rdfs:subClassOf+ core:ShapesGraph . } } UNION { GRAPH <urn:store:union> { ?type_g_del rdfs:subClassOf+ core:ShapesGraph . } } UNION { GRAPH <urn:store:default> { ?type_g_del rdfs:subClassOf+ core:OntologyGraph . } } UNION { GRAPH <urn:store:union> { ?type_g_del rdfs:subClassOf+ core:OntologyGraph . } } }) }',
     ]);
   });
 
@@ -624,7 +653,7 @@ describe('a store whose graph variables never bind the default graph', () => {
     test('is asked for step by step, once per class, and the check leads to each class it enters at', async () => {
       const store = chained();
       expect(await read(names, store)).toEqual(
-        'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf* ?type_a0_in . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf* ?type_a0_in . } } FILTER(!(?type_a0_in NOT IN (t:Person, t:B, t:C))) } } OPTIONAL { GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } }',
+        'SELECT DISTINCT ?a0 ?a0_name WHERE { { SELECT DISTINCT ?a0 WHERE { GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . } { VALUES ?type_a0 { t:Person } } UNION { { GRAPH <urn:store:default> { ?type_a0 rdfs:subClassOf+ ?type_a0_in . } } UNION { GRAPH <urn:store:union> { ?type_a0 rdfs:subClassOf+ ?type_a0_in . } } FILTER(!(?type_a0_in NOT IN (t:Person, t:B, t:C))) } } } OPTIONAL { GRAPH <urn:store:default> { ?a0 p:name ?a0_name . } } }',
       );
       expect(store.asked).toHaveLength(3);
       expect(store.asked[0]).toBe(
@@ -632,6 +661,20 @@ describe('a store whose graph variables never bind the default graph', () => {
       );
       await read(names, store);
       expect(store.asked).toHaveLength(3);
+    });
+
+      test('the shapeless delete asks for both kinds of structure graph, and looks for records of what it finds', async () => {
+      const store = Object.assign(new CaptureStore(NAMED), {chains: {[coreOntology.OntologyGraph.id]: [B]}});
+      const [sparql] = await sent(Shape.delete(e('p1')), store, 'deleteQuery');
+      expect(sparql).toContain('{ VALUES ?type_g_del { core:ShapesGraph core:OntologyGraph } } UNION {');
+      expect(sparql).toContain('FILTER(!(?type_g_del_in NOT IN (core:ShapesGraph, core:OntologyGraph, t:B)))');
+    });
+
+    test('the walk over what a node owns does too, where a hop is of several classes', async () => {
+      const store = Object.assign(new CaptureStore(NAMED), {chains: {[`${SF}PartB`]: [B]}});
+      const sparql = await remove(SFCrate.delete(e('crate')), store);
+      expect(sparql).toContain('_in NOT IN (sf:PartA, sf:PartB, t:B)');
+      expect(sparql).not.toMatch(/\?c_\w+t\b/);
     });
 
     test('a write of instances keeps what is known; one that may change the hierarchy asks again', async () => {
