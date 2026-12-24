@@ -137,7 +137,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `store.config` | done | `RemoteDataset.builder(url).token("secret").build()` | `StoreTest` |
 | `store.ping` | done | `dataset().init()` | `StoreTest` |
 | `store.answers` | done | `RemoteDatasetException`, with its status | `StoreTest`, `RemoteDatasetTest` |
-| `store.transactions` | done | `LinkedStorage.begin()` | `StoreTest` |
+| `store.transactions` | done | `failure.mayHaveBeenDone()` | `StoreTest`, `WriteFailureTest` |
 | `store.user-token` | done | `builder.headers(address -> …)`, for each request | `StoreTest`, `RemoteDatasetTest` |
 | `routing.shapes` | done | `LinkedStorage.setDatasetForShapes(dataset, Person_.SHAPE)` | `RoutingTest` |
 | `routing.shapeless` | done | `LinkedStorage.setDefaultDataset(dataset)` | `RoutingTest` |
@@ -146,7 +146,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `routing.count` | done | `Person_.count().exec()` | `RoutingTest` |
 | `routing.triples` | done | `Triples.forNode(ref).exec()` | `RoutingTest` |
 | `routing.graphs` | done | `OntologyGraph_.delete(iri).exec()` | `RoutingTest` |
-| `routing.transactions` | done | `transaction(tx -> …)`, `LinkedStorage.begin()`, `query.exec(tx)` | `RoutingTest`, `RemoteDatasetTest` |
+| `routing.transactions` | done | `transaction(tx -> …)`, `LinkedStorage.begin()`, `query.exec(tx)` | `RoutingTest`, `RemoteDatasetTest`, `WriteFailureTest` |
 | `config.file` | done | `DatasetsConfig.parse(json, variables).loadStores()` | `ConfigTest`, `DatasetsConfigTest` |
 | `config.variables` | done | `${NAME}` in the text of the file | `ConfigTest` |
 | `config.refused` | done | refused with the place in the file | `ConfigTest` |

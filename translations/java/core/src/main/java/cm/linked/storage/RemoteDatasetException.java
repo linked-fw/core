@@ -6,7 +6,7 @@ package cm.linked.storage;
  * <p>{@link RemoteDatasetUnreachableException} and {@link RemoteDatasetUnauthorizedException} are the two cases that an
  * application usually treats in another way.
  */
-public class RemoteDatasetException extends RuntimeException {
+public class RemoteDatasetException extends RuntimeException implements WriteFailure {
 
     private static final long serialVersionUID = 1L;
 
@@ -14,36 +14,27 @@ public class RemoteDatasetException extends RuntimeException {
     private final int status;
     private final String code;
     private final String detail;
-    private final boolean sent;
+    private final boolean mayHaveBeenDone;
 
-    RemoteDatasetException(String message, String url, int status, String code) {
-        this(message, url, status, code, null, true);
-    }
-
-    RemoteDatasetException(String message, String url, int status, String code, String detail, boolean sent) {
+    RemoteDatasetException(
+            String message, String url, int status, String code, String detail, boolean mayHaveBeenDone) {
         super(message);
         this.url = url;
         this.status = status;
         this.code = code;
         this.detail = detail;
-        this.sent = sent;
+        this.mayHaveBeenDone = mayHaveBeenDone;
     }
 
     /**
-     * Whether what was asked may have been done all the same: the request was sent, and no answer of the server itself
-     * came back. Read a write back before you repeat it. It is false when nobody took the connection, as nothing was sent
-     * then.
+     * {@inheritDoc}
+     *
+     * <p>The request was sent then, and no answer of the server itself came back. It is false for a read, for a write in a
+     * transaction, which needs a commit to stay, and when nobody took the connection.
      */
+    @Override
     public boolean mayHaveBeenDone() {
-        return sent && (status == 0 || (status >= 200 && status < 300) || isUnknown(status, detail != null));
-    }
-
-    /**
-     * Whether an answer that is no success leaves open what was done: something in front of the server got no answer in
-     * time, or gave an error that is not worded as the server does it.
-     */
-    static boolean isUnknown(int status, boolean ofTheServer) {
-        return status == 408 || status == 502 || status == 504 || status == 524 || (status >= 500 && !ofTheServer);
+        return mayHaveBeenDone;
     }
 
     /** The url of the data server. */

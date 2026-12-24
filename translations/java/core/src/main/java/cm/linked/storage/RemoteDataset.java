@@ -58,8 +58,6 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
     private static final Set<String> HTTP_ITSELF =
             Set.of("host", "content-length", "transfer-encoding", "connection", "upgrade", "expect");
 
-    private static final Set<String> WRITES = Set.of("createQuery", "updateQuery", "deleteQuery", "graphQuery");
-
     private static final String PACKAGE = "@_linked/server";
     private static final QueryFeature[] ALWAYS = {
         QueryFeature.ASK, QueryFeature.GROUP_BY, QueryFeature.MIN, QueryFeature.MAX
@@ -204,7 +202,7 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
         try {
             if (info == null) {
                 Map<String, Object> said = new HashMap<>();
-                if (post("ping") instanceof Map<?, ?> body) {
+                if (post("ping", false) instanceof Map<?, ?> body) {
                     body.forEach((key, value) -> said.put((String) key, value));
                 }
                 info = Collections.unmodifiableMap(said);
@@ -245,7 +243,12 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
             ContextValues.sayNotReady();
             return null;
         }
-        return sender.send("readQuery", filled.json());
+        return sender.send("readQuery", false, filled.json());
+    }
+
+    /** Whether what a write does stays without a commit. */
+    private static boolean staysAtOnce(Query<?> query) {
+        return query.transactionId() == null;
     }
 
     /** The JSON of a write, which is sent only when every context has a value. */
@@ -259,29 +262,29 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
 
     @Override
     public Object createQuery(Query<?> query) {
-        return post("createQuery", written(query));
+        return post("createQuery", staysAtOnce(query), written(query));
     }
 
     @Override
     public Object updateQuery(Query<?> query) {
-        return post("updateQuery", written(query));
+        return post("updateQuery", staysAtOnce(query), written(query));
     }
 
     @Override
     public Object deleteQuery(Query<?> query) {
-        return post("deleteQuery", written(query));
+        return post("deleteQuery", staysAtOnce(query), written(query));
     }
 
     /** Creates, changes or drops a graph. What the server refuses with a code is a {@link GraphQueryException}. */
     @Override
     public Object graphQuery(Query<?> query) {
-        return post("graphQuery", query.toJson());
+        return post("graphQuery", true, query.toJson());
     }
 
     /** What a refusal of a query on a graph is. */
     private static RuntimeException ofGraph(RemoteDatasetException e) {
         GraphQueryException refusal = null;
-        if (e instanceof RemoteDatasetUnauthorizedException) {
+        if (e instanceof RemoteDatasetUnauthorizedException || e.mayHaveBeenDone()) {
             return e;
         } else if (GRAPH_REFUSALS.contains(String.valueOf(e.code()))) {
             refusal = new GraphQueryException(e.code(), e.getMessage());
@@ -308,74 +311,78 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
 
             @Override
             public Object createQuery(Query<?> query) {
-                return later("createQuery", written(query));
+                return later("createQuery", staysAtOnce(query), written(query));
             }
 
             @Override
             public Object updateQuery(Query<?> query) {
-                return later("updateQuery", written(query));
+                return later("updateQuery", staysAtOnce(query), written(query));
             }
 
             @Override
             public Object deleteQuery(Query<?> query) {
-                return later("deleteQuery", written(query));
+                return later("deleteQuery", staysAtOnce(query), written(query));
             }
 
             @Override
             public Object graphQuery(Query<?> query) {
-                return later("graphQuery", query.toJson());
+                return later("graphQuery", true, query.toJson());
             }
         };
     }
 
     @Override
     public String beginTransaction() {
-        if (post("beginTransaction") instanceof String id && !id.isEmpty()) {
+        if (post("beginTransaction", false) instanceof String id && !id.isEmpty()) {
             return id;
         }
         throw new RemoteDatasetException(
                 "RemoteDataset: the data server at " + url + " answered beginTransaction without a transaction id",
                 url,
                 200,
-                null);
+                null,
+                null,
+                false);
     }
 
     /** The only answer to a commit is {@code null}. With another one nobody knows what became of it. */
     @Override
     public void commit(String transactionId) {
-        Object answer = post("commit", Json.write(transactionId));
+        Object answer = post("commit", true, Json.write(transactionId));
         if (answer != null) {
             throw new RemoteDatasetException(
                     "RemoteDataset: the data server at " + url + " answered commit with something else than null",
                     url,
                     200,
-                    null);
+                    null,
+                    null,
+                    true);
         }
     }
 
     @Override
     public void rollback(String transactionId) {
-        post("rollback", Json.write(transactionId));
+        post("rollback", false, Json.write(transactionId));
     }
 
     /** How a request is sent: waiting for its answer or not. */
     private interface Sender {
-        Object send(String method, String argument);
+        Object send(String method, boolean stays, String argument);
     }
 
     /** Sends one request, with its arguments as JSON, and waits for the answer. */
-    private Object post(String method, String... arguments) {
-        Request request = start(method, arguments);
+    private Object post(String method, boolean stays, String... arguments) {
+        Request request = start(method, stays, arguments);
         return request.read(request.await());
     }
 
     /** Sends one request. The answer, or what went wrong, arrives in what this gives back. */
-    private Object later(String method, String argument) {
-        return start(method, argument).whenAnswered();
+    private Object later(String method, boolean stays, String argument) {
+        return start(method, stays, argument).whenAnswered();
     }
 
-    /** Starts a request, with all that the thread of the caller knows. */
-    private Request start(String method, String... arguments) {
+    /** Starts a request, with all that the thread of the caller knows. What it does can stay, or needs a commit. */
+    private Request start(String method, boolean stays, String... arguments) {
         if (url.isEmpty()) {
             throw new RemoteDatasetUnreachableException(
                     "RemoteDataset: no data server url is set (the configured url is empty); cannot " + method,
@@ -419,13 +426,14 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
             return new LimitedBody(longestAnswer);
         });
         boolean ofShapes = body.contains("\"keepIncoming\":true");
-        return new Request(method, given, left.toMillis(), ofShapes, begun, answer);
+        return new Request(method, stays, given, left.toMillis(), ofShapes, begun, answer);
     }
 
     /** One request that was sent, and what becomes of it. */
     private final class Request {
 
         private final String method;
+        private final boolean stays;
         private final Map<String, String> given;
         private final long millis;
         private final boolean ofShapes;
@@ -434,12 +442,14 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
 
         private Request(
                 String method,
+                boolean stays,
                 Map<String, String> given,
                 long millis,
                 boolean ofShapes,
                 AtomicBoolean begun,
                 CompletableFuture<HttpResponse<String>> answer) {
             this.method = method;
+            this.stays = stays;
             this.given = given;
             this.millis = millis;
             this.ofShapes = ofShapes;
@@ -488,7 +498,7 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
                         "RemoteDataset: the answer of the data server at " + url + " broke off (" + method + "): "
                                 + problem + outcome(),
                         given,
-                        true);
+                        stays);
             }
             return cannotReach(sent ? problem + outcome() : problem, sent);
         }
@@ -497,12 +507,12 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
             return unreachable(
                     "RemoteDataset: cannot reach the data server at " + url + " (" + method + "): " + problem,
                     given,
-                    sent);
+                    sent && stays);
         }
 
         /** Without an answer nobody here knows whether the server did what it was asked. */
         private String outcome() {
-            return WRITES.contains(method)
+            return stays && !method.equals("commit")
                     ? ". It may have been carried out all the same: read it back before you send it again."
                     : "";
         }
@@ -534,8 +544,8 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
             String message =
                     "RemoteDataset: the data server at " + url + " answered " + method + " with " + what + outcome();
             throw ping
-                    ? new RemoteDatasetUnreachableException(message, url, status, null, null, true)
-                    : new RemoteDatasetException(message, url, status, null);
+                    ? new RemoteDatasetUnreachableException(message, url, status, null, null, false)
+                    : new RemoteDatasetException(message, url, status, null, null, stays);
         }
 
         private RemoteDatasetException refusal(int status, String text, Object body, boolean noJson) {
@@ -547,26 +557,42 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
                     said.get("error") instanceof String error ? Json.printable(withoutSecrets(error, given)) : null;
             String detail = own != null
                     ? own
-                    : noJson ? text : body instanceof String plain && !plain.isEmpty() ? plain : REASONS.get(status);
+                    : noJson
+                            ? text
+                            : body instanceof String plain && !plain.isEmpty()
+                                    ? plain
+                                    : REASONS.getOrDefault(status, "unknown");
             String message = withoutSecrets(
                     "RemoteDataset: the data server at " + url + " answered " + method + " with " + status
                             + (code == null ? "" : " (" + code + ")")
-                            + (detail == null ? "" : ": " + shortened(withoutSecrets(detail, given))),
+                            + ": " + shortened(withoutSecrets(detail, given)),
                     given);
             if (status == 400 && ofShapes) {
                 message += " A data server does not let a client replace a stored shape, so ShapeSync cannot write "
                         + "through one. Use ShapeGraphSync.";
             }
-            if (RemoteDatasetException.isUnknown(status, own != null)) {
+            // Without a code, a 501 to a query of a graph says that the method is not there.
+            boolean unknown = stays
+                    && isUnknown(status, own != null)
+                    && !(status == 501 && code == null && method.equals("graphQuery"));
+            if (unknown) {
                 message += outcome();
             }
             if (status == 401 || status == 403) {
                 return new RemoteDatasetUnauthorizedException(message, url, status, code, own);
             } else if (ping && (NOT_THERE.contains(status) || noJson || text.isEmpty())) {
-                return new RemoteDatasetUnreachableException(message, url, status, code, own, true);
+                return new RemoteDatasetUnreachableException(message, url, status, code, own, false);
             }
-            return new RemoteDatasetException(message, url, status, code, own, true);
+            return new RemoteDatasetException(message, url, status, code, own, unknown);
         }
+    }
+
+    /**
+     * Whether an answer that is no success leaves open what was done: something in front of the server got no answer in
+     * time, or gave an error that is not worded as the server does it.
+     */
+    private static boolean isUnknown(int status, boolean ofTheServer) {
+        return status == 408 || status == 502 || status == 504 || status == 524 || (status >= 500 && !ofTheServer);
     }
 
     /** What went wrong, also when the JDK has no words for it. */

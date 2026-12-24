@@ -76,6 +76,7 @@ final class Cases {
     }
 
     Cases refused(String name, Supplier<? extends Query<?>> query) {
+        queries.put(feature + "/" + name, query);
         return put(name, new Refused(() -> query.get().toJson()));
     }
 
@@ -98,7 +99,7 @@ final class Cases {
         return entries;
     }
 
-    /** The queries that are not refused, by the id of their case. */
+    /** The queries by the id of their case, with those that are refused. */
     Map<String, Supplier<? extends Query<?>>> queries() {
         return queries;
     }

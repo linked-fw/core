@@ -17,20 +17,20 @@ import cm.linked.graph.NamedGraph_;
 import cm.linked.graph.OntologyGraph_;
 import cm.linked.query.AnswerException;
 import cm.linked.query.GraphQueryException;
+import cm.linked.query.InvalidDataException;
 import cm.linked.query.Query;
 import cm.linked.query.Row;
 import cm.linked.query.Select;
 import cm.linked.query.SelectOne;
+import cm.linked.query.UnresolvedContextException;
 import cm.linked.shape.ShapeSource;
 import cm.linked.storage.Dataset;
 import cm.linked.storage.LinkedStorage;
 import cm.linked.storage.QueryFeature;
 import cm.linked.storage.Transaction;
 import cm.linked.storage.TransactionEndedException;
+import cm.linked.wire.ContextValues;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -87,6 +87,9 @@ class RoutingTest {
         private final Map<String, Transaction> transactions = new HashMap<>();
         private final Deque<JsonNode> expected = new ArrayDeque<>();
 
+        /** What went wrong in the step before. */
+        private RuntimeException failed;
+
         /** The transactions with a write in a store that has none. */
         private final List<String> warnings = new ArrayList<>();
 
@@ -94,8 +97,8 @@ class RoutingTest {
             this.one = one;
             one.get("stores")
                     .fields()
-                    .forEachRemaining(store ->
-                            stores.put(store.getKey(), new Store(this, store.getKey(), store.getValue(), expected)));
+                    .forEachRemaining(
+                            store -> stores.put(store.getKey(), new Store(store.getKey(), store.getValue(), expected)));
         }
 
         private void check() {
@@ -220,6 +223,8 @@ class RoutingTest {
                 return;
             }
             RuntimeException problem = assertThrows(RuntimeException.class, call::get);
+            RuntimeException before = failed;
+            failed = problem;
             JsonNode error = step.get("error");
             String message = error.get("message").textValue();
             if (message.length() < 25) {
@@ -228,9 +233,14 @@ class RoutingTest {
             } else if (error.get("name").textValue().equals("TransactionEndedError")) {
                 assertInstanceOf(TransactionEndedException.class, problem);
                 if (error.has("cause")) {
-                    assertEquals(
-                            error.get("cause").textValue(), problem.getCause().getMessage());
+                    assertSame(before, problem.getCause());
                 }
+            } else if (error.get("name").textValue().equals("ShapeValidationError")) {
+                assertInstanceOf(InvalidDataException.class, problem);
+            } else if (error.get("name").textValue().equals("UnresolvedContextError")) {
+                assertInstanceOf(UnresolvedContextException.class, problem);
+            } else if (step.path("query").asText().equals("delete/none")) {
+                assertInstanceOf(IllegalArgumentException.class, problem);
             } else {
                 assertTrue(
                         problem instanceof AnswerException
@@ -253,39 +263,20 @@ class RoutingTest {
             } else if (query.startsWith("triples")) {
                 assertEquals(step.get("value").size(), ((java.util.Collection<?>) value).size());
             } else {
-                Values.check(standIn(step.get("value"), last), value, "answer");
+                Values.check(step.get("value"), value, "answer");
             }
         }
-
-        /** The query that a store got last. */
-        private JsonNode last = JsonNodeFactory.instance.objectNode();
-    }
-
-    /**
-     * The cases answer every delete with nothing deleted. This library checks that the ids it asked for are in the
-     * answer, so here they are.
-     */
-    private static JsonNode standIn(JsonNode answer, JsonNode query) {
-        if (answer.has("deleted") && query.has("ids")) {
-            ObjectNode deleted = answer.deepCopy();
-            ArrayNode nodes = deleted.putArray("deleted");
-            query.get("ids").forEach(one -> nodes.addObject().set("id", one));
-            return deleted.put("count", nodes.size());
-        }
-        return answer;
     }
 
     /** A store that checks what it is sent against the next entry of a case. */
     private static final class Store implements Dataset {
 
-        private final Run run;
         private final String name;
         private final Set<QueryFeature> supported;
         private final boolean withGraphs;
         private final Deque<JsonNode> expected;
 
-        private Store(Run run, String name, JsonNode store, Deque<JsonNode> expected) {
-            this.run = run;
+        private Store(String name, JsonNode store, Deque<JsonNode> expected) {
             this.name = name;
             this.expected = expected;
             this.supported = Stream.of(QueryFeature.values())
@@ -297,6 +288,8 @@ class RoutingTest {
         }
 
         private Object take(String method, Query<?> query, String transactionId) {
+            // A store asks for the JSON of a query before it sends anything, and that can be refused.
+            String json = query == null ? null : query.toJson();
             JsonNode next = expected.poll();
             String sent = method + " in " + name;
             if (next == null) {
@@ -305,16 +298,21 @@ class RoutingTest {
             assertEquals(
                     next.get("method").textValue() + " in " + next.get("store").textValue(), sent);
             if (query != null) {
-                assertEquals(next.get("wire").textValue(), query.toJson());
+                assertEquals(next.get("wire").textValue(), json);
             }
             assertEquals(next.path("txId").textValue(), transactionId);
             if (next.has("fails")) {
                 throw new IllegalStateException(next.get("fails").textValue());
             }
-            if (query != null) {
-                run.last = Contract.parse(query.toJson());
+            if (next.has("unset")) {
+                // A store cannot send a query with a context that has no value: a read is not ready, a write fails.
+                if (method.equals("readQuery")) {
+                    ContextValues.sayNotReady();
+                    return null;
+                }
+                throw new UnresolvedContextException(next.get("unset").textValue());
             }
-            String answer = standIn(next.path("answer"), run.last).toString();
+            String answer = next.path("answer").toString();
             // The case says that these are no real triples, but this library reads them.
             for (String letter : List.of("a", "b")) {
                 answer = answer.replace(

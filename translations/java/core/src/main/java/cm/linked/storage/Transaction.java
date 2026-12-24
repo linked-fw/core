@@ -62,6 +62,9 @@ public final class Transaction implements AutoCloseable {
     private volatile State state = State.OPEN;
     private volatile RuntimeException failure;
 
+    /** Whether a commit, or a write in a dataset without transactions, had an outcome that nobody knows. */
+    private boolean unknown;
+
     /** Whether it ended by taking back what could be taken back, so that doing so again changes nothing. */
     private boolean takenBack;
 
@@ -88,7 +91,7 @@ public final class Transaction implements AutoCloseable {
     public <R> R exec(Query<R> query) {
         lock.lock();
         try {
-            checkOpen("a query cannot run in it");
+            checkOpen("a query cannot run in it", false);
             if (!query.runsInTransaction()) {
                 throw new UnsupportedOperationException(
                         "A query on a graph and a read of triples do not run in a transaction. Send it with exec().");
@@ -133,12 +136,17 @@ public final class Transaction implements AutoCloseable {
                 kept.add(dataset);
             }
             throw e;
-        } catch (RemoteDatasetException e) {
-            if (write && e.mayHaveBeenDone()) {
+        } catch (RuntimeException e) {
+            if (write && mayHaveBeenDone(e)) {
                 kept.add(dataset);
+                unknown = true;
             }
             throw e;
         }
+    }
+
+    private static boolean mayHaveBeenDone(RuntimeException problem) {
+        return problem instanceof WriteFailure write && write.mayHaveBeenDone();
     }
 
     private void end(RuntimeException problem) {
@@ -190,11 +198,13 @@ public final class Transaction implements AutoCloseable {
      * what it said is thrown.
      *
      * @throws TransactionEndedException when the transaction has ended, also by a query that failed
+     * @throws CommitException when it was committed in another dataset before, or when nobody knows whether it was
+     *     committed: {@link CommitException#mayHaveBeenDone} tells
      */
     public void commit() {
         lock.lock();
         try {
-            checkOpen("it cannot be committed");
+            checkOpen("it cannot be committed", unknown);
             List<Dataset> started = started();
             int done = 0;
             try {
@@ -212,9 +222,10 @@ public final class Transaction implements AutoCloseable {
                 failure = e;
                 state = done == 0 && kept.isEmpty() ? State.ROLLED_BACK : State.FAILED;
                 rollback(started.subList(done, started.size()));
-                if (e instanceof RemoteDatasetException remote && remote.mayHaveBeenDone()) {
+                if (mayHaveBeenDone(e)) {
+                    unknown = true;
                     state = done == 0 && kept.isEmpty() ? State.UNKNOWN : State.FAILED;
-                    throw new IllegalStateException(
+                    throw new CommitException(
                             "Whether the transaction was committed in " + LinkedStorage.name(started.get(done))
                                     + " is not known: " + e.getMessage()
                                     + " Read what it wrote before you do it again."
@@ -223,17 +234,19 @@ public final class Transaction implements AutoCloseable {
                                             : " It was committed in "
                                                     + String.join(", ", LinkedStorage.names(started.subList(0, done)))
                                                     + "."),
-                            e);
+                            e,
+                            true);
                 }
                 if (done == 0) {
                     throw e;
                 }
-                throw new IllegalStateException(
+                throw new CommitException(
                         "The transaction was committed in "
                                 + String.join(", ", LinkedStorage.names(started.subList(0, done))) + " and failed in "
                                 + LinkedStorage.name(started.get(done)) + ": " + e.getMessage()
                                 + " The datasets together were not atomic.",
-                        e);
+                        e,
+                        false);
             }
         } finally {
             lock.unlock();
@@ -252,7 +265,7 @@ public final class Transaction implements AutoCloseable {
             if (state == State.ROLLED_BACK || takenBack) {
                 return;
             }
-            checkOpen("it cannot be rolled back");
+            checkOpen("it cannot be rolled back", unknown);
             takeBack(started());
         } finally {
             lock.unlock();
@@ -285,7 +298,8 @@ public final class Transaction implements AutoCloseable {
                                         ? "Nothing it wrote was committed."
                                         : "What it wrote before that in " + String.join(", ", LinkedStorage.names(kept))
                                                 + " stays, as that has no transactions."),
-                        failure);
+                        failure,
+                        unknown);
             }
         } finally {
             lock.unlock();
@@ -319,7 +333,7 @@ public final class Transaction implements AutoCloseable {
         }
     }
 
-    private void checkOpen(String consequence) {
+    private void checkOpen(String consequence, boolean mayHaveBeenDone) {
         if (state != State.OPEN) {
             String how;
             if (state == State.COMMITTED) {
@@ -335,7 +349,8 @@ public final class Transaction implements AutoCloseable {
                                 : " and what it wrote in " + String.join(", ", LinkedStorage.names(kept))
                                         + " stays, as that has no transactions");
             }
-            throw new TransactionEndedException("This transaction " + how + ", so " + consequence + ".", failure);
+            throw new TransactionEndedException(
+                    "This transaction " + how + ", so " + consequence + ".", failure, mayHaveBeenDone);
         }
     }
 

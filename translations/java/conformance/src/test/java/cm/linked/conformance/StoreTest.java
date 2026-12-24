@@ -17,6 +17,7 @@ import cm.linked.storage.RemoteDataset;
 import cm.linked.storage.RemoteDatasetException;
 import cm.linked.storage.RemoteDatasetUnauthorizedException;
 import cm.linked.storage.RemoteDatasetUnreachableException;
+import cm.linked.storage.WriteFailure;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -161,11 +162,11 @@ class StoreTest {
         if (step.has("error")) {
             RuntimeException problem = assertThrows(RuntimeException.class, call::get);
             checkError(step.get("error"), problem, base, closed);
-            if (step.has("library")) {
-                assertEquals(
-                        step.get("library").textValue().equals("unknown"),
-                        ((RemoteDatasetException) problem).mayHaveBeenDone());
-            }
+            boolean unknown = step.path("library").asText().equals("unknown");
+            assertEquals(unknown, problem instanceof WriteFailure failure && failure.mayHaveBeenDone());
+            // Nor does what is behind it say otherwise.
+            assertTrue(unknown || !(problem.getCause() instanceof WriteFailure failure && failure.mayHaveBeenDone()));
+            assertTrue(unknown || !problem.getMessage().contains("may have been carried out"));
             return;
         }
         Object value;

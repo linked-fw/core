@@ -184,6 +184,9 @@ final class RawCases {
                         .forId(USER))
                 .query("update-value", () -> Person_.update(p -> p.bestFriend(USER))
                         .forId(entity("p1")))
+                .query("update-computed", () -> Person_.update(
+                                p -> p.name(P3.as(Person_.SHAPE).name.ucase()))
+                        .forId(entity("p1")))
                 .query("create-value", () -> Person_.create(p -> p.friends(entity("p2"), USER)))
                 .query("add", () -> Person_.update(p -> p.addFriends(USER)).forId(entity("p1")))
                 .query("remove-set", () -> Person_.update(p -> p.removeFriends(P3))

@@ -160,6 +160,7 @@ public final class LinkedStorage {
      * }</pre>
      *
      * @throws TransactionEndedException when a query failed and the code went on as if it had not
+     * @throws CommitException see {@link Transaction#commit}
      */
     public static void transaction(Consumer<Transaction> code) {
         transactionGet(tx -> {

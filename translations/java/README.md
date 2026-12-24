@@ -471,7 +471,8 @@ gave is in a message or a log. Make one for a server and keep it; `close()` ends
 
 **Another store** implements `Dataset`: `readQuery`, `createQuery`, `updateQuery` and `deleteQuery` get the query, whose
 `toJson()` is what to run, and answer with what `Dataset.parse(json)` gives. One that only wraps another should pass on
-`withoutWaiting()` as well, or its `execAsync` takes a thread.
+`withoutWaiting()` as well, or its `execAsync` takes a thread. An exception for a write whose outcome is
+unknown can implement `WriteFailure`.
 
 ### When it goes wrong
 
@@ -480,8 +481,22 @@ gave is in a message or a log. Make one for a server and keep it; `close()` ends
 | `RemoteDatasetUnreachableException` | No answer, or half of one. |
 | `RemoteDatasetUnauthorizedException` | The server does not know you (401) or does not allow it (403). |
 | `RemoteDatasetException` | The server refuses the query. `status()`, `code()` and `detail()` say why. |
-| any of these, with `mayHaveBeenDone()` | The request was sent and no answer of the server itself came back: nothing, half of it, an error page of something in between. **A write may have been carried out**: read it back before you repeat it. When the connection was refused it is `false`. |
+| `CommitException` | A transaction was committed in some datasets and not in all, or nobody knows whether it was committed. |
 | `AnswerException` | The answer does not fit the query. `field()` names what is wrong. An answer that is missing is never read as an empty one, and one to a write must be about the nodes that you asked for. After a write it does not mean that nothing was written. |
+
+**A write that failed may have been carried out**, when its request was sent and no answer of the server itself came back:
+nothing, half of it, or an error page of something in between. Read it back before you repeat it. Code can tell, for a
+write, a commit and a whole `transaction(…)`:
+
+```java
+try {
+    LinkedStorage.transaction(tx -> Person_.create(p -> p.name("Moa")).exec(tx));
+} catch (RuntimeException e) {
+    if (e instanceof WriteFailure failure && failure.mayHaveBeenDone()) {
+        // Look whether Moa is there.
+    }
+}
+```
 
 **What a data server does differently** from a store you own:
 
@@ -513,8 +528,8 @@ with a transaction of its own.
   them is what its `ping` says.
 - **A transaction inside another is one of its own**: it stays when the outer one rolls back. The log warns about it. Pass
   `tx` along instead.
-- When a commit gets no answer of the server itself, `state()` is `UNKNOWN`, and `commit()` says so: all of it was written, or nothing. Read it
-  back before you do it again.
+- When a commit gets no answer of the server itself, `state()` is `UNKNOWN` and the `CommitException` says
+  `mayHaveBeenDone()`: all of it was written, or nothing.
 - **A thread that is interrupted** rolls back: its query, or its commit, fails and the rollback is still sent. A query that
   you run on another thread is part of the transaction only when you wait for it inside the block.
 

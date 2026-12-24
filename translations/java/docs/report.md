@@ -169,14 +169,14 @@ java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
 
 What is in it:
 
-- **The whole DSL**, with the names of the core. Every case of contract 1.10.6 gives the same bytes, or is refused as the
+- **The whole DSL**, with the names of the core. Every case of contract 1.10.7 gives the same bytes, or is refused as the
   case says. The README has the query examples of the core in the same order.
 - **Ontologies** as classes of constants, registered with their Turtle files, and one prefix map for each application.
 - **Routing.** `LinkedStorage` sends a query to the dataset of its shape. `RemoteDataset` speaks with a data server, and
   the datasets can come from `linked.backend.datasets.json`. Any class that implements `Dataset` is one too.
 - **Typed answers**: your own interface or a record. A property that was not selected throws, and an answer that does not
   fit names the field.
-- **Transactions**, which say so when the outcome of a commit is not known.
+- **Transactions.** Code can tell a write or a commit that failed from one that may have been carried out all the same.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync of shape graphs that also works through a data server,
   and catalogs of shapes that are read at run time.
 - **A sync of ontologies**: `new OntologyGraphSync().runRouted()` writes the Turtle files of each package to the datasets
@@ -242,6 +242,7 @@ Start reading at `README.md`, then `FEATURES.md`.
 | Transactions | `transaction(tx -> …)`, or `begin()` in `try (…)`; `query.exec(tx)`. One inside another is a transaction of its own, and the log warns |
 | A rollback where a write stayed | state `FAILED`, as nothing is rolled back there |
 | A commit without an answer of the server itself | state `UNKNOWN`, never rolled back |
+| A write or commit with an unknown outcome | `mayHaveBeenDone()` of `WriteFailure`, an interface that the exceptions of a data server, of a commit and of an ended transaction share, and that a dataset of your own can use. False for reads, and for a write in a transaction of the server, which needs a commit to stay |
 | An empty body | an error, also for a write; only `null` is no match |
 | Grouping, `min` and `max` through `RemoteDataset` | always sent; the server refuses what its store cannot do |
 | Limits | 256 MiB for an answer, 250 levels, 1000 digits; each says that it is one |
@@ -314,7 +315,5 @@ The cases record these, or they turned up on the way:
 - The name given to a relation is lost when another path goes through the same relation, and for sub-selects and filtered
   relations always. Java reads those under the label.
 - Two sub-selects of one relation with names of their own make SPARQL that a store refuses ("Duplicated variable name").
-- The test server of the contract does not know the shape `ClassAxioms`, which the trial of the ontology sync writes when a
-  store finds nothing through the graphs: it answers 400. It does find instances through them, so its own runs are not
-  touched. The core then leaves the two graphs of its trial behind, and Java removes them.
-- Five routing cases answer a delete by id with nothing deleted. Java checks that answer, so its tests put the ids in.
+- When the update in the trial of the ontology sync is refused, the core leaves the two graphs of the trial behind. Java
+  removes them.

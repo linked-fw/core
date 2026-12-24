@@ -1,11 +1,23 @@
 package cm.linked.storage;
 
 /** A transaction was used after its end. The cause is the failure that ended it, if there was one. */
-public final class TransactionEndedException extends IllegalStateException {
+public final class TransactionEndedException extends IllegalStateException implements WriteFailure {
 
     private static final long serialVersionUID = 1L;
 
-    TransactionEndedException(String message, Throwable cause) {
+    private final boolean mayHaveBeenDone;
+
+    TransactionEndedException(String message, Throwable cause, boolean mayHaveBeenDone) {
         super(message, cause);
+        this.mayHaveBeenDone = mayHaveBeenDone;
+    }
+
+    /**
+     * {@inheritDoc} It is about the transaction: whether its commit, or a write in a dataset without transactions, had an
+     * unknown outcome. For a query that came after its end it is false, as that was not sent.
+     */
+    @Override
+    public boolean mayHaveBeenDone() {
+        return mayHaveBeenDone;
     }
 }

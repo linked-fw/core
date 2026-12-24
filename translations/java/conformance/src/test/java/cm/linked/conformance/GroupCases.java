@@ -15,8 +15,10 @@ import cm.linked.query.AnyExpression;
 import cm.linked.query.BooleanExpression;
 import cm.linked.query.Context;
 import cm.linked.query.Expr;
+import cm.linked.query.GroupedSelect;
 import cm.linked.query.Order;
 import cm.linked.query.Query;
+import cm.linked.query.Row;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import java.time.Instant;
@@ -55,6 +57,13 @@ final class GroupCases {
                         p -> fields(key.apply(p).as(name), Expr.count().as("n")))
                 .groupBy(name)
                 .having(name, condition);
+    }
+
+    /** The last birthday of the real people, and of the others. Nobody of the others has one. */
+    private static GroupedSelect<Row> lastByReal() {
+        return Person_.select(
+                        p -> fields(p.isRealPerson.as("real"), p.birthDate.max().as("last")))
+                .groupBy("real");
     }
 
     static void define(Cases cases) {
@@ -158,7 +167,30 @@ final class GroupCases {
                 .query("context", () -> Person_.select(
                                 p -> fields(p.hobby.as("hobby"), Expr.count().as("n")))
                         .where(p -> p.bestFriend().eq(Context.named("user")))
-                        .groupBy("hobby"));
+                        .groupBy("hobby"))
+                .query("missing-values", () -> Person_.select(p -> fields(
+                                p.isRealPerson.as("real"),
+                                Expr.count().as("n"),
+                                p.birthDate.min().as("first"),
+                                p.birthDate.max().as("last"),
+                                p.hobby.countDistinct().as("hobbies"),
+                                p.nickNames.size().as("nicks")))
+                        .groupBy("real"))
+                .query("two-paths", () -> Person_.select(p -> fields(
+                                p.rdfType().as("kind"),
+                                Expr.count().as("n"),
+                                p.friends().size().as("friends"),
+                                p.nickNames.size().as("nicks"),
+                                p.hobby.countDistinct().as("hobbies"),
+                                p.birthDate.max().as("last")))
+                        .groupBy("kind"))
+                .query("having-missing", () -> lastByReal()
+                        .having("last", l -> l.gt(Instant.parse("1980-01-01T00:00:00Z"))))
+                .query("having-missing-not", () -> lastByReal()
+                        .having("last", l -> l.gt(Instant.parse("1987-01-01T00:00:00Z"))
+                                .not()))
+                .query("order-missing", () -> lastByReal().orderBy("last"))
+                .query("order-missing-descending", () -> lastByReal().orderBy("last", Order.DESC));
     }
 
     private static void refusals(Cases cases) {

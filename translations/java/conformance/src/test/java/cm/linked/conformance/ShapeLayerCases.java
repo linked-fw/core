@@ -11,6 +11,7 @@ import cm.linked.fixtures.notes.Clash_;
 import cm.linked.fixtures.notes.Entry_;
 import cm.linked.fixtures.notes.HandBuilt;
 import cm.linked.fixtures.notes.IndexCard_;
+import cm.linked.fixtures.notes.NativeTypes_;
 import cm.linked.fixtures.notes.Patterns_;
 import cm.linked.fixtures.notes.PressReleaseShape_;
 import cm.linked.fixtures.notes.Reopened_;
@@ -343,6 +344,7 @@ final class ShapeLayerCases {
                 .hash("Sealed", Sealed_.SHAPE)
                 .hash("Resealed", Resealed_.SHAPE)
                 .hash("Reopened", Reopened_.SHAPE)
+                .hash("NativeTypes", NativeTypes_.SHAPE)
                 .hash("Blank", Blank_.SHAPE)
                 .hash("Translated", Translated_.SHAPE)
                 .hash("Sparse", HandBuilt.SPARSE)
