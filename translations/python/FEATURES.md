@@ -161,7 +161,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `store.config` | done | `RemoteDataset(url, token)` | `test_store_cases.py` |
 | `store.ping` | done | `store.init()`, `LinkedStorage.init()` | `test_store_cases.py` |
 | `store.answers` | done | `RemoteDatasetError` and its kinds, `AnswerError` | `test_store_cases.py`, `test_remote.py` |
-| `store.transactions` | done | `store.begin_transaction()`, `.commit(id)`, `.rollback(id)` | `test_store_cases.py` |
+| `store.transactions` | done | `store.begin_transaction()`, `.commit(id)`, `.rollback(id)`; `outcome_unknown` on the error of a write or commit that may have been carried out | `test_store_cases.py` |
 | `store.user-token` | done | `RemoteDataset(url, token, headers=...)` | `test_store_cases.py`, `test_users.py` |
 
 ## Routing and transactions
@@ -175,7 +175,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `routing.count` | done | `Person.select().count()` | `test_routing.py` |
 | `routing.triples` | done | `TriplesBuilder.for_node(node).exec()` | `test_routing.py` |
 | `routing.graphs` | done | `DraftGraph.create(...).exec()` | `test_routing.py` |
-| `routing.transactions` | done | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()`; a rollback where nothing can be undone gives `"failed"` | `test_routing.py` |
+| `routing.transactions` | done | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()`; a rollback where nothing can be undone gives `"failed"`; a query that is not valid ends the transaction | `test_routing.py` |
 
 ## Stores from a file
 
