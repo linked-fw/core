@@ -1,5 +1,5 @@
 ---
-summary: Core's query DSL, shapes, ontologies, syncs, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.6.
+summary: Core's query DSL, shapes, ontologies, syncs, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.7.
 packages: [core]
 ---
 
@@ -173,8 +173,8 @@ Book.genre must be one of <https://bookshop.example/ont/Fiction>, <https://books
 
 What it writes is the same as what core writes, byte for byte:
 
-- **Queries:** 1066 of the 1067 queries of the wire contract, version 1.10.6; the last one has no counterpart in PHP. Of the 201 queries that core refuses, 199 are refused here too, and 2 are written in the form that the contract asks for.
-- **Shapes:** all 179 cases about the registry, Turtle, hashes and syncs.
+- **Queries:** 1073 of the 1074 queries of the wire contract, version 1.10.7; the last one has no counterpart in PHP. Of the 201 queries that core refuses, 199 are refused here too, and 2 are written in the form that the contract asks for.
+- **Shapes:** all 180 cases about the registry, Turtle, hashes and syncs.
 - **The rest:** all cases about answers, the data server, routing, the configuration file, prefixes, catalogs, Turtle files and the syncs of ontologies and shapes as whole graphs, but for the few that PHP cannot express. In three of them this library does something else than core, which the contract allows; they are listed under "Where cases differ".
 
 Nothing outside the folder changes, except for one new workflow.
@@ -199,6 +199,7 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 - **It writes a few queries that core's builder cannot.** They are listed under "Beyond core"; core reads each of them and writes the same JSON again.
 - **`exec()` waits for the answer**, as PHP does. There are no live queries.
 - **After a rollback, a transaction that already wrote to a store without transactions has `failed`**, where core says that it was rolled back.
+- **A write that may have been carried out says so**: every exception for one, also of a commit, has `$outcomeUnknown` and a sentence in its message. Core leaves it to the caller to know which statuses mean that.
 - **A shape catalog is a value**, where core makes one active for as long as a function runs. So one cannot leak into another request of the same process.
 
 ### Not in this package yet
@@ -210,11 +211,11 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (2670 tests, 8979 assertions)`, with `1066 cases produce the same JSON, 199 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
+- PHPUnit: `OK (2694 tests, 9553 assertions)`, with `1073 cases produce the same JSON, 199 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `180 cases give the same`. No test is skipped.
 
 Against the contract's reference server, which runs core's SPARQL store:
 
-- Of the 120 cases about answers that it can answer, 118 give the values of the contract. The other two differ on purpose: an update of all nodes gives `null`, and a delete without a shape is refused because the server does not list it.
+- Of the 126 cases about answers that it can answer, 124 give the values of the contract. The other two differ on purpose: an update of all nodes gives `null`, and a delete without a shape is refused because the server does not list it.
 - `sync.php` of the bookshop, with a server for each store: the first run writes the graphs of ontologies and shapes, the second writes nothing, and a query for books then finds the audio book as well. With the same calls, a changed ontology rewrote only its own graphs, a package that was gone was dropped with `dropOrphans`, and one that goes to the other store now was dropped in the default store. All of it was read back with queries.
 
 The five queries of the example were read by core, which wrote the same JSON again.

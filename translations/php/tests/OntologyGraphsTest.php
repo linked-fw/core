@@ -94,6 +94,27 @@ final class OntologyGraphsTest extends TestCase
     }
 
     #[Test]
+    public function theGraphsOfTheTrialGoWhenItsUpdateIsRefused(): void
+    {
+        $false = ['status' => 200, 'body' => 'false'];
+        // Refused, nothing is in the default graph. After a gateway that gave up something may be, and it is removed first.
+        foreach ([[self::BROKEN, []], [['status' => 504, 'body' => ''], [self::NULL]]] as [$failure, $takenBack]) {
+            $server = new Server();
+            $server->answer(self::NOTHING, self::NOTHING, self::NOTHING, self::DONE, self::DONE, $false, $failure, ...[...$takenBack, self::DONE, self::DONE, self::DONE]);
+            $result = Ontologies::with([self::BIRDS], static fn() => OntologyGraphs::sync(new RemoteDataset($server->url())));
+
+            self::assertSame(['@example/birds'], $result->written);
+            $after = \array_slice($server->requests(), 7);
+            self::assertCount(\count($takenBack) + 3, $after);
+            foreach ($takenBack as $number => $_) {
+                self::assertStringContainsString('"@remove"', $after[$number]['body']);
+            }
+            self::assertMatchesRegularExpression('~graph_drop.*/linked-inference-probe-[a-z0-9]+"~', $after[\count($takenBack)]['body']);
+            self::assertMatchesRegularExpression('~graph_drop.*/linked-inference-probe-[a-z0-9]+-data"~', $after[\count($takenBack) + 1]['body']);
+        }
+    }
+
+    #[Test]
     public function aFileThatIsNoTurtleIsNamed(): void
     {
         $server = new Server();

@@ -94,4 +94,18 @@ return [
         'hobbies' => $p->hobby->countDistinct(),
         'nicks' => $p->nickNames->size(),
     ])->groupBy('real'),
+    'two-paths' => fn() => Person::select(fn($p) => [
+        'kind' => $p->type(),
+        'n' => Expr::count(),
+        'friends' => $p->friends->size(),
+        'nicks' => $p->nickNames->size(),
+        'hobbies' => $p->hobby->countDistinct(),
+        'last' => $p->birthDate->max(),
+    ])->groupBy('kind'),
+    'having-missing' => fn() => Person::select(fn($p) => ['real' => $p->isRealPerson, 'last' => $p->birthDate->max()])->groupBy('real')
+        ->having('last', fn($last) => $last->gt(new DateTimeImmutable('1980-01-01 UTC'))),
+    'having-missing-not' => fn() => Person::select(fn($p) => ['real' => $p->isRealPerson, 'last' => $p->birthDate->max()])->groupBy('real')
+        ->having('last', fn($last) => $last->gt(new DateTimeImmutable('1987-01-01 UTC'))->not()),
+    'order-missing' => fn() => Person::select(fn($p) => ['real' => $p->isRealPerson, 'last' => $p->birthDate->max()])->groupBy('real')->orderBy('last'),
+    'order-missing-descending' => fn() => Person::select(fn($p) => ['real' => $p->isRealPerson, 'last' => $p->birthDate->max()])->groupBy('real')->orderBy('last', 'DESC'),
 ];

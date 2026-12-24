@@ -416,7 +416,10 @@ Book::select(fn($b) => ['genre' => $b->genre, 'books' => Expr::count(), 'authors
     ->limit(10);
 ```
 
-Every field is a key or an aggregate: `Expr::count()`, `countDistinct()`, `size()`, `min()`, `max()`. A data server groups when
+Every field is a key or an aggregate: `Expr::count()`, `countDistinct()`, `size()`, `min()`, `max()`. `Expr::count()` counts the
+nodes of a group; `countDistinct()` and `size()` count each value once in the group. Nodes without the value are left out, so
+`min()` and `max()` are `null` only when no node of the group has one. Such a group fails a condition in `having()`, passes its
+`not()`, and comes last when you sort by it, in both directions. A data server groups when
 its own store can. When it cannot, the exception has what it says.
 
 ### Types of a node
