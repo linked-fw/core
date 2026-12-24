@@ -28,13 +28,13 @@ error: expected attribute arguments in parentheses: #[property(...)]
 35 |     #[property]
    |       ^^^^^^^^
 
-error: a property needs a path: `#[property(path = "https://…")]`
+error: a property needs a path: `#[property(path = schema::name)]`
   --> tests/refused/declarations.rs:41:5
    |
 41 |     name: Option<String>,
    |     ^^^^
 
-error: unknown key `max_cuont`; expected one of: path, label, name, description, required, min_count, max_count, datatype, class, node_kind, contains, one_of, has_value, default, pattern, pattern_flags, min_length, max_length, min_inclusive, max_inclusive, min_exclusive, max_exclusive, equals, disjoint, less_than, less_than_or_equals, order, group, display_rank, display_hidden, sort_by, deactivated, disallow, hides_method
+error: unknown key `max_cuont`; expected one of: path, label, name, description, required, min_count, max_count, datatype, class, node_kind, contains, in, has_value, default_value, pattern, pattern_flags, min_length, max_length, min_inclusive, max_inclusive, min_exclusive, max_exclusive, equals, disjoint, less_than, less_than_or_equals, order, group, display_rank, display_hidden, sort_by, deactivated, disallow, hides_method
   --> tests/refused/declarations.rs:46:35
    |
 46 |     #[property(path = "field:x8", max_cuont = 2)]

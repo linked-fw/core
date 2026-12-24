@@ -1,8 +1,10 @@
-//! `#[derive(Shape)]` for the crate `linked-core`. Depend on that crate; it exports the derive.
+//! `#[derive(Shape)]` and `ontology!` for the crate `linked-core`. Depend on that crate; it exports
+//! them.
 
 mod attributes;
 mod expand;
 mod methods;
+mod ontology;
 mod path;
 
 use proc_macro::TokenStream;
@@ -23,12 +25,12 @@ use syn::{parse_macro_input, DeriveInput};
 ///
 /// | Key | Meaning |
 /// | --- | --- |
-/// | `target_class = "…"` | the class of the nodes |
+/// | `target_class = schema::Person` | the class of the nodes |
 /// | `extends = Person` | takes over the properties of another shape |
 /// | `name = "…"` | the name of the shape, when it is not the name of the struct |
 /// | `package = …` | a package name or a `Package`; the cargo package unless given |
 /// | `description = "…"` | what the shape is about |
-/// | `closed`, `ignored_properties = ["…"]` | no other properties, but for these |
+/// | `closed`, `ignored_properties = [schema::url]` | no other properties, but for these |
 /// | `dependent` | the nodes live and die with the node that contains them |
 /// | `shared_target_class` | other shapes describe the same class on purpose |
 /// | `crate = path::to` | where `linked_core` is, when it was renamed |
@@ -37,28 +39,29 @@ use syn::{parse_macro_input, DeriveInput};
 ///
 /// | Key | Meaning |
 /// | --- | --- |
-/// | `path = …` | required: an IRI, a prefixed name, a SPARQL path, or an expression, for example with the functions of `linked_core::path` |
+/// | `path = schema::name` | required: a term, a list of terms that follow each other, an expression with the functions of `linked_core::path`, or a string with an IRI or a SPARQL path |
 /// | `label = "…"` | the name on the wire |
 /// | `name = "…"`, `description = "…"` | for people |
 /// | `required`, `min_count = 1`, `max_count = 5` | how many values |
-/// | `datatype = …` | the datatype of literals, such as `xsd::LONG` |
-/// | `class = "…"` | the class of the nodes of a relation without a shape |
-/// | `node_kind = IriOrLiteral` | a variant of `NodeKind` |
+/// | `datatype = …` | the datatype of literals, such as `xsd::long` |
+/// | `class = schema::Place` | the class of the nodes of a relation without a shape |
+/// | `node_kind = shacl::IRIOrLiteral` | a node kind of SHACL, or several: `[shacl::IRI, shacl::Literal]` |
 /// | `contains` | the node owns the values |
-/// | `one_of = ["a", "b"]`, `has_value = …`, `default = …` | constants |
+/// | `in = ["a", "b"]`, `has_value = …`, `default_value = …` | constants |
 /// | `pattern = "…"`, `pattern_flags = "i"` | a regular expression of ECMAScript, written plainly: `^a/b$` |
 /// | `min_length`, `max_length`, `min_inclusive`, `max_inclusive`, `min_exclusive`, `max_exclusive` | limits |
-/// | `equals`, `disjoint`, `less_than`, `less_than_or_equals` | another property, by IRI |
+/// | `equals`, `disjoint`, `less_than`, `less_than_or_equals` | another property, by its term |
 /// | `order`, `group`, `display_rank`, `display_hidden`, `sort_by` | how it is shown |
 /// | `deactivated` | declared and not checked |
 /// | `hides_method` | the field has the name of a method of a node on purpose; the method is `p.this().size()` |
 /// | `disallow` | the shape does without this inherited property (a `Vec` that no `max_count` limits is kept: give the inherited one a `max_count`) |
 ///
-/// Write the IRIs of paths in full. A prefixed name stays as it is written, so a shape with
+/// Name terms by the constants of an ontology (`linked_core::ontology!`), or write IRIs in full. A
+/// prefixed name in a string stays as it is written, so a shape with
 /// `path = "ex:name"` that is synced to a store matches no data.
 ///
 /// A property that is declared again in an extending shape takes nothing over from the inherited
-/// one: repeat the pattern, lengths, ranges and `one_of` that should still hold.
+/// one: repeat the pattern, lengths, ranges and `in` that should still hold.
 ///
 /// A field with the name of a method of a node, such as `count`, would take the place of that
 /// method, so it is refused: rename the field and keep the label, or say `hides_method`.
@@ -71,4 +74,45 @@ use syn::{parse_macro_input, DeriveInput};
 pub fn derive_shape(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     expand::shape(&input).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// Declares a vocabulary: a module with a constant for every term.
+///
+/// ```text
+/// ontology! {
+///     /// The words of our shop.
+///     #[ontology(suggested_prefix = "shop", data = ["shop.ttl"])]
+///     pub mod shop = "https://example.org/ont/shop/" {
+///         /// A bill for one customer.
+///         Invoice,
+///         total,
+///         "3DModel",
+///     }
+/// }
+/// ```
+///
+/// The module has
+///
+/// - a constant of the type `Iri` for each term: `shop::Invoice`, `shop::total`;
+/// - `NAMESPACE`, and `ns("term")` for terms that are not listed;
+/// - `ONTOLOGY`, to give to `register_ontologies`.
+///
+/// A term that is no Rust name gets the closest one: `3DModel` is `_3DModel`, `type` is `type_`,
+/// `ISO639-2` is `ISO639_2`, and `ns`, `NAMESPACE` and `ONTOLOGY` get a `_` at the end as well.
+/// `model = "3DModel"` gives a name of your own.
+///
+/// | Key in `#[ontology(…)]` | Meaning |
+/// | --- | --- |
+/// | `name = "…"` | its name in the package, when it is not the name of the module |
+/// | `package = "…"` | the package, when it is not the cargo package |
+/// | `suggested_prefix = "…"` | the prefix it proposes; nothing loads it by itself |
+/// | `data = ["…"]` | files with its data in Turtle, relative to this file; they become part of the program |
+/// | `crate = path::to` | where `linked_core` is, when it was renamed |
+///
+/// Name the terms through the module, `shop::total`: imported with `use shop::*`, a constant like
+/// `name` would take the place of variables of that name in patterns.
+#[proc_macro]
+pub fn ontology(input: TokenStream) -> TokenStream {
+    let ontology = parse_macro_input!(input as ontology::Ontology);
+    ontology.expand().unwrap_or_else(syn::Error::into_compile_error).into()
 }

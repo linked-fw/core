@@ -41,15 +41,15 @@ use std::future::Future;
 
 use crate::dataset::{Dataset, Request};
 use crate::error::{Error, Result};
-use crate::graph::names;
 use crate::json::Json;
 use crate::meta::ShapeMeta;
 use crate::mutation::{Create, Delete, Mutations};
+use crate::ontologies::graphs;
 use crate::query::SendError;
 use crate::registry::Registry;
-use crate::shacl::NodeShape;
 use crate::shape::Queries;
 use crate::shape_data::{Generated, ShapeData};
+use crate::shapes::NodeShape;
 
 /// What happens to shapes that the store has and the registry has not.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -147,7 +147,7 @@ impl ShapeSync {
         } else {
             let hashes = NodeShape::select(|shape| shape.shape_hash())
                 .for_all(shapes.iter().map(|shape| shape.id()).collect::<Vec<_>>())
-                .from(names::DEFAULT);
+                .from(graphs::default);
             plan.request = Some(Pending { request: Request::of(&hashes)?, about: About::Hashes });
             plan.shapes = shapes;
         }
@@ -271,7 +271,7 @@ impl SyncPlan {
 
     fn read_orphans(&mut self) -> Result<()> {
         if self.orphans != Orphans::Keep {
-            let request = Request::of(&NodeShape::query().from(names::DEFAULT))?;
+            let request = Request::of(&NodeShape::query().from(graphs::default))?;
             self.request = Some(Pending { request, about: About::Orphans });
         }
         Ok(())

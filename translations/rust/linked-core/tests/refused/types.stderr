@@ -1,7 +1,7 @@
 error[E0277]: a shape cannot have a property of the type `List<Person>`
-  --> tests/refused/types.rs:12:5
+  --> tests/refused/types.rs:13:5
    |
-12 |     items: List<Person>,
+13 |     items: List<Person>,
    |     ^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
    |
    = help: the trait `FieldType` is not implemented for `List<Person>`
@@ -13,9 +13,9 @@ help: the trait `FieldType` is implemented for `List<T>`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0277]: a shape cannot have a property of the type `Option<NoShape>`
-  --> tests/refused/types.rs:48:5
+  --> tests/refused/types.rs:49:5
    |
-48 |     other: Option<NoShape>,
+49 |     other: Option<NoShape>,
    |     ^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
    |
    = help: the trait `FieldType` is not implemented for `Option<NoShape>`
@@ -27,9 +27,9 @@ help: the trait `FieldType` is implemented for `Option<T>`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0277]: a shape cannot have a property of the type `List<Person>`
- --> tests/refused/types.rs:8:10
+ --> tests/refused/types.rs:9:10
   |
-8 | #[derive(Shape)]
+9 | #[derive(Shape)]
   |          ^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
   |
   = help: the trait `FieldType` is not implemented for `List<Person>`
@@ -42,9 +42,9 @@ help: the trait `FieldType` is implemented for `List<T>`
   = note: this error originates in the derive macro `Shape` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: a shape cannot have a property of the type `List<Person>`
-  --> tests/refused/types.rs:12:12
+  --> tests/refused/types.rs:13:12
    |
-12 |     items: List<Person>,
+13 |     items: List<Person>,
    |            ^^^^^^^^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
    |
    = help: the trait `FieldType` is not implemented for `List<Person>`
@@ -56,27 +56,27 @@ help: the trait `FieldType` is implemented for `List<T>`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0080]: evaluation panicked: `datatype` does not go with a `List`: a list has its own, and its members have the type `List` names
-  --> tests/refused/types.rs:18:35
+  --> tests/refused/types.rs:19:35
    |
-18 |     #[property(path = "field:x2", datatype = xsd::STRING)]
+19 |     #[property(path = "field:x2", datatype = xsd::string)]
    |                                   ^^^^^^^^ evaluation of `_::_` failed here
 
 error[E0080]: evaluation panicked: `max_count` does not go with a `List`: a list has its own, and its members have the type `List` names
-  --> tests/refused/types.rs:25:35
+  --> tests/refused/types.rs:26:35
    |
-25 |     #[property(path = "field:x3", max_count = 3)]
+26 |     #[property(path = "field:x3", max_count = 3)]
    |                                   ^^^^^^^^^ evaluation of `_::_` failed here
 
 error[E0080]: evaluation panicked: `node_kind` does not go with a `List`: a list has its own, and its members have the type `List` names
-  --> tests/refused/types.rs:32:35
+  --> tests/refused/types.rs:33:35
    |
-32 |     #[property(path = "field:x4", node_kind = Iri)]
+33 |     #[property(path = "field:x4", node_kind = shacl::IRI)]
    |                                   ^^^^^^^^^ evaluation of `_::_` failed here
 
 error[E0277]: a shape cannot have a property of the type `Option<NoShape>`
-  --> tests/refused/types.rs:45:10
+  --> tests/refused/types.rs:46:10
    |
-45 | #[derive(Shape)]
+46 | #[derive(Shape)]
    |          ^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
    |
    = help: the trait `FieldType` is not implemented for `Option<NoShape>`
@@ -89,9 +89,9 @@ help: the trait `FieldType` is implemented for `Option<T>`
    = note: this error originates in the derive macro `Shape` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: a shape cannot have a property of the type `Option<NoShape>`
-  --> tests/refused/types.rs:48:12
+  --> tests/refused/types.rs:49:12
    |
-48 |     other: Option<NoShape>,
+49 |     other: Option<NoShape>,
    |            ^^^^^^^^^^^^^^^ expected a value type, or `Option`, `Vec` or `List` of one
    |
    = help: the trait `FieldType` is not implemented for `Option<NoShape>`

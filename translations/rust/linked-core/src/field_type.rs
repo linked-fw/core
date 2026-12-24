@@ -2,9 +2,10 @@ use crate::builtin::{self, Anything, Resource};
 use crate::date::{Date, DateTime};
 use crate::expr::kind::{Bool, Moment, Number, Text};
 use crate::handle::{Cardinality, ListProp, Many, Node, Prop, Trail};
-use crate::iri::{xsd, Iri};
+use crate::iri::Iri;
 use crate::meta::{FieldSpec, ShapeMeta, ValueSpec};
 use crate::mutation::{Literals, Nodes};
+use crate::ontologies::xsd;
 
 /// A type that one value of a property can have.
 ///
@@ -152,15 +153,15 @@ macro_rules! literals {
 }
 literals! {
     String => Text, None;
-    i32 => Number, Some(xsd::INTEGER);
-    i64 => Number, Some(xsd::INTEGER);
-    u32 => Number, Some(xsd::INTEGER);
-    u64 => Number, Some(xsd::INTEGER);
-    f32 => Number, Some(xsd::DOUBLE);
-    f64 => Number, Some(xsd::DOUBLE);
-    bool => Bool, Some(xsd::BOOLEAN);
-    DateTime => Moment, Some(xsd::DATE_TIME);
-    Date => Moment, Some(xsd::DATE);
+    i32 => Number, Some(xsd::integer);
+    i64 => Number, Some(xsd::integer);
+    u32 => Number, Some(xsd::integer);
+    u64 => Number, Some(xsd::integer);
+    f32 => Number, Some(xsd::double);
+    f64 => Number, Some(xsd::double);
+    bool => Bool, Some(xsd::boolean);
+    DateTime => Moment, Some(xsd::dateTime);
+    Date => Moment, Some(xsd::date);
 }
 
 macro_rules! nodes {

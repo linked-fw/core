@@ -173,7 +173,7 @@ Person::delete_where(|p| p.visits().lt(1));
 
 An update, an upsert or a delete has one target: a node, all of them, or a condition. A second one is refused, also a second `for_node`, so that none is lost without a word; in TypeScript core the later one counts. Only conditions add up.
 
-An id given as a string is a whole IRI. `prefixed("ex:moa")` makes the full IRI, with a prefix that you gave to `register_prefix`; the string `"ex:moa"` alone is refused then, and so is `"moa"`. `iri("…")` is written as it is given, for a store with other ids.
+An id given as a string is a whole IRI. `"ex:moa"` makes the full IRI, with a prefix that you gave to `register_prefix`; the string `"ex:moa"` alone is refused then, and so is `"moa"`. `iri("…")` is written as it is given, for a store with other ids.
 
 Named graphs with their content are shapes too: `DraftGraph::create("urn:draft").with_content(Content::turtle("…"))`.
 

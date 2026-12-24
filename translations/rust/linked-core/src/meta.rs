@@ -5,8 +5,9 @@ use crate::date::{Date, DateTime};
 use crate::empty_loops::never_ends;
 use crate::error::{Error, ErrorKind};
 use crate::ignore_case::{with_folded_words, written_out};
-use crate::iri::{expand_term, xsd, Iri};
+use crate::iri::{expand_term, Iri};
 use crate::json::Json;
+use crate::ontologies::{shacl, xsd};
 use crate::package::Package;
 use crate::path::Path;
 
@@ -33,14 +34,14 @@ pub enum NodeKind {
 
 impl NodeKind {
     /// The IRI of the kind in SHACL.
-    pub fn iri(self) -> &'static str {
+    pub const fn iri(self) -> Iri {
         match self {
-            NodeKind::Iri => "http://www.w3.org/ns/shacl#IRI",
-            NodeKind::BlankNode => "http://www.w3.org/ns/shacl#BlankNode",
-            NodeKind::Literal => "http://www.w3.org/ns/shacl#Literal",
-            NodeKind::BlankNodeOrIri => "http://www.w3.org/ns/shacl#BlankNodeOrIRI",
-            NodeKind::IriOrLiteral => "http://www.w3.org/ns/shacl#IRIOrLiteral",
-            NodeKind::BlankNodeOrLiteral => "http://www.w3.org/ns/shacl#BlankNodeOrLiteral",
+            NodeKind::Iri => shacl::IRI,
+            NodeKind::BlankNode => shacl::BlankNode,
+            NodeKind::Literal => shacl::Literal,
+            NodeKind::BlankNodeOrIri => shacl::BlankNodeOrIRI,
+            NodeKind::IriOrLiteral => shacl::IRIOrLiteral,
+            NodeKind::BlankNodeOrLiteral => shacl::BlankNodeOrLiteral,
         }
     }
 
@@ -56,12 +57,38 @@ impl NodeKind {
         }
     }
 
+    /// Every kind.
+    const ALL: [NodeKind; 6] = [
+        NodeKind::Iri,
+        NodeKind::BlankNode,
+        NodeKind::Literal,
+        NodeKind::BlankNodeOrIri,
+        NodeKind::IriOrLiteral,
+        NodeKind::BlankNodeOrLiteral,
+    ];
+
+    /// The one kind that allows what these terms of SHACL allow together.
+    fn of(terms: &[Iri]) -> Result<NodeKind, String> {
+        let mut allowed = [false; 3];
+        for term in terms {
+            let kind = NodeKind::ALL.into_iter().find(|kind| kind.iri() == *term).ok_or_else(|| {
+                format!("node_kind takes a node kind of SHACL such as `shacl::IRI`; got <{term}>.")
+            })?;
+            for (allowed, more) in allowed.iter_mut().zip(kind.allows()) {
+                *allowed |= more;
+            }
+        }
+        NodeKind::ALL.into_iter().find(|kind| kind.allows() == allowed).ok_or_else(|| {
+            "node_kind lists no kind, or all of them: leave it out to allow every value.".to_owned()
+        })
+    }
+
     fn within(self, wider: NodeKind) -> bool {
         self.allows().iter().zip(wider.allows()).all(|(mine, theirs)| !mine || theirs)
     }
 }
 
-/// A constant in a declaration: a value of `one_of`, `has_value` or `default`.
+/// A constant in a declaration: a value of `in`, `has_value` or `default_value`.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Constant {
@@ -602,13 +629,13 @@ impl PropertyMeta {
         }
         out.put_some("sortBy", details.sort_by.as_ref().map(Path::to_json));
         out.put_some("list", flag(self.list));
-        out.put_some("listMemberKind", self.list_member_kind.map(|kind| id_json(kind.iri())));
+        out.put_some("listMemberKind", self.list_member_kind.map(|kind| id_json(kind.iri().as_str())));
         out.put_some("order", number(details.order));
         out.put_some("group", node(&details.group));
         out.put_some("displayRank", number(details.display_rank));
         out.put_some("displayHidden", details.display_hidden.map(Json::Bool));
         out.put_some("deactivated", flag(self.deactivated).or(details.deactivated.map(Json::Bool)));
-        out.put_some("nodeKind", self.node_kind.map(|kind| id_json(kind.iri())));
+        out.put_some("nodeKind", self.node_kind.map(|kind| id_json(kind.iri().as_str())));
         out.put_some("valueShape", self.value_shape().map(|shape| id_json(&shape.id)));
         out.into_json().to_text()
     }
@@ -640,11 +667,11 @@ impl ShapeMeta {
 }
 
 /// What the Rust type of a field says about a property.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct ValueSpec {
     pub(crate) node_kind: Option<NodeKind>,
     /// The datatype a number, a boolean or a date has unless the declaration names another.
-    pub(crate) datatype: Option<&'static str>,
+    pub(crate) datatype: Option<Iri>,
     pub(crate) value_shape: Option<ShapeRef>,
 }
 
@@ -662,13 +689,13 @@ impl ValueSpec {
         ValueSpec { node_kind: None, datatype: None, value_shape: None }
     }
 
-    pub(crate) fn literal(datatype: Option<&'static str>) -> Self {
+    pub(crate) fn literal(datatype: Option<Iri>) -> Self {
         ValueSpec { node_kind: Some(NodeKind::Literal), datatype, value_shape: None }
     }
 }
 
 /// What the whole type of a field says: its values and how many there are.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct FieldSpec {
     pub(crate) value: ValueSpec,
     pub(crate) min_count: Option<u32>,
@@ -780,6 +807,22 @@ pub struct Term {
     exact: bool,
 }
 
+/// The terms of SHACL for what a property's values are: one, `shacl::IRI`, or a list.
+#[derive(Clone, Debug)]
+pub struct NodeKinds(Vec<Iri>);
+
+impl From<Iri> for NodeKinds {
+    fn from(kind: Iri) -> Self {
+        NodeKinds(vec![kind])
+    }
+}
+
+impl<const N: usize> From<[Iri; N]> for NodeKinds {
+    fn from(kinds: [Iri; N]) -> Self {
+        NodeKinds(kinds.into())
+    }
+}
+
 impl From<&str> for Term {
     fn from(text: &str) -> Self {
         Term { text: text.to_owned(), exact: false }
@@ -818,7 +861,7 @@ pub struct PropertyDef {
     spec: FieldSpec,
     min_count: Option<u32>,
     max_count: Option<u32>,
-    node_kind: Option<NodeKind>,
+    node_kind: Option<NodeKinds>,
     datatype: Option<Term>,
     class: Option<Term>,
     contains: Option<bool>,
@@ -874,8 +917,8 @@ impl PropertyDef {
         self
     }
 
-    pub fn node_kind(mut self, kind: NodeKind) -> Self {
-        self.node_kind = Some(kind);
+    pub fn node_kind(mut self, kind: impl Into<NodeKinds>) -> Self {
+        self.node_kind = Some(kind.into());
         self
     }
 
@@ -982,6 +1025,14 @@ impl PropertyDef {
             }
         });
 
+        let node_kind = self.node_kind.and_then(|kinds| match NodeKind::of(&kinds.0) {
+            Ok(kind) => Some(kind),
+            Err(problem) => {
+                problems.push(format!("{place}: {problem}"));
+                None
+            }
+        });
+
         let spec = self.spec;
         let own_datatype =
             self.datatype.map(|term| term.resolve(&mut problems, || format!("datatype of {place}")));
@@ -992,10 +1043,13 @@ impl PropertyDef {
                 return None;
             }
             // The type of the field only suggests a datatype, so an inherited one goes first.
-            base(|inherited| inherited.datatype.clone()).or_else(|| spec.value.datatype.map(str::to_owned))
+            base(|inherited| inherited.datatype.clone())
+                .or_else(|| spec.value.datatype.clone().map(String::from))
         });
         if let Some(datatype) = &datatype {
-            if spec.value.node_kind == Some(NodeKind::Literal) && !holds(spec.value.datatype, datatype) {
+            if spec.value.node_kind == Some(NodeKind::Literal)
+                && !holds(spec.value.datatype.as_ref(), datatype)
+            {
                 problems.push(format!(
                     "{place}: a field of this type cannot hold values of the datatype {datatype}."
                 ));
@@ -1024,7 +1078,7 @@ impl PropertyDef {
             node_kind: if spec.list {
                 None
             } else {
-                self.node_kind.or(spec.value.node_kind).or_else(|| inherited.and_then(|p| p.node_kind))
+                node_kind.or(spec.value.node_kind).or_else(|| inherited.and_then(|p| p.node_kind))
             },
             datatype: if spec.list { None } else { datatype },
             class: if spec.list { None } else { class },
@@ -1067,13 +1121,15 @@ fn count_problem(property: &PropertyMeta, of_type: Option<u32>) -> Option<&'stat
 }
 
 /// Whether a field whose type suggests one datatype can hold values of another.
-fn holds(suggested: Option<&str>, datatype: &str) -> bool {
-    let numeric = [xsd::INTEGER, xsd::LONG, xsd::DECIMAL, xsd::FLOAT, xsd::DOUBLE];
-    let known = numeric.contains(&datatype) || [xsd::BOOLEAN, xsd::DATE, xsd::DATE_TIME].contains(&datatype);
+fn holds(suggested: Option<&Iri>, datatype: &str) -> bool {
+    let is = |terms: &[Iri]| terms.iter().any(|term| term == datatype);
+    let numeric = is(&[xsd::integer, xsd::long, xsd::decimal, xsd::float, xsd::double]);
+    let moment = is(&[xsd::date, xsd::dateTime]);
+    let known = numeric || moment || is(&[xsd::boolean]);
     match suggested {
-        Some(xsd::BOOLEAN) => datatype == xsd::BOOLEAN,
-        Some(xsd::DATE | xsd::DATE_TIME) => datatype == xsd::DATE || datatype == xsd::DATE_TIME,
-        Some(_) => numeric.contains(&datatype) || !(known || datatype == xsd::STRING),
+        Some(suggested) if *suggested == xsd::boolean => is(&[xsd::boolean]),
+        Some(suggested) if [xsd::date, xsd::dateTime].contains(suggested) => moment,
+        Some(_) => numeric || !(known || is(&[xsd::string])),
         None => !known,
     }
 }

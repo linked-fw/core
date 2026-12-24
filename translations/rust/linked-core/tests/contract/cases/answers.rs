@@ -1,4 +1,4 @@
-use linked_core::{graph::names, prelude::*, Resource};
+use linked_core::{ontologies::graphs, prelude::*, Resource};
 
 use super::entity;
 use crate::shapes::*;
@@ -25,7 +25,7 @@ pub fn count(t: &mut Feature) {
     t.case("nobody", Person::query().for_(None::<&str>).count());
     t.case("one", Person::query().one().count());
     t.case("graphs", Person::query().from("urn:graph:a").count());
-    t.case("graphs-on-count", Person::count().from(["urn:graph:a", names::DEFAULT]));
+    t.case("graphs-on-count", Person::count().from([iri("urn:graph:a"), graphs::default]));
     t.case(
         "everything",
         Person::query()
@@ -41,7 +41,7 @@ pub fn count(t: &mut Feature) {
 
 pub fn ask(t: &mut Feature) {
     t.case("by-id", Person::exists(entity("p1")));
-    t.case("by-string", Person::exists(prefixed("ex:p1")));
+    t.case("by-string", Person::exists("ex:p1"));
     t.case("where", Person::query().where_(|p| p.name().equals("Semmy")).exists());
     t.case(
         "projection-dropped",

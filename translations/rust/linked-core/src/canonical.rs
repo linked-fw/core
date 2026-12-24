@@ -6,8 +6,8 @@ use crate::json::{number_text, Json};
 use crate::mutation::{Action, Data, NodeData};
 use crate::registry::utf16;
 use crate::sha256;
-use crate::shacl::{NodeShape, PropertyShape};
 use crate::shape::Shape;
+use crate::shapes::{NodeShape, PropertyShape};
 
 /// The version of the algorithm: another one gives every shape another hash.
 const HEADER: &str = "linked-shape-sync/5\n";

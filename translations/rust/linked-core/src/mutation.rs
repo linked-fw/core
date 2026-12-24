@@ -19,7 +19,7 @@ use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::query::{impl_query, Transaction};
 use crate::registry;
 use crate::seal::Seal;
-use crate::select::{narrow, read_id};
+use crate::select::{narrow, read_data_id, read_id};
 use crate::shape::{Handle, Queries, Shape};
 use crate::validate::{self, Mode};
 
@@ -549,13 +549,10 @@ pub fn rdf_list_at(base: impl Into<String>, members: impl Values<Nodes<Anything>
     cells(members.into_list(), Some(base.into()))
 }
 
-/// The end of every list.
-pub(crate) const NIL: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil";
-
 pub(crate) fn cells(members: Vec<Data>, base: Option<String>) -> NodeData {
     let shape = builtin::list();
     let set = |label, data| Change::of_label(shape, label, Action::Set(data));
-    let end = NodeData::empty(shape, Some(NIL.to_owned()));
+    let end = NodeData::empty(shape, Some(crate::ontologies::rdf::nil.into()));
     members.into_iter().enumerate().rev().fold(end, |rest, (index, member)| {
         let mut cell = NodeData::empty(shape, base.as_ref().map(|base| format!("{base}.{index}")));
         [set("first", member), set("rest", Data::Node(rest))]
@@ -625,7 +622,7 @@ impl Encoder {
     ) -> Json {
         let mut out = Object::new();
         if let Some(id) = id {
-            let id = read_id(id.0.clone());
+            let id = read_data_id(id.0.clone());
             out.put_some("__id", self.take(id).map(Json::String));
         }
         if named {
@@ -661,7 +658,7 @@ impl Encoder {
                 }
                 if let Some(remove) = remove {
                     let ids = remove.iter().filter_map(|id| {
-                        let id = read_id(id.0.clone());
+                        let id = read_data_id(id.0.clone());
                         self.take(id).map(Json::String)
                     });
                     out.put("@remove", ids.collect());
@@ -691,7 +688,7 @@ impl Encoder {
                     self.problem(problem.clone());
                 }
                 if let Some(id) = node.reference() {
-                    let id = read_id(id.0.clone());
+                    let id = read_data_id(id.0.clone());
                     return self.take(id).map_or(Json::Null, |id| Json::single("@id", Json::String(id)));
                 }
                 let expected = property.value_shape();

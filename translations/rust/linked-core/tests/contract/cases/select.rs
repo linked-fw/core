@@ -1,4 +1,4 @@
-use linked_core::graph::names;
+use linked_core::ontologies::graphs;
 use linked_core::{fields, prelude::*, Dynamic, Field, Select};
 
 use super::entity;
@@ -371,12 +371,12 @@ pub fn select_target(t: &mut Feature) {
     let names = || Person::select(|p| p.name());
     t.case("reference", names().for_(entity("p1")));
     t.case("string", names().for_("https://data.example.org/p1"));
-    t.case("prefixed", names().for_(prefixed("ex:p1")));
+    t.case("prefixed", names().for_("ex:p1"));
     t.case("scheme", names().for_("urn:person:p1"));
     t.case("reference-not-expanded", names().for_(linked_core::iri("ex:p1")));
     t.case("null", names().for_(None::<&str>));
     t.case("several", names().for_all([entity("p1"), entity("p2")]));
-    t.case("several-strings", names().for_all((prefixed("ex:p1"), entity("p2"))));
+    t.case("several-strings", names().for_all(("ex:p1", entity("p2"))));
     t.case("several-none", names().for_all(Vec::<linked_core::Iri>::new()));
     t.case("all-after-one", names().for_(entity("p1")).for_all(()));
     t.case("one-after-several", names().for_all([entity("p1")]).for_(entity("p2")));
@@ -401,8 +401,8 @@ pub fn select_target(t: &mut Feature) {
     t.case("several-after-first", names().one().for_all([p1(), p2()]));
     t.case("several-first", names().for_all([p1(), p2()]).one());
     t.case("for-after-limit", names().limit(5).for_(p1()));
-    t.case("unknown-prefix", names().for_(prefixed("nope:p1")));
-    t.case("no-iri", names().for_(prefixed("p1")));
+    t.case("unknown-prefix", names().for_("nope:p1"));
+    t.case("no-iri", names().for_("p1"));
 }
 
 pub fn select_paging(t: &mut Feature) {
@@ -481,11 +481,11 @@ pub fn select_graphs(t: &mut Feature) {
     t.case(
         "portable",
         names().from([
-            names::DEFAULT,
-            names::UNION,
-            names::ALL_ONTOLOGIES,
-            names::ALL_SHAPES,
-            names::REGISTRY,
+            graphs::default,
+            graphs::union,
+            graphs::allOntologies,
+            graphs::allShapes,
+            graphs::registry,
         ]),
     );
     t.case("urn", names().from("urn:graph:a"));

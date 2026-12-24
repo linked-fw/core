@@ -6,7 +6,7 @@ use std::pin::pin;
 use std::sync::Mutex;
 use std::task::{Context as TaskContext, Poll, Waker};
 
-use linked_core::{expr, prelude::*, registry};
+use linked_core::{expr, ontologies::shacl, prelude::*, registry};
 use linked_core::{
     fields, nested, Anything, Context, Dataset, Date, DateTime, Delete, FieldSet, One, QueryKind, Request,
     Resource, Select,
@@ -342,8 +342,8 @@ fn an_update_does_not_count() {
 }
 
 #[test]
-fn an_iri_is_written_as_given_and_a_prefix_only_when_asked() {
-    linked_core::register_prefix("dsl", "https://data.example.org/");
+fn an_iri_is_written_as_given_and_a_string_is_expanded() {
+    linked_core::Prefix::add("dsl", "https://data.example.org/");
     let query = json(Person::create(|p| p.name().set("Moa")).with_id(iri("dsl:moa")));
     assert!(query.contains(r#""__id":"dsl:moa""#), "{query}");
     let queries = |id: linked_core::NodeId| {
@@ -357,17 +357,17 @@ fn an_iri_is_written_as_given_and_a_prefix_only_when_asked() {
     for query in queries(iri("dsl:moa").into()) {
         assert!(query.contains("\"dsl:moa\""), "{query}");
     }
-    for query in queries(prefixed("dsl:moa")) {
+    for query in queries("dsl:moa".into()) {
         assert!(query.contains("\"https://data.example.org/moa\""), "{query}");
     }
 }
 
 #[test]
-fn a_string_id_is_a_whole_iri() {
-    linked_core::register_prefix("sid", "https://data.example.org/");
-    let create = || Person::create(|p| p.name().set("Moa"));
+fn a_string_that_names_no_node_is_refused() {
     let update = || Person::update(|p| p.name().set("Moa"));
-    for (id, fix) in [("sid:moa", "prefixed(\"sid:moa\")"), ("moa", "has no scheme")] {
+    for (id, reason) in
+        [("nowhere:moa", "Unknown prefix \"nowhere\""), ("moa", "has no scheme"), ("", "empty")]
+    {
         let user = Person::context("user").with_value(id);
         for text in [
             refusal(Person::select_all().for_(id)),
@@ -378,17 +378,29 @@ fn a_string_id_is_a_whole_iri() {
             refusal(Person::delete(id)),
             refusal(Person::delete(vec![id.to_owned()])),
             refusal(Resource::delete(id)),
-            refusal(create().with_id(id)),
+            refusal(Person::select_all().for_(&user)),
+        ] {
+            assert!(text.contains(reason), "{text}");
+        }
+    }
+}
+
+/// Core writes the ids in data as they are given, so a prefix there would reach the store.
+#[test]
+fn a_string_id_in_data_is_a_full_iri() {
+    linked_core::Prefix::add("sid", "https://data.example.org/");
+    for id in ["sid:moa", "moa"] {
+        for text in [
+            refusal(Person::create(|p| p.name().set("Moa")).with_id(id)),
             refusal(Person::create(|p| {
                 (p.name().set("Moa"), p.partner().set(Person::node(|_| ()).with_id(id)))
             })),
             refusal(Person::update(|p| p.friends().remove(id)).for_all()),
-            refusal(Person::select_all().for_(&user)),
         ] {
-            assert!(text.contains(fix), "{text}");
+            assert!(text.contains("is no full IRI"), "{text}");
         }
     }
-    assert!(json(Person::select_all().for_("doi:10.1/x")).contains(r#""subject":"doi:10.1/x""#));
+    json(Person::create(|p| p.name().set("Moa")).with_id(iri("sid:moa")));
 }
 
 /// The receiver would have nothing to read the property off.
@@ -412,9 +424,9 @@ fn a_property_of_a_context_needs_a_value() {
 }
 
 #[test]
-fn an_unknown_prefix_says_how_to_register_it() {
-    let text = refusal(Person::select_all().for_(prefixed("nowhere:moa")));
-    assert!(text.contains("register_prefix(\"nowhere\""), "{text}");
+fn an_unknown_prefix_says_how_to_add_it() {
+    let text = refusal(Person::select_all().for_("nowhere:moa"));
+    assert!(text.contains("Prefix::add"), "{text}");
     assert_eq!(refusal(Person::select_all().for_("")), "The id of a node cannot be empty.");
 }
 
@@ -501,7 +513,7 @@ struct Sample {
     letter: Option<String>,
     #[property(path = "https://example.org/word", pattern = r"^\s\w+$", pattern_flags = "gyi")]
     word: Option<String>,
-    #[property(path = "https://example.org/origin", node_kind = IriOrLiteral)]
+    #[property(path = "https://example.org/origin", node_kind = shacl::IRIOrLiteral)]
     origin: Vec<Anything>,
     #[property(path = "https://example.org/kind", class = "https://example.org/UnknownClass")]
     kind: Vec<Resource>,
@@ -557,7 +569,7 @@ fn numbers_that_json_cannot_hold_are_refused() {
 #[test]
 fn debug_shows_the_query_or_what_is_wrong_with_it() {
     assert!(format!("{:?}", Person::query()).contains("shape"));
-    assert!(format!("{:?}", Person::select_all().for_(prefixed("nowhere:moa"))).contains("Unknown prefix"));
+    assert!(format!("{:?}", Person::select_all().for_("nowhere:moa")).contains("Unknown prefix"));
 }
 
 #[test]

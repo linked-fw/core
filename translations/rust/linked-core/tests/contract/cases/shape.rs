@@ -1,4 +1,5 @@
-use linked_core::{prelude::*, xsd, Anything, List};
+use linked_core::ontologies::{shacl, xsd};
+use linked_core::{prelude::*, Anything, List};
 
 use crate::shapes::*;
 use crate::suite::Feature;
@@ -48,7 +49,7 @@ struct HigherMax {
 #[derive(Shape)]
 #[shape(package = CORE, extends = Section)]
 struct OtherDatatype {
-    #[property(path = field("position"), datatype = xsd::DECIMAL)]
+    #[property(path = field("position"), datatype = xsd::decimal)]
     position: Option<f64>,
 }
 
@@ -69,7 +70,7 @@ struct OtherShape {
 #[derive(Shape)]
 #[shape(package = CORE, extends = Person)]
 struct WiderKind {
-    #[property(path = iri("https://example.org/props/name"), node_kind = IriOrLiteral)]
+    #[property(path = iri("https://example.org/props/name"), node_kind = shacl::IRIOrLiteral)]
     name: Option<Anything>,
 }
 

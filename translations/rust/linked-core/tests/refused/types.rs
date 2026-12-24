@@ -1,6 +1,7 @@
 //! Declarations whose types do not go with their options.
 
-use linked_core::{prelude::*, xsd, List, Resource};
+use linked_core::ontologies::{shacl, xsd};
+use linked_core::{prelude::*, List, Resource};
 
 #[derive(Shape)]
 struct Person {}
@@ -15,7 +16,7 @@ struct BadListShape {
 #[derive(Shape)]
 struct BadListDatatype {
     // shape.lists/with-datatype
-    #[property(path = "field:x2", datatype = xsd::STRING)]
+    #[property(path = "field:x2", datatype = xsd::string)]
     items: List<String>,
 }
 
@@ -29,7 +30,7 @@ struct BadListMaxCount {
 #[derive(Shape)]
 struct BadListNodeKind {
     // shape.lists/with-node-kind
-    #[property(path = "field:x4", node_kind = Iri)]
+    #[property(path = "field:x4", node_kind = shacl::IRI)]
     items: List<Resource>,
 }
 

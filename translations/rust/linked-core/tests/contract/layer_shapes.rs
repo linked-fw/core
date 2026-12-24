@@ -1,9 +1,10 @@
 //! The shapes of `shapes-layer.json`, as a developer would declare them.
 #![allow(dead_code)]
 
+use linked_core::ontologies::{shacl, xsd};
 use linked_core::path::{alt, inv, seq, zero_or_one};
 use linked_core::prelude::*;
-use linked_core::{xsd, Date, List, NodeKind, PropertyData, Registry, Resource, ShapeData};
+use linked_core::{Date, List, NodeKind, PropertyData, Registry, Resource, ShapeData};
 
 use crate::cases::day;
 use crate::shapes::*;
@@ -64,22 +65,22 @@ pub struct Trail {
 pub struct Specimen {
     #[property(
         path = field("amount"),
-        datatype = xsd::DECIMAL,
+        datatype = xsd::decimal,
         min_inclusive = -0.5,
         max_exclusive = 1e21,
-        default = 1e-7
+        default_value = 1e-7
     )]
     amount: Vec<f64>,
-    #[property(path = field("level"), datatype = xsd::INTEGER, one_of = [3, 1, 2.5], has_value = 3)]
+    #[property(path = field("level"), datatype = xsd::integer, in = [3, 1, 2.5], has_value = 3)]
     levels: Vec<f64>,
-    #[property(path = field("active"), default = false, has_value = true)]
+    #[property(path = field("active"), default_value = false, has_value = true)]
     active: Option<bool>,
-    #[property(path = field("seenOn"), default = day("2024-02-29"))]
+    #[property(path = field("seenOn"), default_value = day("2024-02-29"))]
     seen_on: Option<Date>,
-    #[property(path = field("opensAt"), datatype = xsd::TIME, default = "09:30:00")]
+    #[property(path = field("opensAt"), datatype = xsd::time, default_value = "09:30:00")]
     opens_at: Option<String>,
     /// Repeated and mixed members, kept in order.
-    #[property(path = field("mark"), one_of = ["b", "a", "b", "", field("Mark"), true])]
+    #[property(path = field("mark"), in = ["b", "a", "b", "", field("Mark"), true])]
     marks: Vec<String>,
     #[property(
         path = field("code"),
@@ -89,10 +90,10 @@ pub struct Specimen {
         display_hidden = false
     )]
     code: Vec<String>,
-    #[property(path = field("habitat"), node_kind = BlankNode, class = field("Habitat"), min_count = 0)]
+    #[property(path = field("habitat"), node_kind = shacl::BlankNode, class = field("Habitat"), min_count = 0)]
     habitats: Vec<Resource>,
     /// Local names Turtle cannot write behind a prefix.
-    #[property(path = field("a/b"), has_value = field("ends-with."), default = field(""))]
+    #[property(path = field("a/b"), has_value = field("ends-with."), default_value = field(""))]
     awkward: Vec<Resource>,
 }
 
@@ -184,7 +185,7 @@ pub struct Reopened {
 #[derive(Shape)]
 #[shape(package = FIELD_NOTES, target_class = field("Blank"), description = "")]
 pub struct Blank {
-    #[property(path = field("defaults"), default = "")]
+    #[property(path = field("defaults"), default_value = "")]
     defaults: Vec<String>,
     #[property(path = field("has"), has_value = "")]
     has: Vec<String>,

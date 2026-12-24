@@ -2,26 +2,21 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::Ast;
 use crate::error::{Error, Result};
-use crate::iri::{is_absolute, is_safe, xsd};
+use crate::iri::{is_absolute, is_safe, Iri};
 use crate::json::number_text;
 use crate::meta::PropertyMeta;
-use crate::mutation::{Action, Data, NodeData, NIL};
+use crate::mutation::{Action, Data, NodeData};
+use crate::ontologies::{linked_core, rdf, rdfs, shacl, xsd};
 use crate::registry::{same_iri, utf16, Registry};
 use crate::shape_data::{Generated, ShapeData};
 
-const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
-const FIRST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
-const REST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";
-const LIST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#List";
-const GENERATED_SHAPE: &str = "https://linked.cm/ont/core/generatedShape";
-
 /// Prefixes that every text declares, used or not.
 const FIXED: [(&str, &str); 5] = [
-    ("core", "https://linked.cm/ont/core/"),
-    ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
-    ("rdfs", "http://www.w3.org/2000/01/rdf-schema#"),
-    ("sh", "http://www.w3.org/ns/shacl#"),
-    ("xsd", "http://www.w3.org/2001/XMLSchema#"),
+    ("core", linked_core::NAMESPACE),
+    ("rdf", rdf::NAMESPACE),
+    ("rdfs", rdfs::NAMESPACE),
+    ("sh", shacl::NAMESPACE),
+    ("xsd", xsd::NAMESPACE),
 ];
 
 /// Writes shapes as SHACL in Turtle. The same shapes and prefixes give the same text, in any order
@@ -88,8 +83,8 @@ impl Turtle {
         let mut graph = Graph::new(self)?;
         for shape in distinct(shapes)? {
             for (id, generated) in shape.generated_ids().zip(shape.generated()) {
-                let link = format!("{} {}", graph.iri(GENERATED_SHAPE)?, graph.iri(&id)?);
-                graph.state(&shape.id, GENERATED_SHAPE, link);
+                let link = format!("{} {}", graph.iri(linked_core::generatedShape)?, graph.iri(&id)?);
+                graph.state(&shape.id, linked_core::generatedShape, link);
                 graph.describe(&generated)?;
             }
         }
@@ -211,7 +206,7 @@ struct Statement {
 impl Statement {
     fn new(predicate: &str, text: String) -> Self {
         Statement {
-            not_type: predicate != TYPE,
+            not_type: predicate != rdf::type_,
             predicate: utf16(predicate).collect(),
             order: utf16(&text).collect(),
             text,
@@ -227,7 +222,8 @@ impl Graph {
         Ok(Graph { prefixes, namespaces, subjects: BTreeMap::new() })
     }
 
-    fn state(&mut self, subject: &str, predicate: &str, text: String) {
+    fn state(&mut self, subject: &str, predicate: impl AsRef<str>, text: String) {
+        let predicate = predicate.as_ref();
         let statements = self.subjects.entry(subject.to_owned()).or_default();
         statements.insert(Statement::new(predicate, text));
     }
@@ -257,7 +253,7 @@ impl Graph {
         let statements = self.statements(node, &id)?;
         if let Some(class) = node.shape.target_class() {
             let text = format!("a {}", self.iri(class)?);
-            self.state(&id, TYPE, text);
+            self.state(&id, rdf::type_, text);
         }
         for (predicate, text) in statements {
             self.state(&id, &predicate, text);
@@ -292,20 +288,20 @@ impl Graph {
     /// The cells of a list property, named after the node and the property. Gives the first.
     fn cells(&mut self, property: &'static PropertyMeta, id: &str, members: &[Data]) -> Result<String> {
         let cell = |index: usize| match index {
-            index if index == members.len() => NIL.to_owned(),
+            index if index == members.len() => rdf::nil.into(),
             index => format!("{id}.{}.{index}", property.label()),
         };
-        let (first, rest) = (self.iri(FIRST)?, self.iri(REST)?);
+        let (first, rest) = (self.iri(rdf::first)?, self.iri(rdf::rest)?);
         for (index, member) in members.iter().enumerate() {
             let subject = cell(index);
-            let kind = format!("a {}", self.iri(LIST)?);
-            self.state(&subject, TYPE, kind);
+            let kind = format!("a {}", self.iri(rdf::List)?);
+            self.state(&subject, rdf::type_, kind);
             let member = self.object(property, member)?;
-            self.state(&subject, FIRST, format!("{first} {member}"));
-            let next = self.iri(&cell(index + 1))?;
-            self.state(&subject, REST, format!("{rest} {next}"));
+            self.state(&subject, rdf::first, format!("{first} {member}"));
+            let next = self.iri(cell(index + 1))?;
+            self.state(&subject, rdf::rest, format!("{rest} {next}"));
         }
-        self.iri(&cell(0))
+        self.iri(cell(0))
     }
 
     /// The members of a list whose cells have no names, when the node is one.
@@ -318,18 +314,20 @@ impl Graph {
                 let (Action::Set(data), Some(property)) = (&change.action, change.trail.path.last()) else {
                     return Ok(None);
                 };
-                match property.path().canonical().as_str() {
-                    FIRST => parts[0] = Some((*property, data)),
-                    REST => parts[1] = Some((*property, data)),
-                    _ => return Ok(None),
-                }
+                let path = property.path().canonical();
+                let part = match () {
+                    () if rdf::first == path.as_str() => &mut parts[0],
+                    () if rdf::rest == path.as_str() => &mut parts[1],
+                    () => return Ok(None),
+                };
+                *part = Some((*property, data));
             }
             let [Some((property, first)), Some((_, rest))] = parts else {
                 return Ok(None);
             };
             members.push(self.object(property, first)?);
             match rest {
-                Data::Value(Ast::Node(end)) if end == NIL => return Ok(Some(members)),
+                Data::Value(Ast::Node(end)) if rdf::nil == **end => return Ok(Some(members)),
                 Data::Node(next) if next.id.is_none() => cell = next,
                 _ => return Ok(None),
             }
@@ -348,8 +346,8 @@ impl Graph {
             Ast::Node(iri) => return self.iri(iri),
             Ast::Text(text) => return Ok(quoted(text)),
             Ast::Number(number) => (number_text(*number), number_type(property, *number)),
-            Ast::Bool(value) => (value.to_string(), xsd::BOOLEAN),
-            Ast::Date(moment) => (moment.to_string(), xsd::DATE_TIME),
+            Ast::Bool(value) => (value.to_string(), xsd::boolean),
+            Ast::Date(moment) => (moment.to_string(), xsd::dateTime),
             _ => {
                 let label = property.label();
                 return Err(Error::shape(format!("'{label}' is computed; a shape holds plain values.")));
@@ -359,7 +357,8 @@ impl Graph {
     }
 
     /// The IRI, shortened with the longest namespace that leaves a name Turtle can write.
-    fn iri(&self, iri: &str) -> Result<String> {
+    fn iri(&self, iri: impl AsRef<str>) -> Result<String> {
+        let iri = iri.as_ref();
         for (prefix, namespace) in &self.namespaces {
             if let Some(local) = iri.strip_prefix(namespace.as_str()).filter(|local| is_local_name(local)) {
                 return Ok(format!("{prefix}:{local}"));
@@ -405,11 +404,8 @@ fn quoted(text: &str) -> String {
 }
 
 /// The datatype the property that holds the number is declared with, or what the number suggests.
-fn number_type(property: &PropertyMeta, number: f64) -> &str {
-    let numeric = [xsd::INTEGER, xsd::LONG, xsd::DECIMAL, xsd::FLOAT, xsd::DOUBLE];
-    match property.datatype() {
-        Some(datatype) if numeric.contains(&datatype) => datatype,
-        _ if number.fract() == 0.0 => xsd::INTEGER,
-        _ => xsd::DOUBLE,
-    }
+fn number_type(property: &PropertyMeta, number: f64) -> Iri {
+    let numeric = [xsd::integer, xsd::long, xsd::decimal, xsd::float, xsd::double];
+    let whole = if number.fract() == 0.0 { xsd::integer } else { xsd::double };
+    numeric.into_iter().find(|known| property.datatype() == Some(known.as_str())).unwrap_or(whole)
 }

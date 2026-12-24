@@ -160,9 +160,9 @@ impl Property {
             "class",
             "node_kind",
             "contains",
-            "one_of",
+            "in",
             "has_value",
-            "default",
+            "default_value",
             "pattern",
             "pattern_flags",
             "min_length",
@@ -215,7 +215,7 @@ impl Property {
             None => {
                 return Err(Error::new(
                     ident.span(),
-                    "a property needs a path: `#[property(path = \"https://…\")]`",
+                    "a property needs a path: `#[property(path = schema::name)]`",
                 ));
             }
         };
@@ -263,20 +263,11 @@ impl Property {
                 "disallow" => calls.extend(setting.flag()?.then(|| quote!(.disallow()))),
                 "node_kind" => {
                     let value = setting.value()?;
-                    calls.push(match value {
-                        Expr::Path(kind) if kind.path.get_ident().is_some() => {
-                            quote!(.node_kind(#krate::NodeKind::#kind))
-                        }
-                        other => quote!(.node_kind(#other)),
-                    });
+                    calls.push(quote!(.node_kind(#value)));
                 }
-                "one_of" => {
+                "in" => {
                     let items = setting.list()?;
                     calls.push(quote!(#(.one_of(#items))*));
-                }
-                "default" => {
-                    let value = setting.value()?;
-                    calls.push(quote!(.default_value(#value)));
                 }
                 "sort_by" => {
                     let path = read_path(setting, krate)?;
@@ -287,6 +278,7 @@ impl Property {
                 | "datatype"
                 | "class"
                 | "has_value"
+                | "default_value"
                 | "equals"
                 | "disjoint"
                 | "less_than"

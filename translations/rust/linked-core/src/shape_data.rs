@@ -5,9 +5,10 @@ use crate::canonical::Canonical;
 use crate::error::{Error, Result};
 use crate::meta::{escape_pattern, Constant, NodeKind, PropertyMeta, ShapeMeta};
 use crate::mutation::{cells, Action, Change, Data, NodeData};
+use crate::ontologies::rdf;
 use crate::path::{Path, Step};
-use crate::shacl::{NodeShape, PathList, PathNode, PropertyShape};
 use crate::shape::Shape;
+use crate::shapes::{NodeShape, PathList, PathNode, PropertyShape};
 
 /// A shape as plain data, for a shape that is not declared as a struct: it can be written as
 /// [Turtle](crate::Turtle) and [hashed](ShapeData::hash). IRIs are written as they are given.
@@ -423,7 +424,7 @@ impl PropertyData {
         let mut out = Description::new::<PropertyShape>(Some(id.clone()));
         out.put("path", step(self.path.step())?);
         out.put_some("label", Some(self.label.as_str()).filter(|label| !label.is_empty()).map(text));
-        out.put_some("nodeKind", self.node_kind.map(|kind| node(kind.iri())));
+        out.put_some("nodeKind", self.node_kind.map(|kind| node(kind.iri().as_str())));
         out.put_some("datatype", self.datatype.as_deref().map(node));
         out.put_some("minCount", self.min_count.map(number));
         out.put_some("maxCount", self.max_count.map(number));
@@ -502,7 +503,7 @@ fn path_list(steps: &[Step], holder: fn(Data) -> Data) -> Result<Data> {
     if steps.is_empty() {
         return Err(Error::shape("A path without steps cannot be stored."));
     }
-    let end = node(crate::mutation::NIL);
+    let end = node(rdf::nil.as_str());
     let cells = steps.iter().rev().try_fold(end, |rest, first| -> Result<Data> {
         let mut cell = Description::new::<PathList>(None);
         cell.put("first", step(first)?);

@@ -1,4 +1,5 @@
-use linked_core::graph::{names, Content, Patch};
+use linked_core::graph::{Content, Patch};
+use linked_core::ontologies::graphs;
 use linked_core::{prelude::*, ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, ShapesGraph, Triples};
 
 use super::entity;
@@ -107,8 +108,8 @@ pub fn graph_queries(t: &mut Feature) {
     t.case("records", NamedGraph::select(|g| (g.name(), g.content_hash(), g.modified())));
     t.case("exec", DraftGraph::delete("urn:graph:d"));
     t.case("relative", DraftGraph::delete("d"));
-    t.case("portable", DraftGraph::delete(names::DEFAULT));
-    t.case("registry", NamedGraph::update(names::REGISTRY).set(|_| ()));
+    t.case("portable", DraftGraph::delete(graphs::default));
+    t.case("registry", NamedGraph::update(graphs::registry).set(|_| ()));
     let two = || Content::turtle("<urn:a> <urn:b> 2 .");
     let patch = |patch| DraftGraph::patch_content("urn:graph:d", patch);
     t.case("patch-both", patch(Patch::insert(one()).and_delete(two())));

@@ -3,11 +3,12 @@
 use std::sync::LazyLock;
 
 use crate::ast::Ast;
-use crate::iri::xsd;
+use crate::iri::Iri;
 use crate::json::number_text;
 use crate::meta::{Constant, NodeKind, PropertyMeta, ShapeMeta};
 use crate::mutation::{changed_property, Action, Change, Data};
-use crate::select::read_id;
+use crate::ontologies::xsd;
+use crate::select::read_data_id;
 
 /// Whether a required property may be left out.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -152,7 +153,7 @@ fn list_member(property: &PropertyMeta, member: &Data) -> Option<String> {
 fn one_value(property: &PropertyMeta, value: &Data) -> Option<String> {
     let literal = match value {
         Data::Node(node) => {
-            let id = node.reference().and_then(|id| read_id(id.0.clone()).ok());
+            let id = node.reference().and_then(|id| read_data_id(id.0.clone()).ok());
             return node_value(property, id.as_deref());
         }
         Data::Value(Ast::Node(iri)) => return node_value(property, Some(iri)),
@@ -202,30 +203,31 @@ fn datatype_problem(datatype: &str, value: &Ast) -> Option<String> {
             .ok()
     });
     let whole = |number: f64| number.is_finite() && number.fract() == 0.0;
-    let (fits, expected) = match datatype {
-        xsd::STRING => (matches!(value, Ast::Text(_)), "a string"),
-        xsd::BOOLEAN => (matches!(value, Ast::Bool(_)), "a boolean"),
-        xsd::INTEGER | xsd::LONG => {
+    let is = |terms: &[Iri]| terms.iter().any(|term| term == datatype);
+    let (fits, expected) = match () {
+        () if is(&[xsd::string]) => (matches!(value, Ast::Text(_)), "a string"),
+        () if is(&[xsd::boolean]) => (matches!(value, Ast::Bool(_)), "a boolean"),
+        () if is(&[xsd::integer, xsd::long]) => {
             (matches!(value, Ast::Number(number) if whole(*number)), "a whole number")
         }
-        xsd::DECIMAL | xsd::FLOAT | xsd::DOUBLE => {
+        () if is(&[xsd::decimal, xsd::float, xsd::double]) => {
             (matches!(value, Ast::Number(number) if number.is_finite()), "a number")
         }
-        xsd::DATE | xsd::DATE_TIME => (matches!(value, Ast::Date(_)), "a date"),
-        xsd::TIME => {
+        () if is(&[xsd::date, xsd::dateTime]) => (matches!(value, Ast::Date(_)), "a date"),
+        () if is(&[xsd::time]) => {
             let time = |text: &str| TIME.as_ref().is_some_and(|time| time.find(text).is_some());
             (
                 matches!(value, Ast::Text(text) if time(text)),
                 "a time string like \"14:30:00\", \"14:30:00.250\" or \"14:30:00Z\"",
             )
         }
-        _ => return None,
+        () => return None,
     };
     if fits {
         return None;
     }
     let given = match value {
-        Ast::Text(text) if datatype == xsd::TIME => format!("\"{text}\""),
+        Ast::Text(text) if xsd::time == datatype => format!("\"{text}\""),
         Ast::Text(_) => "a string".to_owned(),
         Ast::Number(number) if whole(*number) => "a whole number".to_owned(),
         Ast::Number(_) => "a decimal number".to_owned(),

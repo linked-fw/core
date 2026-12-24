@@ -1,5 +1,5 @@
 use linked_core::__private::Canonical::{self, *};
-use linked_core::shacl::{NodeShape, PathList, PathNode, PropertyGroup, PropertyShape};
+use linked_core::shapes::{NodeShape, PathList, PathNode, PropertyGroup, PropertyShape};
 use linked_core::{
     ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, OntologySync, RdfList, Resource, Shape,
     ShapeMeta, ShapesGraph,

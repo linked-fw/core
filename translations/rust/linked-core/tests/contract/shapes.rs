@@ -1,9 +1,10 @@
 //! The shapes of the contract, `shapes.json`, as a developer would declare them.
 #![allow(dead_code)]
 
+use linked_core::ontologies::{shacl, xsd};
 use linked_core::path::{alt, inv, one_or_more, zero_or_more, zero_or_one};
 use linked_core::prelude::*;
-use linked_core::{iri, xsd, Anything, Date, DateTime, Iri, List, Package, Resource};
+use linked_core::{iri, Anything, Date, DateTime, Iri, List, Package, Resource};
 
 pub const CORE: Package = Package::new("@_linked/core");
 pub const FIELD_NOTES: Package = Package::new("@example/Field_Notes");
@@ -78,17 +79,17 @@ pub struct Dog {
 #[derive(Shape)]
 #[shape(package = CORE, target_class = class("Metric"))]
 pub struct Metric {
-    #[property(path = prop("metricScore"), datatype = xsd::DECIMAL)]
+    #[property(path = prop("metricScore"), datatype = xsd::decimal)]
     score: Option<f64>,
     #[property(path = prop("metricRating"))]
     rating: Option<f64>,
-    #[property(path = prop("metricViews"), datatype = xsd::LONG)]
+    #[property(path = prop("metricViews"), datatype = xsd::long)]
     views: Option<i64>,
     #[property(path = prop("metricCount"), label = "count")]
     counted: Option<i32>,
     #[property(path = prop("metricJoinedOn"))]
     joined_on: Option<Date>,
-    #[property(path = prop("metricScores"), datatype = xsd::DECIMAL)]
+    #[property(path = prop("metricScores"), datatype = xsd::decimal)]
     scores: Vec<f64>,
 }
 
@@ -123,7 +124,7 @@ pub struct Topic {
 #[derive(Shape)]
 #[shape(package = FIELD_NOTES, target_class = field("Section"), dependent)]
 pub struct Section {
-    #[property(path = field("heading"), datatype = xsd::STRING)]
+    #[property(path = field("heading"), datatype = xsd::string)]
     heading: String,
     #[property(path = field("position"))]
     position: Option<i32>,
@@ -141,7 +142,7 @@ pub struct Section {
 pub struct Entry {
     #[property(
         path = "field:code",
-        datatype = xsd::STRING,
+        datatype = xsd::string,
         name = "Code",
         description = "The code printed on the label.",
         pattern = r"^[a-z]{2}-\d+$",
@@ -170,11 +171,11 @@ pub struct Entry {
     ignored_properties = [field("importedFrom")]
 )]
 pub struct Article {
-    #[property(path = field("title"), datatype = xsd::STRING, min_length = 1)]
+    #[property(path = field("title"), datatype = xsd::string, min_length = 1)]
     title: String,
-    #[property(path = field("status"), one_of = ["draft", "published", "archived"], default = "draft")]
+    #[property(path = field("status"), in = ["draft", "published", "archived"], default_value = "draft")]
     status: Option<String>,
-    #[property(path = field("rating"), datatype = xsd::DECIMAL, min_inclusive = 0, max_inclusive = 5)]
+    #[property(path = field("rating"), datatype = xsd::decimal, min_inclusive = 0, max_inclusive = 5)]
     rating: Option<f64>,
     #[property(path = field("wordCount"), min_exclusive = 0, max_exclusive = 1_000_000)]
     word_count: Option<i32>,
@@ -190,7 +191,7 @@ pub struct Article {
     published_on: Option<Date>,
     #[property(path = field("updatedAt"))]
     updated_at: Option<DateTime>,
-    #[property(path = field("embargo"), datatype = xsd::TIME)]
+    #[property(path = field("embargo"), datatype = xsd::time)]
     embargo: Option<String>,
     #[property(path = field("author"))]
     author: Option<Person>,
@@ -202,13 +203,13 @@ pub struct Article {
     topics: Vec<Resource>,
     #[property(path = field("mainTopic"), class = field("Topic"))]
     main_topic: Option<Resource>,
-    #[property(path = field("license"), one_of = [field("CC0"), field("CC-BY")])]
+    #[property(path = field("license"), in = [field("CC0"), field("CC-BY")])]
     license: Option<Resource>,
     #[property(path = field("publisher"), has_value = field("FieldPress"))]
     publisher: Option<Resource>,
-    #[property(path = field("source"), node_kind = IriOrLiteral)]
+    #[property(path = field("source"), node_kind = shacl::IRIOrLiteral)]
     sources: Vec<Anything>,
-    #[property(path = field("location"), node_kind = BlankNodeOrIri)]
+    #[property(path = field("location"), node_kind = shacl::BlankNodeOrIRI)]
     location: Option<Resource>,
     #[property(path = field("extra"))]
     extra: Vec<Anything>,
@@ -225,7 +226,7 @@ pub struct Article {
 pub struct PressReleaseShape {
     #[property(path = field("title"), max_length = 80)]
     title: String,
-    #[property(path = field("contact"), datatype = xsd::STRING, min_count = 1, max_count = 3)]
+    #[property(path = field("contact"), datatype = xsd::string, min_count = 1, max_count = 3)]
     contacts: Vec<String>,
     #[property(disallow)]
     legacy_id: Option<String>,
@@ -301,19 +302,19 @@ pub struct Notice {
     line: Option<String>,
     #[property(path = field("entry"))]
     entries: Vec<Entry>,
-    #[property(path = field("about"), node_kind = IriOrLiteral)]
+    #[property(path = field("about"), node_kind = shacl::IRIOrLiteral)]
     about: Option<Anything>,
-    #[property(path = field("remarks"), node_kind = Literal)]
+    #[property(path = field("remarks"), node_kind = shacl::Literal)]
     remarks: Vec<Anything>,
-    #[property(path = field("subtitle"), node_kind = Literal)]
+    #[property(path = field("subtitle"), node_kind = shacl::Literal)]
     subtitle: Option<Anything>,
 }
 
 /// Registers what the queries need: prefixes, and the shapes that are found by class or by IRI.
 /// `PathNode` stays out: the library has a shape with its IRI, and two cannot be registered.
 pub fn set_up() {
-    linked_core::register_prefix("field", "https://example.org/field/");
-    linked_core::register_prefix("ex", "https://data.example.org/");
+    linked_core::Prefix::add("field", "https://example.org/field/");
+    linked_core::Prefix::add("ex", "https://data.example.org/");
     linked_core::registry::register::<(Employee, Dog, Metric, Topic, PressReleaseShape, Route, Part, Notice)>()
         .expect("shapes with an IRI of their own");
 }

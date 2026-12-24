@@ -41,6 +41,11 @@ macro_rules! stringify {
     };
 }
 
+// Terms with the names that the macro could use itself.
+linked_core::ontology! {
+    mod terms = "https://mine.example/" { term, name, Iri, Ontology, Some, None, Option, str, String, core, linked_core }
+}
+
 /// Shapes with the names that type parameters usually have.
 #[derive(Shape)]
 #[shape(package = "hygiene", target_class = SHAPE)]
@@ -58,7 +63,7 @@ struct C {
     s: Option<Box<S>>,
     #[property(path = inv("text"), min_length = LIMIT.into(), max_length = 9, order = 1)]
     text: Option<String>,
-    #[property(path = to_path("kind"), node_kind = Literal)]
+    #[property(path = to_path("kind"), node_kind = linked_core::ontologies::shacl::Literal)]
     kind: Option<String>,
     #[property(path = "<urn:a>/^<urn:b>|<urn:c>+")]
     parsed: Vec<String>,
@@ -79,6 +84,14 @@ fn expressions_mean_what_they_mean_around_the_struct() {
     }
     assert!(of_c[1].contains(r#""minLength":7"#), "{}", of_c[1]);
     assert!(of_c[3].contains(r#"{"inv":{"id":"urn:b"}}"#), "{}", of_c[3]);
+}
+
+#[test]
+fn a_term_may_have_any_name() {
+    assert_eq!(terms::ONTOLOGY.terms().len(), 11);
+    assert_eq!(terms::term, terms::ns("term"));
+    assert_eq!(terms::None, "https://mine.example/None");
+    assert_eq!(terms::linked_core.as_str(), "https://mine.example/linked_core");
 }
 
 #[test]

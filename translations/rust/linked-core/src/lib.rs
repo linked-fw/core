@@ -59,16 +59,19 @@ mod iri;
 mod json;
 mod meta;
 mod mutation;
+pub mod ontologies;
+mod ontology;
 mod package;
 pub mod path;
+mod prefix;
 mod query;
 pub mod registry;
 mod seal;
 mod select;
 mod sha256;
-pub mod shacl;
 mod shape;
 mod shape_data;
+pub mod shapes;
 pub mod sync;
 mod triples;
 mod turtle;
@@ -89,15 +92,20 @@ pub use fieldset::{nested, FieldItem, FieldItems, FieldSet, Nested};
 pub use graph::GraphShape;
 pub use group::GroupedSelect;
 pub use handle::{Cardinality, Context, Count, Exists, ListProp, Many, Node, One, Prop};
-pub use iri::{iri, prefixed, register_prefix, xsd, GraphNames, Iri, NodeId, NodeIds};
-pub use linked_core_derive::Shape;
+pub use iri::{iri, GraphNames, Iri, NodeId, NodeIds};
+pub use linked_core_derive::{ontology, Shape};
 pub use meta::{Constant, NodeKind, Pattern, PropertyMeta, ShapeMeta};
 pub use mutation::{
     rdf_list, rdf_list_at, Change, Changes, Create, Delete, Literals, Mutations, NodeData, NodeValue, Nodes,
     OneOrMore, Storable, Update, Upsert, Values,
 };
+pub use ontology::{
+    create_name_space, get_registered_ontologies, register_ontologies, suggested_prefixes, DataFile,
+    Ontology, SuggestedPrefix,
+};
 pub use package::Package;
 pub use path::Path;
+pub use prefix::{Prefix, PrefixMap};
 pub use query::{InTransaction, Query, SendError, ShapeQuery};
 pub use registry::{Registry, Shapes};
 pub use select::{
@@ -115,7 +123,7 @@ pub const WIRE_VERSION: &str = "1.10";
 /// What a file with shapes or queries needs: `use linked_core::prelude::*;`.
 pub mod prelude {
     pub use crate::graph::GraphShape;
-    pub use crate::iri::{iri, prefixed};
+    pub use crate::iri::iri;
     pub use crate::mutation::Mutations;
     pub use crate::query::{Query, ShapeQuery};
     pub use crate::select::Selectable;

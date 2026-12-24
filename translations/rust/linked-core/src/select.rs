@@ -705,11 +705,19 @@ pub(crate) fn narrow(known: Option<Ast>, condition: Ast) -> Ast {
     }
 }
 
+/// The id of a node that a query is about. A string may use a prefix.
 pub(crate) fn read_id(source: IdSource) -> Result<String, String> {
+    match source {
+        IdSource::Text(text) => crate::iri::expand(&text),
+        source => read_data_id(source),
+    }
+}
+
+/// The id of a node in the data of a mutation, where core expands no prefix.
+pub(crate) fn read_data_id(source: IdSource) -> Result<String, String> {
     match source {
         IdSource::Text(text) => crate::iri::whole(text),
         IdSource::Exact(iri) if iri.is_empty() => Err("The id of a node cannot be empty.".to_owned()),
-        IdSource::Prefixed(name) => crate::iri::expand(&name),
         IdSource::Exact(iri) => Ok(iri),
         IdSource::Context { value: Some(value), .. } => value,
         IdSource::Context { name, value: None } => Err(format!(

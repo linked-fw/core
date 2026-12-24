@@ -1,4 +1,4 @@
-use linked_core::shacl::{NodeShape, PropertyShape};
+use linked_core::shapes::{NodeShape, PropertyShape};
 use linked_core::{PropertyMeta, Resource, Shape, ShapeMeta};
 
 use crate::layer::Feature;

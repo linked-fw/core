@@ -14,9 +14,9 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `shape.iri` | done | `#[shape(package = "@example/notes", name = "Article")]`, `Package::new("acme").base_uri("…")` | `shape::shape_iri`, 3 |
 | `shape.options` | done | `#[shape(target_class = "…", description = "…", closed, ignored_properties = […], dependent, shared_target_class)]` | `metadata` |
 | `shape.cardinality` | done | the type: `T`, `Option<T>`, `Vec<T>`; `min_count`, `max_count`, `required` | `metadata` |
-| `shape.literal` | done | the type: `String`, numbers, `bool`, `DateTime`, `Date`; `datatype = xsd::DECIMAL` | `metadata` |
+| `shape.literal` | done | the type: `String`, numbers, `bool`, `DateTime`, `Date`; `datatype = xsd::decimal` | `metadata` |
 | `shape.relation` | done | `Option<Box<Person>>`, `Vec<Person>`, `Resource`; `class = "…"` | `metadata` |
-| `shape.node-kind` | done | `node_kind = IriOrLiteral`; `Anything` for nodes and literals | `metadata` |
+| `shape.node-kind` | done | `node_kind = shacl::IRIOrLiteral`; `Anything` for nodes and literals | `metadata` |
 | `shape.owned` | done | `contains` on the property, `dependent` on the shape | `metadata` |
 | `shape.constraints` | done | `one_of`, `has_value`, `pattern`, `min_length`, `max_inclusive`, `less_than`, `disjoint`, … | `metadata` |
 | `shape.display` | done | `name`, `description`, `order`, `group`, `display_rank`, `display_hidden`, `sort_by`, `deactivated` | `metadata` |
@@ -40,7 +40,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `select.paging` | done | `.limit(10).offset(20)` | `select::select_paging`, 5 |
 | `select.sort` | done | `.order_by(\|p\| (p.hobby(), p.name()))`, `.order_by_desc(…)` | `select::select_sort`, 20 |
 | `select.minus` | done | `.minus(\|p\| p.hobby().equals("Chess"))`, `.minus(\|p\| p.friends())`, `.minus_shape::<Employee>()` | `select::select_minus`, 12 |
-| `select.graphs` | done | `.from("urn:graph:a")`, `.from([a, graph::names::DEFAULT])` | `select::select_graphs`, 9 |
+| `select.graphs` | done | `.from("urn:graph:a")`, `.from([a, graph::graphs::default])` | `select::select_graphs`, 9 |
 | `select.builder` | done | `Person::query().select_fields(["name", "friends.name"])`, `Select::from_iri("…")` | `select::select_builder`, 11 |
 | `select.combinations` | done | all of the above | `select::select_combinations`, 17 |
 | `select.list-refusals` | done | a `ListProp` has no methods to compare, count or walk it | `select::select_list_refusals`, 6 |

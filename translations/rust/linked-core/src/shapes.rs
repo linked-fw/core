@@ -4,7 +4,7 @@
 //! read with a query:
 //!
 //! ```
-//! use linked_core::{prelude::*, shacl::NodeShape};
+//! use linked_core::{prelude::*, shapes::NodeShape};
 //!
 //! let stored = NodeShape::select(|s| (s.target_class(), s.properties().select(|p| (p.label(), p.path()))));
 //! # stored.to_json().unwrap();
@@ -14,25 +14,9 @@ use crate::builtin::{Anything, RdfList, Resource, CORE};
 use crate::expr::kind;
 use crate::field_type::{List, ValueType};
 use crate::handle::{Cardinality, Node, Prop, Trail};
-use crate::iri::{iri, xsd, Iri};
 use crate::meta::ValueSpec;
 use crate::mutation::{Literals, Nodes};
-
-fn sh(name: &str) -> Iri {
-    iri(format!("http://www.w3.org/ns/shacl#{name}"))
-}
-
-fn core(name: &str) -> Iri {
-    iri(format!("https://linked.cm/ont/core/{name}"))
-}
-
-fn rdf(name: &str) -> Iri {
-    iri(format!("http://www.w3.org/1999/02/22-rdf-syntax-ns#{name}"))
-}
-
-fn rdfs(name: &str) -> Iri {
-    iri(format!("http://www.w3.org/2000/01/rdf-schema#{name}"))
-}
+use crate::ontologies::{linked_core, rdf, rdfs, shacl, xsd};
 
 /// Any node, declared as a node of the root shape.
 #[doc(hidden)]
@@ -70,58 +54,58 @@ impl ValueType for AnyLiteral {
 #[derive(linked_core_derive::Shape)]
 #[shape(
     package = CORE,
-    target_class = sh("NodeShape"),
+    target_class = shacl::NodeShape,
     description = "Represents a SHACL NodeShape; defines constraints for a class of RDF nodes. Links to multiple PropertyShapes. (schema, constraint, class validation)",
     built_in
 )]
 pub struct NodeShape {
-    #[property(path = sh("property"), contains)]
+    #[property(path = shacl::property, contains)]
     properties: Vec<PropertyShape>,
-    #[property(path = rdfs("comment"))]
+    #[property(path = rdfs::comment)]
     description: Option<String>,
-    #[property(path = rdf("type"))]
+    #[property(path = rdf::type_)]
     r#type: Option<AnyNode>,
-    #[property(path = sh("targetClass"))]
+    #[property(path = shacl::targetClass)]
     target_class: Option<AnyNode>,
-    #[property(path = sh("targetNode"))]
+    #[property(path = shacl::targetNode)]
     target_node: Vec<AnyNode>,
-    #[property(path = core("isExtending"))]
+    #[property(path = linked_core::isExtending)]
     extends: Vec<NodeShape>,
-    #[property(path = sh("closed"))]
+    #[property(path = shacl::closed)]
     closed: Option<bool>,
-    #[property(path = sh("ignoredProperties"))]
+    #[property(path = shacl::ignoredProperties)]
     ignored_properties: List<Resource>,
-    #[property(path = core("dependent"))]
+    #[property(path = linked_core::dependent)]
     dependent: Option<bool>,
-    #[property(path = core("sharedTargetClass"))]
+    #[property(path = linked_core::sharedTargetClass)]
     shared_target_class: Option<bool>,
-    #[property(path = sh("targetObjectsOf"))]
+    #[property(path = shacl::targetObjectsOf)]
     target_objects_of: Vec<AnyNode>,
-    #[property(path = core("generated"))]
+    #[property(path = linked_core::generated)]
     generated: Option<bool>,
-    #[property(path = core("generatedShape"), contains)]
+    #[property(path = linked_core::generatedShape, contains)]
     generated_shapes: Vec<NodeShape>,
-    #[property(path = core("shapeHash"), datatype = xsd::STRING)]
+    #[property(path = linked_core::shapeHash, datatype = xsd::string)]
     shape_hash: Option<String>,
-    #[property(path = sh("class"))]
+    #[property(path = shacl::class)]
     class: Option<AnyNode>,
-    #[property(path = sh("or"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::or, node_kind = shacl::BlankNodeOrIRI)]
     or_shapes: Option<Resource>,
-    #[property(path = sh("name"))]
+    #[property(path = shacl::name)]
     name: Option<String>,
-    #[property(path = sh("targetSubjectsOf"))]
+    #[property(path = shacl::targetSubjectsOf)]
     target_subjects_of: Vec<AnyNode>,
-    #[property(path = sh("deactivated"))]
+    #[property(path = shacl::deactivated)]
     deactivated: Option<bool>,
-    #[property(path = sh("message"))]
+    #[property(path = shacl::message)]
     message: Vec<String>,
-    #[property(path = sh("severity"))]
+    #[property(path = shacl::severity)]
     severity: Option<AnyNode>,
-    #[property(path = sh("and"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::and, node_kind = shacl::BlankNodeOrIRI)]
     and_shapes: Option<Resource>,
-    #[property(path = sh("xone"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::xone, node_kind = shacl::BlankNodeOrIRI)]
     xone_shapes: Option<Resource>,
-    #[property(path = sh("not"))]
+    #[property(path = shacl::not)]
     not_shape: Option<Box<NodeShape>>,
 }
 
@@ -129,86 +113,86 @@ pub struct NodeShape {
 #[derive(linked_core_derive::Shape)]
 #[shape(
     package = CORE,
-    target_class = sh("PropertyShape"),
+    target_class = shacl::PropertyShape,
     description = "Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)",
     built_in
 )]
 pub struct PropertyShape {
-    #[property(path = sh("path"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::path, node_kind = shacl::BlankNodeOrIRI)]
     path: Option<Resource>,
-    #[property(path = sh("node"))]
+    #[property(path = shacl::node)]
     value_shape: Option<NodeShape>,
-    #[property(path = sh("nodeKind"))]
+    #[property(path = shacl::nodeKind)]
     node_kind: Option<AnyNode>,
-    #[property(path = sh("datatype"))]
+    #[property(path = shacl::datatype)]
     datatype: Option<AnyNode>,
-    #[property(path = sh("maxCount"))]
+    #[property(path = shacl::maxCount)]
     max_count: Option<i32>,
-    #[property(path = sh("minCount"))]
+    #[property(path = shacl::minCount)]
     min_count: Option<i32>,
-    #[property(path = sh("name"))]
+    #[property(path = shacl::name)]
     name: Option<String>,
-    #[property(path = sh("description"))]
+    #[property(path = shacl::description)]
     description: Option<String>,
-    #[property(path = sh("class"))]
+    #[property(path = shacl::class)]
     class: Option<AnyNode>,
-    #[property(path = sh("in"))]
+    #[property(path = shacl::in_)]
     r#in: List<Anything>,
-    #[property(path = sh("equals"))]
+    #[property(path = shacl::equals)]
     equals_constraint: Option<AnyNode>,
-    #[property(path = sh("disjoint"))]
+    #[property(path = shacl::disjoint)]
     disjoint: Option<AnyNode>,
-    #[property(path = sh("lessThan"))]
+    #[property(path = shacl::lessThan)]
     less_than: Option<AnyNode>,
-    #[property(path = sh("lessThanOrEquals"))]
+    #[property(path = shacl::lessThanOrEquals)]
     less_than_or_equals: Option<AnyNode>,
-    #[property(path = sh("hasValue"))]
+    #[property(path = shacl::hasValue)]
     has_value: Option<Anything>,
-    #[property(path = sh("defaultValue"))]
+    #[property(path = shacl::defaultValue)]
     default_value: Option<Anything>,
-    #[property(path = sh("minInclusive"))]
+    #[property(path = shacl::minInclusive)]
     min_inclusive: Option<AnyLiteral>,
-    #[property(path = sh("maxInclusive"))]
+    #[property(path = shacl::maxInclusive)]
     max_inclusive: Option<AnyLiteral>,
-    #[property(path = sh("minExclusive"))]
+    #[property(path = shacl::minExclusive)]
     min_exclusive: Option<AnyLiteral>,
-    #[property(path = sh("maxExclusive"))]
+    #[property(path = shacl::maxExclusive)]
     max_exclusive: Option<AnyLiteral>,
-    #[property(path = sh("minLength"))]
+    #[property(path = shacl::minLength)]
     min_length: Option<i32>,
-    #[property(path = sh("maxLength"))]
+    #[property(path = shacl::maxLength)]
     max_length: Option<i32>,
-    #[property(path = sh("pattern"), datatype = xsd::STRING)]
+    #[property(path = shacl::pattern, datatype = xsd::string)]
     pattern: Option<String>,
-    #[property(path = sh("order"))]
+    #[property(path = shacl::order)]
     order: Option<i32>,
-    #[property(path = sh("group"))]
+    #[property(path = shacl::group)]
     group: Option<PropertyGroup>,
-    #[property(path = core("displayRank"))]
+    #[property(path = linked_core::displayRank)]
     display_rank: Option<i32>,
-    #[property(path = core("displayHidden"))]
+    #[property(path = linked_core::displayHidden)]
     display_hidden: Option<bool>,
-    #[property(path = core("contains"))]
+    #[property(path = linked_core::contains)]
     contains: Option<bool>,
-    #[property(path = sh("qualifiedValueShape"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::qualifiedValueShape, node_kind = shacl::BlankNodeOrIRI)]
     qualified_value_shape: Option<NodeShape>,
-    #[property(path = sh("qualifiedMaxCount"))]
+    #[property(path = shacl::qualifiedMaxCount)]
     qualified_max_count: Option<i32>,
-    #[property(path = sh("deactivated"))]
+    #[property(path = shacl::deactivated)]
     deactivated: Option<bool>,
-    #[property(path = sh("message"))]
+    #[property(path = shacl::message)]
     message: Vec<String>,
-    #[property(path = sh("severity"))]
+    #[property(path = shacl::severity)]
     severity: Option<AnyNode>,
-    #[property(path = sh("flags"), datatype = xsd::STRING)]
+    #[property(path = shacl::flags, datatype = xsd::string)]
     flags: Option<String>,
-    #[property(path = sh("languageIn"), contains)]
+    #[property(path = shacl::languageIn, contains)]
     language_in: Option<RdfList>,
-    #[property(path = sh("uniqueLang"))]
+    #[property(path = shacl::uniqueLang)]
     unique_lang: Option<bool>,
-    #[property(path = sh("qualifiedMinCount"))]
+    #[property(path = shacl::qualifiedMinCount)]
     qualified_min_count: Option<i32>,
-    #[property(path = sh("property"), contains)]
+    #[property(path = shacl::property, contains)]
     properties: Vec<PropertyShape>,
 }
 
@@ -216,19 +200,19 @@ pub struct PropertyShape {
 #[derive(linked_core_derive::Shape)]
 #[shape(
     package = CORE,
-    target_class = core("PathNode"),
+    target_class = linked_core::PathNode,
     built_in
 )]
 pub struct PathNode {
-    #[property(path = sh("inversePath"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::inversePath, node_kind = shacl::BlankNodeOrIRI)]
     inverse_path: Option<Resource>,
-    #[property(path = sh("alternativePath"), node_kind = BlankNodeOrIri, contains)]
+    #[property(path = shacl::alternativePath, node_kind = shacl::BlankNodeOrIRI, contains)]
     alternative_path: Option<PathList>,
-    #[property(path = sh("zeroOrMorePath"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::zeroOrMorePath, node_kind = shacl::BlankNodeOrIRI)]
     zero_or_more_path: Option<Resource>,
-    #[property(path = sh("oneOrMorePath"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::oneOrMorePath, node_kind = shacl::BlankNodeOrIRI)]
     one_or_more_path: Option<Resource>,
-    #[property(path = sh("zeroOrOnePath"), node_kind = BlankNodeOrIri)]
+    #[property(path = shacl::zeroOrOnePath, node_kind = shacl::BlankNodeOrIRI)]
     zero_or_one_path: Option<Resource>,
 }
 
@@ -236,14 +220,14 @@ pub struct PathNode {
 #[derive(linked_core_derive::Shape)]
 #[shape(
     package = CORE,
-    target_class = rdf("List"),
+    target_class = rdf::List,
     shared_target_class,
     built_in
 )]
 pub struct PathList {
-    #[property(path = rdf("first"), node_kind = BlankNodeOrIri)]
+    #[property(path = rdf::first, node_kind = shacl::BlankNodeOrIRI)]
     first: Option<Resource>,
-    #[property(path = rdf("rest"), node_kind = BlankNodeOrIri, contains)]
+    #[property(path = rdf::rest, node_kind = shacl::BlankNodeOrIRI, contains)]
     rest: Option<Box<PathList>>,
 }
 
@@ -251,13 +235,13 @@ pub struct PathList {
 #[derive(linked_core_derive::Shape)]
 #[shape(
     package = CORE,
-    target_class = sh("PropertyGroup"),
+    target_class = shacl::PropertyGroup,
     description = "Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)",
     built_in
 )]
 pub struct PropertyGroup {
-    #[property(path = rdfs("comment"))]
+    #[property(path = rdfs::comment)]
     description: Option<String>,
-    #[property(path = sh("order"), datatype = xsd::DECIMAL)]
+    #[property(path = shacl::order, datatype = xsd::decimal)]
     order: Option<f64>,
 }

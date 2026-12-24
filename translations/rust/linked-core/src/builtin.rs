@@ -1,20 +1,25 @@
 //! Shapes the library declares itself: the root every shape extends, lists, and the records of
-//! named graphs. Those that describe shapes are in [`shacl`](crate::shacl).
+//! named graphs. Those that describe shapes are in [`shapes`](crate::shapes).
 
 use std::sync::OnceLock;
 
 use crate::dynamic::Dynamic;
 use crate::expr::kind;
 use crate::handle::{Cardinality, Node, Prop};
-use crate::iri::{iri, xsd, NodeId, NodeIds};
+use crate::iri::{NodeId, NodeIds};
 use crate::meta::{FieldSpec, PropertyDef, PropertyMeta, ShapeDef, ShapeMeta, ValueSpec};
 use crate::mutation::Delete;
+use crate::ontologies::{linked_core, prov, rdf, rdfs, sd, xsd};
 use crate::package::Package;
 use crate::select::{AskQuery, Select};
-use crate::shacl::{NodeShape, PathList, PathNode, PropertyGroup, PropertyShape};
 use crate::shape::Shape;
+use crate::shapes::{NodeShape, PathList, PathNode, PropertyGroup, PropertyShape};
 
 pub(crate) const CORE: Package<'static> = Package::new("@_linked/core");
+crate::ontology! {
+    mod dcterms = "http://purl.org/dc/terms/" { modified, source }
+}
+
 pub(crate) const ROOT_ID: &str = "https://linked.cm/shape/core/Shape";
 
 /// Any node, whatever its shape: the type of a property that points to nodes the shape says
@@ -77,13 +82,11 @@ pub(crate) fn root() -> &'static ShapeMeta {
             FieldSpec { value: ValueSpec::literal(None), min_count: None, max_count: Some(1), list: false };
         ShapeDef::new("Shape", CORE, root)
             .built_in()
-            .property(PropertyDef::new("label", iri("http://www.w3.org/2000/01/rdf-schema#label"), text))
-            .property(PropertyDef::new("type", iri(TYPE), many_nodes()))
+            .property(PropertyDef::new("label", rdfs::label, text))
+            .property(PropertyDef::new("type", rdf::type_, many_nodes()))
             .build()
     })
 }
-
-const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
 /// `label` or `type` of the root.
 pub(crate) fn root_property(label: &str) -> &'static PropertyMeta {
@@ -128,11 +131,11 @@ pub(crate) fn shapes() -> [&'static ShapeMeta; 13] {
 /// One cell of an `rdf:List`. Properties of the type [`List`](crate::List) are the usual way to
 /// lists; [`rdf_list`](crate::rdf_list) makes cells by hand.
 #[derive(linked_core_derive::Shape)]
-#[shape(name = "List", package = CORE, target_class = "rdf:List", built_in)]
+#[shape(name = "List", package = CORE, target_class = rdf::List, built_in)]
 pub struct RdfList {
-    #[property(path = iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#first"))]
+    #[property(path = rdf::first)]
     first: Option<Anything>,
-    #[property(path = iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"), contains)]
+    #[property(path = rdf::rest, contains)]
     rest: Option<Box<RdfList>>,
 }
 
@@ -140,12 +143,12 @@ pub struct RdfList {
 #[derive(linked_core_derive::Shape)]
 #[shape(
     package = CORE,
-    target_class = "https://linked.cm/ont/core/OntologySync",
+    target_class = linked_core::OntologySync,
     description = "The combined hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph. (ontology sync)",
     built_in
 )]
 pub struct OntologySync {
-    #[property(path = iri("https://linked.cm/ont/core/ontologyHash"), datatype = xsd::STRING)]
+    #[property(path = linked_core::ontologyHash, datatype = xsd::string)]
     ontology_hash: Option<String>,
 }
 
@@ -153,23 +156,23 @@ pub struct OntologySync {
 #[derive(linked_core_derive::Shape)]
 #[shape(
     package = CORE,
-    target_class = "http://www.w3.org/ns/sparql-service-description#NamedGraph",
+    target_class = sd::NamedGraph,
     description = "A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)",
     built_in,
     graph
 )]
 pub struct NamedGraph {
-    #[property(path = iri("http://www.w3.org/ns/sparql-service-description#name"))]
+    #[property(path = sd::name)]
     name: Option<Resource>,
-    #[property(path = iri("https://linked.cm/ont/core/contentHash"), datatype = xsd::STRING)]
+    #[property(path = linked_core::contentHash, datatype = xsd::string)]
     content_hash: Option<String>,
-    #[property(path = iri("https://linked.cm/ont/core/feedsHierarchy"))]
+    #[property(path = linked_core::feedsHierarchy)]
     feeds_hierarchy: Option<bool>,
-    #[property(path = iri("http://purl.org/dc/terms/modified"))]
+    #[property(path = dcterms::modified)]
     modified: Option<crate::DateTime>,
-    #[property(path = iri("http://purl.org/dc/terms/source"), datatype = xsd::STRING)]
+    #[property(path = dcterms::source, datatype = xsd::string)]
     sources: Vec<String>,
-    #[property(path = iri("http://www.w3.org/ns/prov#wasAttributedTo"))]
+    #[property(path = prov::wasAttributedTo)]
     attributed_to: Option<Resource>,
 }
 
@@ -178,17 +181,17 @@ pub struct NamedGraph {
 #[shape(
     package = CORE,
     extends = NamedGraph,
-    target_class = "https://linked.cm/ont/core/OntologyGraph",
+    target_class = linked_core::OntologyGraph,
     description = "The registry record of a package's ontology graph. (graph registry, ontology graph)",
     built_in,
     graph
 )]
 pub struct OntologyGraph {
-    #[property(path = iri("https://linked.cm/ont/core/package"), datatype = xsd::STRING)]
+    #[property(path = linked_core::package, datatype = xsd::string)]
     package: Option<String>,
-    #[property(path = iri("https://linked.cm/ont/core/version"), datatype = xsd::STRING)]
+    #[property(path = linked_core::version, datatype = xsd::string)]
     version: Option<String>,
-    #[property(path = iri("https://linked.cm/ont/core/packageHash"), datatype = xsd::STRING)]
+    #[property(path = linked_core::packageHash, datatype = xsd::string)]
     package_hashes: Vec<String>,
 }
 
@@ -197,17 +200,17 @@ pub struct OntologyGraph {
 #[shape(
     package = CORE,
     extends = NamedGraph,
-    target_class = "https://linked.cm/ont/core/ShapesGraph",
+    target_class = linked_core::ShapesGraph,
     description = "The registry record of a package's shapes graph. (graph registry, shapes graph)",
     built_in,
     graph
 )]
 pub struct ShapesGraph {
-    #[property(path = iri("https://linked.cm/ont/core/package"), datatype = xsd::STRING)]
+    #[property(path = linked_core::package, datatype = xsd::string)]
     package: Option<String>,
-    #[property(path = iri("https://linked.cm/ont/core/version"), datatype = xsd::STRING)]
+    #[property(path = linked_core::version, datatype = xsd::string)]
     version: Option<String>,
-    #[property(path = iri("https://linked.cm/ont/core/packageHash"), datatype = xsd::STRING)]
+    #[property(path = linked_core::packageHash, datatype = xsd::string)]
     package_hashes: Vec<String>,
 }
 
@@ -216,17 +219,17 @@ pub struct ShapesGraph {
 #[shape(
     package = CORE,
     extends = NamedGraph,
-    target_class = "https://linked.cm/ont/core/ComponentsGraph",
+    target_class = linked_core::ComponentsGraph,
     description = "The registry record of a package's component index graph. (graph registry, components graph)",
     built_in,
     graph
 )]
 pub struct ComponentsGraph {
-    #[property(path = iri("https://linked.cm/ont/core/package"), datatype = xsd::STRING)]
+    #[property(path = linked_core::package, datatype = xsd::string)]
     package: Option<String>,
-    #[property(path = iri("https://linked.cm/ont/core/version"), datatype = xsd::STRING)]
+    #[property(path = linked_core::version, datatype = xsd::string)]
     version: Option<String>,
-    #[property(path = iri("https://linked.cm/ont/core/commit"), datatype = xsd::STRING)]
+    #[property(path = linked_core::commit, datatype = xsd::string)]
     commit: Option<String>,
 }
 
@@ -235,7 +238,7 @@ pub struct ComponentsGraph {
 #[shape(
     package = CORE,
     extends = NamedGraph,
-    target_class = "https://linked.cm/ont/core/DraftGraph",
+    target_class = linked_core::DraftGraph,
     description = "The registry record of a draft graph a dataset owns. (graph registry, draft graph)",
     built_in,
     graph

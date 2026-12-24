@@ -27,26 +27,13 @@ use crate::iri::{is_absolute, Iri};
 use crate::json::{Json, Object};
 use crate::meta::ShapeMeta;
 use crate::mutation::{changed_property, Action, Change, Changes, Data};
+use crate::ontologies::graphs;
 use crate::package::Package;
 use crate::query::Query;
 use crate::seal::Seal;
-use crate::select::read_id;
+use crate::select::read_data_id;
 use crate::shape::{Handle, Queries, Shape};
 use crate::triples::Triples;
-
-/// The graph names that mean the same in every store. They can be read and never written.
-pub mod names {
-    /// Every triple that is in no named graph.
-    pub const DEFAULT: &str = "https://linked.cm/pkg/core/graph/default";
-    /// Every triple of every graph.
-    pub const UNION: &str = "https://linked.cm/pkg/core/graph/union";
-    /// All ontology graphs.
-    pub const ALL_ONTOLOGIES: &str = "https://linked.cm/pkg/core/graph/all-ontologies";
-    /// All shapes graphs.
-    pub const ALL_SHAPES: &str = "https://linked.cm/pkg/core/graph/all-shapes";
-    /// The records of the graphs themselves.
-    pub const REGISTRY: &str = "https://linked.cm/pkg/core/graph/registry";
-}
 
 /// The triples of a graph as text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -325,9 +312,12 @@ impl Draft {
 fn writable(graph: &str) -> Result<()> {
     let problem = if !is_absolute(graph) {
         format!("A graph name must be an absolute IRI; got \"{graph}\".")
-    } else if graph == names::REGISTRY {
+    } else if graph == graphs::registry {
         format!("The graph registry <{graph}> is written only as part of a graph query on another graph.")
-    } else if [names::DEFAULT, names::UNION, names::ALL_ONTOLOGIES, names::ALL_SHAPES].contains(&graph) {
+    } else if [graphs::default, graphs::union, graphs::allOntologies, graphs::allShapes]
+        .iter()
+        .any(|name| *name == graph)
+    {
         format!("<{graph}> is a portable graph name; it can be read, never written.")
     } else {
         return Ok(());
@@ -390,7 +380,7 @@ fn record_value(label: &str, value: &Data) -> Result<Json, String> {
         Data::Value(Ast::Bool(value)) => Ok(Json::Bool(*value)),
         Data::Value(Ast::Node(iri)) => node(iri),
         Data::Node(described) => match described.reference() {
-            Some(id) => node(&read_id(id.0.clone())?),
+            Some(id) => node(&read_data_id(id.0.clone())?),
             None => Err(format!(
                 "The record field \"{label}\" names a node that exists; it cannot describe a new one."
             )),
