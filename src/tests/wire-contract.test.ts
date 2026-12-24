@@ -1,6 +1,7 @@
 import {beforeAll, describe, expect, test} from '@jest/globals';
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {PORTABLE_GRAPH_NAMES} from '../ontologies/graphs';
 import {ALL_QUERY_FEATURES} from '../queries/queryFeatures';
 import {WIRE_VERSION} from '../queries/wireVersion';
 import {
@@ -84,6 +85,9 @@ describe('the wire contract', () => {
     const wrong = [...contract.results.filter(({wire}) => wire !== undefined), ...synced]
       .flatMap(({id, wire}) => schemaErrors(schema, JSON.parse(wire)).map((error) => `${id}: ${error}`));
     expect(wrong).toEqual([]);
+    const select = {v: WIRE_VERSION, shape: 'urn:s'};
+    const grouped = {...select, op: 'select', requires: ['groupBy'], groupBy: ['hobby']};
+    const create = {v: WIRE_VERSION, op: 'create', shape: 'urn:s'};
     const refused = [
       {v: WIRE_VERSION, shape: 'urn:s', where: {name: {'>': 1, '<': 2}}},
       {v: WIRE_VERSION, shape: 'urn:s', filter: {}},
@@ -107,10 +111,28 @@ describe('the wire contract', () => {
       {kind: 'graph_patch', graph: 'urn:g', recordClass: 'urn:c', patch: {}},
       {kind: 'graph_drop', graph: 'urn:g', recordClass: 'Draft'},
       {kind: 'graph_replace', graph: 'urn:g', recordClass: 'urn:c', content: {mediaType: 'application/ld+json', text: '{}'}},
+      ...[...PORTABLE_GRAPH_NAMES].map((graph) => ({kind: 'graph_drop', graph, recordClass: 'urn:c'})),
+      {kind: 'graph_create', graph: 'urn:g', recordClass: 'urn:c', record: {contentHash: 'x'}},
+      ...['yesterday Z', '2020-01-01T00:00:00Z', '12020-01-01T00:00:00.000Z'].map((date) => ({...select, where: {birthDate: {'@date': date}}})),
+      ...[['not'], ['+', 1], ['NOW', 1], ['STRLEN', 'a', 'b'], ['IF', true, 1], ['CONCAT', 'a'], ['in']].map((where) => ({...select, where})),
+      {...create, data: {a: {'@list': [{'@list': [1]}]}}},
+      {...create, data: {a: {'@add': [{'@add': [1]}]}}},
+      {...select, having: {hobby: 'x'}},
+      {...select, groupOrderBy: [{field: 'hobby', direction: 'ASC'}]},
+      {...select, groupBy: ['hobby']},
+      {...select, op: 'select', requires: ['groupBy']},
+      ...[{sortBy: [{name: 'ASC'}]}, {subject: 'urn:a'}, {one: true}, {nullSubject: true}].map((extra) => ({...grouped, ...extra})),
     ];
-    // A label may start with `@`; only the tags are taken.
-    expect(schemaErrors(schema, {v: WIRE_VERSION, op: 'create', shape: 'urn:s', data: {'@note': 'x'}})).toEqual([]);
-    expect(schemaErrors(schema, {v: WIRE_VERSION, shape: 'urn:s', where: {'@path': 1}})).toEqual([]);
+    const valid = [
+      // A label may start with `@`; only the tags are taken, and those only in a nested node.
+      {...create, data: {'@note': 'x'}},
+      {...create, data: {'@id': 'x'}},
+      {...select, where: {'@path': 1}},
+      {...select, where: {birthDate: {'@date': '-000044-03-15T00:00:00.000Z'}}},
+      grouped,
+      {kind: 'graph_create', graph: 'urn:g', recordClass: 'urn:c', record: {flags: [true, false], agents: [{id: 'urn:a'}]}},
+    ];
+    expect(valid.flatMap((json) => schemaErrors(schema, json))).toEqual([]);
     expect(refused.filter((json) => schemaErrors(schema, json).length === 0)).toEqual([]);
   });
 

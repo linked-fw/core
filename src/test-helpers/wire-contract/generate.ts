@@ -129,12 +129,9 @@ function shapesLayerDocument(): unknown {
 const digestLine = (path: string, content: string | Buffer): string =>
   `${path}\n${createHash('sha256').update(content).digest('hex')}\n`;
 
-/** Generated for reading: the same as `cases/`, or the coverage of TypeScript alone. */
-const FOR_READING = /^(CASES(-[A-Z]+)?|COVERAGE)\.md$/;
-
-/** Whether a file counts for the digest: everything but `version.json`, the lists for reading, and dotfiles. */
+/** Whether a file counts for the digest: everything but `version.json`, Markdown and dotfiles. */
 export const isDigested = (path: string): boolean =>
-  path !== 'version.json' && !FOR_READING.test(path) && !path.split('/').some((part) => part.startsWith('.'));
+  path !== 'version.json' && !path.endsWith('.md') && !path.split('/').some((part) => part.startsWith('.'));
 
 const byBytes = (a: string, b: string): number => Buffer.compare(Buffer.from(a), Buffer.from(b));
 
@@ -217,7 +214,7 @@ const readBytes = (path: string): Buffer => readFileSync(join(CONTRACT_DIR, path
 export const readContractFile = (path: string): string => readBytes(path).toString('utf8');
 
 /** The hand-written files that count for the digest. */
-const HAND_WRITTEN = ['README.md', 'SPEC.md', 'schema/dsl-json.schema.json', 'server/README.md', 'server/server.mjs'];
+const HAND_WRITTEN = ['schema/dsl-json.schema.json', 'server/server.mjs'];
 
 async function runFeatures<Feature extends {id: string; title: string; cases: {id: string}[]}, Result>(
   caseFiles: {features: Feature[]; sources: () => Map<string, string>}[],

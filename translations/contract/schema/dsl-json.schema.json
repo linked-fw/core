@@ -50,6 +50,25 @@
       "type": "string",
       "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>\"{}|^`\\\\]*$"
     },
+    "writableGraph": {
+      "description": "An absolute IRI, and none of the portable names, which can only be read.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/graphName"
+        },
+        {
+          "not": {
+            "enum": [
+              "https://linked.cm/pkg/core/graph/default",
+              "https://linked.cm/pkg/core/graph/union",
+              "https://linked.cm/pkg/core/graph/all-ontologies",
+              "https://linked.cm/pkg/core/graph/all-shapes",
+              "https://linked.cm/pkg/core/graph/registry"
+            ]
+          }
+        }
+      ]
+    },
     "txId": {
       "description": "The transaction the query runs in. Always the last key.",
       "type": "string",
@@ -95,8 +114,9 @@
           "type": "object",
           "properties": {
             "@date": {
+              "description": "As JavaScript writes a date: to the millisecond, in UTC; a year outside 0000–9999 has a sign and six digits.",
               "type": "string",
-              "pattern": "Z$"
+              "pattern": "^(\\d{4}|[+-]\\d{6})-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
             }
           },
           "required": [
@@ -150,75 +170,199 @@
     },
     "expression": {
       "description": "A computed value: `[head, ...arguments]`.",
-      "type": "array",
-      "minItems": 1,
-      "prefixItems": [
+      "anyOf": [
         {
-          "enum": [
-            "and",
-            "or",
-            "not",
-            "in",
-            "not-in",
-            "=",
-            "!=",
-            ">",
-            ">=",
-            "<",
-            "<=",
-            "+",
-            "-",
-            "*",
-            "/",
-            "ABS",
-            "ROUND",
-            "CEIL",
-            "FLOOR",
-            "CONCAT",
-            "CONTAINS",
-            "STRSTARTS",
-            "STRENDS",
-            "SUBSTR",
-            "STRBEFORE",
-            "STRAFTER",
-            "REPLACE",
-            "REGEX",
-            "UCASE",
-            "LCASE",
-            "STRLEN",
-            "ENCODE_FOR_URI",
-            "YEAR",
-            "MONTH",
-            "DAY",
-            "HOURS",
-            "MINUTES",
-            "SECONDS",
-            "TIMEZONE",
-            "TZ",
-            "NOW",
-            "BOUND",
-            "COALESCE",
-            "IF",
-            "LANG",
-            "DATATYPE",
-            "STR",
-            "IRI",
-            "isIRI",
-            "isLiteral",
-            "isBlank",
-            "isNumeric",
-            "MD5",
-            "SHA256",
-            "SHA512",
-            "count",
-            "min",
-            "max"
-          ]
+          "description": "Without arguments.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "NOW"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 1,
+          "maxItems": 1
+        },
+        {
+          "description": "Of the node itself, or of a path.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "count",
+                "min",
+                "max"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        {
+          "description": "Of one value.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "not",
+                "ABS",
+                "ROUND",
+                "CEIL",
+                "FLOOR",
+                "UCASE",
+                "LCASE",
+                "STRLEN",
+                "ENCODE_FOR_URI",
+                "YEAR",
+                "MONTH",
+                "DAY",
+                "HOURS",
+                "MINUTES",
+                "SECONDS",
+                "TIMEZONE",
+                "TZ",
+                "BOUND",
+                "LANG",
+                "DATATYPE",
+                "STR",
+                "IRI",
+                "isIRI",
+                "isLiteral",
+                "isBlank",
+                "isNumeric",
+                "MD5",
+                "SHA256",
+                "SHA512"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "description": "Of two values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "=",
+                "!=",
+                ">",
+                ">=",
+                "<",
+                "<=",
+                "+",
+                "-",
+                "*",
+                "/",
+                "CONTAINS",
+                "STRSTARTS",
+                "STRENDS",
+                "STRBEFORE",
+                "STRAFTER"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "description": "Of two or three values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "SUBSTR",
+                "REGEX"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 3,
+          "maxItems": 4
+        },
+        {
+          "description": "Of three values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "IF"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        {
+          "description": "Of three or four values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "REPLACE"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 4,
+          "maxItems": 5
+        },
+        {
+          "description": "Of two or more values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "and",
+                "or",
+                "CONCAT",
+                "COALESCE"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 3
+        },
+        {
+          "description": "A value and the list it is, or is not, in.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "in",
+                "not-in"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 2
         }
-      ],
-      "items": {
-        "$ref": "#/$defs/value"
-      }
+      ]
     },
     "operand": {
       "description": "What a path is compared with: a value (equals), one operator, or a list.",
@@ -539,7 +683,8 @@
         }
       ]
     },
-    "mutationValue": {
+    "listItem": {
+      "description": "A value of a list: never a list itself.",
       "anyOf": [
         {
           "$ref": "#/$defs/value"
@@ -557,12 +702,22 @@
           "additionalProperties": false
         },
         {
+          "$ref": "#/$defs/nodeData"
+        }
+      ]
+    },
+    "mutationValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/listItem"
+        },
+        {
           "type": "object",
           "properties": {
             "@list": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/mutationValue"
+                "$ref": "#/$defs/listItem"
               }
             }
           },
@@ -579,7 +734,7 @@
             "@add": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/mutationValue"
+                "$ref": "#/$defs/listItem"
               }
             },
             "@remove": {
@@ -589,11 +744,23 @@
               }
             }
           }
-        },
-        {
-          "$ref": "#/$defs/nodeData"
         }
       ]
+    },
+    "rootData": {
+      "description": "The node a write is about, by property label. Every key is a label but `__id` and `__shape`: only in a nested node do the tags (`@id` and the like) have a meaning.",
+      "type": "object",
+      "properties": {
+        "__id": {
+          "$ref": "#/$defs/iri"
+        },
+        "__shape": {
+          "$ref": "#/$defs/iri"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/mutationValue"
+      }
     },
     "nodeData": {
       "description": "A node by property label. `__id` names it, `__shape` states its shape when that is not the one the property declares.",
@@ -633,7 +800,14 @@
       "additionalProperties": false
     },
     "record": {
+      "description": "The fields of the graph's record; the four that core fills in are refused.",
       "type": "object",
+      "properties": {
+        "id": false,
+        "name": false,
+        "contentHash": false,
+        "modified": false
+      },
       "additionalProperties": {
         "anyOf": [
           {
@@ -646,7 +820,26 @@
           {
             "type": "array",
             "items": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "boolean"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/iri"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
             }
           },
           {
@@ -781,7 +974,90 @@
         "v",
         "shape"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "description": "Rows of nodes.",
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "groupBy"
+                ]
+              },
+              {
+                "required": [
+                  "having"
+                ]
+              },
+              {
+                "required": [
+                  "groupOrderBy"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "requires": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "min",
+                  "max"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "description": "Rows of groups.",
+          "required": [
+            "op",
+            "requires",
+            "groupBy"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "sortBy"
+                ]
+              },
+              {
+                "required": [
+                  "subject"
+                ]
+              },
+              {
+                "required": [
+                  "one"
+                ]
+              },
+              {
+                "required": [
+                  "nullSubject"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "requires": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "const": "groupBy"
+                }
+              ],
+              "items": {
+                "enum": [
+                  "min",
+                  "max"
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "count": {
       "type": "object",
@@ -930,7 +1206,7 @@
           "$ref": "#/$defs/iri"
         },
         "data": {
-          "$ref": "#/$defs/nodeData"
+          "$ref": "#/$defs/rootData"
         },
         "txId": {
           "$ref": "#/$defs/txId"
@@ -965,7 +1241,7 @@
               "const": "for"
             },
             "data": {
-              "$ref": "#/$defs/nodeData"
+              "$ref": "#/$defs/rootData"
             },
             "targetId": {
               "anyOf": [
@@ -1007,7 +1283,7 @@
               "const": "forAll"
             },
             "data": {
-              "$ref": "#/$defs/nodeData"
+              "$ref": "#/$defs/rootData"
             },
             "txId": {
               "$ref": "#/$defs/txId"
@@ -1038,7 +1314,7 @@
               "const": "where"
             },
             "data": {
-              "$ref": "#/$defs/nodeData"
+              "$ref": "#/$defs/rootData"
             },
             "where": {
               "$ref": "#/$defs/condition"
@@ -1376,7 +1652,7 @@
               "const": "graph_create"
             },
             "graph": {
-              "$ref": "#/$defs/graphName"
+              "$ref": "#/$defs/writableGraph"
             },
             "recordClass": {
               "$ref": "#/$defs/graphName"
@@ -1407,7 +1683,7 @@
               "const": "graph_replace"
             },
             "graph": {
-              "$ref": "#/$defs/graphName"
+              "$ref": "#/$defs/writableGraph"
             },
             "recordClass": {
               "$ref": "#/$defs/graphName"
@@ -1438,7 +1714,7 @@
               "const": "graph_patch"
             },
             "graph": {
-              "$ref": "#/$defs/graphName"
+              "$ref": "#/$defs/writableGraph"
             },
             "recordClass": {
               "$ref": "#/$defs/graphName"
@@ -1489,7 +1765,7 @@
               "const": "graph_drop"
             },
             "graph": {
-              "$ref": "#/$defs/graphName"
+              "$ref": "#/$defs/writableGraph"
             },
             "recordClass": {
               "$ref": "#/$defs/graphName"

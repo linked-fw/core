@@ -34,6 +34,7 @@ const CHECKS: Record<string, Check> = {
   minLength: (min: number, value, at) => (typeof value !== 'string' || value.length >= min ? [] : [`${at} is too short`]),
   minimum: (min: number, value, at) => (typeof value !== 'number' || value >= min ? [] : [`${at} must be at least ${min}`]),
   minItems: (min: number, value, at) => (!Array.isArray(value) || value.length >= min ? [] : [`${at} has too few items`]),
+  maxItems: (max: number, value, at) => (!Array.isArray(value) || value.length <= max ? [] : [`${at} has too many items`]),
   minProperties: (min: number, value, at) =>
     !isObject(value) || Object.keys(value).length >= min ? [] : [`${at} has too few keys`],
   maxProperties: (max: number, value, at) =>
@@ -65,6 +66,7 @@ const CHECKS: Record<string, Check> = {
       .filter((key) => !Object.hasOwn(schema.properties ?? {}, key) && !patterns.some((pattern) => pattern.test(key)))
       .flatMap((key) => schemaErrors(rest, value[key], `${at}.${key}`, root));
   },
+  allOf: (parts: Schema[], value, at, _schema, root) => parts.flatMap((part) => schemaErrors(part, value, at, root)),
   anyOf: (options: Schema[], value, at, _schema, root) => {
     const failures = options.map((option) => schemaErrors(option, value, at, root));
     return failures.some((errors) => errors.length === 0) ? [] : [`${at} matches no form: ${failures.map((f) => f[0]).join(' | ')}`];
