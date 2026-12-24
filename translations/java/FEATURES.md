@@ -23,7 +23,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape.inheritance` | done | `interface Employee extends Person`, `@Override`, `@Disallowed` | `ShapeCases`, `ShapesTest`, `ProcessorTest` |
 | `shape.labels` | done | the processor refuses `$…`, `and`, `or` and `not` | `ShapeCases` |
 | `shape.owned-refusals` | done | the processor refuses `owned` without a value shape | `ShapeCases` |
-| `select.fields` | done | `Person_.select(p -> fields(p.name, p.friends().name))` | `SelectCases` |
+| `select.fields` | done | `Person_.select(p -> fields(p.name, p.friends().name))`, or `select(p -> p.name, p -> p.friends().name)` | `SelectCases`, `RefusalsTest` |
 | `select.object` | done | `p.name.as("title")` | `SelectCases` |
 | `select.subselect` | done | `p.friends().select(f -> fields(f.name, f.hobby))` | `SelectCases` |
 | `select.class-relation` | done | `a.topics().label`, `a.topics().as(Topic_.SHAPE).name` | `SelectCases` |
@@ -97,7 +97,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `fixtures.queries` | done | the queries that stores are tested with | `FixtureCases` |
 | `fixtures.counts` | done | the same, for counts | `FixtureCases` |
 | `fixtures.asks` | done | the same, for asks | `FixtureCases` |
-| `registry.lookup` | done | `ShapeRegistry.global().all()`, `.find(iri)`; `Person_.SHAPE.definition()` | `ShapeLayerCases` |
+| `registry.lookup` | done | `ShapeRegistry.global().all()`, `.find(iri)`; `Person_.SHAPE.definition()` | `ShapeLayerCases`, `BuildTest` |
 | `registry.inheritance` | done | `shape.superShapes()`, `shape.isSubShapeOf(Person_.SHAPE)`, `registry.subShapes(Person_.SHAPE)` | `ShapeLayerCases` |
 | `registry.target-class` | done | `shape.targetClass()`, `registry.shapesForClass(iri)` | `ShapeLayerCases` |
 | `registry.properties` | done | `shape.properties()`, `allProperties()`, `uniqueProperties()`, `findProperty("name")`, `findOwnProperty("name")` | `ShapeLayerCases` |

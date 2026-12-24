@@ -148,7 +148,10 @@ What is no key needs an aggregate: `count()`, `min()`, `max()` or `countDistinct
 query language of Linked has none.
 
 ```java
-Person_.select(p -> fields(p.hobby.as("hobby"), p.birthDate.max().as("youngest"), p.bestFriend().countDistinct().as("friends")))
+Person_.select(p -> fields(
+                p.hobby.as("hobby"),
+                p.birthDate.max().as("youngest"),
+                p.bestFriend().countDistinct().as("friends")))
         .groupBy("hobby");
 ```
 
