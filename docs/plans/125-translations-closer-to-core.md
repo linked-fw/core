@@ -57,7 +57,15 @@ const people = await Person.select((p) => [p.name, p.knows.name]).where((p) => p
 
 **R6. Results.** The answer is parsed into typed values: `id` and the selected fields in the shape of core's result rows, dates and numbers in the language's types by the datatype of the property, `null` for no match with `.for`/`.one`, lists for multi-valued paths, nested rows for sub-selects, labels as written. An answer that does not fit is an error that names the field.
 
-**R7. Not included.** SPARQL, other stores, file storage, live queries, the server side.
+**R7. Not included.** SPARQL, other stores (an in-memory one too: the owner does not need it), file storage, live queries, the server side.
+
+The owner added R8-R10 after the start of the round.
+
+**R8. Backends from a config file.** `parseDatasetsConfig` and `loadStores` of core, for the file core reads (`linked.datasets.json`): the same rules for `${VAR}`, `${VAR:-default}`, `_` comments and malformed input. One file serves an app in any language, so the `store` value core uses for `RemoteDataset` means the library's own; other names are registered by the app, never loaded as code by the name in the file. Routing by shape stays in code, as in core.
+
+**R9. Ontology sync.** `syncOntologies` as in core: the data files a registration names (Turtle), what is sent for each graph mode, content hashes, registry records, skipping what is unchanged, never deleting what the package does not own. It runs over `RemoteDataset` through graph queries. Together with shape sync there is a routed form, as in core.
+
+**R10. Shape catalogs.** `ShapeCatalog.from(wires, {name})` and `withShapeCatalog(catalog, fn)`: shapes read at run time, of which the same IRI can differ per project or branch. A query keeps the catalog it was made in; the wire never carries it; core's built-in shapes always come from code; a catalog never falls back to the global registry for what it should hold. Rules: `docs/architecture/runtime-instances.md`, "Shape catalogs". The dynamic form of a query (by IRI and labels) is the way in, as there is no class. A scope must not leak between threads or async tasks.
 
 ## Steps
 
@@ -65,7 +73,7 @@ const people = await Person.select((p) => [p.name, p.knows.name]).where((p) => p
 |---|---|---|---|
 | C | Fix the main findings of backlog 121 in core, one PR to `main` | `fix/dsl-json-findings` | - |
 | K | Contract: `ontologies.json`, store and result cases, routing cases, a reference server; rebase on C; 1.11.0 | `claude/fervent-hamilton-wc7scp` | C for the rebase |
-| L×5 | R1-R6 in each library | `translations/<lang>` | starts now; K to finish |
+| L×5 | R1-R6, then R8-R10 in each library | `translations/<lang>` | starts now; K to finish |
 | V | Independent review per library; all five against one live reference server | - | L |
 
 The languages start at once with R1-R4, for which nothing is missing, and take the store cases when K has them. After K: `git rebase --onto <new contract> <old contract> translations/<lang>`, pushed with `--force-with-lease`. The owner asked for this rebase; it touches only these seven branches.
@@ -83,3 +91,4 @@ Numbers go on from report 124 (1-19).
 | 24 | C | A second `.where` in core replaces the first | It adds; a target together with a filter on a write is refused | Refuse both | The libraries do this already; it can only narrow a query |
 | 25 | K | How to test five clients against the real thing | A reference server on core's `InMemoryDataset`, plus recorded cases | Mock servers per language | One truth, and no Fuseki |
 | 26 | Git | Fixing core needs a branch of its own | `fix/dsl-json-findings`, PR to `main`, #443 stacked on it | Put it in #443 | The owner asked for one PR below everything |
+| 27 | R8 | The config names a store by its npm path | That name maps to the library's `RemoteDataset`; others are registered in code | Load a class by the name in the file | One file for all languages, and a file never decides which code runs |
