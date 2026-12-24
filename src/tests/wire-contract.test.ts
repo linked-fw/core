@@ -57,7 +57,7 @@ describe('the wire contract', () => {
   });
 
   test('names every case once, and every feature has a case or a shape', () => {
-    const ids = [...contract.results, ...contract.shapeResults].map(({id}) => id);
+    const {ids} = contract;
     expect(new Set(ids).size).toBe(ids.length);
     const {features} = JSON.parse(contract.files.get('features.json'));
     const empty = features.filter((f: {cases: string[]; shapes?: string[]}) => f.cases.length === 0 && !f.shapes?.length);

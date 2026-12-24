@@ -1,0 +1,241 @@
+{
+  "feature": "routing.graphs",
+  "title": "Queries of whole graphs",
+  "cases": [
+    {
+      "id": "routing.graphs/default",
+      "title": "to the default store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "graph-queries/drop",
+          "sent": [
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}",
+              "answer": {
+                "graph": "urn:graph:d",
+                "changed": true
+              }
+            }
+          ],
+          "value": {
+            "graph": "urn:graph:d",
+            "changed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.graphs/pinned",
+      "title": "to the store of the class of the graph",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "OntologyGraph"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "graph-queries/create",
+          "sent": [
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"urn:graph:o\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/x\",\"version\":\"1.0.0\"}}",
+              "answer": {
+                "graph": "urn:graph:o",
+                "changed": true
+              }
+            }
+          ],
+          "value": {
+            "graph": "urn:graph:o",
+            "changed": true
+          }
+        },
+        {
+          "do": "send",
+          "query": "graph-queries/drop",
+          "sent": [
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}",
+              "answer": {
+                "graph": "urn:graph:d",
+                "changed": true
+              }
+            }
+          ],
+          "value": {
+            "graph": "urn:graph:d",
+            "changed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.graphs/inherited",
+      "title": "`NamedGraph` stands for all classes of graphs",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "NamedGraph"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "graph-queries/drop",
+          "sent": [
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}",
+              "answer": {
+                "graph": "urn:graph:d",
+                "changed": true
+              }
+            }
+          ],
+          "value": {
+            "graph": "urn:graph:d",
+            "changed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.graphs/no-method",
+      "title": "a store without graph queries",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ],
+          "without": [
+            "graphQuery"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "graph-queries/drop",
+          "sent": [],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "This dataset does not support graph queries (graph_drop on <urn:graph:d>): it has no graphQuery method",
+            "code": "unsupported-query-kind"
+          }
+        }
+      ]
+    }
+  ]
+}

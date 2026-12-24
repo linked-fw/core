@@ -1,0 +1,98 @@
+{
+  "feature": "results.rows",
+  "title": "One row, some rows, none",
+  "cases": [
+    {
+      "id": "results.rows/for",
+      "title": "`.for` gives a row and not a list",
+      "query": "select.target/reference",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "name": "Semmy"
+      },
+      "reference": true
+    },
+    {
+      "id": "results.rows/for-no-match",
+      "title": "`.for` without a match is `null`",
+      "query": "select.target/string",
+      "answer": "null",
+      "value": null,
+      "reference": true
+    },
+    {
+      "id": "results.rows/for-all",
+      "title": "several subjects",
+      "query": "select.target/several",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.rows/for-all-no-match",
+      "title": "a subject that is not there has no row",
+      "query": "select.target/several-strings",
+      "answer": "[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.rows/one",
+      "title": "`.one` of a sorted select",
+      "query": "select.target/one-filtered",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "name": "Semmy"
+      },
+      "reference": true
+    },
+    {
+      "id": "results.rows/none",
+      "title": "no match is an empty list",
+      "query": "select.combinations/named-where-mixed",
+      "answer": "[]",
+      "value": [],
+      "reference": true
+    },
+    {
+      "id": "results.rows/sorted",
+      "title": "sorted rows keep the order of the answer",
+      "query": "select.sort/descending",
+      "answer": "[{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"},{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        },
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        }
+      ]
+    }
+  ]
+}

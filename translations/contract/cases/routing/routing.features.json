@@ -1,0 +1,351 @@
+{
+  "feature": "routing.features",
+  "title": "What a store must list before it is sent",
+  "cases": [
+    {
+      "id": "routing.features/group-by",
+      "title": "`groupBy`",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "group-by/count",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'groupBy', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        },
+        {
+          "do": "send",
+          "query": "group-by/count",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "routing.features/min-max",
+      "title": "`min` and `max`",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min"
+          ]
+        },
+        "c": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "send",
+          "query": "group-by/min-max",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'min', 'max', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        },
+        {
+          "do": "send",
+          "query": "group-by/min-max",
+          "to": "b",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'max', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        },
+        {
+          "do": "send",
+          "query": "group-by/min-max",
+          "to": "c",
+          "sent": [
+            {
+              "store": "c",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "expr.aggregates/arithmetic",
+          "to": "b",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'max', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.features/named",
+      "title": "also for a store that is named",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "send",
+          "query": "group-by/count",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'groupBy', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.features/baseline",
+      "title": "the rest needs nothing",
+      "stores": {
+        "a": {
+          "supports": []
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": 0
+            }
+          ],
+          "value": 0
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        },
+        {
+          "do": "send",
+          "query": "select.size/two",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}}]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "select.nested-paging/limit",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"fields\":[\"name\"]}}]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "routing.features/triples",
+      "title": "`triples`, and `triplesPattern` for a predicate or an object",
+      "stores": {
+        "a": {
+          "supports": []
+        },
+        "b": {
+          "supports": [
+            "triples"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "send",
+          "query": "triples/node",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "The dataset this triples read was sent to does not declare 'triples' in `supports`, so a triples read (a graph, node or predicate read) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+          }
+        },
+        {
+          "do": "send",
+          "query": "triples/node",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "triples/to-node",
+          "to": "b",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'triplesPattern', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        },
+        {
+          "do": "send",
+          "query": "triples.terms/objects",
+          "to": "b",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "The dataset this terms read was sent to does not declare 'triplesTerms' in `supports`, so a terms read (TriplesBuilder.whichExist()) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.features/one-of-two",
+      "title": "of several stores each must list it, before the first is asked",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": []
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "triples/node",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "The dataset this triples read was sent to does not declare 'triples' in `supports`, so a triples read (a graph, node or predicate read) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+          }
+        },
+        {
+          "do": "send",
+          "query": "triples.terms/objects",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "The dataset this terms read was sent to does not declare 'triplesTerms' in `supports`, so a terms read (TriplesBuilder.whichExist()) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+          }
+        }
+      ]
+    }
+  ]
+}

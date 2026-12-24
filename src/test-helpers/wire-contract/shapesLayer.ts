@@ -298,5 +298,7 @@ export async function runLayerCase(id: string, definition: LayerCase, source: st
   const outcome = await withRegistered(registered, () => evaluate(definition));
   // A sync shows it always, since the envelopes follow from it; another case only when it is not the usual set.
   const shown = (mode === 'sync' || definition.registered) && {registered: registered.map((cls) => cls.shape.label)};
-  return {id, title, ts: definition.ts ?? source, ...shown, ...outcome, ...(note && {note})};
+  const ts = definition.ts ?? source;
+  if (ts === undefined) throw new Error(`The source of the case ${id} was not found.`);
+  return {id, title, ts, ...shown, ...outcome, ...(note && {note})};
 }

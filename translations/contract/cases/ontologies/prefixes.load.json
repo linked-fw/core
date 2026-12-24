@@ -1,0 +1,144 @@
+{
+  "feature": "prefixes.load",
+  "title": "The prefix map",
+  "cases": [
+    {
+      "id": "prefixes.load/replaces",
+      "title": "loading a map replaces the one before",
+      "before": {
+        "old": "https://old.example.org/"
+      },
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "ex:a",
+          "result": "https://example.org/a"
+        },
+        {
+          "call": "toFull",
+          "value": "old:a",
+          "unknownPrefix": {
+            "prefix": "old",
+            "value": "old:a"
+          }
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.load/empty",
+      "title": "an empty map",
+      "prefixes": {},
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "ex:a",
+          "unknownPrefix": {
+            "prefix": "ex",
+            "value": "ex:a"
+          }
+        }
+      ],
+      "loaded": {}
+    },
+    {
+      "id": "prefixes.load/empty-prefix",
+      "title": "the empty prefix",
+      "prefixes": {
+        "": "https://example.org/default/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": ":a",
+          "result": "https://example.org/default/a"
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/default/a",
+          "result": ":a"
+        }
+      ],
+      "loaded": {
+        "": "https://example.org/default/"
+      }
+    },
+    {
+      "id": "prefixes.load/invalid-prefix",
+      "title": "a prefix that is none: the map before stays",
+      "before": {
+        "old": "https://old.example.org/"
+      },
+      "prefixes": {
+        "ok": "https://ok.example.org/",
+        "1x": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "old:a",
+          "result": "https://old.example.org/a"
+        }
+      ],
+      "loaded": {
+        "old": "https://old.example.org/"
+      },
+      "error": {
+        "message": "Prefix.load: \"1x\" is not a valid prefix (SPARQL/Turtle PN_PREFIX)."
+      }
+    },
+    {
+      "id": "prefixes.load/underscore",
+      "title": "a prefix that starts with `_`",
+      "prefixes": {
+        "_a": "https://example.org/"
+      },
+      "calls": [],
+      "loaded": {},
+      "error": {
+        "message": "Prefix.load: \"_a\" is not a valid prefix (SPARQL/Turtle PN_PREFIX)."
+      }
+    },
+    {
+      "id": "prefixes.load/ends-with-dot",
+      "title": "a prefix that ends in a dot",
+      "prefixes": {
+        "a.": "https://example.org/"
+      },
+      "calls": [],
+      "loaded": {},
+      "error": {
+        "message": "Prefix.load: \"a.\" is not a valid prefix (SPARQL/Turtle PN_PREFIX)."
+      }
+    },
+    {
+      "id": "prefixes.load/empty-namespace",
+      "title": "an empty namespace",
+      "prefixes": {
+        "ex": ""
+      },
+      "calls": [],
+      "loaded": {},
+      "error": {
+        "message": "Prefix.load: the namespace of \"ex\" must be a non-empty IRI string."
+      }
+    },
+    {
+      "id": "prefixes.load/namespace-number",
+      "title": "a namespace that is no text",
+      "prefixes": {
+        "ex": 1
+      },
+      "calls": [],
+      "loaded": {},
+      "error": {
+        "message": "Prefix.load: the namespace of \"ex\" must be a non-empty IRI string."
+      }
+    }
+  ]
+}

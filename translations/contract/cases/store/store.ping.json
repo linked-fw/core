@@ -1,0 +1,853 @@
+{
+  "feature": "store.ping",
+  "title": "`init` asks the server whether it is there",
+  "cases": [
+    {
+      "id": "store.ping/ping",
+      "title": "the answer is the info, and lists transactions",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true,\"dataset\":\"main\",\"supports\":[\"transactions\"]}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "transactions"
+          ],
+          "value": {
+            "ok": true,
+            "dataset": "main",
+            "supports": [
+              "transactions"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/without-transactions",
+      "title": "a server that holds none",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/other-supports",
+      "title": "only transactions are taken from the list",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true,\"supports\":[\"groupBy\",\"min\"]}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "groupBy",
+              "min"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/no-object",
+      "title": "an answer that is no object is an empty info",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[\"ok\"]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {}
+        }
+      ]
+    },
+    {
+      "id": "store.ping/null",
+      "title": "also `null`",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "null"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {}
+        }
+      ]
+    },
+    {
+      "id": "store.ping/once",
+      "title": "a success is remembered",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true,\"supports\":[\"transactions\"]}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "transactions"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "transactions"
+            ]
+          }
+        },
+        {
+          "call": "init",
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "transactions"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "transactions"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/together",
+      "title": "two calls at once make one request",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "together": 2,
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true,\"supports\":[\"transactions\"]}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "transactions"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "transactions"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/again",
+      "title": "a failure is not",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 503,
+                "body": "{\"error\":\"starting\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 503: starting",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true,\"supports\":[\"transactions\"]}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "transactions"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "transactions"
+            ]
+          }
+        },
+        {
+          "call": "init",
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "transactions"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "transactions"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/unauthorized",
+      "title": "401 and 403",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 401,
+                "body": "{\"error\":\"no token\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnauthorizedError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 401: no token",
+            "url": "{base}",
+            "status": 401
+          }
+        },
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 403,
+                "body": "{\"error\":\"wrong token\",\"code\":\"no-access\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnauthorizedError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 403 (no-access): wrong token",
+            "url": "{base}",
+            "status": 403,
+            "code": "no-access"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/unauthorized-text",
+      "title": "401 without JSON",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 401,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Unauthorized"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnauthorizedError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 401: Unauthorized",
+            "url": "{base}",
+            "status": 401
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/not-there",
+      "title": "statuses that say nothing answers there",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 404,
+                "body": "{\"error\":\"gone\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 404: gone",
+            "url": "{base}",
+            "status": 404
+          }
+        },
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 501,
+                "body": "{\"error\":\"gone\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 501: gone",
+            "url": "{base}",
+            "status": 501
+          }
+        },
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 502,
+                "body": "{\"error\":\"gone\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 502: gone",
+            "url": "{base}",
+            "status": 502
+          }
+        },
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 503,
+                "body": "{\"error\":\"gone\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 503: gone",
+            "url": "{base}",
+            "status": 503
+          }
+        },
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 504,
+                "body": "{\"error\":\"gone\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 504: gone",
+            "url": "{base}",
+            "status": 504
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/failed",
+      "title": "another status with JSON is an error of a server that is there",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 500,
+                "body": "{\"error\":\"internal server error\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 500: internal server error",
+            "url": "{base}",
+            "status": 500
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/failed-text",
+      "title": "and without JSON it is no data server",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 500,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Oops"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 500: Oops",
+            "url": "{base}",
+            "status": 500
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/no-json",
+      "title": "a page instead of an answer",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "headers": {
+                  "content-type": "text/html"
+                },
+                "body": "<html></html>"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with a body that is not JSON",
+            "url": "{base}",
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/empty",
+      "title": "an empty answer",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with a body that is not JSON",
+            "url": "{base}",
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/no-server",
+      "title": "nothing listens",
+      "config": {
+        "url": "{closed}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "messageStart": "RemoteDataset: cannot reach the data server at {closed} (ping)",
+            "url": "{closed}",
+            "status": 0
+          }
+        },
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "messageStart": "RemoteDataset: cannot reach the data server at {closed} (readQuery)",
+            "url": "{closed}",
+            "status": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.ping/closed",
+      "title": "the connection is cut",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": "closed"
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "messageStart": "RemoteDataset: cannot reach the data server at {base} (ping)",
+            "url": "{base}",
+            "status": 0
+          }
+        }
+      ]
+    }
+  ]
+}

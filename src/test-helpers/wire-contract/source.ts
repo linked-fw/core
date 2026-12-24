@@ -38,7 +38,7 @@ function visitCases(file: ts.SourceFile, found: (key: string, run: ts.ArrowFunct
       const name = node.expression.text;
       const [id, , run] = node.arguments;
       if (name === 'feature' && ts.isStringLiteral(id)) feature = id.text;
-      if (CASE_CALLS.has(name) && ts.isStringLiteral(id) && ts.isArrowFunction(run)) return found(`${feature}/${id.text}`, run);
+      if (CASE_CALLS.has(name) && run && ts.isStringLiteral(id) && ts.isArrowFunction(run)) return found(`${feature}/${id.text}`, run);
     }
     ts.forEachChild(node, (child) => visit(child, feature));
   };

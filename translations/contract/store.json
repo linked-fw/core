@@ -1,0 +1,15 @@
+{
+  "source": {
+    "package": "@_linked/server",
+    "version": "4.0.2",
+    "file": "lib/esm/shapes/quadstores/RemoteDataset.js",
+    "sha256": "120cd3c6f4dc8338eeec890fd167e94f6f4ce1631bb33cb0bd604d65891f5cae"
+  },
+  "headers": [
+    "content-type",
+    "accept",
+    "authorization",
+    "x-linked-user-token",
+    "dpop"
+  ]
+}

@@ -2163,6 +2163,498 @@
         "shape-sync.failures/create-fails",
         "shape-sync.failures/one-task-fails"
       ]
+    },
+    {
+      "id": "ontologies.names",
+      "layer": "ontologies",
+      "title": "The name of a term that is no identifier",
+      "cases": [
+        "ontologies.names/plain",
+        "ontologies.names/hyphen",
+        "ontologies.names/first-character",
+        "ontologies.names/digit",
+        "ontologies.names/letters",
+        "ontologies.names/outside",
+        "ontologies.names/reserved",
+        "ontologies.names/clash",
+        "ontologies.names/clash-reserved",
+        "ontologies.names/case"
+      ]
+    },
+    {
+      "id": "ontologies.register",
+      "layer": "ontologies",
+      "title": "Registering ontologies",
+      "cases": [
+        "ontologies.register/registers",
+        "ontologies.register/without-prefix",
+        "ontologies.register/several",
+        "ontologies.register/with-data",
+        "ontologies.register/again",
+        "ontologies.register/two-packages",
+        "ontologies.register/no-list",
+        "ontologies.register/no-name",
+        "ontologies.register/name-capital",
+        "ontologies.register/name-double-hyphen",
+        "ontologies.register/name-newline",
+        "ontologies.register/twice",
+        "ontologies.register/no-namespace",
+        "ontologies.register/prefix-digit",
+        "ontologies.register/prefix-empty",
+        "ontologies.register/prefix-dot",
+        "ontologies.register/data-empty",
+        "ontologies.register/data-text",
+        "ontologies.register/data-without-base",
+        "ontologies.register/second-wrong"
+      ]
+    },
+    {
+      "id": "prefixes.load",
+      "layer": "ontologies",
+      "title": "The prefix map",
+      "cases": [
+        "prefixes.load/replaces",
+        "prefixes.load/empty",
+        "prefixes.load/empty-prefix",
+        "prefixes.load/invalid-prefix",
+        "prefixes.load/underscore",
+        "prefixes.load/ends-with-dot",
+        "prefixes.load/empty-namespace",
+        "prefixes.load/namespace-number"
+      ]
+    },
+    {
+      "id": "prefixes.expand",
+      "layer": "ontologies",
+      "title": "From a prefixed name to an IRI",
+      "cases": [
+        "prefixes.expand/expands",
+        "prefixes.expand/first-colon",
+        "prefixes.expand/full-iri",
+        "prefixes.expand/scheme-as-prefix",
+        "prefixes.expand/unknown",
+        "prefixes.expand/no-colon",
+        "prefixes.expand/object-members",
+        "prefixes.expand/is-full-iri"
+      ]
+    },
+    {
+      "id": "prefixes.compact",
+      "layer": "ontologies",
+      "title": "From an IRI to a prefixed name",
+      "cases": [
+        "prefixes.compact/compacts",
+        "prefixes.compact/no-namespace",
+        "prefixes.compact/illegal-local",
+        "prefixes.compact/shared-namespace",
+        "prefixes.compact/overlap",
+        "prefixes.compact/overlap-longer-first"
+      ]
+    },
+    {
+      "id": "results.fields",
+      "layer": "results",
+      "title": "Selected fields",
+      "cases": [
+        "results.fields/nothing",
+        "results.fields/one",
+        "results.fields/several",
+        "results.fields/multi-valued",
+        "results.fields/relation",
+        "results.fields/relation-set",
+        "results.fields/every-datatype",
+        "results.fields/all",
+        "results.fields/all-datatypes",
+        "results.fields/list",
+        "results.fields/type",
+        "results.fields/subject"
+      ]
+    },
+    {
+      "id": "results.labels",
+      "layer": "results",
+      "title": "The keys of a row",
+      "cases": [
+        "results.labels/names",
+        "results.labels/order",
+        "results.labels/unusual",
+        "results.labels/relation",
+        "results.labels/path",
+        "results.labels/subselect",
+        "results.labels/filtered",
+        "results.labels/computed",
+        "results.labels/computed-named",
+        "results.labels/size",
+        "results.labels/size-named"
+      ]
+    },
+    {
+      "id": "results.nested",
+      "layer": "results",
+      "title": "Paths and sub-selects",
+      "cases": [
+        "results.nested/path",
+        "results.nested/path-set",
+        "results.nested/deep",
+        "results.nested/mixed",
+        "results.nested/subselect",
+        "results.nested/subselect-single",
+        "results.nested/subselect-deep",
+        "results.nested/subselect-dates",
+        "results.nested/subselect-one",
+        "results.nested/siblings",
+        "results.nested/empty",
+        "results.nested/filtered",
+        "results.nested/filtered-text",
+        "results.nested/cast",
+        "results.nested/size",
+        "results.nested/list"
+      ]
+    },
+    {
+      "id": "results.rows",
+      "layer": "results",
+      "title": "One row, some rows, none",
+      "cases": [
+        "results.rows/for",
+        "results.rows/for-no-match",
+        "results.rows/for-all",
+        "results.rows/for-all-no-match",
+        "results.rows/one",
+        "results.rows/none",
+        "results.rows/sorted"
+      ]
+    },
+    {
+      "id": "results.grouped",
+      "layer": "results",
+      "title": "Grouped rows",
+      "cases": [
+        "results.grouped/count",
+        "results.grouped/two-keys",
+        "results.grouped/relation-key",
+        "results.grouped/dates",
+        "results.grouped/ordered",
+        "results.grouped/number-key",
+        "results.grouped/computed"
+      ]
+    },
+    {
+      "id": "results.scalars",
+      "layer": "results",
+      "title": "Count and ask",
+      "cases": [
+        "results.scalars/count",
+        "results.scalars/count-none",
+        "results.scalars/ask",
+        "results.scalars/ask-no",
+        "results.scalars/ask-shapeless",
+        "results.scalars/computed",
+        "results.scalars/computed-year",
+        "results.scalars/computed-boolean"
+      ]
+    },
+    {
+      "id": "results.writes",
+      "layer": "results",
+      "title": "What a write answers",
+      "cases": [
+        "results.writes/create",
+        "results.writes/create-prefixed",
+        "results.writes/update",
+        "results.writes/update-date",
+        "results.writes/update-unset",
+        "results.writes/update-replace",
+        "results.writes/update-replace-texts",
+        "results.writes/update-empty",
+        "results.writes/update-add-remove",
+        "results.writes/update-computed",
+        "results.writes/update-no-match",
+        "results.writes/update-all",
+        "results.writes/update-list",
+        "results.writes/upsert",
+        "results.writes/delete",
+        "results.writes/delete-no-match",
+        "results.writes/delete-all",
+        "results.writes/delete-where",
+        "results.writes/delete-shapeless"
+      ]
+    },
+    {
+      "id": "results.lenient",
+      "layer": "results",
+      "title": "Answers in another form that are read as well",
+      "cases": [
+        "results.lenient/date-as-text",
+        "results.lenient/day-as-text",
+        "results.lenient/extra-key",
+        "results.lenient/missing-key"
+      ]
+    },
+    {
+      "id": "results.misfits",
+      "layer": "results",
+      "title": "Answers that do not fit the query",
+      "cases": [
+        "results.misfits/text-for-number",
+        "results.misfits/fraction-for-integer",
+        "results.misfits/number-for-text",
+        "results.misfits/no-date",
+        "results.misfits/text-for-boolean",
+        "results.misfits/one-for-list",
+        "results.misfits/list-for-one",
+        "results.misfits/text-for-node",
+        "results.misfits/nested",
+        "results.misfits/no-id"
+      ]
+    },
+    {
+      "id": "store.methods",
+      "layer": "store",
+      "title": "Every query and the request it makes",
+      "cases": [
+        "store.methods/select",
+        "store.methods/count",
+        "store.methods/ask",
+        "store.methods/ask-shapeless",
+        "store.methods/create",
+        "store.methods/update",
+        "store.methods/upsert",
+        "store.methods/delete",
+        "store.methods/delete-shapeless",
+        "store.methods/graphs",
+        "store.methods/unicode",
+        "store.methods/triples",
+        "store.methods/terms"
+      ]
+    },
+    {
+      "id": "store.graphs",
+      "layer": "store",
+      "title": "Queries of whole graphs",
+      "cases": [
+        "store.graphs/create",
+        "store.graphs/patch",
+        "store.graphs/replace",
+        "store.graphs/drop",
+        "store.graphs/refused",
+        "store.graphs/no-method",
+        "store.graphs/other-code",
+        "store.graphs/unauthorized",
+        "store.graphs/failed"
+      ]
+    },
+    {
+      "id": "store.config",
+      "layer": "store",
+      "title": "Url and token",
+      "cases": [
+        "store.config/path",
+        "store.config/slashes",
+        "store.config/spaces",
+        "store.config/empty",
+        "store.config/blank",
+        "store.config/token",
+        "store.config/token-trimmed",
+        "store.config/token-blank"
+      ]
+    },
+    {
+      "id": "store.ping",
+      "layer": "store",
+      "title": "`init` asks the server whether it is there",
+      "cases": [
+        "store.ping/ping",
+        "store.ping/without-transactions",
+        "store.ping/other-supports",
+        "store.ping/no-object",
+        "store.ping/null",
+        "store.ping/once",
+        "store.ping/together",
+        "store.ping/again",
+        "store.ping/unauthorized",
+        "store.ping/unauthorized-text",
+        "store.ping/not-there",
+        "store.ping/failed",
+        "store.ping/failed-text",
+        "store.ping/no-json",
+        "store.ping/empty",
+        "store.ping/no-server",
+        "store.ping/closed"
+      ]
+    },
+    {
+      "id": "store.answers",
+      "layer": "store",
+      "title": "What becomes of an answer",
+      "cases": [
+        "store.answers/null",
+        "store.answers/empty",
+        "store.answers/no-json",
+        "store.answers/content-type",
+        "store.answers/created",
+        "store.answers/refused",
+        "store.answers/code",
+        "store.answers/text",
+        "store.answers/nothing-said",
+        "store.answers/other-json",
+        "store.answers/unauthorized",
+        "store.answers/not-found",
+        "store.answers/redirect",
+        "store.answers/redirect-ping",
+        "store.answers/closed"
+      ]
+    },
+    {
+      "id": "store.transactions",
+      "layer": "store",
+      "title": "Transactions",
+      "cases": [
+        "store.transactions/commit",
+        "store.transactions/rollback",
+        "store.transactions/before-ping",
+        "store.transactions/no-id",
+        "store.transactions/commit-refused",
+        "store.transactions/commit-lost"
+      ]
+    },
+    {
+      "id": "store.user-token",
+      "layer": "store",
+      "title": "The token of the signed-in user",
+      "cases": [
+        "store.user-token/sent",
+        "store.user-token/none",
+        "store.user-token/system",
+        "store.user-token/off",
+        "store.user-token/off-text",
+        "store.user-token/incomplete",
+        "store.user-token/fails"
+      ]
+    },
+    {
+      "id": "routing.shapes",
+      "layer": "routing",
+      "title": "The store of a shape",
+      "cases": [
+        "routing.shapes/default",
+        "routing.shapes/no-store",
+        "routing.shapes/pin",
+        "routing.shapes/pin-without-default",
+        "routing.shapes/writes",
+        "routing.shapes/inherited",
+        "routing.shapes/nearest",
+        "routing.shapes/not-upwards",
+        "routing.shapes/pin-again",
+        "routing.shapes/unpin",
+        "routing.shapes/unpin-subclass",
+        "routing.shapes/stores",
+        "routing.shapes/relation",
+        "routing.shapes/named",
+        "routing.shapes/fails",
+        "routing.shapes/nobody"
+      ]
+    },
+    {
+      "id": "routing.shapeless",
+      "layer": "routing",
+      "title": "Queries without a shape",
+      "cases": [
+        "routing.shapeless/ask",
+        "routing.shapeless/ask-first",
+        "routing.shapeless/ask-none",
+        "routing.shapeless/ask-order",
+        "routing.shapeless/ask-fails",
+        "routing.shapeless/ask-undeclared",
+        "routing.shapeless/ask-named",
+        "routing.shapeless/delete",
+        "routing.shapeless/delete-several",
+        "routing.shapeless/delete-named",
+        "routing.shapeless/delete-undeclared"
+      ]
+    },
+    {
+      "id": "routing.features",
+      "layer": "routing",
+      "title": "What a store must list before it is sent",
+      "cases": [
+        "routing.features/group-by",
+        "routing.features/min-max",
+        "routing.features/named",
+        "routing.features/baseline",
+        "routing.features/triples",
+        "routing.features/one-of-two"
+      ]
+    },
+    {
+      "id": "routing.ask",
+      "layer": "routing",
+      "title": "Ask, and stores that do not know it",
+      "cases": [
+        "routing.ask/as-select",
+        "routing.ask/no-boolean"
+      ]
+    },
+    {
+      "id": "routing.count",
+      "layer": "routing",
+      "title": "Answers to a count",
+      "cases": [
+        "routing.count/numbers",
+        "routing.count/refused"
+      ]
+    },
+    {
+      "id": "routing.triples",
+      "layer": "routing",
+      "title": "Triples and terms from several stores",
+      "cases": [
+        "routing.triples/node",
+        "routing.triples/terms",
+        "routing.triples/record-class"
+      ]
+    },
+    {
+      "id": "routing.graphs",
+      "layer": "routing",
+      "title": "Queries of whole graphs",
+      "cases": [
+        "routing.graphs/default",
+        "routing.graphs/pinned",
+        "routing.graphs/inherited",
+        "routing.graphs/no-method"
+      ]
+    },
+    {
+      "id": "routing.transactions",
+      "layer": "routing",
+      "title": "Transactions",
+      "cases": [
+        "routing.transactions/commit",
+        "routing.transactions/rollback",
+        "routing.transactions/empty",
+        "routing.transactions/own-id",
+        "routing.transactions/two-stores",
+        "routing.transactions/unsupported",
+        "routing.transactions/mixed",
+        "routing.transactions/query-fails",
+        "routing.transactions/refused-query",
+        "routing.transactions/begin-fails",
+        "routing.transactions/begin-without-id",
+        "routing.transactions/commit-fails",
+        "routing.transactions/commit-fails-later",
+        "routing.transactions/rollback-fails",
+        "routing.transactions/after-commit",
+        "routing.transactions/rollback-twice",
+        "routing.transactions/nested",
+        "routing.transactions/not-for",
+        "routing.transactions/shapeless",
+        "routing.transactions/shapeless-two-stores",
+        "routing.transactions/block",
+        "routing.transactions/block-throws",
+        "routing.transactions/block-failed",
+        "routing.transactions/block-ended"
+      ]
     }
   ]
 }

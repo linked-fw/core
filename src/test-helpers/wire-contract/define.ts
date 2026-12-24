@@ -56,3 +56,12 @@ export const refused = (id: string, title: string, run: () => unknown, note?: st
   run,
   note,
 });
+
+/** A feature whose cases are data and not calls: they name a query of the `dsl` layer by its id. */
+export interface DataFeature<Case extends {id: string}> {
+  id: string;
+  title: string;
+  cases: Case[];
+}
+
+export const dataFeature = <Case extends {id: string}>(id: string, title: string, cases: Case[]): DataFeature<Case> => ({id, title, cases});

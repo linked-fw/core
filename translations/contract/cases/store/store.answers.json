@@ -1,0 +1,705 @@
+{
+  "feature": "store.answers",
+  "title": "What becomes of an answer",
+  "cases": [
+    {
+      "id": "store.answers/null",
+      "title": "`null` is a value",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.target/string",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "null"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "store.answers/empty",
+      "title": "an empty body is no value",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "nothing": true
+        },
+        {
+          "call": "query",
+          "query": "update/several",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/updateQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+              },
+              "answer": {
+                "status": 204
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "nothing": true
+        }
+      ]
+    },
+    {
+      "id": "store.answers/no-json",
+      "title": "a body that is not JSON",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "ok"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with a body that is not JSON",
+            "url": "{base}",
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/content-type",
+      "title": "the type of the answer does not matter",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "[]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "store.answers/created",
+      "title": "every status of success",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "create/with-id",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}]}"
+              },
+              "answer": {
+                "status": 201,
+                "body": "{\"id\":\"linked://tmp/entities/p1\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/refused",
+      "title": "a status with `error`",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 400,
+                "body": "{\"error\":\"Invalid query\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 400: Invalid query",
+            "url": "{base}",
+            "status": 400
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/code",
+      "title": "a status with `error` and `code`",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 409,
+                "body": "{\"error\":\"The transaction is gone\",\"code\":\"transaction-unknown\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 409 (transaction-unknown): The transaction is gone",
+            "url": "{base}",
+            "status": 409,
+            "code": "transaction-unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/text",
+      "title": "a status with text",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 500,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Oops"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 500: Oops",
+            "url": "{base}",
+            "status": 500
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/nothing-said",
+      "title": "a status without a body",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 500,
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 500: Internal Server Error",
+            "url": "{base}",
+            "status": 500
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/other-json",
+      "title": "a status with other JSON",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 400,
+                "body": "{\"message\":\"x\",\"code\":7}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 400: Bad Request",
+            "url": "{base}",
+            "status": 400
+          }
+        },
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 400,
+                "body": "\"no\""
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 400: no",
+            "url": "{base}",
+            "status": 400
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/unauthorized",
+      "title": "401 and 403",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 401,
+                "body": "{\"error\":\"no token\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnauthorizedError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 401: no token",
+            "url": "{base}",
+            "status": 401
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/with-id",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}]}"
+              },
+              "answer": {
+                "status": 403,
+                "body": "{\"error\":\"read only\",\"code\":\"read-only\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnauthorizedError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 403 (read-only): read only",
+            "url": "{base}",
+            "status": 403,
+            "code": "read-only"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/not-found",
+      "title": "404 and 503 are plain errors here",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 404,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Not Found"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 404: Not Found",
+            "url": "{base}",
+            "status": 404
+          }
+        },
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 503,
+                "body": "{\"error\":\"busy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 503: busy",
+            "url": "{base}",
+            "status": 503
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/redirect",
+      "title": "a redirect is not followed",
+      "config": {
+        "url": "{base}",
+        "token": "secret-1"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json",
+                  "authorization": "Bearer secret-1"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 302,
+                "headers": {
+                  "location": "{base}/elsewhere"
+                },
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 302: Found",
+            "url": "{base}",
+            "status": 302
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/redirect-ping",
+      "title": "nor from `init`",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 307,
+                "headers": {
+                  "location": "{base}/elsewhere"
+                },
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: the data server at {base} answered ping with 307: Temporary Redirect",
+            "url": "{base}",
+            "status": 307
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.answers/closed",
+      "title": "the connection is cut: nothing is sent again",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "create/with-id",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}]}"
+              },
+              "answer": "closed"
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
+            "url": "{base}",
+            "status": 0
+          }
+        }
+      ]
+    }
+  ]
+}

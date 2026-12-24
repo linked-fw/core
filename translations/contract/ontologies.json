@@ -1,0 +1,840 @@
+{
+  "vocabularies": [
+    {
+      "name": "rdf",
+      "namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+      "suggestedPrefix": "rdf",
+      "registered": false,
+      "terms": [
+        {
+          "name": "langString",
+          "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
+        },
+        {
+          "name": "type",
+          "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+        },
+        {
+          "name": "Property",
+          "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#Property"
+        },
+        {
+          "name": "List",
+          "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#List"
+        },
+        {
+          "name": "rest",
+          "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"
+        },
+        {
+          "name": "first",
+          "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#first"
+        },
+        {
+          "name": "nil",
+          "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"
+        },
+        {
+          "name": "JSON",
+          "iri": "http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON"
+        }
+      ]
+    },
+    {
+      "name": "rdfs",
+      "namespace": "http://www.w3.org/2000/01/rdf-schema#",
+      "suggestedPrefix": "rdfs",
+      "registered": false,
+      "terms": [
+        {
+          "name": "subPropertyOf",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#subPropertyOf"
+        },
+        {
+          "name": "subClassOf",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#subClassOf"
+        },
+        {
+          "name": "range",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#range"
+        },
+        {
+          "name": "isDefinedBy",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#isDefinedBy"
+        },
+        {
+          "name": "label",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#label"
+        },
+        {
+          "name": "comment",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#comment"
+        },
+        {
+          "name": "Literal",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#Literal"
+        },
+        {
+          "name": "Datatype",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#Datatype"
+        },
+        {
+          "name": "Class",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#Class"
+        },
+        {
+          "name": "Resource",
+          "iri": "http://www.w3.org/2000/01/rdf-schema#Resource"
+        }
+      ]
+    },
+    {
+      "name": "xsd",
+      "namespace": "http://www.w3.org/2001/XMLSchema#",
+      "suggestedPrefix": "xsd",
+      "registered": false,
+      "terms": [
+        {
+          "name": "string",
+          "iri": "http://www.w3.org/2001/XMLSchema#string"
+        },
+        {
+          "name": "boolean",
+          "iri": "http://www.w3.org/2001/XMLSchema#boolean"
+        },
+        {
+          "name": "date",
+          "iri": "http://www.w3.org/2001/XMLSchema#date"
+        },
+        {
+          "name": "integer",
+          "iri": "http://www.w3.org/2001/XMLSchema#integer"
+        },
+        {
+          "name": "float",
+          "iri": "http://www.w3.org/2001/XMLSchema#float"
+        },
+        {
+          "name": "double",
+          "iri": "http://www.w3.org/2001/XMLSchema#double"
+        },
+        {
+          "name": "time",
+          "iri": "http://www.w3.org/2001/XMLSchema#time"
+        },
+        {
+          "name": "duration",
+          "iri": "http://www.w3.org/2001/XMLSchema#duration"
+        },
+        {
+          "name": "decimal",
+          "iri": "http://www.w3.org/2001/XMLSchema#decimal"
+        },
+        {
+          "name": "gYear",
+          "iri": "http://www.w3.org/2001/XMLSchema#gYear"
+        },
+        {
+          "name": "long",
+          "iri": "http://www.w3.org/2001/XMLSchema#long"
+        },
+        {
+          "name": "dateTime",
+          "iri": "http://www.w3.org/2001/XMLSchema#dateTime"
+        }
+      ]
+    },
+    {
+      "name": "shacl",
+      "namespace": "http://www.w3.org/ns/shacl#",
+      "suggestedPrefix": "sh",
+      "registered": false,
+      "terms": [
+        {
+          "name": "class",
+          "iri": "http://www.w3.org/ns/shacl#class"
+        },
+        {
+          "name": "datatype",
+          "iri": "http://www.w3.org/ns/shacl#datatype"
+        },
+        {
+          "name": "declare",
+          "iri": "http://www.w3.org/ns/shacl#declare"
+        },
+        {
+          "name": "in",
+          "iri": "http://www.w3.org/ns/shacl#in"
+        },
+        {
+          "name": "maxCount",
+          "iri": "http://www.w3.org/ns/shacl#maxCount"
+        },
+        {
+          "name": "minCount",
+          "iri": "http://www.w3.org/ns/shacl#minCount"
+        },
+        {
+          "name": "name",
+          "iri": "http://www.w3.org/ns/shacl#name"
+        },
+        {
+          "name": "description",
+          "iri": "http://www.w3.org/ns/shacl#description"
+        },
+        {
+          "name": "node",
+          "iri": "http://www.w3.org/ns/shacl#node"
+        },
+        {
+          "name": "NodeShape",
+          "iri": "http://www.w3.org/ns/shacl#NodeShape"
+        },
+        {
+          "name": "optional",
+          "iri": "http://www.w3.org/ns/shacl#optional"
+        },
+        {
+          "name": "Parameter",
+          "iri": "http://www.w3.org/ns/shacl#Parameter"
+        },
+        {
+          "name": "PrefixDeclaration",
+          "iri": "http://www.w3.org/ns/shacl#PrefixDeclaration"
+        },
+        {
+          "name": "path",
+          "iri": "http://www.w3.org/ns/shacl#path"
+        },
+        {
+          "name": "prefix",
+          "iri": "http://www.w3.org/ns/shacl#prefix"
+        },
+        {
+          "name": "property",
+          "iri": "http://www.w3.org/ns/shacl#property"
+        },
+        {
+          "name": "PropertyShape",
+          "iri": "http://www.w3.org/ns/shacl#PropertyShape"
+        },
+        {
+          "name": "Shape",
+          "iri": "http://www.w3.org/ns/shacl#Shape"
+        },
+        {
+          "name": "targetClass",
+          "iri": "http://www.w3.org/ns/shacl#targetClass"
+        },
+        {
+          "name": "targetNode",
+          "iri": "http://www.w3.org/ns/shacl#targetNode"
+        },
+        {
+          "name": "targetObjectsOf",
+          "iri": "http://www.w3.org/ns/shacl#targetObjectsOf"
+        },
+        {
+          "name": "qualifiedValueShape",
+          "iri": "http://www.w3.org/ns/shacl#qualifiedValueShape"
+        },
+        {
+          "name": "qualifiedMaxCount",
+          "iri": "http://www.w3.org/ns/shacl#qualifiedMaxCount"
+        },
+        {
+          "name": "qualifiedMinCount",
+          "iri": "http://www.w3.org/ns/shacl#qualifiedMinCount"
+        },
+        {
+          "name": "targetSubjectsOf",
+          "iri": "http://www.w3.org/ns/shacl#targetSubjectsOf"
+        },
+        {
+          "name": "or",
+          "iri": "http://www.w3.org/ns/shacl#or"
+        },
+        {
+          "name": "and",
+          "iri": "http://www.w3.org/ns/shacl#and"
+        },
+        {
+          "name": "not",
+          "iri": "http://www.w3.org/ns/shacl#not"
+        },
+        {
+          "name": "xone",
+          "iri": "http://www.w3.org/ns/shacl#xone"
+        },
+        {
+          "name": "flags",
+          "iri": "http://www.w3.org/ns/shacl#flags"
+        },
+        {
+          "name": "deactivated",
+          "iri": "http://www.w3.org/ns/shacl#deactivated"
+        },
+        {
+          "name": "severity",
+          "iri": "http://www.w3.org/ns/shacl#severity"
+        },
+        {
+          "name": "PropertyGroup",
+          "iri": "http://www.w3.org/ns/shacl#PropertyGroup"
+        },
+        {
+          "name": "BlankNode",
+          "iri": "http://www.w3.org/ns/shacl#BlankNode"
+        },
+        {
+          "name": "IRI",
+          "iri": "http://www.w3.org/ns/shacl#IRI"
+        },
+        {
+          "name": "Literal",
+          "iri": "http://www.w3.org/ns/shacl#Literal"
+        },
+        {
+          "name": "BlankNodeOrIRI",
+          "iri": "http://www.w3.org/ns/shacl#BlankNodeOrIRI"
+        },
+        {
+          "name": "BlankNodeOrLiteral",
+          "iri": "http://www.w3.org/ns/shacl#BlankNodeOrLiteral"
+        },
+        {
+          "name": "IRIOrLiteral",
+          "iri": "http://www.w3.org/ns/shacl#IRIOrLiteral"
+        },
+        {
+          "name": "nodeKind",
+          "iri": "http://www.w3.org/ns/shacl#nodeKind"
+        },
+        {
+          "name": "inList",
+          "iri": "http://www.w3.org/ns/shacl#inList"
+        },
+        {
+          "name": "equals",
+          "iri": "http://www.w3.org/ns/shacl#equals"
+        },
+        {
+          "name": "disjoint",
+          "iri": "http://www.w3.org/ns/shacl#disjoint"
+        },
+        {
+          "name": "hasValue",
+          "iri": "http://www.w3.org/ns/shacl#hasValue"
+        },
+        {
+          "name": "defaultValue",
+          "iri": "http://www.w3.org/ns/shacl#defaultValue"
+        },
+        {
+          "name": "order",
+          "iri": "http://www.w3.org/ns/shacl#order"
+        },
+        {
+          "name": "group",
+          "iri": "http://www.w3.org/ns/shacl#group"
+        },
+        {
+          "name": "closed",
+          "iri": "http://www.w3.org/ns/shacl#closed"
+        },
+        {
+          "name": "ignoredProperties",
+          "iri": "http://www.w3.org/ns/shacl#ignoredProperties"
+        },
+        {
+          "name": "languageIn",
+          "iri": "http://www.w3.org/ns/shacl#languageIn"
+        },
+        {
+          "name": "lessThan",
+          "iri": "http://www.w3.org/ns/shacl#lessThan"
+        },
+        {
+          "name": "lessThanOrEquals",
+          "iri": "http://www.w3.org/ns/shacl#lessThanOrEquals"
+        },
+        {
+          "name": "maxExclusive",
+          "iri": "http://www.w3.org/ns/shacl#maxExclusive"
+        },
+        {
+          "name": "maxInclusive",
+          "iri": "http://www.w3.org/ns/shacl#maxInclusive"
+        },
+        {
+          "name": "maxLength",
+          "iri": "http://www.w3.org/ns/shacl#maxLength"
+        },
+        {
+          "name": "minExclusive",
+          "iri": "http://www.w3.org/ns/shacl#minExclusive"
+        },
+        {
+          "name": "minInclusive",
+          "iri": "http://www.w3.org/ns/shacl#minInclusive"
+        },
+        {
+          "name": "minLength",
+          "iri": "http://www.w3.org/ns/shacl#minLength"
+        },
+        {
+          "name": "pattern",
+          "iri": "http://www.w3.org/ns/shacl#pattern"
+        },
+        {
+          "name": "uniqueLang",
+          "iri": "http://www.w3.org/ns/shacl#uniqueLang"
+        },
+        {
+          "name": "ValidationReport",
+          "iri": "http://www.w3.org/ns/shacl#ValidationReport"
+        },
+        {
+          "name": "conforms",
+          "iri": "http://www.w3.org/ns/shacl#conforms"
+        },
+        {
+          "name": "ValidationResult",
+          "iri": "http://www.w3.org/ns/shacl#ValidationResult"
+        },
+        {
+          "name": "focusNode",
+          "iri": "http://www.w3.org/ns/shacl#focusNode"
+        },
+        {
+          "name": "sourceShape",
+          "iri": "http://www.w3.org/ns/shacl#sourceShape"
+        },
+        {
+          "name": "resultSeverity",
+          "iri": "http://www.w3.org/ns/shacl#resultSeverity"
+        },
+        {
+          "name": "resultPath",
+          "iri": "http://www.w3.org/ns/shacl#resultPath"
+        },
+        {
+          "name": "value",
+          "iri": "http://www.w3.org/ns/shacl#value"
+        },
+        {
+          "name": "message",
+          "iri": "http://www.w3.org/ns/shacl#message"
+        },
+        {
+          "name": "resultMessage",
+          "iri": "http://www.w3.org/ns/shacl#resultMessage"
+        },
+        {
+          "name": "detail",
+          "iri": "http://www.w3.org/ns/shacl#detail"
+        },
+        {
+          "name": "Violation",
+          "iri": "http://www.w3.org/ns/shacl#Violation"
+        },
+        {
+          "name": "sourceConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#sourceConstraintComponent"
+        },
+        {
+          "name": "ClassConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#ClassConstraintComponent"
+        },
+        {
+          "name": "NodeConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#NodeConstraintComponent"
+        },
+        {
+          "name": "DatatypeConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#DatatypeConstraintComponent"
+        },
+        {
+          "name": "MinLengthConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#MinLengthConstraintComponent"
+        },
+        {
+          "name": "MaxLengthConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#MaxLengthConstraintComponent"
+        },
+        {
+          "name": "MinCountConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#MinCountConstraintComponent"
+        },
+        {
+          "name": "MaxCountConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#MaxCountConstraintComponent"
+        },
+        {
+          "name": "MinInclusiveConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#MinInclusiveConstraintComponent"
+        },
+        {
+          "name": "MaxInclusiveConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#MaxInclusiveConstraintComponent"
+        },
+        {
+          "name": "MinExclusiveConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#MinExclusiveConstraintComponent"
+        },
+        {
+          "name": "MaxExclusiveConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#MaxExclusiveConstraintComponent"
+        },
+        {
+          "name": "PatternConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#PatternConstraintComponent"
+        },
+        {
+          "name": "InConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#InConstraintComponent"
+        },
+        {
+          "name": "NodeKindConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#NodeKindConstraintComponent"
+        },
+        {
+          "name": "ClosedConstraintComponent",
+          "iri": "http://www.w3.org/ns/shacl#ClosedConstraintComponent"
+        },
+        {
+          "name": "Warning",
+          "iri": "http://www.w3.org/ns/shacl#Warning"
+        },
+        {
+          "name": "Info",
+          "iri": "http://www.w3.org/ns/shacl#Info"
+        },
+        {
+          "name": "AbstractResult",
+          "iri": "http://www.w3.org/ns/shacl#AbstractResult"
+        },
+        {
+          "name": "result",
+          "iri": "http://www.w3.org/ns/shacl#result"
+        },
+        {
+          "name": "alternativePath",
+          "iri": "http://www.w3.org/ns/shacl#alternativePath"
+        },
+        {
+          "name": "inversePath",
+          "iri": "http://www.w3.org/ns/shacl#inversePath"
+        },
+        {
+          "name": "zeroOrMorePath",
+          "iri": "http://www.w3.org/ns/shacl#zeroOrMorePath"
+        },
+        {
+          "name": "oneOrMorePath",
+          "iri": "http://www.w3.org/ns/shacl#oneOrMorePath"
+        },
+        {
+          "name": "zeroOrOnePath",
+          "iri": "http://www.w3.org/ns/shacl#zeroOrOnePath"
+        }
+      ]
+    },
+    {
+      "name": "owl",
+      "namespace": "http://www.w3.org/2002/07/owl",
+      "suggestedPrefix": "owl",
+      "registered": false,
+      "terms": [
+        {
+          "name": "ObjectProperty",
+          "iri": "http://www.w3.org/2002/07/owl#ObjectProperty"
+        },
+        {
+          "name": "DataProperty",
+          "iri": "http://www.w3.org/2002/07/owl#DataProperty"
+        },
+        {
+          "name": "equivalentClass",
+          "iri": "http://www.w3.org/2002/07/owl#equivalentClass"
+        }
+      ]
+    },
+    {
+      "name": "prov",
+      "namespace": "http://www.w3.org/ns/prov#",
+      "suggestedPrefix": "prov",
+      "registered": false,
+      "terms": [
+        {
+          "name": "wasAttributedTo",
+          "iri": "http://www.w3.org/ns/prov#wasAttributedTo"
+        }
+      ]
+    },
+    {
+      "name": "sd",
+      "namespace": "http://www.w3.org/ns/sparql-service-description#",
+      "suggestedPrefix": "sd",
+      "registered": false,
+      "terms": [
+        {
+          "name": "NamedGraph",
+          "iri": "http://www.w3.org/ns/sparql-service-description#NamedGraph"
+        },
+        {
+          "name": "name",
+          "iri": "http://www.w3.org/ns/sparql-service-description#name"
+        }
+      ]
+    },
+    {
+      "name": "core",
+      "namespace": "https://linked.cm/ont/core/",
+      "suggestedPrefix": "core",
+      "registered": true,
+      "terms": [
+        {
+          "name": "Package",
+          "iri": "https://linked.cm/ont/core/Package"
+        },
+        {
+          "name": "OntologyPackage",
+          "iri": "https://linked.cm/ont/core/OntologyPackage"
+        },
+        {
+          "name": "AssetPackage",
+          "iri": "https://linked.cm/ont/core/AssetPackage"
+        },
+        {
+          "name": "ShapeClass",
+          "iri": "https://linked.cm/ont/core/ShapeClass"
+        },
+        {
+          "name": "definesShape",
+          "iri": "https://linked.cm/ont/core/definesShape"
+        },
+        {
+          "name": "module",
+          "iri": "https://linked.cm/ont/core/module"
+        },
+        {
+          "name": "usesShapeClass",
+          "iri": "https://linked.cm/ont/core/usesShapeClass"
+        },
+        {
+          "name": "editInline",
+          "iri": "https://linked.cm/ont/core/editInline"
+        },
+        {
+          "name": "isExtending",
+          "iri": "https://linked.cm/ont/core/isExtending"
+        },
+        {
+          "name": "contains",
+          "iri": "https://linked.cm/ont/core/contains"
+        },
+        {
+          "name": "dependent",
+          "iri": "https://linked.cm/ont/core/dependent"
+        },
+        {
+          "name": "PathNode",
+          "iri": "https://linked.cm/ont/core/PathNode"
+        },
+        {
+          "name": "displayRank",
+          "iri": "https://linked.cm/ont/core/displayRank"
+        },
+        {
+          "name": "displayHidden",
+          "iri": "https://linked.cm/ont/core/displayHidden"
+        },
+        {
+          "name": "generated",
+          "iri": "https://linked.cm/ont/core/generated"
+        },
+        {
+          "name": "generatedShape",
+          "iri": "https://linked.cm/ont/core/generatedShape"
+        },
+        {
+          "name": "shapeHash",
+          "iri": "https://linked.cm/ont/core/shapeHash"
+        },
+        {
+          "name": "sharedTargetClass",
+          "iri": "https://linked.cm/ont/core/sharedTargetClass"
+        },
+        {
+          "name": "OntologySync",
+          "iri": "https://linked.cm/ont/core/OntologySync"
+        },
+        {
+          "name": "ontologyHash",
+          "iri": "https://linked.cm/ont/core/ontologyHash"
+        },
+        {
+          "name": "OntologyStatus",
+          "iri": "https://linked.cm/ont/core/OntologyStatus"
+        },
+        {
+          "name": "Draft",
+          "iri": "https://linked.cm/ont/core/Draft"
+        },
+        {
+          "name": "ReadyForReview",
+          "iri": "https://linked.cm/ont/core/ReadyForReview"
+        },
+        {
+          "name": "Published",
+          "iri": "https://linked.cm/ont/core/Published"
+        },
+        {
+          "name": "OntologyGraph",
+          "iri": "https://linked.cm/ont/core/OntologyGraph"
+        },
+        {
+          "name": "ShapesGraph",
+          "iri": "https://linked.cm/ont/core/ShapesGraph"
+        },
+        {
+          "name": "DraftGraph",
+          "iri": "https://linked.cm/ont/core/DraftGraph"
+        },
+        {
+          "name": "contentHash",
+          "iri": "https://linked.cm/ont/core/contentHash"
+        },
+        {
+          "name": "feedsHierarchy",
+          "iri": "https://linked.cm/ont/core/feedsHierarchy"
+        },
+        {
+          "name": "package",
+          "iri": "https://linked.cm/ont/core/package"
+        },
+        {
+          "name": "version",
+          "iri": "https://linked.cm/ont/core/version"
+        },
+        {
+          "name": "packageHash",
+          "iri": "https://linked.cm/ont/core/packageHash"
+        },
+        {
+          "name": "Component",
+          "iri": "https://linked.cm/ont/core/Component"
+        },
+        {
+          "name": "SetComponent",
+          "iri": "https://linked.cm/ont/core/SetComponent"
+        },
+        {
+          "name": "ComponentsGraph",
+          "iri": "https://linked.cm/ont/core/ComponentsGraph"
+        },
+        {
+          "name": "definesComponent",
+          "iri": "https://linked.cm/ont/core/definesComponent"
+        },
+        {
+          "name": "exportName",
+          "iri": "https://linked.cm/ont/core/exportName"
+        },
+        {
+          "name": "startShape",
+          "iri": "https://linked.cm/ont/core/startShape"
+        },
+        {
+          "name": "queryShape",
+          "iri": "https://linked.cm/ont/core/queryShape"
+        },
+        {
+          "name": "query",
+          "iri": "https://linked.cm/ont/core/query"
+        },
+        {
+          "name": "commit",
+          "iri": "https://linked.cm/ont/core/commit"
+        }
+      ]
+    }
+  ],
+  "graphs": [
+    {
+      "name": "default",
+      "iri": "https://linked.cm/pkg/core/graph/default"
+    },
+    {
+      "name": "union",
+      "iri": "https://linked.cm/pkg/core/graph/union"
+    },
+    {
+      "name": "allOntologies",
+      "iri": "https://linked.cm/pkg/core/graph/all-ontologies"
+    },
+    {
+      "name": "allShapes",
+      "iri": "https://linked.cm/pkg/core/graph/all-shapes"
+    },
+    {
+      "name": "registry",
+      "iri": "https://linked.cm/pkg/core/graph/registry"
+    }
+  ],
+  "reserved": [
+    "arguments",
+    "await",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "debugger",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "enum",
+    "eval",
+    "export",
+    "extends",
+    "false",
+    "finally",
+    "for",
+    "function",
+    "if",
+    "implements",
+    "import",
+    "in",
+    "instanceof",
+    "interface",
+    "let",
+    "new",
+    "null",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "static",
+    "super",
+    "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typeof",
+    "var",
+    "void",
+    "while",
+    "with",
+    "yield",
+    "__esModule",
+    "exports",
+    "module",
+    "require"
+  ]
+}

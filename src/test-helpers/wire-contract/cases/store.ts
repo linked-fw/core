@@ -1,0 +1,133 @@
+/** The `store` layer: a store that sends each query to a data server. */
+import {type DataFeature, dataFeature} from '../define';
+import type {Answer, StoreCaseDefinition, StoreStep, UserToken} from '../store';
+
+const json = (value: unknown, status = 200): Answer => ({status, body: JSON.stringify(value)});
+const text = (status: number, body: string, headers: Record<string, string> = {'content-type': 'text/plain'}): Answer => ({status, headers, body});
+
+const PONG = json({ok: true, supports: ['transactions']});
+const SELECT = 'select.fields/literal';
+const ROWS = json([{id: 'linked://tmp/entities/p1', name: 'Semmy'}]);
+
+const init = (...answers: Answer[]): StoreStep => ({call: 'init', answers});
+const query = (id: string, ...answers: Answer[]): StoreStep => ({call: 'query', query: id, answers});
+const begin = (...answers: Answer[]): StoreStep => ({call: 'beginTransaction', answers});
+const commit = (id: string, ...answers: Answer[]): StoreStep => ({call: 'commit', args: [id], answers});
+const rollback = (id: string, ...answers: Answer[]): StoreStep => ({call: 'rollback', args: [id], answers});
+
+const BASE = {url: '{base}'};
+const store = (
+  id: string,
+  title: string,
+  steps: StoreStep[],
+  {config = BASE, ...rest}: {config?: StoreCaseDefinition['config']; userToken?: UserToken; note?: string} = {},
+): StoreCaseDefinition => ({id, title, config, ...rest, steps});
+
+const TOKENS = {'x-linked-user-token': 'user-token', DPoP: 'proof'};
+const created = json({id: 'linked://tmp/entities/p1', name: 'Semmy'});
+const refusal = (code: string, status = 400): Answer => json({error: 'refused', code}, status);
+
+export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
+  dataFeature('store.methods', 'Every query and the request it makes', [
+    store('select', 'a select', [query(SELECT, ROWS)]),
+    store('count', 'a count', [query('count/where', json(3))]),
+    store('ask', 'an ask', [query('ask/by-id', json(true))]),
+    store('ask-shapeless', 'an ask without a shape', [query('ask/shapeless', json(false))]),
+    store('create', 'a create', [query('create/with-id', created)]),
+    store('update', 'an update', [query('update/several', created)]),
+    store('upsert', 'an upsert is an update', [query('upsert/one', created)]),
+    store('delete', 'a delete', [query('delete/several', json({deleted: [{id: 'linked://tmp/entities/p1'}], count: 1}))]),
+    store('delete-shapeless', 'a delete without a shape', [query('delete.shapeless/one', json({deleted: [], count: 0}))], {
+      note: 'The store sends it. Core refuses it before, since the store does not list `shapelessDelete` (`routing.shapeless/delete-undeclared`).',
+    }),
+    store('graphs', 'a select of two graphs', [query('select.graphs/several', ROWS)]),
+    store('unicode', 'a body in UTF-8', [query('values.strings/unicode', created)]),
+    store('triples', 'a read of triples is refused unsent', [query('triples/node')]),
+    store('terms', 'so is one of terms', [query('triples.terms/objects')]),
+  ]),
+  dataFeature('store.graphs', 'Queries of whole graphs', [
+    store('create', 'a create', [query('graph-queries/create', json({graph: 'https://example.org/g', changed: true}))]),
+    store('patch', 'a patch', [query('graph-queries/patch-both', json({graph: 'https://example.org/g', changed: true}))]),
+    store('replace', 'a replace', [query('graph-queries/replace', json({graph: 'https://example.org/g', changed: false}))]),
+    store('drop', 'a drop', [query('graph-queries/drop', json({graph: 'https://example.org/g', changed: true}))]),
+    store('refused', 'the codes that are a refusal of the graph query', [
+      query('graph-queries/drop', refusal('graph-not-registered')),
+      query('graph-queries/drop', refusal('graph-name-read-only')),
+      query('graph-queries/create', refusal('graph-exists', 409)),
+      query('graph-queries/drop', refusal('unsupported-query-kind', 501)),
+    ]),
+    store('no-method', '404 or 501 without a code: the server has no graph queries', [
+      query('graph-queries/drop', text(404, 'Not Found')),
+      query('graph-queries/drop', json({error: 'no such method'}, 501)),
+    ]),
+    store('other-code', 'another code is an ordinary error', [
+      query('graph-queries/drop', refusal('graph-not-routed')),
+      query('graph-queries/drop', refusal('other', 404)),
+    ]),
+    store('unauthorized', 'a refused token stays that', [query('graph-queries/drop', refusal('no-access', 403))]),
+    store('failed', 'a failing server', [query('graph-queries/drop', json({error: 'internal server error'}, 500))]),
+  ]),
+  dataFeature('store.config', 'Url and token', [
+    store('path', 'a url with a path', [query(SELECT, ROWS)], {config: {url: '{base}/data/api'}}),
+    store('slashes', 'slashes at the end are dropped', [query(SELECT, ROWS)], {config: {url: '{base}/data///'}}),
+    store('spaces', 'so is white space around it', [query(SELECT, ROWS)], {config: {url: ' \t{base}/data/ \n'}}),
+    store('empty', 'an empty url: nothing is sent, and it says so', [init(), query(SELECT), query('create/with-id'), begin()], {config: {url: ''}}),
+    store('blank', 'also when only spaces and slashes are left', [init()], {config: {url: ' // '}}),
+    store('token', 'a token', [init(PONG), query(SELECT, ROWS)], {config: {url: '{base}', token: 'secret-1'}}),
+    store('token-trimmed', 'white space around the token', [query(SELECT, ROWS)], {config: {url: '{base}', token: ' secret-1\n'}}),
+    store('token-blank', 'an empty token is none', [query(SELECT, ROWS)], {config: {url: '{base}', token: '  '}}),
+  ]),
+  dataFeature('store.ping', '`init` asks the server whether it is there', [
+    store('ping', 'the answer is the info, and lists transactions', [init(json({ok: true, dataset: 'main', supports: ['transactions']}))]),
+    store('without-transactions', 'a server that holds none', [init(json({ok: true}))]),
+    store('other-supports', 'only transactions are taken from the list', [init(json({ok: true, supports: ['groupBy', 'min']}))]),
+    store('no-object', 'an answer that is no object is an empty info', [init(json(['ok']))]),
+    store('null', 'also `null`', [init(json(null))]),
+    store('once', 'a success is remembered', [init(PONG), init()]),
+    store('together', 'two calls at once make one request', [{call: 'init', together: 2, answers: [PONG]}]),
+    store('again', 'a failure is not', [init(json({error: 'starting'}, 503)), init(PONG), init()]),
+    store('unauthorized', '401 and 403', [init(json({error: 'no token'}, 401)), init(json({error: 'wrong token', code: 'no-access'}, 403))]),
+    store('unauthorized-text', '401 without JSON', [init(text(401, 'Unauthorized'))]),
+    store('not-there', 'statuses that say nothing answers there', [404, 501, 502, 503, 504].map((status) => init(json({error: 'gone'}, status)))),
+    store('failed', 'another status with JSON is an error of a server that is there', [init(json({error: 'internal server error'}, 500))]),
+    store('failed-text', 'and without JSON it is no data server', [init(text(500, 'Oops'))]),
+    store('no-json', 'a page instead of an answer', [init(text(200, '<html></html>', {'content-type': 'text/html'}))]),
+    store('empty', 'an empty answer', [init({status: 200, body: ''})]),
+    store('no-server', 'nothing listens', [init(), query(SELECT)], {config: {url: '{closed}'}}),
+    store('closed', 'the connection is cut', [init('closed')]),
+  ]),
+  dataFeature('store.answers', 'What becomes of an answer', [
+    store('null', '`null` is a value', [query('select.target/string', json(null))]),
+    store('empty', 'an empty body is no value', [query(SELECT, {status: 200, body: ''}), query('update/several', {status: 204})]),
+    store('no-json', 'a body that is not JSON', [query(SELECT, text(200, 'ok'))]),
+    store('content-type', 'the type of the answer does not matter', [query(SELECT, text(200, '[]'))]),
+    store('created', 'every status of success', [query('create/with-id', json({id: 'linked://tmp/entities/p1'}, 201))]),
+    store('refused', 'a status with `error`', [query(SELECT, json({error: 'Invalid query'}, 400))]),
+    store('code', 'a status with `error` and `code`', [query(SELECT, json({error: 'The transaction is gone', code: 'transaction-unknown'}, 409))]),
+    store('text', 'a status with text', [query(SELECT, text(500, 'Oops'))]),
+    store('nothing-said', 'a status without a body', [query(SELECT, {status: 500, body: ''})]),
+    store('other-json', 'a status with other JSON', [query(SELECT, json({message: 'x', code: 7}, 400)), query(SELECT, json('no', 400))]),
+    store('unauthorized', '401 and 403', [query(SELECT, json({error: 'no token'}, 401)), query('create/with-id', json({error: 'read only', code: 'read-only'}, 403))]),
+    store('not-found', '404 and 503 are plain errors here', [query(SELECT, text(404, 'Not Found')), query(SELECT, json({error: 'busy'}, 503))]),
+    store('redirect', 'a redirect is not followed', [query(SELECT, {status: 302, headers: {location: '{base}/elsewhere'}, body: ''})], {config: {url: '{base}', token: 'secret-1'}}),
+    store('redirect-ping', 'nor from `init`', [init({status: 307, headers: {location: '{base}/elsewhere'}, body: ''})]),
+    store('closed', 'the connection is cut: nothing is sent again', [query('create/with-id', 'closed')]),
+  ]),
+  dataFeature('store.transactions', 'Transactions', [
+    store('commit', 'begin, a query, commit', [init(PONG), begin(json('t-1')), query('transactions/create', created), commit('t-1', json(null))]),
+    store('rollback', 'begin and roll back', [init(PONG), begin(json('t-1')), rollback('t-1', json(null))]),
+    store('before-ping', 'before `init` the store does not list them, though it can', [begin(json('t-1'))]),
+    store('no-id', 'an answer without an id', [begin(json(null)), begin(json('')), begin(json({txId: 't-1'}))]),
+    store('commit-refused', 'a transaction the server does not know', [commit('t-1', json({error: 'Unknown transaction', code: 'transaction-unknown'}, 409))]),
+    store('commit-lost', 'no answer to a commit', [commit('t-1', 'closed')], {note: 'The transaction may or may not be written; nothing is sent again.'}),
+  ]),
+  dataFeature('store.user-token', 'The token of the signed-in user', [
+    store('sent', 'the two headers go along, also with `ping`', [init(PONG), query(SELECT, ROWS)], {config: {url: '{base}', token: 'secret-1'}, userToken: {context: 'http', answers: TOKENS}}),
+    store('none', 'nobody is signed in', [query(SELECT, ROWS)], {userToken: {context: 'http', answers: null}}),
+    store('system', 'the application acts for itself', [query(SELECT, ROWS)], {userToken: {context: 'system', answers: TOKENS}}),
+    store('off', 'forwarding is off', [query(SELECT, ROWS)], {config: {url: '{base}', forwardUserToken: false}, userToken: {context: 'http', answers: TOKENS}}),
+    store('off-text', 'also as the text a configuration file may give', [query(SELECT, ROWS)], {config: {url: '{base}', forwardUserToken: 'false'}, userToken: {context: 'http', answers: TOKENS}}),
+    store('incomplete', 'a token without a proof is not sent', [query(SELECT, ROWS)], {userToken: {context: 'http', answers: {'x-linked-user-token': 'user-token'}}}),
+    store('fails', 'the hook fails: the query goes without the token', [query(SELECT, ROWS)], {userToken: {context: 'http', throws: true}}),
+  ]),
+];

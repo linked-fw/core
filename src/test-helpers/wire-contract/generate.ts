@@ -17,6 +17,15 @@ import {addNodeShapeToShapeClass} from '../../utils/ShapeClass';
 import {Dog, Employee, Metric, PathNode, Person, Pet} from '../query-fixtures';
 import {dslCaseFiles, shapesCaseFiles} from './cases/index';
 import {Extended, moreShapes, separateShapes} from './moreShapes';
+import {ontologyFeatures} from './cases/ontologies';
+import {resultFeatures, seedQueries} from './cases/results';
+import {routingFeatures} from './cases/routing';
+import {storeFeatures} from './cases/store';
+import {corpusOf} from './decode';
+import type {DataFeature} from './define';
+import {ontologiesDocument, runOntologyCase} from './ontologies';
+import {runResultCase} from './results';
+import {runRoutingCase} from './routing';
 import {type CaseResult, installRecorder, runCase} from './run';
 import {ACME_PACKAGE, CONTRACT_PREFIXES, contractShapes, FIELD_PACKAGE} from './shapes';
 import {
@@ -28,6 +37,7 @@ import {
   runLayerCase,
 } from './shapesLayer';
 import {readClassSources} from './source';
+import {runStoreCase, STATED_HEADERS, STORE_SOURCE} from './store';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
@@ -35,7 +45,7 @@ export const CONTRACT_REVISION = 4;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
-const LAYERS = ['dsl', 'shapes'] as const;
+const LAYERS = ['dsl', 'shapes', 'ontologies', 'results', 'store', 'routing'] as const;
 type Layer = (typeof LAYERS)[number];
 
 /** Shapes every library ships itself, since core does. */
@@ -61,7 +71,7 @@ const packageOf = (shape: NodeShapeData): string =>
 const metadata = (value: object) =>
   Object.fromEntries(
     Object.entries(value)
-      .filter(([, v]) => v !== null)
+      .filter(([key, v]) => key !== 'nodeKind' || v !== null)
       .map(([key, v]) => [key, v instanceof Date ? {'@date': v.toISOString()} : v]),
   );
 
@@ -119,9 +129,12 @@ function shapesLayerDocument(): unknown {
 const digestLine = (path: string, content: string | Buffer): string =>
   `${path}\n${createHash('sha256').update(content).digest('hex')}\n`;
 
-/** Whether a file counts for the digest: everything but `version.json`, Markdown and dotfiles. */
+/** Generated for reading: the same as `cases/`, or the coverage of TypeScript alone. */
+const FOR_READING = /^(CASES(-[A-Z]+)?|COVERAGE)\.md$/;
+
+/** Whether a file counts for the digest: everything but `version.json`, the lists for reading, and dotfiles. */
 export const isDigested = (path: string): boolean =>
-  path !== 'version.json' && !path.endsWith('.md') && !path.split('/').some((part) => part.startsWith('.'));
+  path !== 'version.json' && !FOR_READING.test(path) && !path.split('/').some((part) => part.startsWith('.'));
 
 const byBytes = (a: string, b: string): number => Buffer.compare(Buffer.from(a), Buffer.from(b));
 
@@ -195,6 +208,8 @@ export interface GeneratedContract {
   results: CaseResult[];
   /** The results of the `shapes` layer. */
   shapeResults: LayerResult[];
+  /** The ids of all cases, layer by layer. */
+  ids: string[];
   coverage: CoverageRow[];
 }
 
@@ -202,7 +217,7 @@ const readBytes = (path: string): Buffer => readFileSync(join(CONTRACT_DIR, path
 export const readContractFile = (path: string): string => readBytes(path).toString('utf8');
 
 /** The hand-written files that count for the digest. */
-const HAND_WRITTEN = ['schema/dsl-json.schema.json'];
+const HAND_WRITTEN = ['README.md', 'SPEC.md', 'schema/dsl-json.schema.json', 'server/README.md', 'server/server.mjs'];
 
 async function runFeatures<Feature extends {id: string; title: string; cases: {id: string}[]}, Result>(
   caseFiles: {features: Feature[]; sources: () => Map<string, string>}[],
@@ -223,6 +238,9 @@ async function runFeatures<Feature extends {id: string; title: string; cases: {i
   return out;
 }
 
+/** Features whose cases are data: there is no source text to show. */
+const dataFiles = <Case extends {id: string}>(features: DataFeature<Case>[]) => [{features, sources: () => new Map<string, string>()}];
+
 export async function generateContract(): Promise<GeneratedContract> {
   installRecorder();
   // The fixture has the IRI of core's own `PathNode`; whichever module loads last holds it.
@@ -235,7 +253,21 @@ export async function generateContract(): Promise<GeneratedContract> {
 
   const dsl = await runFeatures(dslCaseFiles, runCase);
   const shapes = await runFeatures<LayerFeature, LayerResult>(shapesCaseFiles, runLayerCase);
-  const generated: Record<Layer, GeneratedFeature<{id: string}>[]> = {dsl, shapes};
+  const corpus = corpusOf(dsl.flatMap((entry) => entry.results));
+  const seed = seedQueries();
+  files.set('ontologies.json', jsonFile(ontologiesDocument()));
+  files.set('results-data.json', jsonFile({creates: seed}));
+  files.set('store.json', jsonFile({source: STORE_SOURCE, headers: STATED_HEADERS}));
+  const generated: Record<Layer, GeneratedFeature<{id: string}>[]> = {
+    dsl,
+    shapes,
+    ontologies: await runFeatures(dataFiles(ontologyFeatures), runOntologyCase),
+    results: await runFeatures(dataFiles(resultFeatures), (id, definition) => runResultCase(id, definition, corpus, seed)),
+    store: await runFeatures(dataFiles(storeFeatures), (id, definition) => runStoreCase(id, definition, corpus)),
+    routing: await runFeatures(dataFiles(routingFeatures), (id, definition) => runRoutingCase(id, definition, corpus)),
+  };
+  // The router's cases take the place of the recorder.
+  installRecorder();
   for (const layer of LAYERS) {
     const seen = new Set<string>();
     for (const {feature, results} of generated[layer]) {
@@ -255,7 +287,7 @@ export async function generateContract(): Promise<GeneratedContract> {
           layer,
           title: feature.title,
           cases: results.map(({id}) => id),
-          ...(feature.shapes && {shapes: feature.shapes}),
+          ...('shapes' in feature && feature.shapes && {shapes: feature.shapes}),
         })),
       ),
     }),
@@ -275,7 +307,8 @@ export async function generateContract(): Promise<GeneratedContract> {
       digest: digestOf(new Map<string, string | Buffer>([...files, ...HAND_WRITTEN.map((path) => [path, readBytes(path)] as const)])),
     }),
   );
-  return {files, results, shapeResults, coverage};
+  const ids = LAYERS.flatMap((layer) => generated[layer].flatMap((entry) => entry.results.map(({id}) => id)));
+  return {files, results, shapeResults, ids, coverage};
 }
 
 /** Every file under `translations/contract/` with its content, as a library hashes them. */
@@ -302,8 +335,8 @@ function caseFilePath(layer: string, id: string): string {
 /** The case files of the contract on disk, by its own list of features; a list this generator did not write is refused. */
 function listedCaseFiles(): string[] {
   if (!existsSync(join(CONTRACT_DIR, 'features.json'))) return [];
-  const {features} = JSON.parse(readContractFile('features.json')) as {features: {id: string; layer: string}[]};
-  return features.map(({id, layer}) => caseFilePath(layer, id));
+  const {features} = JSON.parse(readContractFile('features.json')) as {features: {id: string; layer: string; cases: string[]}[]};
+  return features.filter(({cases}) => cases.length > 0).map(({id, layer}) => caseFilePath(layer, id));
 }
 
 /** Write what is generated, and remove the case files of features that are gone. */

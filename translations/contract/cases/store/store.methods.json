@@ -1,0 +1,455 @@
+{
+  "feature": "store.methods",
+  "title": "Every query and the request it makes",
+  "cases": [
+    {
+      "id": "store.methods/select",
+      "title": "a select",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.methods/count",
+      "title": "a count",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "count/where",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "3"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "store.methods/ask",
+      "title": "an ask",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "ask/by-id",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "true"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "store.methods/ask-shapeless",
+      "title": "an ask without a shape",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "ask/shapeless",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "false"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": "store.methods/create",
+      "title": "a create",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "create/with-id",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1",
+            "name": "Semmy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.methods/update",
+      "title": "an update",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "update/several",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/updateQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1",
+            "name": "Semmy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.methods/upsert",
+      "title": "an upsert is an update",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "upsert/one",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/updateQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1",
+            "name": "Semmy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.methods/delete",
+      "title": "a delete",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "delete/several",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/deleteQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"deleted\":[{\"id\":\"linked://tmp/entities/p1\"}],\"count\":1}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "deleted": [
+              {
+                "id": "linked://tmp/entities/p1"
+              }
+            ],
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.methods/delete-shapeless",
+      "title": "a delete without a shape",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "delete.shapeless/one",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/deleteQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"deleted\":[],\"count\":0}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "deleted": [],
+            "count": 0
+          }
+        }
+      ],
+      "note": "The store sends it. Core refuses it before, since the store does not list `shapelessDelete` (`routing.shapeless/delete-undeclared`)."
+    },
+    {
+      "id": "store.methods/graphs",
+      "title": "a select of two graphs",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.graphs/several",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://data.example.org/graph/b\",\"https://data.example.org/graph/a\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.methods/unicode",
+      "title": "a body in UTF-8",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "values.strings/unicode",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Zoë Größe 日本語 ñ\",\"hobby\":\"🎻🧗🏽\"}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1",
+            "name": "Semmy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.methods/triples",
+      "title": "a read of triples is refused unsent",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "triples/node",
+          "exchanges": [],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "Error",
+            "message": "RemoteDataset does not answer a triples read: the data server's readQuery has none."
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.methods/terms",
+      "title": "so is one of terms",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "triples.terms/objects",
+          "exchanges": [],
+          "supports": [
+            "ask"
+          ],
+          "error": {
+            "name": "Error",
+            "message": "RemoteDataset does not answer a terms read: the data server's readQuery has none."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1247 @@
+{
+  "feature": "routing.shapes",
+  "title": "The store of a shape",
+  "cases": [
+    {
+      "id": "routing.shapes/default",
+      "title": "every query goes to the default store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": 4
+            }
+          ],
+          "value": 4
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": true
+            }
+          ],
+          "value": true
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        },
+        {
+          "do": "send",
+          "query": "update/several",
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        },
+        {
+          "do": "send",
+          "query": "upsert/one",
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        },
+        {
+          "do": "send",
+          "query": "delete/one",
+          "sent": [
+            {
+              "store": "a",
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"]}",
+              "answer": {
+                "deleted": [],
+                "count": 0
+              }
+            }
+          ],
+          "value": {
+            "deleted": [],
+            "count": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/no-store",
+      "title": "without a store every query is refused",
+      "stores": {},
+      "steps": [
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+          }
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+          }
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "No create handler configured on the query dataset."
+          }
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+          }
+        },
+        {
+          "do": "send",
+          "query": "delete.shapeless/one",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/pin",
+      "title": "a shape with a store of its own",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/pin-without-default",
+      "title": "without a default store the other shapes have none",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/writes",
+      "title": "writes go to the same store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "sent": [
+            {
+              "store": "b",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        },
+        {
+          "do": "send",
+          "query": "update/several",
+          "sent": [
+            {
+              "store": "b",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        },
+        {
+          "do": "send",
+          "query": "delete/all",
+          "sent": [
+            {
+              "store": "b",
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}",
+              "answer": {
+                "deleted": [],
+                "count": 0
+              }
+            }
+          ]
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": 1
+            }
+          ],
+          "value": 1
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": true
+            }
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/inherited",
+      "title": "a subclass goes where its superclass goes",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "storeOf",
+          "shape": "Employee",
+          "sent": [],
+          "value": "b"
+        },
+        {
+          "do": "storeOf",
+          "shape": "Person",
+          "sent": [],
+          "value": "b"
+        },
+        {
+          "do": "storeOf",
+          "shape": "Pet",
+          "sent": [],
+          "value": "a"
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/nearest",
+      "title": "the nearest class counts",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "c": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "c",
+          "shapes": [
+            "Employee"
+          ],
+          "sent": []
+        },
+        {
+          "do": "storeOf",
+          "shape": "Employee",
+          "sent": [],
+          "value": "c"
+        },
+        {
+          "do": "storeOf",
+          "shape": "Person",
+          "sent": [],
+          "value": "b"
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/not-upwards",
+      "title": "a superclass does not go where its subclass goes",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Employee"
+          ],
+          "sent": []
+        },
+        {
+          "do": "storeOf",
+          "shape": "Employee",
+          "sent": [],
+          "value": "b"
+        },
+        {
+          "do": "storeOf",
+          "shape": "Person",
+          "sent": [],
+          "value": "a"
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/pin-again",
+      "title": "the last store counts",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "pin",
+          "store": "a",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "storeOf",
+          "shape": "Person",
+          "sent": [],
+          "value": "b"
+        },
+        {
+          "do": "stores",
+          "sent": [],
+          "value": [
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/unpin",
+      "title": "a shape loses its store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person",
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "unpin",
+          "shape": "Person",
+          "sent": []
+        },
+        {
+          "do": "storeOf",
+          "shape": "Person",
+          "sent": [],
+          "value": "a"
+        },
+        {
+          "do": "storeOf",
+          "shape": "Metric",
+          "sent": [],
+          "value": "b"
+        },
+        {
+          "do": "stores",
+          "sent": [],
+          "value": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/unpin-subclass",
+      "title": "a subclass without a store of its own: nothing changes",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "unpin",
+          "shape": "Employee",
+          "sent": []
+        },
+        {
+          "do": "storeOf",
+          "shape": "Employee",
+          "sent": [],
+          "value": "b"
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/stores",
+      "title": "all stores: the default first, then in the order of the shapes, each once",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "c": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "stores",
+          "sent": [],
+          "value": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Pet"
+          ],
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "c",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "stores",
+          "sent": [],
+          "value": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        {
+          "do": "default",
+          "store": "c",
+          "sent": []
+        },
+        {
+          "do": "stores",
+          "sent": [],
+          "value": [
+            "c",
+            "b"
+          ]
+        },
+        {
+          "do": "default",
+          "store": null,
+          "sent": []
+        },
+        {
+          "do": "stores",
+          "sent": [],
+          "value": [
+            "b",
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/relation",
+      "title": "a relation to a shape of another store stays in the store of the query",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Pet"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "select.cast/subselect",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"shape\":\"https://linked.cm/shape/core/Dog\",\"fields\":[\"guardDogLevel\",\"bestFriend\"]}}]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/named",
+      "title": "a query sent to a store goes there",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "to": "a",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/fails",
+      "title": "an error of the store reaches the caller",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          }
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          }
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          }
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapes/nobody",
+      "title": "a query about nobody is not sent",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "select.target/null",
+          "sent": [],
+          "value": null
+        },
+        {
+          "do": "send",
+          "query": "count/nobody",
+          "sent": [],
+          "value": 0
+        }
+      ]
+    }
+  ]
+}

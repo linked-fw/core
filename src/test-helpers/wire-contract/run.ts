@@ -49,13 +49,13 @@ function reencode(wire: string): string {
   return JSON.stringify(fromJSON(json).toJSON());
 }
 
-let sentEnvelope: unknown;
+let sentEnvelopes: unknown[] = [];
 const record = async (query: unknown, answer: unknown): Promise<any> => {
-  sentEnvelope ??= envelopeOf(query);
+  sentEnvelopes.push(envelopeOf(query));
   return answer;
 };
 
-/** Answer every query with nothing, and keep the first one sent. */
+/** Answer every query with nothing, and keep what is sent. */
 export function installRecorder(): void {
   setQueryDispatch({
     supports: ALL_QUERY_FEATURES,
@@ -78,7 +78,7 @@ const describeError = (error: unknown, when: CaseResult['error']['when']): CaseR
 /** Run what a case holds; the stage tells where a refusal came from. */
 async function evaluate(definition: CaseDefinition): Promise<{wire?: string; error?: CaseResult['error']}> {
   let when: CaseResult['error']['when'] = 'build';
-  sentEnvelope = undefined;
+  sentEnvelopes = [];
   try {
     const built = definition.run();
     if (definition.mode === 'wire') {
@@ -92,13 +92,15 @@ async function evaluate(definition: CaseDefinition): Promise<{wire?: string; err
     }
     when = 'send';
     await (built as PromiseLike<unknown>);
-    return {wire: sentEnvelope === undefined ? undefined : JSON.stringify(sentEnvelope)};
+    if (sentEnvelopes.length > 1) throw new Error(`The call sent ${sentEnvelopes.length} queries, not one.`);
+    return {wire: sentEnvelopes.length === 0 ? undefined : JSON.stringify(sentEnvelopes[0])};
   } catch (error) {
     return {error: describeError(error, when)};
   }
 }
 
 export async function runCase(id: string, definition: CaseDefinition, ts: string): Promise<CaseResult> {
+  if (ts === undefined) throw new Error(`The source of the case ${id} was not found.`);
   try {
     const {wire, error} = await evaluate(definition);
     if (definition.mode === 'refused') {

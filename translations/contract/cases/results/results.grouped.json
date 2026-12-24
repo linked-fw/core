@@ -1,0 +1,220 @@
+{
+  "feature": "results.grouped",
+  "title": "Grouped rows",
+  "cases": [
+    {
+      "id": "results.grouped/count",
+      "title": "no `id`; a key without a value is `null`",
+      "query": "group-by/count",
+      "answer": "[{\"hobby\":\"Chess\",\"n\":2},{\"hobby\":\"Jogging\",\"n\":1},{\"hobby\":null,\"n\":1}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        },
+        {
+          "hobby": "Jogging",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/two-keys",
+      "title": "two keys",
+      "query": "group-by/two-keys",
+      "answer": "[{\"hobby\":\"Chess\",\"real\":null,\"n\":1},{\"hobby\":\"Chess\",\"real\":true,\"n\":1},{\"hobby\":\"Jogging\",\"real\":false,\"n\":1},{\"hobby\":null,\"real\":null,\"n\":1}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "real": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": "Chess",
+          "real": true,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": "Jogging",
+          "real": false,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": null,
+          "real": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/relation-key",
+      "title": "a node as key is `{id}`",
+      "query": "group-by/relation-key",
+      "answer": "[{\"friend\":null,\"n\":2},{\"friend\":{\"id\":\"linked://tmp/entities/p2\"},\"n\":1},{\"friend\":{\"id\":\"linked://tmp/entities/p3\"},\"n\":1}]",
+      "value": [
+        {
+          "friend": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        },
+        {
+          "friend": {
+            "id": "linked://tmp/entities/p2"
+          },
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "friend": {
+            "id": "linked://tmp/entities/p3"
+          },
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/dates",
+      "title": "the first and the last date",
+      "query": "group-by/min-max",
+      "answer": "[{\"hobby\":\"Chess\",\"first\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"},\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"}},{\"hobby\":\"Jogging\",\"first\":null,\"last\":null},{\"hobby\":null,\"first\":null,\"last\":null}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "first": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          },
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          }
+        },
+        {
+          "hobby": "Jogging",
+          "first": null,
+          "last": null
+        },
+        {
+          "hobby": null,
+          "first": null,
+          "last": null
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/ordered",
+      "title": "in the order that was asked",
+      "query": "group-by/order",
+      "answer": "[{\"hobby\":\"Chess\",\"n\":2},{\"hobby\":\"Jogging\",\"n\":1},{\"hobby\":null,\"n\":1}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        },
+        {
+          "hobby": "Jogging",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/number-key",
+      "title": "a number as key",
+      "query": "group-by/cast-key",
+      "answer": "[{\"level\":3,\"n\":1},{\"level\":null,\"n\":3}]",
+      "value": [
+        {
+          "level": {
+            "@type": "xsd:integer",
+            "@value": "3"
+          },
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "level": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/computed",
+      "title": "a computed number",
+      "query": "group-by/arithmetic",
+      "answer": "[{\"hobby\":\"Chess\",\"n\":6},{\"hobby\":\"Jogging\",\"n\":4},{\"hobby\":null,\"n\":4}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "6"
+          }
+        },
+        {
+          "hobby": "Jogging",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "4"
+          }
+        },
+        {
+          "hobby": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "4"
+          }
+        }
+      ]
+    }
+  ]
+}

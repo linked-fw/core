@@ -28,5 +28,10 @@ module.exports = {
     // Core's ontology modules import this one by its package specifier (for its client export
     // conditions); in the tests it is the source module, as a relative import would be.
     '^@_linked/core/ontology/loadOntologyFiles$': '<rootDir>/src/ontology/loadOntologyFiles.ts',
+    // What imports core by its name: the published store the wire contract records
+    // (`src/test-helpers/wire-contract/published`) and the contract's reference server.
+    '^@_linked/core$': '<rootDir>/src/index.ts',
+    '^@_linked/core/(.*)$': '<rootDir>/src/$1',
+    '^@_linked/server-utils/utils/Server$': '<rootDir>/src/test-helpers/wire-contract/published/server-utils.js',
   },
 };

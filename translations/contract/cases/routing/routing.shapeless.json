@@ -1,0 +1,685 @@
+{
+  "feature": "routing.shapeless",
+  "title": "Queries without a shape",
+  "cases": [
+    {
+      "id": "routing.shapeless/ask",
+      "title": "an ask with one store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": true
+            }
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/ask-first",
+      "title": "with several the first yes ends it",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "c": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "c",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": false
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": true
+            }
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/ask-none",
+      "title": "no from all: each is asked once",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person",
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": false
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": false
+            }
+          ],
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/ask-order",
+      "title": "the default store is first, whenever it was set",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": true
+            }
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/ask-fails",
+      "title": "an error is not a no",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          }
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": false
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/ask-undeclared",
+      "title": "a store without `ask` cannot be asked",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": []
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": false
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "This dataset does not declare 'ask' in `supports`, and a shapeless ask (\"does a node with this IRI exist at all\") has no shape to select by. Answer asks on the dataset (and declare it), or ask through a shape."
+          }
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": true
+            }
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/ask-named",
+      "title": "an ask to one store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": true
+            }
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/delete",
+      "title": "a delete with one store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "a",
+          "shapes": [
+            "Person"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "delete.shapeless/several",
+          "sent": [
+            {
+              "store": "a",
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}",
+              "answer": {
+                "deleted": [],
+                "count": 0
+              }
+            }
+          ],
+          "value": {
+            "deleted": [],
+            "count": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/delete-several",
+      "title": "with several it is refused",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "delete.shapeless/one",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "A shapeless delete (Shape.delete(ids)) deletes in every graph of one dataset; LinkedStorage knows 2, so it sends it to none. Name the dataset: Shape.delete(ids).exec(dataset)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/delete-named",
+      "title": "unless it names the store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "delete.shapeless/one",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}",
+              "answer": {
+                "deleted": [],
+                "count": 0
+              }
+            }
+          ],
+          "value": {
+            "deleted": [],
+            "count": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.shapeless/delete-undeclared",
+      "title": "a store without `shapelessDelete`",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "delete.shapeless/one",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'shapelessDelete', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        },
+        {
+          "do": "send",
+          "query": "delete.shapeless/one",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'shapelessDelete', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        }
+      ]
+    }
+  ]
+}

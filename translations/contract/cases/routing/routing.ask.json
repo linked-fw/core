@@ -1,0 +1,170 @@
+{
+  "feature": "routing.ask",
+  "title": "Ask, and stores that do not know it",
+  "cases": [
+    {
+      "id": "routing.ask/as-select",
+      "title": "a store without `ask` gets a select of one",
+      "stores": {
+        "a": {
+          "supports": []
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"limit\":1,\"subject\":\"linked://tmp/entities/p1\",\"one\":true}",
+              "answer": [
+                {
+                  "id": "linked://tmp/entities/p1"
+                }
+              ]
+            }
+          ],
+          "value": true
+        },
+        {
+          "do": "send",
+          "query": "ask/where",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"limit\":1,\"where\":{\"name\":\"Semmy\"}}",
+              "answer": []
+            }
+          ],
+          "value": false
+        },
+        {
+          "do": "send",
+          "query": "ask/where",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"limit\":1,\"where\":{\"name\":\"Semmy\"}}",
+              "answer": null
+            }
+          ],
+          "value": false
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"limit\":1,\"subject\":\"linked://tmp/entities/p1\",\"one\":true}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "routing.ask/no-boolean",
+      "title": "an answer that is no boolean is refused",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": 1
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "An ask must be answered with a boolean; got number. An ask query will not coerce a non-boolean into an answer — a truthy value would silently read as \"exists\"."
+          }
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": null
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "An ask must be answered with a boolean; got null. An ask query will not coerce a non-boolean into an answer — a truthy value would silently read as \"exists\"."
+          }
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": "true"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "An ask must be answered with a boolean; got string. An ask query will not coerce a non-boolean into an answer — a truthy value would silently read as \"exists\"."
+          }
+        },
+        {
+          "do": "send",
+          "query": "ask/by-id",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": []
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "An ask must be answered with a boolean; got object. An ask query will not coerce a non-boolean into an answer — a truthy value would silently read as \"exists\"."
+          }
+        }
+      ]
+    }
+  ]
+}

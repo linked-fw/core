@@ -1,0 +1,361 @@
+{
+  "feature": "store.user-token",
+  "title": "The token of the signed-in user",
+  "cases": [
+    {
+      "id": "store.user-token/sent",
+      "title": "the two headers go along, also with `ping`",
+      "config": {
+        "url": "{base}",
+        "token": "secret-1"
+      },
+      "userToken": {
+        "context": "http",
+        "answers": {
+          "x-linked-user-token": "user-token",
+          "DPoP": "proof"
+        }
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json",
+                  "authorization": "Bearer secret-1",
+                  "x-linked-user-token": "user-token",
+                  "dpop": "proof"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true,\"supports\":[\"transactions\"]}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "transactions"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "transactions"
+            ]
+          }
+        },
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json",
+                  "authorization": "Bearer secret-1",
+                  "x-linked-user-token": "user-token",
+                  "dpop": "proof"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "transactions"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.user-token/none",
+      "title": "nobody is signed in",
+      "config": {
+        "url": "{base}"
+      },
+      "userToken": {
+        "context": "http",
+        "answers": null
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.user-token/system",
+      "title": "the application acts for itself",
+      "config": {
+        "url": "{base}"
+      },
+      "userToken": {
+        "context": "system",
+        "answers": {
+          "x-linked-user-token": "user-token",
+          "DPoP": "proof"
+        }
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.user-token/off",
+      "title": "forwarding is off",
+      "config": {
+        "url": "{base}",
+        "forwardUserToken": false
+      },
+      "userToken": {
+        "context": "http",
+        "answers": {
+          "x-linked-user-token": "user-token",
+          "DPoP": "proof"
+        }
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.user-token/off-text",
+      "title": "also as the text a configuration file may give",
+      "config": {
+        "url": "{base}",
+        "forwardUserToken": "false"
+      },
+      "userToken": {
+        "context": "http",
+        "answers": {
+          "x-linked-user-token": "user-token",
+          "DPoP": "proof"
+        }
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.user-token/incomplete",
+      "title": "a token without a proof is not sent",
+      "config": {
+        "url": "{base}"
+      },
+      "userToken": {
+        "context": "http",
+        "answers": {
+          "x-linked-user-token": "user-token"
+        }
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.user-token/fails",
+      "title": "the hook fails: the query goes without the token",
+      "config": {
+        "url": "{base}"
+      },
+      "userToken": {
+        "context": "http",
+        "throws": true
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

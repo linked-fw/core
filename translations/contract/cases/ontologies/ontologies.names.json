@@ -1,0 +1,151 @@
+{
+  "feature": "ontologies.names",
+  "title": "The name of a term that is no identifier",
+  "cases": [
+    {
+      "id": "ontologies.names/plain",
+      "title": "an identifier stays",
+      "names": [
+        "Person",
+        "worksFor",
+        "_hidden"
+      ],
+      "named": [
+        "Person",
+        "worksFor",
+        "_hidden"
+      ]
+    },
+    {
+      "id": "ontologies.names/hyphen",
+      "title": "a character that is not allowed becomes `_`",
+      "names": [
+        "foo-bar",
+        "ISO639-2",
+        "a.b",
+        "x/y",
+        "c d"
+      ],
+      "named": [
+        "foo_bar",
+        "ISO639_2",
+        "a_b",
+        "x_y",
+        "c_d"
+      ]
+    },
+    {
+      "id": "ontologies.names/first-character",
+      "title": "also at the start, where fewer are allowed",
+      "names": [
+        "-x",
+        ".y",
+        "́z"
+      ],
+      "named": [
+        "_x",
+        "_y",
+        "_z"
+      ]
+    },
+    {
+      "id": "ontologies.names/digit",
+      "title": "a digit at the start gets `_` before it",
+      "names": [
+        "3DModel",
+        "2-fold"
+      ],
+      "named": [
+        "_3DModel",
+        "_2_fold"
+      ]
+    },
+    {
+      "id": "ontologies.names/letters",
+      "title": "letters of any script stay",
+      "names": [
+        "größe",
+        "鳥",
+        "été"
+      ],
+      "named": [
+        "größe",
+        "鳥",
+        "été"
+      ]
+    },
+    {
+      "id": "ontologies.names/outside",
+      "title": "a character outside the basic plane is one character",
+      "names": [
+        "a😀b"
+      ],
+      "named": [
+        "a_b"
+      ]
+    },
+    {
+      "id": "ontologies.names/reserved",
+      "title": "a reserved word gets `_` after it",
+      "names": [
+        "class",
+        "default",
+        "in",
+        "yield"
+      ],
+      "named": [
+        "class_",
+        "default_",
+        "in_",
+        "yield_"
+      ]
+    },
+    {
+      "id": "ontologies.names/clash",
+      "title": "two terms with one name are refused",
+      "names": [
+        "foo-bar",
+        "foo_bar",
+        "other"
+      ],
+      "clashes": [
+        {
+          "name": "foo_bar",
+          "localNames": [
+            "foo-bar",
+            "foo_bar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ontologies.names/clash-reserved",
+      "title": "also through a reserved word",
+      "names": [
+        "class",
+        "class_"
+      ],
+      "clashes": [
+        {
+          "name": "class_",
+          "localNames": [
+            "class",
+            "class_"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ontologies.names/case",
+      "title": "names that differ in case are two names",
+      "names": [
+        "Label",
+        "label"
+      ],
+      "named": [
+        "Label",
+        "label"
+      ]
+    }
+  ]
+}

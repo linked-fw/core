@@ -1,0 +1,242 @@
+{
+  "feature": "routing.triples",
+  "title": "Triples and terms from several stores",
+  "cases": [
+    {
+      "id": "routing.triples/node",
+      "title": "the answers one after another",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "triples/node",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": [
+                {
+                  "s": "a"
+                }
+              ]
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "answer": [
+                {
+                  "s": "b"
+                }
+              ]
+            }
+          ],
+          "value": [
+            {
+              "s": "a"
+            },
+            {
+              "s": "b"
+            }
+          ]
+        }
+      ],
+      "note": "The triples are not real ones: the router does not look into them."
+    },
+    {
+      "id": "routing.triples/terms",
+      "title": "each term once, in the order of the question",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "triples.terms/objects",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\",\"https://example.org/field/B\"],\"graphs\":[\"urn:graph:a\"]}",
+              "answer": [
+                "https://example.org/field/B"
+              ]
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\",\"https://example.org/field/B\"],\"graphs\":[\"urn:graph:a\"]}",
+              "answer": [
+                "https://example.org/field/A",
+                "https://example.org/field/B"
+              ]
+            }
+          ],
+          "value": [
+            "https://example.org/field/A",
+            "https://example.org/field/B"
+          ]
+        },
+        {
+          "do": "send",
+          "query": "triples.terms/objects",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\",\"https://example.org/field/B\"],\"graphs\":[\"urn:graph:a\"]}",
+              "answer": [
+                "https://example.org/field/A",
+                "https://example.org/field/B"
+              ]
+            }
+          ],
+          "value": [
+            "https://example.org/field/A",
+            "https://example.org/field/B"
+          ]
+        }
+      ],
+      "note": "The second time the first store finds every term, so the second is not asked."
+    },
+    {
+      "id": "routing.triples/record-class",
+      "title": "the triples of a graph go where the queries of that graph go",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "NamedGraph"
+          ],
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "triples/graph",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"kind\":\"triples\",\"graphs\":[\"urn:graph:draft\"],\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}",
+              "answer": []
+            }
+          ],
+          "value": []
+        }
+      ]
+    }
+  ]
+}

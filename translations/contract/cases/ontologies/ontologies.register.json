@@ -1,0 +1,766 @@
+{
+  "feature": "ontologies.register",
+  "title": "Registering ontologies",
+  "cases": [
+    {
+      "id": "ontologies.register/registers",
+      "title": "an ontology with a suggested prefix",
+      "register": [
+        {
+          "package": "@example/registers",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        }
+      ],
+      "registered": [
+        {
+          "package": "@example/registers",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "data": [],
+          "terms": {
+            "Bird": "https://example.org/ont/birds/Bird",
+            "wingspan": "https://example.org/ont/birds/wingspan"
+          }
+        }
+      ],
+      "suggested": [
+        {
+          "package": "@example/registers",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "prefix": "birds"
+        }
+      ]
+    },
+    {
+      "id": "ontologies.register/without-prefix",
+      "title": "without a suggested prefix it suggests nothing",
+      "register": [
+        {
+          "package": "@example/without-prefix",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "registered": [
+        {
+          "package": "@example/without-prefix",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "data": [],
+          "terms": {
+            "Bird": "https://example.org/ont/birds/Bird",
+            "wingspan": "https://example.org/ont/birds/wingspan"
+          }
+        }
+      ],
+      "suggested": []
+    },
+    {
+      "id": "ontologies.register/several",
+      "title": "several in one call",
+      "register": [
+        {
+          "package": "@example/several",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            },
+            {
+              "name": "trees-2_b",
+              "namespace": "https://example.org/ont/trees/",
+              "terms": {}
+            }
+          ]
+        }
+      ],
+      "registered": [
+        {
+          "package": "@example/several",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "data": [],
+          "terms": {
+            "Bird": "https://example.org/ont/birds/Bird",
+            "wingspan": "https://example.org/ont/birds/wingspan"
+          }
+        },
+        {
+          "package": "@example/several",
+          "name": "trees-2_b",
+          "namespace": "https://example.org/ont/trees/",
+          "data": [],
+          "terms": {}
+        }
+      ],
+      "suggested": [
+        {
+          "package": "@example/several",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "prefix": "birds"
+        }
+      ]
+    },
+    {
+      "id": "ontologies.register/with-data",
+      "title": "with data files",
+      "register": [
+        {
+          "package": "@example/with-data",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds",
+              "data": [
+                "../data/birds.ttl"
+              ]
+            }
+          ]
+        }
+      ],
+      "registered": [
+        {
+          "package": "@example/with-data",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "data": [
+            "../data/birds.ttl"
+          ],
+          "terms": {
+            "Bird": "https://example.org/ont/birds/Bird",
+            "wingspan": "https://example.org/ont/birds/wingspan"
+          }
+        }
+      ],
+      "suggested": [
+        {
+          "package": "@example/with-data",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "prefix": "birds"
+        }
+      ]
+    },
+    {
+      "id": "ontologies.register/again",
+      "title": "the same name again replaces the first, in its place",
+      "register": [
+        {
+          "package": "@example/again",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            },
+            {
+              "name": "trees",
+              "namespace": "https://example.org/ont/trees/",
+              "terms": {}
+            }
+          ]
+        },
+        {
+          "package": "@example/again",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds-2/",
+              "terms": {}
+            }
+          ]
+        }
+      ],
+      "registered": [
+        {
+          "package": "@example/again",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds-2/",
+          "data": [],
+          "terms": {}
+        },
+        {
+          "package": "@example/again",
+          "name": "trees",
+          "namespace": "https://example.org/ont/trees/",
+          "data": [],
+          "terms": {}
+        }
+      ],
+      "suggested": []
+    },
+    {
+      "id": "ontologies.register/two-packages",
+      "title": "two packages may use one name",
+      "register": [
+        {
+          "package": "@example/two-a",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        },
+        {
+          "package": "@example/two-b",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        }
+      ],
+      "registered": [
+        {
+          "package": "@example/two-a",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "data": [],
+          "terms": {
+            "Bird": "https://example.org/ont/birds/Bird",
+            "wingspan": "https://example.org/ont/birds/wingspan"
+          }
+        },
+        {
+          "package": "@example/two-b",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "data": [],
+          "terms": {
+            "Bird": "https://example.org/ont/birds/Bird",
+            "wingspan": "https://example.org/ont/birds/wingspan"
+          }
+        }
+      ],
+      "suggested": [
+        {
+          "package": "@example/two-a",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "prefix": "birds"
+        },
+        {
+          "package": "@example/two-b",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "prefix": "birds"
+        }
+      ]
+    },
+    {
+      "id": "ontologies.register/no-list",
+      "title": "no list",
+      "register": [
+        {
+          "package": "@example/no-list",
+          "ontologies": {
+            "name": "birds",
+            "namespace": "https://example.org/ont/birds/",
+            "terms": {
+              "Bird": {
+                "id": "https://example.org/ont/birds/Bird"
+              },
+              "wingspan": {
+                "id": "https://example.org/ont/birds/wingspan"
+              }
+            },
+            "suggestedPrefix": "birds"
+          }
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/no-list): expected an array of ontology declarations.",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/no-name",
+      "title": "no name",
+      "register": [
+        {
+          "package": "@example/no-name",
+          "ontologies": [
+            {
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/no-name): undefined is not a valid ontology name (lowercase letters and digits in words joined by \"-\" or \"_\").",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/name-capital",
+      "title": "a capital in the name",
+      "register": [
+        {
+          "package": "@example/name-capital",
+          "ontologies": [
+            {
+              "name": "Birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/name-capital): \"Birds\" is not a valid ontology name (lowercase letters and digits in words joined by \"-\" or \"_\").",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/name-double-hyphen",
+      "title": "two hyphens in a row",
+      "register": [
+        {
+          "package": "@example/name-double-hyphen",
+          "ontologies": [
+            {
+              "name": "my--birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/name-double-hyphen): \"my--birds\" is not a valid ontology name (lowercase letters and digits in words joined by \"-\" or \"_\").",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/name-newline",
+      "title": "a line end after the name",
+      "register": [
+        {
+          "package": "@example/name-newline",
+          "ontologies": [
+            {
+              "name": "birds\n",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/name-newline): \"birds\\n\" is not a valid ontology name (lowercase letters and digits in words joined by \"-\" or \"_\").",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/twice",
+      "title": "one name twice in a call",
+      "register": [
+        {
+          "package": "@example/twice",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            },
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/twice): the ontology name \"birds\" is declared twice.",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/no-namespace",
+      "title": "an empty namespace",
+      "register": [
+        {
+          "package": "@example/no-namespace",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/no-namespace): the ontology \"birds\" has no namespace.",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/prefix-digit",
+      "title": "a suggested prefix that starts with a digit",
+      "register": [
+        {
+          "package": "@example/prefix-digit",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "1b"
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/prefix-digit): the suggested prefix \"1b\" of \"birds\" is not a valid prefix.",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/prefix-empty",
+      "title": "an empty suggested prefix",
+      "register": [
+        {
+          "package": "@example/prefix-empty",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": ""
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/prefix-empty): the suggested prefix \"\" of \"birds\" is not a valid prefix.",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/prefix-dot",
+      "title": "a suggested prefix that ends in a dot",
+      "register": [
+        {
+          "package": "@example/prefix-dot",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "b."
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/prefix-dot): the suggested prefix \"b.\" of \"birds\" is not a valid prefix.",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/data-empty",
+      "title": "an empty list of data files",
+      "register": [
+        {
+          "package": "@example/data-empty",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds",
+              "data": []
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/data-empty): \"data\" of \"birds\" must be a non-empty array of files.",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/data-text",
+      "title": "data that is no list",
+      "register": [
+        {
+          "package": "@example/data-text",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds",
+              "data": "birds.ttl"
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/data-text): \"data\" of \"birds\" must be a non-empty array of files.",
+        "call": 0
+      }
+    },
+    {
+      "id": "ontologies.register/data-without-base",
+      "title": "data files without the place they are relative to",
+      "register": [
+        {
+          "package": "@example/data-without-base",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds",
+              "data": [
+                "birds.ttl"
+              ]
+            }
+          ],
+          "withoutBase": true
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/data-without-base): pass import.meta.url, the base of \"birds\"'s data files.",
+        "call": 0
+      },
+      "note": "A language that knows the place itself (a resource of the package) has no such case."
+    },
+    {
+      "id": "ontologies.register/second-wrong",
+      "title": "one wrong ontology: none of the call is registered",
+      "register": [
+        {
+          "package": "@example/second-wrong",
+          "ontologies": [
+            {
+              "name": "birds",
+              "namespace": "https://example.org/ont/birds/",
+              "terms": {
+                "Bird": {
+                  "id": "https://example.org/ont/birds/Bird"
+                },
+                "wingspan": {
+                  "id": "https://example.org/ont/birds/wingspan"
+                }
+              },
+              "suggestedPrefix": "birds"
+            },
+            {
+              "name": "trees",
+              "namespace": ""
+            }
+          ]
+        }
+      ],
+      "registered": [],
+      "suggested": [],
+      "error": {
+        "message": "registerOntologies (@example/second-wrong): the ontology \"trees\" has no namespace.",
+        "call": 0
+      }
+    }
+  ]
+}
