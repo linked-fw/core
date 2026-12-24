@@ -451,7 +451,7 @@ predefined id (and `__shape` records a concrete subclass — see mutation node d
 or `"where"` (a `where` condition, same as select's). A target and a condition do not combine; a
 condition can name the node: `{ "": { "@id": "…/p1" }, "status": "inactive" }`. Decoding refuses an
 update, upsert or delete whose `mode` is unknown, lacks its member, or stands beside a `targetId`,
-`ids` or `where` it does not use, so no filter is ever dropped from a write.
+`ids` or `where` it does not use (`null` included), so no filter is ever dropped from a write.
 
 **An `update` against an id that does not exist writes nothing.** The lowered `WHERE` requires the
 subject's type (`FILTER(EXISTS { <id> rdf:type ?t })`, any type), so an absent id, or an id with properties but no

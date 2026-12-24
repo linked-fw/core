@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, test} from '@jest/globals';
 import {literal, namedNode, quad} from 'oxigraph';
-import {Employee, Person} from '../test-helpers/query-fixtures';
+import {Employee, Metric, Person} from '../test-helpers/query-fixtures';
 import {Person as LivePerson} from '../test-helpers/live-fixtures';
 import {Shape} from '../shapes/Shape';
 import {literalProperty, objectProperty} from '../shapes/SHACL';
@@ -23,7 +23,14 @@ class ThingWithExpr extends Shape {
   static targetClass = {id: 'https://example.org/expr/Thing'};
   @literalProperty({path: {id: 'https://example.org/expr/expr'}, maxCount: 1}) get expr(): string { return ''; }
   @literalProperty({path: {id: 'https://example.org/expr/agg'}, maxCount: 1}) get agg(): string { return ''; }
+  @literalProperty({path: {id: 'https://example.org/expr/tag'}}) get tags(): string[] { return []; }
   @objectProperty({path: {id: 'https://example.org/expr/part'}, shape: ThingWithExpr}) get parts(): ThingWithExpr[] { return []; }
+}
+
+@linkedShape
+class OtherThing extends Shape {
+  static targetClass = {id: 'https://example.org/expr/Thing'};
+  @literalProperty({path: {id: 'https://example.org/expr/otherTag'}}) get tags(): string[] { return []; }
 }
 
 const P = Person as any;
@@ -163,6 +170,11 @@ describe('what stands beside each other is read apart', () => {
       () => mapSparqlSelectResult({head: {vars: []}, results: {bindings: []}}, lower(P.select((p: any) => [filtered(p, a).name, filtered(p, b).hobby])) as any);
     expect(compiled('__ref_500__', '__ref_501__')).toThrow(/two different filters/);
     expect(compiled('__ref_500__', '__ref_500__')).not.toThrow();
+    // A date and the text it is written as are two values.
+    const day = new Date(0);
+    const born = (p: any, value: unknown) => p.friends.where((f: any) => f.birthDate.equals(value));
+    expect(() => mapSparqlSelectResult({head: {vars: []}, results: {bindings: []}},
+      lower(P.select((p: any) => [born(p, day).name, born(p, day.toISOString()).hobby])) as any)).toThrow(/two different filters/);
   });
 
   test('a computed field and a property called expr', async () => {
@@ -183,6 +195,40 @@ describe('what stands beside each other is read apart', () => {
     expect((await ann((p) => p.friends.select((f: any) => [f.nickNames.size(), f.nickNames.size()]))).friends).toHaveLength(2);
     await expect(ann((p) => [p.name.strlen(), p.hobby.strlen()])).rejects.toThrow(/Duplicate result key/);
   });
+});
+
+test('a member read as two shapes: a count of each of two properties with one label', async () => {
+  const x = (id: string) => ({id: `https://example.org/expr/${id}`});
+  const things = new OxigraphStore();
+  things.add(x('a').id, x('Thing').id, {[x('part').id]: x('b')});
+  things.add(x('b').id, x('Thing').id, {[x('tag').id]: ['1', '2'], [x('otherTag').id]: ['2', '3', '4']});
+  const owners = async (where: (m: any) => any) =>
+    ((await (ThingWithExpr as any).select().where((t: any) => t.parts.some(where)).exec(things)) as any[]).map((row) => row.id);
+  const other = (m: any) => m.as(OtherThing).tags;
+  expect(await owners((m) => m.tags.size().equals(2).and(other(m).size().equals(3)))).toEqual([x('a').id]);
+  expect(await owners((m) => other(m).size().equals(3).and(m.tags.size().equals(2)))).toEqual([x('a').id]);
+  expect(await owners((m) => other(m).size().equals(1))).toEqual([]);
+});
+
+test('isDefined() is false, not missing, behind a missing relation', async () => {
+  const unset = await found((p) => p.bestFriend.hobby.isNotDefined());
+  expect(unset).toContain('ann');
+  expect(await found((p) => p.bestFriend.hobby.isDefined().equals(false))).toEqual(unset);
+  expect(await found((p) => p.bestFriend.hobby.isDefined().oneOf([false]))).toEqual(unset);
+  expect(await found((p) => p.bestFriend.hobby.isDefined().equals(true))).toEqual(await found((p) => p.bestFriend.hobby.isDefined()));
+});
+
+test('a node named twice is read once: an aggregate does not repeat its values', async () => {
+  const metric = 'https://example.org/metric/1';
+  const scores = (Metric.shape.propertyShapes.find((s: any) => s.label === 'scores') as any).path.id;
+  store.add(metric, (Metric as any).targetClass.id, {});
+  for (const score of [1, 2, 3]) store.store.add(quad(namedNode(metric), namedNode(scores), literal(String(score), namedNode('http://www.w3.org/2001/XMLSchema#decimal'))));
+  const read = async (value: unknown, ids: string[]) =>
+    store.readQuery(fromJSON({v: '1.10', shape: Metric.shape.id, fields: [{value, customKey: 'n'}], subjects: ids} as any) as any);
+  expect(await read(['sum', {'@path': 'scores'}], [metric, metric])).toMatchObject([{id: metric, n: 6}]);
+  // A count of a constant reads nothing, and has one row.
+  const constant = {v: '1.10', shape: Metric.shape.id, fields: [{value: ['count', 1], customKey: 'n'}]};
+  expect(await store.readQuery(fromJSON(constant as any) as any)).toMatchObject([{id: metric, n: 1}]);
 });
 
 test('a value in a list of oneOf can be a count of the node', async () => {

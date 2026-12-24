@@ -11,7 +11,7 @@ import type {IDataset} from '../interfaces/IDataset.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
-import {encodeNodeData, decodeNodeDataToRaw, type CreateMutationJSON} from './MutationSerialization.js';
+import {encodeNodeData, assertMutationOp, decodeNodeDataToRaw, type CreateMutationJSON} from './MutationSerialization.js';
 import type {CreateLowerSpec} from './mutationLowerSpec.js';
 import {brandLinkedClass} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
@@ -89,6 +89,7 @@ export class CreateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
   static fromJSON(json: CreateMutationJSON): CreateBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'CreateBuilder');
+    assertMutationOp(json, 'create');
     const builder = CreateBuilder.from(json.shape);
     return builder.set(decodeNodeDataToRaw(json.data, builder._shape.shape) as any);
   }

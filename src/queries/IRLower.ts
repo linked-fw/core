@@ -70,10 +70,13 @@ function writtenKey(what: DesugaredWhere | DesugaredSelection): string {
     return `#${seen.get(placeholder)}`;
   };
   // Only where a placeholder stands, never in a value that looks like one.
-  return JSON.stringify(what, (key, value) =>
-    value instanceof Map ? [...value].map(([placeholder, path]) => [numbered(placeholder), path])
+  return JSON.stringify(what, function (this: Record<string, unknown>, key, value) {
+    // A date is another value than the text it is written as, which `value` already is.
+    if (this[key] instanceof Date) return {date: value};
+    return value instanceof Map ? [...value].map(([placeholder, path]) => [numbered(placeholder), path])
       : (key === 'sourceAlias' || key === 'alias') && typeof value === 'string' ? numbered(value)
-      : value);
+      : value;
+  });
 }
 
 class LoweringContext {
@@ -227,7 +230,7 @@ type ConditionOptions = PathLoweringOptions & {root: IRShapeScanPattern | IRTrav
  * context in practice). This must be applied to every expression that can reach the SPARQL
  * algebra, not just where-filters.
  */
-const resolveContextRefs = (expr: IRExpression): IRExpression => {
+export const resolveContextRefs = (expr: IRExpression): IRExpression => {
   switch (expr.kind) {
     case 'reference_expr':
       if (expr.contextName) {
