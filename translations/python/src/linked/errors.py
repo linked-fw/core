@@ -44,17 +44,6 @@ class DatasetError(LinkedError):
     """A query cannot run where it should."""
 
 
-class UnresolvedContextError(DatasetError):
-    """A query needs a node by name, and none is set for it where the query runs."""
-
-    def __init__(self, name: str) -> None:
-        self.name = name
-        super().__init__(
-            f"no node is set for the context {name!r}; run the query within "
-            "use_query_context(...), or set it with set_query_context()"
-        )
-
-
 class AnswerError(LinkedError, ValueError):
     """What a store answered does not fit the query."""
 

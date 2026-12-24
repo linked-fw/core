@@ -31,7 +31,6 @@ from .errors import (
     TransactionEndedError,
     UnknownPrefixError,
     UnknownPropertyError,
-    UnresolvedContextError,
     ValidationError,
 )
 from .fieldset import FieldSet
@@ -137,7 +136,6 @@ __all__ = [
     "TriplesBuilder",
     "UnknownPrefixError",
     "UnknownPropertyError",
-    "UnresolvedContextError",
     "ValidationError",
     "change",
     "create_name_space",

@@ -221,7 +221,7 @@ class RemoteDataset(Dataset):
             kind = RemoteDatasetUnauthorizedError
         elif method == "ping" and (status in _NOT_THERE or not is_json):
             kind = RemoteDatasetUnreachableError
-        raise kind(message, self.url, status, code)
+        raise kind(message, self.url, status, code and _without_secrets(code, headers))
 
     def _headers(self, target: str) -> dict[str, str]:
         own = dict(_OWN_HEADERS)

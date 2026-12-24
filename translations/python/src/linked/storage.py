@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import re
 import threading
 import warnings
 from collections.abc import Mapping
@@ -13,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 from . import _model as m
 from . import registry
 from .dataset import Dataset, check_support, name_of, send
-from .errors import DatasetError, QueryError, UnresolvedContextError
+from .errors import DatasetError, QueryError
 from .nodes import Node
 from .transaction import Transaction, TransactionScope
 
@@ -186,16 +184,10 @@ class LinkedStorage:
         return _found(*datasets)
 
 
-# A node by name that is still a name: as a key it is never escaped, and in a text it is.
-_CONTEXT = re.compile(r'\{"@ctx":("(?:[^"\\]|\\.)*")')
-
-
 def execute(query: Query[Any], target: Dataset | Transaction | None) -> Any:
     """Runs a query where it belongs, or where it is told to, and gives the answer as it came."""
     # What is wrong with the query itself is said before any dataset is looked for.
-    unset = _CONTEXT.search(query.to_json())
-    if unset is not None:
-        raise UnresolvedContextError(json.loads(unset[1]))
+    query.to_json()
     model = query._model
     if getattr(model, "no_subject", False):
         return None
