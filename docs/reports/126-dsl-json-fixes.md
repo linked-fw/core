@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 181 suites passed, 19 skipped; 3323 tests passed, 631 skipped, 0 failed (`main`: 162 and
+- `npm test`: 181 suites passed, 19 skipped; 3328 tests passed, 631 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -366,6 +366,8 @@ Numbered as in the review. Each has a test that failed before.
 - 42: `[p.name, p.as(Sub).name]`, where `Sub` redeclares `name` over the same predicate, was refused as a duplicate key by the fix for 35. It is
   one field again, with all its values when one of the two allows several. Over another predicate it is refused, and the message says to
   name the fields. Not changed, and refused on `main` too: fields through a relation that `Sub` redeclares (`[p.items.name, p.as(Sub).items.name]`).
+- 43: a plain link in hand-written `wherePatterns` that the `where` does not read became optional, so the write reached nodes without it. It is
+  refused, and so is one in a filtered `minus`, which took away more nodes. Core lowers each link from a path of the condition, so it makes none.
 - From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
   `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property
@@ -495,3 +497,5 @@ Seen while fixing; none of them gives a wrong answer that is new.
     `p.name.concat(p.hobby)` works.
 19. A comparison inside a function still has no value when its property is missing: `.where((p) => Expr.ifThen(p.hobby.equals('Go').not(), 'y', 'n').equals('y'))`
    leaves out a node without a hobby, as on `main`.
+20. A cast to the shape a path already has loses the path: `p.bestFriend.as(Person).name.equals('x')` throws "Cannot read properties of undefined",
+    as on `main`. `as` returns the bare query shape there, not its proxy.

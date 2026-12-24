@@ -1435,10 +1435,11 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
       if (pattern.filter) {
         // The condition's own traversals; when it can hold without any, the instance is matched by its type.
         const traversals = traversePatternsOf(pattern.pattern);
-        const beside = patternsBesideTraversals(pattern.pattern)[0]?.kind ?? (traversals.some((t) => t.filter) ? 'filter' : undefined);
+        const kind = patternsBesideTraversals(pattern.pattern)[0]?.kind ?? (traversals.some((t) => t.filter) ? 'filter' : undefined);
+        const beside = kind ? `'${kind}'` : unreadLink(traversals, pattern.filter);
         if (traversals.length > 0 && beside) {
           throw new Error(
-            `A \`minus\` with a filter holds plain links, or no link at all, in its pattern: '${beside}' would be left out, ` +
+            `A \`minus\` with a filter holds links that the filter reads, or no link at all, in its pattern: ${beside} would be left out, ` +
             'and more nodes taken away. Put it in the filter, for example as an `exists_expr`.',
           );
         }
@@ -2607,17 +2608,40 @@ const traversePatternsOf = (pattern: IRGraphPattern): IRTraversePattern[] =>
   pattern.kind === 'traverse' ? [pattern] : pattern.kind === 'join' ? pattern.patterns.flatMap(traversePatternsOf) : [];
 
 /**
+ * A link that `condition` reads neither itself nor on the way to a node it reads, as text for a refusal. It would
+ * be OPTIONAL, so its absence would leave no node out. Core lowers each link from a path of the condition.
+ */
+function unreadLink(traversals: readonly IRTraversePattern[], condition: IRExpression): string | undefined {
+  const named = new Set<unknown>();
+  const visit = (part: unknown): void => {
+    if (!part || typeof part !== 'object') return;
+    const {kind, sourceAlias, alias, entity, member, from} = part as Record<string, unknown>;
+    if (kind === 'literal_expr') return;
+    for (const name of [sourceAlias, alias, entity, member, from]) named.add(name);
+    Object.values(part).forEach(visit);
+  };
+  visit(condition);
+  const read = new Set<string>();
+  const byTarget = new Map(traversals.map((t) => [t.to, t]));
+  for (const {to} of traversals) if (named.has(to)) markAliasAndAncestors(to, byTarget, read);
+  const unread = traversals.find((t) => !read.has(t.to));
+  return unread && `the link to '${unread.to}'`;
+}
+
+/**
  * The links the condition of a bulk write reads. A pattern that asks for more would narrow the write; the
  * lowering puts that in the condition, so one in hand-written IR is refused rather than dropped.
  */
 function writeTraversals(query: IRDeleteWhereMutation | IRUpdateWhereMutation): IRTraversePattern[] {
   const patterns = query.wherePatterns ?? [];
-  const beside = patterns.flatMap(patternsBesideTraversals).map((pattern) => pattern.kind as string);
+  const beside = patterns.flatMap(patternsBesideTraversals).map(({kind}) => `'${kind}'`);
   const traversals = patterns.flatMap(traversePatternsOf);
-  if (traversals.some((traversal) => traversal.filter)) beside.push('filter');
+  if (traversals.some((traversal) => traversal.filter)) beside.push("'filter'");
+  const unread = query.where && unreadLink(traversals, query.where);
+  if (unread) beside.push(unread);
   if (beside.length > 0) {
     throw new Error(
-      `A ${query.kind} mutation holds only plain links in its \`wherePatterns\`: '${beside[0]}' would be ` +
+      `A ${query.kind} mutation holds only plain links that its \`where\` reads in its \`wherePatterns\`: ${beside[0]} would be ` +
       'left out, and the write would reach more nodes. Put it in `where`, for example as an `exists_expr`.',
     );
   }
