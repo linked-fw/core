@@ -1,5 +1,5 @@
 ---
-summary: Core's query DSL, shapes, ontologies, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.5.
+summary: Core's query DSL, shapes, ontologies, syncs, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.5.
 packages: [core]
 ---
 
@@ -15,7 +15,7 @@ An ontology is an enum, and its terms go wherever a node goes:
 
 ```php
 // examples/bookshop/src/Shop.php
-#[Ontology(suggestedPrefix: 'shop')]
+#[Ontology(suggestedPrefix: 'shop', data: ['../data/shop.ttl'])]
 enum Shop: string implements Term
 {
     use Terms;
@@ -142,6 +142,17 @@ echo \count($fans), ' on the list: ', implode(', ', array_map(fn($fan) => $fan->
 2 on the list: Quinn, Jinx
 ```
 
+A script for the deployment writes the ontologies and the shapes to every store that needs them, each package as a graph of its own, when they have changed:
+
+```php
+// examples/bookshop/sync.php
+// Run it at every deployment: it writes what changed to each store that needs it.
+$syncs = [
+    'ontologies' => OntologyGraphs::syncRouted(),
+    'shapes' => ShapeGraphs::syncRouted(appGraph: 'https://bookshop.example/graph/shapes', appPackage: 'bookshop'),
+];
+```
+
 What a shape does not allow is refused before anything is sent:
 
 ```php
@@ -164,14 +175,14 @@ What it writes is the same as what core writes, byte for byte:
 
 - **Queries:** 1050 of the 1051 queries of the wire contract, version 1.10.5; the last one has no counterpart in PHP. Of the 193 queries that core refuses, 191 are refused here too, and 2 are written in the form that the contract asks for.
 - **Shapes:** all 179 cases about the registry, Turtle, hashes and syncs.
-- **The rest:** all cases about answers, the data server, routing, the configuration file, prefixes, catalogs and the sync of shapes as whole graphs, but for the few that PHP cannot express. In three of them this library says something else on purpose; they are listed under "Where cases differ".
+- **The rest:** all cases about answers, the data server, routing, the configuration file, prefixes, catalogs, Turtle files and the syncs of ontologies and shapes as whole graphs, but for the few that PHP cannot express. In four of them this library says something else on purpose; they are listed under "Where cases differ".
 
 Nothing outside the folder changes, except for one new workflow.
 
 ### Changes
 
 - **Shapes and the DSL**: `#[LiteralProperty]` and `#[ObjectProperty]` with core's options, and every query of core's DSL.
-- **Ontologies**: enums of terms, those that core has, `Package::registerOntologies()` and the prefix map.
+- **Ontologies**: enums of terms, those that core has, `Package::registerOntologies()`, the prefix map, and the sync of their Turtle files to every store that needs them.
 - **Stores**: `LinkedStorage` routes each query by its shape, with transactions over several stores. `RemoteDataset` speaks to a data server, over curl or an HTTP client of yours (PSR-18). `DatasetsConfig` reads the stores from the file that core uses too.
 - **Answers**: rows with the types of the shape. A field that was not selected is an error, not `null`.
 - **Shape catalogs**: shapes as data, several with one IRI, and queries on them.
@@ -180,7 +191,7 @@ Nothing outside the folder changes, except for one new workflow.
 - `FEATURES.md` lists each feature and how it reads in PHP; `README.md` is the guide. The code of both the guide and this text is run by the tests.
 - `.github/workflows/translations-php.yml`: tests and PHPStan on PHP 8.2 to 8.5. All actions are pinned to commits.
 
-PHP 8.2 or later; no dependencies.
+PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Turtle parser [`pietercolpaert/hardf`](https://packagist.org/packages/pietercolpaert/hardf), and says so when it is not there.
 
 ### Where it differs from core
 
@@ -192,7 +203,6 @@ PHP 8.2 or later; no dependencies.
 
 ### Not in this package yet
 
-- Writing ontologies to a store (`syncOntologies`).
 - The package is not published.
 
 ### Verification
@@ -200,7 +210,7 @@ PHP 8.2 or later; no dependencies.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (2505 tests, 7900 assertions)`, with `1050 cases produce the same JSON, 191 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
+- PHPUnit: `OK (2615 tests, 8700 assertions)`, with `1050 cases produce the same JSON, 191 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
 
 An earlier run, with contract 1.10.4, against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
 
@@ -213,6 +223,7 @@ Cases that are not in the contract were written in TypeScript and in PHP and com
 - 114 more queries that combine features, and 5 difficult shapes with their hashes, Turtle and syncs: the same, but for the order of the built-in shapes, which in core follows the order in which its modules load; PHP has that of the contract.
 - 96 more on boolean properties alone, casts and counts in computed values, filters before a count and steps in a transaction: equal results, refusals, or queries from the list beyond core.
 - 106 more on contexts that change while a query is written, on properties of which only the node kind is known, on `having()` and on casts before an empty selection: the same.
+- 12,000 generated Turtle files, right and wrong ones, against N3.js, the parser that core uses: the same N-Triples, in the same order, or refused by both, but for names without a base and graphs in braces, which are refused here only.
 - 410,000 generated patterns, half of the later 200,000 with the flag `u`, each against texts, in Node and in PHP: what is stored is always the same, and what matches is the same but for the differences under "Limits".
 - About 100 with core as it is now, on counts, casts, filters, contexts, boolean properties and steps in a transaction: equal results, refusals of both, or queries from the lists below.
 
@@ -232,6 +243,8 @@ For the shapes layer, `Shacl\ShapeData` turns metadata into the data of a create
 
 `Dispatch` sends a query to the datasets that `LinkedStorage` names for it. `Result\RowShape` is made from the query and says how to read each field of the answer, so what does not fit is refused with the name of the field. `Meta\WireReader` checks the shapes of a catalog before anything is made of them.
 
+`Ontology\OntologyGraphs` and `Shacl\ShapeGraphs` are the two syncs of whole graphs. They share `Graph\Records`, which reads what a store has and writes one graph, and `Graph\Routed`, which runs a sync for each store and then cleans up. `Text\Turtle` is the only class that knows the Turtle parser. `Ontology\InferenceProbe` tries what a store infers from.
+
 An answer, a configuration file and a catalog are input from outside: their depth and size are limited, nothing in them is loaded as a class, and no token is in a message or a dump.
 
 ### Not expressible
@@ -247,6 +260,7 @@ The tests name each of these, and check what PHP says instead.
 | Case | Core | Here | Why |
 | --- | --- | --- | --- |
 | `routing.transactions/unsupported` | `rolledBack` | `failed` | The write is still in the store |
+| `turtle.other/graph` | the triples outside the braces | the file is refused | Triples would be lost without a word; the contract allows it |
 | `store.contexts/unset-where`, `store.contexts/unset-grouped` | `null` | an empty list | The type of the answer is a list |
 
 ### Beyond core
@@ -283,6 +297,7 @@ Core writes something for each of these, but not what was asked, or something th
 | A row or a context of a shape that has nothing to do with that of the relation it is given to | the node |
 | A second `for()` or `forAll()` on one update, upsert or delete | only the last |
 | A literal of another kind than the property it is compared with | it, and nothing is found |
+| A Turtle file with a name without a base, `<bird>`; one that is not UTF-8 | the name as it is, which no store takes; other characters |
 | The time of change of a graph record | it, although its own check refuses it when it is sent |
 
 ### Findings about core and the contract
@@ -409,6 +424,16 @@ Core writes something for each of these, but not what was asked, or something th
 | 107 | Data server | A create with an id, answered with another id | A `ResultException`, from `RemoteDataset` only | Check it for every dataset | Cases of the contract answer so in a dataset of the tests |
 | 108 | Transactions | One inside the function of another | Independent, with a warning on the outer one | Refuse it | A library that is called may need its own, and nothing is lost |
 | 109 | Data | A row of a shape that is neither above nor below that of the relation | Refused; `new Node($row->iri())` is let through | Send it | It is nearly always the wrong variable |
+| 110 | Ontologies | What reads the Turtle files | `pietercolpaert/hardf`, suggested and not required | A reader of our own | From version 0.6 on it passes all cases of the contract, is a port of the parser that core uses, and gives the triples in the same order |
+| 111 | Ontologies | What the parser lets pass and Turtle does not: a short text over two lines, half a character, statements about triples | Refused here, before or after it | Leave it | A quote that is forgotten would swallow what follows |
+| 112 | Ontologies | The parser is not installed | A `LogicException` that names the package, before anything is sent, also when nothing changed | A warning, and the packages are skipped | It is a mistake in the set-up, and would else show at the first change only |
+| 113 | Ontologies | The ontology of Linked itself | Its file comes with the package and is synced like any other, as in core | Leave it out | Stores need it to find graph records by their superclass |
+| 114 | Syncs | The names | `OntologyGraphs::sync()` and `syncRouted()`, as for shapes | One class for both | They take different options |
+| 115 | Syncs | The default graph for ontologies | A `ShapeException`, also from `syncRouted()` | One failure for each store | The setting is wrong for all of them |
+| 116 | Syncs | The root of a store's data | An interface, `DatasetWithRoot` | A method in `Dataset` | Only the two graphs of the trial need it |
+| 117 | Syncs | The trial of what a store infers from | Always done, once for each dataset object | An option to leave it out | The contract does not want it left out by default, and it takes six small queries |
+| 118 | Syncs | `dropOrphans` without an ontology of one's own | Refused, as for shapes | Drop them all | Nearly always the registration was forgotten |
+| 119 | Syncs | The class hierarchy in memory | None | Fill one, as core does | Nothing here would read it |
 
 ### Limits
 
@@ -416,8 +441,9 @@ Core writes something for each of these, but not what was asked, or something th
 - A query can be nested 20,000 deep; what is deeper is refused.
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.
 - PHPStan does not know the type of the field that `having()` gives its closure; write it: `fn(NumberExpression $n) => …`.
-- The syncs were compared with core's by their queries, and not run against a store that has named graphs. Shape by shape, a data server refuses it.
+- The syncs were compared with core's by their queries, and not run against a store that has named graphs or infers. Shape by shape, a data server refuses it.
 - After a sync shape by shape, shapes are left in the default graph. `ShapeGraphs` removes them, but a data server does not take that: the graphs are written, and then it fails, saying so. A program with direct access to the store has to run it once.
+- Programs with different versions of this library or of core have different texts for `@_linked/core`. When they share a store, each writes its own again at its next sync.
 - PHPStan does not know the properties of a shape from a catalog or of one that is looked up by its IRI.
 - A relation to a shape that is kept in another store gives the IRIs of its nodes only; no query goes to two stores for one row. A property of those nodes is `null` then, also one that is required; the README shows the second query.
 - `exit()` inside the function of a transaction sends no rollback: PHP runs no `finally` then. The transaction expires in the store.

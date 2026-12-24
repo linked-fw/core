@@ -128,10 +128,9 @@ The tests are `tests/Corpus/shapes/<feature>.php`, run by `tests/Corpus/ShapesLa
 | shape-sync.orphans | done | `ShapeSync::all(orphans: OrphanScope::OwnedNamespaces)` | [cases](tests/Corpus/shapes/shape-sync.orphans.php) |
 | shape-sync.failures | done | exceptions, those of the dataset as they are | [cases](tests/Corpus/shapes/shape-sync.failures.php) |
 
-## Vocabularies, answers, stores, routing, configuration, syncs and catalogs
+## Vocabularies, answers, stores, routing, configuration, Turtle files, syncs and catalogs
 
 `done` means that every case gives what core gives. The few that differ on purpose are in [the report](docs/report.md).
-`todo` are the features of `syncOntologies` in core, which writes ontologies to a store.
 
 | Feature | Status | In PHP | Tests |
 | --- | --- | --- | --- |
@@ -171,24 +170,24 @@ The tests are `tests/Corpus/shapes/<feature>.php`, run by `tests/Corpus/ShapesLa
 | config.file | done | `DatasetsConfig::fromFile($path)->loadStores()` | [Configuration](tests/Contract/ConfigTest.php) |
 | config.variables | done | the environment, or `DatasetsConfig::parse($json, ['NAME' => …])` | [Configuration](tests/Contract/ConfigTest.php) |
 | config.refused | done | a `DatasetsConfigException` | [Configuration](tests/Contract/ConfigTest.php) |
-| config.graph-targets | done | `LINKED_SHAPE_GRAPH` and `LINKED_ONTOLOGY_GRAPH`, or `GraphTargets::set(new GraphTargets(shapeGraph: 'https://…'))`. Nothing uses the second one yet | [Configuration](tests/Contract/ConfigTest.php) |
-| turtle.data | todo | not here yet: writing ontologies to a store |  |
-| turtle.blank-nodes | todo | not here yet: writing ontologies to a store |  |
-| turtle.other | todo | not here yet: writing ontologies to a store |  |
-| turtle.refused | todo | not here yet: writing ontologies to a store |  |
-| ontology-sync.package | todo | not here yet: writing ontologies to a store |  |
-| ontology-sync.orphans | todo | not here yet: writing ontologies to a store |  |
-| ontology-sync.shared | todo | not here yet: writing ontologies to a store |  |
-| ontology-sync.default | todo | not here yet: writing ontologies to a store |  |
-| ontology-sync.other-modes | todo | not here yet: writing ontologies to a store |  |
-| ontology-sync.probe | todo | not here yet: writing ontologies to a store |  |
-| ontology-sync.failures | todo | not here yet: writing ontologies to a store |  |
+| config.graph-targets | done | `LINKED_SHAPE_GRAPH` and `LINKED_ONTOLOGY_GRAPH`, or `GraphTargets::set(new GraphTargets(shapeGraph: 'https://…'))` | [Configuration](tests/Contract/ConfigTest.php) |
+| turtle.data | done | the files of `#[Ontology(data: ['../data/shop.ttl'])]`, read with `pietercolpaert/hardf` when ontologies are synced | [Turtle](tests/Contract/TurtleTest.php) |
+| turtle.blank-nodes | done | the same; they are numbered in the order of the text | [Turtle](tests/Contract/TurtleTest.php) |
+| turtle.other | done | the same; a graph in braces is refused, for it is TriG and not Turtle | [Turtle](tests/Contract/TurtleTest.php) |
+| turtle.refused | done | the package is not synced, and a warning says why | [Turtle](tests/Contract/TurtleTest.php) |
+| ontology-sync.package | done | `OntologyGraphs::sync($dataset, packages: ['acme'], force: true)` | [Syncs](tests/Contract/OntologyGraphsTest.php) |
+| ontology-sync.orphans | done | `OntologyGraphs::sync($dataset, dropOrphans: true)` | [Syncs](tests/Contract/OntologyGraphsTest.php) |
+| ontology-sync.shared | done | `LINKED_ONTOLOGY_GRAPH=https://…` | [Syncs](tests/Contract/OntologyGraphsTest.php) |
+| ontology-sync.default | done | a `ShapeException` | [Syncs](tests/Contract/OntologyGraphsTest.php) |
+| ontology-sync.other-modes | done | a warning | [Syncs](tests/Contract/OntologyGraphsTest.php) |
+| ontology-sync.probe | done | done by itself, once for a dataset; a `DatasetWithRoot` says where its graphs go | [Syncs](tests/Contract/OntologyGraphsTest.php) |
+| ontology-sync.failures | done | exceptions, those of the dataset as they are; a `GraphQueryException` for one that takes no queries on graphs | [Syncs](tests/Contract/OntologyGraphsTest.php) |
 | shape-graphs.package | done | `ShapeGraphs::sync($dataset, dropOrphans: true)` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
 | shape-graphs.app | done | `ShapeGraphs::sync($dataset, appGraph: 'https://…', appPackage: 'my-app')` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
 | shape-graphs.shared | done | `LINKED_SHAPE_GRAPH=https://…` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
 | shape-graphs.default | done | `LINKED_SHAPE_GRAPH=default`; a dataset that is no `GraphDataset` gets it too | [Syncs](tests/Contract/ShapeGraphsTest.php) |
 | shape-graphs.failures | done | exceptions, those of the dataset as they are | [Syncs](tests/Contract/ShapeGraphsTest.php) |
-| routed-sync.ontologies | todo | not here yet: writing ontologies to a store |  |
+| routed-sync.ontologies | done | `OntologyGraphs::syncRouted()` | [Syncs](tests/Contract/OntologyGraphsTest.php) |
 | routed-sync.shapes | done | `ShapeGraphs::syncRouted()` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
 | catalogs.contents | done | `ShapeCatalog::from($shapes)->get($iri)`; there is no scope to register in | [Catalogs](tests/Contract/CatalogsTest.php) |
 | catalogs.queries | done | `Select::of($catalog->get($iri))` | [Catalogs](tests/Contract/CatalogsTest.php) |

@@ -32,7 +32,19 @@ final class DocumentationTest extends TestCase
     public function itsCodeIsRealCode(string $document): void
     {
         // Those of the other tests are registered at start-up.
-        Shapes::with([], static fn() => self::follow($document));
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        }, \E_USER_WARNING);
+        try {
+            Shapes::with([], static fn() => self::follow($document));
+        } finally {
+            restore_error_handler();
+        }
+        // The dataset for tests finds nothing when it is asked, so to the sync of ontologies it is one that does not infer.
+        self::assertSame([], preg_grep('/^The store does not infer/', $warnings, \PREG_GREP_INVERT));
     }
 
     private static function follow(string $document): void

@@ -9,7 +9,7 @@ use Linked\Ontology\Term;
 use Linked\Ontology\Terms;
 
 /** The vocabulary of the bookshop: one case for each term. */
-#[Ontology(suggestedPrefix: 'shop')]
+#[Ontology(suggestedPrefix: 'shop', data: ['../data/shop.ttl'])]
 enum Shop: string implements Term
 {
     use Terms;

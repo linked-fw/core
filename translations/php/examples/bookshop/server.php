@@ -52,9 +52,10 @@ for (;;) {
         }
         $query = $length > 0 ? (string) stream_get_contents($connection, $length) : '';
         echo $name, ' ', $call, ' ', \strlen($query) > 400 ? substr($query, 0, 400) . '…' : $query, "\n";
-        // For sync-shapes.php: there are no shapes yet, and those that come are taken.
+        // For sync.php: there are no ontologies and shapes yet, and those that come are taken.
         $answer = match (true) {
-            str_contains($query, 'https://linked.cm/shape/core/ShapesGraph"'), str_contains($query, 'https://linked.cm/shape/core/NodeShape","fields"') => [],
+            preg_match('~linked\.cm/shape/core/(?:ShapesGraph|OntologyGraph|OntologySync)"~', $query) === 1, str_contains($query, 'https://linked.cm/shape/core/NodeShape","fields"') => [],
+            str_contains($query, '"op":"ask"') => true,
             $call === 'graphQuery' => ['graph' => preg_match('/"graph":"([^"]+)"/', $query, $match) === 1 ? $match[1] : '', 'changed' => true],
             default => $answers[$name][$call] ?? null,
         };

@@ -127,7 +127,7 @@ With `BOOKS_URL` and `CUSTOMERS_URL` it asks servers of yours. It starts with th
 
 ```php
 // examples/bookshop/src/Shop.php
-#[Ontology(suggestedPrefix: 'shop')]
+#[Ontology(suggestedPrefix: 'shop', data: ['../data/shop.ttl'])]
 enum Shop: string implements Term
 {
     use Terms;
@@ -882,20 +882,26 @@ be loaded, so that a sync never takes it for one that is gone.
 
 A sync writes them to a store as SHACL, so that other programs can read them there. Each package has a graph of its own,
 with a hash, and only those that changed are written. Run it when you deploy, as
-[`sync-shapes.php`](examples/bookshop/sync-shapes.php) of the bookshop does:
+[`sync.php`](examples/bookshop/sync.php) of the bookshop does, which writes the [ontologies](#ontologies-in-the-store) too:
 
 ```php
-// examples/bookshop/sync-shapes.php
-// Run it at every deployment: it writes the shapes that changed to each store that has nodes of them.
-$sync = ShapeGraphs::syncRouted(appGraph: 'https://bookshop.example/graph/shapes', appPackage: 'bookshop');
+// examples/bookshop/sync.php
+// Run it at every deployment: it writes what changed to each store that needs it.
+$syncs = [
+    'ontologies' => OntologyGraphs::syncRouted(),
+    'shapes' => ShapeGraphs::syncRouted(appGraph: 'https://bookshop.example/graph/shapes', appPackage: 'bookshop'),
+];
 
-foreach ($sync->targets as ['dataset' => $store, 'result' => $result]) {
-    echo $store, ': wrote ', implode(', ', $result->written) ?: 'nothing', "\n";
+foreach ($syncs as $what => $sync) {
+    foreach ($sync->targets as ['dataset' => $store, 'result' => $result]) {
+        echo "$store: $what of ", implode(', ', $result->written) ?: 'nothing', "\n";
+    }
+    foreach ($sync->failed as ['dataset' => $store, 'error' => $error]) {
+        fwrite(STDERR, "$store: {$error->getMessage()}\n");
+        $status = 1;
+    }
 }
-foreach ($sync->failed as ['dataset' => $store, 'error' => $error]) {
-    fwrite(STDERR, "$store: {$error->getMessage()}\n");
-}
-exit($sync->failed === [] ? 0 : 1);
+exit($status ?? 0);
 ```
 
 `syncRouted()` follows `LinkedStorage`: the shapes of a package go to every store that has nodes of one of them, and to where shapes
@@ -935,6 +941,45 @@ in the program, and `OrphanScope::All` every shape that is not registered.
 
 Stored shapes are nodes like any other: `Linked\Shacl\NodeShape::select(fn($s) => [$s->name, $s->properties->path])` reads
 them. In tests, `Shapes::with([Book::class], fn() => …)` runs something with only those shapes registered.
+
+## Ontologies in the store
+
+A query for books finds audio books only when the store knows that `shop:AudioBook` is a class under `shop:Book`. That is in
+the Turtle file of the ontology, which the enum names: `data: ['../data/shop.ttl']`, relative to the file of the enum.
+
+```turtle
+shop:AudioBook a owl:Class ;
+    rdfs:label "audio book"@en ;
+    rdfs:subClassOf shop:Book .
+```
+
+A sync writes the files of every registered ontology to the store, each package as one graph, when they have changed:
+
+```php
+use Linked\Ontology\OntologyGraphs;
+
+$result = OntologyGraphs::sync($dataset);
+echo implode(', ', $result->written);
+```
+
+```text
+@_linked/core, bookshop
+```
+
+It needs a parser for Turtle that this library does not bring: `composer require pietercolpaert/hardf`. The first package is
+that of Linked itself.
+
+- `syncRouted()` writes to every store that needs an ontology: where the nodes of the package's shapes are, and those of its
+  classes. As with shapes, look at `failed` of the result.
+- `LINKED_ONTOLOGY_GRAPH` in the environment, or `GraphTargets::set()`, takes `package`, which is what it is when it says
+  nothing, or the IRI of one graph for all of them. The default graph is not possible here.
+- A file that cannot be read gives a warning. That ontology stays in the store as it was, and its package is in `skipped`.
+- Before it writes to a store for the first time, it tries whether the store infers from these graphs, with two small graphs
+  that it removes again. When the store does not, there is a warning, and queries miss the nodes of the classes below.
+- `dropOrphans: true` drops the graphs of all packages that are not registered, so it is only for the one program that
+  registers every package.
+- A dataset of your own has to be a `GraphDataset`. When its data has another root than `https://linked.cm/`, let it be a
+  `DatasetWithRoot`, for the two graphs.
 
 ## PHPStan and editors
 

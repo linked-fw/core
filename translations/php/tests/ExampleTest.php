@@ -53,25 +53,27 @@ final class ExampleTest extends TestCase
     }
 
     #[Test]
-    public function itsShapesGoToBothStoresOnce(): void
+    public function itsOntologiesAndShapesGoToBothStoresOnce(): void
     {
         [$books, $customers] = [new Server(), new Server()];
-        $environment = ['BOOKS_URL' => $books->url(), 'CUSTOMERS_URL' => $customers->url(), 'LINKED_SHAPE_GRAPH' => ''];
-        [$none, $done] = [['status' => 200, 'body' => '[]'], ['status' => 200, 'body' => '{"graph":"urn:g","changed":true}']];
-        $books->answer($none, $done, $done, $done, $none, $none);
-        $customers->answer($none, $done, $none, $none);
+        $environment = ['BOOKS_URL' => $books->url(), 'CUSTOMERS_URL' => $customers->url(), 'LINKED_SHAPE_GRAPH' => '', 'LINKED_ONTOLOGY_GRAPH' => ''];
+        [$none, $done, $true] = [['status' => 200, 'body' => '[]'], ['status' => 200, 'body' => '{"graph":"urn:g","changed":true}'], ['status' => 200, 'body' => 'true']];
+        $trial = [$none, $done, $done, $true, $done, $done];
+        $books->answer($none, $none, ...$trial, ...[$done, $done, $none, $none, $done, $done, $done, $none, $none]);
+        $customers->answer($none, $none, ...$trial, ...[$done, $none, $none, $done, $none, $none]);
 
-        [$output, $errors, $status] = self::program($environment, 'sync-shapes.php');
+        [$output, $errors, $status] = self::program($environment, 'sync.php');
 
         self::assertSame(['', 0], [$errors, $status]);
-        self::assertSame("RemoteDataset {$books->url()}: wrote @_linked/core, bookshop\nRemoteDataset {$customers->url()}: wrote bookshop\n", $output);
+        self::assertSame(self::synced($books->url(), $customers->url()), $output);
         $graphs = static fn(Server $server) => array_values(array_filter(array_map(static fn(array $request) => preg_match('~"graph_create","graph":"([^"]+)"~', $request['body'], $match) === 1 ? $match[1] : null, $server->requests())));
-        self::assertSame(['https://linked.cm/pkg/core/graph/shapes', 'https://linked.cm/pkg/bookshop/graph/shapes', 'https://bookshop.example/graph/shapes'], $graphs($books));
-        self::assertSame(['https://linked.cm/pkg/bookshop/graph/shapes'], $graphs($customers));
+        $trials = static fn(array $graphs) => \array_slice(array_values($graphs), 2);
+        self::assertSame(['https://linked.cm/pkg/core/graph/ontology', 'https://linked.cm/pkg/bookshop/graph/ontology', 'https://linked.cm/pkg/core/graph/shapes', 'https://linked.cm/pkg/bookshop/graph/shapes', 'https://bookshop.example/graph/shapes'], $trials($graphs($books)));
+        self::assertSame(['https://linked.cm/pkg/bookshop/graph/ontology', 'https://linked.cm/pkg/bookshop/graph/shapes'], $trials($graphs($customers)));
 
         $customers->answer('closed');
         $books->answer('closed');
-        self::assertSame(1, self::program($environment, 'sync-shapes.php')[2]);
+        self::assertSame(1, self::program($environment, 'sync.php')[2]);
     }
 
     #[Test]
@@ -81,14 +83,14 @@ final class ExampleTest extends TestCase
         self::assertIsResource($server);
         try {
             [$books, $customers] = array_map(static fn() => explode(' ', trim((string) fgets($pipes[1])))[1] ?? '', [0, 1]);
-            $environment = ['BOOKS_URL' => $books, 'CUSTOMERS_URL' => $customers, 'LINKED_SHAPE_GRAPH' => ''];
+            $environment = ['BOOKS_URL' => $books, 'CUSTOMERS_URL' => $customers, 'LINKED_SHAPE_GRAPH' => '', 'LINKED_ONTOLOGY_GRAPH' => ''];
             [$output, $errors, $status] = self::program($environment);
             self::assertSame(['', 0], [$errors, $status]);
             $report = (string) file_get_contents(\dirname(__DIR__) . '/docs/report.md');
             foreach (\array_slice(explode("\n", trim($output)), 1) as $line) {
                 self::assertStringContainsString("\n$line\n", $report);
             }
-            self::assertSame(["RemoteDataset $books: wrote @_linked/core, bookshop\nRemoteDataset $customers: wrote bookshop\n", '', 0], self::program($environment, 'sync-shapes.php'));
+            self::assertSame([self::synced($books, $customers), '', 0], self::program($environment, 'sync.php'));
         } finally {
             proc_terminate($server);
             proc_close($server);
@@ -117,6 +119,14 @@ final class ExampleTest extends TestCase
         $output = [(string) stream_get_contents($pipes[1]), (string) stream_get_contents($pipes[2])];
 
         return [...$output, proc_close($program)];
+    }
+
+    private static function synced(string $books, string $customers): string
+    {
+        return implode('', array_map(
+            static fn(string $what) => "RemoteDataset $books: $what of @_linked/core, bookshop\nRemoteDataset $customers: $what of bookshop\n",
+            ['ontologies', 'shapes'],
+        ));
     }
 
     /** @return list<string> each with its token */
