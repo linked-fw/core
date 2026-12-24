@@ -21,7 +21,7 @@ Python, PHP, Rust, .NET and Java write the same DSL-JSON as core for every query
 | Part | Pull request |
 |---|---|
 | Fixes in core, to `main` | #450, report 126 |
-| Contract 1.10.7, on #450 | #443, reports 122, 123 and 125 |
+| Contract 1.10.8, on #450 | #443, reports 122, 123 and 125 |
 | PHP, Python, Rust, Java, .NET, on #443 | #444, #445, #446, #447, #448 |
 | Data server | linked-fw/server #246 |
 
@@ -29,7 +29,7 @@ Merge order: #450, #443, then the languages in any order; server #246 stands alo
 
 ## Verification
 
-- Each library passes the 2049 cases of the contract that apply to it, was reviewed on its own, and ran against the reference server.
+- Each library passes the 2051 cases of the contract that apply to it, was reviewed on its own, and ran against the reference server.
 - All five and core were compared on live servers with the same app: 49 queries and writes gave the same bytes and the same results. Values written by one were read by all others the same, in three time zones. Shapes and ontologies synced by one were left alone by the others.
 - The first comparison found six problems. They were fixed in core, in the contract (1.10.7) or in the libraries, and the comparison was repeated on those points.
 
