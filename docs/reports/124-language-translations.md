@@ -54,11 +54,15 @@ core, and all five side by side: 233 checks per language, no other bytes than co
 
 ### Follow-ups
 
-- Core's own 60 findings, with a "Fix first" list: `docs/backlog/121-dsl-json-encoder-findings.md`.
+- Core's own 61 findings, with a "Fix first" list: `docs/backlog/121-dsl-json-encoder-findings.md`.
 - No library has synced to a live store; the suites use recorded answers.
 - Nothing is published. Package names and versions are placeholders to decide on.
 - Contract: a case for a shape given as raw data with empty texts, empty lists and false marks. PHP and .NET
   had a wrong hash there. The others were checked for empty texts, not all for empty lists and false marks.
+- Open review comments on PR 443 (24 December, 01:51 UTC), none about JSON a library writes: include `SPEC.md` and `README.md` in
+  the digest; fail on a case without its `ts`; count every dispatch in `sent` cases; stricter schema for `@date`, operand
+  counts, nested `@list`, a label `@id`, and `having` without `groupBy`; name Unicode case folding in SPEC section 14
+  (the libraries were compared with Node itself); say in section 24 that a sync can delete before a create is refused (finding 61).
 - An average: the wire has `avg`, but no DSL can write it, core's included.
 - Moving to repositories: the contract's location is one setting per library (K-b).
 
