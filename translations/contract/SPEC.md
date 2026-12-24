@@ -764,7 +764,7 @@ A library has a registry of stores: a default one, and stores for certain shapes
 - Triples and terms go to all stores one after the other. Triples are joined, up to `limit`; terms are given once each, in the order of the question, and no store is asked once all are found. With a record class they go to the store of that class of graphs. (`routing.triples`)
 - A whole-graph query goes to the store of the shape of its record class, else to the default one. A store without `graphQuery` refuses with `unsupported-query-kind`. (`routing.graphs`)
 
-**Before anything is sent**, a query that needs what the store does not list in `supports` is refused, and for a query to several stores each must list it: `groupBy`, `min`, `max`, `shapelessDelete`, `triples`, `triplesPattern`, `triplesTerms`, `transactions` (`routing.features`). `ask` is the exception: a store without it gets the select `{…,"limit":1}` of the same subject or condition, and a row in the answer is a yes; an ask without a shape has no such select and is refused (`routing.ask`).
+**Before anything is sent**, a query that needs what the store does not list in `supports` is refused, and for a query to several stores each must list it: `groupBy`, `min`, `max`, `shapelessDelete`, `triples`, `triplesPattern`, `triplesTerms`, `transactions` (`routing.features`). The store of section 28 lists `ask`, `groupBy`, `min` and `max`. `ask` is the exception: a store without it gets the select `{…,"limit":1}` of the same subject or condition, and a row in the answer is a yes; an ask without a shape has no such select and is refused (`routing.ask`).
 
 **Answers are checked**: a count that is no whole number from 0, or an ask that is no boolean, is refused, never converted. A `0` for "could not be reached" would pass for data. (`routing.count`, `routing.ask`)
 
@@ -800,7 +800,7 @@ What the published `RemoteDataset` sends and makes of each answer (`store.*`; `s
 - **Url and token**: white space around both is dropped, and so are slashes at the end of the url. Without a url nothing is sent: that is an "unreachable" error with status 0. An empty token is none.
 - **Nothing is sent twice.** A write that got no answer may have been carried out.
 - **A redirect is not followed**: the token belongs to this server and to no other. A 3xx is an ordinary error.
-- **`supports`** is `ask`, and `transactions` once a `ping` listed them; nothing else is taken from that list. Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the published store may expand them itself from the graph registry, which is an optimisation.
+- **`supports`** is always `ask`, `groupBy`, `min` and `max`, also before `init`, and `transactions` once a `ping` listed them; nothing else is taken from that list. So grouped selects and `min`/`max` are sent (`store.features`). Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the published store may expand them itself from the graph registry, which is an optimisation.
 - **`init`** sends `ping` and gives its object. A success is remembered, a failure is not, and two calls at once make one request. An answer of 200 that is no object counts as an empty one.
 
 **The answer**, in this order:
@@ -833,7 +833,7 @@ These are three kinds of error: `RemoteDatasetError` and, below it, `…Unreacha
 | 500 | anything unexpected, without its message |
 | 501 | `transactions-unsupported`, `unsupported-query-kind` |
 
-Two consequences. A delete with `keepIncoming` is refused, so the shape sync of section 24 cannot replace a shape through such a server; the syncs of sections 31 and 32 write whole graphs instead. And since the store lists neither `groupBy`, `min`, `max` nor `shapelessDelete`, those are always refused before they are sent.
+Two consequences. A delete with `keepIncoming` is refused, so the shape sync of section 24 cannot replace a shape through such a server; the syncs of sections 31 and 32 write whole graphs instead. And since the store does not list `shapelessDelete`, a delete without a shape is refused before it is sent.
 
 `server/` holds a server for tests that speaks this protocol.
 

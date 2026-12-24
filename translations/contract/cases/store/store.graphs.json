@@ -30,7 +30,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": {
             "graph": "https://example.org/g",
@@ -67,7 +70,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": {
             "graph": "https://example.org/g",
@@ -104,7 +110,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": {
             "graph": "https://example.org/g",
@@ -141,7 +150,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": {
             "graph": "https://example.org/g",
@@ -178,7 +190,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "GraphQueryError",
@@ -212,7 +227,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "GraphQueryError",
@@ -246,7 +264,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "GraphQueryError",
@@ -280,7 +301,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "GraphQueryError",
@@ -326,7 +350,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "GraphQueryError",
@@ -360,7 +387,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "GraphQueryError",
@@ -403,7 +433,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -434,7 +467,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -474,7 +510,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetUnauthorizedError",
@@ -514,7 +553,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",

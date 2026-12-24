@@ -650,6 +650,9 @@
         "a": {
           "supports": [
             "ask",
+            "groupBy",
+            "min",
+            "max",
             "transactions"
           ]
         }

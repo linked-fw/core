@@ -30,7 +30,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": null
         }
@@ -64,7 +67,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "nothing": true
         },
@@ -88,7 +94,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "nothing": true
         }
@@ -125,7 +134,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -167,7 +179,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": []
         }
@@ -201,7 +216,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": {
             "id": "linked://tmp/entities/p1"
@@ -237,7 +255,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -276,7 +297,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -319,7 +343,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -358,7 +385,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -397,7 +427,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -427,7 +460,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -466,7 +502,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetUnauthorizedError",
@@ -496,7 +535,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetUnauthorizedError",
@@ -539,7 +581,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -569,7 +614,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -613,7 +661,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetError",
@@ -654,7 +705,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
@@ -690,7 +744,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",

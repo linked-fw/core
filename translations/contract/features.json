@@ -2338,7 +2338,28 @@
         "results.grouped/dates",
         "results.grouped/ordered",
         "results.grouped/number-key",
-        "results.grouped/computed"
+        "results.grouped/computed",
+        "results.grouped/key-only",
+        "results.grouped/nested-key",
+        "results.grouped/set-key",
+        "results.grouped/subject-key",
+        "results.grouped/size",
+        "results.grouped/max",
+        "results.grouped/having",
+        "results.grouped/having-none",
+        "results.grouped/list"
+      ]
+    },
+    {
+      "id": "results.min-max",
+      "layer": "results",
+      "title": "The smallest and the largest value of a node",
+      "cases": [
+        "results.min-max/texts",
+        "results.min-max/numbers",
+        "results.min-max/largest",
+        "results.min-max/single",
+        "results.min-max/where"
       ]
     },
     {
@@ -2428,6 +2449,18 @@
         "store.methods/unicode",
         "store.methods/triples",
         "store.methods/terms"
+      ]
+    },
+    {
+      "id": "store.features",
+      "layer": "store",
+      "title": "Grouping, `min` and `max`",
+      "cases": [
+        "store.features/group-by",
+        "store.features/group-min-max",
+        "store.features/min-max",
+        "store.features/where",
+        "store.features/transactions"
       ]
     },
     {
@@ -2582,6 +2615,7 @@
       "cases": [
         "routing.features/group-by",
         "routing.features/min-max",
+        "routing.features/remote",
         "routing.features/named",
         "routing.features/baseline",
         "routing.features/triples",

@@ -1,0 +1,102 @@
+{
+  "feature": "results.min-max",
+  "title": "The smallest and the largest value of a node",
+  "cases": [
+    {
+      "id": "results.min-max/texts",
+      "title": "of texts; `null` without values",
+      "query": "expr.aggregates/min",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"first\":\"S\"},{\"id\":\"linked://tmp/entities/p2\",\"first\":null},{\"id\":\"linked://tmp/entities/p3\",\"first\":null},{\"id\":\"linked://tmp/entities/p4\",\"first\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "first": "S"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "first": null
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "first": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "first": null
+        }
+      ]
+    },
+    {
+      "id": "results.min-max/numbers",
+      "title": "of decimals",
+      "query": "expr.aggregates/min-max",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"low\":-0.25,\"high\":2.5},{\"id\":\"linked://tmp/entities/m2\",\"low\":null,\"high\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/m1",
+          "low": {
+            "@type": "xsd:decimal",
+            "@value": "-0.25"
+          },
+          "high": {
+            "@type": "xsd:decimal",
+            "@value": "2.5"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/m2",
+          "low": null,
+          "high": null
+        }
+      ]
+    },
+    {
+      "id": "results.min-max/largest",
+      "title": "the largest alone",
+      "query": "expr.aggregates/max",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"best\":2.5},{\"id\":\"linked://tmp/entities/m2\",\"best\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/m1",
+          "best": {
+            "@type": "xsd:decimal",
+            "@value": "2.5"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/m2",
+          "best": null
+        }
+      ]
+    },
+    {
+      "id": "results.min-max/single",
+      "title": "of a property with one value",
+      "query": "expr.aggregates/min-single",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"x\":4.5},{\"id\":\"linked://tmp/entities/m2\",\"x\":10}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/m1",
+          "x": {
+            "@type": "xsd:decimal",
+            "@value": "4.5"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/m2",
+          "x": {
+            "@type": "xsd:decimal",
+            "@value": "10"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.min-max/where",
+      "title": "in a condition",
+      "query": "expr.aggregates/where",
+      "answer": "[]",
+      "value": []
+    }
+  ]
+}

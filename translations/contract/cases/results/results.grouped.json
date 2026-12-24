@@ -215,6 +215,228 @@
           }
         }
       ]
+    },
+    {
+      "id": "results.grouped/key-only",
+      "title": "keys alone",
+      "query": "group-by/key-only",
+      "answer": "[{\"hobby\":\"Chess\"},{\"hobby\":\"Jogging\"},{\"hobby\":null}]",
+      "value": [
+        {
+          "hobby": "Chess"
+        },
+        {
+          "hobby": "Jogging"
+        },
+        {
+          "hobby": null
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/nested-key",
+      "title": "a key of another node",
+      "query": "group-by/nested-key",
+      "answer": "[{\"hobby\":\"Chess\",\"n\":1},{\"hobby\":\"Jogging\",\"n\":1},{\"hobby\":null,\"n\":2}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": "Jogging",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/set-key",
+      "title": "a multi-valued key: a member counts in each of its groups",
+      "query": "group-by/set-key",
+      "answer": "[{\"nick\":\"S\",\"n\":1},{\"nick\":\"Sem\",\"n\":1},{\"nick\":null,\"n\":3}]",
+      "value": [
+        {
+          "nick": "S",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "nick": "Sem",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "nick": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/subject-key",
+      "title": "the node itself as key",
+      "query": "group-by/subject-key",
+      "answer": "[{\"person\":{\"id\":\"linked://tmp/entities/p1\"},\"n\":2},{\"person\":{\"id\":\"linked://tmp/entities/p2\"},\"n\":1},{\"person\":{\"id\":\"linked://tmp/entities/p3\"},\"n\":0},{\"person\":{\"id\":\"linked://tmp/entities/p4\"},\"n\":0}]",
+      "value": [
+        {
+          "person": {
+            "id": "linked://tmp/entities/p1"
+          },
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        },
+        {
+          "person": {
+            "id": "linked://tmp/entities/p2"
+          },
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "person": {
+            "id": "linked://tmp/entities/p3"
+          },
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "person": {
+            "id": "linked://tmp/entities/p4"
+          },
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/size",
+      "title": "a number of values",
+      "query": "group-by/size",
+      "answer": "[{\"hobby\":\"Chess\",\"friends\":2},{\"hobby\":\"Jogging\",\"friends\":1},{\"hobby\":null,\"friends\":0}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "friends": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        },
+        {
+          "hobby": "Jogging",
+          "friends": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": null,
+          "friends": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/max",
+      "title": "the last date alone",
+      "query": "group-by/max",
+      "answer": "[{\"hobby\":\"Chess\",\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"}},{\"hobby\":\"Jogging\",\"last\":null},{\"hobby\":null,\"last\":null}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          }
+        },
+        {
+          "hobby": "Jogging",
+          "last": null
+        },
+        {
+          "hobby": null,
+          "last": null
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/having",
+      "title": "a condition on the groups",
+      "query": "group-by/having",
+      "answer": "[{\"hobby\":\"Chess\",\"n\":2}]",
+      "value": [
+        {
+          "hobby": "Chess",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results.grouped/having-none",
+      "title": "no group left",
+      "query": "group-by/having-date",
+      "answer": "[]",
+      "value": []
+    },
+    {
+      "id": "results.grouped/list",
+      "title": "sorted by several fields",
+      "query": "group-by/order-list",
+      "answer": "[{\"hobby\":\"Jogging\",\"n\":1},{\"hobby\":null,\"n\":1},{\"hobby\":\"Chess\",\"n\":2}]",
+      "value": [
+        {
+          "hobby": "Jogging",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": null,
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "hobby": "Chess",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          }
+        }
+      ]
     }
   ]
 }

@@ -41,6 +41,9 @@
           ],
           "supports": [
             "ask",
+            "groupBy",
+            "min",
+            "max",
             "transactions"
           ],
           "value": {
@@ -75,6 +78,9 @@
           ],
           "supports": [
             "ask",
+            "groupBy",
+            "min",
+            "max",
             "transactions"
           ],
           "value": [
@@ -118,7 +124,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": [
             {
@@ -164,7 +173,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": [
             {
@@ -211,7 +223,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": [
             {
@@ -258,7 +273,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": [
             {
@@ -303,7 +321,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": [
             {
@@ -346,7 +367,10 @@
             }
           ],
           "supports": [
-            "ask"
+            "ask",
+            "groupBy",
+            "min",
+            "max"
           ],
           "value": [
             {

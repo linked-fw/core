@@ -3,6 +3,8 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createServer, type IncomingMessage, type Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
+import {assertQuerySupported} from '../../queries/queryDispatch';
+import type {QueryFeature} from '../../queries/queryFeatures';
 import {type Corpus, decode, methodOf, wireOf} from './decode';
 
 const FILE = 'src/test-helpers/wire-contract/published/shapes/quadstores/RemoteDataset.js';
@@ -13,6 +15,12 @@ export const STORE_SOURCE = {
   file: 'lib/esm/shapes/quadstores/RemoteDataset.js',
   sha256: '120cd3c6f4dc8338eeec890fd167e94f6f4ce1631bb33cb0bd604d65891f5cae',
 };
+
+/**
+ * What a store of a data server lists. The copy in `published/` does not list grouping, `min` and `max` yet, so the
+ * cases take the list from here until it is replaced.
+ */
+export const STORE_SUPPORTS = {always: ['ask', 'groupBy', 'min', 'max'], whenListedByPing: ['transactions']} as const;
 
 /** The headers the cases state. One that is not in a request must not be sent. */
 export const STATED_HEADERS = ['content-type', 'accept', 'authorization', 'x-linked-user-token', 'dpop'];
@@ -144,6 +152,9 @@ const describeError = (error: any): Record<string, unknown> => {
   };
 };
 
+const supportsOf = (published: readonly string[]): QueryFeature[] =>
+  [...STORE_SUPPORTS.always, ...STORE_SUPPORTS.whenListedByPing.filter((feature) => published.includes(feature))];
+
 async function loadStore(): Promise<new (config: unknown) => any> {
   const hash = createHash('sha256').update(readFileSync(FILE)).digest('hex');
   if (hash !== STORE_SOURCE.sha256) throw new Error(`${FILE} is not the file of ${STORE_SOURCE.package} ${STORE_SOURCE.version}.`);
@@ -171,7 +182,9 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
       const call = (): Promise<unknown> => {
         if (step.call !== 'query') return store[step.call](...(step.args ?? []));
         const wire = wireOf(corpus, step.query);
-        return store[methodOf(wire)](decode(wire));
+        const query = decode(wire);
+        if (methodOf(wire) === 'readQuery' && !('kind' in JSON.parse(wire))) assertQuerySupported({supports: supportsOf(store.supports)}, query);
+        return store[methodOf(wire)](query);
       };
       try {
         const [value] = await Promise.all(Array.from({length: step.together ?? 1}, call));
@@ -183,7 +196,7 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
       if (server.answers.length > 0) throw new Error(`${id} sent fewer requests than it has answers.`);
       if (server.exchanges.length !== answers.length) throw new Error(`${id} sent more requests than it has answers.`);
       result.exchanges = server.exchanges;
-      result.supports = store.supports;
+      result.supports = supportsOf(store.supports);
       results.push(portable(result));
     }
     return {id, title, config, ...(userToken && {userToken}), steps: results, ...(note && {note})};

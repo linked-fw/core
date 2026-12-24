@@ -45,6 +45,20 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('triples', 'a read of triples is refused unsent', [query('triples/node')]),
     store('terms', 'so is one of terms', [query('triples.terms/objects')]),
   ]),
+  dataFeature('store.features', 'Grouping, `min` and `max`', [
+    store('group-by', 'a grouped select, also before `init`', [query('group-by/count', json([{hobby: 'Chess', n: 2}, {hobby: null, n: 1}]))]),
+    store('group-min-max', 'with the first and the last date of each group', [
+      query('group-by/min-max', json([{hobby: 'Chess', first: {__dt: '1985-01-01T00:00:00.000Z'}, last: {__dt: '1990-05-17T08:30:00.250Z'}}])),
+    ]),
+    store('min-max', 'the smallest and the largest value of a node', [
+      query('expr.aggregates/min-max', json([{id: 'linked://tmp/entities/m1', low: -0.25, high: 2.5}])),
+    ]),
+    store('where', '`max` in a condition', [query('expr.aggregates/where', json([]))]),
+    store('transactions', '`ping` adds transactions and nothing else', [
+      init(json({ok: true, supports: ['groupBy']})),
+      query('group-by/count', json([])),
+    ]),
+  ]),
   dataFeature('store.graphs', 'Queries of whole graphs', [
     store('create', 'a create', [query('graph-queries/create', json({graph: 'https://example.org/g', changed: true}))]),
     store('patch', 'a patch', [query('graph-queries/patch-both', json({graph: 'https://example.org/g', changed: true}))]),

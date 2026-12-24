@@ -7,7 +7,9 @@ const ALL: StoreSettings = {
   supports: ['groupBy', 'min', 'max', 'shapelessDelete', 'triplesPattern', 'ask', 'triples', 'triplesTerms', 'transactions'],
 };
 /** What the store of `@_linked/server` lists after `init`. */
-const REMOTE: StoreSettings = {supports: ['ask', 'transactions']};
+/** As the store of a data server lists it. */
+const REMOTE: StoreSettings = {supports: ['ask', 'groupBy', 'min', 'max', 'transactions']};
+const NO_GROUPS: StoreSettings = {supports: ['ask', 'transactions']};
 const PLAIN: StoreSettings = {supports: ['ask']};
 const BARE: StoreSettings = {supports: []};
 
@@ -79,6 +81,9 @@ export const routingFeatures: DataFeature<RoutingCaseDefinition>[] = [
     routing('min-max', '`min` and `max`', {a: {supports: ['groupBy']}, b: {supports: ['groupBy', 'min']}, c: ALL}, [
       sendTo('a', 'group-by/min-max'), sendTo('b', 'group-by/min-max'), sendTo('c', 'group-by/min-max'), sendTo('b', 'expr.aggregates/arithmetic'),
     ]),
+    routing('remote', 'the store of a data server lists all three, always', {a: REMOTE}, [
+      setDefault('a'), send('group-by/count'), send('group-by/min-max'), send('expr.aggregates/min-max'), send('expr.aggregates/where'),
+    ]),
     routing('named', 'also for a store that is named', {a: PLAIN}, [sendTo('a', 'group-by/count')]),
     routing('baseline', 'the rest needs nothing', {a: BARE}, [setDefault('a'), send(PERSON), send('count/shape'), send(CREATE), send('select.size/two'), send('select.nested-paging/limit')]),
     routing('triples', '`triples`, and `triplesPattern` for a predicate or an object', {a: BARE, b: {supports: ['triples']}}, [
@@ -118,7 +123,7 @@ export const routingFeatures: DataFeature<RoutingCaseDefinition>[] = [
     routing('query-fails', 'a failed query rolls back in every store and ends the transaction', two, [
       ...both, begin, sendIn(CREATE), sendIn(METRIC, value('tx-b'), fails('out of order')), sendIn(CREATE), commit(), rollback(),
     ]),
-    routing('refused-query', 'so does one that is refused before it is sent', {a: REMOTE}, [setDefault('a'), begin, sendIn(CREATE), sendIn('group-by/count')]),
+    routing('refused-query', 'so does one that is refused before it is sent', {a: NO_GROUPS}, [setDefault('a'), begin, sendIn(CREATE), sendIn('group-by/count')]),
     routing('begin-fails', 'the store cannot begin', one, [setDefault('a'), begin, sendIn(CREATE, fails('out of order')), commit()]),
     routing('begin-without-id', 'nor without an id', one, [setDefault('a'), begin, sendIn(CREATE, value(''))]),
     routing('commit-fails', 'the first store refuses the commit: all are rolled back', two, [...both, begin, sendIn(CREATE), sendIn(METRIC), commit(fails('conflict')), rollback()]),

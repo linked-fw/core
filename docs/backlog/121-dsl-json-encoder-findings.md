@@ -142,7 +142,7 @@ The store and the server:
 
 79. **A date from the store with a `url` is `{__dt: …}`, not a `Date`**: it reads with `JSON.parse`, where the form without a url uses `JSONParser`.
 80. **The server refuses a delete with `keepIncoming` (400)**, so `syncShapes` through it cannot replace a stored shape.
-81. `supports` of the store lacks `groupBy`, `min`, `max` and `shapelessDelete`, so these are always refused before they are sent, whatever the server can do.
+81. `supports` of the store lacks `groupBy`, `min`, `max` and `shapelessDelete`, so these are always refused before they are sent, whatever the server can do. The next version of `@_linked/server` lists the first three; the contract follows it already.
 82. `graph-not-routed` of the server is not among the codes the store knows as a refusal; it arrives as an ordinary error.
 83. The store has no `replaceDefaultGraphTerms`, so the ontology mode `default` cannot work through a data server.
 84. An answer that breaks off while its body is read is not made a `RemoteDatasetUnreachableError`. Read from the code, not run.

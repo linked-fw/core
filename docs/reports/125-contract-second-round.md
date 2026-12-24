@@ -12,9 +12,9 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | Layer | SPEC | Features | Cases | Where the outcome comes from |
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
-| `results` | 26 | 9 | 94 | core's `SparqlDataset` on an in-memory SPARQL engine; 14 are rules of the libraries, marked `authored` |
-| `routing` | 27 | 8 | 68 | core's `LinkedStorage` and `Transaction`, on recording stores |
-| `store` | 28 | 7 | 75 | the published `RemoteDataset` 4.0.2 against a local server |
+| `results` | 26 | 10 | 108 | core's `SparqlDataset` on an in-memory SPARQL engine; 14 are rules of the libraries, marked `authored` |
+| `routing` | 27 | 8 | 69 | core's `LinkedStorage` and `Transaction`, on recording stores |
+| `store` | 28 | 8 | 80 | the published `RemoteDataset` 4.0.2 against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
 | `turtle` | 30 | 4 | 33 | core's Turtle reader |
 | `sync` | 31–32 | 14 | 79 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
@@ -40,6 +40,7 @@ The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime
 12. **Loading stores by name is described and has no cases.** A library maps names to stores and never loads code by the text of a file.
 13. **The reference server decodes with a shape catalog**, since core cannot follow relations of shapes registered as data only. It leaves out the fixture `PathNode`, whose IRI is that of a shape of core. `/reset` and `--until-stdin-closes` are extras for test runs.
 14. **The review comments on PR 443** were checked against the code. Taken over: operand counts, dates, nested lists, labels and grouping in the schema; the case folding of patterns; the order of delete and create in a sync. A key of several steps can be grouped by, so that sentence in SPEC was wrong.
+15. **Grouping, `min` and `max` go through the store of a data server.** It always lists `ask`, `groupBy`, `min` and `max`, by the owner's decision and as the coming `@_linked/server` does. The copy in `published/` does not list them yet, so the generator puts that list over it until the copy is replaced. `transactions` still waits for `ping`. Everything is upgraded together, so there are no rules for older servers.
 
 ## Checks
 

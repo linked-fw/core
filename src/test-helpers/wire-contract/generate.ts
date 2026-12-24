@@ -44,7 +44,7 @@ import {
   runLayerCase,
 } from './shapesLayer';
 import {readClassSources} from './source';
-import {runStoreCase, STATED_HEADERS, STORE_SOURCE} from './store';
+import {runStoreCase, STATED_HEADERS, STORE_SOURCE, STORE_SUPPORTS} from './store';
 import {runTurtleCase} from './turtleReader';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
@@ -263,7 +263,7 @@ export async function generateContract(): Promise<GeneratedContract> {
   files.set('ontologies.json', jsonFile(ontologiesDocument()));
   files.set('results-data.json', jsonFile({creates: seed}));
   files.set('data/core.ttl', CORE_DATA);
-  files.set('store.json', jsonFile({source: STORE_SOURCE, headers: STATED_HEADERS}));
+  files.set('store.json', jsonFile({source: STORE_SOURCE, supports: STORE_SUPPORTS, headers: STATED_HEADERS}));
   const generated: Record<Layer, GeneratedFeature<{id: string}>[]> = {
     dsl,
     shapes,

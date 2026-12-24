@@ -14,7 +14,7 @@ What every translation of core agrees on: the same query gives the same JSON, th
 | `shapes-layer.json` | What the `shapes` layer needs beside it: the rest of the built-in shapes, more fixtures, shapes given as data, the order of registration |
 | `ontologies.json` | The vocabularies core has constants for, the portable graph names, the reserved words |
 | `results-data.json` | The data behind the cases of `results`: creates to send, and their N-Triples |
-| `store.json` | Which published store the cases of `store` were recorded from |
+| `store.json` | Which published store the cases of `store` were recorded from, what such a store lists in `supports`, and the headers the cases state |
 | `data/core.ttl` | The data file of core's own ontology, to ship with a library that syncs ontologies |
 | [`server/`](server/README.md) | A server for tests that speaks the protocol of a data server |
 | `schema/dsl-json.schema.json` | JSON Schema of every envelope (it cannot state key order) |
@@ -129,7 +129,7 @@ Registering for this layer:
 | --- | --- |
 | `ontologies` | `names` with `named`, or `clashes`: the constants, or the names that several terms get. `register`: calls in order, with `registered` and `suggested` after them and `error.call`, the index of the call that is refused. `prefixes`: the map to load (`before`: the one loaded earlier), `loaded` after it, and `calls` with `result` (`null`: none) or `unknownPrefix` |
 | `results` | `query`, `answer` (the text the store sends) and `value` (SPEC section 26). `misfit` instead of `value`: refused, naming that field. `reference`: the server in `server/` gives this answer. `authored`: a rule of the libraries, not of core |
-| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers, or `closed`), then `supports` after it, and `value` or `error` with its kind (`name`), `status` and `code`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once |
+| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers, or `closed`), then `supports` after it, and `value` or `error` with its kind (`name`), `status` and `code`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `supports` is a set |
 | `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer` or `fails`. Then `value` or `error`, `warnings`, and the `state` of the transaction |
 | `config` | `env` and `file`, with `result` or `error`. For `config.graph-targets` only `env` |
 | `turtle` | `files`, with `nTriples`, `subClassOf` (the pairs for the hierarchy) and `hash`, or `refused` |

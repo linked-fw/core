@@ -125,6 +125,80 @@
       ]
     },
     {
+      "id": "routing.features/remote",
+      "title": "the store of a data server lists all three, always",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "group-by/count",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "group-by/min-max",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "expr.aggregates/min-max",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"scores\"}],\"customKey\":\"low\"},{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"high\"}]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "expr.aggregates/where",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
       "id": "routing.features/named",
       "title": "also for a store that is named",
       "stores": {
