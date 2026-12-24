@@ -376,15 +376,18 @@ pub enum GraphQueryCode {
     GraphNotRegistered,
     /// There is a graph of this name already.
     GraphExists,
+    /// The server has no store for a graph of this name.
+    GraphNotRouted,
 }
 
 impl GraphQueryCode {
     #[cfg(feature = "remote")]
-    pub(crate) const ALL: [GraphQueryCode; 4] = [
+    pub(crate) const ALL: [GraphQueryCode; 5] = [
         GraphQueryCode::UnsupportedQueryKind,
         GraphQueryCode::GraphNameReadOnly,
         GraphQueryCode::GraphNotRegistered,
         GraphQueryCode::GraphExists,
+        GraphQueryCode::GraphNotRouted,
     ];
 
     /// The code on the wire.
@@ -394,6 +397,7 @@ impl GraphQueryCode {
             GraphQueryCode::GraphNameReadOnly => "graph-name-read-only",
             GraphQueryCode::GraphNotRegistered => "graph-not-registered",
             GraphQueryCode::GraphExists => "graph-exists",
+            GraphQueryCode::GraphNotRouted => "graph-not-routed",
         }
     }
 }

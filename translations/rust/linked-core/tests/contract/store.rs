@@ -4,6 +4,8 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
+use serde_json::{json, Map};
+
 use linked_core::{
     Dataset, DatasetError, GraphQueryError, QueryKind, RemoteDataset, RemoteDatasetError, Request, UserToken,
     Value,
@@ -28,13 +30,18 @@ impl Run {
         if answer == "closed" {
             return Reply::Close;
         }
+        let body = answer["body"].as_str().unwrap_or_default().to_owned();
+        let status = answer["status"].as_u64().expect("a status") as u16;
+        if answer["cut"] == true {
+            return Reply::CutOff { status, body };
+        }
         let headers = answer["headers"].as_object().into_iter().flatten();
         Reply::Answer {
-            status: answer["status"].as_u64().expect("a status") as u16,
+            status,
             headers: headers
                 .map(|(name, value)| (name.clone(), self.fill(value.as_str().expect("a text"))))
                 .collect(),
-            body: answer["body"].as_str().unwrap_or_default().to_owned(),
+            body,
         }
     }
 
@@ -84,6 +91,19 @@ impl Run {
     }
 }
 
+/// A value of the contract with its dates as the server wrote them: a dataset hands on what it got,
+/// and the query reads it.
+fn as_sent(value: &Value) -> Value {
+    match value {
+        Value::Object(object) if object.contains_key("@value") => json!({"__dt": value["@value"]}),
+        Value::Object(object) => {
+            object.iter().map(|(key, value)| (key.clone(), as_sent(value))).collect::<Map<_, _>>().into()
+        }
+        Value::Array(items) => items.iter().map(as_sent).collect(),
+        other => other.clone(),
+    }
+}
+
 async fn send(store: &RemoteDataset, request: &Request) -> Result<Value, DatasetError> {
     match request.kind() {
         QueryKind::Create => store.create_query(request).await,
@@ -126,13 +146,10 @@ async fn run(case: &Value, headers: &[String]) -> Vec<String> {
     });
     let mut run = Run { base: server.url.clone(), closed: closed(), problems: Vec::new() };
 
-    let config = &case["config"];
-    let mut store = RemoteDataset::new(run.fill(config["url"].as_str().expect("a url")));
-    if let Some(token) = config["token"].as_str() {
-        store = store.with_token(token);
-    }
-    let forwarded = !matches!(config["forwardUserToken"].to_string().trim_matches('"'), "false");
-    if let (Some(user), true) = (case["userToken"].as_object(), forwarded) {
+    let mut config = case["config"].clone();
+    config["url"] = run.fill(config["url"].as_str().expect("a url")).into();
+    let mut store = RemoteDataset::from_config(&config).expect("a valid config");
+    if let Some(user) = case["userToken"].as_object() {
         let user = Value::from(user.clone());
         store = store.with_user_token(move |_| {
             let of = |key: &str| user["answers"][key].as_str().unwrap_or_default().to_owned();
@@ -151,8 +168,8 @@ async fn run(case: &Value, headers: &[String]) -> Vec<String> {
         *replies.lock().expect("no panic before") = answers.collect();
         match (call(&store, step).await, step.get("error")) {
             (Ok(value), None) => {
-                let wanted = step.get("value").unwrap_or(&Value::Null);
-                if *wanted != value {
+                let wanted = as_sent(step.get("value").unwrap_or(&Value::Null));
+                if wanted != value {
                     run.problems.push(format!("answered {value}, not {wanted}"));
                 }
             }

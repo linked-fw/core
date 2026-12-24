@@ -19,7 +19,7 @@ use crate::iri::{iri, IdSource, Iri, NodeId, NodeIds};
 use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::query::{impl_query, TransactionId};
-use crate::registry;
+use crate::registry::RuntimeShape;
 use crate::seal::Seal;
 use crate::select::{narrow, read_data_id, read_id};
 use crate::shape::{Handle, Queries, Shape};
@@ -435,8 +435,11 @@ impl NodeData {
         }
     }
 
-    /// Describes a node of a [registered](crate::registry) shape that is only known by its IRI.
-    pub fn from_iri<T: Changes>(shape: &str, data: impl FnOnce(Node<Dynamic, One>) -> T) -> Self {
+    /// Describes a node of a shape that is only [known at run time](crate::dynamic).
+    pub fn from_shape<T: Changes>(
+        shape: impl RuntimeShape,
+        data: impl FnOnce(Node<Dynamic, One>) -> T,
+    ) -> Self {
         let (shape, problem) = shape_or_problem(shape);
         NodeData { problem, ..NodeData::of::<Dynamic, T>(shape, data) }
     }
@@ -526,8 +529,8 @@ fn merge(changes: Vec<Change>) -> Vec<Change> {
     merged
 }
 
-fn shape_or_problem(shape: &str) -> (&'static ShapeMeta, Option<String>) {
-    match registry::require(shape) {
+fn shape_or_problem(shape: impl RuntimeShape) -> (&'static ShapeMeta, Option<String>) {
+    match shape.runtime_shape(Seal, None) {
         Ok(shape) => (shape, None),
         Err(problem) => (builtin::root(), Some(problem)),
     }
@@ -862,8 +865,8 @@ macro_rules! drafts {
         }
 
         impl $name<Dynamic> {
-            /// A mutation on a [registered](crate::registry) shape that is only known by its IRI.
-            pub fn from_iri(shape: &str) -> Self {
+            /// A mutation on a shape that is only [known at run time](crate::dynamic).
+            pub fn from_shape(shape: impl RuntimeShape) -> Self {
                 let (shape, problem) = shape_or_problem(shape);
                 let mut mutation = $name::on(shape);
                 mutation.data.problems.extend(problem);
@@ -1092,7 +1095,7 @@ impl Delete<Resource> {
 }
 
 impl<A> Delete<Dynamic, A> {
-    fn on(shape: &str, mode: impl FnOnce(&'static ShapeMeta) -> Which) -> Self {
+    fn on(shape: impl RuntimeShape, mode: impl FnOnce(&'static ShapeMeta) -> Which) -> Self {
         let (shape, problem) = shape_or_problem(shape);
         let mut delete = Delete::new(Some(shape), mode(shape));
         delete.data.problems.extend(problem);
@@ -1100,22 +1103,22 @@ impl<A> Delete<Dynamic, A> {
     }
 }
 
-/// For [registered](crate::registry) shapes that are only known by their IRI.
+/// For shapes that are only [known at run time](crate::dynamic).
 impl Delete<Dynamic> {
     /// Deletes one node or several, by id.
-    pub fn from_iri(shape: &str, nodes: impl NodeIds) -> Self {
+    pub fn from_shape(shape: impl RuntimeShape, nodes: impl NodeIds) -> Self {
         Delete::on(shape, |_| Which::ids(nodes))
     }
 
     /// Deletes every node of the shape.
-    pub fn all_from_iri(shape: &str) -> Delete<Dynamic, ()> {
+    pub fn all_from_shape(shape: impl RuntimeShape) -> Delete<Dynamic, ()> {
         Delete::on(shape, |_| Which::All)
     }
 
     /// Deletes the nodes that meet a condition:
-    /// `Delete::where_from_iri(shape, |p| p.value("name").equals("Moa"))`.
-    pub fn where_from_iri<T: Condition>(
-        shape: &str,
+    /// `Delete::where_from_shape(shape, |p| p.value("name").equals("Moa"))`.
+    pub fn where_from_shape<T: Condition>(
+        shape: impl RuntimeShape,
         condition: impl FnOnce(Node<Dynamic, One>) -> T,
     ) -> Delete<Dynamic, ()> {
         Delete::on(shape, |shape| Which::Where(condition(Node::new(Trail::subject(shape))).into_condition()))

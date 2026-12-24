@@ -503,10 +503,10 @@ pub fn select_builder(t: &mut Feature) {
     let names = || Person::select(|p| p.name());
     let person = "https://linked.cm/shape/core/Person";
     t.case("labels", Person::query().select_fields(["name", "friends"]));
-    t.case("shape-iri", Select::from_iri(person).select_fields(["name"]));
+    t.case("shape-iri", Select::from_shape(person).select_fields(["name"]));
     t.case(
         "iri-callback",
-        Select::<Dynamic>::from_iri(person)
+        Select::<Dynamic>::from_shape(person)
             .select(|p| p.value("name"))
             .where_(|p| p.value("name").equals("Moa")),
     );
@@ -525,10 +525,10 @@ pub fn select_builder(t: &mut Feature) {
             .offset(5)
             .limit(10),
     );
-    t.case("unknown-shape", Select::from_iri("https://example.org/shape/Unknown").select_fields(["name"]));
+    t.case("unknown-shape", Select::from_shape("https://example.org/shape/Unknown").select_fields(["name"]));
     t.case("unknown-label", Person::query().select_fields(["nope"]));
-    t.case("unknown-property", Select::from_iri(person).select(|p| p.value("nope")));
-    t.case("unknown-nested", Select::from_iri(person).select(|p| p.node("bestFriend").value("nope")));
+    t.case("unknown-property", Select::from_shape(person).select(|p| p.value("nope")));
+    t.case("unknown-nested", Select::from_shape(person).select(|p| p.node("bestFriend").value("nope")));
 }
 
 pub fn select_combinations(t: &mut Feature) {

@@ -48,6 +48,7 @@ struct Remote {
     /// The url came with a user name or a password, which every message would show.
     credentials: bool,
     token: Option<String>,
+    forward_user_token: bool,
     user_token: Option<Arc<UserTokenHook>>,
     warned: Arc<AtomicBool>,
     connect_timeout: Duration,
@@ -113,6 +114,7 @@ impl RemoteDataset {
             url,
             credentials,
             token: None,
+            forward_user_token: true,
             user_token: None,
             warned: Arc::default(),
             connect_timeout: Duration::from_secs(10),
@@ -120,6 +122,39 @@ impl RemoteDataset {
             client: OnceLock::new(),
             info: OnceCell::new(),
         }))
+    }
+
+    /// The name of this store in a [config file](crate::parse_datasets_config).
+    pub const STORE: &'static str = "@_linked/server/shapes/quadstores/RemoteDataset";
+
+    /// The dataset of a `config` in such a file: `url`, `token`, and `forwardUserToken`, which can be
+    /// `false` to leave out what [`with_user_token`](Self::with_user_token) adds.
+    ///
+    /// ```
+    /// # use linked_core::{RemoteDataset, StoreLoader};
+    /// // With a user token as well, which only code can give:
+    /// let loader = StoreLoader::new().with_store(RemoteDataset::STORE, |config| {
+    ///     Ok(RemoteDataset::from_config(config)?.with_user_token(|_| async { Ok(None) }))
+    /// });
+    /// ```
+    pub fn from_config(config: &Value) -> Result<Self, DatasetError> {
+        let text = |key: &str| match config.get(key) {
+            None | Some(Value::Null) => Ok(""),
+            Some(Value::String(text)) => Ok(text.as_str()),
+            Some(_) => Err(format!("\"{key}\" must be a text")),
+        };
+        let forward = match config.get("forwardUserToken") {
+            None | Some(Value::Null) => true,
+            Some(value) => {
+                match value.as_str().or(value.as_bool().map(|on| if on { "true" } else { "false" })) {
+                    Some("true") => true,
+                    Some("false") => false,
+                    _ => return Err("\"forwardUserToken\" must be true or false".into()),
+                }
+            }
+        };
+        let dataset = RemoteDataset::new(text("url")?).with_token(text("token")?);
+        Ok(dataset.with(|remote| remote.forward_user_token = forward))
     }
 
     /// The token this program shows to the server. An empty one is none. No message and no debug
@@ -360,7 +395,7 @@ impl Remote {
             let value = secret(&format!("Bearer {token}"));
             headers.insert(AUTHORIZATION, value.ok_or("the token holds what no header can hold")?);
         }
-        if let Some(hook) = &self.user_token {
+        if let Some(hook) = self.user_token.as_ref().filter(|_| self.forward_user_token) {
             let warn = |problem: &str| {
                 if !self.warned.swap(true, Ordering::Relaxed) {
                     log::warn!(
@@ -399,12 +434,24 @@ impl Remote {
         }
         let url = format!("{}/call/@_linked/server/{method}", self.url);
         let headers = self.headers(&url).await.map_err(unreachable)?;
+        // A server may repeat what it was sent.
+        let sent = ["x-linked-user-token", "dpop"].map(|name| headers.get(name).cloned());
         let request = self.client().map_err(unreachable)?.post(&url).headers(headers);
         let request = request.body(format!("{{\"args\":[{argument}]}}"));
         let answer = request.send().await.map_err(|error| unreachable(cause(error)))?;
         let status = answer.status();
-        let body = answer.bytes().await.map_err(|error| unreachable(cause(error)))?;
-        self.read(method, status, &body)
+        let body = answer.bytes().await.map_err(|error| {
+            // A write may have been carried out all the same.
+            let what = "RemoteDataset: the answer of the data server at";
+            let message = format!("{what} {} broke off ({method}): {}", self.url, cause(error));
+            self.error_with(Kind::Unreachable, 0, None, message)
+        })?;
+        self.read(method, status, &body).map_err(|mut error| {
+            for secret in sent.iter().flatten().filter_map(|value| value.to_str().ok()) {
+                error.message = error.message.replace(secret, "…");
+            }
+            error
+        })
     }
 
     fn read(

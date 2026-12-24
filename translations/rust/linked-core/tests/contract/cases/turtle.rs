@@ -33,7 +33,9 @@ pub fn turtle_shapes(t: &mut Feature) {
     one("Resealed", Resealed::shape());
     one("Reopened", Reopened::shape());
     one("Blank", Blank::shape());
-    t.turtle("Extended", with_field().shapes([extended()]));
+    for (name, shape) in data() {
+        t.turtle(&name, with_field().shapes([shape]));
+    }
 }
 
 pub fn turtle_options(t: &mut Feature) {

@@ -220,7 +220,7 @@ mod in_a_store {
         use linked_core::{registry, Select};
 
         registry::register::<Person>()?;
-        let query = Select::from_iri("https://linked.cm/shape/people/Person")
+        let query = Select::from_shape("https://linked.cm/shape/people/Person")
             .select_fields(["name"])
             .where_(|p| p.value("name").equals("Moa"));
         query.to_json().map(drop)

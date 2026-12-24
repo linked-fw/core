@@ -15,7 +15,7 @@ use crate::iri::{read_graphs, GraphNames, IdSource, NodeId, NodeIds};
 use crate::json::Json;
 use crate::meta::ShapeMeta;
 use crate::query::{impl_query, TransactionId};
-use crate::registry;
+use crate::registry::RuntimeShape;
 use crate::seal::Seal;
 use crate::selection::{every_property, Card, Fields, Item, RawField, Selection, SubSelect};
 use crate::shape::{AsNode, Handle, Queries, Shape};
@@ -526,9 +526,9 @@ impl<S: Queries> Default for Select<S> {
 }
 
 impl Select<crate::Dynamic> {
-    /// A query on a [registered](crate::registry) shape that is only known by its IRI.
-    pub fn from_iri(shape: &str) -> Self {
-        match registry::require(shape) {
+    /// A query on a shape that is only [known at run time](crate::dynamic).
+    pub fn from_shape(shape: impl RuntimeShape) -> Self {
+        match shape.runtime_shape(Seal, None) {
             Ok(shape) => Select::on(shape),
             Err(problem) => {
                 let mut select = Select::on(crate::builtin::root());

@@ -198,7 +198,7 @@ fn shape(local: &str) -> String {
 }
 
 /// The shape that is given as data, with everything that a declaration has no word for.
-pub fn extended() -> ShapeData {
+fn extended() -> ShapeData {
     let mut summary = PropertyData::new("summary", field("summary"));
     summary.node_kind = Some(NodeKind::Literal);
     summary.min_count = Some(0);
@@ -233,6 +233,14 @@ pub fn extended() -> ShapeData {
     data
 }
 
+/// The shapes that the contract gives as data, by the name that the cases have for them.
+pub fn data() -> Vec<(String, ShapeData)> {
+    let shapes = crate::contract::json("shapes-layer.json")["data"].take();
+    let shapes = shapes.as_array().expect("a list").iter();
+    let shapes = shapes.map(|shape| ShapeData::from_json(shape).expect("a shape"));
+    shapes.map(|shape| (shape.label.clone().expect("a label"), shape)).collect()
+}
+
 /// The shapes that every case has registered, unless it names others.
 pub fn registry() -> Registry {
     Registry::new()
@@ -243,4 +251,12 @@ pub fn registry() -> Registry {
 /// Those, and the shapes that only a few cases have.
 pub fn every_shape() -> Registry {
     registry().with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank)>()
+}
+
+#[test]
+fn shapes_are_read_from_json() {
+    let mut made = extended();
+    made.label = Some("Extended".into());
+    made.properties[0].pattern_flags = Some("i".into());
+    assert_eq!(data()[0], ("Extended".to_owned(), made));
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use http::{closed, Reply, Server};
-use linked_core::{fields, prelude::*, Dataset, ExecError, RemoteDataset, RemoteDatasetError};
+use linked_core::{expr::count, fields, prelude::*, Dataset, ExecError, RemoteDataset, RemoteDatasetError};
 use linked_core::{Storage, TransactionState, UserToken};
 use serde_json::{json, Value};
 
@@ -134,7 +134,7 @@ async fn what_goes_wrong_is_said_once_and_without_the_token() {
     let error = failure(&Server::start(|_| Reply::Silence)).await;
     assert!(remote(&error).is_unreachable() && error.to_string().ends_with("(readQuery): it took too long"));
 
-    let cut = Server::start(|_| Reply::CutOff);
+    let cut = Server::start(|_| Reply::CutOff { status: 200, body: "[".to_owned() });
     assert!(remote(&failure(&cut).await).is_unreachable());
     let closes = Server::start(|_| Reply::Close);
     assert!(remote(&failure(&closes).await).is_unreachable());
@@ -208,6 +208,41 @@ async fn the_user_token_is_asked_for_every_request() {
         .collect();
     let of = |proof: &str| (Some("moa".to_owned()), Some(proof.to_owned()));
     assert_eq!(headers, [of("proof-0"), of("proof-1"), (None, None)]);
+}
+
+#[tokio::test]
+async fn what_the_server_repeats_of_the_user_is_not_shown() {
+    let repeats = Server::start(|request| {
+        Reply::json(403, format!("{} {}", request.headers["x-linked-user-token"], request.headers["dpop"]))
+    });
+    let hook = |_| async { Ok(Some(UserToken::new("user-secret", "proof-secret"))) };
+    let store = RemoteDataset::new(&repeats.url).with_user_token(hook);
+    let error = Person::count().exec_on(&store).await.expect_err("refused");
+    assert!(
+        error.to_string().ends_with("with 403: … …") && !format!("{error:?}").contains("secret"),
+        "{error:?}"
+    );
+}
+
+/// Grouping depends on the store behind the server, so the server is the one that says no.
+#[tokio::test]
+async fn a_grouped_query_is_sent_and_a_refusal_shown() {
+    let server = Server::start(|_| {
+        let message = "this store cannot group";
+        Reply::json(501, json!({"error": message, "code": "unsupported-query-feature"}))
+    });
+    let store = RemoteDataset::new(&server.url);
+    let query = Person::select(|p| fields! { name: p.name(), people: count() }).group_by(["name"]);
+    let error = query.exec_on(&store).await.expect_err("refused");
+    assert_eq!(server.received().len(), 1);
+    let refused = remote(&error);
+    assert_eq!((refused.status(), refused.code()), (501, Some("unsupported-query-feature")));
+    assert!(
+        error
+            .to_string()
+            .ends_with("answered readQuery with 501 (unsupported-query-feature): this store cannot group"),
+        "{error}"
+    );
 }
 
 /// The server has no `keepIncoming`, which replacing a stored shape needs.

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use crate::answer::{at_most_one, exactly_one, Counted, Read};
 use crate::ast::{inner_condition, Ast, Quantified, Scope, Segments};
 use crate::builtin::{self, Resource};
+use crate::catalog::Catalog;
 use crate::depth::one_deeper;
 use crate::expr::kind::{Bool, Kind, Number, Text};
 use crate::expr::{Condition, Expr, Operand, Operands};
@@ -98,13 +99,28 @@ pub struct Trail {
     pub(crate) scope: Scope,
     /// The shape that the node at the end is read as.
     pub(crate) shape: &'static ShapeMeta,
+    /// Where other shapes are looked up; without one, in the registry.
+    pub(crate) catalog: Option<&'static Catalog>,
     pub(crate) filter: Option<Arc<PathFilter>>,
     pub(crate) problem: Option<String>,
 }
 
 impl Trail {
     pub(crate) fn subject(shape: &'static ShapeMeta) -> Self {
-        Trail { context: None, path: Vec::new(), scope: Scope::next(), shape, filter: None, problem: None }
+        Trail {
+            context: None,
+            path: Vec::new(),
+            scope: Scope::next(),
+            shape,
+            catalog: shape.catalog(),
+            filter: None,
+            problem: None,
+        }
+    }
+
+    /// The start of a path from one of the nodes at the end of this one.
+    fn member(&self) -> Self {
+        Trail { catalog: self.catalog, ..Trail::subject(self.shape) }
     }
 
     pub(crate) fn step(&self, property: &'static PropertyMeta, shape: &'static ShapeMeta) -> Self {
@@ -247,7 +263,7 @@ impl<K: Kind, C: Cardinality, V> Prop<K, C, V> {
         &self,
         condition: impl FnOnce(Prop<K, One, V>) -> T,
     ) -> Prop<K, C::OrNone, V> {
-        let member = Prop::new(Trail::subject(self.trail.shape));
+        let member = Prop::new(self.trail.member());
         Prop::new(self.trail.clone().filtered(inner_condition(|| condition(member).into_condition())))
     }
 }
@@ -389,12 +405,12 @@ impl<S, C> Node<S, C> {
 impl<S: Shape, C: Cardinality> Node<S, C> {
     /// What a closure about one of the nodes gets.
     fn member(&self) -> S::Fields<S, One> {
-        Handle::wrap(Node::new(Trail::subject(self.trail.shape)))
+        Handle::wrap(Node::new(self.trail.member()))
     }
 
     /// A condition on one of the nodes, and which node it is about.
     fn about_member<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> (Scope, Ast) {
-        let member = Trail::subject(self.trail.shape);
+        let member = self.trail.member();
         let scope = member.scope;
         (scope, inner_condition(|| condition(Handle::wrap(Node::new(member))).into_condition()))
     }

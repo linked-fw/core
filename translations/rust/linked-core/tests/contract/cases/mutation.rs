@@ -70,11 +70,11 @@ pub fn create(t: &mut Feature) {
     );
     t.case(
         "builder-iri",
-        Create::from_iri("https://linked.cm/shape/core/Person").set(|p| p.property("name").set("Moa")),
+        Create::from_shape("https://linked.cm/shape/core/Person").set(|p| p.property("name").set("Moa")),
     );
     t.case("last-set-wins", Person::create(|p| p.name().set("Moa")).set(|p| p.hobby().set("Go")));
     t.case("no-data", Create::<Person>::new());
-    t.case("unknown-property", Create::from_iri(iri_of::<Person>()).set(|p| p.property("nope").set(1)));
+    t.case("unknown-property", Create::from_shape(iri_of::<Person>()).set(|p| p.property("nope").set(1)));
     t.no_compile("into", NO_GRAPH);
     t.no_compile("into-empty", NO_GRAPH);
 }
@@ -129,7 +129,7 @@ pub fn create_nested(t: &mut Feature) {
     t.case(
         "unknown-nested",
         Person::create(|p| {
-            p.best_friend().set(NodeData::from_iri(iri_of::<Person>(), |f| f.property("nope").set(1)))
+            p.best_friend().set(NodeData::from_shape(iri_of::<Person>(), |f| f.property("nope").set(1)))
         }),
     );
     t.no_compile("nested-list", "a list is no value inside a list");
@@ -137,7 +137,7 @@ pub fn create_nested(t: &mut Feature) {
 
 pub fn mutation_lists(t: &mut Feature) {
     let a1 = || entity("a1");
-    let by_name = || Update::from_iri(iri_of::<Article>()).for_(entity("a1"));
+    let by_name = || Update::from_shape(iri_of::<Article>()).for_(entity("a1"));
     t.case("literals", Article::update(|a| a.keywords().set(["b", "a", "b"])).for_(a1()));
     t.case("nodes", Article::update(|a| a.contributors().set([entity("p2"), entity("p1")])).for_(a1()));
     t.case("mixed", Article::update(|a| a.references().set(("Atlas", entity("p1")))).for_(a1()));
@@ -212,7 +212,7 @@ pub fn update(t: &mut Feature) {
 
 pub fn update_set_change(t: &mut Feature) {
     let p1 = || entity("p1");
-    let by_name = || Update::from_iri(iri_of::<Person>()).for_(entity("p1"));
+    let by_name = || Update::from_shape(iri_of::<Person>()).for_(entity("p1"));
     t.case("add", Person::update(|p| p.friends().add([entity("p2")])).for_(p1()));
     t.case("remove", Person::update(|p| p.friends().remove([entity("p2")])).for_(p1()));
     t.case(
@@ -309,7 +309,7 @@ pub fn delete(t: &mut Feature) {
     t.case("where", Person::delete_where(|p| p.hobby().equals("Chess")));
     t.case("where-builder", Person::delete_where(|p| p.name().strlen().gt(3)));
     t.case("where-quantifier", Person::delete_where(|p| p.friends().none(|f| f.name().is_defined())));
-    t.case("builder-ids", Delete::from_iri(iri_of::<Person>(), [entity("p1")]));
+    t.case("builder-ids", Delete::from_shape(iri_of::<Person>(), [entity("p1")]));
     t.case("none", Person::delete(Vec::<Iri>::new()));
     t.no_compile("no-mode", "every way to make a delete says which nodes");
     t.no_compile("into", NO_GRAPH);
@@ -357,8 +357,8 @@ pub fn validation(t: &mut Feature) {
     let a1 = || entity("a1");
     let untitled = || Section::node(|s| s.position().set(1));
     // What the compiler refuses on a typed shape is refused on the same shape by name as well.
-    let person = || Create::from_iri(iri_of::<Person>());
-    let metric = || Create::from_iri(iri_of::<Metric>());
+    let person = || Create::from_shape(iri_of::<Person>());
+    let metric = || Create::from_shape(iri_of::<Metric>());
     t.case("missing-required", Section::create(|s| s.position().set(1)));
     t.case(
         "nested-required",
@@ -377,7 +377,7 @@ pub fn validation(t: &mut Feature) {
     t.case("string-for-boolean", person().set(|p| p.property("isRealPerson").set("true")));
     t.case(
         "number-for-string",
-        Update::from_iri(iri_of::<Article>()).set(|a| a.property("title").set(1)).for_(a1()),
+        Update::from_shape(iri_of::<Article>()).set(|a| a.property("title").set(1)).for_(a1()),
     );
     t.case("nan", Metric::create(|m| m.score().set(f64::NAN)));
     t.case("infinity", Metric::create(|m| m.rating().set(f64::INFINITY)));
@@ -393,7 +393,7 @@ pub fn validation(t: &mut Feature) {
     t.case("in-node", Article::update(|a| a.license().set(field("GPL"))).for_(a1()));
     t.case(
         "added-value",
-        Update::from_iri(iri_of::<Person>())
+        Update::from_shape(iri_of::<Person>())
             .set(|p| p.property("nickNames").add([entity("p1")]))
             .for_(entity("p1")),
     );
@@ -401,7 +401,7 @@ pub fn validation(t: &mut Feature) {
     t.case("pattern-flags", Entry::update(|e| e.code().set("nl-12")).for_(entity("e1")));
     t.case(
         "deactivated",
-        Update::from_iri(iri_of::<Article>()).set(|a| a.property("remarks").set([entity("p1")])).for_(a1()),
+        Update::from_shape(iri_of::<Article>()).set(|a| a.property("remarks").set([entity("p1")])).for_(a1()),
     );
     t.case("undefined-required", Section::update(|s| s.heading().force_unset()).for_(entity("s1")));
     t.case(

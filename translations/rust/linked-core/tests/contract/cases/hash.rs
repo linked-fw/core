@@ -93,7 +93,9 @@ pub fn shape_hash_shapes(t: &mut Feature) {
     t.hash("Trail", Trail::shape());
     t.hash("Specimen", Specimen::shape());
     t.hash("Crate", Crate::shape());
-    t.hash("Extended", extended());
+    for (name, shape) in data() {
+        t.hash(&name, shape);
+    }
     t.hash("Patterns", Patterns::shape());
     t.hash("Sealed", Sealed::shape());
     t.hash("Resealed", Resealed::shape());

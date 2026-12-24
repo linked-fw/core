@@ -134,15 +134,12 @@ both! {
     /// or the default.
     pub fn get_dataset_for_shape_class(&self, shape: &'static ShapeMeta) -> Option<Arc<dyn Dataset>> {
         let routes = self.routes();
-        let pinned = |fits: &dyn Fn(&'static ShapeMeta) -> bool| {
-            routes.pins.iter().find(|(pin, _)| fits(pin)).map(|(_, dataset)| dataset.clone())
+        let pinned = |shape: &'static ShapeMeta| {
+            let pin = routes.pins.iter().find(|(pin, _)| std::ptr::eq(*pin, shape));
+            pin.map(|(_, dataset)| dataset.clone())
         };
-        // A shape that was read at run time is another object with the same IRI.
-        shape
-            .lineage()
-            .find_map(|ancestor| pinned(&|pin| std::ptr::eq(pin, ancestor)))
-            .or_else(|| pinned(&|pin| pin.id() == shape.id()))
-            .or_else(|| routes.default.clone())
+        // A shape of a catalog can have the IRI of one with a dataset of its own, and is another shape.
+        shape.lineage().find_map(pinned).or_else(|| routes.default.clone())
     }
 
     /// Opens a transaction. Nothing is sent yet: a store hears of it with the first query that

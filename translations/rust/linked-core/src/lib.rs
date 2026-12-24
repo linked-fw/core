@@ -30,8 +30,10 @@
 //! | read | [`Queries`], [`Select`], [`FieldSet`], [`Triples`] |
 //! | write | [`Mutations`], [`GraphShape`] |
 //! | compute and compare | [`expr`], [`Prop`], [`Node`] |
-//! | send | [`Query`], [`Dataset`] |
-//! | work with shapes as data | [`registry`], [`dynamic`], [`ShapeMeta`], [`ShapeData`], [`Turtle`] |
+//! | send | [`Query`], [`LinkedStorage`], [`Dataset`], [`RemoteDataset`], [`Transaction`] |
+//! | name the datasets in a file | [`parse_datasets_config`], [`load_stores`] |
+//! | work with shapes as data | [`registry`], [`ShapeMeta`], [`ShapeData`], [`Turtle`] |
+//! | read shapes at run time | [`ShapeCatalog`], [`dynamic`] |
 //! | keep the shapes of a store up to date | [`sync`] |
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -42,6 +44,8 @@ mod answer;
 mod ast;
 mod builtin;
 mod canonical;
+mod catalog;
+mod config;
 mod dataset;
 mod date;
 mod depth;
@@ -75,6 +79,7 @@ mod selection;
 mod sha256;
 mod shape;
 mod shape_data;
+mod shape_json;
 pub mod shapes;
 mod storage;
 pub mod sync;
@@ -87,6 +92,10 @@ pub use answer::{Misfit, Row, Written};
 pub use builtin::{
     Anything, ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, OntologySync, RdfList, Resource,
     ShapesGraph,
+};
+pub use catalog::ShapeCatalog;
+pub use config::{
+    load_stores, parse_datasets_config, DatasetsConfig, GraphTarget, GraphTargets, StoreLoader, Stores,
 };
 pub use dataset::{
     Answer, BoxFuture, Dataset, DatasetError, GraphQueryCode, GraphQueryError, QueryFeature, QueryKind,
@@ -117,7 +126,7 @@ pub use package::Package;
 pub use path::Path;
 pub use prefix::{Prefix, PrefixMap};
 pub use query::{ExecError, InTransaction, Query, ShapeQuery};
-pub use registry::{Registry, Shapes};
+pub use registry::{Registry, RuntimeShape, Shapes};
 #[cfg(feature = "remote")]
 pub use remote::{RemoteDataset, RemoteDatasetError, UserToken, UserTokenRequest};
 pub use select::{AskQuery, CountQuery, Exclusion, Paths, Select, SortKeys};

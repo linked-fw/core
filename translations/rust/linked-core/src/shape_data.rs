@@ -34,6 +34,8 @@ use crate::shapes::{NodeShape, PathList, PathNode, PropertyShape};
 #[allow(missing_docs)] // The names are those of SHACL, or of `#[shape(…)]`.
 pub struct ShapeData {
     pub id: String,
+    /// What messages call the shape. Without it, the last part of its IRI. It is not stored.
+    pub label: Option<String>,
     pub target_class: Option<String>,
     pub description: Option<String>,
     pub extends: Option<String>,
@@ -85,10 +87,18 @@ pub struct PropertyData {
     pub min_length: Option<u32>,
     pub max_length: Option<u32>,
     pub pattern: Option<String>,
+    /// How the pattern is matched, such as `i`. It is not stored: `flags` is.
+    pub pattern_flags: Option<String>,
     pub has_value: Option<Constant>,
     pub default_value: Option<Constant>,
     pub value_shape: Option<String>,
     pub contains: bool,
+    /// Whether the value is one ordered `rdf:List`. It is not stored.
+    pub list: bool,
+    /// What the members of the list are. It is not stored.
+    pub list_member_kind: Option<NodeKind>,
+    /// It is not stored.
+    pub sort_by: Option<Path>,
     pub flags: Option<String>,
     pub language_in: Option<Vec<String>>,
     pub unique_lang: Option<bool>,
@@ -128,6 +138,7 @@ impl ShapeData {
     pub fn new(id: impl Into<String>) -> Self {
         ShapeData {
             id: id.into(),
+            label: None,
             target_class: None,
             description: None,
             extends: None,
@@ -196,10 +207,14 @@ impl PropertyData {
             min_length: None,
             max_length: None,
             pattern: None,
+            pattern_flags: None,
             has_value: None,
             default_value: None,
             value_shape: None,
             contains: false,
+            list: false,
+            list_member_kind: None,
+            sort_by: None,
             flags: None,
             language_in: None,
             unique_lang: None,
@@ -255,11 +270,15 @@ impl From<&PropertyMeta> for PropertyData {
             max_exclusive: details.max_exclusive,
             min_length: details.min_length,
             max_length: details.max_length,
-            pattern: details.pattern.map(|pattern| pattern.source),
+            pattern: details.pattern.as_ref().map(|pattern| pattern.source.clone()),
+            pattern_flags: details.pattern.map(|pattern| pattern.flags).filter(|flags| !flags.is_empty()),
             has_value: details.has_value,
             default_value: details.default_value,
             value_shape: property.value_shape().map(|shape| shape.id().to_owned()),
             contains: property.contains,
+            list: property.list,
+            list_member_kind: property.list_member_kind,
+            sort_by: details.sort_by,
             deactivated: property.deactivated.then_some(true).or(details.deactivated),
             ..PropertyData::new(property.label.as_str(), property.path.clone())
         }

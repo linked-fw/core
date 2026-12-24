@@ -153,13 +153,13 @@ fn deletes_by_name() {
         query.to_json().expect("a query")
     }
     let typed = Port::delete_where(|p| p.name().equals("Oslo")).where_(|p| !p.name().contains("x"));
-    let named = Delete::where_from_iri(port, |p| p.value("name").equals("Oslo"));
+    let named = Delete::where_from_shape(port, |p| p.value("name").equals("Oslo"));
     assert_eq!(json(named.where_(|p| !p.value("name").contains("x"))), typed.to_json().expect("a query"));
-    assert_eq!(json(Delete::all_from_iri(port)), Port::delete_all().to_json().expect("a query"));
-    assert_eq!(json(Delete::from_iri(port, "urn:a")), Port::delete("urn:a").to_json().expect("a query"));
+    assert_eq!(json(Delete::all_from_shape(port)), Port::delete_all().to_json().expect("a query"));
+    assert_eq!(json(Delete::from_shape(port, "urn:a")), Port::delete("urn:a").to_json().expect("a query"));
 
-    let unknown = Delete::where_from_iri("urn:nothing", |p| p.value("name").equals("Oslo"));
+    let unknown = Delete::where_from_shape("urn:nothing", |p| p.value("name").equals("Oslo"));
     assert!(unknown.to_json().expect_err("a refusal").to_string().contains("No shape is registered"));
-    assert!(Delete::all_from_iri("urn:nothing").to_json().is_err());
-    assert!(Select::from_iri(port).to_json().is_ok());
+    assert!(Delete::all_from_shape("urn:nothing").to_json().is_err());
+    assert!(Select::from_shape(port).to_json().is_ok());
 }

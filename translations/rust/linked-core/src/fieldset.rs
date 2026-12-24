@@ -7,7 +7,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::handle::{Node, One, PathFilter, Trail};
 use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
-use crate::registry;
+use crate::registry::RuntimeShape;
 use crate::seal::Seal;
 use crate::selection::{every_property, sub_select_too_deep, Fields, Item, RawField, Selection};
 use crate::shape::{Handle, Shape};
@@ -62,9 +62,9 @@ impl FieldSet {
         FieldSet::new(S::shape(), items.resolve(Seal, S::shape()).map(|fields| fields.list))
     }
 
-    /// Fields by name of a [registered](crate::registry) shape that is only known by its IRI.
-    pub fn labels_of(shape: &str, items: impl FieldItems) -> Self {
-        match registry::require(shape) {
+    /// Fields by name of a shape that is only [known at run time](crate::dynamic).
+    pub fn labels_of(shape: impl RuntimeShape, items: impl FieldItems) -> Self {
+        match shape.runtime_shape(Seal, None) {
             Ok(shape) => FieldSet::new(shape, items.resolve(Seal, shape).map(|fields| fields.list)),
             Err(problem) => FieldSet::new(builtin::root(), Err(problem)),
         }

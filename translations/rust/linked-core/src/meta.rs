@@ -1,6 +1,7 @@
 use std::sync::OnceLock;
 
 use crate::builtin;
+use crate::catalog::{Catalog, Linker};
 use crate::date::{Date, DateTime};
 use crate::empty_loops::never_ends;
 use crate::error::{Error, ErrorKind};
@@ -10,9 +11,38 @@ use crate::json::Json;
 use crate::ontologies::{shacl, xsd};
 use crate::package::Package;
 use crate::path::Path;
+use crate::shape_data::{PropertyData, ShapeData};
 
 /// Finds the metadata of a shape. A function, because shapes refer to each other in circles.
 pub type ShapeRef = fn() -> &'static ShapeMeta;
+
+/// How one shape refers to another.
+#[derive(Clone, Copy)]
+pub(crate) enum Link {
+    /// A struct of the program.
+    Declared(ShapeRef),
+    /// The shape at an index of a [catalog](crate::ShapeCatalog).
+    Catalog(&'static Catalog, usize),
+}
+
+impl Link {
+    pub fn get(self) -> &'static ShapeMeta {
+        match self {
+            Link::Declared(shape) => shape(),
+            Link::Catalog(catalog, index) => catalog.shape(index),
+        }
+    }
+}
+
+/// Without what it refers to, as shapes refer to each other in circles.
+impl std::fmt::Debug for Link {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Link::Declared(_) => f.write_str("Declared"),
+            Link::Catalog(catalog, index) => write!(f, "{catalog:?}[{index}]"),
+        }
+    }
+}
 
 /// What a property's values are, as `sh:nodeKind` says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -58,7 +88,7 @@ impl NodeKind {
     }
 
     /// Every kind.
-    const ALL: [NodeKind; 6] = [
+    pub(crate) const ALL: [NodeKind; 6] = [
         NodeKind::Iri,
         NodeKind::BlankNode,
         NodeKind::Literal,
@@ -250,7 +280,7 @@ impl Pattern {
 #[derive(Debug)]
 pub struct ShapeMeta {
     /// Finds this shape itself.
-    this: ShapeRef,
+    this: Link,
     /// The Rust type that declares it.
     pub(crate) declared_by: &'static str,
     pub(crate) id: String,
@@ -261,7 +291,7 @@ pub struct ShapeMeta {
     pub(crate) shared_target_class: bool,
     pub(crate) closed: Option<bool>,
     pub(crate) ignored_properties: Vec<String>,
-    pub(crate) extends: Option<ShapeRef>,
+    pub(crate) extends: Option<Link>,
     pub(crate) target_class: Option<String>,
     pub(crate) properties: Vec<PropertyMeta>,
     pub(crate) built_in: bool,
@@ -272,7 +302,7 @@ pub struct ShapeMeta {
 /// A property of a shape as data.
 #[derive(Clone, Debug)]
 pub struct PropertyMeta {
-    pub(crate) owner: ShapeRef,
+    pub(crate) owner: Link,
     pub(crate) id: String,
     pub(crate) label: String,
     pub(crate) path: Path,
@@ -283,7 +313,7 @@ pub struct PropertyMeta {
     pub(crate) node_kind: Option<NodeKind>,
     pub(crate) datatype: Option<String>,
     pub(crate) class: Option<String>,
-    pub(crate) value_shape: Option<ShapeRef>,
+    pub(crate) value_shape: Option<Link>,
     pub(crate) contains: bool,
     pub(crate) list: bool,
     pub(crate) list_member_kind: Option<NodeKind>,
@@ -347,7 +377,7 @@ impl ShapeMeta {
     /// The shape this one extends; the root shape when it names none, and `None` for the root.
     pub fn parent(&self) -> Option<&'static ShapeMeta> {
         match self.extends {
-            Some(parent) => Some(parent()),
+            Some(parent) => Some(parent.get()),
             None if self.is_root() => None,
             None => Some(builtin::root()),
         }
@@ -365,7 +395,7 @@ impl ShapeMeta {
 
     /// The IRI of the parent, when the declaration names one.
     pub(crate) fn extends_id(&self) -> Option<&'static str> {
-        self.extends.map(|parent| parent().id())
+        self.extends.map(|parent| parent.get().id())
     }
 
     /// The properties the shape declares itself, in order.
@@ -418,6 +448,18 @@ impl ShapeMeta {
         self.id == builtin::ROOT_ID
     }
 
+    pub(crate) fn link(&'static self) -> Link {
+        self.this
+    }
+
+    /// The catalog the shape is of, if it was read at run time.
+    pub(crate) fn catalog(&self) -> Option<&'static Catalog> {
+        match self.this {
+            Link::Declared(_) => None,
+            Link::Catalog(catalog, _) => Some(catalog),
+        }
+    }
+
     /// The shape itself, its parent, and so on up to the root.
     pub(crate) fn lineage(&'static self) -> impl Iterator<Item = &'static ShapeMeta> {
         std::iter::successors(Some(self), |shape| shape.parent())
@@ -443,7 +485,8 @@ impl ShapeMeta {
     fn own_problems(&'static self) -> &'static [String] {
         self.checked.get_or_init(|| {
             let mut problems = self.problems.clone();
-            if let Some(parent) = self.parent() {
+            // What a store holds was checked by who wrote it.
+            if let Some(parent) = self.parent().filter(|_| self.catalog().is_none()) {
                 for property in &self.properties {
                     problems.extend(override_problem(self, property, parent));
                 }
@@ -492,8 +535,12 @@ fn override_problem(
         }
     }
     if let (Some(wide), Some(own)) = (base.value_shape, property.value_shape) {
-        if !own().is_a(wide()) {
-            return refused(format!("value shape {} is not {} or a sub-shape of it.", own().id, wide().id));
+        if !own.get().is_a(wide.get()) {
+            return refused(format!(
+                "value shape {} is not {} or a sub-shape of it.",
+                own.get().id,
+                wide.get().id
+            ));
         }
     }
     if base.contains && !property.contains {
@@ -565,7 +612,7 @@ impl PropertyMeta {
 
     /// The shape of the values.
     pub fn value_shape(&self) -> Option<&'static ShapeMeta> {
-        self.value_shape.map(|shape| shape())
+        self.value_shape.map(Link::get)
     }
 
     /// Whether the node owns the values: they are deleted with it.
@@ -585,7 +632,7 @@ impl PropertyMeta {
 
     /// The shape that declares the property.
     pub fn owner(&self) -> &'static ShapeMeta {
-        (self.owner)()
+        self.owner.get()
     }
 
     /// The property as the contract writes it. For tools and tests; queries never carry it.
@@ -660,9 +707,101 @@ impl ShapeMeta {
                 Json::Array(self.ignored_properties.iter().map(|id| id_json(id)).collect()),
             );
         }
-        out.put_some("extends", self.extends.map(|parent| id_json(&parent().id)));
+        out.put_some("extends", self.extends.map(|parent| id_json(&parent.get().id)));
         out.put_some("targetClass", self.target_class.as_deref().map(id_json));
         out.into_json().to_text()
+    }
+}
+
+impl ShapeMeta {
+    /// A shape of a catalog.
+    pub(crate) fn of_data(data: &ShapeData, this: Link, find: &Linker, problems: &mut Vec<String>) -> Self {
+        let name = data.id.rsplit(['/', '#']).next().unwrap_or_default();
+        let extends = data.extends.as_deref().filter(|parent| *parent != builtin::ROOT_ID);
+        ShapeMeta {
+            this,
+            declared_by: "a shape of a catalog",
+            id: data.id.clone(),
+            name: data.label.clone().unwrap_or_else(|| name.to_owned()),
+            package: String::new(),
+            description: data.description.clone(),
+            dependent: data.dependent,
+            shared_target_class: data.shared_target_class,
+            closed: data.closed,
+            ignored_properties: data.ignored_properties.clone(),
+            extends: extends.and_then(|parent| find.find(parent)),
+            target_class: data.target_class.clone(),
+            properties: data
+                .properties
+                .iter()
+                .map(|property| PropertyMeta::of_data(property, &data.id, this, find, problems))
+                .collect(),
+            built_in: false,
+            problems: Vec::new(),
+            checked: OnceLock::new(),
+        }
+    }
+}
+
+impl PropertyMeta {
+    fn of_data(
+        data: &PropertyData,
+        shape: &str,
+        owner: Link,
+        find: &Linker,
+        problems: &mut Vec<String>,
+    ) -> Self {
+        let id = format!("{shape}.{}", data.label);
+        problems.extend(data.path.problem().map(|problem| format!("{id}: {problem}")));
+        let pattern = data.pattern.as_deref().map(|source| Pattern {
+            source: escape_pattern(source),
+            flags: sorted_flags(data.pattern_flags.as_deref().unwrap_or_default()),
+        });
+        let regex = pattern.as_ref().and_then(|pattern| {
+            pattern.compile().map_err(|problem| problems.push(format!("{id}: {problem}."))).ok()
+        });
+        PropertyMeta {
+            owner,
+            id,
+            label: data.label.clone(),
+            path: data.path.clone(),
+            min_count: data.min_count,
+            max_count: data.max_count,
+            states_max_count: data.max_count.is_some(),
+            node_kind: data.node_kind,
+            datatype: data.datatype.clone(),
+            class: data.class.clone(),
+            value_shape: data.value_shape.as_deref().and_then(|shape| find.find(shape)),
+            contains: data.contains,
+            list: data.list,
+            list_member_kind: data.list_member_kind,
+            deactivated: data.deactivated.unwrap_or(false),
+            details: Details {
+                name: data.name.clone(),
+                description: data.description.clone(),
+                order: data.order,
+                group: data.group.clone(),
+                display_rank: data.display_rank,
+                display_hidden: data.display_hidden,
+                deactivated: data.deactivated,
+                min_length: data.min_length,
+                max_length: data.max_length,
+                min_inclusive: data.min_inclusive,
+                max_inclusive: data.max_inclusive,
+                min_exclusive: data.min_exclusive,
+                max_exclusive: data.max_exclusive,
+                pattern,
+                one_of: data.one_of.clone().unwrap_or_default(),
+                has_value: data.has_value.clone(),
+                default_value: data.default_value.clone(),
+                equals: data.equals.clone(),
+                disjoint: data.disjoint.clone(),
+                less_than: data.less_than.clone(),
+                less_than_or_equals: data.less_than_or_equals.clone(),
+                sort_by: data.sort_by.clone(),
+            },
+            regex,
+        }
     }
 }
 
@@ -712,7 +851,7 @@ impl ShapeDef {
     pub fn new<'a>(name: &str, package: impl Into<Package<'a>>, this: ShapeRef) -> Self {
         let package = package.into();
         ShapeDef(ShapeMeta {
-            this,
+            this: Link::Declared(this),
             declared_by: "linked_core",
             id: package.shape_iri(name),
             name: name.to_owned(),
@@ -743,7 +882,7 @@ impl ShapeDef {
 
     pub fn extends(mut self, parent: ShapeRef) -> Self {
         // Extending the root is what every shape does; the contract leaves it out.
-        self.0.extends = (!parent().is_root()).then_some(parent);
+        self.0.extends = (!parent().is_root()).then_some(Link::Declared(parent));
         self
     }
 
@@ -1057,7 +1196,7 @@ impl PropertyDef {
         }
         let class = own_class
             .or_else(|| own_datatype.is_none().then(|| base(|inherited| inherited.class.clone())).flatten());
-        let value_shape = spec.value.value_shape.or_else(|| {
+        let value_shape = spec.value.value_shape.map(Link::Declared).or_else(|| {
             let nodes = own_datatype.is_none() && spec.value.node_kind != Some(NodeKind::Literal);
             nodes.then(|| inherited.and_then(|inherited| inherited.value_shape)).flatten()
         });
@@ -1082,7 +1221,7 @@ impl PropertyDef {
             },
             datatype: if spec.list { None } else { datatype },
             class: if spec.list { None } else { class },
-            value_shape: if spec.list { Some(builtin::list) } else { value_shape },
+            value_shape: if spec.list { Some(Link::Declared(builtin::list)) } else { value_shape },
             contains: spec.list || contains,
             list: spec.list,
             list_member_kind: spec.list.then_some(spec.value.node_kind).flatten(),

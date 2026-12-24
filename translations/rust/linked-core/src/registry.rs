@@ -29,6 +29,7 @@ use std::collections::BTreeSet;
 use std::sync::{LazyLock, RwLock};
 
 use crate::builtin;
+use crate::catalog::Catalog;
 use crate::error::{Error, ErrorKind};
 use crate::handle::labels;
 use crate::meta::{PropertyMeta, ShapeMeta};
@@ -72,7 +73,16 @@ impl Registry {
         self.insert(shape).map_err(Error::shape)
     }
 
+    /// The shapes of a catalog after these. They have IRIs of their own.
+    pub(crate) fn with_all(mut self, shapes: &'static [ShapeMeta]) -> Self {
+        self.shapes.extend(shapes);
+        self
+    }
+
     fn insert(&mut self, shape: &'static ShapeMeta) -> Result<(), String> {
+        if let Some(catalog) = shape.catalog() {
+            return Err(format!("{} is of the {catalog:?} and cannot be registered.", shape.id()));
+        }
         match self.shape(shape.id()) {
             Some(known) if std::ptr::eq(known, shape) => Ok(()),
             Some(known) => Err(same_iri(shape.id(), known.declared_by, shape.declared_by)),
@@ -265,6 +275,39 @@ pub(crate) fn require(iri: &str) -> Result<&'static ShapeMeta, String> {
     })
 }
 
+/// A shape that is named while the program runs: by its IRI, when it is
+/// [registered](crate::registry), or itself, such as one of a [`ShapeCatalog`](crate::ShapeCatalog).
+pub trait RuntimeShape {
+    /// The shape: an IRI is looked up in the catalog, if there is one.
+    #[doc(hidden)]
+    fn runtime_shape(self, _: Seal, catalog: Option<&'static Catalog>) -> Result<&'static ShapeMeta, String>;
+}
+
+impl RuntimeShape for &str {
+    fn runtime_shape(self, _: Seal, catalog: Option<&'static Catalog>) -> Result<&'static ShapeMeta, String> {
+        match catalog {
+            Some(catalog) => catalog.require(self),
+            None => require(self),
+        }
+    }
+}
+
+impl RuntimeShape for &String {
+    fn runtime_shape(
+        self,
+        seal: Seal,
+        catalog: Option<&'static Catalog>,
+    ) -> Result<&'static ShapeMeta, String> {
+        self.as_str().runtime_shape(seal, catalog)
+    }
+}
+
+impl RuntimeShape for &'static ShapeMeta {
+    fn runtime_shape(self, _: Seal, _: Option<&'static Catalog>) -> Result<&'static ShapeMeta, String> {
+        Ok(self)
+    }
+}
+
 /// Says that no shape of the program describes this class, so that a relation declared with it can
 /// be used in conditions. Without this, such a condition is refused: the shape could have been
 /// forgotten, and what is written depends on it.
@@ -276,8 +319,9 @@ pub fn class_without_shape(class: impl Into<String>) {
 /// shape could be the one for the class, and the cast would be written in another way.
 pub(crate) fn forgotten(property: &PropertyMeta, cast: &ShapeMeta) -> Option<String> {
     let class = property.class().filter(|_| property.value_shape().is_none())?;
-    let forgotten =
-        cast.target_class().is_some_and(|target| target == class) && current().shape(cast.id()).is_none();
+    let forgotten = property.owner().catalog().is_none()
+        && cast.target_class().is_some_and(|target| target == class)
+        && current().shape(cast.id()).is_none();
     forgotten.then(|| {
         format!(
             "The shape {} is not registered, though '{}' points to nodes of its class and the query casts to it: \
@@ -295,6 +339,10 @@ pub(crate) fn shape_of_class(
     property: &'static PropertyMeta,
     class: &str,
 ) -> Result<Option<&'static ShapeMeta>, String> {
+    // A catalog is complete: what it lacks is not there.
+    if let Some(catalog) = property.owner().catalog() {
+        return Ok(catalog.registry().shapes_for_class(class).first().copied());
+    }
     if let Some(shape) = current().shapes_for_class(class).first() {
         return Ok(Some(shape));
     }

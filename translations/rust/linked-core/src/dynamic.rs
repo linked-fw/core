@@ -1,8 +1,9 @@
 //! Queries on shapes that are known only when the program runs.
 //!
 //! A tool that lists, imports or edits data of any shape has IRIs and labels instead of Rust
-//! types. It uses the same queries: they start with `from_iri`, and properties are read by name.
-//! The shape has to be [registered](crate::registry). An unknown label is an error of `to_json()`.
+//! types. It uses the same queries: they start with `from_shape`, and properties are read by name.
+//! The shape is one that is [registered](crate::registry), by its IRI, or one of a
+//! [`ShapeCatalog`](crate::ShapeCatalog). An unknown label is an error of `to_json()`.
 //!
 //! ```
 //! use linked_core::{prelude::*, registry, Select, Update};
@@ -15,10 +16,10 @@
 //! registry::register::<Person>();
 //! let person = "https://linked.cm/shape/people/Person";
 //!
-//! let read = Select::from_iri(person)
+//! let read = Select::from_shape(person)
 //!     .select_fields(["name", "friends.name"])
 //!     .where_(|p| p.value("name").equals("Moa"));
-//! let write = Update::from_iri(person)
+//! let write = Update::from_shape(person)
 //!     .set(|p| p.property("name").set("Moa"))
 //!     .for_("https://example.org/moa");
 //! # read.to_json().unwrap(); write.to_json().unwrap();
@@ -27,11 +28,11 @@
 use crate::builtin::{self, Anything};
 use crate::expr::kind::Any;
 use crate::fieldset::walk;
-use crate::handle::{Cardinality, Many, Node, Optional, Prop, Trail};
+use crate::handle::{member_shape, Cardinality, Many, Node, Optional, Prop, Trail};
 use crate::iri::{NodeId, NodeIds};
 use crate::meta::PropertyMeta;
 use crate::mutation::{Action, Change, Data, Nodes, OneOrMore};
-use crate::registry;
+use crate::registry::RuntimeShape;
 use crate::seal::Seal;
 
 /// A shape that is only known when the program runs. See the [module](self).
@@ -45,7 +46,8 @@ impl<C: Cardinality> Node<Dynamic, C> {
                 let reason = segments.last().and_then(|property| fits(property));
                 let mut trail = self.trail.clone();
                 for property in segments {
-                    let shape = property.value_shape().unwrap_or(builtin::root());
+                    // A class that no shape is for is told of where it matters.
+                    let shape = member_shape(property).ok().flatten().unwrap_or(builtin::root());
                     trail = trail.step(property, shape);
                 }
                 match reason {
@@ -92,11 +94,14 @@ impl<C: Cardinality> Node<Dynamic, C> {
         }))
     }
 
-    /// Reads the node as another registered shape.
-    pub fn as_iri(&self, shape: &str) -> Node<Dynamic, C> {
+    /// Reads the node as another shape, of the same catalog when the node is of one.
+    pub fn as_shape(&self, shape: impl RuntimeShape) -> Node<Dynamic, C> {
         let mut trail = self.trail.clone();
-        match registry::require(shape) {
-            Ok(shape) => trail.shape = shape,
+        match shape.runtime_shape(Seal, trail.catalog) {
+            Ok(shape) => {
+                trail.shape = shape;
+                trail.catalog = shape.catalog().or(trail.catalog);
+            }
             Err(problem) => trail = trail.fail(problem),
         }
         Node::new(trail)

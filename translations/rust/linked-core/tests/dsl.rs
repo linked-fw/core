@@ -538,7 +538,7 @@ fn a_class_without_a_known_shape_is_no_guess() {
 
 #[test]
 fn an_unregistered_shape_is_named() {
-    let text = refusal(Select::from_iri("https://example.org/shape/Unknown"));
+    let text = refusal(Select::from_shape("https://example.org/shape/Unknown"));
     assert!(text.contains("https://example.org/shape/Unknown"), "{text}");
 }
 
@@ -684,7 +684,7 @@ fn a_path_of_an_outer_node_does_not_choose_what_is_changed() {
         assert!(text.contains("of an outer node") || text.contains("an outer node itself"), "{text}");
     }
     registry::register::<Person>().unwrap();
-    let dynamic = Delete::where_from_iri(Person::shape().id(), |p| {
+    let dynamic = Delete::where_from_shape(Person::shape().id(), |p| {
         p.nodes("friends").some(|f| f.value("name").equals(p.value("name")))
     });
     assert!(refusal(dynamic).contains("'name' of an outer node"));

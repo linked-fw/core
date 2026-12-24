@@ -14,6 +14,8 @@ pub enum ErrorKind {
     GraphName,
     /// An answer of a store that is not what was asked for.
     Answer,
+    /// The file that names the datasets, or a variable of the environment.
+    Config,
 }
 
 /// Why a query has no JSON, or a shape no Turtle. It holds every problem found, not only the first.

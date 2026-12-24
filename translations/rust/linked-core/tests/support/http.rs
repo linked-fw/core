@@ -27,7 +27,10 @@ pub enum Reply {
     /// Cuts the connection.
     Close,
     /// Says that more is coming than comes.
-    CutOff,
+    CutOff {
+        status: u16,
+        body: String,
+    },
     /// Waits for longer than any test does.
     Silence,
 }
@@ -96,7 +99,10 @@ fn serve(stream: TcpStream, log: &Mutex<Vec<Received>>, answer: &dyn Fn(&Receive
     let (status, headers, body, length) = match reply {
         Reply::Close => return,
         Reply::Silence => return std::thread::sleep(Duration::from_secs(60)),
-        Reply::CutOff => (200, Vec::new(), "[".to_owned(), 100),
+        Reply::CutOff { status, body } => {
+            let length = body.len() + 1;
+            (status, Vec::new(), body, length)
+        }
         Reply::Answer { status, headers, body } => {
             let length = body.len();
             (status, headers, body, length)

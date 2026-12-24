@@ -1,6 +1,8 @@
 //! This library against the contract that the libraries of all languages share.
 
 mod cases;
+mod catalogs;
+mod config;
 mod contract;
 #[path = "../support/http.rs"]
 mod http;
