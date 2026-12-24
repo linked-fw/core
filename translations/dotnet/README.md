@@ -311,18 +311,31 @@ Two shapes with the same IRI are refused, when they are registered.
 // Not "a friend with my name": every friend has its own name, so this finds everyone with a friend that has a name.
 var wrong = Linked<Person>.Where(p => p.Friends.Any(f => f.Name == p.Name));
 
-// Your name is a value of the program, or a context.
+// Your name is a value of the program.
 var myName = "Moa";
 var right = Linked<Person>.Where(p => p.Friends.Any(f => f.Name == myName));
 ```
 
 The TypeScript library writes the same, so a select is not refused. The condition of an update or a delete is, and so is the outer node itself: `p.Friends.Contains(p)`, `f => f == p.Spouse`. The fields of a sub-select follow the same rule: select `p.Name` beside it.
 
+**An empty list of ids.** `ForAll(ids)` with no ids reads *every* node, as in TypeScript. If the list can be empty, check it first:
+
+```csharp
+var ids = new List<NodeId>();
+var found = ids.Count == 0 ? null : Linked<Person>.SelectAll().ForAll(ids);
+```
+
+**A property of a context.** Avoid `p.Name == Node.Context<Person>("user").Name`. The server looks `name` up on the shape you query, not on the shape of the context. When the two differ, it may refuse the query or read another property. Compare nodes instead where you can, `p.Spouse == Node.Context<Person>("user")`, or read the value first.
+
+**`Take` twice.** A page only gets smaller, as in LINQ: `Take(3).Take(9)` is 3, and `One().Take(9)` stays one. In TypeScript the last one wins.
+
 **`Take` before `Count`.** `Linked<Person>.All.Take(5).Count()` counts all of them: a count has no page. The same holds for `Exists`. And `Where` after `Take` filters first, whatever the order in C#.
 
 **The order of an enum.** It is stored as text, so `p.Status > Status.Draft`, sorting by it and calculating with it are refused. `p.Get<string>("status")` reads the text, if its order will do.
 
 **Ignoring case.** A query compares exactly. A `HashSet` with a comparer of its own is refused; compare `p.Name.ToLower()` with a list in lower case.
+
+**Dates without a zone.** A `DateTime` whose `Kind` is `Unspecified`, such as `new DateTime(2024, 1, 1)`, is read as UTC, not as local time. Use `DateTimeOffset`, or give the kind.
 
 **Fractions of a millisecond.** The JSON has milliseconds. The rest of a `DateTime` is cut off without an error, so do not look up a time by equality.
 
@@ -335,7 +348,7 @@ The TypeScript library writes the same, so a select is not refused. The conditio
 - The size of a set comes first in a comparison or calculation, `p.Friends.Count > 2`, and two sizes cannot be combined.
 - Two calls of `Where` must both hold. `OrderBy` starts a new sort; `ThenBy` adds to it.
 - Integer division would cut off the fraction in C# but not in a store, so `p.Count / 2` is refused: write `p.Count / 2m`.
-- `DateTime.UtcNow` is the time at which the query is built, `Expr.Now()` the time at which it runs. A `DateTime` without a kind is read as UTC.
+- `DateTime.UtcNow` is the time at which the query is built, `Expr.Now()` the time at which it runs.
 - Numbers travel as doubles. A `long` that a double cannot hold is refused, not rounded; a `decimal` keeps the 15 to 17 digits of a double.
 - A property that a subclass hides with `[Disallowed]` keeps its other options in the metadata, with a `MaxCount` of 0.
 - A query of thousands of nested conditions is refused, as the stack has an end. Give a list instead: `names.Contains(p.Name)`.
