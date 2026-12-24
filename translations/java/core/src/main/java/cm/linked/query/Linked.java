@@ -1,6 +1,6 @@
 package cm.linked.query;
 
-import cm.linked.Prefixes;
+import cm.linked.Prefix;
 import cm.linked.Ref;
 
 /** The words of the DSL that belong to no path. Import them statically. */
@@ -20,6 +20,6 @@ public final class Linked {
 
     /** A reference to a node by a full IRI or a prefixed name; the prefix is written out. */
     public static Ref iri(String iriOrPrefixedName) {
-        return Ref.of(Prefixes.expand(Checks.given(iriOrPrefixedName, "The IRI")));
+        return Ref.of(Prefix.toFull(Checks.given(iriOrPrefixedName, "The IRI")));
     }
 }

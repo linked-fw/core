@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DynamicContainer.dynamicContainer;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
-import cm.linked.Prefixes;
+import cm.linked.Prefix;
 import cm.linked.conformance.Cases.DoesNotCompile;
 import cm.linked.conformance.Cases.Entry;
 import cm.linked.conformance.Cases.Refused;
@@ -51,8 +51,8 @@ class CorpusTest {
 
     @BeforeAll
     static void registerPrefixes() {
-        Prefixes.register("field", Field.NS);
-        Prefixes.register("ex", "https://data.example.org/");
+        Prefix.add("field", Field.NS);
+        Prefix.add("ex", "https://data.example.org/");
     }
 
     @TestFactory

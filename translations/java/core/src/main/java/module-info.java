@@ -7,5 +7,6 @@ module cm.linked.core {
     exports cm.linked.shacl;
     exports cm.linked.shape;
 
+    uses cm.linked.ontology.OntologyProvider;
     uses cm.linked.shape.ShapeProvider;
 }

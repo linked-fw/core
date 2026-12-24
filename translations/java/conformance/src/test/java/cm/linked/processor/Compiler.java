@@ -137,10 +137,10 @@ public final class Compiler {
 
         private SimpleJavaFileObject output(String name, String path, JavaFileObject.Kind kind) {
             StringWriter text = new StringWriter();
-            written.put(name, text);
             return new SimpleJavaFileObject(URI.create("memory:///" + path), kind) {
                 @Override
                 public Writer openWriter() {
+                    written.put(name, text);
                     return text;
                 }
 

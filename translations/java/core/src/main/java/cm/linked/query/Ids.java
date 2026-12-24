@@ -1,6 +1,6 @@
 package cm.linked.query;
 
-import cm.linked.Prefixes;
+import cm.linked.Prefix;
 import cm.linked.Ref;
 import cm.linked.wire.SelectModel.NodeId;
 
@@ -15,7 +15,7 @@ final class Ids {
      */
     static Ref reference(String id) {
         boolean plain = Checks.given(id, "The id").indexOf(':') < 0 || id.startsWith("_:");
-        return Ref.of(plain ? id : Prefixes.expand(id));
+        return Ref.of(plain ? id : Prefix.toFull(id));
     }
 
     static NodeReference[] references(String... ids) {

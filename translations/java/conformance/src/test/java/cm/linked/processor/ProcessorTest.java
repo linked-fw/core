@@ -214,6 +214,32 @@ class ProcessorTest {
                 compile(shapes.formatted("@SuppressWarnings(\"linked\")")).problems());
     }
 
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            quoteCharacter = '\0',
+            textBlock =
+                    """
+                    @LinkedOntology(name = "a") class A {}                                                | needs its namespace
+                    @LinkedOntology(name = "A b") class A { static final String NAMESPACE = "https://a.example/"; } | cannot be the name
+                    @LinkedOntology(name = "a") class A { static final String NAMESPACE = ""; }           | needs a namespace
+                    @LinkedOntology(name = "a", suggestedPrefix = "1") class A { static final String NAMESPACE = "https://a.example/"; } | cannot be a prefix
+                    """)
+    void explainsOntologies(String declaration, String message) {
+        String error = errorOf(declaration);
+        assertTrue(error.contains(message), error);
+    }
+
+    @Test
+    void refusesTwoOntologiesWithOneName() {
+        String error = errorOf(
+                """
+                @LinkedOntology(name = "a") class A { static final String NAMESPACE = "https://a.example/"; }
+                @LinkedOntology(name = "a") class B { static final String NAMESPACE = "https://b.example/"; }
+                """);
+        assertTrue(error.contains("has the name \"a\" in this package too"), error);
+    }
+
     @Test
     void takesBackADeactivation() {
         Result result = compile(

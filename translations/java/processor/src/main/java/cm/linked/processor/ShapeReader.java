@@ -186,7 +186,7 @@ final class ShapeReader {
         return read(parent);
     }
 
-    private PackageInfo packageInfo(TypeElement type) throws DeclarationException {
+    PackageInfo packageInfo(TypeElement type) throws DeclarationException {
         PackageElement own = elements.getPackageOf(type);
         String name = own.getQualifiedName().toString();
         while (true) {
@@ -203,7 +203,7 @@ final class ShapeReader {
             if (dot < 0) {
                 throw new DeclarationException(
                         type,
-                        "The IRI of a shape needs the name of its linked package. Add a package-info.java with "
+                        "This needs the name of its linked package. Add a package-info.java with "
                                 + "@LinkedPackage(name = \"@acme/crm\") to " + own + " or a package above it.");
             }
             name = name.substring(0, dot);

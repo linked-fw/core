@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import cm.linked.Prefixes;
+import cm.linked.Prefix;
 import cm.linked.Ref;
 import cm.linked.UnknownPrefixException;
 import cm.linked.fixtures.notes.Article_;
@@ -112,7 +112,7 @@ class QueryTest {
                 message(IllegalArgumentException.class, () -> Person_.select().from("graph"))
                         .contains("graph"));
         assertTrue(message(UnknownPrefixException.class, () -> Person_.exists("nope:p1"))
-                .contains("Prefixes.register"));
+                .contains("Prefix.load"));
         assertTrue(message(IllegalArgumentException.class, () -> Person_.select(p -> fields(p.name, p.hobby))
                         .groupBy("hobby"))
                 .contains(".as("));
@@ -244,7 +244,7 @@ class QueryTest {
 
     @Test
     void expandsPrefixesInSubjectsOnly() {
-        Prefixes.register("people", "https://people.example/");
+        Prefix.add("people", "https://people.example/");
         assertTrue(Person_.exists("people:moa").toJson().contains("https://people.example/moa"));
         assertEquals(Ref.of("https://people.example/moa"), Linked.iri("people:moa"));
         assertTrue(Person_.create(p -> p.withId("people:moa")).toJson().contains("\"people:moa\""));

@@ -16,6 +16,7 @@ final class Annotations {
     static final String LITERAL_PROPERTY = "cm.linked.shape.LiteralProperty";
     static final String OBJECT_PROPERTY = "cm.linked.shape.ObjectProperty";
     static final String LINKED_PROPERTY = "cm.linked.shape.LinkedProperty";
+    static final String LINKED_ONTOLOGY = "cm.linked.ontology.LinkedOntology";
     static final String MODEL_OF = "cm.linked.shape.ModelOf";
     static final String DISALLOWED = "cm.linked.shape.Disallowed";
 

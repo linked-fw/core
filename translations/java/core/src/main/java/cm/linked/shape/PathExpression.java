@@ -1,7 +1,7 @@
 package cm.linked.shape;
 
 import cm.linked.Iri;
-import cm.linked.Prefixes;
+import cm.linked.Prefix;
 import cm.linked.UnknownPrefixException;
 import java.util.ArrayList;
 import java.util.List;
@@ -122,7 +122,7 @@ public sealed interface PathExpression {
      */
     default PathExpression expanded() {
         if (this instanceof Step step) {
-            return new Step(Prefixes.expand(step.iri()));
+            return new Step(Prefix.toFull(step.iri()));
         } else if (this instanceof Sequence sequence) {
             return new Sequence(expandAll(sequence.steps()));
         } else if (this instanceof Alternative alternative) {

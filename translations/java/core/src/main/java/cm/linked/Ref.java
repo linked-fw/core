@@ -7,7 +7,7 @@ import java.util.Objects;
 /**
  * A reference to a node by its IRI: {@code Ref.of("https://example.org/moa")}.
  *
- * <p>The id is used exactly as given; {@link Prefixes#expand} (or {@code Linked.iri("ex:moa")}) resolves a prefixed
+ * <p>The id is used exactly as given; {@link Prefix#toFull} (or {@code Linked.iri("ex:moa")}) resolves a prefixed
  * name first.
  */
 public final class Ref implements NodeReference {
