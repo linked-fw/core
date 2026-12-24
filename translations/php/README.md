@@ -1,130 +1,176 @@
 # linked-fw/core for PHP
 
-Declare the shapes of your RDF data as PHP classes, and write typed queries over them. A query becomes
-DSL-JSON, the format that [`@_linked/core`](https://github.com/linked-fw/core) uses between client, server and
-store: the same bytes, from every language.
+Declare the shapes of your RDF data as PHP classes, and read and write that data with typed queries. A query becomes
+DSL-JSON, the format that [`@_linked/core`](https://github.com/linked-fw/core) uses between client, server and store:
+the same bytes, from every language.
 
 ```php
-$json = Person::select(fn($p) => [
-        $p->name,
-        $p->friends->where(fn($f) => $f->city->equals('Oslo'))->name,
-    ])
-    ->where(fn($p) => $p->age->gte(18))
-    ->orderBy(fn($p) => $p->name)
+// examples/bookshop/run.php
+$rows = Book::select(fn($b) => [
+    $b->title,
+    $b->price,
+    $b->published,
+    $b->author->name,
+    $b->chapters->select(fn($c) => $c->title),
+])
+    ->where(fn($b) => $b->genre->equals(Shop::Travel)->and($b->price->lte(20)))
+    ->orderBy(fn($b) => $b->title)
     ->limit(10)
-    ->toJson();
+    ->exec();
 ```
 
 - [Install](#install)
+- [An application](#an-application): vocabulary, shapes, stores
 - [Shapes](#shapes)
 - [Selecting](#selecting)
-- [Conditions](#conditions)
-- [Expressions](#expressions)
-- [Grouping](#grouping)
+- [Answers](#answers)
 - [Creating, updating, deleting](#creating-updating-deleting)
-- [Contexts, dynamic queries, field sets](#contexts-dynamic-queries-field-sets)
+- [Stores](#stores): routing, the configuration file, transactions, workers, tests
+- [Contexts, field sets, names known at run time](#contexts-field-sets-names-known-at-run-time)
+- [Shape catalogs](#shape-catalogs)
 - [Graphs and triples](#graphs-and-triples)
-- [Sending queries, and testing](#sending-queries-and-testing)
 - [The shapes themselves: list, print, sync](#the-shapes-themselves-list-print-sync)
 - [PHPStan and editors](#phpstan-and-editors)
 
-[FEATURES.md](FEATURES.md) lists every feature of the format and how it reads here.
+[FEATURES.md](FEATURES.md) lists every feature of the format and how it reads here. All code below is run by the tests.
 
 ## Install
 
-PHP 8.2 or later; nothing else is needed at run time. The package is not on Packagist yet. Until it is, use a
-[path repository](https://getcomposer.org/doc/05-repositories.md#path) that points to this folder:
+PHP 8.2 or later. To reach a data server it needs `ext-curl`, or an HTTP client of yours; nothing else. The package is not
+on Packagist yet. Until it is, use a [path repository](https://getcomposer.org/doc/05-repositories.md#path) that points to
+this folder:
 
 ```bash
 composer config repositories.linked path ../core/translations/php
 composer require linked-fw/core:@dev
 ```
 
-## Shapes
+## An application
 
-A shape is a class that extends `Shape`. Its typed properties are the properties of its nodes: the PHP type says the
-datatype, how many values there can be, and which shape they have. The class is never instantiated.
+[`examples/bookshop`](examples/bookshop) is one that runs. It starts with the **vocabulary**, an enum with a case for each
+term:
 
 ```php
-namespace Acme\Shapes;
-
-use Linked\Ontology\Xsd;
-use Linked\Attribute\LiteralProperty;
-use Linked\Attribute\ObjectProperty;
-use Linked\Attribute\DisallowProperty;
-
-use Linked\Attribute\LinkedShape;
-use Linked\Package;
-use Linked\Prefix;
-use Linked\Shape;
-
-// Once, at start-up.
-Prefix::add('ex', 'https://example.org/');
-Package::register('acme', namespace: 'Acme\Shapes');
-
-const EX = 'https://example.org/';
-
-#[LinkedShape(targetClass: 'ex:Person')]
-class Person extends Shape
+// examples/bookshop/src/Shop.php
+#[Ontology(suggestedPrefix: 'shop')]
+enum Shop: string implements Term
 {
-    #[LiteralProperty(path: EX . 'name', maxLength: 80)]
-    public string $name;                        // required, one value
+    use Terms;
 
-    #[LiteralProperty(path: EX . 'age')]
-    public ?int $age;                           // optional
+    public const NS = 'https://bookshop.example/ont/';
 
-    #[LiteralProperty(path: EX . 'birthDate')]
-    public ?\DateTimeImmutable $birthDate;
+    // Classes
+    case Author = self::NS . 'Author';
+    case Book = self::NS . 'Book';
+```
 
-    #[LiteralProperty(path: EX . 'city')]
-    public ?string $city;
+`Shop::title` goes wherever a node goes: in the attributes of a shape, in a condition, in data. `Shop::ns('other')` is a
+term that has no case. RDF, RDFS, OWL, XSD, SHACL, PROV and the service description are there already, in
+`Linked\Ontology`. PHP keeps one name for itself: a term `class` is `class_`.
 
-    #[LiteralProperty(path: EX . 'nickname', datatype: Xsd::string)]
-    public array $nicknames;                    // any number: say of what
+A **shape** is a class, in a file of its own. Its properties say what its nodes look like and what is allowed:
 
-    #[ObjectProperty(path: EX . 'employer')]
-    public ?Company $employer;                  // one node
-
-    #[ObjectProperty(path: EX . 'knows', shape: Person::class)]
-    public array $friends;                      // any number of nodes
-}
-
-#[LinkedShape(targetClass: 'ex:Company')]
-class Company extends Shape
+```php
+// examples/bookshop/src/Shapes/Book.php
+#[LinkedShape(targetClass: Shop::Book, description: 'A book the shop sells')]
+final class Book extends Shape
 {
-    #[LiteralProperty(path: EX . 'name')]
-    public string $name;
+    /** The type says that there is one, and that it is required. */
+    #[LiteralProperty(path: Shop::title, minLength: 1, maxLength: 120)]
+    public string $title;
 
-    #[ObjectProperty(path: '^<' . EX . 'employer>', shape: Person::class)]
-    public array $staff;                        // a property path: the other way around
-}
+    #[LiteralProperty(path: Shop::isbn, pattern: '^97[89][0-9]{10}$')]
+    public string $isbn;
 
-#[LinkedShape(targetClass: 'ex:Employee')]
-class Employee extends Person
-{
-    #[LiteralProperty(path: EX . 'salary', datatype: Xsd::decimal, minExclusive: 0)]
-    public ?float $salary;
+    #[LiteralProperty(path: Shop::price, datatype: Xsd::decimal, minExclusive: 0, maxInclusive: 500)]
+    public ?float $price;
+
+    #[LiteralProperty(path: Shop::published, datatype: Xsd::date)]
+    public ?\DateTimeImmutable $published;
+
+    #[ObjectProperty(path: Shop::author)]
+    public Author $author;
+
+    #[ObjectProperty(path: Shop::genre, class: Shop::Genre, in: [Shop::Fiction, Shop::Poetry, Shop::Travel])]
+    public ?Node $genre;
+
+    /**
+     * They belong to the book, and go when it goes.
+     *
+     * @var list<Chapter>
+     */
+    #[ObjectProperty(path: Shop::chapters, shape: Chapter::class, contains: true, maxCount: 100)]
+    public array $chapters;
 }
 ```
 
-An `int`, `float`, `bool` or date has the datatype of its type. A `string` gives the shape no datatype, as in TypeScript
-core, so that both store the same shape; for `xsd:string`, write `datatype: Xsd::string`.
+At **start-up** the application says what there is and where it is kept. Here customers have a store of their own:
 
-What the attribute says wins over the type. The other options are those of SHACL: `in`, `pattern`, `minCount`,
-`hasValue`, `lessThan`, … A backed enum as the type is an `in`. `list: ListOf::Literals` makes the value one ordered
+```php
+// examples/bookshop/bootstrap.php
+// What there is: the package with its ontology, and every shape in the folder.
+Package::register('bookshop', namespace: 'Bookshop')->registerOntologies([Shop::class]);
+Shapes::discover(__DIR__ . '/src/Shapes', namespace: 'Bookshop\Shapes');
+
+// Where it is kept: books and authors in one store, customers in another.
+$stores = DatasetsConfig::fromFile(__DIR__ . '/datasets.json')->loadStores();
+LinkedStorage::setDefaultDataset($stores['books']);
+LinkedStorage::setDatasetForShapes($stores['customers'], Customer::class);
+```
+
+From then on a query finds its store by its shape. `->toJson()` shows what is sent:
+
+```php
+use Bookshop\Shapes\{Author, Book, Chapter, Customer};
+use Bookshop\Shop;
+
+echo Book::select(fn($b) => [$b->title, $b->author->name])->where(fn($b) => $b->price->lte(20))->toJson();
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/bookshop/Book",
+  "fields": ["title", "author.name"],
+  "where": {"price": {"<=": 20}}
+}
+```
+
+## Shapes
+
+A shape extends `Shape` and is never instantiated. Two attributes declare a property, as in TypeScript core:
+`#[LiteralProperty]` for values and `#[ObjectProperty]` for nodes. (`#[LinkedProperty]` is for a property that can be
+either.) The PHP type says much of the rest:
+
+| Type | Means |
+| --- | --- |
+| `string $x` | one, and required: the type has no `?` |
+| `?int $x`, `?float`, `?bool`, `?\DateTimeImmutable` | at most one, of that datatype |
+| `?Author $x` | at most one node, of that shape |
+| `?Node $x` | at most one node, of no shape in particular |
+| `?Genre $x`, a backed enum | one of its values |
+| `array $x` | any number; `shape:` or `datatype:` says of what |
+
+A `string` gives the shape no datatype, as in core, so that both store the same shape; for `xsd:string`, write
+`datatype: Xsd::string`.
+
+What the attribute says wins over the type. Its options are core's: `required`, `minCount`, `maxCount`, `minLength`,
+`maxLength`, `pattern`, `minInclusive`, `maxInclusive`, `minExclusive`, `maxExclusive`, `in`, `nodeKind`, `class`, `hasValue`,
+`equals`, `disjoint`, `lessThan`, `lessThanOrEquals`, `defaultValue`, and those for display. `list: true` makes the value one ordered
 `rdf:List`, and `contains: true` makes the values part of the node. Every shape also has `label` and `type`.
 
-Paths are full IRIs here, because a path is stored as it stands when you [sync](#the-shapes-themselves-list-print-sync)
-the shape. Everywhere else `ex:name` does.
+A `path` is a term, a full IRI, or a property path: `'^<' . Shop::NS . 'author>'` is the way back from an author to the
+books. A prefixed name (`'shop:title'`) works in queries but is stored as it stands when you
+[sync](#the-shapes-themselves-list-print-sync), so do not use one in a `path`.
 
-A subclass may redeclare a property with narrower constraints. The path, the cardinality, `shape`, `class`,
-`datatype`, `nodeKind`, `list` and `contains` are inherited; everything else, like `pattern`, `maxLength`, `in` and the
-ranges, holds only where it is written, so repeat it. `#[DisallowProperty]` forbids an
-inherited property, if the nearest declaration of it says how many values there may be at most.
+A shape may extend another and redeclare a property with narrower constraints. The path, the cardinality, `shape`, `class`,
+`datatype`, `nodeKind`, `list` and `contains` are inherited; everything else, like `pattern`, `maxLength`, `in` and the ranges,
+holds only where it is written, so repeat it. `#[DisallowProperty]` forbids an inherited property, if the nearest
+declaration of it says how many values there may be at most.
 
 A `pattern` is a regular expression with the meaning it has in JavaScript, because every program that uses the shape has
 to agree on it: `\s` includes the no-break space, `$` is only the very end, `\d` and `\w` are ASCII, and an emoji counts as
-two characters unless there is `patternFlags: 'u'`. Write it plainly, without delimiters: `'^a/b$'`. PHP and JavaScript
+two characters unless there is `patternFlags: 'u'`. Write it without delimiters: `'^a/b$'`. PHP and JavaScript
 still differ in this: what a group matched in an earlier round of a repetition stays known; a value is not checked when
 the pattern has a lookbehind whose length varies, which PCRE cannot run; and a pattern that takes more steps than
 `pcre.backtrack_limit` is an error.
@@ -134,129 +180,245 @@ the pattern has a lookbehind whose length varies, which PCRE cannot run; and a p
 The closure gets one node of the shape. Return a property, a list of them, or an array with names:
 
 ```php
-Person::select(fn($p) => [$p->name, $p->employer->name]);                          // names, when that is all
-Person::select(fn($p) => [$p->name, $p->employer->name]);         // the same
-Person::select(fn($p) => ['title' => $p->name, 'friendCount' => $p->friends->size()]);
-Person::selectAll();
+Book::select(fn($b) => $b->title);
+Book::select(fn($b) => [$b->title, $b->author->name]);
+Book::select(fn($b) => ['name' => $b->title, 'chapterCount' => $b->chapters->size()]);
+Book::selectAll();
 
 // Related nodes: filtered, and with a selection, an order and a limit of their own.
-Person::select(fn($p) => $p->friends
-    ->where(fn($f) => $f->age->gte(18))
-    ->select(fn($f) => [$f->name, $f->city])
-    ->orderBy(fn($p) => $p->name)
+Book::select(fn($b) => $b->chapters
+    ->where(fn($c) => $c->pages->gte(20))
+    ->select(fn($c) => [$c->title, $c->pages])
+    ->orderBy(fn($c) => $c->pages, 'DESC')
     ->limit(3));
 
-// A value that is of a more specific shape.
-Person::select(fn($p) => $p->friends->as(Employee::class)->salary);
-
-Person::select(fn($p) => $p->name)->for('ex:moa');                            // one node
-Person::select(fn($p) => $p->name)->forAll(['ex:moa', 'ex:jinx']);            // these
-Person::select(fn($p) => $p->name)->orderBy(fn($p) => $p->age, 'DESC')->limit(10)->offset(20);
-Person::select(fn($p) => $p->name)->minus(Employee::class);                   // but not those
+Book::select(fn($b) => $b->title)->for('https://bookshop.example/data/book/1');          // one node
+Book::select(fn($b) => $b->title)->forAll(['https://bookshop.example/data/book/1']);     // these
+Book::select(fn($b) => $b->title)->orderBy(fn($b) => $b->price, 'DESC')->limit(10)->offset(20);
+Book::select(fn($b) => $b->title)->minus(fn($b) => $b->genre->equals(Shop::Poetry));     // but not those
 ```
 
-**An empty list of nodes reads all of them.** `forAll([])` is the same as `forAll()`, as in TypeScript core. When the list
+**An empty list of nodes reads all of them.** `forAll([])` is the same as `forAll()`, as in core. When the list
 comes from elsewhere, look first whether there is anything in it.
 
 Every step gives a new query. The one it was called on stays what it was, so a query can be kept and built on.
 
-## Conditions
-
-```php
-Person::select(fn($p) => $p->name)->where(fn($p) => $p->city->equals('Oslo'));
-Person::select(fn($p) => $p->name)->where(fn($p) => $p->age->gte(18))->where(fn($p) => $p->city->oneOf(['Oslo', 'Bergen']));
-Person::select(fn($p) => $p->name)->where(fn($p) => $p->city->equals('Oslo')->or($p->city->isNotDefined()));
-Person::select(fn($p) => $p->name)->where(fn($p) => $p->employer->name->equals('Acme')->not());
-
-// some, every, none: a condition on related nodes.
-Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->city->equals('Oslo')));
-Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends
-    ->every(fn($f) => $f->age->gt(18))
-    ->and($p->age->gt(18)));
-```
-
-Every `where()` adds a condition, and a node has to meet them all; so it is on updates and deletes. (In TypeScript core a
-second `where()` replaces the first.) An "or" is written inside one: `->or(…)`. A condition with `some`, `every` or `none`
-may be joined to others in either order; in the JSON it comes first. A boolean property is compared like any other:
-`$p->active->equals(true)`.
-
-A common mistake is a property of the outer node inside such a condition. The JSON has no way to say it, and every
-property in there is read as one of the related node:
-
-```php
-Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->city->equals($p->city)));
-// friends whose city is *their own* city, not that of $p
-```
-
-A select writes this as TypeScript core does. An update or a delete refuses it, since it would change other nodes; and the
-outer node itself, `$f->equals($p)`, is refused everywhere.
-
-A query of a transaction that is open in your store ends with `->inTransaction($id)`; no step can follow it.
-
-## Expressions
-
-Each datatype has its own methods, and the result of one can go on in the next. They work in a selection, a condition, an order and an
-update.
+### Conditions
 
 ```php
 use Linked\Query\Expr;
 
-Person::select(fn($p) => [
-    'shout' => $p->name->ucase()->concat('!'),
-    'year' => $p->birthDate->year(),
-    'from' => $p->city->defaultTo('nowhere'),
-    'adult' => $p->age->gte(18),
-    'group' => Expr::ifThen($p->age->lt(18), 'child', 'adult'),
-]);
-Person::select(fn($p) => $p->name)->orderBy(fn($p) => $p->name->strlen());
+$titles = Book::select(fn($b) => $b->title);
+
+$titles->where(fn($b) => $b->price->gte(10))->where(fn($b) => $b->price->lt(20));
+$titles->where(fn($b) => $b->price->lt(5)->or($b->price->isNotDefined()));
+$titles->where(fn($b) => $b->author->name->equals('Moa Berg')->not());
+$titles->where(fn($b) => $b->title->startsWith('North')->and($b->published->year()->oneOf([2023, 2024])));
+
+// some, every, none: a condition on related nodes.
+$titles->where(fn($b) => $b->chapters->some(fn($c) => $c->title->equals('Harbour')));
+$titles->where(fn($b) => $b->chapters->every(fn($c) => $c->pages->gt(5))->and($b->price->gt(10)));
 ```
 
-## Grouping
+Every `where()` adds a condition, and a node has to meet them all; so it is on updates and deletes. (In core a
+second `where()` replaces the first.) An "or" is written inside one: `->or(…)`. A boolean property is compared like any other:
+`$b->inPrint->equals(true)`.
+
+A common mistake is a property of the outer node inside a condition on related nodes. The JSON has no way to say it, and
+every property in there is read as one of the related node:
+`$b->chapters->some(fn($c) => $c->title->equals($b->title))` finds chapters whose title is *their own* title. A select
+writes this as core does. An update or a delete refuses it, since it would change other nodes.
+
+### Expressions
+
+Each datatype has its own methods, and the result of one can go on in the next. They work in a selection, a condition, an
+order and an update.
 
 ```php
-Person::select(fn($p) => ['city' => $p->city, 'people' => Expr::count(), 'oldest' => $p->age->max()])
-    ->groupBy('city')
-    ->having('people', fn($people) => $people->gt(1))
-    ->orderBy('people', 'DESC');
+Book::select(fn($b) => [
+    'shout' => $b->title->ucase()->concat('!'),
+    'year' => $b->published->year(),
+    'withTax' => $b->price->times(1.09)->round(),
+    'price' => $b->price->defaultTo(0),
+    'shelf' => Expr::ifThen($b->price->lt(10), 'bargains', 'new'),
+])->orderBy(fn($b) => $b->title->strlen());
 ```
+
+### Grouping
+
+```php
+Book::select(fn($b) => ['genre' => $b->genre, 'books' => Expr::count(), 'dearest' => $b->price->max()])
+    ->groupBy('genre')
+    ->having('books', fn($books) => $books->gt(1))
+    ->orderBy('books', 'DESC');
+```
+
+A data server groups when its own store can. When it cannot, the exception has what it says.
+
+## Answers
+
+`exec()` sends the query, waits, and gives rows. Each has `id` and the fields that were selected, with the types of the
+shape: a decimal is a `float`, a date a `DateTimeImmutable` (in UTC when the store names no zone), a relation another row, a property with many
+values a list.
+
+```php
+foreach (Book::select(fn($b) => [$b->title, $b->price, $b->author->name])->exec() as $book) {
+    echo $book->title, ' ', $book->price ?? 'not for sale', ' ', $book->author?->name, "\n";
+}
+
+$book = Book::select(fn($b) => $b->title)->for('https://bookshop.example/data/book/1')->exec();   // a row, or null
+$cheap = Book::select(fn($b) => $b->title)->where(fn($b) => $b->price->lt(5));
+$cheap->count();
+$cheap->exists();
+```
+
+A field that has no value is `null`, or an empty list. **A field that was not selected is an error**, not `null`:
+`$book->price` on the second query above throws and says which fields there are. So does an answer with a value that does
+not fit the shape: it names the field. `toArray()` and `json_encode()` give a row as plain data.
+
+To have a count or a question as a query, for its JSON or to send it later, there are `toCount()` and `toAsk()`.
 
 ## Creating, updating, deleting
 
 ```php
 use Linked\Node;
 
-Person::create([
-    'name' => 'Moa',
-    'birthDate' => new \DateTimeImmutable('1990-05-01'),
-    'nicknames' => ['Mo', 'M'],
-    'employer' => ['name' => 'Acme'],                             // a new node of its own
-    'friends' => [
-        new Node('https://example.org/jinx'),                     // a node that is there
-        Employee::node(['name' => 'Quinn', 'salary' => 1000.5]),  // a new one of a more specific shape
-    ],
-])->withId(Node::of('ex:moa'));
+$book = new Node('https://bookshop.example/data/book/1');
 
-Person::update(['city' => 'Oslo', 'age' => null])->for('ex:moa'); // null clears
-Person::update(['friends' => ['add' => Node::of('ex:quinn'), 'remove' => [Node::of('ex:jinx')]]])->for('ex:moa');
-Person::update(fn($p) => ['age' => $p->age->plus(1)])->where(fn($p) => $p->city->equals('Oslo'));
-Person::upsert(['name' => 'Moa'])->for('ex:moa');
+Book::create([
+    'title' => 'North by Ferry',
+    'isbn' => '9780306406157',
+    'published' => new \DateTimeImmutable('2024-03-01'),
+    'genre' => Shop::Travel,
+    'author' => new Node('https://bookshop.example/data/author/moa'),     // one that is there
+    'chapters' => [['title' => 'Harbour', 'pages' => 12]],                // a new one, of the shape of the property
+])->withId($book)->exec();
 
-Person::delete('ex:moa', 'ex:jinx');
-Person::deleteWhere(fn($p) => $p->city->equals('Atlantis'));
-Person::deleteAll();
+Book::update(['price' => 12.5, 'published' => null])->for($book)->exec();  // null clears
+Book::update(['chapters' => ['add' => ['title' => 'Epilogue']]])->for($book)->exec();
+Book::update(fn($b) => ['price' => $b->price->times(0.9)])->where(fn($b) => $b->price->gt(50))->exec();
+Author::upsert(['name' => 'Moa Berg'])->for('https://bookshop.example/data/author/moa')->exec();
+
+Book::delete($book)->exec();
+Book::deleteWhere(fn($b) => $b->published->lt(new \DateTimeImmutable('1900-01-01')))->exec();
 ```
 
 An update, an upsert and a delete are told once which nodes they are for: a second `for()` or `forAll()`, or a `where()`
 beside one, is an error, since forgetting either could change far more than was meant.
 
-Data is checked against the shape when it is given. A `ValidationException` has everything that is wrong with it in
-`$violations`.
+Data is checked against the shape before anything is sent. A `ValidationException` has everything that is wrong with it in
+`$violations`:
 
-A plain string is a literal, also where a node is meant: in data and conditions a node is a `Node`. Where only a node
-can stand, as in `for()` and `delete()`, a string is its IRI or prefixed name. The IRI that you give a new node, a graph
-or a term of a triple is written exactly as it is: `Node::of('ex:moa')` expands the prefix there.
+```php
+use Linked\Exception\ValidationException;
 
-## Contexts, dynamic queries, field sets
+try {
+    Book::create(['title' => '', 'isbn' => '12-34', 'author' => ['name' => 'Moa Berg']]);
+} catch (ValidationException $error) {
+    echo $error->getMessage();
+}
+```
+
+```text
+Book.title must be at least 1 character(s) long, not 0.
+Book.isbn must match /^97[89][0-9]{10}$/; "12-34" does not.
+```
+
+A plain string is a literal, also where a node is meant: in data and conditions a node is a `Node` or a term. Where only a node
+can stand, as in `for()` and `delete()`, a string is its IRI or prefixed name.
+
+## Stores
+
+A store is a `Dataset`. `LinkedStorage` sends each query to that of its shape, or of the nearest shape it extends that
+has one, or else to the default one. `exec($dataset)` sends it somewhere else.
+
+`RemoteDataset` is the client of a data server of `@_linked/server`:
+
+```php
+use Linked\Http\CurlTransport;
+use Linked\LinkedStorage;
+use Linked\RemoteDataset;
+
+$server = new RemoteDataset('https://data.bookshop.example', token: 'secret', transport: new CurlTransport(timeout: 10));
+```
+
+It verifies TLS, follows no redirects and never sends a query twice. The token is left out of every message and dump. With
+`headers:`, a function, the headers of the user who is signed in go along with each query. To use your own HTTP client,
+give it `new Psr18Transport($client, $requests, $streams)`. A server that cannot be reached, one that does not
+let you in and one that refuses the query each have an exception of their own, below `RemoteDatasetException`.
+
+A store of your own implements `Dataset`: four methods that get a query, and `supports()`, which says what it can do. A query
+that needs something else is refused before it is sent.
+
+### The configuration file
+
+Which stores there are can be said in a file. It is the same one for every Linked library:
+
+```json
+{
+  "_note": "Which stores there are. Which shapes go to which of them is said in bootstrap.php.",
+  "datasets": {
+    "books": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": { "url": "${BOOKS_URL:-http://localhost:4000}", "token": "${BOOKS_TOKEN:-}" }
+    },
+    "customers": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": { "url": "${CUSTOMERS_URL:-http://localhost:4001}", "token": "${CUSTOMERS_TOKEN:-}" }
+    }
+  }
+}
+```
+
+`${NAME}` is a variable of the environment, which has to be there; `${NAME:-other}` has a text for when it is not. A key that
+starts with `_` is a comment. The name of `RemoteDataset` is known. Others are given a function in code; a name from the
+file is never loaded as a class:
+
+```php
+use Linked\DatasetsConfig;
+use Linked\Testing\RecordingDataset;
+
+$stores = DatasetsConfig::parse('{"datasets": {"main": {"store": "acme/archive", "config": {"path": "/srv/books"}}}}')
+    ->loadStores(['acme/archive' => fn(array $config) => new RecordingDataset()]);
+```
+
+### Transactions
+
+```php
+use Linked\Transaction;
+
+LinkedStorage::transaction(function (Transaction $transaction) use ($book) {
+    Book::update(['price' => 10.0])->for($book)->exec($transaction);
+    Author::update(['name' => 'Moa Lind'])->for('https://bookshop.example/data/author/moa')->exec($transaction);
+});
+```
+
+It is committed when the function returns and rolled back when it throws. Over several stores each has its own, and one may
+fail to commit after another has: the exception says so. `LinkedStorage::begin()` gives one to end yourself.
+
+### Workers
+
+With PHP-FPM all of this lasts for one request. A worker (FrankenPHP, RoadRunner, Swoole, a queue) serves many in one process.
+Stores and shapes are set once, when it starts, and stay. `LinkedStorage::reset()` forgets the stores. What belongs to one request
+is a [context](#contexts-field-sets-names-known-at-run-time), a transaction or the `headers:` function; none of these may be left in a
+global.
+
+### Tests
+
+`RecordingDataset` keeps what it is sent and gives the answers you hand it:
+
+```php
+$dataset = new RecordingDataset('[{"id": "urn:book:1", "title": "North by Ferry"}]');
+
+echo Book::select(fn($b) => $b->title)->exec($dataset)[0]->title, "\n", $dataset->sent[0];
+```
+
+```text
+North by Ferry
+{"v":"1.10","shape":"https://linked.cm/shape/bookshop/Book","fields":["title"]}
+```
+
+## Contexts, field sets, names known at run time
 
 ```php
 use Linked\Query\FieldSet;
@@ -264,26 +426,24 @@ use Linked\Query\QueryContext;
 use Linked\Query\Select;
 use Linked\Shapes;
 
-// A node that the place where the query runs knows by name.
-Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->equals(QueryContext::get('user'))));
-
-// What it is here, for as long as a function runs.
-$json = QueryContext::with(
-    ['user' => ['https://example.org/moa', Person::class]],
-    fn() => Person::select(fn($p) => $p->name)->for(QueryContext::get('user'))->toJson(),
+// A node that the place where the query runs knows by name, and what it is for as long as a function runs.
+QueryContext::with(
+    ['customer' => ['https://bookshop.example/customer/7', Customer::class]],
+    fn() => Customer::select(fn($c) => $c->wishes)->for(QueryContext::get('customer'))->exec(),
 );
 
-// A shape and properties that are not known until run time.
-Shapes::register(Person::class, Company::class, Employee::class);
-$query = Select::from(Shapes::byIri('https://linked.cm/shape/acme/Person'))->select(fn($p) => $p->name);
-foreach (['city' => 'Oslo', 'age' => 30] as $property => $value) {
-    $query = $query->where($property, $value);
-}
-
 // Fields to share between queries.
-$card = FieldSet::for(Person::class, ['name', ['employer' => ['name']]]);
-Person::select($card->add(['city']));
-Person::select(fn($p) => [$p->name, $p->friends->select($card)]);
+$card = FieldSet::for(Book::class, ['title', 'author.name']);
+Book::select($card->add(['price']));
+Customer::select(fn($c) => [$c->name, $c->wishes->select($card)]);
+
+// A shape and names that are not known until run time.
+$shape = Shapes::byIri('https://linked.cm/shape/bookshop/Book');
+[$fields, $filters] = [['title', 'price'], ['title' => 'North by Ferry']];
+$query = Select::of($shape)->select(FieldSet::for($shape, $fields));
+foreach ($filters as $name => $value) {
+    $query = $query->where(fn($node) => $node->{$name}->equals($value));
+}
 ```
 
 In conditions and data a query holds the name of a context, and whoever runs it fills in the node. `for()` and `forAll()`
@@ -291,21 +451,50 @@ take the node that the context has when you write the query; `for()` holds the n
 takes the node that the context has when the query is sent.
 
 `with()` puts back what there was before, also after an exception, so give each request or job its own. `QueryContext::set()`
-sets a context for the whole PHP process. With PHP-FPM that is one request, but a worker (FrankenPHP, RoadRunner, a queue)
-serves many, and there the user of one request would still be there in the next, unless `QueryContext::clear()` is called.
-Where requests run at the same time in one process, in coroutines, pass the node itself instead of a context.
+sets a context for the whole process: in a worker the user of one request would still be there in the next, unless
+`QueryContext::clear()` is called. Where requests run at the same time in one process, in fibers or coroutines, pass the node
+itself instead of a context.
 
-A property of a context can be compared with once the context has a value and a shape:
+A property of a context (`QueryContext::get('customer')->name`) can be compared with once the context has a value and a
+shape. Do this only when the query is for the same shape as the context: the JSON does not say what shape it has,
+and core, which reads it, looks the property up on the shape that is queried.
+
+## Shape catalogs
+
+Some shapes are data: those that a project keeps in its store and edits, with another version in each project or branch.
+Several can have the same IRI, so they are not registered. A `ShapeCatalog` holds one set of them:
 
 ```php
-QueryContext::with(['user' => ['https://example.org/moa', Person::class]], fn() => Person::select(fn($p) => $p->name)
-    ->where(fn($p) => $p->city->equals(QueryContext::get('user')->city))->toJson());
+use Linked\ShapeCatalog;
+
+$shapes = json_decode(<<<'JSON'
+    [{
+      "id": "https://acme.example/shape/Task",
+      "label": "Task",
+      "targetClass": {"id": "https://acme.example/Task"},
+      "propertyShapes": [{
+        "label": "title",
+        "path": {"id": "https://acme.example/title"},
+        "maxCount": 1,
+        "nodeKind": {"id": "http://www.w3.org/ns/shacl#Literal"}
+      }]
+    }]
+    JSON, true);
+
+$catalog = ShapeCatalog::from($shapes, name: 'draft');
+$task = $catalog->get('https://acme.example/shape/Task');
+
+echo Select::of($task)->select(fn($t) => $t->title)->toJson();
 ```
 
-Do this only when the query is for the same shape as the context, as here. The JSON does not say what shape the context
-has, and TypeScript core, which reads it, looks the property up on the shape that is queried. In a query for `Company`,
-`QueryContext::get('user')->name` would be read as the name of a company, or refused if that has none. There, compare the
-nodes themselves: `$c->staff->equals(QueryContext::get('user'))`.
+```json
+{"v": "1.10", "shape": "https://acme.example/shape/Task", "fields": ["title"]}
+```
+
+A query stays with the catalog of its shape: relations, superclasses and data are looked up there, and what the catalog
+lacks is unknown, also when a class is registered for it. In core a catalog is made active for a function
+(`withShapeCatalog`); here it is a value, so it cannot show up in another request that runs at the same time.
+`$catalog->get(Book::class)` is the catalog's version of a shape that has a class. Queries go to the default store.
 
 ## Graphs and triples
 
@@ -315,116 +504,78 @@ use Linked\Graph\OntologyGraph;
 use Linked\Ontology\Graphs;
 use Linked\Query\Triples;
 
-Person::select(fn($p) => $p->name)->from('https://example.org/graph/people', Graphs::default);
+Book::select(fn($b) => $b->title)->from('https://bookshop.example/graph/books', Graphs::default);
 
 OntologyGraph::update(['version' => '1.1.0'])
-    ->for('https://example.org/graph/ontology')
+    ->for('https://bookshop.example/graph/ontology')
     ->replaceContent(Content::turtle('<urn:a> <urn:b> <urn:c> .'));
 
-Triples::toNode(Node::of('ex:moa'))->limit(100);
-```
-
-Content that is an array already goes in with `Content::of(['mediaType' => …, 'text' => …])`, and keeps the order of its keys.
-
-## Sending queries, and testing
-
-A `Dataset` takes a query as JSON and gives the answer as JSON. This library brings the interface, not a store or a
-client:
-
-```php
-final class HttpDataset implements \Linked\Dataset
-{
-    public function send(string $query): string
-    {
-        // POST $query, return the body.
-    }
-}
-
-\Linked\Datasets::setDefault(new HttpDataset());
-
-$rows = Person::select(fn($p) => $p->name)->exec();
-$howMany = Person::select(fn($p) => $p->name)->where(fn($p) => $p->city->equals('Oslo'))->count();
-$isThere = Person::exists('ex:moa');
-```
-
-`exec()`, `count()` and `exists()` send the query. To have the query itself, for its JSON or to send it later, use
-`toCount()` and `toAsk()`: `Person::select(fn($p) => $p->name)->where(fn($p) => $p->city->equals('Oslo'))->toCount()->toJson()`.
-
-For tests there is one that keeps what it is sent and gives the answers you hand it:
-
-```php
-$dataset = new \Linked\Testing\RecordingDataset('[{"name": "Moa"}]');
-$rows = Person::select(fn($p) => $p->name)->exec($dataset);   // [['name' => 'Moa']]
-$dataset->sent[0];                                // {"v":"1.10","shape":…}
+Triples::toNode($book)->limit(100);
 ```
 
 ## The shapes themselves: list, print, sync
 
-A shape is known to the program once it is used. To list or sync your shapes, register them all at start-up: a directory
-of them, or by name.
-
 ```php
-use Linked\Shapes;
+use Linked\Shacl\ShapeTurtle;
 
-Shapes::discover(__DIR__ . '/Shapes', namespace: 'Acme\Shapes');
-Shapes::register(Person::class, Company::class, Employee::class);
-
-foreach (Shapes::ofPackage('acme') as $shape) {
+foreach (Shapes::ofPackage('bookshop') as $shape) {
     echo $shape->name, ': ', implode(', ', $shape->labels()), "\n";
 }
-Shapes::describing('ex:Person');       // the shapes for a class
-Shapes::extending(Person::class);      // Employee
+Shapes::describing(Shop::Book);        // the shapes for a class
+Shapes::extending(Book::class);        // those that extend it
 Shapes::all();                         // also those that Linked brings itself
+
+// The same shapes always give the same text, so it can be kept in version control.
+$turtle = ShapeTurtle::ofPackage('bookshop', ['shop' => Shop::NS]);
 ```
 
-`discover()` fails when a shape in the directory cannot be loaded, so that a sync never takes it for one that is gone.
+```text
+Author: name, website, label, type
+Book: title, isbn, price, published, author, genre, chapters, label, type
+Chapter: title, pages, label, type
+Customer: name, email, wishes, label, type
+```
+
+A shape is known to the program once it is used. To list or sync them, all have to be registered at start-up:
+`Shapes::discover()` takes a directory, `Shapes::register()` names. `discover()` fails when a shape in the directory cannot
+be loaded, so that a sync never takes it for one that is gone.
 
 A sync writes them to a store as SHACL, so that other programs can read them there. It stores a hash with each shape and
-writes only those that changed. `ShapeSync::all()` reads the store and gives you the work as tasks; nothing is written
-before you run them.
+writes only those that changed:
 
 ```php
 use Linked\Shacl\OrphanScope;
 use Linked\Shacl\ShapeSync;
-use Linked\Shacl\ShapeTurtle;
 
-ShapeSync::one(Person::class);         // true when it was written, false when nothing had changed
+ShapeSync::one(Book::class);           // true when it was written, false when nothing had changed
 
-foreach (ShapeSync::all() as $task) {
+foreach (ShapeSync::all() as $task) {  // reads the store; writes nothing before you run a task
     echo $task->isDelete ? 'delete ' : 'write ', $task->shape, "\n";
     $task->run();
 }
 
 // Also delete what is in the store in the namespaces of your packages, and no longer in the program.
 // Only do this where every shape of those packages is registered.
-ShapeSync::all(orphans: OrphanScope::OwnedNamespaces);
-
-// The same shapes always give the same text, so it can be kept in version control.
-file_put_contents('shapes.ttl', ShapeTurtle::ofPackage('acme', ['ex' => 'https://example.org/']));
+$tasks = ShapeSync::all(orphans: OrphanScope::OwnedNamespaces);
 ```
 
-A sync covers what is registered at that moment, and nothing says so when something is missing. To see it,
-print `Shapes::all()`, or look at the tasks before you run any: `ShapeSync::all(force: true)` has one for every shape. A shape
-that is not registered counts as an orphan. `OrphanScope::All` deletes all of those, so it is only for the one program that
-writes to a store and registers every shape in it; it is refused while only the shapes that Linked brings itself are
-registered. `OrphanScope::OwnedNamespaces` leaves the shapes of other packages alone.
+- **The data server of today refuses it.** A write replaces the stored shape and keeps what points to it (`keepIncoming`),
+  and `@_linked/server` does not take that from a client. `RemoteDataset` then throws with the words of the server, and nothing
+  is written. A `Dataset` that has direct access to its store can do it.
+- A sync covers what is registered at that moment, and nothing says so when something is missing. To see it,
+  look at the tasks before you run any: `ShapeSync::all(force: true)` has one for every shape.
+- `OrphanScope::All` deletes every shape that is not registered, so it is only for the one program that
+  writes to a store and registers every shape in it. It is refused while only the shapes that Linked brings itself are
+  registered.
 
-A sync sends its queries to the default `Dataset`, or to the one you give it. The dataset has to return the rows of the
-reads as a JSON list of `{"id": …, "shapeHash": …}`; what it answers to writes is ignored. When it throws, the exception
-reaches you and nothing more is sent for that shape.
-
-**Write the paths of shapes that you sync as full IRIs.** A path is stored as it stands in the attribute, so `'ex:name'`
-becomes the IRI `<ex:name>` in the store and in Turtle, as in core. The constant in [Shapes](#shapes) keeps it short.
-(`targetClass` and the other options are expanded.)
-
-Stored shapes are nodes like any other: `Linked\Shacl\NodeShape::select(fn($p) => [$p->name, $p->properties->path])` reads them. In tests,
-`Shapes::with([Person::class], fn() => …)` runs something with only those shapes registered.
+Stored shapes are nodes like any other: `Linked\Shacl\NodeShape::select(fn($s) => [$s->name, $s->properties->path])` reads
+them. In tests, `Shapes::with([Book::class], fn() => …)` runs something with only those shapes registered.
 
 ## PHPStan and editors
 
-The [PHPStan](https://phpstan.org) extension knows what everything in a closure is: `$p->nmae`, `$p->birthDate->ucase()`
-and `$p->friends->some(fn($f) => $f->salary)` are errors. With `phpstan/extension-installer` it works at once; without it, add
-this to `phpstan.neon`:
+The [PHPStan](https://phpstan.org) extension knows what everything in a closure and in a row is: `$b->titel`,
+`$b->published->ucase()` and `$row->price->format('Y')` are errors. With `phpstan/extension-installer` it works at once; without
+it, add this to `phpstan.neon`:
 
 ```yaml
 includes:
@@ -432,7 +583,7 @@ includes:
 ```
 
 Editors complete the methods by themselves. For the properties, let them read a file that lists yours. It takes the file
-that loads your prefixes, packages and shapes:
+that loads your packages and shapes:
 
 ```bash
 vendor/bin/linked-ide-helper bootstrap.php _linked_ide_helper.php

@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Tests;
+
+use Linked\LinkedStorage;
+use Linked\Shapes;
+use Linked\Testing\RecordingDataset;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The code in the documentation. A block that starts with the name of a file is a part of that file. The others are
+ * run one after the other, after the start-up of the bookshop, and what one prints is the block without code
+ * behind it.
+ */
+final class DocumentationTest extends TestCase
+{
+    /** @return iterable<string, array{string}> */
+    public static function documents(): iterable
+    {
+        yield 'README' => ['README.md'];
+        yield 'report' => ['docs/report.md'];
+    }
+
+    #[Test]
+    #[DataProvider('documents')]
+    #[RunInSeparateProcess]
+    public function itsCodeIsRealCode(string $document): void
+    {
+        // Those of the other tests are registered at start-up.
+        Shapes::with([], static fn() => self::follow($document));
+    }
+
+    private static function follow(string $document): void
+    {
+        require self::path('examples/bookshop/bootstrap.php');
+        LinkedStorage::reset();
+        LinkedStorage::setDefaultDataset(new RecordingDataset());
+
+        $imports = '';
+        $printed = '';
+        $variables = [];
+        foreach (self::blocks($document) as [$language, $code]) {
+            if ($language === 'php' && preg_match('~^// (examples/\S+)\n(.*)$~Ds', $code, $match) === 1) {
+                self::assertStringContainsString($match[2], (string) file_get_contents(self::path($match[1])), 'It is not in ' . $match[1]);
+            } elseif ($language === 'php') {
+                preg_match_all('/^use [^;(]+;$/m', $code, $uses);
+                $imports .= implode("\n", $uses[0]) . "\n";
+                [$printed, $variables] = self::evaluate($imports . str_replace($uses[0], '', $code), $variables);
+            } elseif ($printed !== '' && \in_array($language, ['json', 'text'], true)) {
+                $language === 'json' ? self::assertJsonStringEqualsJsonString($code, $printed) : self::assertSame(trim($code), trim($printed));
+                $printed = '';
+            }
+        }
+    }
+
+    #[Test]
+    public function theConfigurationFileIsThatOfTheExample(): void
+    {
+        self::assertStringContainsString("```json\n" . file_get_contents(self::path('examples/bookshop/datasets.json')) . '```', (string) file_get_contents(self::path('README.md')));
+    }
+
+    #[Test]
+    public function everyLinkInADocumentLeadsSomewhere(): void
+    {
+        foreach (['README.md', 'FEATURES.md', 'docs/report.md'] as $document) {
+            $text = (string) file_get_contents(self::path($document));
+            preg_match_all('/^#+ (.+)$/m', $text, $headings);
+            $anchors = array_map(static fn(string $heading) => '#' . str_replace(' ', '-', (string) preg_replace('/[^\w\s-]/u', '', mb_strtolower($heading))), $headings[1]);
+            preg_match_all('/\]\(([^)\s]+)\)/', $text, $links);
+            foreach ($links[1] as $link) {
+                self::assertTrue(str_starts_with($link, 'https://') || \in_array($link, $anchors, true) || file_exists(\dirname(self::path($document)) . '/' . $link), "$document: $link");
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $variables what the blocks before it left
+     *
+     * @return array{string, array<string, mixed>}
+     */
+    private static function evaluate(string $code, array $variables): array
+    {
+        $run = static function (string $__code, array $__variables): array {
+            extract($__variables);
+            eval($__code);
+
+            return array_diff_key(get_defined_vars(), ['__code' => 0, '__variables' => 0]);
+        };
+        ob_start();
+        try {
+            $variables = $run($code, $variables);
+        } catch (\Throwable $error) {
+            self::fail($error::class . ': ' . $error->getMessage() . "\nin:\n" . $code);
+        } finally {
+            $printed = (string) ob_get_clean();
+        }
+
+        /** @var array<string, mixed> $variables */
+        return [$printed, $variables];
+    }
+
+    /** @return list<array{string, string}> the language and the text of each block */
+    private static function blocks(string $document): array
+    {
+        preg_match_all('/^```(\w+)\n(.*?)^```$/ms', (string) file_get_contents(self::path($document)), $blocks, \PREG_SET_ORDER);
+
+        return array_map(static fn(array $block) => [$block[1], $block[2]], $blocks);
+    }
+
+    private static function path(string $file): string
+    {
+        return \dirname(__DIR__) . '/' . $file;
+    }
+}

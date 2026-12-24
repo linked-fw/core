@@ -112,7 +112,7 @@ final class RowShape
         foreach ($fields as $field) {
             if ($field instanceof ComputedField) {
                 $key = $this->nameOf($field) ?? self::COMPUTED;
-                $this->values[$key] = Property::ofType($field->type);
+                $this->values[$key] = Property::computed($field);
                 if ($this->isNested) {
                     $this->uncertain[$key] = true;
                 }

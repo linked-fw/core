@@ -43,6 +43,12 @@ final class ExampleTest extends TestCase
             TEXT, $output);
         self::assertSame(['createQuery Bearer for-books', 'readQuery Bearer for-books', 'updateQuery Bearer for-books'], self::calls($books));
         self::assertSame(['updateQuery ', 'readQuery '], self::calls($customers));
+        $report = (string) file_get_contents(\dirname(__DIR__) . '/docs/report.md');
+        foreach (\array_slice(explode("\n", trim($output)), 1) as $line) {
+            self::assertStringContainsString("\n$line\n", $report);
+        }
+        preg_match('/^```json\n(.*?)^```$/ms', $report, $json);
+        self::assertJsonStringEqualsJsonString('{"args":[' . ($json[1] ?? '') . ']}', $books->requests()[1]['body'], 'The report shows what the select sends.');
         self::assertSame([['Book'], ['Customer']], [self::shapes($books), self::shapes($customers)]);
     }
 

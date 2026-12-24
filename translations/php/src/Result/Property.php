@@ -7,6 +7,9 @@ namespace Linked\Result;
 use Linked\Meta\LiteralType;
 use Linked\Meta\PropertyShape;
 use Linked\Meta\ValueKind;
+use Linked\Model\ComputedField;
+use Linked\Model\Operation;
+use Linked\Model\Path;
 use Linked\Ontology\Xsd;
 use Linked\Shape;
 use Linked\Shapes;
@@ -38,10 +41,18 @@ final class Property
         return self::orNull(self::value($property));
     }
 
-    /** @return \Closure(mixed, string): mixed for a computed value */
-    public static function ofType(LiteralType $type): \Closure
+    /** @return \Closure(mixed, string): mixed */
+    public static function computed(ComputedField $computed): \Closure
     {
-        return self::orNull(static fn(mixed $value, string $field) => self::literal($type, $value, $field));
+        $value = $computed->value;
+        if ($value instanceof Operation && \in_array($value->name, ['min', 'max'], true) && $value->arguments[0] instanceof Path) {
+            // One of the values of the property: a decimal without digits after the point is still a float.
+            $property = $value->arguments[0]->segments[array_key_last($value->arguments[0]->segments) ?? 0] ?? null;
+        }
+
+        return self::orNull(isset($property)
+            ? static fn(mixed $value, string $field) => self::typed($property, $value, $field)
+            : static fn(mixed $value, string $field) => self::literal($computed->type, $value, $field));
     }
 
     public static function count(mixed $value, string $field): int

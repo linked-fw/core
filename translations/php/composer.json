@@ -1,6 +1,6 @@
 {
     "name": "linked-fw/core",
-    "description": "Declare RDF shapes as PHP classes and write typed queries over them, serialized as DSL-JSON.",
+    "description": "Declare RDF shapes as PHP classes, and read and write linked data with typed queries.",
     "type": "library",
     "license": "MIT",
     "keywords": ["rdf", "shacl", "linked-data", "query-builder", "dsl"],

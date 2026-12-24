@@ -1,5 +1,5 @@
 ---
-summary: Core's query DSL and shapes layer for PHP, with shapes as attributed classes and output that is byte-identical to the wire contract 1.10.4.
+summary: Core's query DSL, shapes, ontologies, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.4.
 packages: [core]
 ---
 
@@ -9,64 +9,203 @@ packages: [core]
 
 ### Summary
 
-`translations/php` holds a Composer package, `linked-fw/core`, that lets PHP developers declare shapes, write every query of core's DSL, and list, print and sync those shapes. What it writes is the same as what core writes, byte for byte:
+`translations/php` holds a Composer package, `linked-fw/core`: core's shapes and query DSL for PHP, with ontologies, stores and typed answers. This is the bookshop of [`examples/bookshop`](../examples/bookshop), which the tests run against two data servers.
+
+An ontology is an enum, and its terms go wherever a node goes:
+
+```php
+// examples/bookshop/src/Shop.php
+#[Ontology(suggestedPrefix: 'shop')]
+enum Shop: string implements Term
+{
+    use Terms;
+
+    public const NS = 'https://bookshop.example/ont/';
+
+    // Classes
+    case Author = self::NS . 'Author';
+    case Book = self::NS . 'Book';
+```
+
+A shape is a class. Its types and attributes say what its nodes look like and what is allowed:
+
+```php
+// examples/bookshop/src/Shapes/Book.php
+#[LinkedShape(targetClass: Shop::Book, description: 'A book the shop sells')]
+final class Book extends Shape
+{
+    /** The type says that there is one, and that it is required. */
+    #[LiteralProperty(path: Shop::title, minLength: 1, maxLength: 120)]
+    public string $title;
+
+    #[LiteralProperty(path: Shop::isbn, pattern: '^97[89][0-9]{10}$')]
+    public string $isbn;
+
+    #[LiteralProperty(path: Shop::price, datatype: Xsd::decimal, minExclusive: 0, maxInclusive: 500)]
+    public ?float $price;
+
+    #[LiteralProperty(path: Shop::published, datatype: Xsd::date)]
+    public ?\DateTimeImmutable $published;
+
+    #[ObjectProperty(path: Shop::author)]
+    public Author $author;
+
+    #[ObjectProperty(path: Shop::genre, class: Shop::Genre, in: [Shop::Fiction, Shop::Poetry, Shop::Travel])]
+    public ?Node $genre;
+
+    /**
+     * They belong to the book, and go when it goes.
+     *
+     * @var list<Chapter>
+     */
+    #[ObjectProperty(path: Shop::chapters, shape: Chapter::class, contains: true, maxCount: 100)]
+    public array $chapters;
+}
+```
+
+At start-up the application says what there is, and where it is kept. Here customers have a store of their own:
+
+```php
+// examples/bookshop/bootstrap.php
+// What there is: the package with its ontology, and every shape in the folder.
+Package::register('bookshop', namespace: 'Bookshop')->registerOntologies([Shop::class]);
+Shapes::discover(__DIR__ . '/src/Shapes', namespace: 'Bookshop\Shapes');
+
+// Where it is kept: books and authors in one store, customers in another.
+$stores = DatasetsConfig::fromFile(__DIR__ . '/datasets.json')->loadStores();
+LinkedStorage::setDefaultDataset($stores['books']);
+LinkedStorage::setDatasetForShapes($stores['customers'], Customer::class);
+```
+
+A query is a chain of closures. Its answer has the fields that were selected, with their types:
+
+```php
+// examples/bookshop/run.php
+// A read. Each row has the fields that were selected, with their types.
+$rows = Book::select(fn($b) => [
+    $b->title,
+    $b->price,
+    $b->published,
+    $b->author->name,
+    $b->chapters->select(fn($c) => $c->title),
+])
+    ->where(fn($b) => $b->genre->equals(Shop::Travel)->and($b->price->lte(20)))
+    ->orderBy(fn($b) => $b->title)
+    ->limit(10)
+    ->exec();
+
+foreach ($rows as $row) {
+    printf("%s by %s, %s, %.2f, %d chapters\n", $row->title, $row->author?->name, $row->published?->format('Y'), $row->price, \count($row->chapters));
+}
+```
+
+```text
+North by Ferry by Moa Berg, 2024, 14.50, 2 chapters
+```
+
+This is what the server of the books gets:
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/bookshop/Book",
+  "fields": ["title", "price", "published", "author.name", {"chapters": ["title"]}],
+  "limit": 10,
+  "where": {
+    "genre": {"@id": "https://bookshop.example/ont/Travel"},
+    "price": {"<=": 20}
+  },
+  "sortBy": [{"title": "ASC"}]
+}
+```
+
+Changes are computed, checked and sent the same way. The second one goes to the store of the customers:
+
+```php
+// examples/bookshop/run.php
+// Changes: a value computed from the old one, and one node added to a set.
+Book::update(fn($b) => ['price' => $b->price->times(0.9)])->where(fn($b) => $b->published->lt(new DateTimeImmutable('2020-01-01')))->exec();
+Customer::update(['wishes' => ['add' => new Node($book->id)]])->for('https://bookshop.example/customer/7')->exec();
+```
+
+And who has the book on the list:
+
+```php
+// examples/bookshop/run.php
+// Customers are in a store of their own; which one is not said here.
+$fans = Customer::select(fn($c) => $c->name)->where(fn($c) => $c->wishes->some(fn($w) => $w->equals(new Node($book->id))))->exec();
+echo \count($fans), ' on the list: ', implode(', ', array_map(fn($fan) => $fan->name, $fans)), "\n";
+```
+
+```text
+2 on the list: Quinn, Jinx
+```
+
+What a shape does not allow is refused before anything is sent:
+
+```php
+// examples/bookshop/run.php
+// What the shape does not allow is refused before anything is sent.
+try {
+    Book::create(['title' => 'Untitled', 'isbn' => '12-34', 'price' => -1.0, 'author' => ['name' => 'Nobody'], 'genre' => Shop::Book])->exec();
+} catch (ValidationException $error) {
+    echo $error->getMessage(), "\n";
+}
+```
+
+```text
+Book.isbn must match /^97[89][0-9]{10}$/; "12-34" does not.
+Book.price must be greater than 0, not -1.
+Book.genre must be one of <https://bookshop.example/ont/Fiction>, <https://bookshop.example/ont/Poetry>, <https://bookshop.example/ont/Travel>.
+```
+
+What it writes is the same as what core writes, byte for byte:
 
 - **Queries:** 1006 of the 1007 queries of the wire contract; the last one has no counterpart in PHP. Of the 167 queries that core refuses, 165 are refused here too, and 2 are written in the form that the contract asks for.
 - **Shapes:** all 175 cases about the registry, Turtle, hashes and syncs.
 
 Nothing outside the folder changes, except for one new workflow.
 
-A shape is a class with typed properties and attributes. A query is a chain that starts at the class:
-
-```php
-#[LinkedShape(targetClass: 'ex:Person')]
-class Person extends Shape
-{
-    #[Property(path: EX . 'name')]
-    public string $name;
-
-    #[Property(path: EX . 'knows', shape: Person::class)]
-    public array $friends;
-}
-
-Person::select(fn($p) => ['title' => $p->name, 'friendCount' => $p->friends->count()])
-    ->where(fn($p) => $p->friends->some(fn($f) => $f->name->equals('Moa')))
-    ->orderBy('name')
-    ->limit(10);
-
-Shapes::discover(__DIR__ . '/Shapes', namespace: 'Acme\Shapes');
-foreach (ShapeSync::all() as $task) {
-    $task->run();
-}
-```
-
 ### Changes
 
-- `src/`: shapes, the DSL, one query model and one encoder. `src/Shacl`: shapes as data, Turtle, hash and sync. PHP 8.2 or later, no runtime dependencies.
-- `extension.neon`: a PHPStan extension, so `$p->nmae` or a text method on a date is an error before the program runs. `bin/linked-ide-helper` writes a file that lets editors complete the properties of your shapes.
-- `tests/`: every case of the contract in PHP, the metadata of its shapes, the lock on its version, PHPStan's inferred types, and what is specific to PHP.
-- `FEATURES.md`: each feature of the contract and how it reads in PHP. `README.md`: the guide.
+- **Shapes and the DSL**: `#[LiteralProperty]` and `#[ObjectProperty]` with core's options, and every query of core's DSL.
+- **Ontologies**: enums of terms, those that core has, `Package::registerOntologies()` and the prefix map.
+- **Stores**: `LinkedStorage` routes each query by its shape, with transactions over several stores. `RemoteDataset` speaks to a data server, over curl or an HTTP client of yours (PSR-18). `DatasetsConfig` reads the stores from the file that core uses too.
+- **Answers**: rows with the types of the shape. A field that was not selected is an error, not `null`.
+- **Shape catalogs**: shapes as data, several with one IRI, and queries on them.
+- **The shapes themselves**: list, print as Turtle, hash, and sync to a store.
+- **Tooling**: a PHPStan extension, so `$b->titel`, a text method on a date or a wrong field of a row is an error before the program runs. `bin/linked-ide-helper` writes a file that lets editors complete the properties.
+- `FEATURES.md` lists each feature and how it reads in PHP; `README.md` is the guide. The code of both the guide and this text is run by the tests.
 - `.github/workflows/translations-php.yml`: tests and PHPStan on PHP 8.2 to 8.5. All actions are pinned to commits.
+
+PHP 8.2 or later; no dependencies.
 
 ### Where it differs from core
 
-- **It brings no store or client.** A `Dataset` interface with one method takes the JSON and returns the answer; the only implementation is a recording for tests.
 - **A second `where()` adds a condition**, on selects, updates and deletes. In core it replaces the first.
 - **It refuses where core loses something without a word**: a target and a filter on one update or delete, a filter that core drops, a node or a count in a place where core writes `{}` or only its path, a step after `inTransaction()`. All of them are listed under "Refused here only".
 - **It writes a few queries that core's builder cannot.** They are listed under "Beyond core"; core reads each of them and writes the same JSON again.
+- **`exec()` waits for the answer**, as PHP does. There are no live queries.
+- **A shape catalog is a value**, where core makes one active for as long as a function runs. So one cannot leak into another request of the same process.
 
 ### Not in this package yet
 
-The package is not published.
+- Writing ontologies and whole graphs of shapes to a store (`syncOntologies`, `syncShapeGraphs`).
+- The sync shape by shape works on a store that lets it replace a shape and keep what points to it. The data server does not take that from a client; it answers with 400, and nothing is written.
+- The package is not published.
 
 ### Verification
 
 `composer check`:
 
-- PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source and tests, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (1709 tests, 2810 assertions)`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`.
+- PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
+- PHPUnit: `Tests: 1822, Assertions: 3654, Skipped: 8`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
 
-The workflow passes on PHP 8.2, 8.3, 8.4 and 8.5.
+The same tests against the next version of the contract (commit `5f7fbbc`), which has cases for ontologies, answers, the data server, routing, the configuration file and catalogs: 2167 of the 2170 tests pass. The other three fail on what the update of the pin changes: the digest, the rows of `FEATURES.md` for the new features, and the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run.
+
+A run against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
+
+The five queries of the example were read by core, which wrote the same JSON again.
 
 Cases that are not in the contract were written in TypeScript and in PHP and compared:
 
@@ -76,8 +215,6 @@ Cases that are not in the contract were written in TypeScript and in PHP and com
 - 96 more on boolean properties alone, casts and counts in computed values, filters before a count and steps in a transaction: equal results, refusals, or queries from the list beyond core.
 - 106 more on contexts that change while a query is written, on properties of which only the node kind is known, on `having()` and on casts before an empty selection: the same.
 - 410,000 generated patterns, half of the later 200,000 with the flag `u`, each against texts, in Node and in PHP: what is stored is always the same, and what matches is the same but for the differences under "Limits".
-
-The examples of the README were run.
 
 ## Details
 
@@ -89,9 +226,15 @@ For the shapes layer, `Shacl\ShapeData` turns metadata into the data of a create
 
 `JsonWriter` exists because `json_encode` cannot give the same bytes: it writes `1.0e+21` where JavaScript has `1e+21`. It also refuses what would change on the way: invalid UTF-8, `NAN`, and integers that no double holds.
 
+`Dispatch` sends a query to the datasets that `LinkedStorage` names for it. `Result\RowShape` is made from the query and says how to read each field of the answer, so what does not fit is refused with the name of the field. `Meta\WireReader` checks the shapes of a catalog before anything is made of them.
+
+An answer, a configuration file and a catalog are input from outside: their depth and size are limited, nothing in them is loaded as a class, and no token is in a message or a dump.
+
 ### Not expressible
 
 `select.size/label`. Core has a second way to name a count, `.as('name')`, whose name does not reach the JSON. In PHP a name is the key of the array, and does.
+
+Of the next version of the contract: the names that core's generator gives to terms (nothing here generates an enum), registering an ontology without a name or a namespace, a catalog that is made active, and reading the JSON of a query.
 
 ### Beyond core
 
@@ -150,6 +293,12 @@ Core writes something for each of these, but not what was asked. The message say
 - **A count in `oneOf`** loses the count, and a filter in a nested field set gets the wrong `whereIndex`.
 - **A node in a computed value** (`Expr.concat(p.bestFriend, 'x')`) is written as `{}`.
 - **A filter followed by a cast** fails with "Cannot read properties of null (reading 'getLeastSpecificShape')".
+- **A computed field inside a sub-select** ends up in the row around it, and so does the node itself under a name. Here reading such a field throws.
+- **Names of variables clash** when core lowers a query: `a1`, `a2` stand for a step of a path and for a computed field at the same time, in `select.combinations/report` and `expr.aggregates/subselect` among others, so the answers are wrong.
+- **`select.preload/field-min`** answers with a bare number under the name of the relation.
+- **An update of all nodes** answers with a node without an IRI. Here it is `null`.
+- **Shapes registered at run time** (`registerRuntimeShapes`) do not work in nested data or in paths through relations; in a catalog they do.
+- **`catalogs.contents/built-in-given`** gives `NodeShape.type` as `Shape.type`, which comes from how the case is written, not from core.
 
 ### Decisions
 
@@ -159,13 +308,13 @@ Core writes something for each of these, but not what was asked. The message say
 | 2 | Shapes | What the type means | Not nullable is required; `array` is many, and has to say of what | Every option written out | The declaration reads as PHP; an override is always possible |
 | 3 | Shapes | Where a shape's IRI comes from | A package registered for a namespace, or named on the shape | Always written out | Matches core's packages |
 | 4 | Select | List and map are one type | A list has no names, string keys are names, a mix is refused | Name the rest `0`, `1` | A field called `0` is never meant |
-| 5 | Select | Closure or strings | Both; `where('age', '>=', 18)` too | Closures only | Eloquent users expect the short form, and dynamic queries need it |
+| 5 | Select | Closure or strings | Closures only. Names from outside go through `FieldSet` and `$node->{$name}` | Also `where('age', '>=', 18)` | One form, that of core; PHPStan and editors know what is in it |
 | 6 | Conditions | `where()` twice | Adds; there is no `andWhere()`, and no `orWhere()` | Replace, as in core | The rule for every translation. After two conditions, an `orWhere()` could mean two things; `->or(…)` inside the closure means one |
 | 7 | Conditions | Quantifiers come first on the wire | Written in either order, in `and()`, `or()` and a second `where()` | Refuse the other order | The rule for every translation; the meaning is the same |
 | 8 | Conditions | A string where a node is meant | A string is a literal, a node is `Node`; `for()` and `delete()` take both | Guess from the prefix | A guess would write another query without a word |
 | 9 | Ids | Prefixed names | Expanded where core expands them. A new node, a graph or a term of a triple is written as given; `Node::of('ex:moa')` expands | Expand everywhere | The same bytes as core for the same text |
-| 10 | Naming | Core has two names for many methods | One name each | Aliases | One way to read a query |
-| 11 | Naming | `strlen`, `ucase`, `size`, `$type()` | `length`, `upper`, `count`, `types` | Core's names | What PHP developers look for |
+| 10 | Naming | Core has two names for many methods | One name each, always one of core's | Aliases | One way to read a query |
+| 11 | Naming | `strlen`, `ucase`, `size`, `$type()` | Core's names; `type()` for `$type()` | `length`, `upper`, `count` | Who knows one language can read the other |
 | 12 | Mutations | Clearing a required property | `null` is refused, `Clear::EvenIfRequired` does it | Only `null` | Core has the difference between `null` and `undefined` |
 | 13 | Mutations | When data is checked | When it is given, with all violations at once | When it is serialized | The stack trace points at the mistake |
 | 14 | Numbers | Integers above 2^53 | Refused when no double is equal | Written with other digits | Data would change without a word |
@@ -185,7 +334,7 @@ Core writes something for each of these, but not what was asked. The message say
 | 28 | Fields | Names that are whole numbers | Written first, in ascending order, as JavaScript does | Refuse | The same bytes for the same names |
 | 29 | Shapes | What a `pattern` means | What it means in JavaScript, translated for PCRE | PCRE's own meaning | Data that core takes must not be refused here |
 | 30 | Shapes | How a `pattern` is written | Plainly; stored as `RegExp.source` gives it | As it is stored | A developer need not know the stored form, and hashes agree |
-| 31 | Shapes | A redeclared property with an enum, or with a type of one value | The type counts again, for `in` and for `#[Disallow]` | Only what the attribute says | It is written there |
+| 31 | Shapes | A redeclared property with an enum, or with a type of one value | The type counts again, for `in` and for `#[DisallowProperty]` | Only what the attribute says | It is written there |
 | 32 | Queries | `foreach` over a property or a query | Throws, with what to write instead | PHP loops over nothing | A mistake that nobody sees |
 | 33 | Shapes | Two properties with one name on the wire, also one of a parent | Refused when the shape is read | The last one wins | One of them could never be read |
 | 34 | Conditions | A boolean property alone | Written where core writes it: first, or joined to another one. Refused after a computed condition, beside a quantifier, in `Expr::not()` and `Expr::ifThen()` | Write `{"@path":…}` there too | Core refuses it there and cannot read it; `->equals(true)` says the same |
@@ -200,15 +349,40 @@ Core writes something for each of these, but not what was asked. The message say
 | 43 | Shapes | `Shapes::discover()` | Reads from each file which classes it declares, and fails when one cannot be loaded, is in another namespace or lacks `#[LinkedShape]` | Pass over what does not load | A sync with a shorter list would delete live shapes |
 | 44 | Shapes | A relation known by a class that no shape has | `some()` on it is written `.as(Shape)`, as core does | Leave the cast out | The bytes may not depend on whether the shape of that class is registered |
 | 45 | Conditions | Order and arithmetic on a backed enum | Allowed: they work on its value, which is what is sent | Refuse | PHP enums have no order or arithmetic of their own that could be meant |
-| 46 | Shapes | The datatype of a PHP `string` | None in the shape, as in core and the other translations; `datatype: Datatype::String` gives it one. Data still has to be a string | `xsd:string` | The same shape would have another hash, and two apps would overwrite each other's at every sync |
+| 46 | Shapes | The datatype of a PHP `string` | None in the shape, as in core and the other translations; `datatype: Xsd::string` gives it one. Data still has to be a string | `xsd:string` | The same shape would have another hash, and two apps would overwrite each other's at every sync |
 | 47 | Contexts | A property of a context without a value | Refused when it is read, as in core. Once read, the query keeps it, also when the context is cleared | Write it | Core has no JSON for it |
 | 48 | Graphs | The key order of a content | `Content::turtle()` and `nTriples()` write `mediaType` first; `Content::of([…])` keeps the order of the array | One order only | The contract keeps the order of the caller |
+| 49 | Ontologies | What a vocabulary is | A backed enum with the trait `Terms` | A final class with constants | A term is a value of its own type, so a text cannot be taken for a node; constants of classes would be texts. Attributes and queries take both |
+| 50 | Ontologies | A term with a name that PHP cannot have | Only `class` is reserved for an enum case: `class_` | A prefix for all | The others read as in the vocabulary |
+| 51 | Ontologies | Making the enum from Turtle | No generator | One like core's | A vocabulary is short to write, and a generator needs a Turtle reader |
+| 52 | Shapes | One attribute or two | `#[LiteralProperty]`, `#[ObjectProperty]`, and `#[LinkedProperty]` for both | One `#[Property]` | Core's names; an option that does not fit is an error of PHP itself |
+| 53 | Answers | Rows or shapes | Read-only `Row` objects with the selected fields; any other field throws | Objects of the shape's own class | A shape object would have properties that were never read, and nothing tells them from empty ones |
+| 54 | Answers | A date without a zone | UTC, as `DateTimeImmutable` | The zone of the process | The same answer everywhere |
+| 55 | Answers | An update of many nodes | `null` | A row without an IRI, as in core | There is no node to speak of |
+| 56 | Answers | `null` where a list belongs | Refused | An empty list | No answer would pass for no data |
+| 57 | Answers | A value that does not fit the shape | `ResultException` with the name of the field | Convert it | A wrong value would go on as a right one |
+| 58 | Routing | Routing is the state of the process | `LinkedStorage` is static, with `reset()` | An object to pass along | As in core, and as with the shapes. A dataset can be given to `exec()` |
+| 59 | Routing | When a store is first contacted | At the first query or transaction | When it is set | Setting up an application sends nothing |
+| 60 | Routing | Notices about a store | `E_USER_WARNING` | A logger | Every framework shows it, and it adds no dependency |
+| 61 | Data server | HTTP | curl, or a PSR-18 client of the application | Streams too | curl has what is needed, and is almost everywhere |
+| 62 | Data server | Limits | TLS verified, no redirects, nothing sent twice, 5 seconds to connect, 64 MiB an answer | Leave them to curl | An answer is input from outside |
+| 63 | Data server | Its address | Only `http` and `https`, without a user or a query | Take any | A token belongs in the header |
+| 64 | Data server | Grouping, `min` and `max` | Always sent; what the server says is shown | Refuse unless `ping` lists them | The server knows what its store can do |
+| 65 | Configuration | Names of stores | Looked up among those that the application gives; never loaded as a class | Load the class of that name | A file must not choose what code runs |
+| 66 | Configuration | The settings for graphs | A warning that they do nothing yet | Pass over them | The sync that uses them is not here yet |
+| 67 | Catalogs | How a query gets its catalog | From the shape: `Select::of($catalog->get($iri))` | `withShapeCatalog()`, active for a function | Nothing can leak between requests or fibers |
+| 68 | Catalogs | Two catalogs in one query | Refused | The first one counts | Two versions of a shape would be mixed |
+| 69 | Catalogs | Shapes registered at run time | A catalog | `registerRuntimeShape()` | One way, and one that also works in nested data |
+| 70 | Catalogs | A wrong shape in the data | Refused when the catalog is made; a pattern that cannot be used, when it is used | Everything when it is used | One pattern should not make a whole project unreadable |
+| 71 | Tests | The code in the documentation | Run, or compared with the file it is from | Copied by hand | It cannot get out of date |
 
 ### Limits
 
 - A query can be nested 20,000 deep; what is deeper is refused.
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.
 - PHPStan does not know the type of the field that `having()` gives its closure; write it: `fn(NumberExpression $n) => …`.
-- The sync was compared with core's by its queries, not run against a live store.
+- The sync was compared with core's by its queries. Over a data server it was tried, and is refused.
+- PHPStan does not know the properties of a shape from a catalog or of one that is looked up by its IRI.
+- A relation to a shape that is kept in another store gives the IRIs of its nodes only; no query goes to two stores for one row.
 - Patterns still differ from JavaScript in this: what a group matched in an earlier round of a repetition stays known; a value is not checked when the pattern has a lookbehind whose length varies, which PCRE cannot run; more steps than `pcre.backtrack_limit` are an error; letters that are newer than the Unicode version of PCRE have no upper case for the flag `i`. With the flag `u`, Node also finds an empty match inside an emoji, and `\p{…}` takes general categories, scripts and ten other properties; any other is refused when the shape is read.
 - PHP's `count()` and string interpolation of a property give PHP's own `TypeError` and `Error`, without advice.
