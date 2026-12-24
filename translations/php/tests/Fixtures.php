@@ -28,6 +28,7 @@ final class Fixtures
         FieldNotes\PressReleaseShape::class,
         FieldNotes\Route::class,
         Inventory\Part::class,
+        FieldNotes\Notice::class,
     ];
 
     /** @var list<class-string<Shape>> those of the cases about shapes; the IRI of `PathNode` is that of the built-in shape there */
@@ -58,6 +59,9 @@ final class Fixtures
         FieldNotes\Unsealed::class,
         FieldNotes\HalfSealed::class,
         FieldNotes\Sealed::class,
+        FieldNotes\Restated::class,
+        FieldNotes\Resealed::class,
+        FieldNotes\Reopened::class,
     ];
 
     /** @return class-string<Shape> a fixture by the name the contract has for it */

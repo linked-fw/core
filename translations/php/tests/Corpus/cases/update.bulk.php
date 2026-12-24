@@ -15,4 +15,5 @@ return [
     'all-after-one' => fn() => Person::update(['hobby' => 'Chess'])->for(entity('p1'))->forAll(),
     // In core the last one counts; here a target and a filter together are refused, so this is the query that results.
     'one-after-where' => fn() => Person::update(['hobby' => 'Chess'])->for(entity('p1')),
+    'one-after-one' => fn() => Person::update(['hobby' => 'Chess'])->for(entity('p1'))->for(entity('p2')),
 ];

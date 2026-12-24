@@ -212,7 +212,7 @@ final class ShapeReader
             $given->minLength,
             $given->maxLength,
             $given->pattern === null ? null : self::pattern($given->pattern, $given->patternFlags ?? ''),
-            $given->patternFlags,
+            ($given->patternFlags ?? '') === '' ? null : JavaScriptPattern::flags($given->patternFlags),
             $given->order,
             self::iriOf($given->group),
             $given->displayRank,

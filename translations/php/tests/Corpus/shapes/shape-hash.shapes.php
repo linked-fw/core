@@ -23,6 +23,8 @@ use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
 use Linked\Tests\Fixtures\FieldNotes\Patterns;
 use Linked\Tests\Fixtures\FieldNotes\PressReleaseShape;
+use Linked\Tests\Fixtures\FieldNotes\Reopened;
+use Linked\Tests\Fixtures\FieldNotes\Resealed;
 use Linked\Tests\Fixtures\FieldNotes\Sealed;
 use Linked\Tests\Fixtures\FieldNotes\Section;
 use Linked\Tests\Fixtures\FieldNotes\Specimen;
@@ -60,4 +62,6 @@ return [
     'core-ShapesGraph' => fn() => ShapesGraph::class,
     'core-ComponentsGraph' => fn() => ComponentsGraph::class,
     'core-DraftGraph' => fn() => DraftGraph::class,
+    'Resealed' => fn() => Resealed::class,
+    'Reopened' => fn() => Reopened::class,
 ];

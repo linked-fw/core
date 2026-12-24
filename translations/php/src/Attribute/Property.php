@@ -48,7 +48,7 @@ final readonly class Property
      * @param scalar|Node|\DateTimeInterface|null    $defaultValue     what holds when there is no value; the store does not fill it in
      * @param string|null                            $pattern          a regular expression with the meaning it has in JavaScript, which is also
      *                                                                 what a store checks: no delimiters, nothing escaped for them
-     * @param string|null                            $patternFlags     `i`, `m`, `s`
+     * @param string|null                            $patternFlags     `i`, `m`, `s` and `u`, as in JavaScript
      * @param string|null                            $name             the name people read
      * @param string|Node|array<mixed>|null          $sortBy           the property of the values they are sorted by
      * @param string|null                            $label            the name in queries on the wire, when it is not the PHP name

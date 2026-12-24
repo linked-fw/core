@@ -40,4 +40,8 @@ return [
     'shapes-name' => fn() => ShapesGraph::delete(ShapesGraph::iriFor('acme.inventory')),
     'records' => fn() => NamedGraph::select(fn($g) => [$g->name, $g->contentHash, $g->modified]),
     'exec' => fn() => DraftGraph::delete('urn:graph:d')->exec(...),
+    'patch-both' => fn() => DraftGraph::patchContent('urn:graph:d', ['insert' => Content::turtle('<urn:a> <urn:b> 1 .'), 'delete' => Content::turtle('<urn:a> <urn:b> 2 .')]),
+    'patch-delete-first' => fn() => DraftGraph::patchContent('urn:graph:d', ['delete' => Content::turtle('<urn:a> <urn:b> 2 .'), 'insert' => Content::turtle('<urn:a> <urn:b> 1 .')]),
+    'patch-delete-first-sent' => fn() => DraftGraph::patchContent('urn:graph:d', ['delete' => Content::turtle('<urn:a> <urn:b> 2 .'), 'insert' => Content::turtle('<urn:a> <urn:b> 1 .')])->exec(...),
+    'patch-delete' => fn() => DraftGraph::patchContent('urn:graph:d', ['delete' => Content::turtle('<urn:a> <urn:b> 2 .')]),
 ];

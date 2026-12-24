@@ -11,6 +11,8 @@ use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
 use Linked\Tests\Fixtures\FieldNotes\Patterns;
 use Linked\Tests\Fixtures\FieldNotes\PressReleaseShape;
+use Linked\Tests\Fixtures\FieldNotes\Reopened;
+use Linked\Tests\Fixtures\FieldNotes\Resealed;
 use Linked\Tests\Fixtures\FieldNotes\Sealed;
 use Linked\Tests\Fixtures\FieldNotes\Section;
 use Linked\Tests\Fixtures\FieldNotes\Specimen;
@@ -45,4 +47,6 @@ return [
     'Patterns' => fn() => ShapeTurtle::of([Patterns::class], ['field' => 'https://example.org/field/']),
     'Sealed' => fn() => ShapeTurtle::of([Sealed::class], ['field' => 'https://example.org/field/']),
     'Extended' => fn() => ShapeTurtle::of([extendedShape()], ['field' => 'https://example.org/field/']),
+    'Resealed' => fn() => ShapeTurtle::of([Resealed::class], ['field' => 'https://example.org/field/']),
+    'Reopened' => fn() => ShapeTurtle::of([Reopened::class], ['field' => 'https://example.org/field/']),
 ];

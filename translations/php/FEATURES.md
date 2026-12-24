@@ -1,6 +1,6 @@
 # What this library can express
 
-Every feature of the wire contract, version 1.10.2, and how it reads in PHP. `done` means that every case of
+Every feature of the wire contract, version 1.10.3, and how it reads in PHP. `done` means that every case of
 the feature gives the same text, byte for byte, or is refused where core refuses it.
 
 ## Shapes and queries
@@ -89,6 +89,7 @@ in `and()` and `or()`.
 | delete | done | `Person::delete($a, $b)`, `Person::deleteWhere('hobby', 'Chess')`, `Person::deleteAll()` | [cases](tests/Corpus/cases/delete.php), [refused](tests/Corpus/refused/delete.php) |
 | delete.shapeless | done | `Shape::delete($node)` | [cases](tests/Corpus/cases/delete.shapeless.php), [refused](tests/Corpus/refused/delete.shapeless.php) |
 | validation | done | a `ValidationException` with every violation, as soon as the data is given | [cases](tests/Corpus/cases/validation.php), [refused](tests/Corpus/refused/validation.php) |
+| validation.patterns | done | a `pattern:` means what it means in JavaScript, with the flags `i`, `m`, `s` and `u` | [cases](tests/Corpus/cases/validation.patterns.php), [refused](tests/Corpus/refused/validation.patterns.php) |
 | count | done | `Person::count()`, `->count()`, `->toCount()` | [cases](tests/Corpus/cases/count.php), [refused](tests/Corpus/refused/count.php) |
 | ask | done | `Person::exists($node)`, `->exists()`, `->toAsk()`, `AskQuery::forNode($node)` | [cases](tests/Corpus/cases/ask.php), [refused](tests/Corpus/refused/ask.php) |
 | group-by | done | `->groupBy('hobby')->having('n', '>', 1)->orderBy('n', 'DESC')` | [cases](tests/Corpus/cases/group-by.php) |

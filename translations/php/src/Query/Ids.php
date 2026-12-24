@@ -55,8 +55,10 @@ final class Ids
     /** The node of a context, where the wire has no form for one without a value. */
     public static function needed(ContextId $context, string $method): NodeId
     {
-        return $context->id !== null ? new NodeId($context->id) : throw new QueryException(\sprintf(
-            '%s needs the node itself, and the context "%s" had no value when it was read. Set it first: QueryContext::set(\'%2$s\', …), then QueryContext::get(\'%2$s\').',
+        $id = $context->id ?? QueryContext::idOf($context->name);
+
+        return $id !== null ? new NodeId($id) : throw new QueryException(\sprintf(
+            '%s needs the node itself, and the context "%s" has no value. Set it first: QueryContext::set(\'%2$s\', …).',
             $method,
             $context->name,
         ));

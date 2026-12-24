@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use function Linked\Tests\Corpus\entity;
 
+use Linked\Tests\Fixtures\FieldNotes\Notice;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\PathNode;
@@ -27,4 +28,8 @@ return [
     'eq' => fn() => Metric::select('count')->where('count', '=', 42),
     'complex-path' => fn() => PathNode::select('friendName')->where('friendName', 'Bea'),
     'cast' => fn() => Person::select('name')->where(fn($p) => $p->firstPet->as(Dog::class)->guardDogLevel->equals(3)),
+    'literal-by-node-kind' => fn() => Notice::select('digits')->where(fn($n) => $n->subtitle->equals('x')),
+    'literal-by-node-kind-number' => fn() => Notice::select('digits')->where(fn($n) => $n->subtitle->equals(3)),
+    'literal-by-node-kind-set' => fn() => Notice::select('digits')->where(fn($n) => $n->remarks->equals('x')),
+    'date-with-time' => fn() => Metric::select('count')->where(fn($m) => $m->joinedOn->equals(new DateTimeImmutable('2024-12-31T14:30:00Z'))),
 ];

@@ -10,7 +10,8 @@ use Linked\Exception\ShapeException;
  * A regular expression as JavaScript understands it, run by PCRE.
  *
  * JavaScript sees a text as UTF-16 units, so an emoji is two characters to it. PCRE is given the same: each
- * character from U+10000 on becomes two private ones, for its two units.
+ * character from U+10000 on becomes two private ones, for its two units. With the flag `u` both see characters,
+ * and JavaScript refuses what it otherwise takes for plain text.
  *
  * @internal
  */
@@ -22,6 +23,38 @@ final class JavaScriptPattern
     private const LINE_ENDS = [[0x0A, 0x0A], [0x0D, 0x0D], [0x2028, 0x2029]];
     private const CONTROLS = ['t' => 0x09, 'n' => 0x0A, 'v' => 0x0B, 'f' => 0x0C, 'r' => 0x0D];
     private const ESCAPED_LINE_ENDS = ["\n" => '\n', "\r" => '\r', "\u{2028}" => '\u2028', "\u{2029}" => '\u2029'];
+
+    /** What `i` adds to the characters of `\w` when `u` is there too. */
+    private const WORD_FOLDED = [[0x017F, 0x017F], [0x212A, 0x212A]];
+
+    /**
+     * Letters that PCRE takes for others with `i`, and JavaScript only does when `u` is there too. Those from
+     * U+1F88 to U+1FAF whose number has the bit 8 are such letters as well, of the one 8 before them.
+     */
+    private const ALONE = [
+        0x17F => [0x53, 0x73],
+        0x3F4 => [0x398, 0x3B8, 0x3D1],
+        0x1E9E => [0xDF],
+        0x1FBC => [0x1FB3],
+        0x1FCC => [0x1FC3],
+        0x1FFC => [0x1FF3],
+        0x2126 => [0x3A9, 0x3C9],
+        0x212A => [0x4B, 0x6B],
+        0x212B => [0xC5, 0xE5],
+    ];
+
+    /** The names of `\p{…}`: general categories, and some properties that PCRE knows too. */
+    private const CATEGORIES = [
+        'Letter' => 'L', 'Cased_Letter' => 'L&', 'LC' => 'L&', 'Uppercase_Letter' => 'Lu', 'Lowercase_Letter' => 'Ll', 'Titlecase_Letter' => 'Lt',
+        'Modifier_Letter' => 'Lm', 'Other_Letter' => 'Lo', 'Mark' => 'M', 'Combining_Mark' => 'M', 'Nonspacing_Mark' => 'Mn', 'Spacing_Mark' => 'Mc',
+        'Enclosing_Mark' => 'Me', 'Number' => 'N', 'Decimal_Number' => 'Nd', 'digit' => 'Nd', 'Letter_Number' => 'Nl', 'Other_Number' => 'No',
+        'Punctuation' => 'P', 'punct' => 'P', 'Connector_Punctuation' => 'Pc', 'Dash_Punctuation' => 'Pd', 'Open_Punctuation' => 'Ps',
+        'Close_Punctuation' => 'Pe', 'Initial_Punctuation' => 'Pi', 'Final_Punctuation' => 'Pf', 'Other_Punctuation' => 'Po', 'Symbol' => 'S',
+        'Math_Symbol' => 'Sm', 'Currency_Symbol' => 'Sc', 'Modifier_Symbol' => 'Sk', 'Other_Symbol' => 'So', 'Separator' => 'Z',
+        'Space_Separator' => 'Zs', 'Line_Separator' => 'Zl', 'Paragraph_Separator' => 'Zp', 'Other' => 'C', 'Control' => 'Cc', 'cntrl' => 'Cc',
+        'Format' => 'Cf', 'Private_Use' => 'Co', 'Unassigned' => 'Cn',
+    ];
+    private const PROPERTIES = ['Any', 'ASCII', 'Alphabetic', 'Alpha', 'White_Space', 'Emoji', 'Emoji_Presentation', 'Extended_Pictographic', 'ID_Start', 'ID_Continue'];
 
     /** The most PCRE can repeat. */
     private const MOST_REPEATS = 65535;
@@ -40,12 +73,16 @@ final class JavaScriptPattern
     private int $groups = 0;
     private bool $looksBehind = false;
     private readonly string $expression;
+    private readonly bool $isUnicode;
+
+    /** Whether case counts not, at the position. */
+    private bool $isCaseless;
 
     private function __construct(private readonly string $source, string $flags)
     {
-        if (preg_match('/^[ims]*$/D', $flags) !== 1) {
-            throw new ShapeException(\sprintf('The flags of a pattern are i, m and s; not "%s".', $flags));
-        }
+        $flags = self::flags($flags);
+        $this->isUnicode = str_contains($flags, 'u');
+        $this->isCaseless = str_contains($flags, 'i');
         $characters = preg_split('//u', $source, -1, \PREG_SPLIT_NO_EMPTY);
         $this->characters = $characters === false ? throw new ShapeException('A pattern is not valid UTF-8.') : $characters;
         $this->findGroups();
@@ -62,6 +99,14 @@ final class JavaScriptPattern
     public static function of(string $pattern, string $flags = ''): self
     {
         return self::$parsed[$flags . '/' . $pattern] ??= new self($pattern, $flags);
+    }
+
+    /** The flags in the order of JavaScript (`RegExp.flags`). */
+    public static function flags(string $flags): string
+    {
+        $sorted = implode('', array_filter(['i', 'm', 's', 'u'], static fn(string $flag) => str_contains($flags, $flag)));
+
+        return \strlen($sorted) === \strlen($flags) ? $sorted : throw new ShapeException(\sprintf('The flags of a pattern are i, m, s and u, each once; not "%s".', $flags));
     }
 
     /**
@@ -88,9 +133,9 @@ final class JavaScriptPattern
 
     public function matches(string $text): bool
     {
-        $units = preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', static fn(array $match) => self::pair($match[0]), $text);
+        $units = $this->isUnicode ? $text : preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', static fn(array $match) => self::pair($match[0]), $text);
         // A text that is not UTF-8 is refused where it is written.
-        $matched = $units === null ? 1 : @preg_match($this->expression, $units);
+        $matched = $units === null || preg_match('//u', $units) !== 1 ? 1 : @preg_match($this->expression, $units);
 
         return match (true) {
             $matched !== false => $matched === 1,
@@ -104,6 +149,7 @@ final class JavaScriptPattern
     {
         $result = '';
         $canRepeat = false;
+        $this->isCaseless = str_contains($flags, 'i');
         while (($character = $this->peek()) !== null && $character !== ')') {
             ++$this->position;
             if ($this->isQuantifier($character)) {
@@ -114,13 +160,14 @@ final class JavaScriptPattern
             $canRepeat = !\in_array($character, ['|', '^', '$'], true);
             $result .= match ($character) {
                 '|' => '|',
-                '^' => str_contains($flags, 'm') ? '(?:(?<=' . self::set(self::LINE_ENDS) . ')|\A)' : '\A',
-                '$' => str_contains($flags, 'm') ? '(?=' . self::set(self::LINE_ENDS) . '|\z)' : '\z',
-                '.' => str_contains($flags, 's') ? '(?s:.)' : self::set(self::LINE_ENDS, isNegated: true),
+                '^' => str_contains($flags, 'm') ? '(?:(?<=' . $this->set(self::LINE_ENDS) . ')|\A)' : '\A',
+                '$' => str_contains($flags, 'm') ? '(?=' . $this->set(self::LINE_ENDS) . '|\z)' : '\z',
+                '.' => str_contains($flags, 's') ? '(?s:.)' : $this->set(self::LINE_ENDS, isNegated: true),
                 '[' => $this->characterClass(),
                 '(' => $this->group($flags, $canRepeat),
                 '\\' => $this->escape($canRepeat),
-                default => self::literal($character),
+                ']', '{', '}' => $this->isUnicode ? throw $this->error(\sprintf('with the flag u, a "%s" alone has to be escaped', $character)) : $this->literal([\ord($character)]),
+                default => $this->literal($this->units($character)),
             };
         }
 
@@ -161,13 +208,19 @@ final class JavaScriptPattern
             }
             $this->position += (int) preg_match_all('/./su', $matches[0]);
             $this->looksBehind = $this->looksBehind || $matches[0] === '?<=' || $matches[0] === '?<!';
-            $canRepeat = !str_starts_with($matches[0], '?<') || ($matches[1] ?? '') !== '';
+            $canRepeat = match ($matches[0]) {
+                '?<=', '?<!' => false,
+                '?=', '?!' => !$this->isUnicode,
+                default => true,
+            };
             if (($matches[1] ?? '') === '') {
                 $opening .= $matches[0];
             }
             $flags = str_replace(str_split($matches[3] ?? ''), '', $flags . ($matches[2] ?? ''));
         }
+        $isCaseless = $this->isCaseless;
         $inside = $this->alternatives($flags);
+        $this->isCaseless = $isCaseless;
         if ($this->peek() !== ')') {
             throw $this->error('a "(" is not closed');
         }
@@ -181,17 +234,20 @@ final class JavaScriptPattern
         $character = $this->next() ?? throw $this->error('it ends in a backslash');
         if ($character === 'b' || $character === 'B') {
             $canRepeat = false;
-            $word = '(?-i:' . self::set(self::WORD) . ')';
+            $word = '(?-i:' . $this->set($this->word()) . ')';
 
             return $character === 'b'
                 ? "(?:(?<={$word})(?!{$word})|(?<!{$word})(?={$word}))"
                 : "(?:(?<={$word})(?={$word})|(?<!{$word})(?!{$word}))";
         }
-        $set = self::named($character);
+        $set = $this->named($character);
         if ($set !== null) {
-            return '(?-i:' . self::set($set) . ')';
+            return '(?-i:' . $this->set($set) . ')';
         }
-        if ($character === 'k' && $this->names !== []) {
+        if ($this->isUnicode && ($character === 'p' || $character === 'P')) {
+            return '[' . $this->property($character) . ']';
+        }
+        if ($character === 'k' && ($this->names !== [] || $this->isUnicode)) {
             if (preg_match('/^<([^>]+)>/', $this->rest(), $matches) !== 1 || !isset($this->names[$matches[1]])) {
                 throw $this->error('its "\k" names no group');
             }
@@ -205,7 +261,7 @@ final class JavaScriptPattern
             return $this->reference((int) ($character . $matches[0]));
         }
 
-        return implode('', array_map(self::hex(...), $this->escaped($character, isInClass: false)));
+        return $this->literal($this->escaped($character, isInClass: false));
     }
 
     /** What a group matched; nothing, when it has not. */
@@ -221,6 +277,9 @@ final class JavaScriptPattern
      */
     private function escaped(string $character, bool $isInClass): array
     {
+        if ($this->isUnicode) {
+            return [$this->escapedStrictly($character, $isInClass)];
+        }
         $rest = $this->rest();
         [$pattern, $base, $skipped] = match ($character) {
             'x' => ['/^[0-9A-Fa-f]{2}/', 16, ''],
@@ -244,7 +303,66 @@ final class JavaScriptPattern
             return [0x5C];
         }
 
-        return isset(self::CONTROLS[$character]) ? [self::CONTROLS[$character]] : self::units($character);
+        return isset(self::CONTROLS[$character]) ? [self::CONTROLS[$character]] : $this->units($character);
+    }
+
+    /** What an escape stands for with the flag `u`, where one that means nothing is a mistake. */
+    private function escapedStrictly(string $character, bool $isInClass): int
+    {
+        $pattern = match ($character) {
+            'x' => '/^([0-9A-Fa-f]{2})/',
+            'u' => '/^(?:([Dd][89ABab][0-9A-Fa-f]{2})\\\\u([Dd][C-Fc-f][0-9A-Fa-f]{2})|([0-9A-Fa-f]{4})|\{([0-9A-Fa-f]+)\})/',
+            'c' => '/^[A-Za-z]/',
+            '0' => '/^(?!\d)/',
+            default => null,
+        };
+        if ($pattern !== null && preg_match($pattern, $this->rest(), $matches) === 1) {
+            $this->position += \strlen($matches[0]);
+            $codes = array_map(hexdec(...), \array_slice($matches, 1));
+            $code = match (true) {
+                $character === '0' => 0,
+                $character === 'c' => \ord($matches[0]) % 32,
+                \count($codes) === 2 => 0x10000 + (((int) $codes[0] & 0x3FF) << 10) + ((int) $codes[1] & 0x3FF),
+                default => end($codes),
+            };
+            if ($code <= 0x10FFFF) {
+                return (int) $code;
+            }
+        }
+
+        return match (true) {
+            isset(self::CONTROLS[$character]) => self::CONTROLS[$character],
+            str_contains('^$\\.*+?()[]{}|/', $character), $isInClass && $character === '-' => \ord($character),
+            default => throw $this->error(\sprintf('with the flag u, "\\%s" means nothing', $character)),
+        };
+    }
+
+    /** `\p{…}` and `\P{…}`, as PCRE writes them between brackets. */
+    private function property(string $character): string
+    {
+        if (preg_match('/^\{(?:(General_Category|gc|Script|sc|Script_Extensions|scx)=)?([A-Za-z_]+)\}/', $this->rest(), $matches) !== 1) {
+            throw $this->error(\sprintf('its "\\%s" names no property', $character));
+        }
+        $this->position += \strlen($matches[0]);
+        [, $kind, $name] = $matches;
+        $category = self::CATEGORIES[$name] ?? (\in_array($name, self::CATEGORIES, true) ? $name : null);
+        $property = match (true) {
+            str_starts_with(strtolower($kind), 'sc') => ctype_upper($name[0]) ? (\in_array($kind, ['scx', 'Script_Extensions'], true) ? 'scx:' : 'sc:') . $name : null,
+            $category !== null => $category,
+            $kind === '' && \in_array($name, self::PROPERTIES, true) => $name,
+            default => null,
+        };
+        if ($property === null) {
+            throw $this->error(\sprintf('"%s" is no property that is known here', $matches[0]));
+        }
+        if ($this->isCaseless && \in_array($property, ['Lu', 'Ll', 'Lt'], true)) {
+            throw $this->error(\sprintf('with the flag i, "%s" says nothing', $matches[0]));
+        }
+
+        // As a range, so that `i` adds what it adds to a range.
+        return $property === 'ASCII'
+            ? ($character === 'p' ? '\x{0}-\x{7F}' : '\x{80}-\x{10FFFF}')
+            : "\\{$character}{{$property}}";
     }
 
     private function characterClass(): string
@@ -257,18 +375,28 @@ final class JavaScriptPattern
                 $character === null => throw $this->error('a "[" is not closed'),
                 $character === '\\' => $this->classEscape(),
                 $character === '-' => ['-'],
-                default => self::units($character),
+                default => $this->units($character),
             });
         }
 
         $ranges = [];
+        $properties = '';
         for ($i = 0; $i < \count($items); ++$i) {
             $from = $items[$i];
+            if (\is_string($from) && $from !== '-') {
+                $properties .= $from;
+                $isRange = ($items[$i + 1] ?? null) === '-' && isset($items[$i + 2]);
+                $isRange && throw $this->error('a range in it has no end');
+                continue;
+            }
             $to = $items[$i + 2] ?? null;
             if (($items[$i + 1] ?? null) === '-' && $to !== null) {
                 $i += 2;
+                if ($this->isUnicode && (\is_array($from) || \is_array($to) || \is_string($to) && $to !== '-')) {
+                    throw $this->error('a range in it has no end');
+                }
                 if (!\is_array($from) && !\is_array($to)) {
-                    $range = [$from === '-' ? 0x2D : $from, $to === '-' ? 0x2D : $to];
+                    $range = [\is_int($from) ? $from : 0x2D, \is_int($to) ? $to : 0x2D];
                     $ranges[] = $range[0] <= $range[1] ? $range : throw $this->error('a range in it is out of order');
                     continue;
                 }
@@ -279,49 +407,52 @@ final class JavaScriptPattern
             array_push($ranges, ...self::rangesOf($from));
         }
 
-        return match (true) {
-            $ranges !== [] => self::set($ranges, $isNegated),
-            $isNegated => '(?s:.)',
-            default => '(?!)',
-        };
+        return $this->folded($ranges, $isNegated, $properties);
     }
 
-    /** @return list<int|list<array{int, int}>> */
+    /** @return list<int|string|list<array{int, int}>> */
     private function classEscape(): array
     {
         $character = $this->next() ?? throw $this->error('a "[" is not closed');
 
-        $set = self::named($character);
+        $set = $this->named($character);
 
         return match (true) {
             $character === 'b' => [0x08],
             $set !== null => [$set],
+            $this->isUnicode && ($character === 'p' || $character === 'P') => [$this->property($character)],
             default => $this->escaped($character, isInClass: true),
         };
     }
 
     /**
-     * @param int|'-'|list<array{int, int}> $item
+     * @param int|string|list<array{int, int}> $item a string is a hyphen
      *
      * @return list<array{int, int}>
      */
     private static function rangesOf(int|string|array $item): array
     {
-        return \is_array($item) ? $item : ($item === '-' ? [[0x2D, 0x2D]] : [[$item, $item]]);
+        return \is_array($item) ? $item : (\is_int($item) ? [[$item, $item]] : [[0x2D, 0x2D]]);
     }
 
     /** @return list<array{int, int}>|null */
-    private static function named(string $character): ?array
+    private function named(string $character): ?array
     {
         return match ($character) {
             'd' => self::DIGIT,
-            'D' => self::allBut(self::DIGIT),
-            'w' => self::WORD,
-            'W' => self::allBut(self::WORD),
+            'D' => $this->allBut(self::DIGIT),
+            'w' => $this->word(),
+            'W' => $this->allBut($this->word()),
             's' => self::SPACE,
-            'S' => self::allBut(self::SPACE),
+            'S' => $this->allBut(self::SPACE),
             default => null,
         };
+    }
+
+    /** @return list<array{int, int}> */
+    private function word(): array
+    {
+        return $this->isUnicode && $this->isCaseless ? [...self::WORD, ...self::WORD_FOLDED] : self::WORD;
     }
 
     /**
@@ -329,7 +460,7 @@ final class JavaScriptPattern
      *
      * @return list<array{int, int}>
      */
-    private static function allBut(array $ranges): array
+    private function allBut(array $ranges): array
     {
         $others = [];
         $from = 0;
@@ -340,35 +471,105 @@ final class JavaScriptPattern
             $from = $last + 1;
         }
 
-        return $from <= 0xFFFF ? [...$others, [$from, 0xFFFF]] : $others;
+        return $from <= $this->last() ? [...$others, [$from, $this->last()]] : $others;
     }
 
-    /** @param list<array{int, int}> $ranges of units; at least one */
-    private static function set(array $ranges, bool $isNegated = false): string
+    private function last(): int
     {
-        $set = '';
-        foreach ($ranges as [$first, $last]) {
-            // The halves of a pair stand apart from the other units in PCRE.
-            foreach ([[0, 0xD7FF], [0xD800, 0xDFFF], [0xE000, 0xFFFF]] as [$start, $end]) {
-                $from = max($first, $start);
-                $to = min($last, $end);
-                if ($from <= $to) {
-                    $set .= self::hex($from) . ($from === $to ? '' : '-' . self::hex($to));
+        return $this->isUnicode ? 0x10FFFF : 0xFFFF;
+    }
+
+    /**
+     * A set as `i` leaves it: PCRE takes some letters for the same that JavaScript does not.
+     *
+     * @param list<array{int, int}> $ranges
+     */
+    private function folded(array $ranges, bool $isNegated = false, string $properties = ''): string
+    {
+        $set = $this->set($ranges, $isNegated, $properties);
+        if (!$this->isCaseless || $this->isUnicode) {
+            return $set;
+        }
+        $has = static fn(int $letter): bool => array_filter($ranges, static fn(array $range) => $range[0] <= $letter && $letter <= $range[1]) !== [];
+        $wrong = [];
+        foreach (self::lettersAlone() as $alone => $others) {
+            $isIn = $has($alone);
+            if ($isIn !== (array_filter($others, $has) !== [])) {
+                array_push($wrong, ...array_map(static fn(int $letter) => [$letter, $letter], $isIn ? $others : [$alone]));
+            }
+        }
+        if ($wrong === []) {
+            return $set;
+        }
+        $wrong = '(?-i:' . $this->set($wrong) . ')';
+
+        return $isNegated ? "(?:{$set}|{$wrong})" : "(?:(?!{$wrong}){$set})";
+    }
+
+    /** @return array<int, array<int>> */
+    private static function lettersAlone(): array
+    {
+        /** @var array<int, array<int>>|null $letters */
+        static $letters = null;
+        if ($letters === null) {
+            $letters = self::ALONE;
+            foreach ([0x1F88, 0x1F98, 0x1FA8] as $first) {
+                for ($letter = $first; $letter < $first + 8; ++$letter) {
+                    $letters[$letter] = [$letter - 8];
                 }
             }
         }
 
-        return '[' . ($isNegated ? '^' : '') . $set . ']';
+        return $letters;
     }
 
-    /** A character as it is, whatever it means to PCRE; one of two units can only be repeated by its second. */
-    private static function literal(string $character): string
+    /** @param list<array{int, int}> $ranges of units, or of characters with the flag `u` */
+    private function set(array $ranges, bool $isNegated = false, string $properties = ''): string
     {
-        return implode('', array_map(self::hex(...), self::units($character)));
+        $set = $properties;
+        foreach ($ranges as [$first, $last]) {
+            // The halves of a pair stand apart from the other units in PCRE. No text has one for a character.
+            foreach ($this->isUnicode ? [[0, 0xD7FF], [0xE000, 0x10FFFF]] : [[0, 0xD7FF], [0xD800, 0xDFFF], [0xE000, 0xFFFF]] as [$start, $end]) {
+                $from = max($first, $start);
+                $to = min($last, $end);
+                if ($from <= $to) {
+                    $set .= $this->hex($from) . ($from === $to ? '' : '-' . $this->hex($to));
+                }
+            }
+        }
+
+        return match (true) {
+            $set !== '' => '[' . ($isNegated ? '^' : '') . $set . ']',
+            $isNegated => '(?s:.)',
+            default => '(?!)',
+        };
     }
 
-    /** @return list<int> one or two */
-    private static function units(string $character): array
+    /**
+     * A character as it is, whatever it means to PCRE; one of two units can only be repeated by its second.
+     *
+     * @param list<int> $units
+     */
+    private function literal(array $units): string
+    {
+        return implode('', array_map(fn(int $unit) => $this->folded([[$unit, $unit]]), $units));
+    }
+
+    /** @return list<int> one or two units; one character with the flag `u` */
+    private function units(string $character): array
+    {
+        return $this->isUnicode ? [self::codePoint($character)] : self::utf16($character);
+    }
+
+    private static function codePoint(string $character): int
+    {
+        $units = self::utf16($character);
+
+        return \count($units) === 1 ? $units[0] : 0x10000 + (($units[0] & 0x3FF) << 10) + ($units[1] & 0x3FF);
+    }
+
+    /** @return non-empty-list<int> */
+    private static function utf16(string $character): array
     {
         if (\strlen($character) === 1) {
             return [\ord($character)];
@@ -376,12 +577,14 @@ final class JavaScriptPattern
         // JSON writes a character as its units.
         preg_match_all('/[0-9a-f]{4}/', json_encode($character, \JSON_THROW_ON_ERROR), $units);
 
-        return array_map(static fn(string $unit) => (int) base_convert($unit, 16, 10), $units[0]);
+        $units = array_map(static fn(string $unit) => (int) base_convert($unit, 16, 10), $units[0]);
+
+        return $units === [] ? throw new \LogicException('A character has at least one unit.') : $units;
     }
 
-    private static function hex(int $unit): string
+    private function hex(int $unit): string
     {
-        return \sprintf('\x{%X}', self::code($unit));
+        return \sprintf('\x{%X}', $this->isUnicode ? $unit : self::code($unit));
     }
 
     /** The two private characters that stand for one of two units. */
@@ -391,7 +594,7 @@ final class JavaScriptPattern
             $code = self::code($unit);
 
             return \chr(0xF4) . \chr(0x80 | $code >> 12 & 0x3F) . \chr(0x80 | $code >> 6 & 0x3F) . \chr(0x80 | $code & 0x3F);
-        }, self::units($character)));
+        }, self::utf16($character)));
     }
 
     private static function code(int $unit): int
@@ -408,6 +611,9 @@ final class JavaScriptPattern
             }
             ++$this->groups;
             if (isset($match[1])) {
+                if (isset($this->names[$match[1]])) {
+                    throw $this->error(\sprintf('two groups are called "%s"', $match[1]));
+                }
                 $this->names[$match[1]] = $this->groups;
             }
         }

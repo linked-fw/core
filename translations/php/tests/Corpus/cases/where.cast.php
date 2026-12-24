@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Notice;
+use Linked\Tests\Fixtures\FieldNotes\PressReleaseShape;
 use Linked\Tests\Fixtures\FieldNotes\Topic;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Employee;
@@ -28,4 +30,8 @@ return [
     ),
     'unshaped-relation' => fn() => Article::select('title')->where(fn($a) => $a->license->as(Topic::class)->name->equals('CC0')),
     'computed' => fn() => Person::select('name')->where(fn($p) => $p->firstPet->as(Dog::class)->guardDogLevel->plus(1)->gt(2)),
+    'declaring-shape' => fn() => Notice::select('digits')->where(fn($n) => $n->entries->as(PressReleaseShape::class)->status->equals('draft')),
+    'quantifier-target' => fn() => Notice::select('digits')->where(
+        fn($n) => $n->entries->as(PressReleaseShape::class)->some(fn($e) => $e->status->equals('draft')),
+    ),
 ];

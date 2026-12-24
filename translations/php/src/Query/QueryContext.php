@@ -15,8 +15,9 @@ use Linked\Shapes;
  * Nodes that queries call by a name, such as the user who is signed in.
  *
  * In conditions and data a query holds the name, so it can be written before the node is known, and be sent
- * to a place that has its own node by that name. In `for()`, `forAll()` and `remove` it holds the node that
- * the context was when the query was written; `for()` holds the name while there is none.
+ * to a place that has its own node by that name. `for()` and `forAll()` hold the node that
+ * the context was when they got it, `for()` the name while there was none. `remove` takes the node that the
+ * context is when the query is sent.
  *
  * The contexts are static: they last as long as the PHP process. That is one request in a classic setup, but
  * a worker (FrankenPHP, RoadRunner, Swoole, a queue) serves many. There, use {@see with()} for each request

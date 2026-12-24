@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Encoding;
 
+use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Cleared;
@@ -14,6 +15,7 @@ use Linked\Model\NodeData;
 use Linked\Model\NodeId;
 use Linked\Model\SetChange;
 use Linked\Model\Value;
+use Linked\Query\QueryContext;
 use Linked\Wire;
 
 /**
@@ -95,10 +97,19 @@ final class MutationEncoder
             $value instanceof Cleared => new JsonObject(['@unset' => true]),
             $value instanceof SetChange => JsonObject::ofPresent([
                 '@add' => $value->add === null ? null : array_map(self::value(...), $value->add),
-                '@remove' => $value->remove === null ? null : array_map(static fn(NodeId $node) => $node->id, $value->remove),
+                '@remove' => $value->remove === null ? null : array_map(self::removed(...), $value->remove),
             ]),
             // Casts are left out of computed values here too.
             default => ExpressionEncoder::value($value, null),
         };
+    }
+
+    /** The wire takes only ids here, so a context is what it is by now, not when the query was made. */
+    private static function removed(NodeId|ContextId $node): string
+    {
+        return $node instanceof NodeId ? $node->id : QueryContext::idOf($node->name) ?? throw new QueryException(\sprintf(
+            '`remove` needs the node itself, and the context "%s" has no value. Set it before the query is sent: QueryContext::set(\'%1$s\', …).',
+            $node->name,
+        ));
     }
 }

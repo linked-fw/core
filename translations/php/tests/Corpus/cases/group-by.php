@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use Linked\Query\Expr;
+use Linked\Query\GroupNode;
 use Linked\Query\NumberExpression;
 
 use function Linked\Tests\Corpus\entity;
+use function Linked\Tests\Corpus\field;
 
+use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Notice;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Employee;
 use Linked\Tests\Fixtures\People\Person;
@@ -74,4 +78,12 @@ return [
         ->having('last', '<', new DateTimeImmutable('2020-01-01 UTC'))
         ->orderBy('last')
         ->limit(10),
+    'having-relation' => fn() => Person::select(fn($x) => ['friend' => $x->bestFriend, 'n' => Expr::count()])->groupBy('friend')->having('friend', fn(GroupNode $f) => $f->equals(entity('p2'))),
+    'having-set' => fn() => Person::select(fn($x) => ['friend' => $x->friends, 'n' => Expr::count()])->groupBy('friend')->having('friend', fn(GroupNode $f) => $f->equals(entity('p2'))),
+    'having-literals' => fn() => Person::select(fn($x) => ['nick' => $x->nickNames, 'n' => Expr::count()])->groupBy('nick')->having('nick', '!=', 'Sem'),
+    'having-type' => fn() => Person::select(fn($x) => ['kind' => $x->types(), 'n' => Expr::count()])->groupBy('kind')->having('kind', fn(GroupNode $k) => $k->equals(field('Person'))),
+    'having-class-relation' => fn() => Article::select(fn($x) => ['topic' => $x->topics, 'n' => Expr::count()])->groupBy('topic')->having('topic', fn(GroupNode $t) => $t->equals(field('Birds'))),
+    'having-subject' => fn() => Person::select(fn($p) => ['person' => $p, 'n' => $p->friends->count()])->groupBy('person')->having('person', fn(GroupNode $p) => $p->equals(entity('p1'))),
+    'having-cast' => fn() => Person::select(fn($x) => ['level' => $x->firstPet->as(Dog::class)->guardDogLevel, 'n' => Expr::count()])->groupBy('level')->having('level', '>', 1),
+    'having-literal-or-node' => fn() => Notice::select(fn($x) => ['about' => $x->about, 'n' => Expr::count()])->groupBy('about')->having('about', '=', 'x'),
 ];

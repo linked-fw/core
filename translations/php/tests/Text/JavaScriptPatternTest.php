@@ -55,6 +55,20 @@ final class JavaScriptPatternTest extends TestCase
         yield 'a slash' => ['^a/b$', 'a/b', true];
         yield 'a hash' => ['^#(?!x)$', '#', true];
         yield 'looking back' => ['(?<=a)b', 'ab', true];
+        yield 'no long s for an s' => ['^s$', "\u{17F}", false, 'i'];
+        yield 'no Kelvin sign for a k in a range' => ['^[a-z]$', "\u{212A}", false, 'i'];
+        yield 'nor the other way' => ['^\u212a$', 'k', false, 'i'];
+        yield 'not even when it is excluded' => ['^[^k]$', "\u{212A}", true, 'i'];
+        yield 'an emoji is one with u' => ['^.$', '😀', true, 'u'];
+        yield 'also in a class' => ['^[😀-😂]$', '😁', true, 'u'];
+        yield 'as a number' => ['^\u{1F600}\uD83D\uDE00$', '😀😀', true, 'u'];
+        yield 'the long s is an s with u' => ['^s$', "\u{17F}", true, 'iu'];
+        yield 'and a word' => ['^\w$', "\u{17F}", true, 'iu'];
+        yield 'a property' => ['^\p{Lu}[\p{L}-]+$', 'Émile', true, 'u'];
+        yield 'not that property' => ['^\P{Letter}$', 'é', false, 'u'];
+        yield 'ASCII, and what is the same without case' => ['^\p{ASCII}[\p{ASCII}]$', "\u{17F}\u{212A}", true, 'iu'];
+        yield 'a script' => ['^\p{Script=Greek}$', 'π', true, 'u'];
+        yield '\p is a p without u' => ['^\p{2}$', 'pp', true];
         yield 'a named group' => ['^(?<x>a)\k<x>$', 'aa', true];
     }
 
@@ -81,6 +95,16 @@ final class JavaScriptPatternTest extends TestCase
         yield ['a{2,1}'];
         yield ["\xff"];
         yield ['a', 'x'];
+        yield ['a', 'ii'];
+        yield ['(?<a>x)(?<a>y)'];
+        yield ['\a', 'u'];
+        yield ['a{', 'u'];
+        yield [']', 'u'];
+        yield ['[\d-x]', 'u'];
+        yield ['(?=a)*', 'u'];
+        yield ['(a)\2', 'u'];
+        yield ['\p{Nothing}', 'u'];
+        yield ['\u{110000}', 'u'];
     }
 
     #[Test]
@@ -100,5 +124,11 @@ final class JavaScriptPatternTest extends TestCase
         yield ["a\nb", 'a\nb'];
         yield ["\u{2028}", '\u2028'];
         yield ['', '(?:)'];
+    }
+
+    #[Test]
+    public function flags_are_stored_in_the_order_of_javascript(): void
+    {
+        self::assertSame('imsu', JavaScriptPattern::flags('usmi'));
     }
 }

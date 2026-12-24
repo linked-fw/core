@@ -118,10 +118,10 @@ inherited property, if the nearest declaration of it says how many values there 
 
 A `pattern` is a regular expression with the meaning it has in JavaScript, because every program that uses the shape has
 to agree on it: `\s` includes the no-break space, `$` is only the very end, `\d` and `\w` are ASCII, and an emoji counts as
-two characters. Write it plainly, without delimiters: `'^a/b$'`. PHP and JavaScript still differ in this: with
-`patternFlags: 'i'`, PHP also takes `ſ` for `s` and the Kelvin sign for `k`; what a group matched in an earlier round of a
-repetition stays known; and a pattern that PCRE cannot run (a lookbehind of unlimited length, more than 65535
-repetitions, or more steps than `pcre.backtrack_limit`) is an error, never a match or a mismatch.
+two characters unless there is `patternFlags: 'u'`. Write it plainly, without delimiters: `'^a/b$'`. PHP and JavaScript
+still differ in this: what a group matched in an earlier round of a repetition stays known; a value is not checked when
+the pattern has a lookbehind whose length varies, which PCRE cannot run; and a pattern that takes more steps than
+`pcre.backtrack_limit` is an error.
 
 ## Selecting
 
@@ -260,8 +260,9 @@ Person::select($card->add('city'));
 Person::select(fn($p) => [$p->name, $p->friends->select($card)]);
 ```
 
-In conditions and data a query holds the name of a context, and whoever runs it fills in the node. `for()`, `forAll()` and
-`remove` take the node that the context has when you write the query; `for()` holds the name when there is none yet.
+In conditions and data a query holds the name of a context, and whoever runs it fills in the node. `for()` and `forAll()`
+take the node that the context has when you write the query; `for()` holds the name when there is none yet. `remove`
+takes the node that the context has when the query is sent.
 
 Contexts are static, so they last as long as the PHP process. With PHP-FPM that is one request. A worker (FrankenPHP,
 RoadRunner, a queue) serves many, and there the user of one request would still be there in the next. Give each request or

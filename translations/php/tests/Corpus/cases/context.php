@@ -59,4 +59,62 @@ return [
         return Person::update(['friends' => ['remove' => $user()]])->for(entity('p1'));
     },
     'delete' => fn() => Person::delete($user()),
+    'subject-then-changed' => function () use ($user, $signIn) {
+        $signIn();
+        $query = Person::select('name')->for($user());
+        QueryContext::set('user', entity('p4'), Person::class);
+
+        return $query;
+    },
+    'subject-then-set' => function () use ($user) {
+        $query = Person::select('name')->for($user());
+        QueryContext::set('user', entity('p4'), Person::class);
+
+        return $query;
+    },
+    'subjects-then-changed' => function () use ($user, $signIn) {
+        $signIn();
+        $query = Person::select('name')->forAll([$user(), entity('p1')]);
+        QueryContext::set('user', entity('p4'), Person::class);
+
+        return $query;
+    },
+    'update-target-then-changed' => function () use ($user, $signIn) {
+        $signIn();
+        $query = Person::update(['hobby' => 'Chess'])->for($user());
+        QueryContext::set('user', entity('p4'), Person::class);
+
+        return $query;
+    },
+    'update-target-then-set' => function () use ($user) {
+        $query = Person::update(['hobby' => 'Chess'])->for($user());
+        QueryContext::set('user', entity('p4'), Person::class);
+
+        return $query;
+    },
+    'upsert-target-then-changed' => function () use ($user, $signIn) {
+        $signIn();
+        $query = Person::upsert(['hobby' => 'Chess'])->for($user());
+        QueryContext::set('user', entity('p4'), Person::class);
+
+        return $query;
+    },
+    'remove-then-changed' => function () use ($user, $signIn) {
+        $signIn();
+        $query = Person::update(['friends' => ['remove' => [$user()]]])->for(entity('p1'));
+        QueryContext::set('user', entity('p4'), Person::class);
+
+        return $query;
+    },
+    'remove-then-set' => function () use ($user) {
+        $query = Person::update(['friends' => ['remove' => [$user()]]])->for(entity('p1'));
+        QueryContext::set('user', entity('p4'), Person::class);
+
+        return $query;
+    },
+    'add-set' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::update(['friends' => ['add' => [$user()]]])->for(entity('p1'));
+    },
 ];

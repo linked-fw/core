@@ -16,4 +16,5 @@ return [
     'early-year' => fn() => Person::create(['birthDate' => new DateTime('0099-03-01T00:00:00Z')]),
     'date-only-datatype' => fn() => Metric::create(['joinedOn' => new DateTimeImmutable('2024-12-31T00:00:00Z')]),
     'time' => fn() => Article::update(['embargo' => '14:30:00.250Z'])->for(entity('a1')),
+    'date-only-with-time' => fn() => Metric::create(['joinedOn' => new DateTimeImmutable('2024-12-31T14:30:00Z')]),
 ];

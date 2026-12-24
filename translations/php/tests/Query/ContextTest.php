@@ -59,10 +59,34 @@ final class ContextTest extends TestCase
         yield 'upsert' => [static fn(ContextNode $user) => Upsert::of(Person::class)->set(['hobby' => 'Go'])->for($user), '"targetId":"urn:first"', '"targetId":' . $name];
         yield 'delete' => [static fn(ContextNode $user) => Person::delete($user), '"ids":[' . $name . ']', '"ids":[' . $name . ']'];
         yield 'data' => [static fn(ContextNode $user) => Person::create(['bestFriend' => $user]), '"bestFriend":' . $name, '"bestFriend":' . $name];
-        yield 'remove' => [static fn(ContextNode $user) => Person::update(['friends' => ['remove' => [$user]]])->for('ex:p'), '"@remove":["urn:first"]', null];
         yield 'condition' => [static fn(ContextNode $user) => $select->where('bestFriend', $user), '{"bestFriend":' . $name . '}', '{"bestFriend":' . $name . '}'];
         yield 'its property' => [static fn(ContextNode $user) => $select->where('name', QueryContext::get('user', Person::class)->name), '{"name":{"@ctx":"user","@path":"name"}}', '{"@ctx":"user","@path":"name"}'];
         yield 'argument' => [static fn(ContextNode $user) => Person::select(static fn($p) => ['x' => Expr::concat($user, 'x')]), '["CONCAT",{"@id":"urn:first"},"x"]', '["CONCAT",' . $name . ',"x"]'];
+    }
+
+    #[Test]
+    public function what_is_removed_is_the_node_when_the_query_is_sent(): void
+    {
+        $query = Person::update(['friends' => ['remove' => [QueryContext::get('user')]]])->for('ex:p');
+        foreach (['urn:first', 'urn:second'] as $id) {
+            QueryContext::set('user', new Node($id));
+            self::assertStringContainsString('"@remove":["' . $id . '"]', $query->toJson());
+        }
+
+        QueryContext::clear();
+        $this->expectException(QueryException::class);
+        $this->expectExceptionMessage('the context "user" has no value');
+        $query->toJson();
+    }
+
+    #[Test]
+    public function a_context_read_before_it_had_a_node_stays_a_name_where_it_can(): void
+    {
+        $user = QueryContext::get('user');
+        QueryContext::set('user', new Node('urn:first'));
+
+        self::assertStringContainsString('"subject":{"@ctx":"user"}', Person::select('name')->for($user)->toJson());
+        self::assertStringContainsString('"subjects":["urn:first"]', Person::select('name')->forAll([$user])->toJson());
     }
 
     #[Test]

@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use function Linked\Tests\Corpus\entity;
+use function Linked\Tests\Corpus\field;
 
+use Linked\Tests\Fixtures\FieldNotes\Notice;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 
@@ -24,4 +26,5 @@ return [
     'computed' => fn() => Person::select('name')->where(fn($p) => $p->name->lower()->oneOf(['moa', 'jinx'])),
     'computed-not' => fn() => Person::select('name')->where(fn($p) => $p->name->lower()->notOneOf(['moa'])),
     'negated' => fn() => Person::select('name')->where(fn($p) => $p->hobby->oneOf(['Chess'])->not()),
+    'nodes-and-literals' => fn() => Notice::select('digits')->where('about', 'in', ['x', field('About')]),
 ];

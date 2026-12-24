@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Notice;
 use Linked\Tests\Fixtures\FieldNotes\PressReleaseShape;
 use Linked\Tests\Fixtures\FieldNotes\Topic;
 use Linked\Tests\Fixtures\People\Dog;
@@ -25,4 +26,7 @@ return [
         fn($p) => $p->pets->as(Dog::class)->where(fn($d) => $d->guardDogLevel->gt(2))->select(fn($d) => [$d->guardDogLevel]),
     ),
     'two-casts' => fn() => Person::select(fn($p) => $p->bestFriend->as(Employee::class)->firstPet->as(Dog::class)->guardDogLevel),
+    'declaring-shape' => fn() => Notice::select(fn($n) => $n->entries->as(PressReleaseShape::class)->status),
+    'subselect-empty' => fn() => Person::select(fn($p) => $p->pets->as(Dog::class)->select(fn() => [])),
+    'subselect-empty-limit' => fn() => Person::select(fn($p) => $p->pets->as(Dog::class)->select(fn() => [])->limit(2)),
 ];
