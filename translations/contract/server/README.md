@@ -51,7 +51,7 @@ From JavaScript, `createReferenceServer({token, seed, store, shapes, data})` (th
 
 It runs every query of the layer `dsl` but those core cannot turn into SPARQL; `src/tests/wire-contract-server.test.ts` in core lists them. The largest group is `limit` in a sub-select of several subjects. Such a query is answered with 500 and core's message.
 
-An instance of a class is found through the classes above it, as in the stores core expects: after each write a node gets the classes that `rdfs:subClassOf` puts above its own, in the graph that holds the node. They stay when the statement about the class goes. Shapes say nothing of classes here, so put `rdfs:subClassOf` in `--data`.
+An instance of a class is found through the classes above it, as in the stores core expects: after each write a node gets the classes that `rdfs:subClassOf` puts above its own, in the graph that holds the node. They stay when the statement about the class goes. Shapes say nothing of classes here, so put `rdfs:subClassOf` in `--data`. The trial of an ontology sync (SPEC section 31) works too, with its updates of the shape `ClassAxioms`; since the hierarchy of every graph counts here, its first question is already answered yes.
 
 The store has no name for its default graph: a query that reads it together with others is refused with 501. It has no transactions either (501, `transactions-unsupported`).
 

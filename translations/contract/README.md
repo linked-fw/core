@@ -62,7 +62,7 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 ## What changes for a library since 1.10.6
 
-Five cases of `store.answers` got the mark `library: "unknown"` at a write that may have been carried out: `/empty`, `/closed`, `/closed-reused`, `/closed-in-headers`, `/cut-off`. 15 cases are new. No JSON of an existing case, no hash and no request changed.
+Five cases of `store.answers` got the mark `library: "unknown"` at a write that may have been carried out: `/empty`, `/closed`, `/closed-reused`, `/closed-in-headers`, `/cut-off`. In five cases of `routing` the made-up answer to a delete by id now names the ids: `routing.shapes/default`, `routing.shapeless/delete`, `/delete-named`, `routing.transactions/commit`, `/shapeless`. 15 cases are new. No JSON of an existing case, no hash and no request changed. The reference server takes the update of the inference trial (`ClassAxioms`).
 
 - [ ] **To write**: the datatype of a native type (2): every whole number `xsd:integer`, every binary float `xsd:double`. Java and C# change `long` and `float`; a shape that means `xsd:long` or `xsd:float` names it. `shape-hash.shapes/NativeTypes`.
 - [ ] **To write**: a 5xx without the server's own JSON leaves a commit and a write unknown (28). `store.transactions/commit-page`, `/write-page`, `/graph-page`.

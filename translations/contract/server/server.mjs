@@ -19,6 +19,7 @@ import {fromJSON} from '@_linked/core/queries/fromJSON';
 import {isGraphQueryError, parseGraphQuery} from '@_linked/core/queries/graphQuery';
 import {assertQuerySupported} from '@_linked/core/queries/queryDispatch';
 import {readKindOf, readKindOfJSON} from '@_linked/core/queries/readQuery';
+import {ClassAxioms} from '@_linked/core/shapes/ClassAxioms';
 import {fromWire} from '@_linked/core/shapes/nodeShapeWire';
 import {SparqlDataset} from '@_linked/core/sparql/SparqlDataset';
 import {Prefix} from '@_linked/core/utils/Prefix';
@@ -50,13 +51,13 @@ function shapeOf({propertyShapes = [], ...shape}) {
   });
 }
 
-/** The shapes of the contract and, before one with the same IRI, those of the app. */
+/** The shapes of the contract and, before one with the same IRI, those of the app; and the one an ontology sync tries out the class hierarchy with, which is no built-in shape. */
 function catalogOf(contractShapes, appShapes) {
   const given = new Set(appShapes.map(({id}) => id));
   const contract = contractShapes
     .filter(({id, builtIn}) => !builtIn && !given.has(id))
     .map(({name, package: _package, ts, labels, ...shape}) => shapeOf({...shape, label: name}));
-  return ShapeCatalog.from([...contract, ...appShapes.map(shapeOf)]);
+  return ShapeCatalog.from([ClassAxioms.shape, ...contract, ...appShapes.map(shapeOf)]);
 }
 
 const SUBCLASS_OF = 'http://www.w3.org/2000/01/rdf-schema#subClassOf';

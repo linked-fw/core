@@ -177,3 +177,7 @@ Left open by report 126:
 
 108. **A disallowed property the parent requires keeps its `minCount`**, so no data conforms. Dropping it does not help, since the parent's shape applies to the same node. A warning when the shape is declared would.
 109. **`forAll([])` reads every instance** on a select, a count and an ask; there is no form for "none of them". An empty list should read nobody.
+
+Found by running the ontology sync of a library on the reference server:
+
+110. **The hierarchy probe leaves its two graphs behind on a store that refuses its update** (`runProbe` in `src/ontology/hierarchyProbe.ts`). When the axiom cannot be written, `axiomAdded` is true already, so the probe tries to take it away; that is refused too, and the graphs stay as a mark for the next sweep. The sweep begins with the same update, so it fails at the first old probe and drops none. The probe rejects and is not cached, so every sync adds two graphs. Shown with a store that infers nothing and refuses every update: two probes, four graphs. An axiom whose write was refused needs no removal, unless the outcome of that write is unknown.

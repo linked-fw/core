@@ -96,14 +96,22 @@
               "method": "deleteQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"tx-a\"}",
               "answer": {
-                "deleted": [],
-                "count": 0
+                "deleted": [
+                  {
+                    "id": "linked://tmp/entities/p1"
+                  }
+                ],
+                "count": 1
               }
             }
           ],
           "value": {
-            "deleted": [],
-            "count": 0
+            "deleted": [
+              {
+                "id": "linked://tmp/entities/p1"
+              }
+            ],
+            "count": 1
           },
           "state": "open"
         },
@@ -2743,14 +2751,22 @@
               "method": "deleteQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"tx-a\"}",
               "answer": {
-                "deleted": [],
-                "count": 0
+                "deleted": [
+                  {
+                    "id": "linked://tmp/entities/p1"
+                  }
+                ],
+                "count": 1
               }
             }
           ],
           "value": {
-            "deleted": [],
-            "count": 0
+            "deleted": [
+              {
+                "id": "linked://tmp/entities/p1"
+              }
+            ],
+            "count": 1
           },
           "state": "open"
         },

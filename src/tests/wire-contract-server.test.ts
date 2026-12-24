@@ -200,6 +200,15 @@ describe('the reference server', () => {
     await expect(memory.commit(late)).rejects.toMatchObject({status: 500});
   });
 
+  test('takes the updates with which a sync tries out the class hierarchy', async () => {
+    await reset();
+    const [cls, top] = ['https://app.example.org/Default', 'http://www.w3.org/ns/sparql-service-description#NamedGraph'];
+    const change = async (subClassOf: object) =>
+      (await call('updateQuery', {v: '1.10', op: 'update', shape: 'https://linked.cm/shape/core/ClassAxioms', mode: 'for', data: {subClassOf}, targetId: cls})).json();
+    expect(await change({'@add': [{'@id': top}]})).toEqual({id: cls, subClassOf: {added: [{id: top}], removed: []}});
+    expect(await change({'@remove': [top]})).toEqual({id: cls, subClassOf: {added: [], removed: [{id: top}]}});
+  });
+
   test('has none on the SPARQL store', async () => {
     expect(store.supports).not.toContain('transactions');
     await expect(store.beginTransaction()).rejects.toMatchObject({status: 501, code: 'transactions-unsupported'});

@@ -508,14 +508,28 @@
               "method": "deleteQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}",
               "answer": {
-                "deleted": [],
-                "count": 0
+                "deleted": [
+                  {
+                    "id": "linked://tmp/entities/p1"
+                  },
+                  {
+                    "id": "linked://tmp/entities/p2"
+                  }
+                ],
+                "count": 2
               }
             }
           ],
           "value": {
-            "deleted": [],
-            "count": 0
+            "deleted": [
+              {
+                "id": "linked://tmp/entities/p1"
+              },
+              {
+                "id": "linked://tmp/entities/p2"
+              }
+            ],
+            "count": 2
           }
         }
       ]
@@ -631,14 +645,22 @@
               "method": "deleteQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}",
               "answer": {
-                "deleted": [],
-                "count": 0
+                "deleted": [
+                  {
+                    "id": "linked://tmp/entities/p1"
+                  }
+                ],
+                "count": 1
               }
             }
           ],
           "value": {
-            "deleted": [],
-            "count": 0
+            "deleted": [
+              {
+                "id": "linked://tmp/entities/p1"
+              }
+            ],
+            "count": 1
           }
         }
       ]

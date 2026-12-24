@@ -77,7 +77,7 @@ On the last commits of report 126, up to those from the review of its pull reque
 
 ## Revision 1.10.7
 
-After running the five libraries side by side on live servers. Five cases of `store.answers` have a new mark and 15 cases are new.
+After running the five libraries side by side on live servers. Five cases of `store.answers` have a new mark, five of `routing` a made-up answer to a delete that names the ids, and 15 cases are new. The reference server takes the update of the inference trial.
 
 - **Datatypes of native types**: a table in SPEC 2 and a shape with its hash. Java and C# gave `long` the datatype `xsd:long`, the others `xsd:integer`, and Java and C# gave `float` `xsd:float`, so services in two languages rewrote each other's shape graph.
 - **A 5xx that is not the server's** leaves a commit or a write unknown. A 502 and 504 stay unknown even with JSON that has an `error`, as before, since the server gives neither. A 501 without a code to a whole-graph query stays a refusal.
