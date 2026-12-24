@@ -173,7 +173,7 @@ also expressible dynamically (shape IRI or class plus label strings).
 | RS1, RS2 | Rust | K1, K2 | done, PR open | PR 446, `31f15c4..21b0f74`, translations/rust/docs/report.md | contract 1.10.3: 986 same, 1 not expressible, 116 refused at run time, 46 at compile time, 2 met by K-g(4); shapes 172 of 172; CI green, also on 1.88; review findings (3 high, 5 medium, 7 low) fixed; patterns that could exhaust memory are refused |
 | JV1, JV2 | Java | K1, K2 | done, PR open | PR 447, `31f15c4..2f51f4c`, translations/java/docs/report.md | contract 1.10.3: 987 same, 98 refused, 64 do not compile, 2 met by K-g(4); shapes 170 of 172 and 2 do not compile; 1668 tests; CI green on JDK 17 and 21; review findings (2 high, 7 medium, 9 low) fixed or documented |
 | NT1, NT2 | .NET | K1, K2 | done, PR open | PR 448, `5af5f06..6f49d88`, translations/dotnet/docs/report.md | contract 1.10.3: 1130 dsl cases written, 19 do not compile, 2 met by K-g(4); shapes 171 of 172 and 1 does not compile; 1538 tests; CI green on net8.0 and net10.0; review findings (3 high, 4 medium, 9 low) fixed or documented |
-| PH1, PH2 | PHP | K1, K2 | done, PR open | PR 444, `31f15c4..0ca3bcb`, translations/php/docs/report.md | contract 1.10.3: 986 same, 162 refused, 2 met by K-g(4), 1 not expressible; shapes 172 of 172; 1666 tests; CI green on 8.2 to 8.5; review findings (4 high, 6 medium, 5 low) fixed |
+| PH1, PH2 | PHP | K1, K2 | done, PR open | PR 444, `31f15c4..8442338`, translations/php/docs/report.md | contract 1.10.3: 986 same, 162 refused, 2 met by K-g(4), 1 not expressible; shapes 172 of 172; 1678 tests; CI green on 8.2 to 8.5; review findings (4 high, 6 medium, 5 low) fixed |
 
 ## Autonomous decisions
 
