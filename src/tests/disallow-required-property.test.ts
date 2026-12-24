@@ -1,10 +1,11 @@
 import {afterEach, beforeEach, describe, expect, jest, test} from '@jest/globals';
 import {linkedPackage} from '../utils/Package';
 import {Shape} from '../shapes/Shape';
-import {createPropertyShape, disallowProperty, literalProperty} from '../shapes/SHACL';
+import {createPropertyShape, disallowProperty, literalProperty, objectProperty} from '../shapes/SHACL';
 import {shacl} from '../ontologies/shacl';
 import {getPropertyShape, getPropertyShapes, type NodeShapeData} from '../shapes/nodeShapeData';
 import {checkShapeHierarchy} from '../shapes/checkShapeHierarchy';
+import {validate} from '../shapes/validation';
 import {registerRuntimeShape} from '../shapes/registerRuntimeShape';
 
 /**
@@ -180,6 +181,31 @@ describe('two declarations on one accessor', () => {
     expect(after[0]).toMatchObject({id: before.id, name: 'Title', minCount: 1, maxCount: 1});
   });
 
+  test('the kind a second decorator defaults to does not replace what the first stated', () => {
+    @linkedShape
+    class Kinds extends Shape {
+      static targetClass = ex('Kinds');
+      @objectProperty({path: ex('part'), nodeKind: shacl.BlankNodeOrIRI}) get part(): Shape { return null; }
+      @objectProperty({path: ex('other')}) get other(): Shape { return null; }
+      @literalProperty({path: ex('steps'), list: true}) get steps(): string[] { return []; }
+    }
+    @linkedShape
+    class KindsBelow extends Kinds {
+      static targetClass = ex('KindsBelow');
+    }
+    const twice = (Class: typeof Shape, label: string, path: string, first: object, second: object) => {
+      createPropertyShape({path: ex(path), ...first} as never, label, shacl.IRI, Class);
+      createPropertyShape({path: ex(path), description: 'More', ...second} as never, label, shacl.IRI, Class);
+      return getPropertyShapes(Class.shape).find((ps) => ps.label === label);
+    };
+    expect(twice(KindsBelow, 'part', 'part', {nodeKind: shacl.BlankNode}, {})).toMatchObject({nodeKind: shacl.BlankNode, description: 'More'});
+    expect(twice(KindsBelow, 'free', 'free', {nodeKind: shacl.BlankNode}, {})).toMatchObject({nodeKind: shacl.BlankNode});
+    expect(twice(KindsBelow, 'both', 'both', {nodeKind: shacl.BlankNode}, {nodeKind: shacl.IRI})).toMatchObject({nodeKind: shacl.IRI});
+    const list = twice(KindsBelow, 'names', 'names', {list: true}, {});
+    expect(list).toMatchObject({list: true, listMemberKind: shacl.IRI, maxCount: 1, contains: true});
+    expect(list.nodeKind).toBeUndefined();
+  });
+
   test('a disallowed optional property keeps its own IRI', () => {
     @linkedShape
     class OwnIri extends Item {
@@ -204,6 +230,26 @@ test('an optional property, or a required one that is deactivated, is still disa
     @literalProperty({path: ex('tag'), maxCount: 2}) get tags(): string[] { return []; }
   }
   expect(['notes', 'zero', 'idle', 'tags'].map((label) => getPropertyShape(Bare.shape, label)?.maxCount)).toEqual([0, 0, 0, 2]);
+});
+
+test('disallowing a property that is deactivated in the parent forbids a value, and asks for none', () => {
+  @linkedShape
+  class Off extends Shape {
+    static targetClass = ex('Off');
+    @literalProperty({path: ex('off'), minCount: 1, hasValue: 'x', equals: ex('note'), deactivated: true}) get off(): string { return ''; }
+  }
+  @linkedShape
+  class Never extends Off {
+    static targetClass = ex('Never');
+    @disallowProperty get off(): string { return ''; }
+  }
+  const property = getPropertyShape(Never.shape, 'off');
+  expect(property).toMatchObject({maxCount: 0, deactivated: false});
+  expect([property.minCount, property.hasValueConstraint, property.equalsConstraint]).toEqual([undefined, undefined, undefined]);
+  expect(validate(Never, {}).conforms).toBe(true);
+  expect(validate(Never, {off: 'x'}).conforms).toBe(false);
+  expect(validate(Off, {off: 'x'}).conforms).toBe(true);
+  expect(getPropertyShape(Off.shape, 'off')).toMatchObject({minCount: 1, deactivated: true});
 });
 
 test('a shape known only as data is registered with a warning, and the shape check reports it', async () => {

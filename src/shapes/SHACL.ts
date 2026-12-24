@@ -806,8 +806,13 @@ export function registerPropertyShape(
 /** `later` on top of `first`, with the identity of `first` and what either of them stated. */
 const mergeDeclarations = (first: PropertyShapeData, later: PropertyShapeData): PropertyShapeData => {
   const merged = {...first, ...later, id: first.id, parentNodeShape: first.parentNodeShape};
-  for (const flag of [EXPLICIT_MIN_COUNT_SYMBOL, EXPLICIT_MAX_COUNT_SYMBOL, EXPLICIT_NODE_KIND_SYMBOL] as const) {
+  for (const flag of [EXPLICIT_MIN_COUNT_SYMBOL, EXPLICIT_MAX_COUNT_SYMBOL, EXPLICIT_NODE_KIND_SYMBOL, EXPLICIT_VALUE_SHAPE_SYMBOL] as const) {
     if ((first as unknown as ExplicitFlags)[flag]) (merged as unknown as ExplicitFlags)[flag] = true;
+  }
+  // The kind a decorator defaults to does not replace one that `first` stated, and a list has none of its own.
+  if (!(later as unknown as ExplicitFlags)[EXPLICIT_NODE_KIND_SYMBOL] &&
+    (first.list || (first as unknown as ExplicitFlags)[EXPLICIT_NODE_KIND_SYMBOL])) {
+    merged.nodeKind = first.nodeKind;
   }
   return merged;
 };
@@ -1220,6 +1225,14 @@ export function disallowProperty(
       clonedPropertyShape.maxCount = 0;
       // Stated here: without the mark the inherited `maxCount` would be put back.
       (clonedPropertyShape as unknown as ExplicitFlags)[EXPLICIT_MAX_COUNT_SYMBOL] = true;
+      if (clonedPropertyShape.deactivated) {
+        // The prohibition is active, and what the inactive property asks for is not: that would need a value.
+        clonedPropertyShape.deactivated = false;
+        delete clonedPropertyShape.minCount;
+        delete clonedPropertyShape.hasValueConstraint;
+        delete clonedPropertyShape.equalsConstraint;
+        (clonedPropertyShape as unknown as ExplicitFlags)[EXPLICIT_MIN_COUNT_SYMBOL] = true;
+      }
       // Checked against the super class: a sub-shape set up before it does not know it as its super-shape.
       validateOverrideTightening(shape, superPropertyShape, clonedPropertyShape, [superNodeShape, ...getSuperShapes(superNodeShape)]);
       registerPropertyShape(shape, clonedPropertyShape);
