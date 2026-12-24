@@ -48,7 +48,7 @@ use crate::error::{Error, Result};
 use crate::meta::ShapeMeta;
 use crate::mutation::{Create, Delete, Mutations};
 use crate::ontologies::graphs;
-use crate::query::{ExecError, Query};
+use crate::query::{refuse, ExecError, Query};
 use crate::registry::Registry;
 use crate::shape::Queries;
 use crate::shape_data::{Generated, ShapeData};
@@ -356,7 +356,11 @@ impl SyncTask {
     pub fn run_on<'t, T: Target + ?Sized>(&self, target: &'t T) -> BoxFuture<'t, Result<(), ExecError>> {
         let requests = self.requests();
         Box::pin(async move {
-            for request in requests? {
+            let requests = match requests {
+                Ok(requests) => requests,
+                Err(refused) => return Err(refuse(refused, target).await),
+            };
+            for request in requests {
                 let sent = target.run(request).await;
                 sent.map_err(|error| {
                     explained(

@@ -361,7 +361,7 @@ impl RemoteDataset {
             if method == "commit" && answer != Value::Null {
                 let what = "answered commit with something else than null";
                 let error = self.0.error(Kind::Other, 200, None, what);
-                return Err(RemoteDatasetError { unknown: true, ..error }.into());
+                return Err(error.with_unknown_outcome().into());
             }
             Ok(())
         })
@@ -495,13 +495,9 @@ impl Remote {
         let left = self.timeout.saturating_sub(started.elapsed());
         let request = self.client().map_err(unreachable)?.post(&url).headers(headers).timeout(left);
         let request = request.body(format!("{{\"args\":[{argument}]}}"));
-        let writes = !matches!(method, "readQuery" | "ping");
-        let unanswered = |mut error: RemoteDatasetError| {
-            error.unknown = true;
-            if writes {
-                error.message += "; the server may have carried it out";
-            }
-            error
+        let unanswered = |error: RemoteDatasetError| match method {
+            "readQuery" | "ping" => error,
+            _ => error.with_unknown_outcome(),
         };
         let mut answer = request.send().await.map_err(|error| match error.is_connect() {
             true => unreachable(cause(error)),
@@ -521,13 +517,17 @@ impl Remote {
             }
             body.extend_from_slice(&more);
         }
-        self.read(method, status, &body, &secrets).map_err(|mut error| {
+        self.read(method, status, &body, &secrets).map_err(|error| {
             // A gateway that waited in vain, or a page that is not from the data server.
             let is_from_server = matches!(serde_json::from_slice(&body), Ok(Value::Object(_)));
             let status = status.as_u16();
-            error.unknown =
+            let is_lost =
                 matches!(status, 200..=299 | 408 | 502 | 504 | 524) || (status >= 500 && !is_from_server);
-            error
+            if is_lost {
+                unanswered(error)
+            } else {
+                error
+            }
         })
     }
 
@@ -653,7 +653,8 @@ enum Kind {
 /// ```
 /// # use linked_core::{ExecError, RemoteDatasetError};
 /// fn try_later(error: &ExecError) -> bool {
-///     error.dataset_error::<RemoteDatasetError>().is_some_and(|error| error.is_unreachable())
+///     let remote = error.dataset_error::<RemoteDatasetError>();
+///     remote.is_some_and(|remote| remote.is_unreachable() && !remote.outcome_unknown())
 /// }
 /// ```
 #[derive(Clone, Debug)]
@@ -664,14 +665,30 @@ pub struct RemoteDatasetError {
     code: Option<String>,
     detail: Option<String>,
     message: String,
-    /// The request was sent, and nothing tells whether it was carried out.
+    /// See [`outcome_unknown`](Self::outcome_unknown).
     unknown: bool,
 }
 
 impl RemoteDatasetError {
-    /// Nothing answered, or nothing that is a data server. A write may still have been carried out.
+    /// Nothing answered, or nothing that is a data server. Whether a write was sent all the same says
+    /// [`outcome_unknown`](Self::outcome_unknown).
     pub fn is_unreachable(&self) -> bool {
         self.kind == Kind::Unreachable
+    }
+
+    /// A write was sent, and nothing tells whether it was carried out: the connection was lost, or
+    /// what came back is of a gateway, or no answer that can be read. To send it again could store it
+    /// twice, so read what is there first. The message says so too.
+    ///
+    /// It is never so of a read, or of a write that did not reach the server or that the server refused.
+    pub fn outcome_unknown(&self) -> bool {
+        self.unknown
+    }
+
+    fn with_unknown_outcome(mut self) -> Self {
+        self.unknown = true;
+        self.message += "; the server may have carried it out";
+        self
     }
 
     /// The server did not accept the token.

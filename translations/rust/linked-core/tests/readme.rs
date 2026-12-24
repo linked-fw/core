@@ -13,9 +13,11 @@ use serde_json::json;
 
 use linked_core::{Answer, BoxFuture, Dataset, DatasetError, QueryFeature, QueryKind, Request};
 
-const SOURCES: [&str; 5] = [
+const SOURCES: [&str; 6] = [
     include_str!("../examples/first.rs"),
     include_str!("readme.rs"),
+    // Its example for `package!` is a test of the documentation.
+    include_str!("../src/package.rs"),
     include_str!("../../examples/billing/src/ontologies.rs"),
     include_str!("../../examples/billing/src/shapes.rs"),
     include_str!("../../examples/billing/src/main.rs"),
@@ -485,9 +487,9 @@ async fn storage_as_a_value(token: &str) -> Outcome {
 async fn refusals() -> Outcome {
     match Person::create(|p| p.name().set("Moa")).await {
         Ok(moa) => println!("{}", moa.id),
+        Err(error) if error.outcome_unknown() => println!("stored or not: read before you send it again"),
         Err(error) => match error.dataset_error::<RemoteDatasetError>() {
             Some(remote) if remote.is_unauthorized() => println!("the token does not do"),
-            Some(remote) if remote.is_unreachable() => println!("stored or not: ask before trying again"),
             _ => return Err(error.into()),
         },
     }

@@ -67,7 +67,10 @@ fn execute<'t, A: Send + 'static, T: Target + ?Sized>(
     target: &'t T,
 ) -> BoxFuture<'t, Result<A, ExecError>> {
     Box::pin(async move {
-        let request = request.map_err(ExecError::Query)?;
+        let request = match request {
+            Ok(request) => request,
+            Err(refused) => return Err(refuse(refused, target).await),
+        };
         let answer = target.run(request.clone()).await?;
         let read = request.check_node(&answer).and_then(|()| read(answer)).map_err(ExecError::Answer);
         if let Err(error) = &read {
@@ -75,6 +78,17 @@ fn execute<'t, A: Send + 'static, T: Target + ?Sized>(
         }
         read
     })
+}
+
+/// A query that is not valid is not sent, and ends the transaction it was meant for: what belongs
+/// together would be stored without it. One that waits for the value of a context does not.
+pub(crate) async fn refuse<T: Target + ?Sized>(refused: Error, target: &T) -> ExecError {
+    let waits = refused.waits_for_context();
+    let error = ExecError::Query(refused);
+    if !waits {
+        target.failed(&error).await;
+    }
+    error
 }
 
 /// A query on a shape, which can run inside a transaction of its store.
@@ -112,6 +126,30 @@ pub enum ExecError {
 }
 
 impl ExecError {
+    /// A write was sent, and nothing tells whether it was carried out: see
+    /// [`RemoteDatasetError::outcome_unknown`](crate::RemoteDatasetError::outcome_unknown) and
+    /// [`TransactionError::Unknown`]. Read what is there before you send it again.
+    ///
+    /// An answer that cannot be read as the query asked, [`ExecError::Answer`], is not among them: the store
+    /// did carry out that write.
+    pub fn outcome_unknown(&self) -> bool {
+        match self {
+            #[cfg(feature = "remote")]
+            ExecError::Dataset(error) => {
+                let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(&**error);
+                while let Some(error) = cause {
+                    if let Some(remote) = error.downcast_ref::<crate::RemoteDatasetError>() {
+                        return remote.outcome_unknown();
+                    }
+                    cause = error.source();
+                }
+                false
+            }
+            ExecError::Transaction(TransactionError::Unknown { .. }) => true,
+            _ => false,
+        }
+    }
+
     /// The error of the dataset, when it is of this type:
     /// `error.dataset_error::<RemoteDatasetError>()`.
     pub fn dataset_error<E: std::error::Error + 'static>(&self) -> Option<&E> {

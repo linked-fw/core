@@ -617,7 +617,7 @@ pub trait Target: Send + Sync {
         None
     }
 
-    /// Hears of a query whose answer did not fit.
+    /// Hears of a query that is not valid, or whose answer did not fit.
     #[doc(hidden)]
     fn failed(&self, _error: &ExecError) -> BoxFuture<'_, ()> {
         Box::pin(async {})

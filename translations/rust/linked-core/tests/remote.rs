@@ -400,6 +400,34 @@ async fn only_the_data_server_itself_can_say_that_a_commit_failed() {
     }
 }
 
+/// The write may have got through all the same, whatever stood between: only an answer of the server
+/// itself says that it did not.
+#[tokio::test]
+async fn an_answer_that_is_not_of_the_server_leaves_the_outcome_unknown() {
+    let create = Person::create(|p| p.name().set("Moa"));
+    let page = "<html>Gateway</html>";
+    let json = json!({"error": "no"});
+    for (reply, unknown) in [
+        (Reply::json(504, page), true),
+        (Reply::json(504, json.clone()), true),
+        (Reply::json(500, page), true),
+        (Reply::json(200, ""), true),
+        (Reply::json(200, page), true),
+        (Reply::json(500, json.clone()), false),
+        (Reply::json(400, json.clone()), false),
+        (Reply::json(403, page), false),
+    ] {
+        let shown = format!("{reply:?}");
+        let server = fails_with(reply.clone(), "createQuery", "[]");
+        let error = create.exec_on(&RemoteDataset::new(&server.url)).await.expect_err("no node");
+        assert_eq!(remote(&error).outcome_unknown(), unknown, "{shown}");
+        assert_eq!(error.outcome_unknown(), unknown, "{shown}");
+        assert_eq!(error.to_string().ends_with("; the server may have carried it out"), unknown, "{error}");
+        let read = failure(&fails_with(reply, "readQuery", "[]")).await;
+        assert!(!read.outcome_unknown() && !read.to_string().contains("carried"), "{read}");
+    }
+}
+
 #[tokio::test]
 async fn a_write_without_an_answer_may_have_been_carried_out() {
     let create = Person::create(|p| p.name().set("Moa"));
@@ -409,11 +437,13 @@ async fn a_write_without_an_answer_may_have_been_carried_out() {
         let error = create.exec_on(&store).await.expect_err("no answer");
         assert!(remote(&error).is_unreachable(), "{error}");
         assert!(error.to_string().ends_with("; the server may have carried it out"), "{error}");
+        assert!(remote(&error).outcome_unknown() && error.outcome_unknown());
         let error = failure(&fails_with(Reply::CutHeaders, "readQuery", "[]")).await;
         assert!(remote(&error).is_unreachable() && !error.to_string().contains("carried"), "{error}");
     }
     let error = create.exec_on(&RemoteDataset::new(closed())).await.expect_err("nobody there");
     assert!(remote(&error).is_unreachable() && !error.to_string().contains("carried"), "{error}");
+    assert!(!error.outcome_unknown());
 
     // What was written to a store without transactions is never said to be undone.
     let server = fails_with(Reply::json(400, json!({"error": "no"})), "deleteQuery", "[]");

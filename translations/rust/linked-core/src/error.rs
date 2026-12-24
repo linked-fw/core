@@ -18,6 +18,10 @@ pub enum ErrorKind {
     Config,
 }
 
+/// How the message about a context ends that has no value where one must be written.
+pub(crate) const NO_VALUE_YET: &str =
+    "has no value yet, and a list of nodes needs one: give it with_value().";
+
 /// Why a query has no JSON, or a shape no Turtle. It holds every problem found, not only the first.
 ///
 /// Builders never fail and never panic; a mistake travels with the query and comes out of
@@ -53,6 +57,11 @@ impl Error {
         } else {
             Err(Error { kind, messages })
         }
+    }
+
+    /// Whether nothing is wrong but that a context has no value yet.
+    pub(crate) fn waits_for_context(&self) -> bool {
+        self.messages.iter().all(|message| message.ends_with(NO_VALUE_YET))
     }
 
     /// What kind of mistake this is.

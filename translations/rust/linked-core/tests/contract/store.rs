@@ -51,7 +51,11 @@ impl Run {
 
     fn error(&mut self, wanted: &Value, error: &DatasetError) {
         let message = error.to_string();
-        if let Some(wanted) = wanted["message"].as_str().map(|text| self.fill(text)) {
+        // SPEC asks a library to say that the outcome is unknown. Core does not, so it stands after
+        // core's words, always and only then.
+        let is_unknown = error.downcast_ref().is_some_and(RemoteDatasetError::outcome_unknown);
+        let addition = if is_unknown { "; the server may have carried it out" } else { "" };
+        if let Some(wanted) = wanted["message"].as_str().map(|text| self.fill(text) + addition) {
             if wanted != message {
                 self.problems.push(format!("says {message}, not {wanted}"));
             }

@@ -90,9 +90,9 @@ Property 'email' must match /^[^@\s]+@[^@\s]+$/, but was given "no address".
 This is from [`examples/billing`](../examples/billing), which runs from a clean checkout and brings two small servers to talk to: `cd translations/rust && cargo run -p billing-example`.
 
 - **Everything core can ask or write**: selects, sub-selects, computed fields, grouping, counts, creates, updates, upserts, deletes, triples, named graphs, field sets, contexts, and shapes known only at run time.
-- **Ontologies** as modules of constants, with registration, prefixes, and data files that become part of the program. With the feature `ontology-sync` a program keeps them in its stores, a graph for each package.
+- **Ontologies** as modules of constants, with registration, prefixes, one `package!` for the shapes and ontologies of a crate, and data files that become part of the program. With the feature `ontology-sync` a program keeps them in its stores, a graph for each package.
 - **Routing** as in core: a default dataset, datasets for shapes and those that extend them, transactions, a config file. The same as a value, for tests and tenants.
-- **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, follows no redirect and shows no token.
+- **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, says when it is not known whether a write was carried out, follows no redirect and shows no token.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that gives each store the shapes of its data and writes only what changed, and catalogs of shapes read at run time.
 - One crate to add. No `unsafe`. Rust 1.88 or later.
 - Contract 1.10.6 is pinned. All of its 2,023 cases are covered, but for two that Rust cannot say. `FEATURES.md` has the list.
@@ -213,7 +213,7 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 73 | writes by name | a number for a `String` field without a datatype | refused | sent, as core | the field could not be read again |
 | 74 | transactions | a future that is dropped | the query makes the transaction fail; a commit is unknown; a rollback can be called again, with the state `Ending` until then; a dropped function and a transaction nobody holds are rolled back by a task of Tokio | say nothing of it | dropping a future is how Rust cancels |
 | 75 | transactions | a query that was started and is not polled | whoever ends the transaction goes on with it, so nothing waits for ever | refuse the commit | the query counts, as its owner still has it |
-| 76 | transactions | a query that is not valid, or a context without a value | not sent, and the transaction stays open; an answer that does not fit ends it | end it in both | as core; nothing happened in the store |
+| 76 | transactions | a query that is not valid, whose error the program catches | not sent, and it ends the transaction, as an answer that does not fit does. A context without a value leaves it open | leave it open in both, as before | as core: the rest would be stored without it |
 | 77 | transactions | an unknown commit after one that counted | `Failed`, and the error names both stores | `Unknown` | contract 01516a5 |
 | 78 | remote | a context in a query | its node is sent. The value is the one that `with_value` gave, as there is no store of contexts. A property of a context is refused | the name | the server has contexts of its own |
 | 79 | contexts | a select about a context without a value | an empty list or `None`; a count is 0, an ask `false` | `null` for a list, as core | the types of the rows. A program that must tell the two apart looks at the context first |
@@ -248,6 +248,8 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 108 | ontology sync | the file of the words of Linked | a copy in `linked-core/data`, and a test that it is that of the contract | include it from the contract | the crate has to hold it when it is published |
 | 109 | ontology sync | case `failures/no-method` | the three reads that come before the first graph query are allowed there | a method that says whether a dataset takes graph queries | here every dataset has the method, and it refuses |
 | 110 | contract | `catalogs.decode/contradictions` | not applicable: it is about reading DSL-JSON, and nothing here does. The suite names it and `FEATURES.md` counts it | leave it out in silence | the contract asks it of libraries that decode |
+| 111 | remote | a write that may have been carried out | `outcome_unknown()` on `RemoteDatasetError` and on `ExecError`, and the message says it. Never for a read | count it as `is_unreachable()` | a gateway that answers 504 was reached, and a program that sends again stores twice |
+| 112 | shapes, ontologies | one package for a crate, when it is not the name of the crate | `linked_core::package!("…")` in the root of the crate, for both; a declaration can say another. Elsewhere than in the root it does not compile | `[package.metadata]` in `Cargo.toml`, a variable in `build.rs`; only `#[ontology(package = …)]` in the README | the compiler sees it, and nothing has to be read or rebuilt by hand |
 
 ### Beyond core
 

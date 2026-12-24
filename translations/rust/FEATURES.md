@@ -11,7 +11,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 
 | Feature | Status | How it reads | Tests |
 | --- | --- | --- | --- |
-| `shape.iri` | done | `#[shape(package = "@example/notes", name = "Article")]`, `Package::new("acme").base_uri("…")` | `shape::shape_iri`, 3 |
+| `shape.iri` | done | `linked_core::package!("@example/notes")` for a crate, `#[shape(package = "@example/notes", name = "Article")]`, `Package::new("acme").base_uri("…")` | `shape::shape_iri`, 3 |
 | `shape.options` | done | `#[shape(target_class = schema::Person, description = "…", closed, ignored_properties = […], dependent, shared_target_class)]` | `metadata` |
 | `shape.cardinality` | done | the type: `T`, `Option<T>`, `Vec<T>`; `min_count`, `max_count`, `required` | `metadata` |
 | `shape.literal` | done | the type: `String`, numbers, `bool`, `DateTime`, `Date`; `datatype = xsd::decimal` | `metadata` |
@@ -180,7 +180,7 @@ Each of the 179 cases gives what the contract has, or is refused where the contr
 | `store.contexts` | done | `Person::context("user").with_value(id)`, sent as the node it stands for | `store::a_data_server_gets_what_the_contract_says`, 23 |
 | `store.config` | done | `RemoteDataset::from_config(&config)` | `store::a_data_server_gets_what_the_contract_says`, 8 |
 | `store.ping` | done | `dataset.init()`, `info()` | `store::a_data_server_gets_what_the_contract_says`, 17 |
-| `store.answers` | done | `RemoteDatasetError`: `is_unreachable()`, `is_unauthorized()`, `status()`, `code()` | `store::a_data_server_gets_what_the_contract_says`, 22 |
+| `store.answers` | done | `RemoteDatasetError`: `outcome_unknown()`, `is_unreachable()`, `is_unauthorized()`, `status()`, `code()` | `store::a_data_server_gets_what_the_contract_says`, 22 |
 | `store.transactions` | done | by itself, with `LinkedStorage::begin()` | `store::a_data_server_gets_what_the_contract_says`, 8 |
 | `store.user-token` | done | `.with_user_token(\|request\| async { … })` | `store::a_data_server_gets_what_the_contract_says`, 7 |
 

@@ -5,7 +5,7 @@ use crate::answer::{AnswerReader, Checked, FromAnswer, Layout, Misfit, Read, Rea
 use crate::ast::{Ast, Logic};
 use crate::dataset::{QueryKind, Request};
 use crate::encode::{self, Encoder};
-use crate::error::Result;
+use crate::error::{Result, NO_VALUE_YET};
 use crate::expr::kind::{Any, Bool, Kind};
 use crate::expr::{Condition, Expr};
 use crate::fieldset::FieldItems;
@@ -419,9 +419,7 @@ pub(crate) fn read_data_id(source: IdSource) -> Result<String, String> {
         IdSource::Exact(iri) if iri.is_empty() => Err("The id of a node cannot be empty.".to_owned()),
         IdSource::Exact(iri) => Ok(crate::iri::exact(iri)),
         IdSource::Context { value: Some(value), .. } => value,
-        IdSource::Context { name, value: None } => Err(format!(
-            "The context \"{name}\" has no value yet, and a list of nodes needs one: give it with_value()."
-        )),
+        IdSource::Context { name, value: None } => Err(format!("The context \"{name}\" {NO_VALUE_YET}")),
         IdSource::Nobody => Err("A list of nodes cannot hold None.".to_owned()),
     }
 }

@@ -20,8 +20,9 @@ use crate::warning::warn_loudly;
 /// [`exec_on`](crate::Query::exec_on)`(&tx)`, ended by [`commit`](Self::commit) or
 /// [`rollback`](Self::rollback).
 ///
-/// A query of it that fails ends it, and everything is taken back. One that is not valid, or that needs a context without a
-/// value, is not sent and changes nothing. Each store it reaches has a
+/// A query of it that fails ends it, and everything is taken back, also when the caller goes on after the
+/// error. So does one that is not valid, which is not sent. One that needs a context without a value is
+/// not sent and changes nothing. Each store it reaches has a
 /// transaction of its own, so several stores together are not atomic; the log warns of that, and of a
 /// store that supports no transactions and runs the queries at once. Copies are the same
 /// transaction.

@@ -262,7 +262,7 @@ async fn a_function_that_drops_a_query_and_gives_ok_is_an_error() {
     assert!(!store.calls().contains(&"commit".to_owned()));
 }
 
-/// What was sent and went wrong ends it. What was not sent changes nothing.
+/// What went wrong ends it.
 #[test]
 fn an_answer_that_does_not_fit_ends_the_transaction() {
     let store = support::Fake::new(|method, _| {
@@ -277,11 +277,51 @@ fn an_answer_that_does_not_fit_ends_the_transaction() {
     let misfit = there.begin();
     assert!(matches!(support::block_on(create().exec_on(&misfit)), Err(ExecError::Answer(_))));
     assert_eq!(misfit.state(), TransactionState::RolledBack);
-    let invalid = there.begin();
-    let refused = support::block_on(Note::delete("").exec_on(&invalid));
+}
+
+/// What belongs together is not stored without one of its parts, also when the program goes on after
+/// the refusal.
+#[test]
+fn a_query_that_is_not_valid_ends_the_transaction() {
+    let calls = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let log = calls.clone();
+    let store = support::Fake::new(move |method, _| {
+        log.lock().unwrap().push(method.to_owned());
+        Ok(match method {
+            "beginTransaction" => json!("t-1"),
+            "readQuery" => json!([]),
+            _ => json!({"id": "https://example.org/a"}),
+        })
+    });
+    let there = Storage::default();
+    there.set_default_dataset(store);
+    let sent = || std::mem::take(&mut *calls.lock().unwrap());
+
+    let tx = there.begin();
+    support::block_on(update().exec_on(&tx)).expect("updated");
+    let refused = support::block_on(Note::delete("").exec_on(&tx));
     assert!(matches!(refused, Err(ExecError::Query(_))), "{refused:?}");
-    support::block_on(update().exec_on(&invalid)).expect("updated");
-    support::block_on(invalid.commit()).expect("committed");
+    assert_eq!(tx.state(), TransactionState::RolledBack);
+    let error = support::block_on(tx.commit()).expect_err("nothing to commit").to_string();
+    assert!(error.contains("empty"), "it names the query: {error}");
+    assert_eq!(sent(), ["beginTransaction", "updateQuery", "rollback"]);
+
+    // Nor may a function hide it.
+    let done = support::block_on(there.transaction(|tx| async move {
+        update().exec_on(&tx).await?;
+        let _ = Note::delete("").exec_on(&tx).await;
+        Ok::<_, ExecError>(())
+    }));
+    assert!(done.is_err());
+    assert_eq!(sent(), ["beginTransaction", "updateQuery", "rollback"]);
+
+    // A context that has no value yet is no mistake.
+    let tx = there.begin();
+    support::block_on(update().exec_on(&tx)).expect("updated");
+    let waits = Note::query().for_all([Note::context("open")]);
+    assert!(matches!(support::block_on(waits.exec_on(&tx)), Err(ExecError::Query(_))));
+    support::block_on(tx.commit()).expect("committed");
+    assert_eq!(sent(), ["beginTransaction", "updateQuery", "commit"]);
 }
 
 /// A later store that gives no answer: the earlier one keeps its writes, so the whole is failed.

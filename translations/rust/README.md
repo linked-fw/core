@@ -83,7 +83,7 @@ linked-core = { path = "translations/rust/linked-core" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Rust 1.88 or later. The package is `linked-core`, and code says `linked_core`. A whole program, with a data server on port 4000 (a server that decides which shapes it takes has to know those of your package: the IRI of a shape holds the name of your crate, unless `#[shape(package = …)]` says another):
+Rust 1.88 or later. The package is `linked-core`, and code says `linked_core`. A whole program, with a data server on port 4000 (a server that decides which shapes it takes has to know those of your package: the IRI of a shape holds the name of your crate, unless `linked_core::package!` names [another](#the-package-of-a-crate)):
 
 ```rust
 use linked_core::{ontology, prelude::*, ExecError, LinkedStorage, RemoteDataset};
@@ -191,6 +191,16 @@ A `pattern` means what it means in JavaScript, because that is what the other li
 - A pattern of more than 10,000 bytes, 500 alternatives or 50 groups in each other is refused, as it could end the process.
 - Matching backtracks, as in JavaScript: a pattern such as `(a+)+$` takes time that doubles with each character of a value that does not fit. Write it without the nested repeat, `a+$`, or give the property a short `max_length`, which is checked first.
 
+### The package of a crate
+
+The IRIs of shapes, and the graphs that a store keeps shapes and ontologies in, are named after a package: your crate. When other programs know it by another name, say it once, in `main.rs` or `lib.rs`, for all shapes and ontologies of the crate:
+
+```rust
+linked_core::package!("acme-shop");
+```
+
+`package!(Package::new("acme-shop").base_uri("https://acme.example.org/"))` gives the IRIs a root of their own. A single declaration can still say another with `#[shape(package = "…")]` or `#[ontology(package = "…")]`. Say it on both, or the shapes and the ontology of one package end up in the graphs of two.
+
 ### Registering
 
 Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to. Two different shapes with one IRI are an error that names both types.
@@ -243,7 +253,7 @@ A store of your own gets its name in code, with `StoreLoader::with_store`: the f
 - **A create with an id of your choice, `.with_id(…)`, answers 403.** Let the server choose, and read the id from the row.
 - **The answer of a write is an echo.** An update of a node that is not there writes nothing and still answers a row. Only a read tells what is stored.
 - **A delete or an update of many does not know how many.** `delete_all`, `delete_where`, `for_all` and `where_` answer `()`. Count before, if you need the number.
-- **Nothing is sent twice.** A write that ends with `is_unreachable()` may have been carried out: read before you send it again. Its message says so.
+- **Nothing is sent twice.** A write whose error has `outcome_unknown()` may have been carried out: the connection was lost, or a gateway answered in place of the server. **Read before you send it again**, or it is stored twice. The message says so too. An `ExecError::Answer` to a write comes after it was carried out.
 - **It uses the proxy** that `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` name, but never for a server on this machine.
 - **An answer has limits**: a minute with `with_timeout`, 100 MiB with `with_answer_limit`.
 - It takes no reads of triples. A grouped query that its store cannot run is refused by the server, with the code `unsupported-query-feature`.
@@ -251,9 +261,9 @@ A store of your own gets its name in code, with `StoreLoader::with_store`: the f
 ```rust
 match Person::create(|p| p.name().set("Moa")).await {
     Ok(moa) => println!("{}", moa.id),
+    Err(error) if error.outcome_unknown() => println!("stored or not: read before you send it again"),
     Err(error) => match error.dataset_error::<RemoteDatasetError>() {
         Some(remote) if remote.is_unauthorized() => println!("the token does not do"),
-        Some(remote) if remote.is_unreachable() => println!("stored or not: ask before trying again"),
         _ => return Err(error.into()),
     },
 }
@@ -309,7 +319,7 @@ LinkedStorage::transaction(|tx| async move {
 .await?;
 ```
 
-A query that fails ends the transaction, and all of it is taken back. One that is not valid is not sent, and changes nothing. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and a warning says so once. When such a transaction is taken back, its state is `Failed` and not `RolledBack`.
+A query that fails ends the transaction, and all of it is taken back. So does one that is not valid, although it is not sent: a program that catches the error and goes on cannot commit the rest. Only a query that waits for the value of a context leaves the transaction open. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and a warning says so once. When such a transaction is taken back, its state is `Failed` and not `RolledBack`.
 
 **A query without `exec_on(&tx)` is not in the transaction**, also inside the function: it counts at once and stays when the transaction fails. A warning tells of a write that does this. `sync_shape_graphs()` and other queries on whole graphs do not run in a transaction.
 
