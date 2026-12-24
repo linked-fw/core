@@ -80,7 +80,6 @@ afterAll(async () => {
 
 /** What core cannot turn into SPARQL (`docs/backlog/121-dsl-json-encoder-findings.md`), or refuses to: the server answers with 500. */
 const NOT_LOWERED = [
-  'count/nobody',
   'create/expression',
   'expr.fields/unnamed-list',
   'select.all/no-properties',

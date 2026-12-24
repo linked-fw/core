@@ -14,10 +14,9 @@ Report 126 has the fixes of 28 findings. They are taken out here, so numbers are
 By what goes wrong without a word, writes before reads.
 
 1. **A commit or a write whose outcome is unknown is called undone** (89).
-2. **A read of nobody that answers somebody** (90), when it is sent as JSON.
-3. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
-4. **A field set nested under a relation, and `merge` or `add` with computed fields** (33, 34): lost filters, counts and fields.
-5. **A relation as an argument of `Expr`** (40) writes `{}`.
+2. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
+3. **A field set nested under a relation, and `merge` or `add` with computed fields** (33, 34): lost filters, counts and fields.
+4. **A relation as an argument of `Expr`** (40) writes `{}`.
 
 ## Envelopes core writes and cannot read back
 
@@ -137,7 +136,6 @@ Found while the rules for libraries were written:
 
 Its own open points, and what the contract showed on the new build.
 
-90. **A read of nobody answers one arbitrary row when it reaches a store as JSON.** `Person.select(…).for(null)` gives `null` in the app that made it. Its envelope (`nullSubject`), decoded and given to `SparqlDataset`, reads one node of the shape (`select.target/null` on the reference server), and `count/nobody` ends in a 500, as does an ask. `InMemoryDataset` does the same. The real server was not run.
 91. **The types lag behind what runs.** They refuse a count or a property of a context as an argument (`m.count.gt(m.scores.size())`), and in the callback of an update `size()` and `.as()` are missing.
 92. **An `and` with one operand** (`["and", {"@path": …}]`) is a new shape of the array form, written for `none(p => p.active.not())`. Readers other than core's must take it.
 93. **A count as the value of an update** is written and refused only where the query is lowered, like finding 11 (`update.expression/size`).

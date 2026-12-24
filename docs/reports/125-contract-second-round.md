@@ -12,7 +12,7 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | Layer | SPEC | Features | Cases | Where the outcome comes from |
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
-| `results` | 26 | 11 | 129 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
+| `results` | 26 | 11 | 134 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
 | `routing` | 27 | 8 | 77 | core's `LinkedStorage` and `Transaction`, on recording stores |
 | `store` | 28 | 9 | 113 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
@@ -65,6 +65,7 @@ Made on the fixes of report 126. The wire version stays 1.10, and by its rule th
 ## Revision 1.10.6
 
 - **A write that a store without transactions kept**: after a rollback, a failed query or a failed commit the libraries say `failed`, core says `rolledBack` (finding 101). Eight new cases of `routing`, five steps in all with `library: "failed"`; the others show when `rolledBack` is right.
+- **A read of nobody** gives `null`, 0 or false, also when it reaches a server as JSON: core is fixed (finding 90), three `dsl` cases and five of `results`.
 - **A list read with an unset context** may be an empty list in a library.
 
 ## Open

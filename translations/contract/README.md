@@ -64,6 +64,7 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 - [ ] A transaction that rolls back after a store without transactions kept a write is `failed`, not `rolledBack` (27, point 7). `routing.transactions/unsupported`, `-fails`, `-block`, `/mixed-rollback`, `/mixed-commit-fails`; `library` states it.
 - [ ] A list read whose context has no value may be an empty list instead of `null` (15). `store.contexts/unset-where` and `/unset-grouped` still show core's `null`.
+- [ ] A read of nobody has answers of its own (26): `results.scalars/nobody`, `/count-nobody*`, `/ask-nobody*`. New `dsl` cases: `count/nobody-where`, `ask/nobody`, `ask/nobody-shapeless`.
 
 ## What changes for a library since 1.10.4
 

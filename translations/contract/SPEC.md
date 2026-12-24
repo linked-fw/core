@@ -750,6 +750,7 @@ Core hands an answer on as it is. A typed library cannot, so two groups of cases
 
 ### Count, ask, writes
 
+- **A read of nobody** (`nullSubject`) gives `null`, a count `0`, an ask `false`, whatever its condition says. It need not be sent; a server that gets one answers the same. (`results.scalars/nobody`, `/count-nobody*`, `/ask-nobody*`)
 - A count is a whole number from 0, an ask a boolean; anything else is refused (section 27).
 - **Create** answers the new row: its `id`, then the fields as they were given, nested nodes with their ids.
 - **Update and upsert** answer `{"id"}` with the fields that were given, as they were given: the values of the caller and not a new read. A field that was cleared is `null`; a computed one is `null`, since the new value is not read. A replaced list answers the new list. A change with `add` or `remove` answers `{"added": […], "removed": […]}`, both always lists (`results.writes/update-add-remove`). (Core's README and types also name `updatedTo`; nothing writes it.) The same answer comes for a node that is not there. An update of every node or with a condition answers `{"id": ""}`.
