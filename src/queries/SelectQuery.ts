@@ -1376,10 +1376,10 @@ export class QueryShapeSet<
         'You cannot call where() from within a where() clause. Consider using some() or every() instead',
       );
     }
-    this.wherePath = processWhereClause(onMember(this, validation), memberShapeClassOrBase(this));
-    //return this.proxy because after Shape.friends.where() we can call other methods of Shape.friends
-    //and for that we need the proxy
-    return this.proxy;
+    // A set of its own: the callback may hold on to this one (`({friends}) => …`) and use it unfiltered.
+    const filtered = QueryShapeSet.create(this.originalValue, this.property, this.subject as any);
+    filtered.wherePath = processWhereClause(onMember(this, validation), memberShapeClassOrBase(this));
+    return filtered as this;
   }
 
   select<QF = unknown>(
@@ -1723,9 +1723,10 @@ export class QueryPrimitive<
     const selfAsAlias = new InlineWhereProxy(this);
     // The callback is typed by what `InlineWhereProxy` answers (`equals`), narrower than the
     // shape-path callback `processWhereClause` takes; it is called with that proxy only.
-    this.wherePath = processWhereClause(onMember(this, validation) as WhereClause<any>, selfAsAlias as any);
-    //return this because after Shape.friends.where() we can call other methods of Shape.friends
-    return this as any;
+    // A value of its own, as for a relation: the one it is called on stays unfiltered.
+    const filtered = wrapWithExpressionProxy(new QueryPrimitive(this.originalValue, this.property, this.subject));
+    filtered.wherePath = processWhereClause(onMember(this, validation) as WhereClause<any>, selfAsAlias as any);
+    return filtered as this;
   }
 }
 brandLinkedClass(QueryPrimitive, '@_linked/core', 'QueryPrimitive');

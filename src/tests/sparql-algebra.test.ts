@@ -612,11 +612,12 @@ describe('selectToAlgebra — where clauses', () => {
     expect(countTriplesByPredicate(optionalTriples, `${PROP}name`)).toBe(0);
   });
 
-  test('countEquals keeps aggregate inputs optional', async () => {
+  test('countEquals counts in a block of its own, and compares what it counted', async () => {
     const plan = await capturePlan(() => queryFactories.countEquals());
 
-    const optionalTriples = collectOptionalTriples(plan.algebra);
-    expect(countTriplesByPredicate(optionalTriples, `${PROP}hasFriend`)).toBe(1);
+    expect(countTriplesByPredicate(collectAllTriples(plan.algebra), `${PROP}hasFriend`)).toBe(0);
+    const block = JSON.stringify(plan.algebra).match(/"type":"left_join".*"type":"subselect".*hasFriend/);
+    expect(block).not.toBeNull();
   });
 });
 

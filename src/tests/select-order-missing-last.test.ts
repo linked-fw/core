@@ -90,13 +90,13 @@ describe('sorting keeps instances (lowering)', () => {
     expect(sparql).toMatch(/\(MAX\(\?a1_name\) AS \?(\w+)\)[\s\S]*ORDER BY DESC\(BOUND\(\?\1\)\) ASC\(MAX\(\?a1_name\)\)$/);
   });
 
-  test('an unpaged where-aggregate with multi-valued rows is applied by a sub-SELECT of subjects', () => {
+  test('a count in the where is per subject, whatever rows the fields add', () => {
     const sparql = sparqlOf(
       Person.select((p) => [p.name, p.friends.name]).where((p) => p.friends.size().equals(2)),
     );
-    expect(sparql).toMatch(/\{\s*SELECT \?a0 WHERE[\s\S]*GROUP BY \?a0 HAVING\(/);
+    expect(sparql).toMatch(/SELECT \?a0 \(COUNT\(DISTINCT \?a0_friends\) AS \?a2_value\) WHERE \{[^}]*\} GROUP BY \?a0\n/);
     expect(sparql).not.toContain('LIMIT');
-    // The outer query neither groups nor repeats the HAVING.
+    // The outer query does not group.
     expect(sparql.slice(sparql.lastIndexOf('}'))).not.toMatch(/GROUP BY|HAVING/);
   });
 });

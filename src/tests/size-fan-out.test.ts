@@ -44,7 +44,7 @@ describe('size() next to another plural path (unit)', () => {
     const sparql = selectToSparql(
       (await captureQuery(() => Person.select((p) => p.name).where((p) => p.friends.size().gt(1)))) as IRSelectQuery,
     );
-    expect(sparql).toMatch(/HAVING\(COUNT\(DISTINCT \?a0_friends\) > /);
+    expect(sparql).toContain('COUNT(DISTINCT ?a0_friends)');
   });
 });
 

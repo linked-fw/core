@@ -96,13 +96,13 @@ const traverseKey = (alias: string, property: string): string => `${alias}::${pr
 /**
  * Every traverse of the query, at any depth, as (from, property) → target alias: the bindings
  * `irToAlgebra`'s variable registry makes for them (a later traverse of the same pair wins, and
- * a filtered one and one apart are left out, as there).
+ * a filtered one is left out, as it is there).
  */
 function collectTraverseVars(patterns: readonly IRGraphPattern[], out = new Map<string, string>()): Map<string, string> {
   for (const pattern of patterns) {
     switch (pattern.kind) {
       case 'traverse':
-        if (!pattern.filter && !pattern.apart) out.set(traverseKey(pattern.from, pattern.property), pattern.to);
+        if (!pattern.filter) out.set(traverseKey(pattern.from, pattern.property), pattern.to);
         break;
       case 'join':
         collectTraverseVars(pattern.patterns, out);
@@ -307,10 +307,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   );
 
   for (const entry of resultMap) {
-    // When irToAlgebra renames an aggregate or expression alias (e.g. a1 → a1_agg) to avoid
-    // collision with a traversal alias, it updates resultMap but not projection: the item is
-    // found under its original alias, and its SPARQL variable is the resultMap's.
-    const projItem = projectionByAlias.get(entry.alias) ?? projectionByAlias.get(entry.alias.replace(/_(agg|expr)$/, ''));
+    const projItem = projectionByAlias.get(entry.alias);
 
     // A result map without its projection: read as an aggregate (single-value, root-level).
     if (!projItem) {

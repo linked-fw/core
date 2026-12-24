@@ -158,8 +158,6 @@ export type IRTraversePattern = {
   pathExpr?: PathExpr;
   filter?: IRExpression;
   maxCount?: number;
-  /** Read by one aggregate only (`.size()` beside a field on the same path); no other path shares it. */
-  apart?: true;
   /**
    * Inner LIMIT/OFFSET/ORDER BY for a nested select on this traversal's
    * related collection. When set, the root→child traverse is wrapped in a
@@ -213,6 +211,7 @@ export type IRExpression =
   | IRNotExpression
   | IRFunctionExpression
   | IRAggregateExpression
+  | IREntityAggregateExpression
   | IRExistsExpression
   | IRInExpression;
 
@@ -328,9 +327,30 @@ export type IRAggregateExpression = {
   args: IRExpression[];
 };
 
+/**
+ * An aggregate over one entity's own values, as a value of that entity: `p.friends.size()` in a
+ * condition, a computed value or a sort key, or beside a field that reads the same relation. It
+ * is computed apart from the query's rows, so no filter or field of the query changes it.
+ */
+export type IREntityAggregateExpression = {
+  kind: 'entity_aggregate_expr';
+  /** The entity it is computed for. */
+  entity: IRAlias;
+  /** Names the value: unique in the query. */
+  alias: IRAlias;
+  aggregate: IRAggregateExpression;
+  /** The traversals from `entity` to what the aggregate reads; read by it alone. */
+  patterns: IRTraversePattern[];
+};
+
 export type IRExistsExpression = {
   kind: 'exists_expr';
   pattern: IRGraphPattern;
+  /**
+   * The node the filter is a condition on. The traversals of `pattern` that lead to it are the
+   * quantified path; the others only read what the filter needs, and may be missing.
+   */
+  member?: IRAlias;
   filter?: IRExpression;
 };
 
