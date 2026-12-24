@@ -51,6 +51,23 @@ public class MutationTests
     }
 
     [Fact]
+    public void A_disallowed_property_takes_no_value_of_any_kind()
+    {
+        Func<UpdateQuery<PressReleaseShape>, string> json = update => update.For("urn:r").ToJson();
+        Func<UpdateQuery<Sealed>, string> jsonOfList = update => update.For("urn:r").ToJson();
+        Assert.All(
+            new Func<string>[]
+            {
+                () => json(PressReleaseShape.Update(r => new PressReleaseShape { LegacyId = r.Title.ToUpper() })),
+                () => jsonOfList(Sealed.Update(new NodeData { { "listed", new[] { "a" } } })),
+                () => jsonOfList(Sealed.Update(new NodeData { { "listed", Array.Empty<string>() } })),
+                () => jsonOfList(Sealed.Update(new NodeData { { "stated", new[] { "a" } } })),
+            },
+            write => Assert.Contains("allows at most 0", Assert.Throws<ShapeValidationException>(write).Message, StringComparison.Ordinal));
+        Assert.Contains("""{"listed":{"@unset":true}}""", jsonOfList(Sealed.Update(new NodeData { { "listed", null } })), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_change_is_assigned_to_the_property_it_changes()
     {
         var error = Assert.Throws<QueryException>(

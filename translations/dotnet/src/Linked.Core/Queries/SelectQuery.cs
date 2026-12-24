@@ -348,7 +348,7 @@ public sealed class AskQuery : LinkedQuery<bool>, ITransactional
     private readonly SelectModel _model;
 
     internal AskQuery(ShapeMetadata? shape, SelectModel model) =>
-        (_shape, _model) = (shape is { IsRoot: true } && model.Subject is not null ? null : shape, model);
+        (_shape, _model) = (shape is { IsRoot: true } && (model.Subject is not null || model.NullSubject) ? null : shape, model);
 
     string? ITransactional.TransactionId => _model.TransactionId;
 

@@ -85,7 +85,8 @@ internal sealed partial class Validation
 
         if (property.Deactivated != true)
         {
-            if (value is not SetChangeTerm && IsData(value))
+            // A property that takes no value takes none from a context or a computation either.
+            if ((value is not SetChangeTerm && IsData(value)) || (property.MaxCount == 0 && values.Length > 0))
             {
                 CheckCount(property, values.Length);
             }
@@ -141,6 +142,12 @@ internal sealed partial class Validation
                 _errors.Add($"Property '{property.Label}' requires at least {property.MinCount} value(s) and cannot be cleared.");
             }
 
+            return;
+        }
+
+        if (property.MaxCount == 0)
+        {
+            CheckCount(property, 1);
             return;
         }
 

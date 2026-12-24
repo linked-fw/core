@@ -120,6 +120,15 @@ internal static class WhereCases
         ["boolean-property-nested"] = () => Person.Select(p => p.Name)
             .Where(p => p.IsRealPerson!.Value && p.Name == "Semmy" || p.Hobby == "Chess" && p.Name == "Jinx"),
         ["boolean-property-not-and"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && !p.IsRealPerson!.Value),
+        ["boolean-property-alone"] = () => Person.Select(p => p.Name).Where(p => p.IsRealPerson!.Value),
+        ["boolean-property-last"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && p.IsRealPerson!.Value),
+        ["boolean-property-last-or"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" || p.IsRealPerson!.Value),
+        ["several-not"] = () => Person.Select(p => p.Name).Where(p => !(p.Friends.Each().Name == "Moa")),
+        ["several-some-neq"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name != "Moa")),
+        ["several-literals-not"] = () => Person.Select(p => p.Name).Where(p => !p.NickNames.Contains("S")),
+        ["several-double-not"] = () => Person.Select(p => p.Name).Where(p => !!p.NickNames.Contains("S")),
+        ["several-not-or"] = () => Person.Select(p => p.Name).Where(p => !(p.NickNames.Contains("S") || p.Name == "Moa")),
+        ["several-not-field"] = () => Person.Select(p => p.NickNames).Where(p => !p.NickNames.Contains("X")),
     };
 
     public static readonly Feature WhereQuantifiersCases = new("where.quantifiers")
@@ -164,6 +173,8 @@ internal static class WhereCases
         ["filtered-earlier"] = () => Person.Select(p => p.Name)
             .Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().Friends.Any(f => f.Name == "Moa")),
         ["outer-alone"] = () => Person.Select(p => p.Name).Where(p => p.Friends.All(_ => p.Name == "Moa")),
+        ["outer-prebuilt"] = () => Person.Select(p => p.Name)
+            .Where(p => p.Friends.Any(f => f.Friends.Any(g => g.Hobby == "Chess" && p.Name == "Moa"))),
     };
 
     public static readonly Feature WhereQuantifierNestingCases = new("where.quantifier-nesting")
@@ -289,6 +300,7 @@ internal static class WhereCases
         ["argument-equals"] = () => Metric.Select(m => m.Count).Where(m => m.Count == m.Scores.Count),
         ["in-filter"] = () => Person.Select(p => p.Friends.Where(f => f.Friends.Count > 1).Each().Name),
         ["filtered"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Name == "Moa").Count() > 1),
+        ["one-of-member"] = () => Metric.Select(m => m.Count).Where(m => new int?[] { m.Scores.Count, 7 }.Contains(m.Count)),
     };
 
     public static readonly Feature WhereSpecialLabelsCases = new("where.special-labels")

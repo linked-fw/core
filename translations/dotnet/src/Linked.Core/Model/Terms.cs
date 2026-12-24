@@ -189,9 +189,9 @@ internal static class Terms
             throw new QueryException("one of its values is null, and a query cannot compute with that. Leave the condition or the field out when you have no value.");
         }
 
-        if (call.Name is "in" or "not-in" && call.Arguments.Skip(1).Any(a => a is CallTerm { Name: "count" }))
+        if (call.Name is "in" or "not-in" && call.Arguments[0] is CallTerm { Name: not "count" } && call.Arguments.Skip(1).Any(a => a is CallTerm { Name: "count" }))
         {
-            throw new QueryException("a list to look in holds values of your own, not the size of a set. Compare the two sizes: p.Age == p.Friends.Count.");
+            throw new QueryException("a computed value cannot be looked for in a list that has the size of a set. Compare the two: p.Name.Length == p.Friends.Count.");
         }
     }
 

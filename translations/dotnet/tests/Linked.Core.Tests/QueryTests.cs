@@ -461,8 +461,11 @@ public class QueryTests
         Expect(p => p.Name!.Length > p.Friends.Count, """[">",["STRLEN",{"@path":"name"}],["count",{"@path":"friends"}]]""");
         Expect(p => p.Name == p.Friends.Count.ToString(), """{"name":["STR",["count",{"@path":"friends"}]]}""");
 
-        // But a list to look in holds values of the program.
-        Refuses(() => Person.Select().Where(p => new[] { p.Friends.Count, 2 }.Contains(p.Name!.Length)), "Compare the two sizes");
+        Expect(p => new[] { p.NickNames.Count }.Contains(p.Friends.Count), """["in",["count",{"@path":"friends"}],["count",{"@path":"nickNames"}]]""");
+        Expect(p => p.Friends.Any(f => new[] { f.Friends.Count.ToString(), "x" }.Contains(f.Name)), """{"friends.some":{"name":{"oneOf":[["STR",["count",{"@path":"friends"}]],"x"]}}}""");
+
+        // But nothing that is computed is looked for in a list with one.
+        Refuses(() => Person.Select().Where(p => new[] { p.Friends.Count, 2 }.Contains(p.Name!.Length)), "Compare the two");
     }
 
     [Fact]
@@ -616,7 +619,8 @@ public class QueryTests
 
         // A single value keeps its context as well.
         ExpectFields(Person.Select(p => new { N = user.Name!.ToUpper() }), """[{"value":["UCASE",{"@ctx":"counted","@path":"name"}],"customKey":"n"}]""");
-        Refuses(() => Person.Select().Where(p => new[] { user.Friends.Count, 2 }.Contains(p.Name!.Length)), "Compare the two sizes");
+        Expect(p => new[] { user.Friends.Count, 2 }.Contains(p.Friends.Count), $$"""["in",["count",{"@path":"friends"}],{{Size}},2]""");
+        Refuses(() => Person.Select().Where(p => new[] { user.Friends.Count, 2 }.Contains(p.Name!.Length)), "Compare the two");
         Refuses(() => Person.Select().OrderBy(p => user.Friends.Count), "cannot be sorted by");
         Refuses(() => Person.Select().OrderBy(p => user.Name), "cannot be sorted by");
         Refuses(() => Person.Select().Where(p => user.BestFriend!.Friends.Count > 1), "own properties only");

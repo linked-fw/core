@@ -20,29 +20,20 @@ public class RoutingTests
             return;
         }
 
-        // This version states core's "rolled back" here, although the store keeps the write. The next one has the rule for libraries.
-        var isKept = id == "routing.transactions/unsupported";
-        if (isKept)
-        {
-            Assert.True(ContractFiles.Read("version.json").GetProperty("contractVersion").GetString() == "1.10.5", "Take this exception out: the case has `library` now.");
-        }
-
-        using var run = new Run(expected.GetProperty("stores"), isKept);
+        using var run = new Run(expected.GetProperty("stores"));
         await run.StepsAsync(expected.GetProperty("steps"));
     }
 
     private sealed class Run : IDisposable
     {
-        private readonly bool _isKept;
         private readonly List<(string Store, string Method, string Query)> _sent = [];
         private readonly Queue<JsonElement> _answers = new();
         private readonly Dictionary<string, Store> _stores;
         private readonly Dictionary<string, LinkedTransaction> _transactions = [];
         private readonly Warnings _warnings = new();
 
-        public Run(JsonElement stores, bool isKept)
+        public Run(JsonElement stores)
         {
-            _isKept = isKept;
             _stores = stores.EnumerateObject().ToDictionary(s => s.Name, s => new Store(s.Name, this, s.Value.TryGetProperty("without", out _))
             {
                 Supports = [.. s.Value.GetProperty("supports").EnumerateArray().Select(f => f.GetString()!)],
@@ -119,6 +110,7 @@ public class RoutingTests
                             _transactions[Text("tx")!] = transaction = begun;
                             _answers.Clear();
                             await StepsAsync(step.GetProperty("steps"));
+                            _warnings.Texts.Clear();
                             exchanges.ForEach(_answers.Enqueue);
                             _sent.Clear();
                             return Text("throws") is { } reason ? throw new IOException(reason) : hasValue ? expected.GetString() : null;
@@ -157,7 +149,7 @@ public class RoutingTests
             Assert.True((step.TryGetProperty("warnings", out var warnings) ? warnings.GetArrayLength() : 0) == _warnings.Texts.Count, string.Join('\n', _warnings.Texts));
 
             // Core says "rolled back" also when a store without transactions keeps a write; a library says that it failed.
-            if ((Text("library") ?? (_isKept && Text("do") == "rollback" ? "failed" : Text("state"))) is { } state)
+            if ((Text("library") ?? Text("state")) is { } state)
             {
                 Assert.Equal(state, transaction!.State.ToString(), ignoreCase: true);
             }

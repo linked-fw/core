@@ -161,6 +161,7 @@ internal static class SelectCases
         ["zero"] = () => Person.Select(p => p.Friends.Select(f => f.Name).Take(0)),
         ["order-path"] = () => Person.Select(p => p.Friends.OrderBy(f => f.BestFriend!.Name).Select(f => f.Name)),
         ["order-outer"] = () => Person.Select(p => p.Friends.OrderBy(f => p.Name).Select(f => f.Name)),
+        ["order-filtered"] = () => Person.Select(p => p.Friends.OrderBy(f => f.Friends.Where(g => g.Name == "Moa")).Select(f => f.Name)),
         ["limit-negative"] = () => Person.Select(p => p.Friends.Select(f => f.Name).Take(-1)),
     };
 
@@ -425,6 +426,8 @@ internal static class SelectCases
         ["other-id"] = () => Person.Select(p => p.Name).InTransaction("t-1").InTransaction("t-2"),
         ["empty-id"] = () => Person.Select(p => p.Name).InTransaction(""),
         ["step-after"] = () => Person.Select(p => p.Name).InTransaction("t-1").Take(3),
+        ["count-after"] = () => Person.Select(p => p.Name).InTransaction("t-1").Count(),
+        ["exists-after"] = () => Person.Select(p => p.Name).InTransaction("t-1").Exists(),
         ["target-after"] = () => Person.Update(p => new Person { Name = "Moa" }).InTransaction("t-1").For(Entity("p1")),
     };
 
@@ -471,6 +474,11 @@ internal static class SelectCases
         ["path-argument"] = () => WithUser(() => Article.Select(a => a.Title).Where(a => a.Title.Contains(QueryContext.Get<Person>("user").Name!))),
         ["path-field"] = () => WithUser(() => Person.Select(p => new { Mine = p.Name, Theirs = QueryContext.Get<Person>("user").Name })),
         ["path-field-other-shape"] = () => WithUser(() => Article.Select(a => new { a.Title, Theirs = QueryContext.Get<Person>("user").Name })),
+        ["path-size"] = () => WithUser(() => Person.Select(p => p.Name).Where(p => p.Friends.Count > QueryContext.Get<Person>("user").Friends.Count)),
+        ["path-size-first"] = () => WithUser(() => Person.Select(p => p.Name).Where(_ => QueryContext.Get<Person>("user").Friends.Count > 1)),
+        ["path-size-other-shape"] = () => WithUser(() => Article.Select(a => a.Title).Where(a => a.WordCount > QueryContext.Get<Person>("user").Friends.Count)),
+        ["sort"] = () => WithUser(() => Person.Select(p => p.Name).OrderBy(_ => QueryContext.Get<Person>("user").Name)),
+        ["sort-computed"] = () => WithUser(() => Person.Select(p => p.Name).OrderBy(p => p.Name == QueryContext.Get<Person>("user").Name)),
         ["quantifier"] = () => WithUser(() => Person.Select(p => p.Name).Where(p => QueryContext.Get<Person>("user").Friends.Any(f => f.Name == "Moa"))),
         ["subjects-unset"] = () => Person.Select(p => p.Name).ForAll(QueryContext.Get("user"), Entity("p1")),
         ["remove-unset"] = () => Person.Update(p => new Person { Friends = p.Friends.Remove(QueryContext.Get<Person>("user")) }).For(Entity("p1")),
@@ -494,6 +502,7 @@ internal static class SelectCases
         ["minus"] = () => Person.Select().Minus<Employee>().MinusHaving(p => p.Hobby).Count(),
         ["context"] = () => Person.Select().For(QueryContext.Get("user")).Count(),
         ["nobody"] = () => Person.Select().For(null).Count(),
+        ["nobody-where"] = () => Person.Select().Where(p => p.Name == "Semmy").For(null).Count(),
         ["one"] = () => Person.Select().One().Count(),
         ["graphs"] = () => Person.Select().From("urn:graph:a").Count(),
         ["graphs-on-count"] = () => Person.Select().Count().From("urn:graph:a", Graphs.Default),
@@ -518,6 +527,8 @@ internal static class SelectCases
             .Skip(10)
             .Take(50)
             .Exists(),
+        ["nobody"] = () => Person.Select().For(null).Exists(),
+        ["nobody-shapeless"] = () => Shape.Select().For(null).Exists(),
         ["subjects"] = () => Person.Select().ForAll(Entity("p1"), Entity("p2")).Exists(),
         ["minus"] = () => Person.Select().Minus<Employee>().Minus(p => p.Name == "Moa").Exists(),
         ["graphs"] = () => Person.Select().From("urn:graph:a").Where(p => p.Name == "Moa").Exists(),

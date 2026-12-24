@@ -69,12 +69,9 @@ public sealed class CatalogTests : IDisposable
                     Assert.Throws<ShapeException>(() => Shapes.Get(Text(step, "shape")));
                     return;
                 case "shape":
-                    // The case has the type of Shape for NodeShape too, although NodeShape declares its own: the list it is made from has both.
-                    var shape = Shapes.Get(Text(step, "shape"));
                     Assert.Equal(
-                        step.GetProperty("value").EnumerateObject().Select(p => (p.Name, p.Value.GetString()!)).Where(IsClear).Order(),
-                        shape.AllProperties.Select(p => (p.Label, p.Id)).Where(IsClear).Order());
-                    bool IsClear((string Label, string Id) property) => property.Label != "type" || shape.Type != typeof(NodeShape);
+                        step.GetProperty("value").EnumerateObject().Select(p => (p.Name, p.Value.GetString()!)).Order(),
+                        Shapes.Get(Text(step, "shape")).AllProperties.Select(p => (p.Label, p.Id)).Order());
                     return;
                 case "active":
                     Assert.Equal(step.GetProperty("value").GetString(), ShapeCatalog.Current?.Name);

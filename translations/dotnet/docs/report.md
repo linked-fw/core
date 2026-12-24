@@ -1,5 +1,5 @@
 ---
-summary: The .NET library `Linked.Core` - shapes as attributed classes, ontologies as constants, typed queries that write the wire JSON of contract 1.10.5, routing over several stores, the remote store, configuration and shape catalogs. What it covers, how it was checked, and the decisions behind it.
+summary: The .NET library `Linked.Core` - shapes as attributed classes, ontologies as constants, typed queries that write the wire JSON of contract 1.10.6, routing over several stores, the remote store, configuration and shape catalogs. What it covers, how it was checked, and the decisions behind it.
 packages: [core]
 ---
 
@@ -129,8 +129,8 @@ var people = await Person
 What does not fit the shape is refused before anything is sent: `Property 'name' must be at least 1 character(s), but was given 0.`
 
 - **What is in it:** the DSL, ontologies and prefixes, typed results, `LinkedStorage` with routing and transactions, `RemoteDataset`, stores from a file, shape catalogs, and the list, Turtle, hash and sync of shapes, each package as a graph in the store its shapes belong to. [`FEATURES.md`](../FEATURES.md) has the table.
-- **Coverage of the JSON:** contract 1.10.5. All 1244 `dsl` cases: 1220 are written in C#, 22 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 179 `shapes` cases: 178, and one that does not compile. No case with a JSON form is missing.
-- **Coverage of the rest:** the 474 cases for stores, results, routing, ontologies, configuration, catalogs and the sync of shape graphs: 465 pass. 4 are calls C# cannot write, and 5 read a query back from JSON, which the library does not do. The 82 cases for Turtle data and the sync of ontologies come with that part.
+- **Coverage of the JSON:** contract 1.10.6. All 1268 `dsl` cases: 1244 are written in C#, 22 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 179 `shapes` cases: 178, and one that does not compile. No case with a JSON form is missing.
+- **Coverage of the rest:** the 494 cases for stores, results, routing, ontologies, configuration, catalogs and the sync of shape graphs: 484 pass. 4 are calls C# cannot write, and 6 read a query back from JSON, which the library does not do. The 82 cases for Turtle data and the sync of ontologies come with that part.
 - **Checks:** the suite compares bytes, runs the store against a real HTTP server, runs the example as a program, and compiles and runs the README.
 - **Not in this PR:** the package is not published. The sync of ontologies comes later, with a reader of Turtle.
 
@@ -174,7 +174,7 @@ To review, start with the example and the [README](../README.md), then `Translat
 | a store of the file is imported by its name | own kinds are given in code, by name; an unknown name is refused | A name in a file must not load code |
 | `"config": null` is read as nothing | refused | It is a mistake in the file |
 | `ShapeCatalog.with` is synchronous | `ShapeCatalog.With` holds through `await`; `catalog.Open(iri)` needs no scope | A request in .NET is an async flow |
-| after a rollback the state is `rolledBack`, also when a store without transactions keeps a write | `Failed`, when a write was kept or may have been. Reads and refused writes leave `RolledBack` | A program must not believe that nothing was written |
+| after a rollback the state is `rolledBack`, also when a store without transactions keeps a write | `Failed`, when a write was kept or may have been, as when it was cancelled or its answer cannot be read. Reads and a first write that is refused leave `RolledBack` | A program must not believe that nothing was written |
 | `{added, removed}` in the answer of an update | `ChangedSet`, from `row.Get<ChangedSet>("friends")` or `row["friends"]` | The values have the type of the property |
 | in a catalog, a class reads the shape of its IRI from the catalog | refused | The properties of the class would not be those of the shape |
 | a broken shape in a catalog fails when it is used | the catalog is refused when it is read: no label, two of one label, a cycle | The mistake is in the data, not in the query |
@@ -196,7 +196,7 @@ To review, start with the example and the [README](../README.md), then `Translat
 - **`Take(5).Count()` counts everything**, as core does (`count/projection-dropped`); the README says so. `Take` after `One` writes its number, as core does; the answer is one node anyway. A `Skip` that leaves nothing of the page, `One().Skip(1)`, is refused.
 - **Refused as only C# knows it:** order and arithmetic on an enum, a set with a comparer of its own, two fields that get one name.
 - **Refused in a shape:** `[Property]` on a property that is not public or is static, `[Shape]` on a generic class, and an assembly that loads only in part: without its other shapes, a sync that removes orphans would delete them from the store.
-- **Refused, with the fix in the message:** a boolean property alone as a condition where core refuses it (`p.Active && …` is accepted, `… && p.Active` is not), a size in a list to look in, a set inside text, an empty field name, a target and a filter on one update, expressions too deep for the stack, whole-number division and casts that cut off a fraction, a `long` a double cannot hold, `NaN` and infinity (core writes `null`), a filter in a condition anywhere but right before `Any`, `All` or `Contains`.
+- **Refused, with the fix in the message:** a boolean property alone as a condition where core refuses it (`p.Active && …` is accepted, `… && p.Active` is not), a computed value looked for in a list with a size, a set inside text, an empty field name, a target and a filter on one update, expressions too deep for the stack, whole-number division and casts that cut off a fraction, a `long` a double cannot hold, `NaN` and infinity (core writes `null`), a filter in a condition anywhere but right before `Any`, `All` or `Contains`.
 - **Time.** `DateTime.UtcNow` is read when the query is built; `Expr.Now()` is the store's clock. A `DateTime` without a kind is UTC.
 - **A sub-select sorts by one property of its own members**; the wire has no other form.
 - **Trimming and native AOT are not claimed**: shapes and expressions are read by reflection.
@@ -269,16 +269,13 @@ Each is a query core refuses as well. `NotExpressible.cs` has the C# and the com
 - Against contract 1.10.4, 490 random shapes in seven runs, with inheritance, long and nested paths, constraints and odd text: the Turtle, the generated constraints, the hash and the envelopes of a sync are the same for 475. One is refused by both. The other 14 have a property that core refuses, or inherit one, and were not compared. This found a limit of ten levels on nested data, which refused long paths; it is gone.
 - About 200,000 numbers and all 65,536 UTF-16 code units are written as `JSON.stringify` writes them.
 
-- The 109 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 108 give the same rows. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either. The example runs against it as well. So did the sync of its shapes as graphs, twice, before this version: the second time nothing is written.
+- The 120 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 119 give the same rows. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either. The example runs against it as well. So did the sync of its shapes as graphs, twice, before this version: the second time nothing is written.
 
 These comparisons were scripts, and are not in the repository.
 
 ### Found in the contract
 
 - `fixtures.counts/count-by-context-subject` needs the context `user` to be the entity `p3`; the contract does not say so. The test sets it.
-- `routing.transactions/unsupported` says `rolledBack` although the store keeps the write. The next version has the rule for libraries, so the test expects `Failed` for this one case, and fails as soon as another version is pinned.
-- The made-up answers to `create/with-id` in the routing cases have another id than the query asked for, so that id is checked only for a `RemoteDataset`.
-- `catalogs.contents/built-in-given` has the `type` of `Shape` for `NodeShape`, although `NodeShape` declares its own and `getPropertyShape` finds that. The test does not compare it.
 
 ### Open
 

@@ -447,7 +447,7 @@ public sealed class RemoteDataset : IDataset
         }
 
         return CanBeSent(user.Token) && CanBeSent(user.Proof) ? user
-            : throw new DatasetException($"{this}: {nameof(UserToken)} gave a token or a proof with a character that no header can hold. Nothing was sent.") { IsSent = false };
+            : throw new DatasetException($"{this}: {nameof(UserToken)} gave a token or a proof with a character that no header can hold. Nothing was sent.");
     }
 
     /// <summary>A server may repeat what it was sent, as it was or encoded, and may send what does harm in a log.</summary>

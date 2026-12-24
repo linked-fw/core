@@ -100,8 +100,7 @@ internal static class ContextValues
         if (ahead.TokenType != JsonTokenType.EndObject)
         {
             throw new DatasetException(
-                $"The query reads a property of the context \"{name}\", which a data server cannot do: its contexts are its own. Read the value first and use it in the query.")
-            { IsSent = false };
+                $"The query reads a property of the context \"{name}\", which a data server cannot do: its contexts are its own. Read the value first and use it in the query.");
         }
 
         reader = ahead;

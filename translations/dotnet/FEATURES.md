@@ -27,7 +27,7 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | select.all | done | `SelectAll()` · `p.Friends.SelectAll()` | 9 | `SelectCases` |
 | select.inline-filter | done | `p.Friends.Where(f => f.Hobby == "Chess").Each().Name` | 23 + 1 | `SelectCases` |
 | select.size | done | `p.Friends.Count` | 7 | `SelectCases` |
-| select.nested-paging | done | `p.Friends.OrderBy(f => f.Name).Skip(10).Take(5).Select(f => f.Name)` | 13 | `SelectCases` |
+| select.nested-paging | done | `p.Friends.OrderBy(f => f.Name).Skip(10).Take(5).Select(f => f.Name)` | 14 | `SelectCases` |
 | select.cast | done | `p.Pets.OfType<Dog>().Select(d => d.GuardDogLevel)` · `((Dog)p.FirstPet!).GuardDogLevel` | 16 | `SelectCases` |
 | select.type | done | `p.Types()` | 13 | `SelectCases` |
 | select.preload | done | `p.BestFriend.PreloadFor(card)` · `Preload(p => p.BestFriend, card)` | 8 | `SelectCases` |
@@ -39,21 +39,21 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | select.builder | done | `Person.Select(["name", "friends.name"])` · `Shapes.Open(iri).Select(["name"])` | 14 | `SelectCases` |
 | select.combinations | done | the methods above, in any order | 17 | `SelectCases` |
 | select.list-refusals | done | a.Keywords is selected whole · anything else is refused | 6 | `SelectCases` |
-| transactions | done | `InTransaction("t-1")` | 10 | `SelectCases` |
+| transactions | done | `InTransaction("t-1")` | 12 | `SelectCases` |
 | where.equals | done | `p.Name == "Moa"` · `p.BestFriend == Node.Ref("ex:jinx")` | 22 | `WhereCases` |
 | where.implicit-some | done | `p.Friends.Each().Name == "Moa"` · `p.NickNames.Contains("Mo")` | 7 | `WhereCases` |
 | where.compare | done | `p.BirthDate >= date` · `p.Name.CompareTo("M") > 0` | 21 | `WhereCases` |
 | where.one-of | done | `names.Contains(p.Name)` · `Expr.NotOneOf(p.Name, "Moa", "Jinx")` | 15 | `WhereCases` |
-| where.logic | done | `a && b` · `a \|\| b` · `!a` | 23 | `WhereCases` |
-| where.quantifiers | done | `p.Friends.Any(f => …)` · `p.Friends.All(f => …)` · `!p.Friends.Any(f => …)` | 35 + 1 | `WhereCases` |
+| where.logic | done | `a && b` · `a \|\| b` · `!a` | 32 | `WhereCases` |
+| where.quantifiers | done | `p.Friends.Any(f => …)` · `p.Friends.All(f => …)` · `!p.Friends.Any(f => …)` | 36 + 1 | `WhereCases` |
 | where.quantifier-nesting | done | `p.Friends.Any(f => f.Pets.All(d => …))` | 13 | `WhereCases` |
 | where.quantifier-logic | done | `p.Friends.Any(f => …) && p.Name == "Moa"` | 18 | `WhereCases` |
 | where.cast | done | `p.Pets.OfType<Dog>().Any(d => d.GuardDogLevel > 2)` | 14 | `WhereCases` |
 | where.existence | done | `p.Hobby != null` · `p.Hobby == null` | 7 | `WhereCases` |
 | where.terms | done | `Expr.IsIri(p)` · `Expr.IsLiteral(p.Name)` | 7 | `WhereCases` |
-| where.size | done | `p.Friends.Count > 2` | 26 | `WhereCases` |
+| where.size | done | `p.Friends.Count > 2` | 27 | `WhereCases` |
 | where.special-labels | done | `Select(["name"])` · `p.Get<string>("name")` | 3 | `WhereCases` |
-| context | done | `p.BestFriend == QueryContext.Get("user")` · `QueryContext.Set("user", id)` | 41 | `SelectCases` |
+| context | done | `p.BestFriend == QueryContext.Get("user")` · `QueryContext.Set("user", id)` | 46 | `SelectCases` |
 | expr.arithmetic | done | `m.Score * 2 + 1` · `Math.Round(m.Rating.Value)` · `Math.Pow(x, 2)` | 18 | `ExpressionCases` |
 | expr.compare | done | `new { IsLong = p.Name.Length > 10 }` | 11 | `ExpressionCases` |
 | expr.string | done | `p.Name.ToUpper()` · `p.Name + "!"` · `p.Name.StartsWith("M")` · `Regex.IsMatch(p.Name, "^m", RegexOptions.IgnoreCase)` | 21 | `ExpressionCases` |
@@ -79,10 +79,10 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | upsert | done | `Person.Upsert(_ => new Person { Name = "Moa" }).For("ex:moa")` | 6 + 2 | `MutationCases` |
 | delete | done | `Person.Delete("ex:moa")` · `DeleteWhere(p => …)` · `DeleteAll()` | 16 + 3 | `MutationCases` |
 | delete.shapeless | done | `Shape.Delete("ex:moa")` | 4 + 3 | `MutationCases` |
-| validation | done | `ToJson() throws ShapeValidationException, with every problem` | 35 | `MutationCases` |
+| validation | done | `ToJson() throws ShapeValidationException, with every problem` | 37 | `MutationCases` |
 | validation.patterns | done | `[Property("ex:code", Pattern = @"^\w+$", PatternFlags = "iu")]` | 25 | `MutationCases`, `PatternTests` |
-| count | done | `Person.Count()` · `Person.Select().Where(p => …).Count()` | 16 | `SelectCases` |
-| ask | done | `Person.Exists("ex:moa")` · `Where(p => …).Exists()` · `Shape.Exists("ex:moa")` | 13 | `SelectCases` |
+| count | done | `Person.Count()` · `Person.Select().Where(p => …).Count()` | 17 | `SelectCases` |
+| ask | done | `Person.Exists("ex:moa")` · `Where(p => …).Exists()` · `Shape.Exists("ex:moa")` | 15 | `SelectCases` |
 | group-by | done | `Person.Select().GroupBy(p => p.Hobby).Where(g => g.Count() > 1).Select(g => new { Hobby = g.Key, N = g.Count() })` | 38 | `GroupCases` |
 | group-by.refusals | done | a row holds keys and aggregates only | 16 + 1 | `GroupCases` |
 | triples | done | `Triples.ForNode("ex:moa").WithPredicate("ex:knows")` · `Graph.ReadContent<DraftGraph>(iri)` | 16 + 1 | `GraphCases` |

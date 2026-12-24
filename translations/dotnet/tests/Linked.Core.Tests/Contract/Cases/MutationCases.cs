@@ -232,6 +232,8 @@ internal static class MutationCases
             .For(Entity("a1")),
         ["too-many"] = () => Person.Create(new NodeData { { "name", new[] { "a", "b" } } }),
         ["disallowed"] = () => PressReleaseShape.Update(p => new PressReleaseShape { LegacyId = "x" }).For(Entity("r1")),
+        ["disallowed-computed"] = () => PressReleaseShape.Update(p => new PressReleaseShape { LegacyId = Expr.Now().ToString() }).For(Entity("r1")),
+        ["disallowed-context"] = () => PressReleaseShape.Update(new NodeData { { "legacyId", QueryContext.Get("user") } }).For(Entity("r1")),
         ["literal-for-relation"] = () => Person.Create(new NodeData { { "bestFriend", "Moa" } }),
         ["node-for-literal"] = () => Person.Create(new NodeData { { "name", Entity("p1") } }),
         ["string-for-integer"] = () => Metric.Create(new NodeData { { "count", "1" } }),
