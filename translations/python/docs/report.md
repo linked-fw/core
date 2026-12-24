@@ -133,7 +133,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 | Run | Tests |
 | --- | --- |
-| Pinned contract 1.10.4, as in the workflow | 1942 passed; the cases of the new layers are skipped |
+| Pinned contract 1.10.4 | 1942 passed; the cases of the new layers are skipped |
 | The newer contract, with the cases of the new layers | 2321 passed |
 
 | Cases of contract 1.10.4 | Count |
@@ -216,7 +216,7 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 ### Open points
 
 - Ontology sync is not started: writing ontologies and shapes as whole graphs, with the settings `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`. `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
-- The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it, as in the workflow, they are skipped until the pin moves.
+- The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it they are skipped. The workflow of the pull request tests the merge with the newer contract, so six tests fail there until the pin moves: the lock, the list of features and the new shape `Sparse`.
 - The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
 - In the contract, `catalogs.contents/built-in-given` gives the property `type` of `NodeShape` the IRI of `Shape.type`, while `shapes.json` has `NodeShape.type`.
 - `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes.
