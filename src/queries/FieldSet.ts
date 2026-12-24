@@ -10,7 +10,7 @@ import {
   getQueryShapeClass,
 } from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
-import {startOf, toExpressionNode, type QueryBuilderObject, type WherePath} from './SelectQuery.js';
+import {refuseInlineFilter, startOf, toExpressionNode, type QueryBuilderObject, type WherePath} from './SelectQuery.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {isExpressionNode, ExpressionNode} from '../expressions/ExpressionNode.js';
 import {encodeValueExpr, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
@@ -536,6 +536,7 @@ export class FieldSet<R = any, Source = any> {
             "is a path of another node. Use one property of the callback's own argument.",
         );
       }
+      refuseInlineFilter(result as QueryBuilderObject, 'the orderBy of a nested select');
       return {propertyShapeId: terminal.id, direction};
     });
   }

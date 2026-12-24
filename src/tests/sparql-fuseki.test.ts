@@ -1164,6 +1164,17 @@ describeFuseki('Fuseki SELECT — quantifiers and aggregates', () => {
     expect(findRowById(rows, 'p4')).toBeUndefined();
   });
 
+  // Run in process too: several-values-and-quantifiers.test.ts.
+  test.each([
+    ['some member with more than one', (p: any) => p.friends.some((f: any) => f.friends.size().gt(1)), ['p1']],
+    ['some member with none', (p: any) => p.friends.some((f: any) => f.friends.size().equals(0)), ['p1', 'p2']],
+    ['every member with none', (p: any) => p.friends.every((f: any) => f.friends.size().equals(0)), ['p2', 'p3', 'p4']],
+    ['no member with one or more', (p: any) => p.friends.none((f: any) => f.friends.size().gte(1)), ['p2', 'p3', 'p4']],
+  ] as [string, (p: any) => any, string[]][])('a count inside a quantifier: %s', async (_name, where, expected) => {
+    const rows = (await new FusekiStore(FUSEKI_BASE_URL, DATASET_NAME).readQuery(Person.select().where(where))) as ResultRow[];
+    expect(rows.map((row) => row.id.replace(ENT, '')).sort()).toEqual(expected);
+  });
+
   test('countEquals — a condition on a count', async () => {
 
     const {sparql, ir, results} = await runSelect('countEquals');

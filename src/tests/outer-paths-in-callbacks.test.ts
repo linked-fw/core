@@ -57,6 +57,16 @@ describe('a path of an outer node is refused', () => {
   });
 });
 
+test('in a prebuilt condition too, at any depth', () => {
+  const nested = (condition: (p: any, f: any) => unknown) => () => where((p) => p.friends.some((f: any) => condition(p, f)));
+  expect(nested((p, f) => f.friends.some(p.name.equals('Moa')))).toThrow(outer);
+  expect(nested((p, f) => f.friends.none(p.friends.some((g: any) => g.name.equals('Moa'))))).toThrow(outer);
+  expect(nested((p, f) => f.friends.some((g: any) => g.friends.some(p.name.equals('Moa'))))).toThrow(outer);
+  expect(nested((_p, f) => f.friends.some(f.name.equals('Moa')))).toThrow(outer);
+  // A failed callback leaves nothing behind for the next query.
+  expect(where((p) => p.friends.some((f: any) => f.name.equals('Moa')))).toEqual({'friends.some': {name: 'Moa'}});
+});
+
 describe('what the member callback may still use', () => {
   test('its own paths, casts and nested quantifiers', () => {
     expect(where((p) => p.friends.some((f: any) => f.name.equals(f.hobby)))).toEqual({

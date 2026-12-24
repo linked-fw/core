@@ -92,8 +92,9 @@ export function resolvedId(ref: NodeReferenceValue): string {
  * whose target is lost reads or writes other nodes. A context itself has its id and passes.
  */
 export function targetRef<T extends NodeReferenceValue>(ref: T): T {
-  const {property} = ref as {property?: {label: string}};
-  if (property?.label !== undefined) {
+  const {id, property} = ref as {id?: unknown; property?: {label: string}};
+  // A plain node can have a field named `property` too, beside its id.
+  if (typeof id !== 'string' && property?.label !== undefined) {
     throw new Error(`"${property.label}" of a query context is no target: a query's target is an id or a query context itself.`);
   }
   return ref;

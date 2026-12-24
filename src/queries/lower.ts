@@ -202,6 +202,9 @@ function lowerShapelessDelete(spec: DeleteLowerSpec): IRDeleteQuery {
 const resolvedSubject = (subject: unknown): unknown =>
   isLinkedInstance(subject, PendingQueryContext) ? {id: resolveContextId(subject.contextName, true)!} : subject;
 
+/** The same for `.forAll([…])`: a context that is not set would leave a gap among the ids. */
+const resolvedSubjects = (subjects: unknown[] | undefined): unknown[] | undefined => subjects?.map(resolvedSubject);
+
 /**
  * Lower an ask to its canonical IR.
  *
@@ -236,7 +239,7 @@ function lowerAsk(input: RawAskInput): IRAskQuery {
     entries: [],
     shape: input.shape,
     subject: resolvedSubject(subject),
-    subjects: input.subjects,
+    subjects: resolvedSubjects(input.subjects),
     where: input.where,
     minusEntries: input.minusEntries,
   });
@@ -299,7 +302,7 @@ function lowerCount(input: RawCountInput): IRCountQuery {
     entries: [],
     shape: input.shape,
     subject,
-    subjects: input.subjects,
+    subjects: resolvedSubjects(input.subjects),
     where: input.where,
     minusEntries: input.minusEntries,
   });

@@ -386,11 +386,13 @@ function aggregatedValues(
   const triples: SparqlTriple[] = [];
   for (const arg of expr.aggregate.args) processExpressionForProperties(arg, own, triples);
   for (const triple of triples) inner = joinNodes(inner, propertyBlock(triple, own));
+  // What a filter reads limits the members, not the values counted of them.
+  const ofFilters = own.scope();
   for (const filter of filters) {
     const reads: SparqlTriple[] = [];
-    processExpressionForProperties(filter, own, reads);
-    for (const triple of reads) inner = wrapOptional(inner!, propertyBlock(triple, own));
-    inner = {type: 'filter', expression: convertCondition(filter, own), inner: inner!};
+    processExpressionForProperties(filter, ofFilters, reads);
+    for (const triple of reads) inner = wrapOptional(inner!, propertyBlock(triple, ofFilters));
+    inner = {type: 'filter', expression: convertCondition(filter, ofFilters), inner: inner!};
   }
   registry.include(own);
   return {values: inner!, expression: convertExpression(expr.aggregate, own, [])};
@@ -763,8 +765,11 @@ function routedPathsTheStoredWay(
     // A literal value has no graph of its own (a path to it that passes through another node:
     // backlog 073).
     if (findPropertyShapeById(property)?.nodeKind?.id === shacl.Literal.id) continue;
-    const to = registry.bindings().find((b) => b.alias === sourceAlias && b.property === property)?.variable;
-    if (to) links.push({from: sourceAlias, property, to, ...(pathExpr ? {pathExpr} : {})});
+    // Several, when a count or an EXISTS binds the property for itself.
+    for (const b of registry.bindings()) {
+      if (b.alias !== sourceAlias || b.property !== property || links.some((link) => link.to === b.variable)) continue;
+      links.push({from: sourceAlias, property, to: b.variable, ...(pathExpr ? {pathExpr} : {})});
+    }
   }
   // The graphs of each end. A node the scoper has no set for (one bound only inside `EXISTS` or
   // `MINUS`, which it reads in every graph) is judged by its link, as a mutation's linked node is
@@ -1284,7 +1289,9 @@ export function selectToAlgebra(
   // 5b. MINUS patterns — wrap algebra in SparqlMinus for each minus pattern
   for (const pattern of query.patterns) {
     if (pattern.kind === 'minus') {
-      let minusAlgebra = convertExistsPattern(pattern.pattern, registry);
+      // Evaluated apart from the query, with which it shares the subject only.
+      const inner = registry.scope();
+      let minusAlgebra = convertExistsPattern(pattern.pattern, inner);
       if (pattern.filter) {
         // The condition's own traversals; when it can hold without any, the instance is matched by its type.
         const traversals = traversePatternsOf(pattern.pattern);
@@ -1292,10 +1299,10 @@ export function selectToAlgebra(
           traversals.length === 0 ? minusAlgebra
             : requiredTraversals(requiredBindings(pattern.filter), new Map(traversals.map((t) => [t.to, t]))).size > 0
               ? {type: 'bgp', triples: []}
-              : {type: 'bgp', triples: requiredTriples},
+              : convertExistsPattern(query.root, inner),
           pattern.filter,
           traversals,
-          registry,
+          inner,
         );
       }
       algebra = {type: 'minus', left: algebra, right: minusAlgebra};
@@ -2001,7 +2008,7 @@ function processExpressionForProperties(
       );
       break;
     case 'in_expr':
-      // The tested value binds a property; list elements are constants.
+      // What an element of the list reads stays optional: another element may match.
       processExpressionForProperties(
         expr.value,
         registry,
@@ -2009,6 +2016,9 @@ function processExpressionForProperties(
         requiredPropertyTriples,
         requiredPropertyKeys,
       );
+      for (const element of expr.source.list) {
+        processExpressionForProperties(element, registry, optionalPropertyTriples, requiredPropertyTriples, requiredPropertyKeys);
+      }
       break;
     case 'logical_expr':
       for (const sub of expr.expressions) {
@@ -2117,7 +2127,7 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
     case 'context_property_expr':
       return new Set([bindingKey(contextAliasKey(resolvedContextIri(expr.contextIri, expr.contextName)), expr.property)]);
     case 'in_expr':
-      // The tested value must be bound; list elements are constants.
+      // The tested value must be bound; an element of the list need not be, as another may match.
       return requiredBindings(expr.value);
     case 'binary_expr':
       return mergeKeySets(requiredValues(expr.left), requiredValues(expr.right));
@@ -2402,9 +2412,13 @@ function convertExpression(
       const others = traversals.filter((t) => !onPath.has(t.to));
       const inner = registry.scope();
       const aggregates = entityAggregatesIn(filter);
-      let node: SparqlAlgebraNode = path.length > 0 ? {type: 'bgp', triples: path.map(buildTraverseTriple)}
-        : aggregates.length === 0 && requiresTripleOf(member, filter, others) ? {type: 'bgp', triples: []}
-        : convertExistsPattern({kind: 'join', patterns: shapeScansOf(expr.pattern)}, registry);
+      const scans = shapeScansOf(expr.pattern);
+      const typed = () => convertExistsPattern({kind: 'join', patterns: scans}, registry);
+      let node: SparqlAlgebraNode;
+      if (path.length > 0) {
+        node = {type: 'bgp', triples: path.map(buildTraverseTriple)};
+        if (scans.length > 0) node = joinNodes(node, typed());
+      } else node = aggregates.length === 0 && requiresTripleOf(member, filter, others) ? {type: 'bgp', triples: []} : typed();
       if (aggregates.length > 0) {
         node = memberAggregateBlock(aggregates, node, [...path.map((t) => t.from), member], inner);
         for (const {alias} of aggregates) inner.setBlock(alias, node);
@@ -3046,6 +3060,27 @@ function mutationTraversals(query: {
   return [...(query.traversalPatterns ?? []), ...traverseNodesIn([query.wherePatterns, query.where])];
 }
 
+/**
+ * The relations over a complex path that a write's condition reads as values (`w.articles.size()` over
+ * `^author`), each to the variable its triple binds.
+ */
+function complexLinksReadAsValues(algebra: SparqlAlgebraNode, where: IRExpression | undefined): MutationTraversal[] {
+  const out: MutationTraversal[] = [];
+  for (const read of propertyExpressionsIn(where)) {
+    const link = {from: read.sourceAlias, property: read.property, ...(read.pathExpr ? {pathExpr: read.pathExpr} : {})};
+    if (!complexPathOf({...link, to: ''}) || findPropertyShapeById(read.property)?.nodeKind?.id === shacl.Literal.id) continue;
+    const predicate = JSON.stringify(buildPredicateTerm(read));
+    mapAlgebraTriples(algebra, (t) => {
+      if (
+        t.subject.kind === 'variable' && t.subject.name === read.sourceAlias && t.object.kind === 'variable' &&
+        JSON.stringify(t.predicate) === predicate
+      ) out.push({...link, to: t.object.name});
+      return t;
+    });
+  }
+  return out;
+}
+
 /** Every `traverse` pattern in `value` (an IR query, or part of one), at any depth, in order. */
 function traverseNodesIn(value: unknown): MutationTraversal[] {
   const out: MutationTraversal[] = [];
@@ -3256,7 +3291,7 @@ function readLinkedNodesInTheirGraphs(
   options: SparqlCompileOptions | undefined,
 ): SparqlDeleteInsertPlan {
   if (!options?.routing) return plan;
-  const traversals = mutationTraversals(query);
+  const traversals = [...mutationTraversals(query), ...complexLinksReadAsValues(plan.whereAlgebra, query.where)];
   const linked = linkedGraphSets(traversals, subjectAliases, options.routing);
   const subjectGraph = planSubjectGraph(plan);
   // A query context's node may be of any shape, so it is read wherever the routing writes, as in a select.

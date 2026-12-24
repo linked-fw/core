@@ -48,6 +48,7 @@ import {isContextRefJSON, resolveContextId} from './ContextRef.js';
 import {assertWireVersion} from './wireVersion.js';
 import {isGraphIri} from './graphQuery.js';
 import {
+  assertMutationTarget,
   decodeNodeDataToRaw,
   readKeepIncoming,
   type InboundMutationOptions,
@@ -209,6 +210,7 @@ export function lowerMutationJSON(
   options?: InboundMutationOptions,
 ): IRCreateQuery | IRUpdateQuery | IRDeleteQuery {
   assertWireVersion(json.v);
+  if (json.op !== 'create') assertMutationTarget(json);
   switch (json.op) {
     case 'create': {
       const shape = requireShape(json.shape);
@@ -248,8 +250,7 @@ export function lowerMutationJSON(
       let where: IRExpression | undefined;
       let wherePatterns: IRGraphPattern[] | undefined;
       if (json.mode === 'where') {
-        if (!json.where) throw new Error('update mode "where" requires a where clause');
-        ({where, wherePatterns} = lowerWhere(shape, json.where));
+        ({where, wherePatterns} = lowerWhere(shape, json.where!));
       }
       return buildCanonicalUpdateWhereMutationIR({shape, updates, where, wherePatterns});
     }

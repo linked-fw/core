@@ -1,6 +1,11 @@
 import {beforeEach, describe, expect, test} from '@jest/globals';
 import {literal, namedNode, quad} from 'oxigraph';
 import {Employee, Person} from '../test-helpers/query-fixtures';
+import {Person as LivePerson} from '../test-helpers/live-fixtures';
+import {Shape} from '../shapes/Shape';
+import {literalProperty, objectProperty} from '../shapes/SHACL';
+import {mapSparqlSelectResult} from '../sparql/resultMapping';
+import {linkedPackage} from '../utils/Package';
 import {OxigraphStore, type Value} from '../test-helpers/OxigraphStore';
 import {InMemoryDataset} from '../memory/InMemoryDataset';
 import {getQueryContext, setQueryContext} from '../queries/QueryContext';
@@ -10,7 +15,22 @@ import {deleteWhereToSparql, selectToSparql, updateWhereToSparql} from '../sparq
 import {setShapeGraphs} from '../utils/graphRouting';
 import {graphs} from '../ontologies/graphs';
 
+const {linkedShape} = linkedPackage('several-values-test');
+
+/** Its labels are the names the lowering gives to computed fields. */
+@linkedShape
+class ThingWithExpr extends Shape {
+  static targetClass = {id: 'https://example.org/expr/Thing'};
+  @literalProperty({path: {id: 'https://example.org/expr/expr'}, maxCount: 1}) get expr(): string { return ''; }
+  @literalProperty({path: {id: 'https://example.org/expr/agg'}, maxCount: 1}) get agg(): string { return ''; }
+  @objectProperty({path: {id: 'https://example.org/expr/part'}, shape: ThingWithExpr}) get parts(): ThingWithExpr[] { return []; }
+}
+
 const P = Person as any;
+const LIVE_PERSON = (LivePerson as any).targetClass.id;
+const livePath = (label: string) => (LivePerson.shape.propertyShapes.find((s: any) => s.label === label) as any).path.id as string;
+const LIVE_AGE = livePath('age');
+const LIVE_FRIEND = livePath('friends');
 const PROP = 'https://example.org/props/';
 const PERSON = 'https://example.org/types/Person';
 const node = (name: string) => ({id: `linked://tmp/entities/${name}`});
@@ -90,6 +110,101 @@ describe('counts beside a sub-select that holds only counts', () => {
     const row = await ann((p) => [p.name, p.friends.where((f: any) => f.name.equals('Moa').or(f.bestFriend.name.equals('Moa'))).size()]);
     expect(row.friends).toBe(1);
   });
+});
+
+test('counts inside a quantifier are those of the member (live: sparql-fuseki.test.ts)', async () => {
+  store = new OxigraphStore();
+  add('p1', {hasFriend: [node('p2'), node('p3')]});
+  add('p2', {hasFriend: [node('p3'), node('p4')]});
+  add('p3', {});
+  add('p4', {});
+  expect(await found((p) => p.friends.some((f: any) => f.friends.size().gt(1)))).toEqual(['p1']);
+  expect(await found((p) => p.friends.some((f: any) => f.friends.size().equals(0)))).toEqual(['p1', 'p2']);
+  expect(await found((p) => p.friends.every((f: any) => f.friends.size().equals(0)))).toEqual(['p2', 'p3', 'p4']);
+  expect(await found((p) => p.friends.none((f: any) => f.friends.size().gte(1)))).toEqual(['p2', 'p3', 'p4']);
+});
+
+describe('a filter on a member limits the members, not what is counted of them', () => {
+  const byNickName = (p: any) => p.friends.where((f: any) => f.nickNames.equals('n1'));
+  beforeEach(() => add('dan', {hasFriend: [node('ann'), node('bob')]}));
+  test.each([
+    ['in a sub-select', (p: any) => byNickName(p).select((f: any) => ({n: f.nickNames.size()})), {friends: [{id: node('ann').id, n: 2}]}],
+    ['beside a computed field', (p: any) => byNickName(p).select((f: any) => ({n: f.nickNames.size(), l: f.name.strlen()})), {friends: [{id: node('ann').id, n: 2, l: 3}]}],
+    ['through the relation', (p: any) => byNickName(p).nickNames.size(), {nickNames: 2}],
+    ['of the relation itself', (p: any) => byNickName(p).size(), {friends: 1}],
+  ] as [string, (p: any) => any, object][])('%s', async (_name, fields, answer) => {
+    expect(await P.select(fields).for(node('dan')).exec(store)).toEqual({id: node('dan').id, ...answer});
+  });
+});
+
+test('a negated comparison with several values of a query context holds when none of them fits', async () => {
+  setQueryContext('reader126', node('ann'), Person);
+  add('n1', {name: 'n1'});
+  add('n2', {name: 'n2'});
+  const reader = getQueryContext('reader126') as any;
+  const where = (p: any) => p.name.equals(reader.nickNames).not();
+  expect(await found(where)).toEqual(['ann', 'bob', 'cid', 'moa']);
+  await P.delete().where(where).exec(store);
+  // Ann is gone from here on, with her nicknames; the people named like one stay.
+  expect(await found((p) => p.name.isDefined())).toEqual(['n1', 'n2']);
+});
+
+describe('what stands beside each other is read apart', () => {
+  test('MINUS reads its own values of a property that is also selected', async () => {
+    const left = async (fields: (p: any) => any) =>
+      (await P.select(fields).minus((p: any) => p.hobby.equals('Chess').not()).exec(store)).map((row: any) => short(row.id));
+    expect(await left((p) => [p.name, p.hobby])).toEqual(['moa']);
+    expect(await left((p) => [p.name])).toEqual(['moa']);
+  });
+
+  test('two filters that differ in a text like a placeholder are two filters', () => {
+    const filtered = (p: any, name: string) => p.friends.where((f: any) => f.name.equals(name));
+    const compiled = (a: string, b: string) =>
+      () => mapSparqlSelectResult({head: {vars: []}, results: {bindings: []}}, lower(P.select((p: any) => [filtered(p, a).name, filtered(p, b).hobby])) as any);
+    expect(compiled('__ref_500__', '__ref_501__')).toThrow(/two different filters/);
+    expect(compiled('__ref_500__', '__ref_500__')).not.toThrow();
+  });
+
+  test('a computed field and a property called expr', async () => {
+    const x = (id: string) => ({id: `https://example.org/expr/${id}`});
+    const things = new OxigraphStore();
+    things.add(x('a').id, x('Thing').id, {[x('part').id]: x('b')});
+    things.add(x('b').id, x('Thing').id, {[x('expr').id]: 'one', [x('agg').id]: 'two'});
+    const rows = await (ThingWithExpr as any).select((t: any) => t.parts.select((m: any) => [m.expr.strlen(), m.agg])).for(x('a')).exec(things);
+    expect(rows.parts).toEqual([{id: x('b').id, expr: 3, agg: 'two'}]);
+    const both = await (ThingWithExpr as any).select((t: any) => t.parts.select((m: any) => ({long: m.expr.strlen(), expr: m.expr}))).for(x('a')).exec(things);
+    expect(both.parts).toEqual([{id: x('b').id, long: 3, expr: 'one'}]);
+  });
+
+  test('a computed field or count twice is one field, two different ones are refused', async () => {
+    const ann = (fields: (p: any) => any) => P.select(fields).for(node('ann')).exec(store);
+    expect(await ann((p) => [p.friends.size(), p.friends.size()])).toEqual({id: node('ann').id, friends: 2});
+    expect(await ann((p) => [p.name.strlen(), p.name.strlen()])).toEqual({id: node('ann').id, expr: 3});
+    expect((await ann((p) => p.friends.select((f: any) => [f.nickNames.size(), f.nickNames.size()]))).friends).toHaveLength(2);
+    await expect(ann((p) => [p.name.strlen(), p.hobby.strlen()])).rejects.toThrow(/Duplicate result key/);
+  });
+});
+
+test('a value in a list of oneOf can be a count of the node', async () => {
+  const live = new OxigraphStore();
+  const people: [string, number, string[]][] = [['a', 2, ['b', 'c']], ['b', 1, []], ['c', 7, []], ['d', 0, []]];
+  for (const [id, age, friends] of people) {
+    live.add(node(id).id, LIVE_PERSON, {[LIVE_AGE]: age, [LIVE_FRIEND]: friends.map(node)});
+  }
+  const ids = async (where: (p: any) => any) => {
+    const decoded = fromJSON(JSON.parse(JSON.stringify((LivePerson as any).select().where(where)))) as any;
+    return ((await live.readQuery(decoded)) as any[]).map((row) => short(row.id)).sort();
+  };
+  expect(await ids((p) => p.age.oneOf([p.friends.size(), 7]))).toEqual(['a', 'c', 'd']);
+  expect(await ids((p) => p.age.notOneOf([p.friends.size(), 7]))).toEqual(['b']);
+  // A value that is missing from the list does not stop another from matching.
+  expect(await ids((p) => p.age.oneOf([p.bestFriend.age.plus(1), 7]))).toEqual(['c']);
+});
+
+test('the sort of a nested select refuses a filter it cannot hold', () => {
+  const sorted = (key: (f: any) => any) => () => P.select((p: any) => p.friends.select((f: any) => [f.name]).orderBy(key).limit(1)).for(node('ann')).toJSON();
+  expect(sorted((f) => f.friends.where((x: any) => x.name.equals('Moa')))).toThrow(/filter on "friends" cannot be used in the orderBy/);
+  expect(sorted((f) => f.hobby)).not.toThrow();
 });
 
 test('a computed field over a single relation reads one node, not a list', () => {

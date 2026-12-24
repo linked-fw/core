@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 176 suites passed, 19 skipped; 3124 tests passed, 624 skipped, 0 failed (`main`: 162 and
+- `npm test`: 177 suites passed, 19 skipped; 3161 tests passed, 628 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -274,6 +274,31 @@ break callers that read the array; left open.
 - 71: a shape of a `ShapeCatalog` goes to the dataset pinned for its IRI, or for the nearest shape it extends.
 - 74: `owl.DatatypeProperty` is added; `owl.DataProperty` stays for those who use it.
 
+### Found in review of the pull request
+
+Numbered as in the review. Each has a test that failed before.
+
+- 1: a negated comparison with a query context's property that has several values holds when none fits, as for a property of the node.
+- 2: `fromJSON` and `lowerMutationJSON` refused nothing when a write's envelope said more than its `mode` uses, so
+  `{mode: 'all', where: …}` deleted every instance and an unknown mode updated all. Both check mode, target and filter in one place now.
+- 3: `@disallowProperty` refuses a computed value and a query context too. `undefined`, `null` and `{remove}` still pass.
+- 4: a plain node with a field named `property` is a target again.
+- 5: the `orderBy` of a sub-select refuses an inline filter, which it dropped.
+- 6: two inline filters were taken for one when they differed only in a text that looks like an internal placeholder.
+- 7: a computed field `a1_expr` and a property labelled `expr` of the same member had one variable.
+- 8, 9: an ask and a count refuse a context without a value in `.forAll([…])`, as a select does.
+- 10: with an inverse relation both selected and counted, only the first was read in the graph that stores the links. An update or delete
+  by a count of an inverse relation in another graph matched nothing; it is read there now.
+- 11: `minus` shared variables with the selected fields, so a negated condition could remove every node.
+- 12: a count or a path in the list of `oneOf` and `notOneOf` is read, and can be written there.
+- 13: the same computed field or count twice is one field.
+- 14: a count in a quantifier has a live test beside the one in process.
+- 15: a prebuilt condition in a nested quantifier could hold a path of the outermost node; it is refused.
+- 16: an `exists_expr` with `member` keeps a type check joined to its path. The builders write no such form.
+- 17: not changed, see the backlog.
+- An inline filter on a property with several values also limited a count of that property
+  (`p.friends.where((f) => f.nickNames.equals('n1')).select((f) => ({n: f.nickNames.size()}))`). The count is computed apart now.
+
 ## What changes for callers without an error
 
 - Rows: `every` and `not` as in 85; `isNotDefined()` on a path through a missing relation now includes the node;
@@ -381,3 +406,9 @@ Seen while fixing; none of them gives a wrong answer that is new.
     does not. As on `main`.
 12. A count inside a quantifier is slow on an engine that evaluates each sub-select on its own (oxigraph). Such an engine needs the
     count joined once outside the EXISTS, which Jena needs the other way round.
+13. `@disallowProperty` on a property the parent requires keeps the parent's `minCount`, so no data conforms. Dropping it would let
+    `validate` and a create pass, but the parent shape applies to the same node, so `validateByClass` and any SHACL engine would still refuse
+    the data. It would also change hashes and contract cases. The better fix is a warning when the shape is declared, and making the
+    property optional in the parent.
+14. `forAll([])` on a select, count or ask reads every instance, as on `main`, and the wire has no form for "none of them". An empty list
+    should read nobody.

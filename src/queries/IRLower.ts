@@ -32,7 +32,7 @@ import {IRAliasScope} from './IRAliasScope.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
-import {findPropertyShapeById} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
 
 /**
@@ -60,16 +60,20 @@ export function createTraversalResolver<P>(
 }
 
 /**
- * What an inline filter says, the same for two filters written alike: its expressions and paths,
- * with the unique placeholders of traced paths numbered by first use.
+ * What an inline filter or a selected field says, the same for two written alike: its expressions and
+ * paths, with the unique placeholders of traced paths numbered by first use.
  */
-function filterKey(where: DesugaredWhere): string {
+function writtenKey(what: DesugaredWhere | DesugaredSelection): string {
   const seen = new Map<string, number>();
-  return JSON.stringify(where, (_key, value) => (value instanceof Map ? [...value] : value))
-    .replace(/__(?:alias_)?ref_\d+__/g, (placeholder) => {
-      if (!seen.has(placeholder)) seen.set(placeholder, seen.size);
-      return `#${seen.get(placeholder)}`;
-    });
+  const numbered = (placeholder: string) => {
+    if (!seen.has(placeholder)) seen.set(placeholder, seen.size);
+    return `#${seen.get(placeholder)}`;
+  };
+  // Only where a placeholder stands, never in a value that looks like one.
+  return JSON.stringify(what, (key, value) =>
+    value instanceof Map ? [...value].map(([placeholder, path]) => [numbered(placeholder), path])
+      : (key === 'sourceAlias' || key === 'alias') && typeof value === 'string' ? numbered(value)
+      : value);
 }
 
 class LoweringContext {
@@ -98,7 +102,7 @@ class LoweringContext {
   getOrCreateTraversal(
     fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number, where?: DesugaredWhere,
   ): string {
-    const key = `${fromAlias}:${propertyShapeId}${where ? `:${filterKey(where)}` : ''}`;
+    const key = `${fromAlias}:${propertyShapeId}${where ? `:${writtenKey(where)}` : ''}`;
     const existing = this.traverseMap.get(key);
     if (existing) return existing;
     const toAlias = this.createTraversal(fromAlias, propertyShapeId, pathExpr, maxCount);
@@ -305,6 +309,8 @@ const resolveValue = (node: {ir: IRExpression; _refs: PropertyRefMap}, ctx: Alia
 /** Whether a path in `expr` can have several values for one node. An aggregate makes one of them. */
 const readsManyValues = (expr: IRExpression, refs: PropertyRefMap): boolean => {
   if (expr.kind === 'aggregate_expr') return false;
+  // A property of a query context (`user.nickNames`) can have several too.
+  if (expr.kind === 'context_property_expr') return findPropertyShapeById(expr.property)?.maxCount !== 1;
   if (expr.kind === 'property_expr' || expr.kind === 'alias_expr') {
     const path = refs.get(expr.kind === 'property_expr' ? expr.sourceAlias : expr.alias);
     return !!path?.some((segment) => findPropertyShapeById(segment)?.maxCount !== 1);
@@ -431,6 +437,12 @@ const lowerExistsCondition = (
   return existsExpr;
 };
 
+/** Adds each property `expr` reads, as `entity:property`. An EXISTS binds its own. */
+const propertiesRead = (expr: IRExpression, read: Set<string>): IRExpression => {
+  if (expr.kind === 'property_expr') read.add(`${expr.sourceAlias}:${expr.property}`);
+  return mapOperands(expr, (operand) => propertiesRead(operand, read));
+};
+
 /** Every step, as `entity:property`, that the rows of these fields and conditions are read through. */
 const readSteps = (fields: readonly Partial<Pick<IRProjectionItem, 'expression' | 'entity'>>[], ctx: LoweringContext): Set<string> => {
   const read = new Set<string>();
@@ -485,6 +497,17 @@ const countedEntity = ({args: [counted]}: IRAggregateExpression, ctx: LoweringCo
   counted.kind === 'property_expr' ? counted.sourceAlias
     : counted.kind === 'alias_expr' ? ctx.traversalTo(counted.alias)?.from
     : undefined;
+
+/** The same field twice is one field, also when it is computed. */
+const withoutRepeats = (selections: DesugaredSelection[]): DesugaredSelection[] => {
+  const seen = new Set<string>();
+  return selections.filter((selection) => {
+    const key = writtenKey(selection);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 type ProjectionSeed =
   | {
@@ -603,7 +626,7 @@ export const lowerSelectQuery = (
     }
 
     if (selection.kind === 'multi_selection') {
-      return selection.selections.flatMap((nestedSelection) =>
+      return withoutRepeats(selection.selections).flatMap((nestedSelection) =>
         // A key on the enclosing selection names that selection; it must not
         // replace the individual keys of an array/multi-selection. Each child
         // derives its own key from its terminal property (or carries its own
@@ -635,7 +658,7 @@ export const lowerSelectQuery = (
     return [];
   };
 
-  const projectionSeeds = canonical.selections.flatMap((selection) =>
+  const projectionSeeds = withoutRepeats(canonical.selections).flatMap((selection) =>
     collectProjectionSeeds(selection),
   );
 
@@ -708,6 +731,10 @@ export const lowerSelectQuery = (
       ...projection.map((item) => (isCount(item) ? {entity: item.entity} : item)),
       ...[where, ...(orderBy ?? []).map((o) => o.expression)].flatMap((expression) => expression ? [{expression}] : []),
     ], ctx);
+    // An inline filter on a member limits the rows to the values that fit it.
+    for (const pattern of ctx.getPatterns()) {
+      if (pattern.kind === 'traverse' && pattern.filter) propertiesRead(pattern.filter, read);
+    }
     const counts = projectionSeeds.flatMap((seed, i) => {
       const item = projection[i];
       if (seed.kind !== 'path' || item.expression.kind !== 'aggregate_expr') return [];
@@ -784,11 +811,22 @@ export const lowerSelectQuery = (
     }
   }
 
+  const propertyVariables = new Set<string>();
+  const visit = (part: unknown): void => {
+    if (!part || typeof part !== 'object') return;
+    const {kind, sourceAlias, property} = part as {kind?: string; sourceAlias?: string; property?: string};
+    if (kind === 'property_expr') propertyVariables.add(`${sourceAlias}_${propertyLabelOf(property!)}`);
+    Object.values(part).forEach(visit);
+  };
+  visit([ctx.getPatterns(), minusPatterns, projection, where, orderBy]);
   // A computed field's alias names its value, so it is never the name of a node, at any depth of the query.
   projection.forEach((item, i) => {
     const {kind} = item.expression;
     if (kind === 'property_expr' || kind === 'alias_expr' || !ctx.generated(item.alias)) return;
-    item.alias = resultMapEntries[i].alias = `${item.alias}_${kind === 'aggregate_expr' ? 'agg' : 'expr'}`;
+    let alias = `${item.alias}_${kind === 'aggregate_expr' ? 'agg' : 'expr'}`;
+    // Nor the variable of a property with that label (`a1_expr`).
+    while (propertyVariables.has(alias)) alias += '_';
+    item.alias = resultMapEntries[i].alias = alias;
   });
 
   return attachCatalog<IRSelectQuery>({

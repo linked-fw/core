@@ -186,6 +186,38 @@ export function readKeepIncoming(json: DeleteMutationJSON, options?: InboundMuta
   return true;
 }
 
+/** The member that names the nodes of an update or delete, by mode; none for all instances. */
+const TARGET_OF_MODE = {
+  update: {for: 'targetId', forAll: undefined, where: 'where'},
+  upsert: {for: 'targetId'},
+  delete: {ids: 'ids', shapeless: 'ids', all: undefined, where: 'where'},
+} as const;
+
+/**
+ * Refuses an update, upsert or delete whose mode is unknown, lacks its target, or stands beside a
+ * target or filter it does not use. Read by its mode alone, such an envelope would write to more
+ * nodes than it says: `{mode: 'all', where: …}` would delete every instance.
+ */
+export function assertMutationTarget(json: UpdateMutationJSON | UpsertMutationJSON | DeleteMutationJSON): void {
+  const modes: Record<string, string | undefined> = TARGET_OF_MODE[json.op];
+  if (typeof json.mode !== 'string' || !Object.hasOwn(modes, json.mode)) {
+    throw new Error(`${json.op} mode ${JSON.stringify(json.mode)} is invalid: it is one of ${Object.keys(modes).join(', ')}.`);
+  }
+  const given = json as {targetId?: unknown; ids?: unknown; where?: unknown};
+  const own = modes[json.mode];
+  if (own && (given[own as keyof typeof given] ?? undefined) === undefined) {
+    throw new Error(`${json.op} DSL-JSON: mode "${json.mode}" requires "${own}".`);
+  }
+  for (const member of ['targetId', 'ids', 'where'] as const) {
+    if (member !== own && (given[member] ?? undefined) !== undefined) {
+      throw new Error(
+        `${json.op} DSL-JSON: mode "${json.mode}" does not use "${member}", and a write that dropped it could ` +
+          'reach other nodes than meant.',
+      );
+    }
+  }
+}
+
 export type MutationJSON =
   | CreateMutationJSON
   | UpdateMutationJSON

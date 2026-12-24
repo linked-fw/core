@@ -14,7 +14,7 @@ import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
-import {type DeleteMutationJSON, type InboundMutationOptions, readKeepIncoming} from './MutationSerialization.js';
+import {assertMutationTarget, type DeleteMutationJSON, type InboundMutationOptions, readKeepIncoming} from './MutationSerialization.js';
 import {serializeWherePath, deserializeWherePath} from './QueryBuilderSerialization.js';
 import type {DeleteLowerSpec} from './mutationLowerSpec.js';
 import {PendingQueryContext, asContextRef} from './QueryContext.js';
@@ -141,6 +141,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   static fromJSON(json: DeleteMutationJSON, options?: InboundMutationOptions): DeleteBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'DeleteBuilder');
+    assertMutationTarget(json);
     if (json.mode === 'shapeless') {
       if ('shape' in json && (json as {shape?: unknown}).shape !== undefined) {
         throw new Error('DeleteBuilder.fromJSON(): a shapeless delete names no shape.');

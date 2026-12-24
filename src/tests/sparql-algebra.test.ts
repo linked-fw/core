@@ -7,7 +7,7 @@ import {
   propBase,
 } from '../test-helpers/query-fixtures';
 import {captureQuery} from '../test-helpers/query-capture-store';
-import {selectToAlgebra} from '../sparql/irToAlgebra';
+import {selectToAlgebra, selectToSparql} from '../sparql/irToAlgebra';
 import {setQueryContext} from '../queries/QueryContext';
 import type {IRSelectQuery} from '../queries/IntermediateRepresentation';
 import type {
@@ -858,6 +858,29 @@ describe('EXISTS pattern conversion', () => {
       expect((joinNode.left as SparqlBGP).triples.length).toBeGreaterThan(0);
       expect((joinNode.right as SparqlBGP).triples.length).toBeGreaterThan(0);
     }
+  });
+
+  test('a filtered EXISTS about a member keeps the type check joined to its path', () => {
+    const sparql = selectToSparql({
+      kind: 'select',
+      root: {kind: 'shape_scan', shape: P, alias: 'a0'},
+      patterns: [],
+      projection: [],
+      where: {
+        kind: 'exists_expr',
+        member: 'a1',
+        pattern: {
+          kind: 'join',
+          patterns: [
+            {kind: 'traverse', from: 'a0', to: 'a1', property: `${PROP}hasFriend`},
+            {kind: 'shape_scan', shape: Employee.shape.id, alias: 'a1'},
+          ],
+        },
+        filter: {kind: 'binary_expr', operator: '=', left: {kind: 'property_expr', sourceAlias: 'a1', property: `${PROP}name`}, right: {kind: 'literal_expr', value: 'Moa'}},
+      },
+      singleResult: false,
+    });
+    expect(sparql.slice(sparql.indexOf('EXISTS')).replace(/\s+/g, ' ')).toMatch(/hasFriend> \?a1 \..*\?a1 rdf:type <[^>]*Employee> \./);
   });
 
   test('EXISTS with optional pattern produces left_join', () => {

@@ -23,6 +23,8 @@ import {linkedPackage} from '../utils/Package';
 import {literalProperty, objectProperty} from '../shapes/SHACL';
 import {NG, NGArticle, NGPerson, NGPhoto} from '../test-helpers/graph-routing-nested-fixtures';
 import {createTestDataset, DATASET_NAME, deleteTestDataset, executeSparqlUpdate, FUSEKI_BASE_URL} from '../test-helpers/fuseki-test-store';
+import {OxigraphStore} from '../test-helpers/OxigraphStore';
+import {literal, namedNode, quad} from 'oxigraph';
 import {describeFuseki} from '../test-helpers/fuseki-live';
 import {FusekiStore} from '../test-helpers/FusekiStore';
 
@@ -291,6 +293,30 @@ describe('routed reads through complex paths: golden SPARQL', () => {
       expect(sparql).not.toContain('^<');
       expect(sparql).toMatch(new RegExp(`SELECT \\?a0 \\(COUNT\\(DISTINCT \\?(\\w+)\\) AS \\?\\w+\\) WHERE \\{\\s*GRAPH <${G_ARTICLES}> \\{\\s*\\?\\1 <${NG}author> \\?a0 \\.`));
     }
+  });
+
+  test('a selected inverse relation and a count of it are both read where the links are stored', async () => {
+    const store = new OxigraphStore({mapGraphName: jena, dataRoot: D.replace(/\/$/, '')} as any);
+    setShapeGraphs(store, ROUTES);
+    const [writer, one, two] = ['writer', 'one', 'two'].map((id) => `${D}${id}`);
+    const add = (s: string, p: string, o: ReturnType<typeof namedNode> | ReturnType<typeof literal>, g: string) =>
+      store.store.add(quad(namedNode(s), namedNode(p), o, namedNode(g)));
+    const type = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+    add(writer, type, namedNode(`${NG}RWriter`), G_PEOPLE);
+    for (const article of [one, two]) {
+      add(article, type, namedNode((NGArticle as any).targetClass.id), G_ARTICLES);
+      add(article, `${NG}title`, literal(article), G_ARTICLES);
+      add(article, `${NG}author`, namedNode(writer), G_ARTICLES);
+    }
+    const rows = await (RAWriter as any).select((w: any) => w.articles.title).where((w: any) => w.articles.size().gt(1)).exec(store);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].articles.map((a: any) => a.title).sort()).toEqual([one, two]);
+    expect(await (RAWriter as any).select((w: any) => ({t: w.articles.title, n: w.articles.size()})).exec(store)).toMatchObject([{n: 2}]);
+    expect(await (RAWriter as any).select((w: any) => w.articles.title).where((w: any) => w.articles.title.equals(one).not()).exec(store)).toEqual([]);
+    // A write finds the same node.
+    await (RAWriter as any).update({name: 'Both'})
+      .where((w: any) => w.articles.size().gt(1).and(w.articles.title.equals('other').not())).exec(store);
+    expect(store.store.match(namedNode(writer), namedNode(`${NG}name`), null, null)).toHaveLength(1);
   });
 
   test('a sequence path inside EXISTS whose ends read one same graph is read as before', async () => {

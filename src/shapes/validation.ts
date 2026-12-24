@@ -1059,7 +1059,8 @@ function validateProperty(
   }
 
   // Ruled out first: reading `.add` off a resolved context proxy would throw.
-  if (isDeferredValue(value)) return [];
+  // A property that takes no value (`@disallowProperty`) takes none that is resolved later either.
+  if (isDeferredValue(value)) return value !== undefined && ps.maxCount === 0 ? maxCountCheck([value], propCtx) : [];
 
   // A list property holds one list, given as the array of its members.
   if (ps.list) {

@@ -16,6 +16,7 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
 import {
+  assertMutationTarget,
   encodeNodeData,
   decodeNodeDataToRaw,
   type UpdateMutationJSON,
@@ -133,19 +134,13 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
   static fromJSON(json: UpdateMutationJSON | UpsertMutationJSON): UpdateBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'UpdateBuilder');
+    assertMutationTarget(json);
     const resolved = resolveShape(json.shape);
     const data = decodeNodeDataToRaw(json.data, resolved.shape) as any;
 
     // Branch on `op` first so each envelope keeps its own narrowed type; an upsert has
     // only the `for` form, so its modes are not the update modes.
     if (json.op === 'upsert') {
-      // The type says `mode: 'for'`, but an inbound envelope is untrusted data — the
-      // cast keeps the runtime check that the type alone cannot enforce.
-      if ((json.mode as string) !== 'for') {
-        throw new Error(
-          `upsert mode "${String(json.mode)}" is invalid — an upsert targets one known id.`,
-        );
-      }
       if (isContextRefJSON(json.targetId)) {
         return new UpdateBuilder({
           shape: resolved, data, targetContextName: json.targetId['@ctx'], mode: 'for', upsert: true,

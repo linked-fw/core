@@ -914,6 +914,9 @@ function pathsIn(item: unknown): {start: object | undefined; label: string}[] {
   return item && typeof item === 'object' ? Object.values(item).flatMap(pathsIn) : [];
 }
 
+/** The nodes whose callbacks are running, outside the relation's own: a prebuilt condition may hold their paths. */
+const outerNodes: object[] = [];
+
 /**
  * The callback of a quantifier, inline filter or sub-select on `relation`, whose result may only
  * hold paths of the member it is given. A path is written relative to the member, so one of an
@@ -929,11 +932,17 @@ function onMember<F>(relation: QueryBuilderObject, callback: F): F {
     );
   };
   if (typeof callback !== 'function') {
-    refuse(callback, (start) => start === startOf(relation));
+    refuse(callback, (start) => start === startOf(relation) || outerNodes.includes(start));
     return callback;
   }
   return ((member: QueryBuilderObject, ...rest: unknown[]) => {
-    const result = callback(member, ...rest);
+    outerNodes.push(startOf(relation));
+    let result: unknown;
+    try {
+      result = callback(member, ...rest);
+    } finally {
+      outerNodes.pop();
+    }
     // The value of a literal filter (`p.hobby.where((h) => …)`) has no paths of its own.
     const own = member.subject ? undefined : startOf(member);
     refuse(result, (start) => start !== own);
@@ -999,9 +1008,10 @@ export function toExpressionNode(qbo: QueryBuilderObject): ExpressionNode {
   return startsAt(qbo, tracedPropertyExpression(segmentIds));
 }
 
-/** An operand of an expression method: a query path as the expression it reads, any other value as it is. */
+/** An operand of an expression method: a query path as the expression it reads (also in the list of `oneOf`), any other value as it is. */
 const operand = (value: any): any =>
-  isLinkedInstance(value, QueryBuilderObject) ? toExpressionNode(value) : value;
+  Array.isArray(value) ? value.map(operand)
+    : isLinkedInstance(value, QueryBuilderObject) ? toExpressionNode(value) : value;
 
 /** `node = value` for a relation (single- or multi-valued) or the subject itself. */
 function nodeEquals(
