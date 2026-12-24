@@ -1,5 +1,5 @@
 ---
-summary: The .NET library `Linked.Core` - shapes as attributed classes, ontologies as constants, typed queries that write the wire JSON of contract 1.10.6, routing over several stores, the remote store, configuration, shape catalogs, and the sync of shapes and ontologies. What it covers, how it was checked, and the decisions behind it.
+summary: The .NET library `Linked.Core` - shapes as attributed classes, ontologies as constants, typed queries that write the wire JSON of contract 1.10.7, routing over several stores, the remote store, configuration, shape catalogs, and the sync of shapes and ontologies. What it covers, how it was checked, and the decisions behind it.
 packages: [core]
 ---
 
@@ -129,8 +129,8 @@ var people = await Person
 What does not fit the shape is refused before anything is sent: `Property 'name' must be at least 1 character(s), but was given 0.`
 
 - **What is in it:** the DSL, ontologies and prefixes, typed results, `LinkedStorage` with routing and transactions, `RemoteDataset`, stores from a file, shape catalogs, the list, Turtle and hash of shapes, and the sync of shapes and ontologies, each package as a graph in the stores it belongs to. [`FEATURES.md`](../FEATURES.md) has the table.
-- **Coverage of the JSON:** contract 1.10.6. All 1268 `dsl` cases: 1244 are written in C#, 22 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 179 `shapes` cases: 178, and one that does not compile. No case with a JSON form is missing.
-- **Coverage of the rest:** the 576 cases for stores, results, routing, ontologies, configuration, catalogs, Turtle and the syncs: 566 pass. 4 are calls C# cannot write, and 6 read a query back from JSON, which the library does not do. One of the 566, a graph in braces in a Turtle file, is refused, as the contract allows.
+- **Coverage of the JSON:** contract 1.10.7. All 1275 `dsl` cases: 1251 are written in C#, 22 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 180 `shapes` cases: 179, and one that does not compile. No case with a JSON form is missing.
+- **Coverage of the rest:** the 594 cases for stores, results, routing, ontologies, configuration, catalogs, Turtle and the syncs: 580 pass. 4 are calls C# cannot write, and 10 read a query back from JSON, which the library does not do. One of the 580, a graph in braces in a Turtle file, is refused, as the contract allows.
 - **Checks:** the suite compares bytes, runs the store against a real HTTP server, runs the example as a program, and compiles and runs the README.
 - **Not in this PR:** the package is not published.
 
@@ -183,6 +183,7 @@ To review, start with the example and the [README](../README.md), then `Translat
 | a broken shape in a catalog fails when it is used | the catalog is refused when it is read: no label, two of one label, a cycle | The mistake is in the data, not in the query |
 | a local midnight in an `xsd:date` is stored as the day before, east of Greenwich | refused, with `DateOnly` as the way | Nobody means it |
 | a commit without an answer leaves the transaction rolled back | `State` is `Unknown`, and the message says so; also after any 5xx that is not the JSON of the server | The store may have done it |
+| nothing says whether a failed write may be stored | `DatasetException.MayHaveRun`, also when the error of a commit or of `TransactionAsync` wraps another. A dataset of your own can set it | A program can test it, and need not read a message |
 | a commit | cannot be cancelled once it has begun | Whether it lasted would not be known |
 | `null` for a list is passed on | an `AnswerException`; so is another id than the one asked for | A failure would look like no rows |
 
@@ -191,6 +192,7 @@ To review, start with the example and the [README](../README.md), then `Translat
 - **LINQ's meaning wins where it differs from TypeScript's.** Two `Where` calls must both hold. `Take` never widens an earlier `Take`, and `Skip` after `Take` stays within the page.
 - **Inference.** `string` is one value, `string?` at most one, a list any number. Attributes override.
 - **A number in C# has a size, a shape has none.** Every whole number type is `xsd:integer`, `float` and `double` are `xsd:double`, so that the shape has the same hash as in the other languages; `Datatype` says otherwise. An answer with a number too big for its property is refused, and the error names both.
+- **A delete without a node is refused when it is sent**, not when it is written: only then does the transaction know, and it is rolled back, as for any other query that is not valid.
 - **Data in two forms.** `Create(() => new Person { … })` sends what is written, in that order, with `null` as "clear". `Create(person)` reads an object: nulls and empty lists are left out, in the order of the properties. An update takes only the first form, or `NodeData`: an object cannot tell a `false` that was set from the one C# gave it, and would overwrite what is stored. The same goes for an object with an id among the values of an update.
 - **Ids.** A prefix is expanded only in the id a query is about, given as a string (`For`, `ForAll`, `Exists`, `Delete`), as in core. Everywhere else an id is written as given.
 - **The node outside a condition on members** is refused in every lambda on members, as in core.
@@ -223,7 +225,7 @@ To review, start with the example and the [README](../README.md), then `Translat
 - **A graph patch** is `Graph.PatchContent<DraftGraph>(iri).Delete(…).Insert(…)`, written in that order.
 - **Two shapes with one IRI are refused** when registered, by the names of both classes. `ShapeRegistry.Replace<T>()` is the deliberate way.
 - **Reading Turtle.** Two packages of NuGet were tried first. `dotNetRdf.Core` 3.5.2 passes the cases for Turtle, but it passes every IRI through `Uri`: `https://example.org` gets a `/`, `é` is escaped, a port 80 and `..` go. In a graph these are other nodes, and no option stops it. It also brings about twelve packages, one with a known vulnerability. `RDFSharp` 4.3.0 rewrites languages and numbers. So the library has a small reader of its own, and stays without dependencies. It refuses what it does not know: RDF-star, graphs in braces, a relative IRI without `@base`, or against a base such as `urn:a:b`.
-- **The trial before the first write** is always made, once for each dataset object, and again after it failed. Its answer changes no write. What it adds is removed also when the sync is cancelled. The graphs of a trial are named after `IDataset.DataRoot`, else `DATA_ROOT`.
+- **The trial before the first write** is always made, once for each dataset object, and again after it failed. Its answer changes no write. What it adds is removed also when the sync is cancelled, and when the store refuses the update of `ClassAxioms`, where core leaves two graphs behind. The graphs of a trial are named after `IDataset.DataRoot`, else `DATA_ROOT`.
 - **Ontologies are not dropped as orphans when only the library's own is registered**: it would remove those of every other program.
 - **A sync runs one step after the other** and stops at the first failure. `PlanShapeSyncAsync` gives the steps to an app that wants to go on. Cancelling between the delete and the create of a shape has no effect until the shape is written.
 - **A sync that removes every other shape is refused without registered shapes**, as it would empty the store of shapes. The other two scopes do what core does: they write the shapes of the library, and remove nothing.
@@ -277,7 +279,7 @@ Each is a query core refuses as well. `NotExpressible.cs` has the C# and the com
 - The reader of Turtle was compared with the one core uses on the 313 files of the W3C suite for Turtle 1.1 and on 120,000 random texts, 41,000 of which core reads. This library refuses a third of those, nearly all for a relative IRI. Where both give triples, the text is the same, down to the order, but for the names of nodes without one. It refuses what is listed under "Reading Turtle", and it reads a few forms that are valid but that core's refuses, such as `ex:p+1`.
 - About 200,000 numbers and all 65,536 UTF-16 code units are written as `JSON.stringify` writes them.
 
-- The 120 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 119 give the same rows. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either. The example runs against it as well. So do the syncs: shapes and ontologies are written, a second run writes nothing, a changed ontology is written alone, one that is gone is dropped when asked, one graph for all works too, and the store finds the instances of subclasses through these graphs.
+- The 126 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 125 give the same rows. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either. The example runs against it as well. So do the syncs: shapes and ontologies are written, a second run writes nothing, a changed ontology is written alone, one that is gone is dropped when asked, one graph for all works too, and the store finds the instances of subclasses through these graphs.
 
 These comparisons were scripts, and are not in the repository.
 

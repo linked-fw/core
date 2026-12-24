@@ -83,6 +83,36 @@ internal static class GroupCases
         ["having-relation"] = () => Person.Select().GroupBy(p => p.BestFriend)
             .Select(g => new { Friend = g.Key, N = g.Count() })
             .Where(r => r.Friend == Entity("p2")),
+        ["missing-values"] = () => Person.Select().GroupBy(p => p.IsRealPerson).Select(g => new
+        {
+            Real = g.Key,
+            N = g.Count(),
+            First = g.Min(p => p.BirthDate),
+            Last = g.Max(p => p.BirthDate),
+            Hobbies = g.Select(p => p.Hobby).Distinct().Count(),
+            Nicks = g.SelectMany(p => p.NickNames).Count(),
+        }),
+        ["two-paths"] = () => Person.Select().GroupBy(p => p.Types().Each()).Select(g => new
+        {
+            Kind = g.Key,
+            N = g.Count(),
+            Friends = g.SelectMany(p => p.Friends).Count(),
+            Nicks = g.SelectMany(p => p.NickNames).Count(),
+            Hobbies = g.Select(p => p.Hobby).Distinct().Count(),
+            Last = g.Max(p => p.BirthDate),
+        }),
+        ["having-missing"] = () => Person.Select().GroupBy(p => p.IsRealPerson)
+            .Select(g => new { Real = g.Key, Last = g.Max(p => p.BirthDate) })
+            .Where(r => r.Last > new DateTime(1980, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+        ["having-missing-not"] = () => Person.Select().GroupBy(p => p.IsRealPerson)
+            .Select(g => new { Real = g.Key, Last = g.Max(p => p.BirthDate) })
+            .Where(r => !(r.Last > new DateTime(1987, 1, 1, 0, 0, 0, DateTimeKind.Utc))),
+        ["order-missing"] = () => Person.Select().GroupBy(p => p.IsRealPerson)
+            .Select(g => new { Real = g.Key, Last = g.Max(p => p.BirthDate) })
+            .OrderBy(r => r.Last),
+        ["order-missing-descending"] = () => Person.Select().GroupBy(p => p.IsRealPerson)
+            .Select(g => new { Real = g.Key, Last = g.Max(p => p.BirthDate) })
+            .OrderByDescending(r => r.Last),
         // Each() reads the key as the one value a group has.
         ["having-set"] = () => Person.Select().GroupBy(p => p.Friends.Each())
             .Select(g => new { Friend = g.Key, N = g.Count() })

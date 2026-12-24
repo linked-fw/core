@@ -72,6 +72,34 @@ public sealed class RemoteWriteTests : IDisposable
     }
 
     [Fact]
+    public async Task An_error_that_wraps_one_with_an_unknown_outcome_says_so_too()
+    {
+        // The first store has committed, and the second may have.
+        Reply page = new(503, "<html>Service Unavailable</html>");
+        await using var first = new TestServer(Ping, Begun, Node, "null");
+        await using var second = new TestServer(Ping, Begun, """{"id":"urn:m"}""", page, "null");
+        LinkedStorage.SetDefaultDataset(new RemoteDataset(first.Url));
+        LinkedStorage.SetDatasetForShapes(new RemoteDataset(second.Url), typeof(Metric));
+        var commit = await Assert.ThrowsAsync<DatasetException>(() => LinkedStorage.TransactionAsync(async tx =>
+        {
+            await CreateMoa.ExecAsync(tx);
+            await Metric.Create(() => new Metric { Count = 1 }).ExecAsync(tx);
+        }));
+        Assert.True(commit.MayHaveRun);
+        LinkedStorage.UnsetDatasetForShape(typeof(Metric));
+
+        // Without transactions the write stays, if it was made. With them it is taken back.
+        foreach (var (hasTransactions, answers) in new[] { (false, new Reply[] { """{"supports":[]}""", page }), (true, [Ping, Begun, page, "null"]) })
+        {
+            await using var server = new TestServer(answers);
+            LinkedStorage.SetDefaultDataset(new RemoteDataset(server.Url));
+            var ended = await Assert.ThrowsAsync<TransactionEndedException>(() => LinkedStorage.TransactionAsync(
+                async tx => Assert.True((await Assert.ThrowsAsync<RemoteDatasetException>(() => CreateMoa.ExecAsync(tx))).MayHaveRun)));
+            Assert.Equal(!hasTransactions, ended.MayHaveRun);
+        }
+    }
+
+    [Fact]
     public async Task A_write_that_the_shape_refuses_ends_the_transaction_also_when_it_is_caught()
     {
         await using var server = new TestServer(Ping, Begun, Node, "null");

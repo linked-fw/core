@@ -454,6 +454,7 @@ internal static class SelectCases
         ["update-value-set"] = () => WithUser(() => Person.Update(p => new Person { BestFriend = QueryContext.Get<Person>("user") }).For(Entity("p1"))),
         ["delete-set"] = () => WithUser(() => Person.Delete(QueryContext.Get("user"))),
         ["upsert-target"] = () => Person.Upsert(p => new Person { Hobby = "Chess" }).For(QueryContext.Get("user")),
+        ["update-computed"] = () => WithUser(() => Person.Update(p => new Person { Name = QueryContext.Get<Person>("user").Name!.ToUpperInvariant() }).For(Entity("p1"))),
         ["update-value"] = () => Person.Update(p => new Person { BestFriend = QueryContext.Get<Person>("user") }).For(Entity("p1")),
         ["create-value"] = () => Person.Create(() => new Person { Friends = new Person[] { Entity<Person>("p2"), QueryContext.Get<Person>("user") } }),
         ["add"] = () => Person.Update(p => new Person { Friends = p.Friends.Add(QueryContext.Get<Person>("user")) })

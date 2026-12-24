@@ -125,7 +125,12 @@ public class RoutingTests
                 }
             });
 
-            if (step.TryGetProperty("error", out var wrong) && Text("do") != "nest")
+            if (hasValue && expected.ValueKind == JsonValueKind.Null && exchanges.Exists(e => e.TryGetProperty("unset", out _)))
+            {
+                // Core's "not ready". A list that has no value is an error here, so that it is not taken for an empty one.
+                Assert.IsType<UnresolvedContextException>(error);
+            }
+            else if (step.TryGetProperty("error", out var wrong) && Text("do") != "nest")
             {
                 Assert.NotNull(error);
                 Same(wrong, exchanges, error);
@@ -178,7 +183,13 @@ public class RoutingTests
             }
             else
             {
-                Assert.True(error is DatasetException or AnswerException or QueryException, error.ToString());
+                Assert.True(expected.GetProperty("name").GetString() switch
+                {
+                    "ShapeValidationError" => error is ShapeValidationException,
+                    "UnresolvedContextError" => error is UnresolvedContextException { Name: "user" },
+                    _ => true,
+                }, error.ToString());
+                Assert.True(error is DatasetException or AnswerException or QueryException or ShapeValidationException, error.ToString());
             }
 
             if (expected.TryGetProperty("cause", out var cause))
@@ -198,6 +209,12 @@ public class RoutingTests
             {
                 run._sent.Add((name, method, query));
                 Assert.True(run._answers.TryDequeue(out var exchange), $"Nothing more should be sent, but this was: {name}.{method} {query}");
+                if (exchange.TryGetProperty("unset", out var unset))
+                {
+                    // As RemoteDataset does: a read has no answer yet, and a write fails.
+                    return method == "readQuery" ? Task.FromResult(Json("null")) : Task.FromException<JsonElement>(new UnresolvedContextException(unset.GetString()!));
+                }
+
                 return exchange.TryGetProperty("fails", out var failure) ? Task.FromException<JsonElement>(new IOException(failure.GetString()))
                     : !exchange.TryGetProperty("answer", out var answer) ? Task.FromResult<JsonElement>(default)
 

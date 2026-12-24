@@ -68,8 +68,18 @@ internal static partial class InferenceTrial
             }
 
             // A store may infer from its default graph alone. That is not enough either, and core asks.
-            isAxiomAdded = true;
-            await ChangeAxiomAsync(dataset, token, "@add", cancellationToken).ConfigureAwait(false);
+            try
+            {
+                isAxiomAdded = true;
+                await ChangeAxiomAsync(dataset, token, "@add", cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (!DatasetException.MayBeStored(error))
+            {
+                // Refused, so there is nothing to take back, and what follows removes the graphs.
+                isAxiomAdded = false;
+                throw;
+            }
+
             await IsFoundAsync("default").ConfigureAwait(false);
             return false;
         }

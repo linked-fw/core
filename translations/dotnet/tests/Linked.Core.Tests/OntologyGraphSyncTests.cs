@@ -106,6 +106,21 @@ public sealed class OntologyGraphSyncTests : IDisposable
         Assert.Contains("does not infer", Assert.Single(_warnings.Texts), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 0)]
+    public async Task A_trial_whose_axiom_is_refused_removes_its_graphs(bool mayHaveRun, int removed)
+    {
+        // Only with an unknown outcome is there something to take back, which fails here as well.
+        _store.Infers = false;
+        _store.FailsOn = "ClassAxioms";
+        _store.Failure = new DatasetException("out of order") { MayHaveRun = mayHaveRun };
+        Assert.Equal(["birds"], (await _store.SyncOntologiesAsync(Options(Birds))).Written);
+        Assert.Equal(removed, _store.Sent.Count(q => q.Contains("graph_drop", StringComparison.Ordinal)));
+        Assert.Equal(mayHaveRun, _store.Sent.Any(q => q.Contains("ClassAxioms", StringComparison.Ordinal) && q.Contains("@remove", StringComparison.Ordinal)));
+        Assert.Contains("could not be asked", Assert.Single(_warnings.Texts), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_sync_that_is_cancelled_removes_its_trial_and_writes_nothing()
     {
@@ -166,6 +181,8 @@ public sealed class OntologyGraphSyncTests : IDisposable
 
         public string? FailsOn { get; set; }
 
+        public Exception Failure { get; set; } = new IOException("out of order");
+
         public bool Infers { get; set; } = true;
 
         public Action<string>? OnQuery { get; set; }
@@ -176,7 +193,7 @@ public sealed class OntologyGraphSyncTests : IDisposable
             OnQuery?.Invoke(query);
             cancellationToken.ThrowIfCancellationRequested();
             return FailsOn is { } text && query.Contains(text, StringComparison.Ordinal) && !query.Contains("graph_", StringComparison.Ordinal)
-                ? Task.FromException<JsonElement>(new IOException("out of order"))
+                ? Task.FromException<JsonElement>(Failure)
                 : Task.FromResult(Json(query.Contains("\"ask\"", StringComparison.Ordinal) ? Infers ? "true" : "false" : method == "graphQuery" ? """{"graph":"urn:g","changed":true}""" : "[]"));
         }
     }

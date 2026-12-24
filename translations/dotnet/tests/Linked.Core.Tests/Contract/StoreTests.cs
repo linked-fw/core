@@ -39,10 +39,8 @@ public partial class StoreTests
 
             // Where core is silent or says less, the contract has a rule for libraries.
             var rule = step.TryGetProperty("library", out var library) ? library.GetString() : null;
-            if (rule is "unknown" or "rolledBack")
-            {
-                Assert.Equal(rule == "unknown", Assert.IsAssignableFrom<RemoteDatasetException>(error).MayHaveRun);
-            }
+            Assert.Equal(rule == "unknown", error is DatasetException { MayHaveRun: true });
+            Assert.False(error?.InnerException is DatasetException { MayHaveRun: true });
 
             if (step.TryGetProperty("error", out var wrong))
             {
@@ -175,7 +173,7 @@ public partial class StoreTests
         else if (Text("message") is { } message)
         {
             Assert.StartsWith(message, error.Message, StringComparison.Ordinal);
-            Assert.True(message == error.Message || error is RemoteDatasetException { MayHaveRun: true }, error.Message);
+            Assert.True(message == error.Message || error is DatasetException { MayHaveRun: true }, error.Message);
         }
         else if (error is RemoteDatasetException { Status: 0 })
         {

@@ -169,7 +169,11 @@ public static class LinkedStorage
             else if (transaction.Failure is { } failure)
             {
                 throw new TransactionEndedException(
-                    $"The transaction was rolled back after a failed query{transaction.Kept}, and the function returned as if it had not failed: {failure.Message}", failure);
+                    $"The transaction was rolled back after a failed query{transaction.Kept}, and the function returned as if it had not failed: {failure.Message}", failure)
+                {
+                    // Taken back, unless the dataset has no transactions.
+                    MayHaveRun = transaction.State == TransactionState.Failed && failure is DatasetException { MayHaveRun: true },
+                };
             }
 
             return result;

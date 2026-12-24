@@ -53,7 +53,7 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | where.terms | done | `Expr.IsIri(p)` · `Expr.IsLiteral(p.Name)` | 7 | `WhereCases` |
 | where.size | done | `p.Friends.Count > 2` | 27 | `WhereCases` |
 | where.special-labels | done | `Select(["name"])` · `p.Get<string>("name")` | 3 | `WhereCases` |
-| context | done | `p.BestFriend == QueryContext.Get("user")` · `QueryContext.Set("user", id)` | 46 | `SelectCases` |
+| context | done | `p.BestFriend == QueryContext.Get("user")` · `QueryContext.Set("user", id)` | 47 | `SelectCases` |
 | expr.arithmetic | done | `m.Score * 2 + 1` · `Math.Round(m.Rating.Value)` · `Math.Pow(x, 2)` | 18 | `ExpressionCases` |
 | expr.compare | done | `new { IsLong = p.Name.Length > 10 }` | 11 | `ExpressionCases` |
 | expr.string | done | `p.Name.ToUpper()` · `p.Name + "!"` · `p.Name.StartsWith("M")` · `Regex.IsMatch(p.Name, "^m", RegexOptions.IgnoreCase)` | 21 | `ExpressionCases` |
@@ -83,7 +83,7 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | validation.patterns | done | `[Property("ex:code", Pattern = @"^\w+$", PatternFlags = "iu")]` | 25 | `MutationCases`, `PatternTests` |
 | count | done | `Person.Count()` · `Person.Select().Where(p => …).Count()` | 17 | `SelectCases` |
 | ask | done | `Person.Exists("ex:moa")` · `Where(p => …).Exists()` · `Shape.Exists("ex:moa")` | 15 | `SelectCases` |
-| group-by | done | `Person.Select().GroupBy(p => p.Hobby).Where(g => g.Count() > 1).Select(g => new { Hobby = g.Key, N = g.Count() })` | 38 | `GroupCases` |
+| group-by | done | `Person.Select().GroupBy(p => p.Hobby).Where(g => g.Count() > 1).Select(g => new { Hobby = g.Key, N = g.Count() })` | 44 | `GroupCases` |
 | group-by.refusals | done | a row holds keys and aggregates only | 16 + 1 | `GroupCases` |
 | triples | done | `Triples.ForNode("ex:moa").WithPredicate("ex:knows")` · `Graph.ReadContent<DraftGraph>(iri)` | 16 + 1 | `GraphCases` |
 | triples.terms | done | `Triples.ToNodes(a, b).From(graph)` | 14 + 3 | `GraphCases` |
@@ -104,7 +104,7 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | turtle.single-owner | done | `ShapeTurtle.WriteSingleOwners(shapes)` | 6 | `ShapesLayerCases` |
 | turtle.packages | done | `ShapeTurtle.WritePackage("my-app")` | 5 | `ShapesLayerCases` |
 | shape-hash.values | done | `ShapeHash.Of(new NodeData("ex:Person") { … })` | 11 | `ShapesLayerCases` |
-| shape-hash.shapes | done | `ShapeHash.Of(Shapes.Get<Person>())` | 32 | `ShapesLayerCases` |
+| shape-hash.shapes | done | `ShapeHash.Of(Shapes.Get<Person>())` | 33 | `ShapesLayerCases` |
 | shape-sync.data | done | `person.ToNodeData()` | 11 | `ShapesLayerCases` |
 | shape-sync.one | done | `dataset.SyncShapeAsync<Person>()` · `dataset.SyncShapeAsync(iri)` | 8 | `ShapesLayerCases` |
 | shape-sync.all | done | `dataset.SyncShapesAsync()` · `dataset.PlanShapeSyncAsync()` | 7 | `ShapesLayerCases` |

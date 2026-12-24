@@ -90,7 +90,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
             catch (Exception error)
             {
                 // The one that refused as well: it may have kept the transaction. One that may have committed has nothing to say to that.
-                var isUnknown = error is RemoteDatasetException { MayHaveRun: true };
+                var isUnknown = error is DatasetException { MayHaveRun: true };
                 await RollBackAsync(opened.Skip(i), isUnknown ? dataset : null).ConfigureAwait(false);
                 _isRolledBack = i == 0 && !isUnknown;
                 (State, Failure) = (i > 0 ? TransactionState.Failed : isUnknown ? TransactionState.Unknown : RolledBack, error);
@@ -102,7 +102,8 @@ public sealed class LinkedTransaction : IAsyncDisposable
                 throw new DatasetException(
                     $"The transaction is committed in {string.Join(", ", opened.Take(i).Select(o => QueryFeatures.NameOf(o.Dataset)))}, and " +
                     $"{(isUnknown ? "may be committed or not" : "failed")} in {QueryFeatures.NameOf(dataset)}: {error.Message}",
-                    error);
+                    error)
+                { MayHaveRun = isUnknown };
             }
         }
 
@@ -231,7 +232,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
                 Keep(dataset);
                 return result;
             }
-            catch (Exception error) when (error is OperationCanceledException or AnswerException or RemoteDatasetException { MayHaveRun: true })
+            catch (Exception error) when (DatasetException.MayBeStored(error))
             {
                 // Any other error is a refusal: the write is not kept.
                 Keep(dataset);

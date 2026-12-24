@@ -193,7 +193,10 @@ public sealed class DeleteQuery : LinkedQuery<DeleteResult>, ITransactional
     internal override IReadOnlyList<string> Features => _model.Shape is null ? [QueryFeatures.ShapelessDelete] : [];
 
     /// <inheritdoc/>
-    public override string ToJson() => MutationEncoder.Write(_model);
+    /// <exception cref="QueryException">There is no node to delete. Said here and not before, so that it ends the transaction the delete is in.</exception>
+    public override string ToJson() => _model.Ids.IsEmpty
+        ? throw new QueryException("Delete needs at least one node. To delete them all, use DeleteAll().")
+        : MutationEncoder.Write(_model);
 
     /// <param name="shape">The root for nodes of any type.</param>
     /// <param name="nodes">At least one.</param>
@@ -206,9 +209,7 @@ public sealed class DeleteQuery : LinkedQuery<DeleteResult>, ITransactional
             throw new QueryException("Delete got a null in the place of a node.");
         }
 
-        return ids.Length == 0
-            ? throw new QueryException("Delete needs at least one node. To delete them all, use DeleteAll().")
-            : new(new DeleteModel(shape.IsRoot ? null : shape) { Ids = [.. ids.Select(n => n.ToTerm(Iris.ResolveTarget))] });
+        return new(new DeleteModel(shape.IsRoot ? null : shape) { Ids = [.. ids.Select(n => n.ToTerm(Iris.ResolveTarget))] });
     }
 
     /// <summary>The same delete, leaving the links of other nodes to these: they are written again right after.</summary>

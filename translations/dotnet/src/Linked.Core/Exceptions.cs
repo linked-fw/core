@@ -70,6 +70,16 @@ public class DatasetException : InvalidOperationException
         : base(message, inner)
     {
     }
+
+    /// <summary>
+    /// Whether a write may have been carried out all the same: it was sent, and no answer of the store itself came back. That goes for a
+    /// create, an update, an upsert, a delete, a query of a whole graph and a commit. Nothing is sent again by itself, so read back what
+    /// is stored. False when the store refused it, when there was no connection, and for a read. A dataset of your own can set it.
+    /// </summary>
+    public bool MayHaveRun { get; init; }
+
+    /// <summary>Whether what failed may be stored. Any other error of a dataset is a refusal.</summary>
+    internal static bool MayBeStored(Exception error) => error is OperationCanceledException or AnswerException or DatasetException { MayHaveRun: true };
 }
 
 /// <summary>An answer that does not fit the query it is for.</summary>

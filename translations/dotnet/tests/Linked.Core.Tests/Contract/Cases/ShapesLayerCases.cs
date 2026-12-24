@@ -186,6 +186,7 @@ internal static class ShapesLayerCases
         ["Article"] = _ => Shapes.Get<Article>(),
         ["PressRelease"] = _ => Shapes.Get<PressReleaseShape>(),
         ["Part"] = _ => Shapes.Get<Part>(),
+        ["NativeTypes"] = _ => Shapes.Get<NativeTypes>(),
         ["SubTopic"] = _ => Shapes.Get<SubTopic>(),
         ["IndexCard"] = _ => Shapes.Get<IndexCard>(),
         ["Trail"] = _ => Shapes.Get<Trail>(),

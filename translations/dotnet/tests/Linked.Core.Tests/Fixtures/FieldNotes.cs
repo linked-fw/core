@@ -230,3 +230,35 @@ public class Part : Shape
     [Property(Ns.Field + "sku")]
     public string? Sku { get; set; }
 }
+
+/// <summary>One property for each type of C# that has a datatype of its own.</summary>
+[Shape(Ns.Field + "NativeTypes", Package = Packages.FieldNotes)]
+public class NativeTypes : Shape
+{
+    [Property(Ns.Field + "whole")]
+    public long? Whole { get; set; }
+
+    [Property(Ns.Field + "wholes")]
+    public IReadOnlyList<uint> Wholes { get; set; } = [];
+
+    [Property(Ns.Field + "binary")]
+    public float? Binary { get; set; }
+
+    [Property(Ns.Field + "exact")]
+    public decimal? Exact { get; set; }
+
+    [Property(Ns.Field + "flag")]
+    public bool? Flag { get; set; }
+
+    [Property(Ns.Field + "day")]
+    public DateOnly? Day { get; set; }
+
+    [Property(Ns.Field + "moment")]
+    public DateTimeOffset? Moment { get; set; }
+
+    [Property(Ns.Field + "text")]
+    public string? Text { get; set; }
+
+    [Property(Ns.Field + "named", Datatype = Xsd.long_)]
+    public long? Named { get; set; }
+}

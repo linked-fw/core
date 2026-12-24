@@ -606,7 +606,7 @@ LinkedStorage.SetDefaultDataset(own["main"]);
 
 - A new node with an id of your choice, `Create(…).WithId(…)`, is refused with 403. `Upsert(…).For(id)` writes one.
 - An update of a node that does not exist gives a row all the same, and an update or a delete of many does not say how many there were.
-- A write that fails may have been done all the same, when the connection breaks, or when a proxy gives up on the server or answers in its place (408, 502, 504, 524, or any 5xx that is not the JSON of the server). `RemoteDatasetException.MayHaveRun` says whether that is possible. It is not sent again.
+- A write that fails may have been done all the same, when the connection breaks, or when a proxy gives up on the server or answers in its place (408, 502, 504, 524, or any 5xx that is not the JSON of the server). `DatasetException.MayHaveRun` says whether that is possible, also for a commit and for `TransactionAsync`. It is not sent again.
 - Reads of triples and terms, a property of a context, and `Shape.Delete` are refused. So is what the store behind it cannot do, such as grouping on some.
 
 ## Shapes known only at run time

@@ -108,7 +108,7 @@ internal sealed class TestServer : IAsyncDisposable
                     }
 
                     var body = Encoding.UTF8.GetBytes(reply.Body ?? "");
-                    var head = new StringBuilder($"HTTP/1.1 {reply.Status} {reply.Reason ?? new HttpResponseMessage((HttpStatusCode)reply.Status).ReasonPhrase}\r\n");
+                    var head = new StringBuilder($"HTTP/1.1 {reply.Status} {reply.Reason ?? new HttpResponseMessage((HttpStatusCode)reply.Status).ReasonPhrase ?? "unknown"}\r\n");
                     foreach (var (name, value) in reply.Headers ?? new Dictionary<string, string> { ["content-type"] = "application/json" })
                     {
                         head.Append(CultureInfo.InvariantCulture, $"{name}: {value}\r\n");
