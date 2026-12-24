@@ -78,7 +78,7 @@ public class Metric : Shape
     [Property(Ns.Props + "metricRating")]
     public double? Rating { get; set; }
 
-    [Property(Ns.Props + "metricViews")]
+    [Property(Ns.Props + "metricViews", Datatype = Xsd.long_)]
     public long? Views { get; set; }
 
     [Property(Ns.Props + "metricCount")]

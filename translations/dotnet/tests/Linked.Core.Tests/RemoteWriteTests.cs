@@ -52,6 +52,40 @@ public sealed class RemoteWriteTests : IDisposable
     }
 
     [Theory]
+    [InlineData(500, "<html>Internal Server Error</html>")]
+    [InlineData(503, "<html>Service Unavailable</html>")]
+    [InlineData(503, "")]
+    [InlineData(500, "null")]
+    [InlineData(530, "{\"message\":\"from something else\"}")]
+    public async Task An_error_that_is_not_the_servers_does_not_know_what_was_done(int status, string body)
+    {
+        Reply failure = new(status, body);
+        await using var server = new TestServer(failure, Ping, Begun, Node, failure, "null");
+        var dataset = new RemoteDataset(server.Url);
+        Assert.True((await Assert.ThrowsAsync<RemoteDatasetException>(() => Person.DeleteAll().ExecAsync(dataset))).MayHaveRun);
+
+        LinkedStorage.SetDefaultDataset(dataset);
+        await using var transaction = LinkedStorage.Begin();
+        await CreateMoa.ExecAsync(transaction);
+        await Assert.ThrowsAsync<RemoteDatasetException>(() => transaction.CommitAsync());
+        Assert.Equal(TransactionState.Unknown, transaction.State);
+    }
+
+    [Fact]
+    public async Task A_write_that_the_shape_refuses_ends_the_transaction_also_when_it_is_caught()
+    {
+        await using var server = new TestServer(Ping, Begun, Node, "null");
+        LinkedStorage.SetDefaultDataset(new RemoteDataset(server.Url));
+        await using var transaction = LinkedStorage.Begin();
+        await CreateMoa.ExecAsync(transaction);
+        await Assert.ThrowsAsync<ShapeValidationException>(() => Article.Create(() => new Article { Title = "" }).ExecAsync(transaction));
+        Assert.Equal(TransactionState.RolledBack, transaction.State);
+        var refused = await Assert.ThrowsAsync<TransactionEndedException>(() => transaction.CommitAsync());
+        Assert.IsType<ShapeValidationException>(refused.InnerException);
+        Assert.Contains("rollback", server.Received.Last().Line, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("{}")]
     [InlineData("\"ok\"")]

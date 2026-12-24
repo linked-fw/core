@@ -200,7 +200,9 @@ await Person.Update(p => new Person { Knows = p.Knows.Add(jinx) }).For(customer)
 | `string`, `int` | exactly one value |
 | `string?`, `int?` | at most one |
 | `IReadOnlyList<T>`, `List<T>`, `T[]` | any number |
-| `int`, `decimal`, `bool`, `DateTime`, `DateOnly`, `TimeOnly`, … | the XSD datatype |
+| `int`, `long` and the other whole numbers | `xsd:integer`, the same shape as in every other language |
+| `double`, `float` | `xsd:double` |
+| `decimal`, `bool`, `DateTime`, `DateOnly`, `TimeOnly` | `xsd:decimal`, `xsd:boolean`, `xsd:dateTime`, `xsd:date`, `xsd:time` |
 | an enum | one of its names, in camel case |
 | a shape class | a node of that shape |
 
@@ -548,7 +550,7 @@ var ofAnyShape = Shape.Delete(["https://my.app/node1", "https://my.app/node2"]);
 
 #### Transactions
 
-Committed when the function returns, rolled back when it throws. A transaction is of one store: a second store it reaches gets one of its own, with a warning. A store that holds none runs the queries at once, with a warning. A query that fails, is cancelled or takes too long ends the transaction: it is rolled back, also when you catch the exception.
+Committed when the function returns, rolled back when it throws. A transaction is of one store: a second store it reaches gets one of its own, with a warning. A store that holds none runs the queries at once, with a warning. A query that fails, is cancelled, takes too long, or is refused as its data does not fit the shape ends the transaction: it is rolled back, also when you catch the exception.
 
 ```csharp
 await LinkedStorage.TransactionAsync(async tx =>
@@ -604,7 +606,7 @@ LinkedStorage.SetDefaultDataset(own["main"]);
 
 - A new node with an id of your choice, `Create(…).WithId(…)`, is refused with 403. `Upsert(…).For(id)` writes one.
 - An update of a node that does not exist gives a row all the same, and an update or a delete of many does not say how many there were.
-- A write that fails may have been done all the same, when the connection breaks, or when a proxy gives up on the server (408, 502, 504, 524). `RemoteDatasetException.MayHaveRun` says whether that is possible. It is not sent again.
+- A write that fails may have been done all the same, when the connection breaks, or when a proxy gives up on the server or answers in its place (408, 502, 504, 524, or any 5xx that is not the JSON of the server). `RemoteDatasetException.MayHaveRun` says whether that is possible. It is not sent again.
 - Reads of triples and terms, a property of a context, and `Shape.Delete` are refused. So is what the store behind it cannot do, such as grouping on some.
 
 ## Shapes known only at run time
@@ -794,6 +796,7 @@ if (ids.Count > 0)
 - Two calls of `Where` must both hold. `OrderBy` starts a new sort; `ThenBy` adds to it.
 - Integer division would cut off the fraction in C# but not in a store, so `l.Quantity / 2` is refused: write `l.Quantity / 2m`.
 - `DateTime.UtcNow` is the time at which the query is built, `Expr.Now()` the time at which it runs.
+- An answer with a number that its property cannot hold, above 2,147,483,647 for an `int` or 7.9 × 10²⁸ for a `decimal`, is an `AnswerException` as a whole, which names the property and the number. A wrong or missing number would go unnoticed. `xsd:integer` has no limit, so take `long` or `double` where another program may write more.
 - Numbers travel as doubles. A `long` that a double cannot hold is refused, not rounded; a `decimal` keeps the 15 to 17 digits of a double.
 - A query of thousands of nested conditions is refused, as the stack has an end. Give a list instead: `names.Contains(p.Name)`.
 - `Pattern` and `Regex` in a query are JavaScript's syntax, as every store reads them; what only .NET knows is refused.

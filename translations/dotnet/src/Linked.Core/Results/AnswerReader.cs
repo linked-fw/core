@@ -242,7 +242,9 @@ internal static partial class AnswerReader
             JsonValueKind.True or JsonValueKind.False when target == typeof(bool) => value.GetBoolean(),
             JsonValueKind.String => FromText(Text(value, place), target),
             _ => null,
-        } ?? throw place.Wrong($"is {Kind(value)}, which is no {target.Name}.");
+        } ?? throw place.Wrong(value.ValueKind == JsonValueKind.Number && Type.GetTypeCode(target) is >= TypeCode.SByte and <= TypeCode.Decimal && !target.IsEnum
+            ? $"is {(value.GetRawText() is { Length: > 40 } digits ? digits[..40] + "…" : value.GetRawText())}, which does not fit {target.Name}. Give the property a type that holds it, such as long, double or decimal."
+            : $"is {Kind(value)}, which is no {target.Name}.");
     }
 
     /// <summary>The text of a date: a data server writes one as <c>{"__dt": "2024-02-29T00:00:00.000Z"}</c>.</summary>

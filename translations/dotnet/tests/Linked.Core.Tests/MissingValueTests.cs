@@ -126,6 +126,18 @@ public class MissingValueTests
             () => Loan.Select(l => new { Rows = l.Earlier.Select(e => new { e.Title, e.Days, e.By }) }).ExecAsync(new AnsweringDataset($$"""[{"id":"urn:l","earlier":[{{row}}]}]""")));
     }
 
+    [Theory]
+    [InlineData("2147483648")]
+    [InlineData("-3e9")]
+    [InlineData("1e40")]
+    public async Task A_number_too_big_for_its_property_is_named(string number)
+    {
+        var error = await Assert.ThrowsAsync<AnswerException>(
+            () => Loan.Select(l => new { l.Days }).ExecAsync(new AnsweringDataset($$"""[{"id":"{{Id}}","days":{{number}}}]""")));
+        Assert.Equal("days", error.Field);
+        Assert.Contains($"days is {number}, which does not fit Int32", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_value_can_be_missing_where_the_type_says_so()
     {

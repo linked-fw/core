@@ -186,7 +186,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
     /// <summary>Runs a query, on the dataset it is routed to.</summary>
     internal async Task<object?> RunAsync(LinkedQuery query, CancellationToken cancellationToken)
     {
-        // A query that is wrong, or that cannot be part of a transaction, does not end it.
+        // A query that cannot be part of a transaction does not end it.
         if (query is not ITransactional { TransactionId: var own })
         {
             throw new QueryException("Reads of triples and queries of whole graphs do not run in a transaction. Run them apart: query.ExecAsync().");
@@ -197,7 +197,6 @@ public sealed class LinkedTransaction : IAsyncDisposable
             throw new QueryException($"This query runs in the transaction \"{own}\" already. Leave InTransaction out.");
         }
 
-        var isWrite = QueryText.Read(query.ToJson(), "op") is not (null or "count" or "ask");
         var isDone = new TaskCompletionSource();
         lock (_gate)
         {
@@ -207,6 +206,8 @@ public sealed class LinkedTransaction : IAsyncDisposable
 
         try
         {
+            // A query that is wrong ends it as well: a program that catches the error must not commit the rest.
+            var isWrite = QueryText.Read(query.ToJson(), "op") is not (null or "count" or "ask");
             if (query.IsAnswered)
             {
                 return await query.RunAsync(null, cancellationToken).ConfigureAwait(false);

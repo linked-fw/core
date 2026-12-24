@@ -376,8 +376,8 @@ public sealed class RemoteDataset : IDataset
             ? throw new RemoteDatasetUnauthorizedException($"RemoteDataset: the data server at {Url} {message}", Url, status, code) { Detail = detail }
             : method == "ping" && (!isJson || status is 404 or 501 or 502 or 503 or 504)
             ? throw new RemoteDatasetUnreachableException($"RemoteDataset: the data server at {Url} {message}", Url, status, code) { Detail = detail }
-            // A gateway that gave up waiting: the server behind it may still have done it.
-            : throw Failed(message, isAnswer: status is not (408 or 502 or 504 or 524));
+            // A gateway that gave up waiting, or that answers in the server's place: the server behind it may still have done it.
+            : throw Failed(message, isAnswer: status is not (408 or 502 or 504 or 524) && (status < 500 || Text(json, "error") is not null));
 
         RemoteDatasetException Failed(string what, bool isAnswer)
         {

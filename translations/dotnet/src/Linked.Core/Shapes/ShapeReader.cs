@@ -385,11 +385,11 @@ internal sealed record ValueType(Type Element, bool IsMany, bool IsNullable)
     {
         _ when Element.IsEnum => null,
         TypeCode.Boolean => Xsd.boolean,
-        TypeCode.Int64 => Xsd.long_,
-        TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 => Xsd.integer,
+
+        // The size of a number is a matter of C#. A program in another language has no name for it, and its shape would differ.
+        >= TypeCode.SByte and <= TypeCode.UInt64 => Xsd.integer,
         TypeCode.Decimal => Xsd.decimal_,
-        TypeCode.Double => Xsd.double_,
-        TypeCode.Single => Xsd.float_,
+        TypeCode.Double or TypeCode.Single => Xsd.double_,
         TypeCode.DateTime => Xsd.dateTime,
         _ when Element == typeof(DateTimeOffset) => Xsd.dateTime,
         _ when Element == typeof(DateOnly) => Xsd.date,

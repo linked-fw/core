@@ -26,6 +26,24 @@ public class ShapeTests
     }
 
     [Theory]
+    [InlineData("byte", Xsd.integer)]
+    [InlineData("short", Xsd.integer)]
+    [InlineData("uint", Xsd.integer)]
+    [InlineData("long", Xsd.integer)]
+    [InlineData("ulong", Xsd.integer)]
+    [InlineData("float", Xsd.double_)]
+    [InlineData("double", Xsd.double_)]
+    [InlineData("decimal", Xsd.decimal_)]
+    public void The_size_of_a_number_is_no_part_of_a_shape(string type, string datatype)
+    {
+        Assert.Equal(datatype, DatatypeOf($"[Property(\"urn:x:a\")] public {type}? A {{ get; set; }}"));
+        Assert.Equal(Xsd.long_, DatatypeOf($"[Property(\"urn:x:a\", Datatype = \"{Xsd.long_}\")] public {type}? A {{ get; set; }}"));
+
+        static string? DatatypeOf(string declaration) =>
+            Shapes.Get(Compiled("[Shape] public class Holder : Shape { " + declaration + " }")).Find("a")!.Datatype;
+    }
+
+    [Theory]
     [InlineData("[Property(\"urn:x:a\", Required = true)] public string[] A { get; set; } = [];", 1, null)]
     [InlineData("[Property(\"urn:x:a\", Required = true)] public string? A { get; set; }", 1, 1)]
     [InlineData("[Property(\"urn:x:a\", Required = false)] public string A { get; set; } = \"\";", 0, 1)]
