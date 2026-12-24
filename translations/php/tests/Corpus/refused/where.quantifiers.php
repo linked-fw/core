@@ -18,4 +18,9 @@ return [
     'outer-alone' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->friends->every(fn() => $p->name->equals('Moa')),
     ),
+    'outer-prebuilt' => fn() => Person::select(fn($p) => $p->name)->where(function ($p) {
+        $isMoa = $p->name->equals('Moa');
+
+        return $p->friends->some(fn($f) => $f->friends->some(fn($g) => $g->hobby->equals('Chess')->and($isMoa)));
+    }),
 ];

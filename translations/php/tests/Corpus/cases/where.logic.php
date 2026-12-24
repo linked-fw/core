@@ -52,4 +52,10 @@ return [
         fn($p) => $p->isRealPerson->and($p->name->equals('Semmy'))->or($p->hobby->equals('Chess')->and($p->name->equals('Jinx'))),
     ),
     'boolean-property-not-and' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->and($p->isRealPerson->not())),
+    'several-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->name->equals('Moa')->not()),
+    'several-some-neq' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->name->notEquals('Moa'))),
+    'several-literals-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->nickNames->equals('S')->not()),
+    'several-double-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->nickNames->equals('S')->not()->not()),
+    'several-not-or' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->nickNames->equals('S')->or($p->name->equals('Moa'))->not()),
+    'several-not-field' => fn() => Person::select(fn($p) => $p->nickNames)->where(fn($p) => $p->nickNames->equals('X')->not()),
 ];

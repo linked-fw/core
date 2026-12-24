@@ -1,6 +1,6 @@
 # What this library can express
 
-Every feature of the wire contract, version 1.10.5, and how it reads in PHP. `done` means that every case of
+Every feature of the wire contract, version 1.10.6, and how it reads in PHP. `done` means that every case of
 the feature gives the same text, byte for byte, or is refused where core refuses it.
 
 ## Shapes and queries
@@ -53,7 +53,7 @@ in `and()` and `or()`.
 | where.implicit-some | done | `->where(fn($p) => $p->friends->name->equals('Moa'))` | [cases](tests/Corpus/cases/where.implicit-some.php) |
 | where.compare | done | `$p->birthDate->lt($date)`, `->gte(…)` | [cases](tests/Corpus/cases/where.compare.php) |
 | where.one-of | done | `$p->hobby->oneOf(['Chess', 'Go'])`, `->notOneOf([…])` | [cases](tests/Corpus/cases/where.one-of.php) |
-| where.logic | done | `$a->and($b)`, `->or(…)`, `->not()`; every `->where(…)` adds a condition | [cases](tests/Corpus/cases/where.logic.php) |
+| where.logic | done | `$a->and($b)`, `->or(…)`, `->not()`; every `->where(…)` adds a condition | [cases](tests/Corpus/cases/where.logic.php), [refused](tests/Corpus/refused/where.logic.php) |
 | where.quantifiers | done | `$p->friends->some(fn($f) => …)`, `->every(…)`, `->none(…)` | [cases](tests/Corpus/cases/where.quantifiers.php), [refused](tests/Corpus/refused/where.quantifiers.php) |
 | where.quantifier-nesting | done | `$p->friends->some(fn($f) => $f->friends->none(fn($g) => …))` | [cases](tests/Corpus/cases/where.quantifier-nesting.php) |
 | where.quantifier-logic | done | `$p->friends->some(…)->and($p->name->equals('Moa'))`: the quantifier comes first | [cases](tests/Corpus/cases/where.quantifier-logic.php), [either order](tests/Corpus/either-order.php) |

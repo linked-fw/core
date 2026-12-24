@@ -108,7 +108,7 @@ final class MistakesTest extends TestCase
         yield 'a loop over a sub-select' => [static fn() => Person::select(static fn($p) => iterator_to_array($p->friends->select(fn($p) => $p->name))), 'cannot be looped over'];
         yield 'a loop over a context' => [static fn() => iterator_to_array(QueryContext::get('user', Person::class)->friends), 'cannot be looped over'];
         yield 'a loop over a query' => [static fn() => iterator_to_array(Person::select(fn($p) => $p->name)), 'Send it first: ->exec()'];
-        yield 'a count in a list' => [static fn() => Metric::select(fn($p) => $p->count)->where(static fn($m) => $m->count->oneOf([$m->scores->size()])), 'oneOf()', 'does not take a count'];
+        yield 'a count in the list of a computed value' => [static fn() => Metric::select(fn($p) => $p->count)->where(static fn($m) => $m->count->plus(1)->oneOf([$m->scores->size()])), 'oneOf()', 'does not take a count'];
         yield 'a count beside a computed value' => [static fn() => Metric::select(fn($p) => $p->count)->where(static fn($m) => $m->count->plus(1)->gt($m->scores->size())), 'does not take a count', '$p->scores->size()'];
         yield 'a node in a computation' => [static fn() => Person::select(static fn($p) => ['x' => Expr::concat($p->bestFriend, 'x')]), 'write ->str()'];
         yield 'a node beside a computed value' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->bestFriend->str()->equals($p->bestFriend)), 'write ->str()'];

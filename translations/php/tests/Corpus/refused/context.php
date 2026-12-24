@@ -27,4 +27,10 @@ return [
     },
     'subjects-unset' => fn() => Person::select(fn($p) => $p->name)->forAll([QueryContext::get('user'), entity('p1')]),
     'remove-unset' => fn() => Person::update(['friends' => ['remove' => [QueryContext::get('user', Person::class)]]])->for(entity('p1')),
+    'sort' => function () {
+        QueryContext::set('user', entity('p3'), Person::class);
+        $user = QueryContext::get('user', Person::class);
+
+        return Person::select(fn($p) => $p->name)->orderBy(fn() => $user->name);
+    },
 ];

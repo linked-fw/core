@@ -19,7 +19,6 @@ use Linked\Query\Query;
 use Linked\Query\Triples;
 use Linked\Query\Update;
 use Linked\Query\Upsert;
-use Linked\Result\Values;
 use Linked\Text\Printable;
 
 /**
@@ -147,13 +146,7 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
 
     public function createQuery(Create $query): mixed
     {
-        $answer = $this->call('createQuery', $query->toJsonWithNodes());
-        $chosen = $query->chosenId();
-        if ($chosen !== null && \is_array($answer) && \is_string($answer['id'] ?? null)) {
-            Values::asked([$chosen], new Node($answer['id']), 'id');
-        }
-
-        return $answer;
+        return $this->call('createQuery', $query->toJsonWithNodes());
     }
 
     public function updateQuery(Update|Upsert $query): mixed

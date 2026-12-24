@@ -85,13 +85,7 @@ class Create extends Query
     public function exec(Dataset|Transaction|null $to = null): Row|GraphResult
     {
         // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
-        return RowReader::written($this->shape, $this->send($to), null);
-    }
-
-    /** @internal the id that the new node was given, if it was */
-    public function chosenId(): ?string
-    {
-        return $this->data?->id;
+        return RowReader::written($this->shape, $this->send($to), $this->data?->id);
     }
 
     public function shape(): ?NodeShape

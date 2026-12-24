@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Linked\Query\Expr;
+use Linked\Query\QueryContext;
+
 use function Linked\Tests\Corpus\entity;
 use function Linked\Tests\Corpus\field;
 
@@ -47,4 +50,6 @@ return [
 
         return Person::create($person);
     },
+    'disallowed-computed' => fn() => PressReleaseShape::update(['legacyId' => Expr::now()])->for(entity('r1')),
+    'disallowed-context' => fn() => PressReleaseShape::update(['legacyId' => QueryContext::get('user')])->for(entity('r1')),
 ];

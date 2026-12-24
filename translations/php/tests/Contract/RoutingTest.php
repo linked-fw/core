@@ -28,7 +28,7 @@ use PHPUnit\Framework\TestCase;
  * @phpstan-type Step array{
  *     do: string, store?: string|null, shapes?: list<string>, shape?: string, query?: string, to?: string, in?: string,
  *     tx?: string, steps?: list<mixed>, throws?: string, sent: list<array<string, mixed>>, value?: mixed,
- *     error?: array{name: string, message: string, code?: string, cause?: string}, warnings?: list<string>, state?: string,
+ *     error?: array{name: string, message: string, code?: string, cause?: string}, warnings?: list<string>, state?: string, library?: string,
  * }
  */
 final class RoutingTest extends TestCase
@@ -41,11 +41,6 @@ final class RoutingTest extends TestCase
 
     /** @var list<string> */
     private array $warnings = [];
-
-    private string $case = '';
-
-    /** Core says that this one is rolled back. What was written stays, so the libraries say that it failed. */
-    private const NOTED = 'routing.transactions/unsupported';
 
     private Exchanges $exchanges;
 
@@ -71,7 +66,6 @@ final class RoutingTest extends TestCase
     #[DataProvider('cases')]
     public function it_goes_as_in_core(array $case): void
     {
-        $this->case = $case['id'];
         foreach ($case['stores'] as $name => $store) {
             $this->stores[$name] = RoutedStore::named($name, $store['supports'], $store['without'] ?? [], $this->exchanges);
         }
@@ -124,8 +118,8 @@ final class RoutingTest extends TestCase
         self::assertSame([], $this->exchanges->expected, 'Was not sent: ' . $what);
         self::assertCount(\count($step['warnings'] ?? []), $this->warnings, $what . implode("\n", $this->warnings));
         if (isset($step['state'])) {
-            $isNoted = $this->case === self::NOTED && $step['do'] === 'rollback';
-            self::assertSame($isNoted ? 'failed' : $step['state'], $this->transactions[$step['tx'] ?? $step['in'] ?? '']->state()->value, $what);
+            // Where a write stays in a store without transactions, core says that it is rolled back; a library says that it failed.
+            self::assertSame($step['library'] ?? $step['state'], $this->transactions[$step['tx'] ?? $step['in'] ?? '']->state()->value, $what);
         }
         [$this->exchanges->expected, $this->warnings] = $before;
     }

@@ -153,4 +153,24 @@ return [
 
         return Article::select(fn($a) => ['title' => $a->title, 'theirs' => $user()->name]);
     },
+    'path-size' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->size()->gt($user()->friends->size()));
+    },
+    'path-size-first' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::select(fn($p) => $p->name)->where(fn() => $user()->friends->size()->gt(1));
+    },
+    'path-size-other-shape' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Article::select(fn($a) => $a->title)->where(fn($a) => $a->wordCount->gt($user()->friends->size()));
+    },
+    'sort-computed' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::select(fn($p) => $p->name)->orderBy(fn($p) => $p->name->equals($user()->name));
+    },
 ];

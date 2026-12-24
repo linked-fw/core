@@ -1,5 +1,5 @@
 ---
-summary: Core's query DSL, shapes, ontologies, syncs, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.5.
+summary: Core's query DSL, shapes, ontologies, syncs, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.6.
 packages: [core]
 ---
 
@@ -173,9 +173,9 @@ Book.genre must be one of <https://bookshop.example/ont/Fiction>, <https://books
 
 What it writes is the same as what core writes, byte for byte:
 
-- **Queries:** 1050 of the 1051 queries of the wire contract, version 1.10.5; the last one has no counterpart in PHP. Of the 193 queries that core refuses, 191 are refused here too, and 2 are written in the form that the contract asks for.
+- **Queries:** 1066 of the 1067 queries of the wire contract, version 1.10.6; the last one has no counterpart in PHP. Of the 201 queries that core refuses, 199 are refused here too, and 2 are written in the form that the contract asks for.
 - **Shapes:** all 179 cases about the registry, Turtle, hashes and syncs.
-- **The rest:** all cases about answers, the data server, routing, the configuration file, prefixes, catalogs, Turtle files and the syncs of ontologies and shapes as whole graphs, but for the few that PHP cannot express. In four of them this library says something else on purpose; they are listed under "Where cases differ".
+- **The rest:** all cases about answers, the data server, routing, the configuration file, prefixes, catalogs, Turtle files and the syncs of ontologies and shapes as whole graphs, but for the few that PHP cannot express. In three of them this library does something else than core, which the contract allows; they are listed under "Where cases differ".
 
 Nothing outside the folder changes, except for one new workflow.
 
@@ -210,16 +210,16 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (2615 tests, 8700 assertions)`, with `1050 cases produce the same JSON, 191 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
+- PHPUnit: `OK (2659 tests, 8935 assertions)`, with `1066 cases produce the same JSON, 199 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
 
 Against the contract's reference server, which runs core's SPARQL store:
 
-- Of the 109 cases about answers that it can answer, 107 give the values of the contract. The other two differ on purpose: an update of all nodes gives `null`, and a delete without a shape is refused because the server does not list it.
+- Of the 120 cases about answers that it can answer, 118 give the values of the contract. The other two differ on purpose: an update of all nodes gives `null`, and a delete without a shape is refused because the server does not list it.
 - `sync.php` of the bookshop, with a server for each store: the first run writes the graphs of ontologies and shapes, the second writes nothing, and a query for books then finds the audio book as well. With the same calls, a changed ontology rewrote only its own graphs, a package that was gone was dropped with `dropOrphans`, and one that goes to the other store now was dropped in the default store. All of it was read back with queries.
 
 The five queries of the example were read by core, which wrote the same JSON again.
 
-Cases that are not in the contract were written in TypeScript and in PHP and compared. All but the last were compared with core as it was before 1.10.5:
+Cases that are not in the contract were written in TypeScript and in PHP and compared. All but the last were compared with core as it was before contract 1.10.5:
 
 - 307 queries and shapes made for a review, with shapes that no fixture has: 226 give the same, 51 are refused by both, 23 are beyond core and 6 are refused here only. One differs, because core then kept only the last of two `where()`.
 - 128 queries on contexts, casts, filters and the arguments of every kind of method: nothing but equal results, queries beyond core and refusals from the list below.
@@ -228,7 +228,7 @@ Cases that are not in the contract were written in TypeScript and in PHP and com
 - 106 more on contexts that change while a query is written, on properties of which only the node kind is known, on `having()` and on casts before an empty selection: the same.
 - 12,000 generated Turtle files, right and wrong ones, against N3.js, the parser that core uses: the same N-Triples, in the same order, or refused by both, but for names without a base and graphs in braces, which are refused here only.
 - 410,000 generated patterns, half of the later 200,000 with the flag `u`, each against texts, in Node and in PHP: what is stored is always the same, and what matches is the same but for the differences under "Limits".
-- About 100 with core as it is now, on counts, casts, filters, contexts, boolean properties and steps in a transaction: equal results, refusals of both, or queries from the lists below.
+- About 100 with core as it was at contract 1.10.5, on counts, casts, filters, contexts, boolean properties and steps in a transaction: equal results, refusals of both, or queries from the lists below.
 
 ### What a data server does not take
 
@@ -262,9 +262,8 @@ The tests name each of these, and check what PHP says instead.
 
 | Case | Core | Here | Why |
 | --- | --- | --- | --- |
-| `routing.transactions/unsupported` | `rolledBack` | `failed` | The write is still in the store |
 | `turtle.other/graph` | the triples outside the braces | the file is refused | Triples would be lost without a word; the contract allows it |
-| `store.contexts/unset-where`, `store.contexts/unset-grouped` | `null` | an empty list | The type of the answer is a list |
+| `store.contexts/unset-where`, `store.contexts/unset-grouped` | `null` | an empty list | The type of the answer is a list; the contract allows it |
 
 ### Beyond core
 
@@ -299,7 +298,7 @@ Core writes something for each of these, but not what was asked, or something th
 | A field that is called `id` | it; its value takes the place of the IRI of the row |
 | A row or a context of a shape that has nothing to do with that of the relation it is given to | the node |
 | A second `for()` or `forAll()` on one update, upsert or delete | only the last |
-| A literal of another kind than the property it is compared with | it, and nothing is found |
+| A literal of another kind than the property it is compared with, or a count compared with a node | it, and nothing is found |
 | A Turtle file with a name without a base, `<bird>`; one that is not UTF-8 | the name as it is, which no store takes; other characters |
 | The time of change of a graph record | it, although its own check refuses it when it is sent |
 
@@ -308,10 +307,8 @@ Core writes something for each of these, but not what was asked, or something th
 - **Case `fixtures.counts/count-by-context-subject`**: its JSON has the id of a context that core's fixture file sets. Neither `ts` nor a note says so; the PHP case sets it.
 - **`FieldSet.merge` and `add` lose fields.** All computed fields count as the same path, so `merge([{a: strlen(name)}, {b: strlen(hobby)}])` keeps `a` only. No case shows it.
 - **A node in a computed value** (`Expr.concat(p.bestFriend, 'x')`) is written as `{}`.
-- **A create with an id of one's own is answered with another one** in most cases of `routing` that make one, where the answers are made up. `RemoteDataset` refuses such an answer, because it would be about another node. For other datasets it has to be let through, or those cases would fail.
-- **Names of variables clash** when core lowers a query: `a1`, `a2` stand for a step of a path and for a computed field at the same time, in `select.combinations/report` and `expr.aggregates/subselect` among others, so the answers are wrong.
 - **`select.preload/field-min`** answers with a bare number under the name of the relation.
-- **A blank node in an answer is a bare text.** Core's SPARQL store answers `["b71835c1…"]` for a relation to one, where a node is `{"id": …}`, so it cannot be told from a literal. A select of `rdfs:subClassOf` on classes with OWL restrictions is refused here for that, as `results.misfits/text-for-node` asks. No case has a blank node.
+- **A blank node in an answer is a bare text.** Core's SPARQL store answers `["b71835c1…"]` for a relation to one, where a node is `{"id": …}`, so it cannot be told from a literal. A select of `rdfs:subClassOf` on classes with OWL restrictions is refused here for that, as the contract asks.
 - **An update of all nodes** answers with a node without an IRI. Here it is `null`.
 - **Shapes registered at run time** (`registerRuntimeShapes`) do not work in nested data or in paths through relations; in a catalog they do.
 
@@ -425,7 +422,7 @@ Core writes something for each of these, but not what was asked, or something th
 | 104 | Data server | The headers of the user | Asked for each request, in the fiber that runs the query; tested with two users at once | Kept with the dataset | A worker has one dataset for all users |
 | 105 | Data server | A header value with letters outside ASCII, control characters or spaces around it | Refused, and nothing is sent | Encode or trim it | The server would read another value |
 | 106 | Data server | A commit that is answered with something else than `null` | The outcome is unknown | Take it for done | Something else than the data server may have said it |
-| 107 | Data server | A create with an id, answered with another id | A `ResultException`, from `RemoteDataset` only | Check it for every dataset | Cases of the contract answer so in a dataset of the tests |
+| 107 | Data server | A create with an id, answered with another id | A `ResultException`, whatever the dataset | Let it through | The answer is about another node, as for an update |
 | 108 | Transactions | One inside the function of another | Independent, with a warning on the outer one | Refuse it | A library that is called may need its own, and nothing is lost |
 | 109 | Data | A row of a shape that is neither above nor below that of the relation | Refused; `new Node($row->iri())` is let through | Send it | It is nearly always the wrong variable |
 | 110 | Ontologies | What reads the Turtle files | `pietercolpaert/hardf`, suggested and not required | A reader of our own | From version 0.6 on it passes all cases of the contract, is a port of the parser that core uses, and gives the triples in the same order |

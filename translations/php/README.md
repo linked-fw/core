@@ -376,6 +376,13 @@ $titles->where(fn($b) => $b->price->notEquals(5));       // not those: this is a
 $titles->where(fn($b) => $b->price->isNotDefined());     // only those
 ```
 
+On a property or a path with several values, a comparison holds when one of them fits, and its negation when none does:
+
+```php
+$titles->where(fn($b) => $b->chapters->title->equals('Tides')->not());                      // no chapter is called Tides; also books without chapters
+$titles->where(fn($b) => $b->chapters->some(fn($c) => $c->title->notEquals('Tides')));      // some chapter is called something else
+```
+
 A value that is missing in the program, `null`, is refused when the condition is written, so a search text that was not given
 never matches everything. An empty text does (every title contains `''`), and so does `notOneOf([])`: look at what comes from a
 form before you delete by it.
@@ -781,8 +788,10 @@ the context has when it sends the query, because a data server does not know the
 take the node that the context has when you write the query; `for()` holds the name when there is none yet. `remove`
 takes the node that the context has when the query is sent.
 
-A context without a value sends nothing. A select then answers `null` or an empty list, as there is nobody to ask about yet;
-`count()`, `exists()` and every write throw an `UnresolvedContextException`, with the name in `$contextName`.
+A context without a value sends nothing. A select then answers `null` or an empty list, as there is nobody to ask about yet.
+That looks like a query that found nothing; `QueryContext::idOf('customer')` is `null` when the context has no value.
+`count()` and `exists()` of the context itself give `0` and `false`. With the context in a condition they throw an
+`UnresolvedContextException`, with the name in `$contextName`, and so does every write.
 In a transaction such a query changes nothing, and the transaction stays open. `forAll()` with such a context is refused when
 you write it.
 

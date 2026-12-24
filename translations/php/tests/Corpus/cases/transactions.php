@@ -15,4 +15,6 @@ return [
     'same-again' => fn() => Person::select(fn($p) => $p->name)->inTransaction('t-1')->inTransaction('t-1'),
     'step-after' => fn() => Person::select(fn($p) => $p->name)->inTransaction('t-1')->limit(3),
     'target-after' => fn() => Person::update(['name' => 'Moa'])->inTransaction('t-1')->for(entity('p1')),
+    'count-after' => fn() => Person::select(fn($p) => $p->name)->inTransaction('t-1')->toCount(),
+    'exists-after' => fn() => Person::select(fn($p) => $p->name)->inTransaction('t-1')->toAsk(),
 ];

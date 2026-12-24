@@ -212,7 +212,11 @@ final class Fields
         return array_map(static function (mixed $key): Value {
             $value = $key instanceof Operand && $key instanceof Selectable ? $key->toValue() : null;
 
-            return $value !== null && !$value instanceof ContextId ? $value : throw new QueryException(\sprintf(
+            if ($value instanceof ContextId) {
+                throw new QueryException(\sprintf('orderBy(): "%s" of a context is the same for every node. Sort by what is computed with it: $p->name->equals(…).', $value->property->label ?? $value->name));
+            }
+
+            return $value ?? throw new QueryException(\sprintf(
                 'orderBy() sorts by properties and computed values: fn ($p) => $p->name. It got %s.',
                 \is_string($key) ? '"' . $key . '"' : get_debug_type($key),
             ));

@@ -37,4 +37,5 @@ return [
         ->toCount(),
     'aggregate-where' => fn() => Metric::select()->where(fn($m) => $m->scores->max()->gt(10))->toCount(),
     'context-where' => fn() => Person::select()->where(fn($p) => $p->bestFriend->equals(QueryContext::get('user')))->toCount(),
+    'nobody-where' => fn() => Person::select()->where(fn($p) => $p->name->equals('Semmy'))->for(null)->toCount(),
 ];

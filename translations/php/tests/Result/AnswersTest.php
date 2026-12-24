@@ -46,6 +46,7 @@ final class AnswersTest extends TestCase
         yield 'another node deleted' => [Person::delete(['urn:a', 'urn:b']), '{"deleted":[{"id":"urn:c"}],"count":1}', 'deleted', '"urn:c"'];
         yield 'another node' => [Person::select(fn($p) => $p->name)->for('urn:a'), '{"id":"urn:b","name":"Moa"}', 'id', '"urn:b"'];
         yield 'a node that is not one of those' => [Person::select(fn($p) => $p->name)->forAll(['urn:a', 'urn:b']), '[{"id":"urn:a"},{"id":"urn:c"}]', 'id', '"urn:c"'];
+        yield 'another node made' => [Person::create(['name' => 'Moa'])->withId('urn:a'), '{"id":"urn:b"}', 'id', '"urn:b"'];
         yield 'another node changed' => [Person::update(['name' => 'Moa'])->for('urn:a'), '{"id":"urn:b"}', 'id', '"urn:b"'];
         yield 'another node changed or made' => [Person::upsert(['name' => 'Moa'])->for('urn:a'), '{"id":"urn:b"}', 'id', '"urn:b"'];
         yield 'nothing for a new node' => [Person::create(['name' => 'Moa']), 'null', '', 'null'];

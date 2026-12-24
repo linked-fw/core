@@ -30,13 +30,13 @@ trait ComparesTerms
     /** @param iterable<TValue> $values */
     public function oneOf(iterable $values): BooleanExpression
     {
-        return new BooleanExpression($this->membership('in', 'oneOf', $values));
+        return new BooleanExpression($this->operation('in', 'oneOf', ...iterator_to_array($values, false)));
     }
 
     /** @param iterable<TValue> $values */
     public function notOneOf(iterable $values): BooleanExpression
     {
-        return new BooleanExpression($this->membership('not-in', 'notOneOf', $values));
+        return new BooleanExpression($this->operation('not-in', 'notOneOf', ...iterator_to_array($values, false)));
     }
 
     public function isDefined(): BooleanExpression
@@ -69,18 +69,6 @@ trait ComparesTerms
     public function countDistinct(): NumberExpression
     {
         return new NumberExpression($this->operation('count', 'countDistinct'));
-    }
-
-    /** @param iterable<TValue> $values */
-    private function membership(string $operation, string $method, iterable $values): Operation
-    {
-        $values = iterator_to_array($values, false);
-        if (!$this->toValue() instanceof Count) {
-            // In a list, core takes a count only beside a count.
-            array_walk($values, fn(mixed $value) => $value instanceof Operand ? Values::of($value, $this->method($method)) : null);
-        }
-
-        return $this->operation($operation, $method, ...$values);
     }
 
     abstract protected function operand(mixed $value, string $method): Value;

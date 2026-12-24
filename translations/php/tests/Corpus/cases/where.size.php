@@ -41,4 +41,5 @@ return [
     'argument' => fn() => Metric::select(fn($m) => $m->count)->where(fn($m) => $m->count->gt($m->scores->size())),
     'argument-equals' => fn() => Metric::select(fn($m) => $m->count)->where(fn($m) => $m->count->equals($m->scores->size())),
     'in-filter' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->friends->size()->gt(1))->name),
+    'one-of-member' => fn() => Metric::select(fn($m) => $m->count)->where(fn($m) => $m->count->oneOf([$m->scores->size(), 7])),
 ];
