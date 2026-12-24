@@ -78,7 +78,7 @@ fn property(
             return;
         }
         Action::Edit { add, .. } => add.as_deref().unwrap_or_default(),
-        Action::Set(Data::Value(Ast::Context(..) | Ast::Call(..) | Ast::Path(..))) => return,
+        Action::Set(Data::Value(Ast::Context { .. } | Ast::Call(..) | Ast::Path(..))) => return,
         Action::Set(Data::List(members)) => {
             if property.is_list() {
                 problems.extend(members.iter().filter_map(|member| list_member(property, member)));
@@ -129,7 +129,7 @@ fn list_member(property: &PropertyMeta, member: &Data) -> Option<String> {
         Data::Value(Ast::Date(date)) => (true, date.to_string()),
         Data::Value(Ast::Node(iri)) => (false, format!("<{iri}>")),
         Data::Node(node) if node.reference().is_some() => (false, "a node".to_owned()),
-        Data::Value(Ast::Context(..)) => return None,
+        Data::Value(Ast::Context { .. }) => return None,
         Data::Value(_) => return Some(format!("A member of the list '{label}' must be a value, got an expression.")),
         Data::Node(_) => {
             return Some(format!(

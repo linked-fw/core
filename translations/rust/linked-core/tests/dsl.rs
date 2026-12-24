@@ -370,11 +370,22 @@ fn a_string_that_names_no_node_is_refused() {
     }
 }
 
-/// Core writes the ids in data as they are given, so a prefix there would reach the store.
+/// Core writes the ids in data as they are given, so a prefix there would reach the store, where it
+/// names nothing. Here a string is expanded in every place.
 #[test]
-fn a_string_id_in_data_is_a_full_iri() {
+fn a_string_id_in_data_is_expanded_or_refused() {
     linked_core::Prefix::add("sid", "https://data.example.org/");
-    for id in ["sid:moa", "moa"] {
+    let with = |id: &str| {
+        [
+            json(Person::create(|p| p.name().set("Moa")).with_id(id)),
+            json(Person::create(|p| {
+                (p.name().set("Moa"), p.partner().set(Person::node(|_| ()).with_id(id)))
+            })),
+            json(Person::update(|p| p.friends().remove(id)).for_all()),
+        ]
+    };
+    assert_eq!(with("sid:moa"), with("https://data.example.org/moa"));
+    for id in ["sdi:moa", "moa"] {
         for text in [
             refusal(Person::create(|p| p.name().set("Moa")).with_id(id)),
             refusal(Person::create(|p| {
@@ -382,7 +393,7 @@ fn a_string_id_in_data_is_a_full_iri() {
             })),
             refusal(Person::update(|p| p.friends().remove(id)).for_all()),
         ] {
-            assert!(text.contains("is no full IRI"), "{text}");
+            assert!(text.contains("write the full IRI") && text.contains("write iri("), "{text}");
         }
     }
     json(Person::create(|p| p.name().set("Moa")).with_id(iri("sid:moa")));

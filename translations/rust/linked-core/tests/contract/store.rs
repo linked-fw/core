@@ -79,7 +79,8 @@ impl Run {
             let same = name == kind
                 && wanted["url"].as_str().map(|url| self.fill(url)).as_deref() == Some(error.url())
                 && wanted["status"] == error.status()
-                && wanted["code"].as_str() == error.code();
+                && wanted["code"].as_str() == error.code()
+                && wanted["detail"].as_str() == error.detail();
             if !same {
                 self.problems.push(format!("{error:?}, not {wanted}"));
             }
@@ -166,7 +167,19 @@ async fn run(case: &Value, headers: &[String]) -> Vec<String> {
         let exchanges = step["exchanges"].as_array().expect("exchanges");
         let answers = exchanges.iter().map(|exchange| run.reply(&exchange["answer"]));
         *replies.lock().expect("no panic before") = answers.collect();
-        match (call(&store, step).await, step.get("error")) {
+        let answer = call(&store, step).await;
+        // What the contract says of libraries, and core does otherwise.
+        let library = step["library"].as_str();
+        if let (Some(outcome @ ("unknown" | "rolledBack")), Err(error)) = (library, &answer) {
+            if store.may_have_happened(error) != (outcome == "unknown") {
+                run.problems.push(format!("the outcome is not {outcome}: {error}"));
+            }
+        }
+        match (answer, step.get("error")) {
+            (Err(_), None) if library.is_some() => {}
+            (Ok(value), _) if matches!(library, Some("unknown" | "error")) => {
+                run.problems.push(format!("answered {value}, not an error"));
+            }
             (Ok(value), None) => {
                 let wanted = as_sent(step.get("value").unwrap_or(&Value::Null));
                 if wanted != value {

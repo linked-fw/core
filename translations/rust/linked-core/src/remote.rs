@@ -12,8 +12,8 @@ use serde_json::{Map, Value};
 use tokio::sync::OnceCell;
 
 use crate::dataset::{
-    Answer, BoxFuture, Dataset, DatasetError, GraphQueryCode, GraphQueryError, QueryFeature, QueryKind,
-    Request,
+    Answer, BoxFuture, Dataset, DatasetError, Filled, GraphQueryCode, GraphQueryError, QueryFeature,
+    QueryKind, Request,
 };
 use crate::warning::{printable, warn_loudly};
 
@@ -260,6 +260,11 @@ impl Dataset for RemoteDataset {
         }
     }
 
+    /// The server has contexts of its own, so it gets the nodes and not the names.
+    fn prepare(&self, query: &Request) -> Result<Filled, DatasetError> {
+        query.fill_contexts()
+    }
+
     /// The request was sent, and what came back is no whole answer, or not one of the data server.
     fn may_have_happened(&self, error: &DatasetError) -> bool {
         error.downcast_ref::<RemoteDatasetError>().is_some_and(|error| error.unknown)
@@ -336,7 +341,20 @@ impl Dataset for RemoteDataset {
 
 impl RemoteDataset {
     fn send<'a>(&'a self, method: &'static str, query: &'a Request) -> Answer<'a> {
-        Box::pin(async move { Ok(self.0.call(method, query.json()).await?.unwrap_or(Value::Null)) })
+        Box::pin(async move {
+            let filled = match self.prepare(query)? {
+                Filled::Same => None,
+                Filled::With(filled) => Some(filled),
+                Filled::Answer(answer) => return Ok(answer),
+            };
+            let query = filled.as_deref().unwrap_or(query);
+            match self.0.call(method, query.json()).await? {
+                Some(answer) => Ok(answer),
+                None if query.kind().is_write() => Ok(Value::Null),
+                // Only `null` says that there is no such node.
+                None => Err(self.0.error(Kind::Other, 200, None, "answered readQuery with nothing").into()),
+            }
+        })
     }
 
     fn end<'a>(
@@ -345,7 +363,12 @@ impl RemoteDataset {
         transaction: &'a str,
     ) -> BoxFuture<'a, Result<(), DatasetError>> {
         Box::pin(async move {
-            self.0.call(method, &Value::from(transaction).to_string()).await?;
+            let answer = self.0.call(method, &Value::from(transaction).to_string()).await?;
+            if method == "commit" && answer.is_none() {
+                let mut error = self.0.error(Kind::Other, 200, None, "answered commit with nothing");
+                error.unknown = true;
+                return Err(error.into());
+            }
             Ok(())
         })
     }
@@ -380,14 +403,10 @@ impl Remote {
         kind: Kind,
         status: u16,
         code: Option<String>,
-        mut message: String,
+        message: String,
     ) -> RemoteDatasetError {
-        // A server may repeat what it was sent.
-        if let Some(token) = &self.token {
-            mask(&mut message, token);
-        }
-        let message = printable(&message);
-        RemoteDatasetError { kind, url: self.url.clone(), status, code, message, unknown: false }
+        let url = self.url.clone();
+        RemoteDatasetError { kind, url, status, code, detail: None, message, unknown: false }
     }
 
     fn unreachable(&self, method: &str, cause: &str) -> RemoteDatasetError {
@@ -398,7 +417,10 @@ impl Remote {
 
     fn client(&self) -> Result<&reqwest::Client, String> {
         let client = self.client.get_or_init(|| {
-            reqwest::Client::builder()
+            let builder = reqwest::Client::builder();
+            // What the environment says of a proxy is not about this machine itself.
+            let builder = if is_loopback(&self.url) { builder.no_proxy() } else { builder };
+            builder
                 .redirect(reqwest::redirect::Policy::none())
                 .retry(reqwest::retry::never())
                 .connect_timeout(self.connect_timeout)
@@ -453,13 +475,21 @@ impl Remote {
         if let Some(problem) = self.problem {
             return Err(unreachable(problem.to_owned()));
         }
+        if tokio::runtime::Handle::try_current().is_err() {
+            return Err(unreachable(
+                "a RemoteDataset needs the runtime of Tokio, as in #[tokio::main]".to_owned(),
+            ));
+        }
         let started = Instant::now();
         let url = format!("{}/call/@_linked/server/{method}", self.url);
         let headers = tokio::time::timeout(self.timeout, self.headers(&url)).await;
         let headers = headers.unwrap_or_else(|_| Err("the user token function took too long".to_owned()));
         let headers = headers.map_err(unreachable)?;
-        // A server may repeat what it was sent.
-        let sent = ["x-linked-user-token", "dpop"].map(|name| headers.get(name).cloned());
+        let secrets: Vec<String> = ["x-linked-user-token", "dpop"]
+            .iter()
+            .filter_map(|name| headers.get(*name)?.to_str().ok().map(str::to_owned))
+            .chain(self.token.clone())
+            .collect();
         let left = self.timeout.saturating_sub(started.elapsed());
         let request = self.client().map_err(unreachable)?.post(&url).headers(headers).timeout(left);
         let request = request.body(format!("{{\"args\":[{argument}]}}"));
@@ -489,14 +519,12 @@ impl Remote {
             }
             body.extend_from_slice(&more);
         }
-        self.read(method, status, &body).map_err(|mut error| {
-            for secret in sent.iter().flatten().filter_map(|value| value.to_str().ok()) {
-                mask(&mut error.message, secret);
-            }
+        self.read(method, status, &body, &secrets).map_err(|mut error| {
             // A gateway that waited in vain, or a page that is not from the data server.
             let is_from_server = matches!(serde_json::from_slice(&body), Ok(Value::Object(_)));
             let status = status.as_u16();
-            error.unknown = matches!(status, 200..=299 | 502 | 504) || (status >= 500 && !is_from_server);
+            error.unknown =
+                matches!(status, 200..=299 | 408 | 502 | 504 | 524) || (status >= 500 && !is_from_server);
             error
         })
     }
@@ -506,6 +534,7 @@ impl Remote {
         method: &str,
         status: StatusCode,
         body: &[u8],
+        secrets: &[String],
     ) -> Result<Option<Value>, RemoteDatasetError> {
         let is_ping = method == "ping";
         let json = serde_json::from_slice::<Value>(body);
@@ -525,33 +554,44 @@ impl Remote {
         let text = |key: &str| {
             json.as_ref().and_then(|json| json.get(key)).and_then(Value::as_str).map(str::to_owned)
         };
-        let code = text("code");
-        let detail = match &json {
-            Some(Value::String(text)) => Some(text.clone()),
-            Some(_) => text("error"),
-            None => Some(String::from_utf8_lossy(body).trim().to_owned()),
+        let shown = |text: &str| shown(text, secrets);
+        let code = text("code").map(|code| shown(&code));
+        let detail = text("error").map(|detail| shown(&detail));
+        let words = match &json {
+            Some(Value::String(text)) => Some(shown(text)),
+            Some(_) => detail.clone(),
+            None => Some(shown(String::from_utf8_lossy(body).trim())),
         };
-        let detail = detail
-            .filter(|detail| !detail.is_empty())
+        let words = words
+            .filter(|words| !words.is_empty())
             .unwrap_or_else(|| status.canonical_reason().unwrap_or("no reason given").to_owned());
-        let detail: String = detail.chars().take(MAX_DETAIL).collect();
         let kind = match status.as_u16() {
             401 | 403 => Kind::Unauthorized,
             404 | 501..=504 if is_ping => Kind::Unreachable,
             _ if is_ping && json.is_none() => Kind::Unreachable,
             _ => Kind::Other,
         };
-        let shown = code.as_ref().map(|code| format!(" ({code})")).unwrap_or_default();
-        let what = format!("answered {method} with {}{shown}: {detail}", status.as_u16());
-        Err(self.error(kind, status.as_u16(), code, &what))
+        let named = code.as_ref().map(|code| format!(" ({code})")).unwrap_or_default();
+        let what = format!("answered {method} with {}{named}: {words}", status.as_u16());
+        Err(RemoteDatasetError { detail, ..self.error(kind, status.as_u16(), code, &what) })
     }
 }
 
-/// Takes a secret out of a message. One of a few letters stays: it would take parts of words with it.
-fn mask(message: &mut String, secret: &str) {
-    if secret.len() >= 8 {
-        *message = message.replace(secret, "…");
+fn is_loopback(url: &str) -> bool {
+    let url = reqwest::Url::parse(url).ok();
+    let host = url.as_ref().and_then(reqwest::Url::host_str).unwrap_or_default();
+    let address = host.trim_matches(['[', ']']).parse::<std::net::IpAddr>();
+    host == "localhost" || address.is_ok_and(|address| address.is_loopback())
+}
+
+/// What a server said, for a message. It may repeat the secrets it was sent, which are taken out
+/// before the text is cut. One of a few letters stays: it would take parts of words with it.
+fn shown(text: &str, secrets: &[String]) -> String {
+    let mut text = text.to_owned();
+    for secret in secrets.iter().filter(|secret| secret.len() >= 8) {
+        text = text.replace(secret.as_str(), "…");
     }
+    printable(&text).chars().take(MAX_DETAIL).collect()
 }
 
 /// What is wrong with a body. JSON that no program of ours can hold is still JSON.
@@ -614,6 +654,7 @@ pub struct RemoteDatasetError {
     url: String,
     status: u16,
     code: Option<String>,
+    detail: Option<String>,
     message: String,
     /// The request was sent, and nothing tells whether it was carried out.
     unknown: bool,
@@ -643,6 +684,12 @@ impl RemoteDatasetError {
     /// What the server calls the reason, as `transaction-unknown`.
     pub fn code(&self) -> Option<&str> {
         self.code.as_deref()
+    }
+
+    /// What the server itself said is wrong, without its url and the status. Nothing when the answer
+    /// was not one of the server.
+    pub fn detail(&self) -> Option<&str> {
+        self.detail.as_deref()
     }
 }
 

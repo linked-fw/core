@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use crate::answer::{AnswerReader, Written};
+use crate::answer::{AnswerReader, Stored, Written};
 use crate::ast::Ast;
 use crate::builtin::{self, Anything, Resource};
 use crate::dataset::{QueryKind, Request};
@@ -587,7 +587,7 @@ pub(crate) fn cells(members: Vec<Data>, base: Option<String>) -> NodeData {
 fn target_json(source: IdSource, context_by_value: bool) -> Result<Json, String> {
     match source {
         IdSource::Context { name, value } if value.is_none() || !context_by_value => {
-            Ok(Json::single("@ctx", Json::string(name)))
+            Ok(Json::Context { name, property: None, value: value.transpose()? })
         }
         source => read_id(source).map(Json::String),
     }
@@ -884,32 +884,32 @@ macro_rules! drafts {
             }
         }
 
-        impl<S $(, $a: Written)?> $name<S $(, $a)?> {
+        impl<S: 'static $(, $a: Written)?> $name<S $(, $a)?> {
             fn to_request(&self) -> Result<Request> {
                 Ok(Request::new(QueryKind::$name, self.write()?).about(self.data.shape))
             }
             fn checked(&self, answer: Value) -> Result<Value, Misfit> {
-                <$answer as Written>::check(answer)
+                <$answer as Written>::check(answer, self.data.shape)
             }
             fn answer_reader(&self) -> AnswerReader<$answer> {
-                <$answer as Written>::reader()
+                <$answer as Written>::reader(self.data.shape)
             }
         }
-        impl_query!([S $(, $a: Written)?] $name<S $(, $a)?>, QueryKind::$name, $answer, in transactions);
+        impl_query!([S: 'static $(, $a: Written)?] $name<S $(, $a)?>, QueryKind::$name, $answer, in transactions);
     )*};
 }
 drafts! {
     /// A query that creates a node. Made by [`Person::create`](Mutations::create). It answers the
-    /// new node with what was stored.
-    Create -> Row<Value>;
+    /// new node with [what was stored](crate::Stored).
+    Create -> Row<Stored<S>>;
     /// A query that changes nodes. Made by [`Person::update`](Mutations::update); say which with
     /// `for_`, `where_` or `for_all`. For one node it answers what was stored, and for more it
     /// answers nothing.
-    Update<A = Row<Value>> -> A;
+    Update<A = Row<Stored<S>>> -> A;
     /// A query that changes the node with a known id, or creates it. Made by
     /// [`Person::upsert`](Mutations::upsert); say which node with `for_`. It
     /// answers the node with what was stored.
-    Upsert -> Row<Value>;
+    Upsert -> Row<Stored<S>>;
 }
 
 impl<S: Shape> Create<S> {
@@ -1211,11 +1211,11 @@ impl<S, A: Written> Delete<S, A> {
     }
 
     fn checked(&self, answer: Value) -> Result<Value, Misfit> {
-        A::check(answer)
+        A::check(answer, self.data.shape.unwrap_or(builtin::root()))
     }
 
     fn answer_reader(&self) -> AnswerReader<A> {
-        A::reader()
+        A::reader(self.data.shape.unwrap_or(builtin::root()))
     }
 }
 impl_query!([S, A: Written] Delete<S, A>, QueryKind::Delete, A, in transactions);

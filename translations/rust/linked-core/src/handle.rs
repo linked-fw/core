@@ -86,7 +86,7 @@ pub struct PathFilter {
 #[derive(Clone, Debug)]
 pub(crate) struct Origin {
     name: String,
-    has_value: bool,
+    value: Option<Result<String, String>>,
 }
 
 /// A path as it is being walked.
@@ -141,13 +141,18 @@ impl Trail {
             return Ast::Invalid(problem);
         }
         match &self.context {
-            Some(Origin { name, has_value }) => match self.path.last() {
-                Some(_) if !has_value => Ast::Invalid(format!(
+            Some(Origin { name, value }) => match (self.path.last(), value) {
+                (_, Some(Err(problem))) => Ast::Invalid(problem.clone()),
+                (Some(_), None) => Ast::Invalid(format!(
                     "The context \"{name}\" has no value, and its property '{}' is read off one: give it \
                      with_value().",
                     self.labels()
                 )),
-                last => Ast::Context(name.clone(), last.map(|property| property.label.clone())),
+                (last, value) => Ast::Context {
+                    name: name.clone(),
+                    property: last.map(|property| property.label.clone()),
+                    value: value.clone().and_then(Result::ok),
+                },
             },
             None => Ast::Path(self.path.clone(), self.scope),
         }
@@ -639,7 +644,7 @@ impl<S: Shape> Context<S> {
     }
 
     fn of(name: String, value: Option<Result<String, String>>) -> Self {
-        let origin = Origin { name: name.clone(), has_value: value.is_some() };
+        let origin = Origin { name: name.clone(), value: value.clone() };
         let trail = Trail { context: Some(origin), ..Trail::subject(S::shape()) };
         Context { name, value, fields: Handle::wrap(Node::new(trail)) }
     }
@@ -654,7 +659,10 @@ impl<S: Shape> Context<S> {
     }
 
     pub(crate) fn marker(&self) -> Ast {
-        Ast::Context(self.name.clone(), None)
+        match self.value.clone().transpose() {
+            Ok(value) => Ast::Context { name: self.name.clone(), property: None, value },
+            Err(problem) => Ast::Invalid(problem),
+        }
     }
 }
 

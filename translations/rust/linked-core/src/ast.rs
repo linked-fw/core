@@ -33,8 +33,12 @@ pub enum Ast {
     Bool(bool),
     Date(DateTime),
     Node(String),
-    /// A context, or the property with this label read off it.
-    Context(String, Option<String>),
+    /// A context, or the property with this label read off it, and the node it stands for.
+    Context {
+        name: String,
+        property: Option<String>,
+        value: Option<String>,
+    },
     Path(Segments, Scope),
     /// An operator, a function or an aggregate with its arguments.
     Call(&'static str, Args),

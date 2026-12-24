@@ -5,6 +5,7 @@
 //! take the Rust values out of it.
 
 use std::fmt;
+use std::marker::PhantomData;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -13,7 +14,7 @@ use serde_json::{Map, Value};
 use crate::date::{Date, DateTime};
 use crate::graph::GraphResult;
 use crate::iri::Iri;
-use crate::meta::{NodeKind, PropertyMeta};
+use crate::meta::{NodeKind, PropertyMeta, ShapeMeta};
 use crate::mutation::DeleteResponse;
 use crate::ontologies::xsd;
 use crate::selection::{Item, RawField};
@@ -554,7 +555,10 @@ pub(crate) fn inside<'a>(row: &'a Value, key: &str) -> Vec<&'a Value> {
 pub(crate) fn exactly_one<T>(mut values: Vec<T>) -> Read<T> {
     match (values.pop(), values.is_empty()) {
         (Some(value), true) => Ok(value),
-        (None, _) => Err(Misfit::new("has no value, and its shape says that it always has one")),
+        (None, _) => Err(Misfit::new(
+            "has no value, and its shape says that it always has one. A node that another store holds has only its \
+             id here: read it there, or select the property with `.untyped()`, which gives `null`",
+        )),
         (Some(_), false) => Err(several()),
     }
 }
@@ -578,27 +582,82 @@ fn several() -> Misfit {
 /// What a write answers: a [`Row`] of what was stored, a [`DeleteResponse`], or `()`.
 pub trait Written: Sized + Send + 'static {
     #[doc(hidden)]
-    fn read(answer: Value) -> Result<Self, Misfit>;
+    fn of_answer(answer: Value, shape: &'static ShapeMeta) -> Result<Self, Misfit>;
     #[doc(hidden)]
-    fn reader() -> AnswerReader<Self> {
-        Arc::new(Self::read)
+    fn reader(shape: &'static ShapeMeta) -> AnswerReader<Self> {
+        Arc::new(move |answer| Self::of_answer(answer, shape))
     }
     #[doc(hidden)]
-    fn check(answer: Value) -> Result<Value, Misfit> {
-        checked_by(Self::read, answer)
+    fn check(answer: Value, shape: &'static ShapeMeta) -> Result<Value, Misfit> {
+        checked_by(|answer| Self::of_answer(answer, shape), answer)
+    }
+}
+
+/// What a create, an update or an upsert stored, as the store answered it.
+///
+/// [`read`](Self::read) gives typed values, as a select does. It is also the JSON of the answer,
+/// where a date is a text: `made["name"]`.
+///
+/// ```
+/// # use linked_core::{prelude::*, DateTime, ExecError};
+/// # #[derive(Shape)]
+/// # struct Person {
+/// #     #[property(path = "https://example.org/name")] name: String,
+/// #     #[property(path = "https://example.org/born")] born: Option<DateTime>,
+/// # }
+/// # async fn show(born: DateTime) -> Result<(), ExecError> {
+/// let moa = Person::create(|p| (p.name().set("Moa"), p.born().set(born))).await?;
+/// let (name, born): (String, Option<DateTime>) = moa.read(|p| (p.name(), p.born()))?;
+/// # Ok(()) }
+/// ```
+pub struct Stored<S> {
+    pub(crate) shape: &'static ShapeMeta,
+    pub(crate) data: Value,
+    kind: PhantomData<fn() -> S>,
+}
+
+impl<S> Stored<S> {
+    /// The JSON itself.
+    pub fn into_value(self) -> Value {
+        self.data
+    }
+}
+
+impl<S> Clone for Stored<S> {
+    fn clone(&self) -> Self {
+        Stored { shape: self.shape, data: self.data.clone(), kind: PhantomData }
+    }
+}
+
+impl<S> fmt::Debug for Stored<S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.data.fmt(f)
+    }
+}
+
+impl<S> PartialEq for Stored<S> {
+    fn eq(&self, other: &Self) -> bool {
+        self.data == other.data
+    }
+}
+
+impl<S> Deref for Stored<S> {
+    type Target = Value;
+    fn deref(&self) -> &Value {
+        &self.data
     }
 }
 
 impl Written for () {
-    fn read(_: Value) -> Read<Self> {
+    fn of_answer(_: Value, _: &'static ShapeMeta) -> Read<Self> {
         Ok(())
     }
 }
 
-impl Written for Row<Value> {
-    fn read(mut answer: Value) -> Read<Self> {
+impl<S: 'static> Written for Row<Stored<S>> {
+    fn of_answer(mut answer: Value, shape: &'static ShapeMeta) -> Read<Self> {
         dates_as_text(&mut answer)?;
-        Ok(Row { id: Iri::from_answer(&answer)?, fields: answer })
+        Ok(Row { id: Iri::from_answer(&answer)?, fields: Stored { shape, data: answer, kind: PhantomData } })
     }
 }
 
@@ -650,7 +709,7 @@ pub(crate) fn list_of<T: FromAnswer>(answer: &Value) -> Read<Vec<T>> {
 }
 
 impl Written for DeleteResponse {
-    fn read(answer: Value) -> Read<Self> {
+    fn of_answer(answer: Value, _: &'static ShapeMeta) -> Read<Self> {
         let deleted = list_of(answer.get("deleted").unwrap_or(&Value::Null));
         Ok(DeleteResponse {
             deleted: deleted.map_err(|misfit| misfit.inside("deleted"))?,
@@ -660,7 +719,7 @@ impl Written for DeleteResponse {
 }
 
 impl Written for GraphResult {
-    fn read(answer: Value) -> Read<Self> {
+    fn of_answer(answer: Value, _: &'static ShapeMeta) -> Read<Self> {
         Ok(GraphResult {
             graph: part::<String>(&answer, "graph")?.into(),
             changed: part(&answer, "changed")?,

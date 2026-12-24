@@ -43,7 +43,9 @@ fn backend(name: &'static str) -> Server {
             "readQuery" if body["args"][0]["op"] == "count" => Reply::json(200, 1),
             "readQuery" => Reply::json(200, json!([{"id": id, "name": name, "total": 2.5}])),
             "createQuery" | "updateQuery" => Reply::json(200, json!({"id": id})),
-            "deleteQuery" => Reply::json(200, json!({"deleted": [{"id": id}], "count": 1})),
+            "deleteQuery" => {
+                Reply::json(200, json!({"deleted": [{"id": body["args"][0]["ids"][0]}], "count": 1}))
+            }
             "beginTransaction" => Reply::json(200, json!(format!("tx-{name}"))),
             _ => Reply::json(200, "null"),
         }
@@ -378,6 +380,10 @@ async fn only_the_data_server_itself_can_say_that_a_commit_failed() {
         (Reply::CutHeaders, TransactionState::Unknown),
         (Reply::json(502, ""), TransactionState::Unknown),
         (Reply::json(504, &refused), TransactionState::Unknown),
+        (Reply::json(408, &refused), TransactionState::Unknown),
+        (Reply::json(524, &refused), TransactionState::Unknown),
+        (Reply::json(200, ""), TransactionState::Unknown),
+        (Reply::json(204, ""), TransactionState::Unknown),
         (Reply::json(500, "<h1>Oops</h1>"), TransactionState::Unknown),
         (Reply::json(200, "<h1>Welcome</h1>"), TransactionState::Unknown),
         (Reply::json(500, &refused), TransactionState::RolledBack),
@@ -485,4 +491,102 @@ async fn a_row_names_its_node() {
         Person::query().where_(|p| p.friends().some(|f| f.equals(&made))).to_json(),
         Person::query().where_(|p| p.friends().some(|f| f.equals(&id))).to_json(),
     );
+}
+
+#[tokio::test]
+async fn an_empty_answer_is_not_a_node_that_is_missing() {
+    let empty = Server::start(|_| Reply::json(200, ""));
+    let store = RemoteDataset::new(&empty.url);
+    let error = Person::query().for_("urn:a").exec_on(&store).await.expect_err("no answer").to_string();
+    assert!(error.ends_with("answered readQuery with nothing"), "{error}");
+    let null = Server::start(|_| Reply::json(200, "null"));
+    let none = Person::query().for_("urn:a").exec_on(&RemoteDataset::new(&null.url)).await.expect("read");
+    assert!(none.is_none());
+}
+
+/// Wherever a server repeats a secret, also where the text is cut.
+#[tokio::test]
+async fn no_part_of_a_secret_is_shown() {
+    let secret = "s3cret-0123456789-0123456789";
+    for before in [0, 480, 495] {
+        let body = json!({"error": format!("{}{secret}", "x".repeat(before)), "code": secret});
+        let server = Server::start(move |_| Reply::json(400, &body));
+        let plain = RemoteDataset::new(&server.url);
+        let user =
+            plain.clone().with_user_token(move |_| async move { Ok(Some(UserToken::new(secret, "p"))) });
+        for store in [plain.with_token(secret), user] {
+            let error = Person::query().exec_on(&store).await.expect_err("refused");
+            let debug = format!("{error} {error:?} {:?}", remote(&error).detail());
+            assert!(!debug.contains("s3cret"), "{debug}");
+        }
+    }
+}
+
+/// The server knows no context of this program, so it gets the node.
+#[tokio::test]
+async fn contexts_are_sent_as_their_nodes() {
+    let server = backend("data");
+    let store = RemoteDataset::new(&server.url);
+    let user = Person::context("user").with_value("urn:moa");
+    let nobody = Person::context("user");
+    let id = "urn:moa";
+    let friend = linked_core::iri(id);
+    let sent = || server.received().pop().map(|request| request.body).unwrap_or_default();
+    let args =
+        |json: Result<String, linked_core::Error>| format!("{{\"args\":[{}]}}", json.expect("a query"));
+
+    let by_user = Person::query().where_(|p| p.friends().some(|f| f.equals(&user)));
+    assert!(by_user.to_json().expect("a query").contains(r#"{"@ctx":"user"}"#));
+    let _ = by_user.exec_on(&store).await;
+    let by_id = Person::query().where_(|p| p.friends().some(|f| f.equals(&friend)));
+    assert_eq!(sent(), args(by_id.to_json()));
+    let _ = Person::delete(&user).exec_on(&store).await;
+    assert_eq!(sent(), args(Person::delete(id).to_json()));
+    let _ = Person::update(|p| p.friends().add([&user])).for_(&user).exec_on(&store).await;
+    assert_eq!(sent(), args(Person::update(|p| p.friends().add([&friend])).for_(id).to_json()));
+
+    // Without a value nothing is sent, in a transaction neither, which stays open.
+    let of_nobody = || Person::query().where_(|p| p.friends().some(|f| f.equals(&nobody)));
+    assert!(of_nobody().exec_on(&store).await.expect("nothing").is_empty());
+    assert!(of_nobody().one().exec_on(&store).await.expect("nothing").is_none());
+    assert_eq!(Person::query().for_(&nobody).count().exec_on(&store).await.expect("a count"), 0);
+    let unset = |error: ExecError| {
+        let error = error.to_string();
+        assert!(error.contains("\"user\" has no value"), "{error}");
+    };
+    unset(of_nobody().count().exec_on(&store).await.expect_err("no value"));
+    unset(of_nobody().exists().exec_on(&store).await.expect_err("no value"));
+    unset(Person::delete(&nobody).exec_on(&store).await.expect_err("no value"));
+    let storage = Storage::default();
+    storage.set_default_dataset(store.clone());
+    let tx = storage.begin();
+    unset(Person::update(|p| p.name().set("Moa")).for_(&nobody).exec_on(&tx).await.expect_err("no value"));
+    assert_eq!(tx.state(), TransactionState::Open);
+
+    let by_name = Person::query().where_(|p| p.name().equals(user.name()));
+    let error = by_name.exec_on(&store).await.expect_err("not known there").to_string();
+    assert!(
+        error.contains("\"name\" of the context \"user\"") && error.contains("read the value first"),
+        "{error}"
+    );
+    assert!(server.received().is_empty());
+}
+
+#[test]
+fn without_a_runtime_a_query_is_an_error() {
+    let store = RemoteDataset::new("http://127.0.0.1:1");
+    let mut query = Person::query().exec_on(&store);
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    let std::task::Poll::Ready(Err(error)) = query.as_mut().poll(&mut context) else { panic!("no error") };
+    assert!(error.to_string().contains("needs the runtime of Tokio"), "{error}");
+}
+
+#[tokio::test]
+async fn a_name_with_a_loaded_prefix_is_the_node_it_stands_for() {
+    let _ = linked_core::Prefix::add("lib", "https://example.org/lib/");
+    let by_name = Person::create(|p| p.name().set("Moa")).with_id("lib:moa").to_json().expect("a query");
+    let by_iri = Person::create(|p| p.name().set("Moa")).with_id("https://example.org/lib/moa").to_json();
+    assert_eq!(by_name, by_iri.expect("a query"));
+    let error = Person::create(|p| p.name().set("Moa")).with_id("lbi:moa").to_json().expect_err("unknown");
+    assert!(error.to_string().contains("Unknown prefix \"lbi\""), "{error}");
 }

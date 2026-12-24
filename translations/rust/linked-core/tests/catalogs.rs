@@ -173,3 +173,46 @@ fn declared_shapes_as_data() {
     );
     assert_eq!(shape.name(), "Person");
 }
+
+/// What a file says must not end the process, nor keep it busy.
+#[test]
+fn a_shape_from_a_file_has_limits() {
+    let with = |pattern: String| {
+        let property = json!({"label": "a", "path": {"id": "urn:a"}, "pattern": pattern});
+        ShapeCatalog::from_json("limits", &json!([{"id": "urn:S", "propertyShapes": [property]}]).to_string())
+    };
+    let nested = |open: &str, times| format!("{}a{}", open.repeat(times), ")".repeat(times));
+    for (pattern, problem) in [
+        (nested("(", 4000), "nests more than 50 groups"),
+        (nested("(?=", 40), "groups that look around"),
+        ("a|".repeat(4000), "more than 500 alternatives"),
+        ("a".repeat(20_000), "longer than 10,000 bytes"),
+    ] {
+        let error = with(pattern).expect_err("too much").to_string();
+        assert!(error.contains(problem) && error.len() < 500, "{error}");
+    }
+    for pattern in [nested("(", 50), nested("(?=", 5), "a|".repeat(500), r"[(|]\(".repeat(600)] {
+        let shape = with(pattern).expect("fits").shape("urn:S").expect("a shape");
+        let _ =
+            linked_core::Create::from_shape(shape).set(|n| n.property("a").set("a(".repeat(600))).to_json();
+    }
+
+    let chain = |length: usize, turned: bool| {
+        let id = |n: usize| format!("urn:S{n}");
+        let mut shapes: Vec<_> = (0..length)
+            .map(|n| match n {
+                0 => json!({"id": id(0), "propertyShapes": []}),
+                n => json!({"id": id(n), "extends": {"id": id(n - 1)}, "propertyShapes": []}),
+            })
+            .collect();
+        if turned {
+            shapes.reverse();
+        }
+        ShapeCatalog::from_json("chain", &json!(shapes).to_string())
+    };
+    for turned in [false, true] {
+        chain(100, turned).expect("fits");
+        let error = chain(3000, turned).expect_err("too long").to_string();
+        assert!(error.contains("extends more than 100 shapes"), "{}", &error[..300]);
+    }
+}

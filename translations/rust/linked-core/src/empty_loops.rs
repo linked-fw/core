@@ -59,6 +59,46 @@ impl Group {
     }
 }
 
+/// What makes a pattern more than the engine can read or match without running out of stack, which
+/// would end the process. Patterns can come from data, as those of a catalog do.
+pub(crate) fn too_large(source: &str) -> Option<&'static str> {
+    if source.len() > 10_000 {
+        return Some("is longer than 10,000 bytes");
+    }
+    let (mut alternatives, mut looking) = (0, 0);
+    let mut open = Vec::new();
+    let mut rest = source;
+    while let Some(next) = rest.chars().next() {
+        let length = match next {
+            '(' => {
+                let (looks_around, start) = opening(rest);
+                open.push(looks_around);
+                looking += usize::from(looks_around);
+                start
+            }
+            ')' => {
+                looking -= usize::from(open.pop() == Some(true));
+                1
+            }
+            '|' => {
+                alternatives += 1;
+                1
+            }
+            '[' => class_length(rest).unwrap_or(1),
+            '\\' => escape(rest).1,
+            next => next.len_utf8(),
+        };
+        if open.len() > 50 {
+            return Some("nests more than 50 groups");
+        }
+        if looking > 5 {
+            return Some("nests more than 5 groups that look around");
+        }
+        rest = rest.get(length..).unwrap_or_default();
+    }
+    (alternatives > 500).then_some("has more than 500 alternatives")
+}
+
 /// Whether the engine could go round for ever in this pattern.
 pub(crate) fn never_ends(source: &str) -> bool {
     let character = Part::default();

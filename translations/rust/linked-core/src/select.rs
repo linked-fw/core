@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use crate::answer::{AnswerReader, Checked, FromAnswer, Layout, Misfit, Read, Reader, Row};
+use crate::answer::{AnswerReader, Checked, FromAnswer, Layout, Misfit, Read, Reader, Row, Stored};
 use crate::ast::{Ast, Logic};
 use crate::dataset::{QueryKind, Request};
 use crate::encode::{self, Encoder};
@@ -414,12 +414,12 @@ pub(crate) fn read_id(source: IdSource) -> Result<String, String> {
     }
 }
 
-/// The id of a node in the data of a mutation, where core expands no prefix.
+/// The id of a node in the data of a mutation.
 pub(crate) fn read_data_id(source: IdSource) -> Result<String, String> {
     match source {
         IdSource::Text(text) => crate::iri::whole(text),
         IdSource::Exact(iri) if iri.is_empty() => Err("The id of a node cannot be empty.".to_owned()),
-        IdSource::Exact(iri) => Ok(iri),
+        IdSource::Exact(iri) => Ok(crate::iri::exact(iri)),
         IdSource::Context { value: Some(value), .. } => value,
         IdSource::Context { name, value: None } => Err(format!(
             "The context \"{name}\" has no value yet, and a list of nodes needs one: give it with_value()."
@@ -574,6 +574,21 @@ impl<S, R: Send + 'static, C: Cardinality> Select<S, R, C> {
     }
 }
 impl_query!([S, R: Send + 'static, C: Cardinality] Select<S, R, C>, QueryKind::Select, C::Of<Row<R>>, in transactions);
+
+impl<S: Shape> Stored<S> {
+    /// Typed values of what was stored, written as in a select. It has only what the write named: a
+    /// property that the shape always has, and that was not written, is an error.
+    pub fn read<T: Selection>(
+        &self,
+        fields: impl FnOnce(S::Fields<S, One>) -> T,
+    ) -> Result<T::Row, crate::ExecError> {
+        let select = Select::<S>::on(self.shape).select(fields).one();
+        select.write().map_err(crate::ExecError::Query)?;
+        let row = select.answer_reader()(self.data.clone()).map_err(crate::ExecError::Answer)?;
+        let missing = || crate::ExecError::Answer(Misfit::new("is null where a node belongs"));
+        row.map(|row| row.fields).ok_or_else(missing)
+    }
+}
 
 impl SelectData {
     pub fn read_from(&mut self, graphs: impl GraphNames) {

@@ -234,10 +234,10 @@ macro_rules! graph_queries {
                 Ok(Request::new(QueryKind::Graph, self.draft.write()?))
             }
             fn checked(&self, answer: Value) -> Result<Value, Misfit> {
-                GraphResult::check(answer)
+                GraphResult::check(answer, crate::builtin::root())
             }
             fn answer_reader(&self) -> AnswerReader<GraphResult> {
-                GraphResult::reader()
+                GraphResult::reader(crate::builtin::root())
             }
         }
         impl_query!([S] $name<S>, QueryKind::Graph, GraphResult);

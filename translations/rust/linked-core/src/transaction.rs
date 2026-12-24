@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use futures_util::future::{FutureExt, Shared as SharedFuture};
 use serde_json::Value;
 
-use crate::dataset::{resolve, BoxFuture, Dataset, DatasetError, QueryFeature, QueryKind, Request, Target};
+use crate::dataset::{
+    resolve, BoxFuture, Dataset, DatasetError, Filled, QueryFeature, QueryKind, Request, Target,
+};
 use crate::query::ExecError;
 use crate::storage::{same, Shared, Storage};
 use crate::warning::warn_loudly;
@@ -17,7 +19,8 @@ use crate::warning::warn_loudly;
 /// [`exec_on`](crate::Query::exec_on)`(&tx)`, ended by [`commit`](Self::commit) or
 /// [`rollback`](Self::rollback).
 ///
-/// A query of it that fails ends it, and everything is taken back. Each store it reaches has a
+/// A query of it that fails ends it, and everything is taken back. One that is not valid, or that needs a context without a
+/// value, is not sent and changes nothing. Each store it reaches has a
 /// transaction of its own, so several stores together are not atomic; the log warns of that, and of a
 /// store that supports no transactions and runs the queries at once. Copies are the same
 /// transaction.
@@ -131,7 +134,7 @@ async fn roll_back(stores: Vec<Reached>) {
 fn spawn(work: impl std::future::Future<Output = ()> + Send + 'static) {
     match tokio::runtime::Handle::try_current() {
         Ok(runtime) => drop(runtime.spawn(work)),
-        Err(_) => log::warn!(
+        Err(_) => log::debug!(
             "A transaction was left without a rollback, and there is no Tokio runtime to send one: it expires in \
              the store."
         ),
@@ -541,8 +544,7 @@ impl Transaction {
     }
 
     /// Sends a query. `direct` becomes true when a store without transactions gets a write.
-    async fn send(&self, request: Request, direct: &AtomicBool) -> Result<Value, ExecError> {
-        let dataset = self.0.storage.dataset_in_transaction(&request)?;
+    async fn send(&self, dataset: Shared, request: Request, direct: &AtomicBool) -> Result<Value, ExecError> {
         let opened = self.enter(&dataset).await;
         let place = opened.map_err(|error| ExecError::Dataset(error.into()))?;
         // Another query may have failed while the store was opening the transaction.
@@ -596,13 +598,13 @@ impl Transaction {
     }
 
     /// Runs a query as work that also a commit can go on with.
-    async fn work(&self, request: Request) -> Result<Value, ExecError> {
+    async fn work(&self, dataset: Shared, request: Request) -> Result<Value, ExecError> {
         let result: Arc<Mutex<Option<Result<Value, ExecError>>>> = Arc::default();
         let direct = Arc::new(AtomicBool::new(false));
         let work = {
             let (tx, result, direct) = (self.clone(), result.clone(), direct.clone());
             async move {
-                let answer = tx.send(request, &direct).await;
+                let answer = tx.send(dataset, request, &direct).await;
                 if let Err(error) = &answer {
                     tx.lock().fail(error.to_string());
                     tx.take_back_opened().await;
@@ -685,7 +687,18 @@ impl Target for Transaction {
                     "This query runs in transaction \"{id}\" already, so it cannot be sent in another one."
                 )));
             }
-            self.work(request).await
+            let dataset = match self.0.storage.dataset_in_transaction(&request) {
+                Ok(dataset) => dataset,
+                Err(error) => {
+                    self.failed(&error).await;
+                    return Err(error);
+                }
+            };
+            match dataset.prepare(&request).map_err(ExecError::Dataset)? {
+                Filled::Same => self.work(dataset, request).await,
+                Filled::With(filled) => self.work(dataset, *filled).await,
+                Filled::Answer(answer) => Ok(answer),
+            }
         })
     }
 

@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::answer::Misfit;
 use crate::answer::{describe, FromAnswer};
 use crate::error::Result;
-use crate::json::Json;
+use crate::json::{Json, Unfilled};
 use crate::meta::ShapeMeta;
 use crate::query::ExecError;
 
@@ -109,6 +109,12 @@ pub trait Dataset: Send + Sync {
         false
     }
 
+    /// The query as this dataset is to get it. An error here means that nothing was sent.
+    #[doc(hidden)]
+    fn prepare(&self, _query: &Request) -> Result<Filled, DatasetError> {
+        Ok(Filled::Same)
+    }
+
     /// Where the dataset itself is. An [`Arc`] of it is the same dataset.
     #[doc(hidden)]
     fn place(&self) -> *const () {
@@ -152,6 +158,9 @@ impl<D: Dataset + ?Sized> Dataset for Arc<D> {
     }
     fn rollback<'a>(&'a self, transaction: &'a str) -> BoxFuture<'a, Result<(), DatasetError>> {
         (**self).rollback(transaction)
+    }
+    fn prepare(&self, query: &Request) -> Result<Filled, DatasetError> {
+        (**self).prepare(query)
     }
     fn place(&self) -> *const () {
         (**self).place()
@@ -214,6 +223,17 @@ pub struct Request {
     answered: Option<Value>,
 }
 
+/// A query whose contexts were looked at.
+#[doc(hidden)]
+#[derive(Debug)]
+pub enum Filled {
+    /// It has none that needs a value.
+    Same,
+    With(Box<Request>),
+    /// A context has no value yet, and this is what the library answers.
+    Answer(Value),
+}
+
 impl Request {
     pub(crate) fn new(kind: QueryKind, json: Json) -> Self {
         let text = json.to_text();
@@ -244,6 +264,38 @@ impl Request {
         self.text = self.json.to_text();
         self.existence = self.existence.map(|request| Box::new(request.inside(transaction)));
         self
+    }
+
+    /// The query with the nodes of its contexts, for a server that has contexts of its own.
+    pub(crate) fn fill_contexts(&self) -> Result<Filled, DatasetError> {
+        let (true, Json::Object(entries)) = (self.json.has_context(), &self.json) else {
+            return Ok(Filled::Same);
+        };
+        let ids = ["subject", "subjects", "targetId", "ids"];
+        let filled = entries.iter().map(|(key, value)| {
+            let as_id = ids.contains(&key.as_str());
+            Ok((key.clone(), value.fill_contexts(as_id)?))
+        });
+        match filled.collect::<Result<_, _>>() {
+            Ok(entries) => {
+                let json = Json::Object(entries);
+                let text = json.to_text();
+                Ok(Filled::With(Box::new(Request { json, text, existence: None, ..self.clone() })))
+            }
+            Err(Unfilled::NoValue(_)) if self.kind == QueryKind::Select => {
+                let one = self.entry("one") == Some(&Json::Bool(true));
+                Ok(Filled::Answer(if one { Value::Null } else { Value::Array(Vec::new()) }))
+            }
+            Err(Unfilled::NoValue(name)) => Err(format!(
+                "The context \"{name}\" has no value, so the query was not sent: give it with_value()."
+            )
+            .into()),
+            Err(Unfilled::Property(name, property)) => Err(format!(
+                "\"{property}\" of the context \"{name}\" cannot be sent to a data server, which does not know \
+                 the context: read the value first and use that."
+            )
+            .into()),
+        }
     }
 
     /// What kind of query it is.
@@ -298,6 +350,9 @@ impl Request {
     /// Refuses an answer about another node than the one node that the query names. A create is
     /// left out: the contract has stores that answer it with an id of their own.
     pub(crate) fn check_node(&self, answer: &Value) -> Result<(), Misfit> {
+        if self.kind == QueryKind::Delete {
+            return self.check_deleted(answer);
+        }
         let asked = match self.kind {
             QueryKind::Select => self.text_of("subject"),
             QueryKind::Update | QueryKind::Upsert => self.text_of("targetId"),
@@ -307,6 +362,24 @@ impl Request {
         match (asked, answered) {
             (Some(asked), Some(answered)) if asked != answered => {
                 Err(Misfit::new(format!("is <{answered}>, and the query is about <{asked}>")).inside("id"))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// What was deleted by id has one of those ids among it, next to the nodes that belonged to them.
+    fn check_deleted(&self, answer: &Value) -> Result<(), Misfit> {
+        let Some(Json::Array(asked)) = self.entry("ids") else { return Ok(()) };
+        let ids = asked.iter().map(|id| match id {
+            Json::String(id) | Json::Context { value: Some(id), .. } => Some(id.as_str()),
+            _ => None,
+        });
+        let Some(ids) = ids.collect::<Option<Vec<_>>>() else { return Ok(()) };
+        let deleted = answer.get("deleted").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+        let mut deleted = deleted.iter().filter_map(|node| node.get("id")?.as_str()).peekable();
+        match deleted.peek().copied() {
+            Some(other) if !deleted.any(|id| ids.contains(&id)) => {
+                Err(Misfit::new(format!("has <{other}>, and none of the nodes to delete")).inside("deleted"))
             }
             _ => Ok(()),
         }
@@ -500,7 +573,7 @@ pub trait Target: Send + Sync {
     /// values. Use it to pass queries on.
     fn run(&self, request: Request) -> BoxFuture<'_, Result<Value, ExecError>>;
 
-    /// Hears of a query that was not valid, or whose answer did not fit.
+    /// Hears of a query whose answer did not fit.
     #[doc(hidden)]
     fn failed(&self, _error: &ExecError) -> BoxFuture<'_, ()> {
         Box::pin(async {})

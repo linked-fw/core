@@ -125,19 +125,25 @@ impl ShapeCatalog {
         if let Some(known) = catalogs.get(&content) {
             return Ok(ShapeCatalog(known));
         }
-        // The shapes refer to each other, in circles too, and queries keep references to them.
-        let catalog = Box::new(Catalog { name, ..Catalog::default() });
         let mut problems = Vec::new();
-        let link = Linker { catalog: Box::leak(catalog), places: &places, built_in: &built_in };
-        let shapes: Vec<_> = own
-            .iter()
-            .enumerate()
-            .map(|(index, shape)| {
-                ShapeMeta::of_data(shape, Link::Catalog(link.catalog, index), &link, &mut problems)
-            })
-            .collect();
-        Error::many(crate::ErrorKind::Shape, problems)?;
-        let catalog = link.catalog;
+        let shapes_in = |catalog: &'static Catalog, problems: &mut Vec<String>| -> Vec<ShapeMeta> {
+            let link = Linker { catalog, places: &places, built_in: &built_in };
+            let shapes = own.iter().enumerate();
+            shapes
+                .map(|(index, shape)| {
+                    ShapeMeta::of_data(shape, Link::Catalog(catalog, index), &link, problems)
+                })
+                .collect()
+        };
+        // Finds what is wrong before anything stays in memory.
+        static TRIAL: LazyLock<Catalog> = LazyLock::new(Catalog::default);
+        shapes_in(&TRIAL, &mut problems);
+        // The shapes refer to each other, in circles too, and queries keep references to them.
+        let catalog: &'static Catalog = match problems.is_empty() {
+            true => Box::leak(Box::new(Catalog { name, ..Catalog::default() })),
+            false => return Err(Error::many(crate::ErrorKind::Shape, problems).expect_err("problems")),
+        };
+        let shapes = shapes_in(catalog, &mut problems);
         let shapes = catalog.own.get_or_init(|| shapes);
         catalog.all.get_or_init(|| built_in.with_all(shapes));
         catalogs.insert(content, catalog);
@@ -213,16 +219,22 @@ fn without_reserved(shape: &mut ShapeData) {
 
 fn check_extends(own: &[ShapeData], places: &BTreeMap<String, usize>, built_in: &Registry) -> Result<()> {
     let mut problems = Vec::new();
-    let mut ends = BTreeSet::new();
+    // How many shapes one after the other each of these extends.
+    let mut ends: BTreeMap<&str, usize> = BTreeMap::new();
     for shape in own {
         let mut seen = BTreeSet::new();
         let mut current = shape;
+        let mut depth = 0;
         while let Some(parent) = &current.extends {
             if !seen.insert(current.id.as_str()) {
                 problems.push(format!("The shape {} extends itself.", shape.id));
                 break;
             }
-            if ends.contains(parent) || built_in.shape(parent).is_some() {
+            if let Some(more) = ends.get(parent.as_str()) {
+                depth += more;
+                break;
+            }
+            if built_in.shape(parent).is_some() {
                 break;
             }
             let Some(place) = places.get(parent) else {
@@ -231,7 +243,12 @@ fn check_extends(own: &[ShapeData], places: &BTreeMap<String, usize>, built_in: 
             };
             current = &own[*place];
         }
-        ends.insert(shape.id.clone());
+        depth += seen.len();
+        if depth > 100 {
+            problems
+                .push(format!("The shape {} extends more than 100 shapes, one after the other.", shape.id));
+        }
+        ends.insert(&shape.id, depth);
     }
     problems.dedup();
     Error::many(crate::ErrorKind::Shape, problems)

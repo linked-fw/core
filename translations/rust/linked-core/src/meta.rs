@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use crate::builtin;
 use crate::catalog::{Catalog, Linker};
 use crate::date::{Date, DateTime};
-use crate::empty_loops::never_ends;
+use crate::empty_loops::{never_ends, too_large};
 use crate::error::{Error, ErrorKind};
 use crate::ignore_case::{with_folded_words, written_out};
 use crate::iri::{expand_term, Iri};
@@ -244,6 +244,10 @@ impl Pattern {
     pub(crate) fn compile(&self) -> Result<regress::Regex, String> {
         if let Some(unknown) = self.flags.chars().find(|flag| !"dgimsuvy".contains(*flag)) {
             return Err(format!("the pattern flag '{unknown}' is not one of JavaScript"));
+        }
+        if let Some(problem) = too_large(&self.source) {
+            let start: String = self.source.chars().take(40).collect();
+            return Err(format!("the pattern /{start}…/ {problem}, which is more than is safe to match"));
         }
         if never_ends(&self.source) {
             return Err(format!(
@@ -570,6 +574,27 @@ fn override_problem(
         return refused(format!("path cannot change ({inherited} -> {own})."));
     }
     None
+}
+
+impl Details {
+    /// A limit that no value of a field of this type is ever checked against.
+    fn unfit(&self, value: &ValueSpec) -> Option<&'static str> {
+        let of_text = self.min_length.is_some() || self.max_length.is_some() || self.pattern.is_some();
+        let bounds = [self.min_inclusive, self.max_inclusive, self.min_exclusive, self.max_exclusive];
+        let of_number = bounds.iter().any(Option::is_some);
+        let is_literal = value.node_kind == Some(NodeKind::Literal);
+        match (value.text, is_literal && value.datatype.is_some()) {
+            (false, true) if of_text => Some(
+                "min_length, max_length and pattern are about texts, and this field holds none: say \
+                 min_inclusive or max_inclusive, or make it a `String`.",
+            ),
+            (true, _) if of_number => Some(
+                "min_inclusive, max_inclusive and their like are about numbers, and this field holds texts: say \
+                 min_length or max_length, or give it a number type.",
+            ),
+            _ => None,
+        }
+    }
 }
 
 impl PropertyMeta {
@@ -1206,6 +1231,7 @@ impl PropertyDef {
                 ));
             }
         }
+        problems.extend(self.details.unfit(&spec.value).map(|problem| format!("{place}: {problem}")));
         let class = own_class
             .or_else(|| own_datatype.is_none().then(|| base(|inherited| inherited.class.clone())).flatten());
         let value_shape = spec.value.value_shape.map(Link::Declared).or_else(|| {

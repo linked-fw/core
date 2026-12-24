@@ -206,8 +206,7 @@ fn what_does_not_fit_is_named() {
 #[test]
 fn writes() {
     let echo = json!({"id": "urn:a", "name": "Moa", "seen": {"__dt": "2024-02-29T10:00:00.000Z"}});
-    let created: Row<Value> =
-        read(Person::create(|p| (p.name().set("Moa"), p.home().set(iri("urn:h")))), echo.clone());
+    let created = read(Person::create(|p| (p.name().set("Moa"), p.home().set(iri("urn:h")))), echo.clone());
     assert_eq!((created.id.as_str(), &created["seen"]), ("urn:a", &json!("2024-02-29T10:00:00.000Z")));
     let update = || Person::update(|p| p.name().set("Moa"));
     assert_eq!(read(update().for_("urn:a"), echo).id, iri("urn:a"));
@@ -280,4 +279,30 @@ fn days_stay_what_they_are() {
     let query = Person::select(|p| p.born());
     let stored = json!([{"id": "urn:a", "born": {"__dt": DateTime::from(far).to_string()}}]);
     assert_eq!(read(query, stored)[0].fields, Some(far));
+}
+
+/// What a write stored is read with the types of the shape.
+#[test]
+fn writes_are_typed() {
+    let echo = json!({"id": "urn:a", "name": "Moa", "seen": {"__dt": "2024-02-29T10:00:00.000Z"},
+        "friends": [{"id": "urn:b"}]});
+    let made = read(Person::create(|p| (p.name().set("Moa"), p.home().set(iri("urn:h")))), echo);
+    let (name, seen, friends) = made.read(|p| (p.name(), p.seen(), p.friends())).expect("typed");
+    assert_eq!((name.as_str(), friends[0].as_str()), ("Moa", "urn:b"));
+    assert_eq!(seen, Some(DateTime::parse("2024-02-29T10:00:00.000Z").expect("a date")));
+    assert_eq!(made.read(|p| p.age()).expect("nothing"), None);
+    let missing = made.read(|p| p.friends().select(|f| f.name())).expect_err("not stored").to_string();
+    assert!(missing.contains("untyped()"), "{missing}");
+}
+
+/// A delete answers the nodes it was asked to delete, with those that belonged to them.
+#[test]
+fn a_delete_of_something_else_is_no_answer() {
+    let gone = |ids: &[&str]| {
+        let deleted: Vec<_> = ids.iter().map(|id| json!({"id": id})).collect();
+        json!({"count": ids.len(), "deleted": deleted})
+    };
+    assert_eq!(read(Person::delete("urn:a"), gone(&["urn:b", "urn:a"])).count, 2);
+    assert_eq!(read(Person::delete("urn:a"), gone(&[])).count, 0);
+    assert!(misfit(Person::delete("urn:a"), gone(&["urn:b"])).contains("none of the nodes to delete"));
 }

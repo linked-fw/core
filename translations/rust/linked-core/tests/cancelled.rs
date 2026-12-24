@@ -262,9 +262,9 @@ async fn a_function_that_drops_a_query_and_gives_ok_is_an_error() {
     assert!(!store.calls().contains(&"commit".to_owned()));
 }
 
-/// Without Tokio nothing goes on by itself, and the next call sends the rollback.
+/// What was sent and went wrong ends it. What was not sent changes nothing.
 #[test]
-fn a_failed_query_ends_the_transaction_whatever_failed() {
+fn an_answer_that_does_not_fit_ends_the_transaction() {
     let store = support::Fake::new(|method, _| {
         Ok(match method {
             "beginTransaction" => json!("t-1"),
@@ -278,10 +278,10 @@ fn a_failed_query_ends_the_transaction_whatever_failed() {
     assert!(matches!(support::block_on(create().exec_on(&misfit)), Err(ExecError::Answer(_))));
     assert_eq!(misfit.state(), TransactionState::RolledBack);
     let invalid = there.begin();
-    support::block_on(update().exec_on(&invalid)).expect("updated");
     let refused = support::block_on(Note::delete("").exec_on(&invalid));
     assert!(matches!(refused, Err(ExecError::Query(_))), "{refused:?}");
-    support::block_on(invalid.commit()).expect_err("over");
+    support::block_on(update().exec_on(&invalid)).expect("updated");
+    support::block_on(invalid.commit()).expect("committed");
 }
 
 /// A later store that gives no answer: the earlier one keeps its writes, so the whole is failed.

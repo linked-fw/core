@@ -9,6 +9,21 @@ pub(crate) enum Json {
     String(String),
     Array(Vec<Json>),
     Object(Vec<(String, Json)>),
+    /// A context by its name, with the node it stands for where that is known: the wire has the name
+    /// only, and [`fill_contexts`](Json::fill_contexts) puts the node there.
+    Context {
+        name: String,
+        /// The property that is read off it.
+        property: Option<String>,
+        value: Option<String>,
+    },
+}
+
+/// Why a context could not be replaced by its node.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Unfilled {
+    NoValue(String),
+    Property(String, String),
 }
 
 impl Json {
@@ -32,12 +47,49 @@ impl Json {
         Json::Array(items)
     }
 
+    pub fn has_context(&self) -> bool {
+        match self {
+            Json::Context { .. } => true,
+            Json::Array(items) => items.iter().any(Json::has_context),
+            Json::Object(entries) => entries.iter().any(|(_, value)| value.has_context()),
+            _ => false,
+        }
+    }
+
+    /// The same with the nodes of contexts instead of their names: as an id where `as_id` says that
+    /// only ids are, else as a value.
+    pub fn fill_contexts(&self, as_id: bool) -> Result<Json, Unfilled> {
+        Ok(match self {
+            Json::Context { name, property: Some(property), .. } => {
+                return Err(Unfilled::Property(name.clone(), property.clone()))
+            }
+            Json::Context { name, value: None, .. } => return Err(Unfilled::NoValue(name.clone())),
+            Json::Context { value: Some(iri), .. } if as_id => Json::string(iri),
+            Json::Context { value: Some(iri), .. } => Json::single("@id", Json::string(iri)),
+            Json::Array(items) => {
+                Json::Array(items.iter().map(|item| item.fill_contexts(as_id)).collect::<Result<_, _>>()?)
+            }
+            Json::Object(entries) => {
+                let filled =
+                    entries.iter().map(|(key, value)| Ok((key.clone(), value.fill_contexts(false)?)));
+                Json::Object(filled.collect::<Result<_, _>>()?)
+            }
+            other => other.clone(),
+        })
+    }
+
     pub fn write(&self, out: &mut String) {
         match self {
             Json::Null => out.push_str("null"),
             Json::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
             Json::Number(value) => write_number(*value, out),
             Json::String(text) => write_string(text, out),
+            Json::Context { name, property, .. } => {
+                let mut object = Object::new();
+                object.put("@ctx", Json::string(name));
+                object.put_some("@path", property.as_ref().map(Json::string));
+                object.into_json().write(out);
+            }
             Json::Array(items) => {
                 out.push('[');
                 for (index, item) in items.iter().enumerate() {

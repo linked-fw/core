@@ -130,7 +130,8 @@ pub(crate) fn expand(text: &str) -> Result<String, String> {
         .map_err(|error| format!("{error} If the store has exactly this id, write iri(\"{text}\")."))
 }
 
-/// A string that names a node in the data of a mutation, where core expands no prefix.
+/// A string that names a node in the data of a mutation, where core expands no prefix, and a name
+/// with one would be an id that nobody has.
 pub(crate) fn whole(text: String) -> Result<String, String> {
     if text.is_empty() {
         return Err("The id of a node cannot be empty.".to_owned());
@@ -138,10 +139,21 @@ pub(crate) fn whole(text: String) -> Result<String, String> {
     if is_full_iri(&text) || text.starts_with("_:") {
         return Ok(text);
     }
-    Err(format!(
-        "The id \"{text}\" is no full IRI, and the data of a mutation is written as it is given: write the full \
-         IRI, or iri(\"{text}\") if the store has exactly this id."
-    ))
+    Prefix::to_full(&text)
+        .map_err(|error| format!("{error} If the store has exactly this id, write iri(\"{text}\")."))
+}
+
+/// An id that is written as it is given. One that reads as a name with a loaded prefix is most often
+/// a mistake that no store reports: it names a node that nobody has.
+pub(crate) fn exact(iri: String) -> String {
+    let prefix = iri.split_once(':').map(|(prefix, _)| prefix).filter(|_| !is_full_iri(&iri));
+    if prefix.is_some_and(|prefix| Prefix::get_full_uri(prefix).is_some()) {
+        log::warn!(
+            "iri({iri:?}) is written as it is, and its prefix is a loaded one: iri(Prefix::to_full({iri:?})?) names \
+             the node that the prefix stands for."
+        );
+    }
+    iri
 }
 
 /// The IRI a shape declaration names, where the well-known prefixes work without being loaded.
@@ -405,12 +417,13 @@ mod tests {
     }
 
     #[test]
-    fn a_string_in_data_is_a_full_iri() {
+    fn a_string_in_data_is_an_iri_or_a_known_name() {
         Prefix::add("t3", "https://t3.example/");
         for good in ["https://x/a b", "urn:x", "linked://x", "_:b1"] {
             assert_eq!(whole(good.to_owned()).as_deref(), Ok(good));
         }
-        for bad in ["t3:a", "p1", "doi:10/x", ""] {
+        assert_eq!(whole("t3:a".to_owned()).as_deref(), Ok("https://t3.example/a"));
+        for bad in ["t4:a", "p1", "doi:10/x", ""] {
             assert!(whole(bad.to_owned()).is_err(), "{bad}");
         }
     }

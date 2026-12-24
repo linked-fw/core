@@ -100,12 +100,9 @@ impl Encoder {
             }
             Ast::Bool(value) => Json::Bool(*value),
             Ast::Date(moment) => Json::single("@date", Json::string(moment.to_string())),
-            Ast::Node(iri) => Json::single("@id", Json::string(iri)),
-            Ast::Context(name, label) => {
-                let mut out = Object::new();
-                out.put("@ctx", Json::string(name));
-                out.put_some("@path", label.as_ref().map(Json::string));
-                out.into_json()
+            Ast::Node(iri) => Json::single("@id", Json::string(crate::iri::exact(iri.clone()))),
+            Ast::Context { name, property, value } => {
+                Json::Context { name: name.clone(), property: property.clone(), value: value.clone() }
             }
             Ast::Path(path, _) => {
                 let text = match casts_from {
@@ -414,7 +411,7 @@ fn subjects(data: &SelectData, out: &mut Object) {
         "subject",
         data.subject.as_ref().map(|subject| match subject {
             Subject::Id(iri) => Json::string(iri),
-            Subject::Context(name) => Json::single("@ctx", Json::string(name)),
+            Subject::Context(name) => Json::Context { name: name.clone(), property: None, value: None },
         }),
     );
     if !data.subjects.is_empty() {

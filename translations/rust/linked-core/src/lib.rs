@@ -90,7 +90,7 @@ mod turtle;
 mod validate;
 mod warning;
 
-pub use answer::{Misfit, Row, Written};
+pub use answer::{Misfit, Row, Stored, Written};
 pub use builtin::{
     Anything, ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, OntologySync, RdfList, Resource,
     ShapesGraph,
