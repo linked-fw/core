@@ -38,6 +38,23 @@ __linked_package__ = "patterns"
         (r"^\cA$", "", "\x01", True),
         (r"(?<x>a)\k<x>", "", "aa", True),
         (r"^A$", "i", "a", True),
+        (r"^\xe9$", "i", "\xc9", True),
+        ("^\xb5$", "i", "\u03bc", True),
+        ("^\xe5$", "i", "\u212b", False),  # the \xc5ngstr\xf6m sign is its own upper case
+        ("^\xe5$", "iu", "\u212b", True),
+        ("^[i]$", "i", "\u0130", False),
+        ("^[a-k]$", "iu", "\u212a", True),
+        (r"^\W$", "i", "\u017f", True),
+        (r"^\w$", "iu", "\u017f", True),
+        (r"^[^k]$", "i", "K", False),
+        (r"^(?<First>a)\k<First>$", "i", "Aa", True),
+        (r"^[\d-x]$", "", "5", True),
+        (r"^[x-\d]$", "", "-", True),
+        (r"^[\s--a]$", "", ".", False),
+        (r"^[\101\b]$", "", "A", True),
+        (r"^[[\]]$", "", "[", True),
+        (r"^\ud83c\udf89$", "u", "\U0001f389", True),
+        (r"^[\ud83c\udf89]$", "u", "\U0001f389", True),
     ],
 )
 def test_meaning(pattern: str, flags: str, text: str, found: bool) -> None:
@@ -51,6 +68,17 @@ class Letters(Shape):
 def test_a_pattern_that_python_cannot_run_accepts_and_warns() -> None:
     with pytest.warns(UserWarning, match="Python cannot run"):
         Letters.create(letters="1")
+
+
+@pytest.mark.parametrize("pattern", ["[a", "[b-a]"])
+def test_a_class_that_no_engine_can_read(pattern: str) -> None:
+    with pytest.warns(UserWarning, match="Python cannot run"):
+        assert matches(pattern, "", "a")
+
+
+def test_sets_of_the_flag_v() -> None:
+    with pytest.warns(UserWarning, match="Python cannot run"):
+        assert matches("[[a-z]--[b]]", "v", "b")
 
 
 class Mixed(Shape):

@@ -88,6 +88,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `delete` | done | `Person.delete(node, ...)`, `Person.delete_where(condition)`, `Person.delete_all()` | `corpus/mutations.py` |
 | `delete.shapeless` | done | `Shape.delete(node, ...)`, `Shape.delete_where(condition)`, `Shape.delete_all()` | `corpus/mutations.py` |
 | `validation` | done | a `ValidationError` with every problem, on `create()`, `update()` and `upsert()` | `corpus/mutations.py` |
+| `validation.patterns` | done | `prop(..., pattern=r"^\d+$", pattern_flags="i")`, with the meaning JavaScript gives it | `corpus/mutations.py` |
 | `count` | done | `Person.select().where(...).count()` | `corpus/other.py` |
 | `ask` | done | `Person.exists(node)`, `Shape.exists(node)`, `Person.select().where(...).exists()` | `corpus/other.py` |
 | `group-by` | done | `.group_by("hobby").having(fn.count() > 1).order_by("n", descending=True)` | `corpus/fields.py` |

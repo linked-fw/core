@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import sys
 import warnings
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Mapping
 from functools import lru_cache
 
 _Ranges = tuple[tuple[int, int], ...]
@@ -30,22 +30,36 @@ _SPACES: _Ranges = (
     *((0x2028, 0x2029), (0x202F, 0x202F), (0x205F, 0x205F), (0x3000, 0x3000), (0xFEFF, 0xFEFF)),
 )
 _SETS = {
-    letter: _class_text(ranges)
+    letter: ranges
     for upper, own in (("D", _DIGITS), ("W", _WORDS), ("S", _SPACES))
     for letter, ranges in ((upper.lower(), own), (upper, _others(own)))
 }
 _LINE_ENDS = r"\n\r\u2028\u2029"
+_CONTROLS = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
 
+# Characters by number, as they are written inside and outside of `[...]`.
+_NUMBERED = r"""
+      \\u(?P<high>[Dd][89ABab][0-9A-Fa-f]{2})\\u(?P<low>[Dd][C-Fc-f][0-9A-Fa-f]{2})
+    | \\u\{(?P<code_point>[0-9A-Fa-f]+)\}
+    | \\u(?P<unit>[0-9A-Fa-f]{4}) | \\x(?P<byte>[0-9A-Fa-f]{2})
+    | \\c(?P<control>[A-Za-z])
+"""
 _TOKEN = re.compile(
-    r"""\\u\{(?P<code_point>[0-9A-Fa-f]+)\}
-      | \\k<(?P<reference>\w+)>
-      | \\c(?P<control>[A-Za-z])
-      | \\u[0-9A-Fa-f]{4} | \\x[0-9A-Fa-f]{2}
-      | \\(?P<escaped>.)
-      | \(\?<(?=\w)
-      | \[\^?\]
-      | \{,\d*\}
-      | .""",
+    _NUMBERED
+    + r"""
+    | \\k<(?P<reference>\w+)>
+    | \\(?P<escaped>.)
+    | \(\?<(?P<name>\w+)>
+    | \{,\d*\}
+    | .""",
+    re.DOTALL | re.VERBOSE,
+)
+_MEMBER = re.compile(
+    _NUMBERED
+    + r"""
+    | \\(?P<octal>[0-3][0-7]{0,2}|[4-7][0-7]?)
+    | \\(?P<escaped>.)
+    | .""",
     re.DOTALL | re.VERBOSE,
 )
 
@@ -53,21 +67,12 @@ _TOKEN = re.compile(
 @lru_cache
 def matcher(source: str, flags: str) -> re.Pattern[str] | None:
     """The pattern for `matches()`; `None`, with a warning, when `re` cannot say the same."""
-    by_character = "u" in flags or "v" in flags
-    in_class = False
-    parts = []
-    for token in _TOKEN.finditer(source if by_character else _units(source)):
-        parts.append(_translated(token, in_class, flags, by_character))
-        if token[0] == "[":
-            in_class = True
-        elif token[0].endswith("]") and token["escaped"] is None:
-            in_class = False  # also `[]` and `[^]`, whose `[` is a plain character in a class
+    by_character = _by_character(flags)
     try:
         if by_character and re.search(r"\\[pP]\{", source):
             raise re.error("Python has no \\p{...}")
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", FutureWarning)  # about `[[` and `--` in a class
-            return re.compile("".join(parts), re.IGNORECASE if "i" in flags else re.NOFLAG)
+        pattern = source if by_character else _units(source)
+        return re.compile("".join(_translated(pattern, flags)))
     except (re.error, OverflowError) as error:
         warnings.warn(
             f"values are not checked against /{source}/{flags}, which Python cannot run: {error}",
@@ -81,8 +86,13 @@ def matches(source: str, flags: str, text: str) -> bool:
     pattern = matcher(source, flags)
     if pattern is None:
         return True
-    by_character = "u" in flags or "v" in flags
-    return pattern.search(text if by_character else _units(text)) is not None
+    if not _by_character(flags):
+        text = _units(text)
+    return pattern.search(text.translate(_one_case(flags))) is not None
+
+
+def _by_character(flags: str) -> bool:
+    return "u" in flags or "v" in flags
 
 
 def _units(text: str) -> str:
@@ -93,37 +103,74 @@ def _units(text: str) -> str:
     return "".join(map(chr, units))
 
 
-def _translated(token: re.Match[str], in_class: bool, flags: str, by_character: bool) -> str:
+def _one_case(flags: str) -> Mapping[int, int]:
+    """What the flag `i` takes for the same character. Pattern and text are both written so,
+    since `re.IGNORECASE` finds more characters equal than JavaScript does."""
+    if "i" not in flags:
+        return {}
+    return _folded() if _by_character(flags) else _upper()
+
+
+@lru_cache
+def _upper() -> Mapping[int, int]:
+    """Without `u`: upper case, when that is one unit and does not turn into ASCII."""
+    table = {}
+    for code in range(0x10000):
+        upper = chr(code).upper()
+        if len(upper) == 1 and code != ord(upper) < 0x10000 and not ord(upper) < 0x80 <= code:
+            table[code] = ord(upper)
+    return table
+
+
+@lru_cache
+def _folded() -> Mapping[int, int]:
+    """With `u`: Unicode's simple case folding."""
+    table = {}
+    for code in range(0x20000):  # no letter after it has case
+        character = chr(code)
+        folded = character.casefold()
+        if len(folded) > 1:
+            folded = character.lower()
+        if len(folded) == 1 and folded != character:
+            table[code] = ord(folded)
+    return table
+
+
+def _translated(pattern: str, flags: str) -> Iterator[str]:
+    position = 0
+    while position < len(pattern):
+        if pattern[position] == "[":
+            text, position = _class(pattern, position + 1, flags)
+            yield text
+        else:
+            token = _TOKEN.match(pattern, position)
+            assert token
+            position = token.end()
+            yield _outside_class(token, flags)
+
+
+def _outside_class(token: re.Match[str], flags: str) -> str:
     text = token[0]
-    if token["code_point"]:
-        if by_character:
-            return re.escape(chr(int(token["code_point"], 16)))
-        return f"u{{{token['code_point']}}}"
+    numbered = _numbered(token, flags)
+    if numbered is not None:
+        return re.escape(numbered.translate(_one_case(flags)))
     if token["reference"]:
         if "(?<" + token["reference"] + ">" not in token.string:
             return re.escape(text[1:])
         return f"(?P={token['reference']})"
-    if token["control"]:
-        return re.escape(chr(ord(token["control"]) % 32))
+    if token["name"]:
+        return f"(?P<{token['name']}>"
     escaped = token["escaped"]
     if escaped in _SETS:
-        return _SETS[escaped] if in_class else f"[{_SETS[escaped]}]"
-    if escaped in ("b", "B") and not in_class:
+        return f"[{_class_text(_SETS[escaped])}]"
+    if escaped in ("b", "B"):
         return r"(?a:\b)" if escaped == "b" else r"(?!(?a:\b))"
     if escaped is not None:
-        keeps_meaning = escaped in "bfnrtv0123456789"
-        return text if keeps_meaning else re.escape(escaped)
-    if in_class:
-        return f"\\{text}" if text.startswith("[") else text
+        keeps_meaning = escaped in "fnrtv0123456789"
+        return text if keeps_meaning else re.escape(escaped.translate(_one_case(flags)))
     if text.startswith("{,"):
         return re.escape(text)
     match text:
-        case "(?<":
-            return "(?P<"
-        case "[]":
-            return "(?!)"
-        case "[^]":
-            return "(?s:.)"
         case ".":
             return "(?s:.)" if "s" in flags else f"[^{_LINE_ENDS}]"
         case "^":
@@ -131,4 +178,83 @@ def _translated(token: re.Match[str], in_class: bool, flags: str, by_character: 
         case "$":
             return f"(?![^{_LINE_ENDS}])" if "m" in flags else r"\Z"
         case _:
-            return text
+            return text.translate(_one_case(flags))
+
+
+def _numbered(token: re.Match[str], flags: str) -> str | None:
+    """The character that is given by number; two when it is a pair of UTF-16 units."""
+    if token["high"]:
+        pair = chr(int(token["high"], 16)) + chr(int(token["low"], 16))
+        if _by_character(flags):
+            return pair.encode("utf-16", "surrogatepass").decode("utf-16")
+        return pair
+    if token["code_point"] and _by_character(flags):
+        return chr(int(token["code_point"], 16))
+    number = token["unit"] or token["byte"]
+    if number:
+        return chr(int(number, 16))
+    if token["control"]:
+        return chr(ord(token["control"]) % 32)
+    return None
+
+
+def _class(pattern: str, start: int, flags: str) -> tuple[str, int]:
+    """What stands in `[...]`, all of it as ranges, and the position after it."""
+    negated = pattern.startswith("^", start)
+    position = start + negated
+    # A character, one of the sets, or `None` for a `-` that may make a range.
+    members: list[str | _Ranges | None] = []
+    while not pattern.startswith("]", position):
+        token = _MEMBER.match(pattern, position)
+        if token is None:
+            raise re.error("a [ is not closed")
+        position = token.end()
+        if "v" in flags and token[0] in ("[", "-", "&", "\\q"):
+            raise re.error("Python has no sets of the flag v")
+        members += _members(token, flags)
+    if not members:
+        return "(?s:.)" if negated else "(?!)", position + 1
+    ranges = _joined(members)
+    same = [
+        (other, other)
+        for code, other in _one_case(flags).items()
+        if any(first <= code <= last for first, last in ranges)
+    ]
+    # The sets need no other case: they have all characters that are the same as one of theirs.
+    sets = [range_ for member in members if isinstance(member, tuple) for range_ in member]
+    return f"[{'^' * negated}{_class_text((*ranges, *same, *sets))}]", position + 1
+
+
+def _members(token: re.Match[str], flags: str) -> Iterable[str | _Ranges | None]:
+    numbered = _numbered(token, flags)
+    if numbered is not None:
+        return numbered
+    if token["code_point"]:  # without the flag `u`, `\u` is a `u`
+        return token[0][1:]
+    if token["octal"]:
+        return chr(int(token["octal"], 8))
+    escaped = token["escaped"]
+    if escaped in _SETS:
+        return (_SETS[escaped],)
+    if escaped is not None:
+        return _CONTROLS.get(escaped, escaped)
+    return (None,) if token[0] == "-" else token[0]
+
+
+def _joined(members: list[str | _Ranges | None]) -> list[tuple[int, int]]:
+    """The characters and ranges, without the sets. A `-` beside a set is only itself."""
+    ranges = []
+    position = 0
+    while position < len(members):
+        some = members[position : position + 3]
+        if len(some) < 3 or some[1] is not None:
+            some = some[:1]
+        position += len(some)
+        codes = [ord(member or "-") for member in some if not isinstance(member, tuple)]
+        if len(codes) < 3:
+            ranges += [(code, code) for code in codes]
+        elif codes[0] <= codes[2]:
+            ranges.append((codes[0], codes[2]))
+        else:
+            raise re.error("a range in [...] is upside down")
+    return ranges

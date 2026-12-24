@@ -125,6 +125,14 @@ def as_user(query: Callable[[], Query]) -> Query:
     return query()
 
 
+def set_later(query: Callable[[], Query], before: Node | None = None) -> Query:
+    """Writes a query, and makes `user` another node before it becomes JSON."""
+    set_context("user", before)
+    written = query()
+    set_context("user", entity.p4)
+    return written
+
+
 cases(
     "fixtures.counts",
     {
@@ -195,6 +203,31 @@ cases(
             lambda: Person.update(friends=change(remove=[user])).for_id(entity.p1)
         ),
         "delete": lambda: Person.delete(user),
+        "subject-then-changed": lambda: set_later(
+            lambda: Person.select(Person.name).for_id(user), before=entity.p3
+        ),
+        "subject-then-set": lambda: set_later(lambda: Person.select(Person.name).for_id(user)),
+        "subjects-then-changed": lambda: set_later(
+            lambda: Person.select(Person.name).for_ids([user, entity.p1]), before=entity.p3
+        ),
+        "update-target-then-changed": lambda: set_later(
+            lambda: Person.update(hobby="Chess").for_id(user), before=entity.p3
+        ),
+        "update-target-then-set": lambda: set_later(
+            lambda: Person.update(hobby="Chess").for_id(user)
+        ),
+        "upsert-target-then-changed": lambda: set_later(
+            lambda: Person.upsert(hobby="Chess").for_id(user), before=entity.p3
+        ),
+        "remove-then-changed": lambda: set_later(
+            lambda: Person.update(friends=change(remove=[user])).for_id(entity.p1), before=entity.p3
+        ),
+        "remove-then-set": lambda: set_later(
+            lambda: Person.update(friends=change(remove=[user])).for_id(entity.p1)
+        ),
+        "add-set": lambda: as_user(
+            lambda: Person.update(friends=change(add=[user])).for_id(entity.p1)
+        ),
     },
 )
 
@@ -346,6 +379,24 @@ cases(
             NamedGraph.name, NamedGraph.content_hash, NamedGraph.modified
         ),
         "exec": lambda: DraftGraph.delete("urn:graph:d"),
+        "patch-both": lambda: DraftGraph.patch_content(
+            "urn:graph:d",
+            insert=turtle("<urn:a> <urn:b> 1 ."),
+            delete=turtle("<urn:a> <urn:b> 2 ."),
+        ),
+        "patch-delete-first": lambda: DraftGraph.patch_content(
+            "urn:graph:d",
+            delete=turtle("<urn:a> <urn:b> 2 ."),
+            insert=turtle("<urn:a> <urn:b> 1 ."),
+        ),
+        "patch-delete-first-sent": lambda: DraftGraph.patch_content(
+            "urn:graph:d",
+            delete=turtle("<urn:a> <urn:b> 2 ."),
+            insert=turtle("<urn:a> <urn:b> 1 ."),
+        ),
+        "patch-delete": lambda: DraftGraph.patch_content(
+            "urn:graph:d", delete=turtle("<urn:a> <urn:b> 2 .")
+        ),
     },
 )
 refused(

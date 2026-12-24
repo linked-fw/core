@@ -4,7 +4,7 @@ import math
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from fixtures import data, entity
-from fixtures.field_notes import Article, Entry, PressReleaseShape, Section, Topic, field
+from fixtures.field_notes import Article, Entry, Notice, PressReleaseShape, Section, Topic, field
 from fixtures.people import Dog, Employee, Metric, Person
 from linked import UNSET, Node, Shape, change, fn, rdf_list
 
@@ -193,6 +193,7 @@ cases(
         "all-after-one": lambda: Person.update(hobby="Chess").for_id(entity.p1).for_all(),
         # Here a node and a condition exclude each other: this is what core ends up with.
         "one-after-where": lambda: Person.update(hobby="Chess").for_id(entity.p1),
+        "one-after-one": lambda: Person.update(hobby="Chess").for_id(entity.p1).for_id(entity.p2),
     },
 )
 
@@ -421,6 +422,37 @@ refused(
 )
 
 cases(
+    "validation.patterns",
+    {
+        "blank-no-break": lambda: Notice.create(blank="\xa0"),
+        "blank-byte-order-mark": lambda: Notice.create(blank="\ufeff"),
+        "blank-line-separator": lambda: Notice.create(blank="\u2028"),
+        "unit-next-line": lambda: Notice.create(unit="\x85"),
+        "point": lambda: Notice.create(point="\U0001f3bb"),
+        "dashed": lambda: Notice.create(dashed="1-x"),
+        "letter": lambda: Notice.create(letter="S"),
+        "line": lambda: Notice.create(line="no\u2028ok"),
+    },
+)
+refused(
+    "validation.patterns",
+    {
+        "blank-next-line": lambda: Notice.create(blank="\x85"),
+        "blank-separator": lambda: Notice.create(blank="\x1c"),
+        "digits": lambda: Notice.create(digits="\u0663"),
+        "digits-line-end": lambda: Notice.create(digits="12\n"),
+        "word": lambda: Notice.create(word="\xe9"),
+        "unit": lambda: Notice.create(unit="\U0001f3bb"),
+        "unit-line-separator": lambda: Notice.create(unit="\u2028"),
+        "unit-return": lambda: Notice.create(unit="\r"),
+        "dashed-other": lambda: Notice.create(dashed="a"),
+        "letter-kelvin": lambda: Notice.create(letter="\u212a"),
+        "letter-long-s": lambda: Notice.create(letter="\u017f"),
+        "line-other": lambda: Notice.create(line="nok"),
+    },
+)
+
+cases(
     "values.booleans",
     {
         "true": lambda: Person.create(is_real_person=True),
@@ -442,6 +474,9 @@ cases(
         "early-year": lambda: Person.create(birth_date=datetime(99, 3, 1, tzinfo=UTC)),
         "date-only-datatype": lambda: Metric.create(joined_on=date(2024, 12, 31)),
         "time": lambda: Article.update(embargo="14:30:00.250Z").for_id(entity.a1),
+        "date-only-with-time": lambda: Metric.create(
+            joined_on=datetime(2024, 12, 31, 14, 30, tzinfo=UTC)
+        ),
     },
 )
 

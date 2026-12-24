@@ -106,6 +106,22 @@ class PressReleaseShape(Article, name="PressRelease", target_class=field.PressRe
     legacy_id = disallowed()
 
 
+class Notice(Shape, target_class=field.Notice):
+    blank: One[str] = prop(field.blank, pattern=r"^\s$")
+    digits: One[str] = prop(field.digits, pattern=r"^\d+$")
+    word: One[str] = prop(field.word, pattern=r"^\w+$")
+    unit: One[str] = prop(field.unit, pattern="^.$")
+    point: One[str] = prop(field.point, pattern="^.$", pattern_flags="u")
+    dashed: One[str] = prop(field.dashed, pattern=r"^[\d-x]+$")
+    letter: One[str] = prop(field.letter, pattern="^[ks]$", pattern_flags="i")
+    line: One[str] = prop(field.line, pattern="^ok$", pattern_flags="m")
+    entries: Many[Entry] = prop(field.entry)
+    about: One[Node | str] = prop(field.about)
+    # Literals of any type.
+    remarks: Many[Any] = prop(field.remarks, node_kind=sh.Literal)
+    subtitle: One[Any] = prop(field.subtitle, node_kind=sh.Literal)
+
+
 class Route(Shape, target_class=field.Route):
     iri: One[str] = prop("https://example.org/field/iri")
     prefixed: One[str] = prop("field:prefixed")

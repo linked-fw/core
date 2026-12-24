@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime
 
 from fixtures import entity
-from fixtures.field_notes import Article, Topic, field
+from fixtures.field_notes import Article, Notice, PressReleaseShape, Topic, field
 from fixtures.path_node import PathNode
 from fixtures.people import Dog, Employee, Metric, Person, Pet
 from linked import Shape
@@ -19,6 +19,10 @@ def people(condition: Predicate) -> Select:
 
 def metrics(condition: Predicate) -> Select:
     return Metric.select(Metric.count).where(condition)
+
+
+def notices(condition: Predicate) -> Select:
+    return Notice.select(Notice.digits).where(condition)
 
 
 cases(
@@ -68,6 +72,12 @@ cases(
             PathNode.friend_name == "Bea"
         ),
         "cast": lambda: people(Person.first_pet.as_(Dog).guard_dog_level == 3),
+        "literal-by-node-kind": lambda: notices(Notice.subtitle == "x"),
+        "literal-by-node-kind-number": lambda: notices(Notice.subtitle == 3),
+        "literal-by-node-kind-set": lambda: notices(Notice.remarks == "x"),
+        "date-with-time": lambda: metrics(
+            Metric.joined_on == datetime(2024, 12, 31, 14, 30, tzinfo=UTC)
+        ),
     },
 )
 refused(
@@ -140,6 +150,7 @@ cases(
         "computed": lambda: people(Person.name.lower().in_(["moa", "jinx"])),
         "computed-not": lambda: people(Person.name.lower().not_in(["moa"])),
         "negated": lambda: people(~Person.hobby.in_(["Chess"])),
+        "nodes-and-literals": lambda: notices(Notice.about.in_(["x", field.About])),
     },
 )
 
@@ -390,5 +401,9 @@ cases(
             Article.license.as_(Topic).name == "CC0"
         ),
         "computed": lambda: people(Person.first_pet.as_(Dog).guard_dog_level + 1 > 2),
+        "declaring-shape": lambda: notices(Notice.entries.as_(PressReleaseShape).status == "draft"),
+        "quantifier-target": lambda: notices(
+            Notice.entries.as_(PressReleaseShape).any(PressReleaseShape.status == "draft")
+        ),
     },
 )

@@ -742,6 +742,11 @@ def operand(value: object) -> m.Expression:
     from .relations import Relation
 
     if isinstance(value, (Expr, LiteralSet, Relation)):
+        if value._filter is not None and _is_size(value):
+            raise QueryError(
+                "a count in a condition or computation would leave out the .where() before "
+                ".size(); ask for the members with .any(condition) instead"
+            )
         if value._filter is not None:
             raise QueryError(
                 "a filter with .where() works in selected and sorted fields only; "
@@ -798,7 +803,7 @@ def size_of(value: LiteralSet[Any] | Relation) -> NumExpr:
             f"the count of {path.in_python()} would leave out the filter; count without it, or "
             "read the values with .where(...).select(...)"
         )
-    return NumExpr(m.Call("count", (m.PathValue(path),)), form="size")
+    return NumExpr(m.Call("count", (m.PathValue(path),)), filter_, "size")
 
 
 def filter_on(path: m.Path, existing: m.Filter | None, condition: Predicate) -> m.Filter:

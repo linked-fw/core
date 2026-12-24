@@ -7,7 +7,7 @@ import pytest
 
 import contract
 import linked
-from fixtures import path_node, shapes_layer
+from fixtures import field_notes, path_node, shapes_layer
 from linked import Shape
 from linked._json import dumps
 from linked.registry import is_built_in, package_named
@@ -18,7 +18,8 @@ OF_SHAPES: list[dict[str, Any]] = contract.read("shapes-layer.json")["shapes"]
 
 def declared() -> list[type[Shape]]:
     built_in = [shape for shape in linked.shapes() if is_built_in(shape)]
-    return [*built_in, *shapes_layer.ALL.values(), path_node.PathNode]
+    others = (path_node.PathNode, field_notes.Notice)
+    return [*built_in, *shapes_layer.ALL.values(), *others]
 
 
 def key(shape: dict[str, Any]) -> tuple[str, bool]:

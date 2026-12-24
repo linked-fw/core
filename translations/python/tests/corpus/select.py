@@ -1,7 +1,7 @@
 """Selecting, sorting and paging."""
 
 from fixtures import entity
-from fixtures.field_notes import Article, PressReleaseShape, Route, Section, Topic, field
+from fixtures.field_notes import Article, Notice, PressReleaseShape, Route, Section, Topic, field
 from fixtures.inventory import Part
 from fixtures.path_node import PathNode
 from fixtures.people import Dog, Employee, Metric, Person
@@ -446,6 +446,25 @@ cases(
         "one": lambda: Person.select(Person.name).one(),
         "one-filtered": lambda: Person.select(Person.name).where(Person.id == entity.p1).one(),
         "one-after-limit": lambda: Person.select(Person.name).limit(5).one(),
+        "null-after-one": lambda: Person.select(Person.name).for_id(entity.p1).for_id(None),
+        "null-after-several": lambda: Person.select(Person.name).for_ids([entity.p1]).for_id(None),
+        "several-after-null": lambda: Person.select(Person.name).for_id(None).for_ids([entity.p1]),
+        "all-after-null": lambda: Person.select(Person.name).for_id(None).for_all(),
+        "one-after-one": lambda: Person.select(Person.name).for_id(entity.p1).for_id(entity.p2),
+        "several-after-one": lambda: (
+            Person.select(Person.name).for_id(entity.p1).for_ids([entity.p2])
+        ),
+        "several-after-several": lambda: (
+            Person.select(Person.name).for_ids([entity.p1]).for_ids([entity.p2])
+        ),
+        "all-after-several": lambda: Person.select(Person.name).for_ids([entity.p1]).for_all(),
+        "none-after-one": lambda: Person.select(Person.name).for_id(entity.p1).for_ids([]),
+        "several-repeated": lambda: Person.select(Person.name).for_ids([entity.p1, entity.p1]),
+        "several-after-first": lambda: (
+            Person.select(Person.name).one().for_ids([entity.p1, entity.p2])
+        ),
+        "several-first": lambda: Person.select(Person.name).for_ids([entity.p1, entity.p2]).one(),
+        "for-after-limit": lambda: Person.select(Person.name).limit(5).for_id(entity.p1),
     },
 )
 refused(
@@ -515,6 +534,9 @@ cases(
         "two-casts": lambda: Person.select(
             Person.best_friend.as_(Employee).first_pet.as_(Dog).guard_dog_level
         ),
+        "declaring-shape": lambda: Notice.select(Notice.entries.as_(PressReleaseShape).status),
+        "subselect-empty": lambda: Person.select(Person.pets.as_(Dog).select()),
+        "subselect-empty-limit": lambda: Person.select(Person.pets.as_(Dog).select().limit(2)),
     },
 )
 

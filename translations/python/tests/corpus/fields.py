@@ -3,7 +3,7 @@
 from datetime import date
 
 from fixtures import entity
-from fixtures.field_notes import Article, Topic
+from fixtures.field_notes import Article, Notice, Topic, field
 from fixtures.people import Dog, Employee, Metric, Person, Pet
 from linked import FieldSet, fn, shape_by_iri
 from linked.grouping import GroupedSelect
@@ -198,6 +198,46 @@ cases(
             .having(Person.birth_date.max() < date(2020, 1, 1))
             .order_by("last")
             .limit(10)
+        ),
+        "having-relation": lambda: (
+            Person.select(friend=Person.best_friend, n=fn.count())
+            .group_by("friend")
+            .having(lambda group: group.friend == entity.p2)
+        ),
+        "having-set": lambda: (
+            Person.select(friend=Person.friends, n=fn.count())
+            .group_by("friend")
+            .having(lambda group: group.friend == entity.p2)
+        ),
+        "having-literals": lambda: (
+            Person.select(nick=Person.nick_names, n=fn.count())
+            .group_by("nick")
+            .having(lambda group: group.nick != "Sem")
+        ),
+        "having-type": lambda: (
+            Person.select(kind=Person.types(), n=fn.count())
+            .group_by("kind")
+            .having(lambda group: group.kind == field.Person)
+        ),
+        "having-class-relation": lambda: (
+            Article.select(topic=Article.topics, n=fn.count())
+            .group_by("topic")
+            .having(lambda group: group.topic == field.Birds)
+        ),
+        "having-subject": lambda: (
+            Person.select(person=Person.id, n=Person.friends.size())
+            .group_by("person")
+            .having(lambda group: group.person == entity.p1)
+        ),
+        "having-cast": lambda: (
+            Person.select(level=Person.first_pet.as_(Dog).guard_dog_level, n=fn.count())
+            .group_by("level")
+            .having(lambda group: group.level > 1)
+        ),
+        "having-literal-or-node": lambda: (
+            Notice.select(about=Notice.about, n=fn.count())
+            .group_by("about")
+            .having(lambda group: group.about == "x")
         ),
     },
 )

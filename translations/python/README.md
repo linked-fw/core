@@ -60,9 +60,8 @@ path, but not its `pattern`, lengths, ranges and `in_`: repeat those.
 
 A `pattern` is a JavaScript regular expression, since every library reads the same shapes. The few
 that Python cannot run, such as `\p{L}` and a lookbehind of varying length, are stored but not
-checked, with a warning. With the flag `i`, a few letters match more here than in JavaScript: `ſ`
-matches `s`, `ı` and `İ` match `i`, and the Kelvin sign matches `k`. A compiled `re.compile(...)` is
-refused, as Python's syntax and flags can mean something else.
+checked, with a warning. A compiled `re.compile(...)` is refused, as Python's syntax and flags can
+mean something else.
 
 To put `__linked_package__` in one place, set it in the `__init__.py` of a package. Without it the
 name of the top-level Python package is used. A script started by its file name (`python things.py`)
@@ -250,10 +249,13 @@ for task in plan_sync(Store()):  # reads only; the tasks write
     task.run()
 ```
 
-`force=True` writes shapes that did not change too. `orphans="owned"` also deletes stored shapes in
-the namespaces of yours that no class declares any more, `orphans="all"` those of others as well:
-only use these in a program that imports all shapes. When some shapes fail, `sync_shapes()` does the
+`force=True` writes shapes that did not change too. When some shapes fail, `sync_shapes()` does the
 others and raises an `ExceptionGroup`.
+
+**`orphans=` deletes data.** It removes the stored shapes that this program has not declared, and a
+shape in a module that was not imported counts as one of them. `orphans="owned"` looks only at the
+packages this program has shapes of; those must be imported completely. `orphans="all"` looks at
+every stored shape: only for the one program that writes to the store, with every shape imported.
 
 With an asynchronous dataset use `linked.aio`: `await aio.sync_shapes(store)`, and the same for
 `sync_shape` and `plan_sync`.

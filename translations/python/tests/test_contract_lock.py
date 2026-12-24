@@ -29,5 +29,5 @@ def test_wire_version() -> None:
 
 
 def test_digest() -> None:
-    assert contract.read("version.json")["digest"] == digest()
+    assert LOCK["digest"] == contract.read("version.json")["digest"]
     assert LOCK["digest"] == digest()

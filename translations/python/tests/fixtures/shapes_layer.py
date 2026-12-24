@@ -130,6 +130,18 @@ with warnings.catch_warnings():
         narrowed = disallowed()
 
 
+class Restated(Unsealed, target_class=field.Restated):
+    unlimited: Many[str] = prop(max_count=5)
+
+
+class Resealed(Restated, target_class=field.Resealed):
+    unlimited = disallowed()
+
+
+class Reopened(Sealed, target_class=field.Reopened):
+    stated: Many[str] = prop(max_length=4)
+
+
 class Clash(Shape, name="Section.subsections.singleOwner", target_class=field.Clash):
     """Has the IRI that a sync gives to a constraint of `Section`."""
 
@@ -188,12 +200,12 @@ ALL: dict[str, type[Shape]] = {
         *(Person, Employee, Pet, Dog, Metric),
         *(Topic, Section, Entry, Article, PressReleaseShape, Route, Part),
         *(SubTopic, IndexCard, Trail, Specimen, Crate),
-        *(Clash, Patterns, Unsealed, HalfSealed, Sealed),
+        *(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened),
     )
 }
 #: The shapes that cases have one by one.
 SHAPES: tuple[type[Shape] | ShapeInfo, ...] = (
-    *(shape for shape in ALL.values() if shape not in (Clash, Unsealed, HalfSealed)),
+    *(shape for shape in ALL.values() if shape not in (Clash, Unsealed, HalfSealed, Restated)),
     Extended,
 )
 

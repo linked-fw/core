@@ -165,6 +165,13 @@ def test_a_count_does_not_lose_a_filter() -> None:
         lambda: Person.select(Person.nick_names.where(lambda name: name == "a").size()),
     )
     refused(
+        "would leave out the .where",
+        lambda: Person.select().where(chess.size() > 1),
+        lambda: Person.select(more=chess.size() + 1),
+        lambda: Person.select().order_by(chess.size()),
+        lambda: Person.update(name=chess.size().to_str()).for_all(),
+    )
+    refused(
         r"\.size\(\)",
         lambda: Person.select().where(Person.best_friend.in_([Person.friends.size()])),  # type: ignore[list-item]
         lambda: Metric.select(Metric.count + Metric.scores.size()),
