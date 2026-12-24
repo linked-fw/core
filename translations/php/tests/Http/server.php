@@ -20,7 +20,7 @@ $answers = $log = [];
 $connections = [];
 /** @var array<int, string> $buffers what came over each connection so far */
 $buffers = [];
-$phrases = [200 => 'OK', 201 => 'Created', 204 => 'No Content', 302 => 'Found', 307 => 'Temporary Redirect', 400 => 'Bad Request', 401 => 'Unauthorized', 403 => 'Forbidden', 404 => 'Not Found', 408 => 'Request Timeout', 409 => 'Conflict', 500 => 'Internal Server Error', 501 => 'Not Implemented', 502 => 'Bad Gateway', 503 => 'Service Unavailable', 504 => 'Gateway Timeout', 524 => 'A Timeout Occurred'];
+$phrases = [200 => 'OK', 201 => 'Created', 204 => 'No Content', 302 => 'Found', 307 => 'Temporary Redirect', 400 => 'Bad Request', 401 => 'Unauthorized', 403 => 'Forbidden', 404 => 'Not Found', 408 => 'Request Timeout', 409 => 'Conflict', 500 => 'Internal Server Error', 501 => 'Not Implemented', 502 => 'Bad Gateway', 503 => 'Service Unavailable', 504 => 'Gateway Timeout', 520 => 'unknown', 524 => 'A Timeout Occurred'];
 
 while (true) {
     $ready = [\STDIN, $listener, ...$connections];

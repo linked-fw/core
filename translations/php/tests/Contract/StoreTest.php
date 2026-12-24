@@ -127,10 +127,7 @@ final class StoreTest extends TestCase
         } catch (LinkedException $error) {
         }
         $library = $step['library'] ?? null;
-        if ($library !== null && $step['call'] === 'commit') {
-            self::assertInstanceOf(RemoteDatasetException::class, $error);
-            self::assertSame($library === 'unknown', $error->outcomeUnknown);
-        }
+        self::assertSame($library === 'unknown', $error instanceof QueryException && $error->outcomeUnknown, (string) $error);
         // What core takes for an answer and a library does not.
         if ($library !== null && isset($step['nothing'])) {
             self::assertInstanceOf(RemoteDatasetException::class, $error);

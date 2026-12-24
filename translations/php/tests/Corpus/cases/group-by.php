@@ -86,4 +86,12 @@ return [
     'having-cast' => fn() => Person::select(fn($x) => ['level' => $x->firstPet->as(Dog::class)->guardDogLevel, 'n' => Expr::count()])->groupBy('level')->having('level', fn($level) => $level->gt(1)),
     'having-literal-or-node' => fn() => Notice::select(fn($x) => ['about' => $x->about, 'n' => Expr::count()])->groupBy('about')->having('about', fn($about) => $about->equals('x')),
     'context' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->where(fn($p) => $p->bestFriend->equals(QueryContext::get('user')))->groupBy('hobby'),
+    'missing-values' => fn() => Person::select(fn($p) => [
+        'real' => $p->isRealPerson,
+        'n' => Expr::count(),
+        'first' => $p->birthDate->min(),
+        'last' => $p->birthDate->max(),
+        'hobbies' => $p->hobby->countDistinct(),
+        'nicks' => $p->nickNames->size(),
+    ])->groupBy('real'),
 ];

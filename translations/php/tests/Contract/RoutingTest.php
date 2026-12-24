@@ -7,6 +7,8 @@ namespace Linked\Tests\Contract;
 use Linked\Dataset;
 use Linked\Exception\GraphQueryException;
 use Linked\Exception\TransactionEndedException;
+use Linked\Exception\UnresolvedContextException;
+use Linked\Exception\ValidationException;
 use Linked\Graph\DraftGraph;
 use Linked\Graph\NamedGraph;
 use Linked\Graph\OntologyGraph;
@@ -102,12 +104,15 @@ final class RoutingTest extends TestCase
             self::assertSame($step['error']['name'] === 'TransactionEndedError', $error instanceof TransactionEndedException, $what . $error);
             self::assertSame($step['error']['name'] === 'GraphQueryError', $error instanceof GraphQueryException, $what);
             self::assertSame($step['error']['code'] ?? null, $error instanceof GraphQueryException ? $error->errorCode : null, $what);
-            if (isset($step['error']['cause'])) {
+            self::assertSame($step['error']['name'] === 'UnresolvedContextError', $error instanceof UnresolvedContextException, $what);
+            // What this library finds wrong it says in its own words.
+            if (isset($step['error']['cause']) && !$error->getPrevious() instanceof ValidationException) {
                 self::assertSame($step['error']['cause'], $error->getPrevious()?->getMessage(), $what);
             }
         } else {
             self::assertNull($error, $what . "\n" . $error);
-            $expected = $step['value'] ?? null;
+            // A list of rows is never null, also of a context without a value.
+            $expected = isset($step['sent'][0]['unset']) ? [] : $step['value'] ?? null;
             if (!\array_key_exists('value', $step) && $step['do'] === 'send' && str_starts_with($step['query'] ?? '', 'delete/')) {
                 // Core gives nothing for a delete that names no nodes; here it is what the dataset said.
                 self::assertSame(['deleted' => [], 'count' => 0], $value, $what);

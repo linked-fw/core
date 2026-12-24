@@ -27,6 +27,7 @@ enum Field: string implements Term
     case amount = self::NS . 'amount';
     case author = self::NS . 'author';
     case b = self::NS . 'b';
+    case binary = self::NS . 'binary';
     case blank = self::NS . 'blank';
     case broader = self::NS . 'broader';
     case c = self::NS . 'c';
@@ -35,6 +36,7 @@ enum Field: string implements Term
     case contributor = self::NS . 'contributor';
     case createdAt = self::NS . 'createdAt';
     case dashed = self::NS . 'dashed';
+    case day = self::NS . 'day';
     case defaults = self::NS . 'defaults';
     case digits = self::NS . 'digits';
     case edge = self::NS . 'edge';
@@ -42,7 +44,9 @@ enum Field: string implements Term
     case empty = self::NS . 'empty';
     case ends_with_ = self::NS . 'ends-with.';
     case entry = self::NS . 'entry';
+    case exact = self::NS . 'exact';
     case extra = self::NS . 'extra';
+    case flag = self::NS . 'flag';
     case folded = self::NS . 'folded';
     case habitat = self::NS . 'habitat';
     case has = self::NS . 'has';
@@ -61,6 +65,8 @@ enum Field: string implements Term
     case location = self::NS . 'location';
     case mainTopic = self::NS . 'mainTopic';
     case mark = self::NS . 'mark';
+    case moment = self::NS . 'moment';
+    case named = self::NS . 'named';
     case narrowed = self::NS . 'narrowed';
     case opensAt = self::NS . 'opensAt';
     case point = self::NS . 'point';
@@ -88,6 +94,7 @@ enum Field: string implements Term
     case subsection = self::NS . 'subsection';
     case subtitle = self::NS . 'subtitle';
     case tag = self::NS . 'tag';
+    case text = self::NS . 'text';
     case texts = self::NS . 'texts';
     case title = self::NS . 'title';
     case topic = self::NS . 'topic';
@@ -95,6 +102,8 @@ enum Field: string implements Term
     case unit = self::NS . 'unit';
     case unlimited = self::NS . 'unlimited';
     case updatedAt = self::NS . 'updatedAt';
+    case whole = self::NS . 'whole';
+    case wholes = self::NS . 'wholes';
     case word = self::NS . 'word';
     case wordCount = self::NS . 'wordCount';
 }

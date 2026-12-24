@@ -173,4 +173,9 @@ return [
 
         return Person::select(fn($p) => $p->name)->orderBy(fn($p) => $p->name->equals($user()->name));
     },
+    'update-computed' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::update(fn() => ['name' => $user()->name->ucase()])->for(entity('p1'));
+    },
 ];

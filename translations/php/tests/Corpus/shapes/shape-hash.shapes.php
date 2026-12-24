@@ -23,6 +23,7 @@ use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Blank;
 use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
+use Linked\Tests\Fixtures\FieldNotes\NativeTypes;
 use Linked\Tests\Fixtures\FieldNotes\Patterns;
 use Linked\Tests\Fixtures\FieldNotes\PressReleaseShape;
 use Linked\Tests\Fixtures\FieldNotes\Reopened;
@@ -51,6 +52,7 @@ return [
     'Crate' => fn() => Crate::class,
     'Patterns' => fn() => Patterns::class,
     'Sealed' => fn() => Sealed::class,
+    'NativeTypes' => fn() => NativeTypes::class,
     'Extended' => fn() => extendedShape(),
     'core-Shape' => fn() => Shape::class,
     'core-NodeShape' => fn() => NodeShape::class,
