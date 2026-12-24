@@ -43,8 +43,6 @@ _GRAPH_REFUSALS = frozenset(
 )
 #: What a proxy answers when the server behind it did not.
 _GATEWAY = frozenset({408, 502, 504, 524})
-#: An empty answer to these says nothing: only `null` is "no match", and "committed".
-_MUST_ANSWER = frozenset({"readQuery", "commit"})
 #: Headers that belong to the connection, or to the body of another request.
 _NOT_FOR_HOOKS = frozenset(
     {
@@ -318,21 +316,16 @@ class RemoteDataset(Dataset):
         if 200 <= status < 300:
             if is_json:
                 return body
-            if method in _MUST_ANSWER and not text and (method, status) != ("commit", 204):
-                raise RemoteDatasetError(
-                    f"{answered} with nothing, not even null",
-                    self.url,
-                    status,
-                    outcome_unknown=True,
-                )
-            if method == "ping" or text:
-                kind = RemoteDatasetUnreachableError if method == "ping" else RemoteDatasetError
-                invalid = isinstance(flaw, JSONDecodeError)
-                what = "is not JSON" if invalid else f"cannot be read: {flaw}"
-                raise kind(
-                    f"{answered} with a body that {what}", self.url, status, outcome_unknown=True
-                )
-            return None
+            if (
+                not text and method != "ping"
+            ):  # it says nothing: only `null` is "no match", and "committed"
+                what = "an empty body"
+            elif isinstance(flaw, JSONDecodeError):
+                what = "a body that is not JSON"
+            else:
+                what = f"a body that cannot be read: {flaw}"
+            kind = RemoteDatasetUnreachableError if method == "ping" else RemoteDatasetError
+            raise kind(f"{answered} with {what}", self.url, status, outcome_unknown=True)
         record = body if isinstance(body, dict) else {}
         code = record.get("code") if isinstance(record.get("code"), str) else None
         words = record.get("error")

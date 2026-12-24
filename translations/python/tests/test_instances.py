@@ -12,6 +12,7 @@ import pytest
 from fixtures import entity
 from fixtures.people import Metric, Person
 from linked import (
+    Changed,
     Many,
     Node,
     One,
@@ -133,11 +134,15 @@ def test_an_update_of_many_nodes_gives_no_node() -> None:
 
 def test_a_relation_after_a_change_is_not_known() -> None:
     query = Person.update(name="Moa", friends=change(add=[moa])).for_(entity.p1)
-    found = query.exec(Answering({"id": str(entity.p1), "name": "Moa", "friends": None}))
+    friends = {"added": [{"id": moa.id}], "removed": []}
+    found = query.exec(Answering({"id": str(entity.p1), "name": "Moa", "friends": friends}))
     assert found is not None
     assert found.name == "Moa"
     with pytest.raises(UnknownPropertyError, match="what friends holds now is not known"):
         _ = found.friends
+    changed = found["friends"]
+    assert isinstance(changed, Changed)
+    assert ([friend.id for friend in changed.added], changed.removed) == ([moa.id], ())
     cleared = Person.update(friends=None).for_(entity.p1)
     empty = cleared.exec(Answering({"id": str(entity.p1), "friends": None}))
     assert empty is not None

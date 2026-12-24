@@ -59,7 +59,8 @@ class LinkedStorage:
         for shape in shapes:
             if registry.catalog_of(_iri(shape)) is not None:
                 raise DatasetError(
-                    f"{shape!r} is a shape of a catalog; those are all in the default dataset"
+                    f"{shape!r} is one version of a shape, and a dataset is set for all that have "
+                    f"the IRI; if you mean them all, give the IRI: [{str(_iri(shape))!r}]"
                 )
         with cls._lock:
             cls._pinned = MappingProxyType(
@@ -81,18 +82,10 @@ class LinkedStorage:
     @classmethod
     def get_dataset_for_shape_class(cls, shape: type[Shape] | str) -> Dataset | None:
         """The dataset of a shape: its own, else that of the nearest shape it extends, else the
-        default."""
-        pinned, iri = cls._pinned, _iri(shape)
-        catalog = registry.catalog_of(iri) or registry.active_shape_catalog()
-        if catalog is not None and not registry.is_built_in(catalog[iri]):
-            return cls._default  # a dataset is set for a declared shape, not for all with its IRI
-        if iri in pinned:
-            return pinned[iri]
-        declared = registry.find_shape(iri)
-        for parent in registry.super_shapes(declared) if declared is not None else ():
-            if parent.__iri__ in pinned:
-                return pinned[parent.__iri__]
-        return cls._default
+        default. A shape of a catalog is found by its IRI too, declared or not."""
+        pinned = cls._pinned
+        found = (pinned[iri] for iri in registry.line_of(_iri(shape)) if iri in pinned)
+        return next(found, cls._default)
 
     @classmethod
     def init(cls) -> None:

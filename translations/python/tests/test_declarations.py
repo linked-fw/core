@@ -19,6 +19,7 @@ from linked import (
     ShapeError,
     UnknownPropertyError,
     ValidationError,
+    change,
     disallowed,
     literal_property,
     object_property,
@@ -278,21 +279,47 @@ def test_a_name_that_two_modules_have_needs_an_import() -> None:
         clerk.select(lambda p: p.till)
 
 
-def test_a_property_that_core_does_not_disallow_gives_a_warning() -> None:
+def test_a_disallowed_property_takes_no_value() -> None:
     class Notice(Shape):
         title: One[str] = literal_property(path=ex.title)
         tags: Many[str] = literal_property(path=ex.tag)
+        steps: Ordered[str] = literal_property(path=ex.step)
+        related: Many[Shape] = object_property(path=ex.related)
 
     class Bare(Notice):
         title = disallowed()
+        tags = disallowed()
+        steps = disallowed()
+        related = disallowed()
 
-    with pytest.raises(ValidationError, match="disallowed"):
-        Bare.create(title="x").to_json()
+    class Barest(Bare):
+        tags: Many[str] = literal_property(max_length=3)
 
-    with pytest.warns(UserWarning, match="Tagless.tags stays allowed") as given:
+    for shape in (Bare, Barest):
+        wrong: tuple[dict[str, Any], ...] = (
+            {"title": "x"},
+            {"tags": "x"},
+            {"tags": ["x"]},
+            {"steps": ["x"]},
+            {"steps": []},
+            {"related": change(add=[ex.a])},
+        )
+        for value in wrong:
+            with pytest.raises(ValidationError, match="is disallowed on this shape"):
+                shape.update(**value).for_(ex.a).to_json()
+        shape.update(title=None, tags=[], steps=None).for_(ex.a).to_json()
+        shape.update(related=change(remove=[ex.a])).for_(ex.a).to_json()
 
-        class Tagless(Notice):
-            tags = disallowed()
 
-    assert given[0].filename == __file__
-    assert Tagless.create(tags=["x"]).to_json()
+def test_the_flags_of_a_pattern() -> None:
+    def flags(given: str) -> str:
+        class Coded(Shape):
+            code: One[str] = literal_property(path=ex.code, pattern="a", pattern_flags=given)
+
+        (code,) = Coded.__shape__.properties
+        return code.pattern_flags
+
+    assert flags("sgi") == "gis"
+    for wrong in ("x", "ii"):
+        with pytest.raises(ShapeError, match="flags of a pattern"):
+            flags(wrong)

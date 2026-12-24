@@ -265,6 +265,22 @@ def super_shapes(shape: type[Shape]) -> tuple[type[Shape], ...]:
     return tuple(cls for cls in shape.__mro__[1:] if "__shape_options__" in cls.__dict__)
 
 
+def line_of(iri: str) -> Iterator[str]:
+    """The IRIs of a shape and of those it extends, nearest first. Of a shape in a catalog the
+    last can be one that the catalog does not have."""
+    yield iri
+    catalog = catalog_of(iri) or _active.get()
+    shape = (_shapes if catalog is None else catalog._shapes).get(iri)
+    if shape is None:
+        if catalog is not None:
+            raise unknown_shape(iri, catalog)
+        return
+    line = (shape, *super_shapes(shape))
+    yield from (above.__iri__ for above in line[1:])
+    if catalog is not None:
+        yield from (catalog._beyond[one.__iri__] for one in line if one.__iri__ in catalog._beyond)
+
+
 def sub_shapes(shape: type[Shape]) -> tuple[type[Shape], ...]:
     """The shapes that extend a shape, those nearest to it first.
 

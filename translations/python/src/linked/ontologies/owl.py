@@ -7,4 +7,5 @@ ns = create_name_space(NAMESPACE)
 
 ObjectProperty = ns("ObjectProperty")
 DataProperty = ns("DataProperty")
+DatatypeProperty = ns("DatatypeProperty")
 equivalentClass = ns("equivalentClass")

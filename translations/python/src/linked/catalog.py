@@ -57,6 +57,7 @@ class ShapeCatalog(Mapping[str, Any]):
             shape.__iri__: shape for shape in registry.declared() if registry.is_built_in(shape)
         }
         catalog._owners = {}
+        catalog._beyond = {}
         given = {id_of(data): data for data in shapes}
         for iri in given:
             catalog._add(iri, given)
@@ -66,6 +67,8 @@ class ShapeCatalog(Mapping[str, Any]):
     _shapes: dict[str, type[Shape]]
     #: The shape that has a property, by the id of the property.
     _owners: dict[str, CatalogIri]
+    #: Of a shape that extends one the catalog does not have, the IRI of that one.
+    _beyond: dict[str, str]
 
     def _add(self, iri: str, given: Mapping[str, ShapeData]) -> None:
         """Adds a shape, after those it extends."""
@@ -77,6 +80,7 @@ class ShapeCatalog(Mapping[str, Any]):
             line[parent] = given[parent]
             parent = parent_of(given[parent])
         if parent is not None and parent not in self._shapes:
+            self._beyond[next(reversed(line))] = parent
             warn(
                 f"{self!r} has <{next(reversed(line))}> without the shape <{parent}> that it "
                 "extends, so without the properties and constraints of that one"

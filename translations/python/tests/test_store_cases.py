@@ -18,10 +18,14 @@ from linked import (
     GraphQueryError,
     LinkedError,
     LinkedStorage,
+    Node,
     RemoteDataset,
     RemoteDatasetError,
     RemoteDatasetUnauthorizedError,
     RemoteDatasetUnreachableError,
+    UnresolvedContextError,
+    set_query_context,
+    use_query_context,
 )
 from stores import routing
 
@@ -35,6 +39,7 @@ ERRORS = {
         RemoteDatasetError,
         RemoteDatasetUnauthorizedError,
         RemoteDatasetUnreachableError,
+        UnresolvedContextError,
     )
 }
 METHODS = {
@@ -44,6 +49,9 @@ METHODS = {
     "deleteQuery": "delete_query",
     "graphQuery": "graph_query",
 }
+
+
+ONE_NODE = {"context/subject"}
 
 
 def with_tagged_dates(answer: Any) -> Any:
@@ -120,7 +128,13 @@ class Play:
             case "query":
                 query = corpus.CASES[step["query"]]()
                 method = f"{query._kind}_query"
-                return getattr(store, method)(query)
+                # They are what they are when the query is sent, not when it was made.
+                contexts = {name: Node(iri) for name, iri in step.get("contexts", {}).items()}
+                with use_query_context(**contexts):
+                    try:
+                        return getattr(store, method)(query)
+                    finally:
+                        set_query_context("user", None)  # some queries set it
             case "init":
                 together = step.get("together", 1)
                 with ThreadPoolExecutor(together) as pool:
@@ -144,7 +158,10 @@ class Play:
         elif step.get("library") in ("error", "unknown"):
             self.fails({"name": "RemoteDatasetError"}, step)
         else:
-            assert with_tagged_dates(self.call(step)) == step.get("value")
+            value = step.get("value")
+            if value is None and not step["exchanges"] and step["query"] not in ONE_NODE:
+                value = []  # many nodes are a list here, also when the query waits for a context
+            assert with_tagged_dates(self.call(step)) == value
         assert not self.wrong
         assert not self.expected
         assert list(self.store.supports) == step["supports"]

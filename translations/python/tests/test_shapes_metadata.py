@@ -73,7 +73,7 @@ def test_an_empty_text_in_a_shape_given_as_data_is_left_out() -> None:
         return replace(Topic.__shape__, id=RAW, target_class=Node("https://ex.org/Raw"), **whole)
 
     plain = raw({}, {})
-    assert shape_hash(plain) == "095d03c92c1503309fadedf4c91e6f3bb0b059b962dd5b750828ddcc9dcb2fa5"
+    assert shape_hash(plain) == "93048f991684a08de484e87fb40b76256109ca0a529471a3d80120e9fc4dd1e8"
     for empty in (
         raw({"description": "", "display_name": "", "message": ()}, {}),
         raw({}, {"description": "", "name": "", "flags": "", "message": ()}),

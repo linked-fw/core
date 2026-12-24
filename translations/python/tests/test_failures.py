@@ -105,7 +105,7 @@ def test_an_answer_that_ends_in_its_headers() -> None:
         # No answer is not "no match".
         for status in (200, 204):
             server.answer = always(status)
-            with pytest.raises(RemoteDatasetError, match="with nothing, not even null"):
+            with pytest.raises(RemoteDatasetError, match="with an empty body"):
                 names.for_(entity.p1).exec(store)
         server.answer = lambda _: json_answer(200, "null")
         assert names.for_(entity.p1).exec(store) is None

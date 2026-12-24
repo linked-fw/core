@@ -90,7 +90,7 @@ def test_a_silent_server(server: DataServer) -> None:
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        (b"", "with nothing, not even null"),
+        (b"", "with an empty body"),
         (b"null", "not with null"),
         (b"{}", "not with an object"),
         (b"[1]", "has 1 for a row"),

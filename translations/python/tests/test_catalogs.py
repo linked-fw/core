@@ -330,7 +330,7 @@ def test_a_shape_the_catalog_lacks_is_no_declared_one() -> None:
 
 
 def test_no_dataset_and_no_sync_for_shapes_of_a_catalog(person: Any) -> None:
-    with pytest.raises(DatasetError, match="shape of a catalog"):
+    with pytest.raises(DatasetError, match="is one version of a shape"):
         LinkedStorage.set_dataset_for_shapes(Stub(), [person])
     with pytest.raises(ShapeError, match="shape of a catalog"):
         sync_shape(person, Stub())
@@ -347,9 +347,28 @@ def test_the_dataset_of_a_shape_inside_a_block() -> None:
     LinkedStorage.set_dataset_for_shapes(topics, [Topic])
     of = LinkedStorage.get_dataset_for_shape_class
     with shape_catalog(ShapeCatalog.from_([data("Topic") | {"id": Topic.__iri__}])):
-        assert of(Topic.__iri__) is default
+        assert of(Topic.__iri__) is topics
         with shape_catalog(None):
             assert of(Topic.__iri__) is topics
+
+
+def test_the_dataset_of_a_shape_of_a_catalog() -> None:
+    parents, others, default = Stub(), Stub(), Stub()
+    LinkedStorage.set_default_dataset(default)
+    LinkedStorage.set_dataset_for_shapes(parents, [IRI + "Parent"])
+    LinkedStorage.set_dataset_for_shapes(others, [IRI + "Other"])
+    of = LinkedStorage.get_dataset_for_shape_class
+
+    def child(iri: str, of: str) -> dict[str, Any]:
+        return data(iri) | {"extends": {"id": IRI + of}}
+
+    both = ShapeCatalog.from_([data("Parent"), child("A", "Parent"), child("B", "A"), data("C")])
+    assert of(both[IRI + "Parent"]) is of(both[IRI + "B"]) is parents
+    assert of(both[IRI + "C"]) is default
+    with pytest.warns(UserWarning, match="without the shape"):
+        part = ShapeCatalog.from_([child("A", "Parent"), child("B", "A"), child("Other", "Parent")])
+    assert of(part[IRI + "B"]) is parents
+    assert of(part[IRI + "Other"]) is others
 
 
 def test_declared_shapes_work_as_ever_inside_a_block() -> None:

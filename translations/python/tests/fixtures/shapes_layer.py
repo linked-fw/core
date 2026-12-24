@@ -212,6 +212,66 @@ Extended = replace(
     ),
 )
 
+#: Another, with empty texts, empty lists, false marks and noughts.
+Sparse = ShapeInfo(
+    id="https://linked.cm/shape/field-notes/Sparse",
+    name="Sparse",
+    package="@example/Field_Notes",
+    description="",
+    target_class=field.Sparse,
+    closed=False,
+    display_name="",
+    deactivated=False,
+    properties=(
+        PropertyInfo(
+            id="https://linked.cm/shape/field-notes/Sparse.texts",
+            label="texts",
+            path=field.texts,
+            name="",
+            description="",
+            default_value="",
+            has_value="",
+            pattern="",
+            flags="",
+            in_=("",),
+            language_in=("",),
+            message=("",),
+        ),
+        PropertyInfo(
+            id="https://linked.cm/shape/field-notes/Sparse.lists",
+            label="lists",
+            path=field.lists,
+            in_=(),
+            language_in=(),
+        ),
+        PropertyInfo(
+            id="https://linked.cm/shape/field-notes/Sparse.marks",
+            label="marks",
+            path=field.marks,
+            display_hidden=False,
+            unique_lang=False,
+            deactivated=False,
+            default_value=False,
+            has_value=False,
+        ),
+        PropertyInfo(
+            id="https://linked.cm/shape/field-notes/Sparse.counts",
+            label="counts",
+            path=field.counts,
+            min_count=0,
+            max_count=0,
+            order=0,
+            display_rank=0,
+            min_length=0,
+            max_length=0,
+            min_inclusive=0,
+            max_inclusive=0,
+            qualified_min_count=0,
+            default_value=0,
+        ),
+    ),
+)
+
 # Those that only their own cases register come last.
 ALL: dict[str, type[Shape]] = {
     shape.__shape__.name: shape
@@ -227,6 +287,7 @@ ALL: dict[str, type[Shape]] = {
 SHAPES: tuple[type[Shape] | ShapeInfo, ...] = (
     *(shape for shape in ALL.values() if shape not in (Clash, Unsealed, HalfSealed, Restated)),
     Extended,
+    Sparse,
 )
 
 

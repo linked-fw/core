@@ -16,8 +16,9 @@ def with_nodes(model: Any) -> Any:
     if isinstance(model, m.ContextRef):
         if model.path is not None:
             raise QueryError(
-                f"{model.path} of the context {model.name!r} cannot be sent to a data server, "
-                "which has no contexts; read the value first, and use it in the query"
+                f"this query reads {str(model.path)!r} of the query context {model.name!r}, which "
+                "a data server cannot do: its contexts are its own; read the value first, and use "
+                "it in the query"
             )
         node = Context(model.name).node
         if node is None:
