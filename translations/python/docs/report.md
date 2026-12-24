@@ -138,6 +138,7 @@ def write_ontologies() -> None:
 - A query takes an instance wherever it takes a `Node`: `Invoice.delete(invoice)`. A relation refuses one that is of another shape.
 - The function `headers` of a `RemoteDataset` runs for the user whose code runs the query, also when it is awaited. `tests/test_users.py` has several users at once in tasks, threads and transactions.
 - An answer with another node than the one asked for, or without a count, is an error. Core gives it to the caller.
+- A write with wrong data raises when it runs, not in `create()`. In a transaction it ends the transaction, also when the program catches the error. A write that got no answer of the server itself has `outcome_unknown`, and so has the error of a commit.
 - After `change()` the relation is `person["knows"]`, a `Changed(added, removed)`; `person.knows` is an error, as what it holds is not known.
 - `sync_shapes()`, which writes shape by shape, does not work through a data server: the server refuses its deletes and creates. The error and the README say so, and name `sync_shape_graphs()`.
 - Before its first write to a store the ontology sync makes two small graphs there, to try whether the store infers from such graphs, and deletes them. Core does the same.
@@ -149,20 +150,20 @@ def write_ontologies() -> None:
 
 | Run | Tests |
 | --- | --- |
-| Contract 1.10.6 | 2817 passed |
+| Contract 1.10.7 | 2846 passed |
 
-| Cases of contract 1.10.6 | Count |
+| Cases of contract 1.10.7 | Count |
 | --- | --- |
-| Queries: JSON, byte for byte | 1067 of 1067 |
+| Queries: JSON, byte for byte | 1074 of 1074 |
 | Queries: refused with an error | 185 |
 | Queries: refused because they cannot be written | 14 |
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
-| Shapes: registry, Turtle, hashes, syncing | 179 of 179 |
-| Ontologies, results, stores, routing, config | 434 of 434 |
+| Shapes: registry, Turtle, hashes, syncing | 180 of 180 |
+| Ontologies, results, stores, routing, config | 448 of 448 |
 | Sync of shapes as graphs | 31 of 31 |
 | Sync of ontologies | 49 of 49 |
 | Turtle files | 33 of 33; `turtle.other/graph` is refused, which the contract allows |
-| Shape catalogs | 23 of 29; the other 6 read a query from its JSON |
+| Shape catalogs | 23 of 33; the other 10 read a query from its JSON |
 
 `RemoteDataset` and the example run against local HTTP servers that check every request. The results and the syncs of shapes and of ontologies also ran against the reference server of the contract.
 
@@ -246,7 +247,7 @@ def write_ontologies() -> None:
 
 Against the reference server of the contract, on core's SPARQL store:
 
-- Of the 109 results cases that are marked for it 108 fit. `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`.
+- Of the 126 results cases that are marked for it 125 fit. `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`.
 - `sync_shape_graphs()` wrote the packages of core and of the example and the graph of the app, and a second sync skipped all three. `sync_shape_graphs_routed()` found nothing to do after it.
 - `sync_shape()` was refused, as it must be (`keepIncoming`).
 
@@ -269,5 +270,5 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 
 - `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
 - After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
-- The six cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
+- The ten cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
 - `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes. Two programs with different copies that share a store each write the graph of `@_linked/core` again.
