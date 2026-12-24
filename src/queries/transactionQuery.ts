@@ -13,7 +13,8 @@
  * The query the store receives is a **transaction view** of the caller's query: an object whose
  * prototype is the query itself, with its own `txId` and a `toJSON()` that adds it. Every method,
  * getter, brand and the captured catalog are the query's own, and the caller's query is never
- * changed (it can still run outside the transaction).
+ * changed (it can still run outside the transaction). A query built from the view (`.limit(3)`,
+ * `.for(id)`, `.count()`) runs in the same transaction.
  */
 
 /** The JSON key of a query's transaction id. */
@@ -34,14 +35,36 @@ export function inTransaction<Q extends Queryish>(query: Q, txId: string): Q {
       `This query already runs in transaction "${own}"; it cannot be sent in "${txId}" as well.`,
     );
   }
-  return Object.create(query, {
+  const view = Object.create(query, {
     txId: {value: txId, enumerable: false},
     toJSON: {
-      value: () => ({...(query.toJSON() as object), [TX_ID_KEY]: txId}),
+      value: () => {
+        const {[TX_ID_KEY]: _own, ...json} = query.toJSON() as Record<string, unknown>;
+        return {...json, [TX_ID_KEY]: txId};
+      },
       enumerable: false,
     },
   }) as Q;
+  return new Proxy(view, {
+    get(target, key, receiver) {
+      const value = Reflect.get(target, key, receiver);
+      // Only the class's methods build queries; a function the query holds (its shape class, its
+      // callbacks) is handed out as it is.
+      if (typeof value !== 'function' || hasOwn(target, key) || hasOwn(query, key) || key === 'constructor') {
+        return value;
+      }
+      return (...args: unknown[]) => {
+        const result = value.apply(receiver, args);
+        return isBuiltQuery(result) ? inTransaction(result, txId) : result;
+      };
+    },
+  });
 }
+
+const hasOwn = (object: object, key: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(object, key);
+
+const isBuiltQuery = (value: unknown): value is Queryish =>
+  !!value && typeof value === 'object' && typeof (value as {__queryKind?: unknown}).__queryKind === 'string';
 
 /** The transaction id a query runs in, or undefined outside any transaction. */
 export function txIdOf(query: unknown): string | undefined {
