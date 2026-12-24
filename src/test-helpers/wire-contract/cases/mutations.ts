@@ -1,6 +1,7 @@
 import {Expr} from '../../../expressions/Expr';
 import {CreateBuilder} from '../../../queries/CreateBuilder';
 import {DeleteBuilder} from '../../../queries/DeleteBuilder';
+import {getQueryContext} from '../../../queries/QueryContext';
 import {UpdateBuilder} from '../../../queries/UpdateBuilder';
 import {rdfList} from '../../../shapes/List';
 import {Shape} from '../../../shapes/Shape';
@@ -260,6 +261,12 @@ export const mutationFeatures = [
     refused('too-many', 'two values where one is allowed', () => Person.create({name: ['a', 'b'] as any})),
     refused('disallowed', 'a property the sub-shape disallows', () =>
       PressReleaseShape.update({legacyId: 'x'}).for(entity('r1')),
+    ),
+    refused('disallowed-computed', 'nor a computed value', () =>
+      PressReleaseShape.update(() => ({legacyId: Expr.now()})).for(entity('r1')),
+    ),
+    refused('disallowed-context', 'nor a query context', () =>
+      PressReleaseShape.update({legacyId: getQueryContext('user') as any}).for(entity('r1')),
     ),
     refused('literal-for-relation', 'a literal where a node belongs', () => Person.create({bestFriend: 'Moa' as any})),
     refused('node-for-literal', 'a node where a literal belongs', () => Person.create({name: entity('p1') as any})),

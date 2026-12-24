@@ -370,6 +370,7 @@
         "select.nested-paging/two-levels",
         "select.nested-paging/zero",
         "select.nested-paging/order-path",
+        "select.nested-paging/order-filtered",
         "select.nested-paging/order-outer",
         "select.nested-paging/limit-negative"
       ]
@@ -799,6 +800,7 @@
         "where.quantifiers/filtered-cast",
         "where.quantifiers/filtered-path",
         "where.quantifiers/filtered-earlier",
+        "where.quantifiers/outer-prebuilt",
         "where.quantifiers/outer-alone"
       ]
     },
@@ -921,6 +923,7 @@
         "where.size/not",
         "where.size/one-of",
         "where.size/not-one-of",
+        "where.size/one-of-member",
         "where.size/two-sizes",
         "where.size/against-property",
         "where.size/argument",
@@ -1479,6 +1482,8 @@
         "validation/nested-required-update",
         "validation/too-many",
         "validation/disallowed",
+        "validation/disallowed-computed",
+        "validation/disallowed-context",
         "validation/literal-for-relation",
         "validation/node-for-literal",
         "validation/string-for-integer",
@@ -3238,7 +3243,8 @@
         "catalogs.decode/registry",
         "catalogs.decode/active",
         "catalogs.decode/unknown-shape",
-        "catalogs.decode/writes"
+        "catalogs.decode/writes",
+        "catalogs.decode/contradictions"
       ]
     },
     {

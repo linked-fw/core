@@ -83,6 +83,16 @@
       }
     },
     {
+      "id": "select.nested-paging/order-filtered",
+      "title": "sorting by a filtered path",
+      "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.friends.where((g) => g.name.equals('Moa')) as never))",
+      "error": {
+        "name": "Error",
+        "message": "The inline filter on \"friends\" cannot be used in the orderBy of a nested select: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
+        "when": "serialize"
+      }
+    },
+    {
       "id": "select.nested-paging/order-outer",
       "title": "sorting by a property of the outer node",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy(() => p.name))",

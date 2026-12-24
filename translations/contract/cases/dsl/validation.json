@@ -70,6 +70,26 @@
       }
     },
     {
+      "id": "validation/disallowed-computed",
+      "title": "nor a computed value",
+      "ts": "PressReleaseShape.update(() => ({legacyId: Expr.now()})).for(entity('r1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'legacyId' allows at most 0 value(s), but 1 were provided.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation/disallowed-context",
+      "title": "nor a query context",
+      "ts": "PressReleaseShape.update({legacyId: getQueryContext('user') as any}).for(entity('r1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'legacyId' allows at most 0 value(s), but 1 were provided.",
+        "when": "serialize"
+      }
+    },
+    {
       "id": "validation/literal-for-relation",
       "title": "a literal where a node belongs",
       "ts": "Person.create({bestFriend: 'Moa' as any})",

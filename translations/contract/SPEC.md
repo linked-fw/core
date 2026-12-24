@@ -87,7 +87,7 @@ White space between tokens is ignored; anything left over is an error. A step th
 
 A sub-shape may declare an inherited label again, to narrow it. What it leaves out it takes from the inherited property: `minCount`, `maxCount`, `nodeKind`, `datatype` (unless a datatype, class or value shape is given), `class` (unless a class or datatype is given), `valueShape` (unless a value shape or datatype is given), `contains`, `deactivated`, `list` with `listMemberKind`. Everything else (`pattern`, lengths, ranges, `in`, …) is **not** taken over. `shape.inheritance` has the refusals: lower `minCount`, higher `maxCount`, wider `nodeKind`, another datatype or path, a value shape that is not the same or a sub-shape, dropping `contains`, becoming a list, deactivating, and the same path under a second label.
 
-*Disallowing* an inherited property declares a copy of it on the sub-shape, under the sub-shape's own id, with `maxCount: 0`, whatever the inherited one states: nothing, a number, or the 1 of a list. A sub-shape that declares a disallowed property again without a `maxCount` keeps the 0. Such a property takes no value: a value, a list and `{add}` are refused (`validation/disallowed`). (`Sealed`, `Resealed` and `Reopened` in `shape-hash.shapes` and `turtle.shapes`)
+*Disallowing* an inherited property declares a copy of it on the sub-shape, under the sub-shape's own id, with `maxCount: 0`, whatever the inherited one states: nothing, a number, or the 1 of a list. A sub-shape that declares a disallowed property again without a `maxCount` keeps the 0. Such a property takes no value: a value, a list, `{add}`, a computed value and a query context are refused (`validation/disallowed*`); clearing it and `{remove}` pass. A `minCount` it inherits stays, so with a property the parent requires no data conforms. (`Sealed`, `Resealed` and `Reopened` in `shape-hash.shapes` and `turtle.shapes`)
 
 ## 3. Paths
 
@@ -180,7 +180,7 @@ Each `.and` and `.or` call makes one two-part node; nothing is flattened. (An `[
 - Regex flags are any of `i`, `m`, `s`; others are refused, an empty string is the same as none.
 - "On" is what core's types offer. A property without a datatype offers the literal methods that fit the type of the TypeScript member: read it from the `ts` of the shape. An untyped property (`@linkedProperty`) goes by its node kind: with `sh:Literal` it has the methods of a literal, one or many (`where.equals/literal-by-node-kind`); with any other, `IRIOrLiteral` included, it is a node, whose `equals` core refuses a literal, while its `oneOf` takes both (`where.one-of/nodes-and-literals`).
 - **Sets.** A multi-valued literal has `equals`, `size`, `min`, `max`. A multi-valued relation has `equals`, `some`, `every`, `none`, `size`, `where`, `as`, `select`, `selectAll`, `preloadFor` and the properties of its members. `set.size()` is `["count",{"@path":"set"}]` with the comparison methods of a number and `oneOf`, `notOneOf`. Its argument is a number, a property or another count (`where.size/against-property`, `/two-sizes`). It has no arithmetic of its own.
-- **A count as an argument** of a property's method, or of a count's, is that `["count",…]`: `m.count.gt(m.scores.size())` → `{"count":{">":["count",{"@path":"scores"}]}}`, `a.wordCount.plus(a.sections.size())` (`where.size/argument`, `expr.fields/size-argument`). Core refuses it as the argument of a computed value's method (`p.name.strlen().gt(p.friends.size())`), as a member of `oneOf([…])` and in the functions of `Expr`. In the value of an update it is written too, but core refuses to run it, as any aggregate there (`update.expression/size`).
+- **A count as an argument** of a property's method, or of a count's, is that `["count",…]`: `m.count.gt(m.scores.size())` → `{"count":{">":["count",{"@path":"scores"}]}}`, `a.wordCount.plus(a.sections.size())` (`where.size/argument`, `expr.fields/size-argument`). Core refuses it as the argument of a computed value's method (`p.name.strlen().gt(p.friends.size())`), and in the functions of `Expr`. A member of the list of a property's `oneOf` and `notOneOf` may be a count or a path (`where.size/one-of-member`). In the value of an update it is written too, but core refuses to run it, as any aggregate there (`update.expression/size`).
 - **A filtered relation** (`friends.where(…)`) in a condition or a computed value is refused, also its `.size()`, unless a quantifier or `equals` follows it at once (section 6).
 - **One node** has `equals`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `str`, `isIri`, `isBlank`, `countDistinct`, `as`, `$type`, `select`, `selectAll`, `preloadFor`.
 - **A list** (`list: true`) is only selected whole. Any method on it is refused (`select.list-refusals`).
@@ -214,7 +214,7 @@ Because `.and` is a chain of two-part nodes, `a.and(b)` merges and `a.and(b).and
 
 ### Quantifiers
 
-`some`, `every`, `none` take a condition on a member. Paths in it start at the member, and the member itself is `""`. A path of an **outer** node has no form and is refused, in the callback of a quantifier, of a filter and of a sub-select: a reader would take it for a path of the member (`where.quantifiers/outer-path`, `/outer-alone`, `select.inline-filter/outer-path`, `select.subselect/outer-path`, `/outer-computed`). The callback's own paths, their casts and query contexts are allowed. Keep a quantifier as `{path, predicate, negated, chain}`:
+`some`, `every`, `none` take a condition on a member. Paths in it start at the member, and the member itself is `""`. A path of an **outer** node has no form and is refused, in the callback of a quantifier, of a filter and of a sub-select: a reader would take it for a path of the member (`where.quantifiers/outer-path`, `/outer-alone`, `select.inline-filter/outer-path`, `select.subselect/outer-path`, `/outer-computed`). So it is at every depth, and for a condition that was made before and is used inside (`where.quantifiers/outer-prebuilt`). The callback's own paths, their casts and query contexts are allowed. Keep a quantifier as `{path, predicate, negated, chain}`:
 
 - `some(p)`: predicate `p`, not negated
 - `none(p)`: predicate `p`, negated
@@ -295,7 +295,7 @@ Any **other item** is `{path: options}`, where options is
 | `customKey` | the field's name |
 | `where`, `whereIndex` | a filter inside the path, see below |
 | `limit`, `offset` | of the sub-select |
-| `orderBy` | `[{"label":"ASC"}, …]` of the sub-select, by properties of the member itself; a longer path and one of another node are refused |
+| `orderBy` | `[{"label":"ASC"}, …]` of the sub-select, by properties of the member itself; a longer path, a filtered one and one of another node are refused (`select.nested-paging/order-*`) |
 | `fields` | the sub-fields |
 
 (The key `as`, beside `customKey`, exists in the format. No DSL call writes it.)
@@ -378,6 +378,8 @@ Made from a select, they drop its fields, preloads, sorting, `limit`, `offset` a
 | delete, any type (`Shape.delete`) | `v`, `op:"delete"`, `mode:"shapeless"`, `ids`; `txId` |
 
 An upsert has mode `"for"` only. **A target and a filter do not combine** on an update, upsert or delete, in either order: `.for(id).where(…)`, `.where(…).for(id)`, `.where(…).forAll()`, a delete by ids with a `where`. The envelope has room for one of them, and dropping the other changes more nodes than the code says, so refuse and name the form that works: `.where(p => p.equals(node).and(…))` (`update.bulk/where-node`). `.forAll().where(…)` and `.all().where(…)` are that filter. (`update.bulk`, `delete`)
+
+**A reader refuses a write that contradicts its mode**: a mode that is missing or unknown, that lacks its member (`targetId`, `ids`, `where`), or that stands beside one it does not use. Read by the mode alone, `{"op":"delete","mode":"all","where":…}` would delete every instance. It matters to a library that decodes. (`catalogs.decode/contradictions`)
 
 `ids` is always a list, repeats kept; an id or a `targetId` is a string or `{"@ctx":name}`. (`delete` with ids may carry `"keepIncoming":true` as last key; only core's own shape sync writes it.)
 

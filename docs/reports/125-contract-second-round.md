@@ -18,9 +18,9 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
 | `turtle` | 30 | 4 | 33 | core's Turtle reader |
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
-| `catalogs` | 33 | 5 | 28 | `ShapeCatalog`, `withShapeCatalog` |
+| `catalogs` | 33 | 5 | 29 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1263 cases and `shapes` 179, with those of the revisions below.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1268 cases and `shapes` 179, with those of the revisions below.
 
 The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.6.
 
@@ -64,7 +64,7 @@ Made on the fixes of report 126. The wire version stays 1.10, and by its rule th
 
 ## Revision 1.10.6
 
-On the last three commits of report 126. Compared with 1.10.5, 22 cases of `routing` changed and 38 are new; core's commits changed no byte of an existing case.
+On the last commits of report 126, up to those from the review of its pull request. Compared with 1.10.5, 22 cases of `routing` changed and 44 are new; core's commits changed no byte of an existing case.
 
 - **The made-up answer to a create in `routing`** had another id than the query asked for, which a library that checks it refuses. It has that id now.
 - **A write that a store without transactions kept**: after a rollback, a failed query or a failed commit the libraries say `failed`, core says `rolledBack` (finding 101). Eight new cases of `routing`, five steps in all with `library: "failed"`; the others show when `rolledBack` is right.
@@ -72,6 +72,7 @@ On the last three commits of report 126. Compared with 1.10.5, 22 cases of `rout
 - **A negation over several values** holds when none of them fits, in both stores. Six `dsl` cases and six of `results`, most with an answer the earlier reading would not give.
 - **The number of values of a context's property** in a condition had no case: three of `context/path-size*`.
 - **Four points the author of a library could not find**: count and ask in a transaction, a select with an unset context, a boolean property alone or last, and sorting by a property of a context. SPEC says each, seven cases show them.
+- **From the review of the core fixes**: a count in the list of `oneOf` is written; a filtered path in the sort of a sub-select, a condition made before with a path of an outer node, and a computed value or a context for a disallowed property are refused. Five `dsl` cases. Writes that contradict their mode are refused by the reader, and by the schema: one case of `catalogs`, with 13 envelopes.
 - **A list read with an unset context** may be an empty list in a library.
 
 ## Open

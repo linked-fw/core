@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1263 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1268 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -23,7 +23,7 @@ Generated from core by `npm run contract:update`; do not edit. 1263 cases. The J
 - [`select.all`](#selectall) Selecting every property (9)
 - [`select.inline-filter`](#selectinline-filter) Filters inside a selected path (`where` on a segment) (24)
 - [`select.size`](#selectsize) Counting the values of a property (7)
-- [`select.nested-paging`](#selectnested-paging) Sorting and paging inside a sub-select (13)
+- [`select.nested-paging`](#selectnested-paging) Sorting and paging inside a sub-select (14)
 - [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (16)
 - [`select.type`](#selecttype) The types of a node (`$type()`) (13)
 - [`select.preload`](#selectpreload) Preloading what a component needs (8)
@@ -41,13 +41,13 @@ Generated from core by `npm run contract:update`; do not edit. 1263 cases. The J
 - [`where.compare`](#wherecompare) Comparison operators (21)
 - [`where.one-of`](#whereone-of) Membership (15)
 - [`where.logic`](#wherelogic) Combining conditions (32)
-- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (36)
+- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (37)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
 - [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
 - [`where.cast`](#wherecast) Casts in conditions (14)
 - [`where.existence`](#whereexistence) Having a value (7)
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
-- [`where.size`](#wheresize) Conditions on the number of values (26)
+- [`where.size`](#wheresize) Conditions on the number of values (27)
 - [`where.special-labels`](#wherespecial-labels) Labels that read like something else (3)
 - [`context`](#context) Values that are known only when the query runs (46)
 - [`expr.arithmetic`](#exprarithmetic) Arithmetic (18)
@@ -75,7 +75,7 @@ Generated from core by `npm run contract:update`; do not edit. 1263 cases. The J
 - [`upsert`](#upsert) Create or update a node with a known id (8)
 - [`delete`](#delete) Deleting nodes (19)
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
-- [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (35)
+- [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (37)
 - [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
 - [`count`](#count) How many instances match (17)
 - [`ask`](#ask) Whether something exists (15)
@@ -3359,6 +3359,20 @@ Refused (serialize):
 
 ```text
 orderBy: a nested select sorts by the member's own properties, and "bestFriend.name" is a path of another node. Use one property of the callback's own argument.
+```
+
+#### `select.nested-paging/order-filtered`
+
+Sorting by a filtered path.
+
+```ts
+Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.friends.where((g) => g.name.equals('Moa')) as never))
+```
+
+Refused (serialize): 
+
+```text
+The inline filter on "friends" cannot be used in the orderBy of a nested select: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.
 ```
 
 #### `select.nested-paging/order-outer`
@@ -10844,6 +10858,23 @@ Refused (serialize):
 The inline filter on "friends" cannot be used in a quantifier on a relation after it: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.
 ```
 
+#### `where.quantifiers/outer-prebuilt`
+
+Nor of a node further out, in a condition made before.
+
+```ts
+Person.select((p) => p.name).where((p) => {
+  const moa = p.name.equals('Moa');
+  return p.friends.some((f) => f.friends.some((g) => g.hobby.equals('Chess').and(moa)));
+})
+```
+
+Refused (serialize): 
+
+```text
+The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+```
+
 #### `where.quantifiers/outer-alone`
 
 A condition on the outer node only.
@@ -13123,6 +13154,37 @@ Person.select((p) => p.name).where((p) => p.friends.size().notOneOf([1, 2]))
     1,
     2
   ]
+}
+```
+
+#### `where.size/one-of-member`
+
+As one of the values of a list.
+
+```ts
+Metric.select((m) => m.count).where((m) => m.count.oneOf([m.scores.size() as any, 7]))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "fields": [
+    "count"
+  ],
+  "where": {
+    "count": {
+      "oneOf": [
+        [
+          "count",
+          {
+            "@path": "scores"
+          }
+        ],
+        7
+      ]
+    }
+  }
 }
 ```
 
@@ -22110,6 +22172,34 @@ A property the sub-shape disallows.
 
 ```ts
 PressReleaseShape.update({legacyId: 'x'}).for(entity('r1'))
+```
+
+Refused (serialize): 
+
+```text
+Property 'legacyId' allows at most 0 value(s), but 1 were provided.
+```
+
+#### `validation/disallowed-computed`
+
+Nor a computed value.
+
+```ts
+PressReleaseShape.update(() => ({legacyId: Expr.now()})).for(entity('r1'))
+```
+
+Refused (serialize): 
+
+```text
+Property 'legacyId' allows at most 0 value(s), but 1 were provided.
+```
+
+#### `validation/disallowed-context`
+
+Nor a query context.
+
+```ts
+PressReleaseShape.update({legacyId: getQueryContext('user') as any}).for(entity('r1'))
 ```
 
 Refused (serialize): 

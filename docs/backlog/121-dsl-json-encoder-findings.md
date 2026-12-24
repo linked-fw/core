@@ -7,7 +7,7 @@ packages: [core]
 
 Found while writing `translations/contract/` (reports 122 and 123) and the first libraries against it. The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
 
-Report 126 has the fixes of 29 findings. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
+Report 126 has the fixes of 29 findings, and of those from its pull request. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
 
 ## Fix first
 
@@ -152,7 +152,7 @@ Its own open points, and what the contract showed on the new build.
 103. **A condition on a relation also limits a field that reads it**: `Person.select((p) => p.friends.name).where((p) => p.friends.name.equals('Moa'))` answers only the friends called Moa. Its negation does not limit.
 104. **A count inside a quantifier is slow on an engine that evaluates each sub-select on its own**, such as the one of the reference server: half a minute for 2,000 people with eight friends each. Jena is fast.
 
-Found by the last review of the fixes; `main` has both.
+Found by the last review of the fixes; `main` has it too.
 
 105. **On Jena, in a store with shape graphs, a condition that compares with a property of a context pages wrongly.** `Person.select((p) => p.friends.name).where((p) => p.name.equals(user.name)).limit(2)` with five matches gives nobody; with `orderBy`, limit 2 and offset 1 it gives three. Oxigraph is right, and so is Jena with a literal in place of the context. The smallest query that shows it, without core, on five triples `<e:1>` to `<e:5> <e:n> "M"` in the graph `<g:a>`; it should answer `<e:1>` and `<e:2>`, and Jena answers `<e:1>` alone (without the `ORDER BY`, or without the lines with `?h` and `?c`, it answers two):
 
@@ -169,8 +169,11 @@ Found by the last review of the fixes; `main` has both.
      }
      ```
 
-106. **An inline filter on a property with several values also limits a count of that property in its sub-select**: `p.friends.where((f) => f.nickNames.equals('n1')).select((f) => ({n: f.nickNames.size()}))` gives 1 for a friend with three nicknames, while the README says a count always counts all values.
-
 Found by running a library on the reference server:
 
 107. **`SparqlDataset` answers a blank node in a relation as a bare text**, `{"friends": ["b1", {"id": "…"}]}`, which a client cannot tell from a literal (seen with `rdfs:subClassOf` of a class with an OWL restriction). With a field asked of the members (`p.friends.name`, or a sub-select) the answer is `{"friends": "b1"}`: no list, the other friends are gone, and so is the name the blank node has.
+
+Left open by report 126:
+
+108. **A disallowed property the parent requires keeps its `minCount`**, so no data conforms. Dropping it does not help, since the parent's shape applies to the same node. A warning when the shape is declared would.
+109. **`forAll([])` reads every instance** on a select, a count and an ask; there is no form for "none of them". An empty list should read nobody.

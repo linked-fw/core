@@ -295,6 +295,12 @@ export const whereFeatures = [
     refused('filtered-earlier', 'a filter on an earlier relation', () =>
       Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.some((f) => f.name.equals('Moa'))),
     ),
+    refused('outer-prebuilt', 'nor of a node further out, in a condition made before', () =>
+      Person.select((p) => p.name).where((p) => {
+        const moa = p.name.equals('Moa');
+        return p.friends.some((f) => f.friends.some((g) => g.hobby.equals('Chess').and(moa)));
+      }),
+    ),
     refused('outer-alone', 'a condition on the outer node only', () => Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))),
   ]),
 
@@ -499,6 +505,7 @@ export const whereFeatures = [
     wire('not', 'negated', () => Person.select((p) => p.name).where((p) => p.friends.size().gt(1).not())),
     wire('one-of', 'one of several numbers', () => Person.select((p) => p.name).where((p) => p.friends.size().oneOf([1, 2]))),
     wire('not-one-of', 'none of them', () => Person.select((p) => p.name).where((p) => p.friends.size().notOneOf([1, 2]))),
+    wire('one-of-member', 'as one of the values of a list', () => Metric.select((m) => m.count).where((m) => m.count.oneOf([m.scores.size() as any, 7]))),
     wire('two-sizes', 'compared with another count', () => Person.select((p) => p.name).where((p) => p.friends.size().gt(p.nickNames.size()))),
     wire('against-property', 'compared with a property', () => Metric.select((m) => m.count).where((m) => m.scores.size().gt(m.count))),
     wire('argument', 'as the right side of a property', () => Metric.select((m) => m.count).where((m) => m.count.gt(m.scores.size() as any))),

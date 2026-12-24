@@ -260,6 +260,16 @@
       }
     },
     {
+      "id": "where.quantifiers/outer-prebuilt",
+      "title": "nor of a node further out, in a condition made before",
+      "ts": "Person.select((p) => p.name).where((p) => {\n  const moa = p.name.equals('Moa');\n  return p.friends.some((f) => f.friends.some((g) => g.hobby.equals('Chess').and(moa)));\n})",
+      "error": {
+        "name": "Error",
+        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
+        "when": "serialize"
+      }
+    },
+    {
       "id": "where.quantifiers/outer-alone",
       "title": "a condition on the outer node only",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))",

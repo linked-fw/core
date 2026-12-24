@@ -143,6 +143,13 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"not-in\",[\"count\",{\"@path\":\"friends\"}],1,2]}"
     },
     {
+      "id": "where.size/one-of-member",
+      "title": "as one of the values of a list",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.oneOf([m.scores.size() as any, 7]))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"oneOf\":[[\"count\",{\"@path\":\"scores\"}],7]}}}"
+    },
+    {
       "id": "where.size/two-sizes",
       "title": "compared with another count",
       "kind": "select",

@@ -242,6 +242,9 @@ export const selectFeatures = [
     refused('order-path', 'sorting by a path of several steps', () =>
       Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.bestFriend.name)),
     ),
+    refused('order-filtered', 'sorting by a filtered path', () =>
+      Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.friends.where((g) => g.name.equals('Moa')) as never)),
+    ),
     refused('order-outer', 'sorting by a property of the outer node', () =>
       Person.select((p) => p.friends.select((f) => f.name).orderBy(() => p.name)),
     ),
