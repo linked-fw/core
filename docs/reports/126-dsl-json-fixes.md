@@ -58,10 +58,10 @@ that ran with a silently wrong meaning now throw or return other results.
 ### Verification
 
 - `npm test`: 174 suites passed, 19 skipped; 3077 tests passed, 624 skipped, 0 failed (`main`: 162 and
-  2929). The skipped ones are the live Fuseki tests, which were not run. Their fixture queries were run on
+  2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
-- The wire contract (`ba27a9f`, 1870 cases) was generated against this build: 31 cases differ, each explained
+- The wire contract (`ba27a9f`, 1866 cases) was generated against this build: 31 cases differ, each explained
   under "Contract cases that change"; 74 more differ only in the hash.
 - Every `dsl` case was run on the contract's reference server. Five that failed there now answer; none that
   answered fails.
@@ -254,7 +254,7 @@ There is no new form on the wire. What has none is refused.
 
 ## Contract cases that change
 
-1870 cases, none missing. Queries, results and catalogs:
+1866 cases, none missing. Queries, results and catalogs:
 
 | Case | Finding |
 |---|---|
