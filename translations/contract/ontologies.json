@@ -551,6 +551,10 @@
           "iri": "http://www.w3.org/2002/07/owl#ObjectProperty"
         },
         {
+          "name": "DatatypeProperty",
+          "iri": "http://www.w3.org/2002/07/owl#DatatypeProperty"
+        },
+        {
           "name": "DataProperty",
           "iri": "http://www.w3.org/2002/07/owl#DataProperty"
         },

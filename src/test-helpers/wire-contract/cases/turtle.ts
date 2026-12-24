@@ -1,7 +1,7 @@
 /** Shapes as Turtle, byte for byte. */
 import {packageShapesTurtle, shapesToTurtle, singleOwnerShapesTurtle} from '../../../shapes/shapesToTurtle';
 import {fromWire} from '../../../shapes/nodeShapeWire';
-import {Blank, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Trail, Unsealed} from '../moreShapes';
+import {Blank, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Trail, Translated, Unsealed} from '../moreShapes';
 import {ACME_PACKAGE, Article, CONTRACT_PREFIXES, FIELD, FIELD_PACKAGE, Part, Route, Section, Topic} from '../shapes';
 import {fails, layerFixtures, turtle, feature, type LayerFeature} from '../shapesLayer';
 
@@ -28,11 +28,15 @@ export const turtleFeatures: LayerFeature[] = [
         registered: classes(Patterns),
         ts: "shapesToTurtle([Patterns], {prefixes: {field: 'https://example.org/field/'}})",
       }),
+      turtle('Translated', 'languages, and the flags of a pattern that SHACL has', () => shapesToTurtle([Translated], {prefixes}), {
+        registered: classes(Translated),
+        ts: "shapesToTurtle([Translated], {prefixes: {field: 'https://example.org/field/'}})",
+      }),
       turtle('Blank', 'an empty text as a value is written, an empty description is not', () => shapesToTurtle([Blank], {prefixes}), {
         registered: classes(Blank),
         ts: "shapesToTurtle([Blank], {prefixes: {field: 'https://example.org/field/'}})",
       }),
-      turtle('Sealed', 'disallowed properties: 0 only in place of a `maxCount` the property itself states', () => shapesToTurtle([Sealed], {prefixes}), {
+      turtle('Sealed', 'disallowed properties: `maxCount` 0, whatever was stated before', () => shapesToTurtle([Sealed], {prefixes}), {
         registered: classes(Unsealed, HalfSealed, Sealed),
         ts: "shapesToTurtle([Sealed], {prefixes: {field: 'https://example.org/field/'}})",
       }),

@@ -130,27 +130,38 @@
     },
     {
       "id": "where.logic/boolean-property",
-      "title": "a boolean property as a condition",
+      "title": "a boolean property as a condition: the array form",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"@path\":\"isRealPerson\",\"name\":\"Moa\"}}",
-      "undecodable": "Property '@path' not found on shape 'Person' while resolving path '@path'"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}"
     },
     {
       "id": "where.logic/boolean-property-not",
       "title": "negated",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"@path\":\"isRealPerson\"}}}",
-      "undecodable": "Property '@path' not found on shape 'Person' while resolving path '@path'"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"not\",{\"@path\":\"isRealPerson\"}]}"
     },
     {
       "id": "where.logic/boolean-property-or",
       "title": "as an alternative",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.or(p.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"@path\":\"isRealPerson\"},{\"name\":\"Moa\"}]}}",
-      "undecodable": "Property '@path' not found on shape 'Person' while resolving path '@path'"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"or\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}"
+    },
+    {
+      "id": "where.logic/boolean-property-nested",
+      "title": "only the `and`, `or` or `not` that holds it takes the array form",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Semmy')).or(p.hobby.equals('Chess').and(p.name.equals('Jinx'))))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Semmy\"]],{\"hobby\":\"Chess\",\"name\":\"Jinx\"}]}}"
+    },
+    {
+      "id": "where.logic/boolean-property-not-and",
+      "title": "its `not` beside another condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson.not()))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},[\"not\",{\"@path\":\"isRealPerson\"}]]}}"
     }
   ]
 }

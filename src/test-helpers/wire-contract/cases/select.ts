@@ -3,7 +3,7 @@ import {FieldSet} from '../../../queries/FieldSet';
 import {graphs} from '../../../ontologies/graphs';
 import {inTransaction} from '../../../queries/transactionQuery';
 import {feature, refused, wire} from '../define';
-import {Article, Dog, Employee, entity, field, Metric, Notice, Part, PathNode, Person, PersonCard, PressReleaseShape, RESULTING_QUERY, Route, Topic} from './common';
+import {Article, Dog, Employee, entity, field, Metric, Notice, Part, PathNode, Person, PersonCard, PressReleaseShape, Route, Topic} from './common';
 
 
 export const selectFeatures = [
@@ -95,6 +95,8 @@ export const selectFeatures = [
     wire('subclass', 'on a shape that narrows the relation', () =>
       Employee.select((e) => e.bestFriend.select((b) => ({name: b.name, dept: b.department}))),
     ),
+    refused('outer-path', 'a path of the outer node as a field', () => Person.select((p) => p.friends.select((f) => [f.name, p.name]))),
+    refused('outer-computed', 'or in a computed field', () => Person.select((p) => p.friends.select((f) => ({both: f.name.concat(p.name as any)})))),
   ]),
 
   feature('select.class-relation', 'Relations that name a class instead of a shape', [
@@ -171,11 +173,28 @@ export const selectFeatures = [
     wire('member-one-of', 'the member is one of several', () =>
       Person.select((p) => p.friends.where((f) => f.oneOf([entity('p2'), entity('p3')])).name),
     ),
-    wire('count', 'the size of a filtered relation', () => Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size())),
+    wire('count', 'the size of a filtered relation counts what the filter keeps', () => Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size())),
     refused('twice', 'one filter per path', () =>
       Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).friends.where((f) => f.name.equals('Jinx'))),
     ),
     refused('not-a-condition', 'the callback must return a condition', () => Person.select((p) => p.friends.where((f) => f.name as never))),
+    wire('count-named', 'a filtered count beside one of all members', () =>
+      Person.select((p) => ({all: p.friends.size(), moas: p.friends.where((f) => f.name.equals('Moa')).size()})),
+    ),
+    wire('count-second-segment', 'the size of a filtered relation further on', () =>
+      Person.select((p) => p.bestFriend.friends.where((f) => f.name.equals('Moa')).size()),
+    ),
+    wire('count-first-segment', 'a filter before the relation that is counted', () =>
+      Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).friends.size()),
+    ),
+    wire('count-subselect', 'a filtered count in a sub-select', () =>
+      Person.select((p) => p.friends.select((f) => ({name: f.name, moas: f.friends.where((g) => g.name.equals('Moa')).size()}))),
+    ),
+    wire('boolean-property', 'a boolean property among the conditions', () =>
+      Person.select((p) => p.friends.where((f) => f.isRealPerson.and(f.name.equals('Moa'))).name),
+    ),
+    refused('outer-path', 'a path of the outer node in the filter', () => Person.select((p) => p.friends.where((f) => f.name.equals(p.name)).name)),
+    refused('computed', 'a filter in a computed value', () => Person.select((p) => ({len: p.hobby.where((h) => h.equals('Go')).strlen()}))),
   ]),
 
   feature('select.size', 'Counting the values of a property', [
@@ -220,6 +239,13 @@ export const selectFeatures = [
       ),
     ),
     wire('zero', 'a limit of 0 is written', () => Person.select((p) => p.friends.select((f) => f.name).limit(0))),
+    refused('order-path', 'sorting by a path of several steps', () =>
+      Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.bestFriend.name)),
+    ),
+    refused('order-outer', 'sorting by a property of the outer node', () =>
+      Person.select((p) => p.friends.select((f) => f.name).orderBy(() => p.name)),
+    ),
+    refused('limit-negative', 'a limit below 0', () => Person.select((p) => p.friends.select((f) => f.name).limit(-1))),
   ]),
 
   feature('select.cast', 'Reading a relation as a sub-shape (`as`)', [
@@ -287,6 +313,7 @@ export const selectFeatures = [
       SelectBuilder.from(Person).preload('friends', PersonCard).preload('bestFriend', PersonCard).select(['name']),
     ),
     wire('builder-alone', 'without a selection', () => SelectBuilder.from(Person).preload('bestFriend', PersonCard)),
+    wire('filtered', 'on a filtered relation', () => Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).preloadFor(PersonCard))),
   ]),
 
   feature('select.target', 'Reading named nodes', [
@@ -301,11 +328,11 @@ export const selectFeatures = [
     wire('several-none', 'an empty list writes nothing', () => Person.select((p) => p.name).forAll([])),
     wire('all-after-one', '`.forAll()` undoes `.for()`', () => Person.select((p) => p.name).for(entity('p1')).forAll()),
     wire('one-after-several', '`.for()` replaces `.forAll()`', () => Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))),
-    wire('after-null', '`.for(id)` after `.for(null)` still says nobody', () => Person.select((p) => p.name).for(null).for(entity('p1'))),
+    wire('after-null', '`.for(id)` takes back `.for(null)`', () => Person.select((p) => p.name).for(null).for(entity('p1'))),
     wire('null-after-one', '`.for(null)` replaces `.for(id)`', () => Person.select((p) => p.name).for(entity('p1')).for(null)),
     wire('null-after-several', 'and `.forAll()`', () => Person.select((p) => p.name).forAll([entity('p1')]).for(null)),
-    wire('several-after-null', '`.forAll` after `.for(null)` still says nobody', () => Person.select((p) => p.name).for(null).forAll([entity('p1')])),
-    wire('all-after-null', 'also without ids', () => Person.select((p) => p.name).for(null).forAll()),
+    wire('several-after-null', 'so does `.forAll(ids)`', () => Person.select((p) => p.name).for(null).forAll([entity('p1')])),
+    wire('all-after-null', 'and `.forAll()`', () => Person.select((p) => p.name).for(null).forAll()),
     wire('one-after-one', 'the last `.for()` wins', () => Person.select((p) => p.name).for(entity('p1')).for(entity('p2'))),
     wire('several-after-one', '`.forAll(ids)` replaces `.for()`', () => Person.select((p) => p.name).for(entity('p1')).forAll([entity('p2')])),
     wire('several-after-several', 'and an earlier `.forAll(ids)`', () => Person.select((p) => p.name).forAll([entity('p1')]).forAll([entity('p2')])),
@@ -330,6 +357,9 @@ export const selectFeatures = [
     wire('both', 'the key order does not follow the call order', () => Person.select((p) => p.name).offset(20).limit(10)),
     wire('zero', 'zeros are written', () => Person.select((p) => p.name).limit(0).offset(0)),
     wire('last-wins', 'the last call wins', () => Person.select((p) => p.name).limit(10).limit(3)),
+    refused('limit-negative', 'a limit below 0', () => Person.select((p) => p.name).limit(-1)),
+    refused('limit-fraction', 'a limit that is no whole number', () => Person.select((p) => p.name).limit(1.5)),
+    refused('offset-negative', 'an offset below 0', () => Person.select((p) => p.name).offset(-1)),
   ]),
 
   feature('select.sort', 'Sorting', [
@@ -384,6 +414,8 @@ export const selectFeatures = [
     wire('several', 'several calls add up', () =>
       Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess')).minus((p) => p.friends),
     ),
+    refused('filtered-path', 'a path with a filter', () => Person.select((p) => p.name).minus((p) => p.friends.where((f) => f.hobby.equals('Go')))),
+    wire('size', 'by the number of values', () => Person.select((p) => p.name).minus((p) => p.friends.size().gt(1))),
   ]),
 
   feature('select.graphs', 'Reading from named graphs (`from`)', [
@@ -412,9 +444,8 @@ export const selectFeatures = [
     ),
     wire('fieldset', 'the fields of a FieldSet', () => SelectBuilder.from(Person).select(FieldSet.for(Person, ['name', 'friends.name']))),
     wire('replaced', 'a second `select` replaces the first', () => Person.select((p) => p.name).select((p) => p.hobby)),
-    wire('where-replaced', 'a second `where` replaces the first', () =>
+    wire('where-replaced', 'a second `where` adds its condition', () =>
       Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess')),
-      RESULTING_QUERY,
     ),
     wire('everything', 'the key order of a full select, whatever the call order', () =>
       Person.select((p) => p.name)
@@ -430,6 +461,15 @@ export const selectFeatures = [
     refused('unknown-label', 'a label the shape does not have', () => SelectBuilder.from(Person).select(['nope'])),
     refused('unknown-property', 'a property the shape does not have, in a callback', () => Person.select((p) => (p as any).nope)),
     refused('unknown-nested', 'the same on a nested path', () => Person.select((p) => (p.bestFriend as any).nope)),
+    wire('where-three', 'conditions add up from the left, as with `.and()`', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess')).where((p) => p.birthDate.isDefined()),
+    ),
+    wire('where-or', 'an `or` stays together', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess').or(p.hobby.equals('Go'))),
+    ),
+    wire('where-quantifier', 'a quantifier in a later `where` is written first', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Semmy')).where((p) => p.friends.some((f) => f.name.equals('Jinx'))),
+    ),
   ]),
 
   feature('select.combinations', 'Features together', [
@@ -517,5 +557,7 @@ export const selectFeatures = [
     wire('same-again', 'the same id again changes nothing', () => inTransaction(inTransaction(Person.select((p) => p.name), 't-1'), 't-1')),
     refused('other-id', 'a second, different id', () => inTransaction(inTransaction(Person.select((p) => p.name), 't-1'), 't-2')),
     refused('empty-id', 'an empty id', () => inTransaction(Person.select((p) => p.name), '')),
+    wire('step-after', 'a step after it stays in the transaction', () => inTransaction(Person.select((p) => p.name), 't-1').limit(3)),
+    wire('target-after', 'also on an update', () => inTransaction(Person.update({name: 'Moa'}), 't-1').for(entity('p1'))),
   ]),
 ];

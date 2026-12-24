@@ -51,6 +51,13 @@
       "kind": "select",
       "ts": "SelectBuilder.from(Person).preload('bestFriend', PersonCard)",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
+    },
+    {
+      "id": "select.preload/filtered",
+      "title": "on a filtered relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).preloadFor(PersonCard))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"hobby\":\"Chess\"},\"whereIndex\":0,\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}}]}"
     }
   ]
 }

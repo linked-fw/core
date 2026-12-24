@@ -155,11 +155,17 @@ export const whereFeatures = [
       Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go').or(p.hobby.equals('Chess')))),
     ),
     wire('double-not', 'a double negation is kept', () => Person.select((p) => p.name).where((p) => p.name.equals('Moa').not().not())),
-    wire('boolean-property', 'a boolean property as a condition', () =>
+    wire('boolean-property', 'a boolean property as a condition: the array form', () =>
       Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Moa'))),
     ),
     wire('boolean-property-not', 'negated', () => Person.select((p) => p.name).where((p) => p.isRealPerson.not())),
     wire('boolean-property-or', 'as an alternative', () => Person.select((p) => p.name).where((p) => p.isRealPerson.or(p.name.equals('Moa')))),
+    wire('boolean-property-nested', 'only the `and`, `or` or `not` that holds it takes the array form', () =>
+      Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Semmy')).or(p.hobby.equals('Chess').and(p.name.equals('Jinx')))),
+    ),
+    wire('boolean-property-not-and', 'its `not` beside another condition', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson.not())),
+    ),
   ]),
 
   feature('where.quantifiers', 'Conditions on the members of a relation', [
@@ -195,7 +201,7 @@ export const whereFeatures = [
     wire('untyped-relation-none', 'the same with another quantifier', () =>
       Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => s.label.equals('Archive'))),
     ),
-    wire('outer-path', 'a path of the outer node is written like one of the member', () =>
+    refused('outer-path', 'a path of an outer node has no form', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name))),
     ),
     wire('two-of-the-member', 'two conditions, one between two properties of the member', () =>
@@ -225,6 +231,44 @@ export const whereFeatures = [
     refused('not-a-condition', 'the callback must return a condition', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name as never)),
     ),
+    wire('boolean-property', 'a boolean property of the member', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson.and(f.name.equals('Moa')))),
+    ),
+    wire('boolean-property-every', 'one that stands alone: an `and` of one', () =>
+      Person.select((p) => p.name).where((p) => p.friends.none((f) => f.isRealPerson.not())),
+    ),
+    wire('filtered-some', '`some` of a filtered relation: the filter and the condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).some((f) => f.name.equals('Moa'))),
+    ),
+    wire('filtered-none', '`none` likewise', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).none((f) => f.name.equals('Moa'))),
+    ),
+    wire('filtered-every', '`every`: no member that passes the filter and fails the condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.name.equals('Moa'))),
+    ),
+    wire('filtered-every-not', 'and its `not`', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.name.equals('Moa')).not()),
+    ),
+    wire('filtered-equals', 'a filter before `equals`', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).equals(entity('p2'))),
+    ),
+    wire('filtered-nested', 'a quantifier on the member comes before the filter', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.friends.some((g) => g.name.equals('Moa'))),
+      ),
+    ),
+    wire('filtered-cast', 'after a cast', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.pets.as(Dog).where((d) => d.guardDogLevel.gt(1)).some((d) => d.bestFriend.isDefined()),
+      ),
+    ),
+    refused('filtered-path', 'a filter before a property', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).name.equals('Moa')),
+    ),
+    refused('filtered-earlier', 'a filter on an earlier relation', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.some((f) => f.name.equals('Moa'))),
+    ),
+    refused('outer-alone', 'a condition on the outer node only', () => Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))),
   ]),
 
   feature('where.quantifier-nesting', 'Quantifiers inside quantifiers', [
@@ -424,6 +468,18 @@ export const whereFeatures = [
     wire('nested', 'of a nested relation', () => Person.select((p) => p.name).where((p) => p.bestFriend.friends.size().gt(1))),
     wire('in-quantifier', 'inside a quantifier', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.size().gt(1)))),
     wire('and', 'with another condition', () => Person.select((p) => p.name).where((p) => p.friends.size().gt(1).and(p.name.equals('Moa')))),
+    wire('second', 'as the second condition', () => Person.select((p) => p.name).where((p) => p.name.equals('Semmy').and(p.friends.size().gt(1)))),
+    wire('not', 'negated', () => Person.select((p) => p.name).where((p) => p.friends.size().gt(1).not())),
+    wire('one-of', 'one of several numbers', () => Person.select((p) => p.name).where((p) => p.friends.size().oneOf([1, 2]))),
+    wire('not-one-of', 'none of them', () => Person.select((p) => p.name).where((p) => p.friends.size().notOneOf([1, 2]))),
+    wire('two-sizes', 'compared with another count', () => Person.select((p) => p.name).where((p) => p.friends.size().gt(p.nickNames.size()))),
+    wire('against-property', 'compared with a property', () => Metric.select((m) => m.count).where((m) => m.scores.size().gt(m.count))),
+    wire('argument', 'as the right side of a property', () => Metric.select((m) => m.count).where((m) => m.count.gt(m.scores.size() as any))),
+    wire('argument-equals', 'also for equality', () => Metric.select((m) => m.count).where((m) => m.count.equals(m.scores.size()))),
+    wire('in-filter', 'in an inline filter', () => Person.select((p) => p.friends.where((f) => f.friends.size().gt(1)).name)),
+    refused('filtered', 'of a filtered relation', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.name.equals('Moa')).size().gt(1)),
+    ),
   ]),
 
   feature('where.special-labels', 'Labels that read like something else', [
@@ -443,7 +499,7 @@ export const whereFeatures = [
       return Person.select((p) => p.name).for(getQueryContext('user'));
     }),
     wire('subject-after-null', 'without a value it takes back `.for(null)`', () => Person.select((p) => p.name).for(null).for(getQueryContext('user'))),
-    wire('subject-set-after-null', 'with a value the query still says nobody, as with any other id', () => {
+    wire('subject-set-after-null', 'and so it does with a value', () => {
       setQueryContext('user', entity('p3'), Person);
       return Person.select((p) => p.name).for(null).for(getQueryContext('user'));
     }),
@@ -516,20 +572,19 @@ export const whereFeatures = [
       const user = getQueryContext<Person>('user');
       return Person.select((p) => p.name).where((p) => p.name.equals(user.name));
     }),
-    wire('path-nested', 'a nested property of the context: only the last segment is written', () => {
+    refused('path-nested', 'only one property of a context, not a longer path', () => {
       setQueryContext('user', entity('p3'), Person);
       const user = getQueryContext<Person>('user');
       return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));
     }),
     wire(
       'path-other-shape',
-      'a property of the context, whose shape is not the one that is read',
+      'a property of the context, whose shape is not the one that is read: a cast says so',
       () => {
         setQueryContext('user', entity('p3'), Person);
         const user = getQueryContext<Person>('user');
         return Article.select((a) => a.title).where((a) => a.author.name.equals(user.name));
       },
-      'These bytes are right, but core reads them wrongly: it looks for `name` on `Article`, the shape that is read, and not on that of the context. Here it finds none; if `Article` had a `name`, core would compare with that one. A library that decodes needs the shape of the context.',
     ),
     wire('minus', 'in `minus`', () => Person.select((p) => p.name).minus((p) => p.equals(getQueryContext('user')))),
     wire('inline-filter', 'in an inline filter', () =>
@@ -557,5 +612,34 @@ export const whereFeatures = [
       return Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
     }),
     wire('delete', 'as the node to delete', () => Person.delete(getQueryContext('user') as any)),
+    wire('path-override', 'a property the shape of the context declares again names that shape', () => {
+      setQueryContext('user', entity('p3'), Employee);
+      const user = getQueryContext<Employee>('user');
+      return Person.select((p) => p.name).where((p) => p.name.equals(user.name));
+    }),
+    wire('path-argument', 'as the argument of a function', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Article.select((a) => a.title).where((a) => a.title.contains(user.name as any));
+    }),
+    wire('path-field', 'a property of the context as a field: a computed one', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => ({mine: p.name, theirs: user.name}));
+    }),
+    wire('path-field-other-shape', 'the same on another shape', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Article.select((a) => ({title: a.title, theirs: user.name}));
+    }),
+    refused('quantifier', 'a condition on a relation of the context', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where(() => user.friends.some((f) => f.name.equals('Moa')));
+    }),
+    refused('subjects-unset', 'without a value in `.forAll`', () => Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')])),
+    refused('remove-unset', 'without a value in `{remove}`', () =>
+      Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1')),
+    ),
   ]),
 ];

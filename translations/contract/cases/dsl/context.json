@@ -25,10 +25,10 @@
     },
     {
       "id": "context/subject-set-after-null",
-      "title": "with a value the query still says nobody, as with any other id",
+      "title": "and so it does with a value",
       "kind": "select",
       "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.select((p) => p.name).for(null).for(getQueryContext('user'));",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true,\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}"
     },
     {
       "id": "context/subject-then-changed",
@@ -144,19 +144,20 @@
     },
     {
       "id": "context/path-nested",
-      "title": "a nested property of the context: only the last segment is written",
-      "kind": "select",
+      "title": "only one property of a context, not a longer path",
       "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"name\"}}}"
+      "error": {
+        "name": "Error",
+        "message": "`getQueryContext('user').bestFriend.name` is a path of 2 steps, and a query can read a query context's own properties only. Set a context of its own for the node in between.",
+        "when": "serialize"
+      }
     },
     {
       "id": "context/path-other-shape",
-      "title": "a property of the context, whose shape is not the one that is read",
+      "title": "a property of the context, whose shape is not the one that is read: a cast says so",
       "kind": "select",
       "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Article.select((a) => a.title).where((a) => a.author.name.equals(user.name));",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"author.name\":{\"@ctx\":\"user\",\"@path\":\"name\"}}}",
-      "undecodable": "Property 'name' not found on shape 'Article' while resolving path 'name'",
-      "note": "These bytes are right, but core reads them wrongly: it looks for `name` on `Article`, the shape that is read, and not on that of the context. Here it finds none; if `Article` had a `name`, core would compare with that one. A library that decodes needs the shape of the context."
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"author.name\":{\"@ctx\":\"user\",\"@path\":\"as(Person).name\"}}}"
     },
     {
       "id": "context/minus",
@@ -241,6 +242,64 @@
       "kind": "delete",
       "ts": "Person.delete(getQueryContext('user') as any)",
       "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[{\"@ctx\":\"user\"}]}"
+    },
+    {
+      "id": "context/path-override",
+      "title": "a property the shape of the context declares again names that shape",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Employee);\nconst user = getQueryContext<Employee>('user');\nreturn Person.select((p) => p.name).where((p) => p.name.equals(user.name));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"as(Employee).name\"}}}"
+    },
+    {
+      "id": "context/path-argument",
+      "title": "as the argument of a function",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Article.select((a) => a.title).where((a) => a.title.contains(user.name as any));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":[\"CONTAINS\",{\"@path\":\"title\"},{\"@ctx\":\"user\",\"@path\":\"as(Person).name\"}]}"
+    },
+    {
+      "id": "context/path-field",
+      "title": "a property of the context as a field: a computed one",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => ({mine: p.name, theirs: user.name}));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"mine\"}},{\"value\":{\"@ctx\":\"user\",\"@path\":\"name\"},\"customKey\":\"theirs\"}]}"
+    },
+    {
+      "id": "context/path-field-other-shape",
+      "title": "the same on another shape",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Article.select((a) => ({title: a.title, theirs: user.name}));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"title\":{\"customKey\":\"title\"}},{\"value\":{\"@ctx\":\"user\",\"@path\":\"as(Person).name\"},\"customKey\":\"theirs\"}]}"
+    },
+    {
+      "id": "context/quantifier",
+      "title": "a condition on a relation of the context",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where(() => user.friends.some((f) => f.name.equals('Moa')));",
+      "error": {
+        "name": "Error",
+        "message": "`getQueryContext('user').friends` starts at a query context, and this place holds a path of the queried node only. Use it as a value in a condition, or select it as a field of its own.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "context/subjects-unset",
+      "title": "without a value in `.forAll`",
+      "ts": "Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')])",
+      "error": {
+        "name": "UnresolvedContextError",
+        "message": "Query context \"user\" is not set and could not be resolved at lowering time.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "context/remove-unset",
+      "title": "without a value in `{remove}`",
+      "ts": "Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'))",
+      "error": {
+        "name": "UnresolvedContextError",
+        "message": "Query context \"user\" is not set and could not be resolved at lowering time.",
+        "when": "serialize"
+      }
     }
   ]
 }

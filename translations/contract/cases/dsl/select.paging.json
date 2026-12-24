@@ -36,6 +36,36 @@
       "kind": "select",
       "ts": "Person.select((p) => p.name).limit(10).limit(3)",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":3}"
+    },
+    {
+      "id": "select.paging/limit-negative",
+      "title": "a limit below 0",
+      "ts": "Person.select((p) => p.name).limit(-1)",
+      "error": {
+        "name": "Error",
+        "message": "limit must be an integer of 0 or more; got -1.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "select.paging/limit-fraction",
+      "title": "a limit that is no whole number",
+      "ts": "Person.select((p) => p.name).limit(1.5)",
+      "error": {
+        "name": "Error",
+        "message": "limit must be an integer of 0 or more; got 1.5.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "select.paging/offset-negative",
+      "title": "an offset below 0",
+      "ts": "Person.select((p) => p.name).offset(-1)",
+      "error": {
+        "name": "Error",
+        "message": "offset must be an integer of 0 or more; got -1.",
+        "when": "build"
+      }
     }
   ]
 }

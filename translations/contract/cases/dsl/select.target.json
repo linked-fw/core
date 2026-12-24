@@ -82,10 +82,10 @@
     },
     {
       "id": "select.target/after-null",
-      "title": "`.for(id)` after `.for(null)` still says nobody",
+      "title": "`.for(id)` takes back `.for(null)`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(null).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true,\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
     },
     {
       "id": "select.target/null-after-one",
@@ -103,19 +103,17 @@
     },
     {
       "id": "select.target/several-after-null",
-      "title": "`.forAll` after `.for(null)` still says nobody",
+      "title": "so does `.forAll(ids)`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(null).forAll([entity('p1')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\"],\"nullSubject\":true}",
-      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\"]}"
     },
     {
       "id": "select.target/all-after-null",
-      "title": "also without ids",
+      "title": "and `.forAll()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(null).forAll()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"nullSubject\":true}",
-      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
     },
     {
       "id": "select.target/one-after-one",

@@ -113,15 +113,25 @@
     },
     {
       "id": "results.writes/update-add-remove",
-      "title": "members that were added and removed",
+      "title": "members that were added and removed: both, always as lists",
       "query": "update.set-change/both",
-      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"friends\":null}",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"friends\":{\"added\":[{\"id\":\"linked://tmp/entities/p2\"}],\"removed\":[{\"id\":\"linked://tmp/entities/p3\"}]}}",
       "value": {
         "id": "linked://tmp/entities/p1",
-        "friends": null
+        "friends": {
+          "added": [
+            {
+              "id": "linked://tmp/entities/p2"
+            }
+          ],
+          "removed": [
+            {
+              "id": "linked://tmp/entities/p3"
+            }
+          ]
+        }
       },
-      "reference": true,
-      "note": "Core answers `null`: neither `added` nor `removed` of its README is written."
+      "reference": true
     },
     {
       "id": "results.writes/update-computed",

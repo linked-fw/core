@@ -53,19 +53,31 @@
     },
     {
       "id": "expr.fields/cast",
-      "title": "through a cast: the cast is not written",
+      "title": "through a cast",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.firstPet.as(Dog).guardDogLevel.plus(1)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"firstPet.guardDogLevel\"},1],\"customKey\":\"x\"}]}",
-      "undecodable": "Property 'guardDogLevel' not found on shape 'Pet' while resolving path 'firstPet.guardDogLevel'"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"firstPet.as(Dog).guardDogLevel\"},1],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.fields/sort-cast",
       "title": "the same for a computed sort key",
       "kind": "select",
       "ts": "Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel.plus(1))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"+\",{\"@path\":\"firstPet.guardDogLevel\"},1],\"direction\":\"ASC\"}]}",
-      "undecodable": "Property 'guardDogLevel' not found on shape 'Pet' while resolving path 'firstPet.guardDogLevel'"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"+\",{\"@path\":\"firstPet.as(Dog).guardDogLevel\"},1],\"direction\":\"ASC\"}]}"
+    },
+    {
+      "id": "expr.fields/update-cast",
+      "title": "in the new value of an update",
+      "kind": "update",
+      "ts": "Person.update((p) => ({hobby: (p.firstPet as any).as(Dog).guardDogLevel.str()})).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":[\"STR\",{\"@path\":\"firstPet.as(Dog).guardDogLevel\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "expr.fields/size-argument",
+      "title": "a count as the argument",
+      "kind": "select",
+      "ts": "Article.select((a) => ({total: a.wordCount.plus(a.sections.size() as any)}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"wordCount\"},[\"count\",{\"@path\":\"sections\"}]],\"customKey\":\"total\"}]}"
     }
   ]
 }

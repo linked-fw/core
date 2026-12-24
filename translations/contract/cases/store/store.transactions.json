@@ -605,6 +605,84 @@
                 "body": "{\"args\":[\"t-1\"]}"
               },
               "answer": {
+                "status": 408,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Request Timeout"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 408: Request Timeout",
+            "url": "{base}",
+            "status": 408
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 524,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "A timeout occurred"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 524: A timeout occurred",
+            "url": "{base}",
+            "status": 524
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
                 "status": 200,
                 "headers": {
                   "content-type": "text/html"

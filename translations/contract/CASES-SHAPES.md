@@ -1,18 +1,18 @@
 # Cases of the `shapes` layer
 
-Generated from core by `npm run contract:update`; do not edit. 177 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 179 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`registry.lookup`](#registrylookup) Registered shapes: all of them, and one by its IRI (6)
 - [`registry.inheritance`](#registryinheritance) Super-shapes and sub-shapes (9)
 - [`registry.target-class`](#registrytarget-class) Target classes and the shapes for a class (8)
 - [`registry.properties`](#registryproperties) The properties of a shape (8)
 - [`registry.packages`](#registrypackages) Shapes by package (6)
-- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (23)
+- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (24)
 - [`turtle.options`](#turtleoptions) Several shapes, prefixes, and what is refused (18)
 - [`turtle.single-owner`](#turtlesingle-owner) The generated single-owner constraints as Turtle (6)
 - [`turtle.packages`](#turtlepackages) The shapes of a package as Turtle (5)
 - [`shape-hash.values`](#shape-hashvalues) The canonical text of create data, by kind of value (11)
-- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (31)
+- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (32)
 - [`shape-sync.data`](#shape-syncdata) What a sync writes for every fixture shape (11)
 - [`shape-sync.one`](#shape-syncone) Syncing one shape (8)
 - [`shape-sync.all`](#shape-syncall) Syncing every registered shape (7)
@@ -1201,6 +1201,7 @@ shapesToTurtle([Entry], {prefixes: {field: 'https://example.org/field/'}})
   rdfs:label "code" ;
   sh:datatype xsd:string ;
   sh:description "The code printed on the label." ;
+  sh:flags "i" ;
   sh:group field:IdentityGroup ;
   sh:maxCount "1"^^xsd:integer ;
   sh:maxLength "12"^^xsd:integer ;
@@ -1209,7 +1210,7 @@ shapesToTurtle([Entry], {prefixes: {field: 'https://example.org/field/'}})
   sh:name "Code" ;
   sh:nodeKind sh:Literal ;
   sh:order "1"^^xsd:integer ;
-  sh:path <field:code> ;
+  sh:path field:code ;
   sh:pattern "^[a-z]{2}-\\d+$" ;
   core:displayRank "1"^^xsd:integer .
 
@@ -1664,13 +1665,13 @@ shapesToTurtle([Trail], {prefixes: {field: 'https://example.org/field/'}})
   a sh:PropertyShape ;
   rdfs:label "alternative" ;
   sh:nodeKind sh:Literal ;
-  sh:path [ sh:alternativePath ( <field:a> ( <field:b> <field:c> ) ) ] .
+  sh:path [ sh:alternativePath ( field:a ( field:b field:c ) ) ] .
 
 <https://linked.cm/shape/field-notes/Trail.grouped>
   a sh:PropertyShape ;
   rdfs:label "grouped" ;
   sh:nodeKind sh:Literal ;
-  sh:path ( [ sh:alternativePath ( <field:a> [ sh:inversePath <field:b> ] ) ] [ sh:oneOrMorePath field:c ] ) .
+  sh:path ( [ sh:alternativePath ( field:a [ sh:inversePath field:b ] ) ] [ sh:oneOrMorePath field:c ] ) .
 
 <https://linked.cm/shape/field-notes/Trail.iri>
   a sh:PropertyShape ;
@@ -1684,27 +1685,27 @@ shapesToTurtle([Trail], {prefixes: {field: 'https://example.org/field/'}})
   rdfs:label "oneOrMore" ;
   sh:node <https://linked.cm/shape/field-notes/Trail> ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:oneOrMorePath <field:next> ] .
+  sh:path [ sh:oneOrMorePath field:next ] .
 
 <https://linked.cm/shape/field-notes/Trail.prefixed>
   a sh:PropertyShape ;
   rdfs:label "prefixed" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
-  sh:path <field:prefixed> .
+  sh:path field:prefixed .
 
 <https://linked.cm/shape/field-notes/Trail.previous>
   a sh:PropertyShape ;
   rdfs:label "previous" ;
   sh:node <https://linked.cm/shape/field-notes/Trail> ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:inversePath <field:next> ] .
+  sh:path [ sh:inversePath field:next ] .
 
 <https://linked.cm/shape/field-notes/Trail.sequence>
   a sh:PropertyShape ;
   rdfs:label "sequence" ;
   sh:nodeKind sh:Literal ;
-  sh:path ( <field:a> <field:b> ) .
+  sh:path ( field:a field:b ) .
 
 <https://linked.cm/shape/field-notes/Trail.sequenceList>
   a sh:PropertyShape ;
@@ -1738,14 +1739,14 @@ shapesToTurtle([Trail], {prefixes: {field: 'https://example.org/field/'}})
   rdfs:label "zeroOrMore" ;
   sh:node <https://linked.cm/shape/field-notes/Trail> ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:zeroOrMorePath <field:next> ] .
+  sh:path [ sh:zeroOrMorePath field:next ] .
 
 <https://linked.cm/shape/field-notes/Trail.zeroOrOne>
   a sh:PropertyShape ;
   rdfs:label "zeroOrOne" ;
   sh:node <https://linked.cm/shape/field-notes/Trail> ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:zeroOrOnePath <field:next> ] .
+  sh:path [ sh:zeroOrOnePath field:next ] .
 ```
 
 #### `turtle.shapes/Specimen`
@@ -2169,6 +2170,57 @@ Registered after the built-in shapes: `Patterns`.
   sh:pattern "[[/\\]/]\\/\\[\\/" .
 ```
 
+#### `turtle.shapes/Translated`
+
+Languages, and the flags of a pattern that SHACL has.
+
+```ts
+shapesToTurtle([Translated], {prefixes: {field: 'https://example.org/field/'}})
+```
+
+Registered after the built-in shapes: `Translated`.
+
+```turtle
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix field: <https://example.org/field/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://linked.cm/shape/field-notes/Translated>
+  a sh:NodeShape ;
+  sh:property <https://linked.cm/shape/field-notes/Translated.code> ;
+  sh:property <https://linked.cm/shape/field-notes/Translated.title> ;
+  sh:targetClass field:Translated .
+
+<https://linked.cm/shape/field-notes/Translated.code>
+  a sh:PropertyShape ;
+  rdfs:label "code" ;
+  sh:flags "ims" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:code ;
+  sh:pattern "^a.b$" .
+
+<https://linked.cm/shape/field-notes/Translated.title>
+  a sh:PropertyShape ;
+  rdfs:label "title" ;
+  sh:languageIn <https://linked.cm/shape/field-notes/Translated.title.languageIn.0> ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:title ;
+  sh:uniqueLang "true"^^xsd:boolean .
+
+<https://linked.cm/shape/field-notes/Translated.title.languageIn.0>
+  a rdf:List ;
+  rdf:first "nl" ;
+  rdf:rest <https://linked.cm/shape/field-notes/Translated.title.languageIn.1> .
+
+<https://linked.cm/shape/field-notes/Translated.title.languageIn.1>
+  a rdf:List ;
+  rdf:first "en-GB" ;
+  rdf:rest rdf:nil .
+```
+
 #### `turtle.shapes/Blank`
 
 An empty text as a value is written, an empty description is not.
@@ -2217,7 +2269,7 @@ Registered after the built-in shapes: `Blank`.
 
 #### `turtle.shapes/Sealed`
 
-Disallowed properties: 0 only in place of a `maxCount` the property itself states.
+Disallowed properties: `maxCount` 0, whatever was stated before.
 
 ```ts
 shapesToTurtle([Sealed], {prefixes: {field: 'https://example.org/field/'}})
@@ -2245,7 +2297,7 @@ Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`.
 <https://linked.cm/shape/field-notes/Sealed.listed>
   a sh:PropertyShape ;
   rdfs:label "listed" ;
-  sh:maxCount "1"^^xsd:integer ;
+  sh:maxCount "0"^^xsd:integer ;
   sh:node <https://linked.cm/shape/core/List> ;
   sh:path field:listed ;
   core:contains "true"^^xsd:boolean .
@@ -2253,7 +2305,7 @@ Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`.
 <https://linked.cm/shape/field-notes/Sealed.narrowed>
   a sh:PropertyShape ;
   rdfs:label "narrowed" ;
-  sh:maxCount "2"^^xsd:integer ;
+  sh:maxCount "0"^^xsd:integer ;
   sh:maxLength "9"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path field:narrowed .
@@ -2268,6 +2320,7 @@ Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`.
 <https://linked.cm/shape/field-notes/Sealed.unlimited>
   a sh:PropertyShape ;
   rdfs:label "unlimited" ;
+  sh:maxCount "0"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path field:unlimited .
 ```
@@ -2626,13 +2679,13 @@ shapesToTurtle([Trail, SubTopic])
   a sh:PropertyShape ;
   rdfs:label "alternative" ;
   sh:nodeKind sh:Literal ;
-  sh:path [ sh:alternativePath ( <field:a> ( <field:b> <field:c> ) ) ] .
+  sh:path [ sh:alternativePath ( <https://example.org/field/a> ( <https://example.org/field/b> <https://example.org/field/c> ) ) ] .
 
 <https://linked.cm/shape/field-notes/Trail.grouped>
   a sh:PropertyShape ;
   rdfs:label "grouped" ;
   sh:nodeKind sh:Literal ;
-  sh:path ( [ sh:alternativePath ( <field:a> [ sh:inversePath <field:b> ] ) ] [ sh:oneOrMorePath <https://example.org/field/c> ] ) .
+  sh:path ( [ sh:alternativePath ( <https://example.org/field/a> [ sh:inversePath <https://example.org/field/b> ] ) ] [ sh:oneOrMorePath <https://example.org/field/c> ] ) .
 
 <https://linked.cm/shape/field-notes/Trail.iri>
   a sh:PropertyShape ;
@@ -2646,27 +2699,27 @@ shapesToTurtle([Trail, SubTopic])
   rdfs:label "oneOrMore" ;
   sh:node <https://linked.cm/shape/field-notes/Trail> ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:oneOrMorePath <field:next> ] .
+  sh:path [ sh:oneOrMorePath <https://example.org/field/next> ] .
 
 <https://linked.cm/shape/field-notes/Trail.prefixed>
   a sh:PropertyShape ;
   rdfs:label "prefixed" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
-  sh:path <field:prefixed> .
+  sh:path <https://example.org/field/prefixed> .
 
 <https://linked.cm/shape/field-notes/Trail.previous>
   a sh:PropertyShape ;
   rdfs:label "previous" ;
   sh:node <https://linked.cm/shape/field-notes/Trail> ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:inversePath <field:next> ] .
+  sh:path [ sh:inversePath <https://example.org/field/next> ] .
 
 <https://linked.cm/shape/field-notes/Trail.sequence>
   a sh:PropertyShape ;
   rdfs:label "sequence" ;
   sh:nodeKind sh:Literal ;
-  sh:path ( <field:a> <field:b> ) .
+  sh:path ( <https://example.org/field/a> <https://example.org/field/b> ) .
 
 <https://linked.cm/shape/field-notes/Trail.sequenceList>
   a sh:PropertyShape ;
@@ -2700,14 +2753,14 @@ shapesToTurtle([Trail, SubTopic])
   rdfs:label "zeroOrMore" ;
   sh:node <https://linked.cm/shape/field-notes/Trail> ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:zeroOrMorePath <field:next> ] .
+  sh:path [ sh:zeroOrMorePath <https://example.org/field/next> ] .
 
 <https://linked.cm/shape/field-notes/Trail.zeroOrOne>
   a sh:PropertyShape ;
   rdfs:label "zeroOrOne" ;
   sh:node <https://linked.cm/shape/field-notes/Trail> ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:zeroOrOnePath <field:next> ] .
+  sh:path [ sh:zeroOrOnePath <https://example.org/field/next> ] .
 ```
 
 #### `turtle.options/none`
@@ -4354,6 +4407,7 @@ Registered after the built-in shapes: `Person`, `Employee`, `Pet`, `Dog`, `Metri
   rdfs:label "code" ;
   sh:datatype xsd:string ;
   sh:description "The code printed on the label." ;
+  sh:flags "i" ;
   sh:group field:IdentityGroup ;
   sh:maxCount "1"^^xsd:integer ;
   sh:maxLength "12"^^xsd:integer ;
@@ -4362,7 +4416,7 @@ Registered after the built-in shapes: `Person`, `Employee`, `Pet`, `Dog`, `Metri
   sh:name "Code" ;
   sh:nodeKind sh:Literal ;
   sh:order "1"^^xsd:integer ;
-  sh:path <field:code> ;
+  sh:path field:code ;
   sh:pattern "^[a-z]{2}-\\d+$" ;
   core:displayRank "1"^^xsd:integer .
 
@@ -4662,13 +4716,13 @@ Registered after the built-in shapes: `Person`, `Employee`, `Pet`, `Dog`, `Metri
   a sh:PropertyShape ;
   rdfs:label "alternative" ;
   sh:nodeKind sh:Literal ;
-  sh:path [ sh:alternativePath ( <field:a> ( <field:b> <field:c> ) ) ] .
+  sh:path [ sh:alternativePath ( field:a ( field:b field:c ) ) ] .
 
 :Trail.grouped
   a sh:PropertyShape ;
   rdfs:label "grouped" ;
   sh:nodeKind sh:Literal ;
-  sh:path ( [ sh:alternativePath ( <field:a> [ sh:inversePath <field:b> ] ) ] [ sh:oneOrMorePath field:c ] ) .
+  sh:path ( [ sh:alternativePath ( field:a [ sh:inversePath field:b ] ) ] [ sh:oneOrMorePath field:c ] ) .
 
 :Trail.iri
   a sh:PropertyShape ;
@@ -4682,27 +4736,27 @@ Registered after the built-in shapes: `Person`, `Employee`, `Pet`, `Dog`, `Metri
   rdfs:label "oneOrMore" ;
   sh:node :Trail ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:oneOrMorePath <field:next> ] .
+  sh:path [ sh:oneOrMorePath field:next ] .
 
 :Trail.prefixed
   a sh:PropertyShape ;
   rdfs:label "prefixed" ;
   sh:maxCount "1"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
-  sh:path <field:prefixed> .
+  sh:path field:prefixed .
 
 :Trail.previous
   a sh:PropertyShape ;
   rdfs:label "previous" ;
   sh:node :Trail ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:inversePath <field:next> ] .
+  sh:path [ sh:inversePath field:next ] .
 
 :Trail.sequence
   a sh:PropertyShape ;
   rdfs:label "sequence" ;
   sh:nodeKind sh:Literal ;
-  sh:path ( <field:a> <field:b> ) .
+  sh:path ( field:a field:b ) .
 
 :Trail.sequenceList
   a sh:PropertyShape ;
@@ -4736,14 +4790,14 @@ Registered after the built-in shapes: `Person`, `Employee`, `Pet`, `Dog`, `Metri
   rdfs:label "zeroOrMore" ;
   sh:node :Trail ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:zeroOrMorePath <field:next> ] .
+  sh:path [ sh:zeroOrMorePath field:next ] .
 
 :Trail.zeroOrOne
   a sh:PropertyShape ;
   rdfs:label "zeroOrOne" ;
   sh:node :Trail ;
   sh:nodeKind sh:IRI ;
-  sh:path [ sh:zeroOrOnePath <field:next> ] .
+  sh:path [ sh:zeroOrOnePath field:next ] .
 ```
 
 `FIELD_PACKAGE` is `@example/Field_Notes`, `FIELD` is `https://example.org/field/`. Registered: every fixture but `Route`.
@@ -4827,11 +4881,11 @@ Nothing.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `b0ff7e935d73a2b7c8815f6c121e13a09514e51f02054de336180d76cd194926`
+SHA-256: `2ebd4649f0078b36472f3eccae0047561cddc230d98b204dd822c0237ce42281`
 
 #### `shape-hash.values/strings`
 
@@ -4842,11 +4896,11 @@ Strings as in the JSON.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"name":"a \"b\"\n\\ é ☕ 🎉   \u0001"},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `fd680389afa26b8f4956a2d2b95c87004c01f331a6d82b4b790a043d939e4dbd`
+SHA-256: `7b7ea5232729578d1869145c8747efbbad9dd72ae3f608a135cff4754ae8ead7`
 
 #### `shape-hash.values/numbers`
 
@@ -4857,11 +4911,11 @@ Numbers.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"a":n:0,"b":n:0,"c":n:1.5,"d":n:1e+21,"e":n:1e-7,"f":n:-3,"g":n:100},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `5070b2cd08f62b87caac270e453e84bce209ba282b7683bca202e6e2debc6f00`
+SHA-256: `2d4385ff26078ea824dfa558fbd5022ea29405e26a2332968c522a9c5c33c14d`
 
 #### `shape-hash.values/booleans`
 
@@ -4872,11 +4926,11 @@ Booleans.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"closed":b:true,"deactivated":b:false},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `d7577b8d5b8ffe0afd33e58242c9ee35b88a55d48e211960f17fad32cbf73731`
+SHA-256: `23948acff9394b897dc261b01d961269f47b699e44743f66de6308ee4e8cf624`
 
 #### `shape-hash.values/dates`
 
@@ -4887,11 +4941,11 @@ Dates.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"defaultValue":d:2024-02-29T10:00:00.000Z},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `40cd33be0e22d6ed6b77018e4a61bfda7563993e31603d8b69a42785b9ce99cb`
+SHA-256: `0abc1ec5019f2ade6c0f2af24059c7002ca51b9faa9a3132a02401aaf34e32d2`
 
 #### `shape-hash.values/nothing`
 
@@ -4902,11 +4956,11 @@ SHA-256: `40cd33be0e22d6ed6b77018e4a61bfda7563993e31603d8b69a42785b9ce99cb`
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"a":null,"c":[null,null]},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `da67cddb77215cdc39589c0cf1f5cf3e1abde9ff902e89b315d94c4cf5257fc1`
+SHA-256: `17827d4565f3a6e7bd55db1fcb99a4426b752c80239c47c90c8daba3473fde22`
 
 #### `shape-hash.values/keys`
 
@@ -4917,11 +4971,11 @@ Keys sorted by UTF-16 code unit.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"B":n:1,"_":n:1,"a":n:1,"ab":n:1,"b":n:1,"🎉":n:1,"￮":n:1},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `a411f6dd01bdbe3cefb53e79f2bf14841da1eabfbc90c7502744028b55559753`
+SHA-256: `62615d93f8add98977c3dbc6f36866e9f3ee64ff078a625001250377520fd52a`
 
 #### `shape-hash.values/sets`
 
@@ -4935,11 +4989,11 @@ A list of values is a set: its items sorted by their canonical text, repeats kep
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"message":["a","b","b"],"mixed":["9",b:true,n:10,n:9],"targetSubjectsOf":[{"id":"x:1"},{"id":"x:2"}]},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `231c667a1021935fe5d89580a0fe101cca70aad6c092f7eda49a965ff1aa2339`
+SHA-256: `f79d9bf872f0fdd48b08b48ce88071dbe397eac24ecfcc7f938c41bba9fe6eab`
 
 #### `shape-hash.values/ordered`
 
@@ -4953,11 +5007,11 @@ A list property (`in`, `ignoredProperties`) keeps its order.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"ignoredProperties":({"id":"x:2"},{"id":"x:1"}),"properties":[{"__id":"x:p","in":("b","a","b",n:1)}]},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `035ef462c428558f733781162a29ecd2a5811e323a7e23f3d10828645a479ab4`
+SHA-256: `228a4ef46df6a3e8cb1a5e282ff496f75fecec5cb841f5377910a7dcd6c03e90`
 
 #### `shape-hash.values/shapes`
 
@@ -4968,11 +5022,11 @@ A shape by its IRI.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"path":{"inversePath":{"id":"x:p"},"shape":c:"https://linked.cm/shape/core/PathNode"}},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `0657c6e4c9ee20cc8751f19e047a4549c54c487ace3ca3d55231a0f8822687d5`
+SHA-256: `216e10ded97435317436b7270b36ed6869cdc27b2b22b56d0bc61a880e721a74`
 
 #### `shape-hash.values/cells`
 
@@ -4983,11 +5037,11 @@ List cells.
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"andShapes":{"__id":"x:s.and.0","first":{"id":"x:2"},"rest":{"__id":"x:s.and.1","first":{"id":"x:1"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/List"},"shape":c:"https://linked.cm/shape/core/List"}},"iri":"https://example.org/T"}
 ```
 
-SHA-256: `df06de836874be07a37a798102cad18d9e3e365a74d024f74df6af81c17922ed`
+SHA-256: `846edba0b81fa9ea7ffd2d940200ad15638486ac81892fd5b5e8217aaa4eb149`
 
 ## shape-hash.shapes
 
@@ -5002,11 +5056,11 @@ shapeSyncHash(buildNodeShapeData(Topic.shape, Topic.shape.id), Topic.shape.id)
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"A subject a note is about.","properties":[{"__id":"https://linked.cm/shape/field-notes/Topic.broader","label":"broader","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/broader"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Topic"}},{"__id":"https://linked.cm/shape/field-notes/Topic.name","label":"name","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/topicName"}}],"targetClass":{"id":"https://example.org/field/Topic"}},"iri":"https://linked.cm/shape/field-notes/Topic"}
 ```
 
-SHA-256: `474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318`
+SHA-256: `3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be`
 
 #### `shape-hash.shapes/Section`
 
@@ -5017,11 +5071,11 @@ shapeSyncHash(buildNodeShapeData(Section.shape, Section.shape.id), Section.shape
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"dependent":b:true,"generatedShapes":[{"__id":"https://linked.cm/shape/field-notes/Section.subsections.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/field-notes/Section.subsections.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://example.org/field/subsection"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://example.org/field/Section"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://example.org/field/subsection"}]}],"properties":[{"__id":"https://linked.cm/shape/field-notes/Section.heading","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"heading","maxCount":n:1,"minCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/heading"}},{"__id":"https://linked.cm/shape/field-notes/Section.position","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"position","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/position"}},{"__id":"https://linked.cm/shape/field-notes/Section.subsections","contains":b:true,"label":"subsections","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/subsection"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Section"}}],"targetClass":{"id":"https://example.org/field/Section"}},"iri":"https://linked.cm/shape/field-notes/Section"}
 ```
 
-SHA-256: `e437b88cda6bae606acac327b7d1aaff259ecc28e319123fbbc56509abd4cd2a`
+SHA-256: `ed5c7a336556ee8ab6d37771466e2eb59bb9546d7f4ea458bf8cca9136f3fdc1`
 
 #### `shape-hash.shapes/Entry`
 
@@ -5032,11 +5086,11 @@ shapeSyncHash(buildNodeShapeData(Entry.shape, Entry.shape.id), Entry.shape.id)
 ```
 
 ```text
-linked-shape-sync/5
-{"data":{"description":"Anything with a code.","properties":[{"__id":"https://linked.cm/shape/field-notes/Entry.code","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"description":"The code printed on the label.","displayRank":n:1,"group":{"id":"https://example.org/field/IdentityGroup"},"label":"code","maxCount":n:1,"maxLength":n:12,"minCount":n:1,"minLength":n:4,"name":"Code","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"order":n:1,"path":{"id":"field:code"},"pattern":"^[a-z]{2}-\\d+$"},{"__id":"https://linked.cm/shape/field-notes/Entry.createdAt","datatype":{"id":"http://www.w3.org/2001/XMLSchema#dateTime"},"displayHidden":b:true,"label":"createdAt","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/createdAt"}},{"__id":"https://linked.cm/shape/field-notes/Entry.legacyId","label":"legacyId","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/legacyId"}},{"__id":"https://linked.cm/shape/field-notes/Entry.remarks","deactivated":b:true,"label":"remarks","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/remark"}}],"sharedTargetClass":b:true,"targetClass":{"id":"https://example.org/field/Entry"}},"iri":"https://linked.cm/shape/field-notes/Entry"}
+linked-shape-sync/6
+{"data":{"description":"Anything with a code.","properties":[{"__id":"https://linked.cm/shape/field-notes/Entry.code","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"description":"The code printed on the label.","displayRank":n:1,"flags":"i","group":{"id":"https://example.org/field/IdentityGroup"},"label":"code","maxCount":n:1,"maxLength":n:12,"minCount":n:1,"minLength":n:4,"name":"Code","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"order":n:1,"path":{"id":"https://example.org/field/code"},"pattern":"^[a-z]{2}-\\d+$"},{"__id":"https://linked.cm/shape/field-notes/Entry.createdAt","datatype":{"id":"http://www.w3.org/2001/XMLSchema#dateTime"},"displayHidden":b:true,"label":"createdAt","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/createdAt"}},{"__id":"https://linked.cm/shape/field-notes/Entry.legacyId","label":"legacyId","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/legacyId"}},{"__id":"https://linked.cm/shape/field-notes/Entry.remarks","deactivated":b:true,"label":"remarks","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/remark"}}],"sharedTargetClass":b:true,"targetClass":{"id":"https://example.org/field/Entry"}},"iri":"https://linked.cm/shape/field-notes/Entry"}
 ```
 
-SHA-256: `136bd0ddbf2491741b2514d1ba91db0b4acf00569a4eac19ffe50cca779b3df0`
+SHA-256: `6db9d376b2d751fc637614a0fbcf0de1380c3b2dfe45211193937265d2b78864`
 
 #### `shape-hash.shapes/Article`
 
@@ -5047,11 +5101,11 @@ shapeSyncHash(buildNodeShapeData(Article.shape, Article.shape.id), Article.shape
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"closed":b:true,"extends":{"id":"https://linked.cm/shape/field-notes/Entry"},"generatedShapes":[{"__id":"https://linked.cm/shape/field-notes/Article.contributors.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/field-notes/Article.contributors.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://example.org/field/contributor"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://example.org/field/Article"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://example.org/field/contributor"}]},{"__id":"https://linked.cm/shape/field-notes/Article.keywords.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/field-notes/Article.keywords.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://example.org/field/keyword"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://example.org/field/Article"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://example.org/field/keyword"}]},{"__id":"https://linked.cm/shape/field-notes/Article.references.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/field-notes/Article.references.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://example.org/field/reference"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://example.org/field/Article"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://example.org/field/reference"}]},{"__id":"https://linked.cm/shape/field-notes/Article.sections.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/field-notes/Article.sections.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://example.org/field/section"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://example.org/field/Article"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://example.org/field/section"}]}],"ignoredProperties":({"id":"https://example.org/field/importedFrom"}),"properties":[{"__id":"https://linked.cm/shape/field-notes/Article.author","label":"author","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/author"},"valueShape":{"id":"https://linked.cm/shape/core/Person"}},{"__id":"https://linked.cm/shape/field-notes/Article.contributors","contains":b:true,"label":"contributors","maxCount":n:1,"path":{"id":"https://example.org/field/contributor"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/field-notes/Article.embargo","datatype":{"id":"http://www.w3.org/2001/XMLSchema#time"},"label":"embargo","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/embargo"}},{"__id":"https://linked.cm/shape/field-notes/Article.extra","label":"extra","path":{"id":"https://example.org/field/extra"}},{"__id":"https://linked.cm/shape/field-notes/Article.keywords","contains":b:true,"label":"keywords","maxCount":n:1,"path":{"id":"https://example.org/field/keyword"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/field-notes/Article.license","in":({"id":"https://example.org/field/CC0"},{"id":"https://example.org/field/CC-BY"}),"label":"license","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/license"}},{"__id":"https://linked.cm/shape/field-notes/Article.location","label":"location","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"https://example.org/field/location"}},{"__id":"https://linked.cm/shape/field-notes/Article.mainTopic","class":{"id":"https://example.org/field/Topic"},"label":"mainTopic","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/mainTopic"}},{"__id":"https://linked.cm/shape/field-notes/Article.published","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"published","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/published"}},{"__id":"https://linked.cm/shape/field-notes/Article.publishedOn","datatype":{"id":"http://www.w3.org/2001/XMLSchema#date"},"label":"publishedOn","lessThan":{"id":"https://example.org/field/expiresAt"},"lessThanOrEquals":{"id":"https://example.org/field/updatedAt"},"maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/publishedOn"}},{"__id":"https://linked.cm/shape/field-notes/Article.publisher","hasValue":{"id":"https://example.org/field/FieldPress"},"label":"publisher","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/publisher"}},{"__id":"https://linked.cm/shape/field-notes/Article.rating","datatype":{"id":"http://www.w3.org/2001/XMLSchema#decimal"},"label":"rating","maxCount":n:1,"maxInclusive":n:5,"minInclusive":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/rating"}},{"__id":"https://linked.cm/shape/field-notes/Article.references","contains":b:true,"label":"references","maxCount":n:1,"path":{"id":"https://example.org/field/reference"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/field-notes/Article.related","label":"related","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/related"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Article"}},{"__id":"https://linked.cm/shape/field-notes/Article.sections","contains":b:true,"label":"sections","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/section"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Section"}},{"__id":"https://linked.cm/shape/field-notes/Article.sources","label":"sources","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRIOrLiteral"},"path":{"id":"https://example.org/field/source"}},{"__id":"https://linked.cm/shape/field-notes/Article.status","defaultValue":"draft","in":("draft","published","archived"),"label":"status","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/status"}},{"__id":"https://linked.cm/shape/field-notes/Article.tags","disjoint":{"id":"https://example.org/field/title"},"label":"tags","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/tag"}},{"__id":"https://linked.cm/shape/field-notes/Article.title","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"title","maxCount":n:1,"minCount":n:1,"minLength":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/title"}},{"__id":"https://linked.cm/shape/field-notes/Article.topics","class":{"id":"https://example.org/field/Topic"},"label":"topics","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/topic"}},{"__id":"https://linked.cm/shape/field-notes/Article.updatedAt","datatype":{"id":"http://www.w3.org/2001/XMLSchema#dateTime"},"label":"updatedAt","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/updatedAt"}},{"__id":"https://linked.cm/shape/field-notes/Article.wordCount","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"wordCount","maxCount":n:1,"maxExclusive":n:1000000,"minExclusive":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/wordCount"}}],"targetClass":{"id":"https://example.org/field/Article"}},"iri":"https://linked.cm/shape/field-notes/Article"}
 ```
 
-SHA-256: `c86b1ddc9b861750af3a2059335777649006df049016aef3f36873a9b4381115`
+SHA-256: `48a47968435dd8f3c8182d483669ae8b2d84406ce7da66f57cdb2f71ad81880e`
 
 #### `shape-hash.shapes/PressRelease`
 
@@ -5062,11 +5116,11 @@ shapeSyncHash(buildNodeShapeData(PressReleaseShape.shape, PressReleaseShape.shap
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"extends":{"id":"https://linked.cm/shape/field-notes/Article"},"properties":[{"__id":"https://linked.cm/shape/field-notes/PressRelease.contacts","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"contacts","maxCount":n:3,"minCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/contact"}},{"__id":"https://linked.cm/shape/field-notes/PressRelease.legacyId","label":"legacyId","maxCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/legacyId"}},{"__id":"https://linked.cm/shape/field-notes/PressRelease.title","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"title","maxCount":n:1,"maxLength":n:80,"minCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/title"}}],"targetClass":{"id":"https://example.org/field/PressRelease"}},"iri":"https://linked.cm/shape/field-notes/PressRelease"}
 ```
 
-SHA-256: `5b341d796ea327a6b117d5ec6e376f870f6a5d43aa61c949c0344c07c4703095`
+SHA-256: `64ba0ba83d3f52e66988d1a365c8c9cadadffc310a12ddfd463f7e86bf921a75`
 
 #### `shape-hash.shapes/Part`
 
@@ -5077,11 +5131,11 @@ shapeSyncHash(buildNodeShapeData(Part.shape, Part.shape.id), Part.shape.id)
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"properties":[{"__id":"https://acme.example.org/shape/acme-inventory/Part.sku","label":"sku","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/sku"}}]},"iri":"https://acme.example.org/shape/acme-inventory/Part"}
 ```
 
-SHA-256: `52f796ca98d711ca9f73a116798cd608aefb07fe48a9b0d47380475088cf5906`
+SHA-256: `62d1a307f3cb4cbc53acc042d07f21e929fe38ebc91537e0d74c622251f1ac6c`
 
 #### `shape-hash.shapes/SubTopic`
 
@@ -5092,11 +5146,11 @@ shapeSyncHash(buildNodeShapeData(SubTopic.shape, SubTopic.shape.id), SubTopic.sh
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"extends":{"id":"https://linked.cm/shape/field-notes/Topic"},"properties":[{"__id":"https://linked.cm/shape/field-notes/SubTopic.scope","label":"scope","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/scope"}}],"targetClass":{"id":"https://example.org/field/Topic"}},"iri":"https://linked.cm/shape/field-notes/SubTopic"}
 ```
 
-SHA-256: `410cc6ffffcc944a786cbdadc55a1c53f8ffb044eb9e5093a7cd5acc3ad3d8fd`
+SHA-256: `d92afc5c3d25d285a48bb20bb64a7f0af072ca8107381216533c356b8c33183f`
 
 #### `shape-hash.shapes/IndexCard`
 
@@ -5107,11 +5161,11 @@ shapeSyncHash(buildNodeShapeData(IndexCard.shape, IndexCard.shape.id), IndexCard
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/IndexCard.heading","label":"heading","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/heading"}}],"targetClass":{"id":"https://example.org/field/Trail"}},"iri":"https://linked.cm/shape/field-notes/IndexCard"}
 ```
 
-SHA-256: `6b806b9a8b3855662bb729b6031d3f91a2588ef07cbd67648ec977b347ac8584`
+SHA-256: `9c3e1828eb418c2c9387af621f770d01ea9167bf1422a315d356046b54cf984d`
 
 #### `shape-hash.shapes/Trail`
 
@@ -5122,11 +5176,11 @@ shapeSyncHash(buildNodeShapeData(Trail.shape, Trail.shape.id), Trail.shape.id)
 ```
 
 ```text
-linked-shape-sync/5
-{"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/Trail.alternative","label":"alternative","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"alternativePath":{"first":{"id":"field:a"},"rest":{"first":{"first":{"id":"field:b"},"rest":{"first":{"id":"field:c"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathNode"}},{"__id":"https://linked.cm/shape/field-notes/Trail.grouped","label":"grouped","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"first":{"alternativePath":{"first":{"id":"field:a"},"rest":{"first":{"inversePath":{"id":"field:b"},"shape":c:"https://linked.cm/shape/core/PathNode"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathNode"},"rest":{"first":{"oneOrMorePath":{"id":"https://example.org/field/c"},"shape":c:"https://linked.cm/shape/core/PathNode"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"}},{"__id":"https://linked.cm/shape/field-notes/Trail.iri","label":"iri","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/iri"}},{"__id":"https://linked.cm/shape/field-notes/Trail.oneOrMore","label":"oneOrMore","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"oneOrMorePath":{"id":"field:next"},"shape":c:"https://linked.cm/shape/core/PathNode"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}},{"__id":"https://linked.cm/shape/field-notes/Trail.prefixed","label":"prefixed","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"field:prefixed"}},{"__id":"https://linked.cm/shape/field-notes/Trail.previous","label":"previous","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"inversePath":{"id":"field:next"},"shape":c:"https://linked.cm/shape/core/PathNode"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}},{"__id":"https://linked.cm/shape/field-notes/Trail.sequence","label":"sequence","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"first":{"id":"field:a"},"rest":{"first":{"id":"field:b"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"}},{"__id":"https://linked.cm/shape/field-notes/Trail.sequenceList","label":"sequenceList","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"first":{"id":"https://example.org/field/a"},"rest":{"first":{"id":"https://example.org/field/b"},"rest":{"first":{"id":"https://example.org/field/c"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"}},{"__id":"https://linked.cm/shape/field-notes/Trail.single","equalsConstraint":{"id":"https://example.org/field/iri"},"label":"single","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/single"}},{"__id":"https://linked.cm/shape/field-notes/Trail.stops","contains":b:true,"label":"stops","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"first":{"id":"https://example.org/field/stage"},"rest":{"first":{"id":"https://example.org/field/stop"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}},{"__id":"https://linked.cm/shape/field-notes/Trail.structured","label":"structured","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"alternativePath":{"first":{"inversePath":{"id":"https://example.org/field/a"},"shape":c:"https://linked.cm/shape/core/PathNode"},"rest":{"first":{"shape":c:"https://linked.cm/shape/core/PathNode","zeroOrOnePath":{"first":{"id":"https://example.org/field/b"},"rest":{"first":{"id":"https://example.org/field/c"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"}},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathNode"}},{"__id":"https://linked.cm/shape/field-notes/Trail.zeroOrMore","label":"zeroOrMore","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"shape":c:"https://linked.cm/shape/core/PathNode","zeroOrMorePath":{"id":"field:next"}},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}},{"__id":"https://linked.cm/shape/field-notes/Trail.zeroOrOne","label":"zeroOrOne","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"shape":c:"https://linked.cm/shape/core/PathNode","zeroOrOnePath":{"id":"field:next"}},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}}],"targetClass":{"id":"https://example.org/field/Trail"}},"iri":"https://linked.cm/shape/field-notes/Trail"}
+linked-shape-sync/6
+{"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/Trail.alternative","label":"alternative","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"alternativePath":{"first":{"id":"https://example.org/field/a"},"rest":{"first":{"first":{"id":"https://example.org/field/b"},"rest":{"first":{"id":"https://example.org/field/c"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathNode"}},{"__id":"https://linked.cm/shape/field-notes/Trail.grouped","label":"grouped","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"first":{"alternativePath":{"first":{"id":"https://example.org/field/a"},"rest":{"first":{"inversePath":{"id":"https://example.org/field/b"},"shape":c:"https://linked.cm/shape/core/PathNode"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathNode"},"rest":{"first":{"oneOrMorePath":{"id":"https://example.org/field/c"},"shape":c:"https://linked.cm/shape/core/PathNode"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"}},{"__id":"https://linked.cm/shape/field-notes/Trail.iri","label":"iri","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/iri"}},{"__id":"https://linked.cm/shape/field-notes/Trail.oneOrMore","label":"oneOrMore","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"oneOrMorePath":{"id":"https://example.org/field/next"},"shape":c:"https://linked.cm/shape/core/PathNode"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}},{"__id":"https://linked.cm/shape/field-notes/Trail.prefixed","label":"prefixed","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/prefixed"}},{"__id":"https://linked.cm/shape/field-notes/Trail.previous","label":"previous","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"inversePath":{"id":"https://example.org/field/next"},"shape":c:"https://linked.cm/shape/core/PathNode"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}},{"__id":"https://linked.cm/shape/field-notes/Trail.sequence","label":"sequence","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"first":{"id":"https://example.org/field/a"},"rest":{"first":{"id":"https://example.org/field/b"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"}},{"__id":"https://linked.cm/shape/field-notes/Trail.sequenceList","label":"sequenceList","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"first":{"id":"https://example.org/field/a"},"rest":{"first":{"id":"https://example.org/field/b"},"rest":{"first":{"id":"https://example.org/field/c"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"}},{"__id":"https://linked.cm/shape/field-notes/Trail.single","equalsConstraint":{"id":"https://example.org/field/iri"},"label":"single","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/single"}},{"__id":"https://linked.cm/shape/field-notes/Trail.stops","contains":b:true,"label":"stops","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"first":{"id":"https://example.org/field/stage"},"rest":{"first":{"id":"https://example.org/field/stop"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}},{"__id":"https://linked.cm/shape/field-notes/Trail.structured","label":"structured","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"alternativePath":{"first":{"inversePath":{"id":"https://example.org/field/a"},"shape":c:"https://linked.cm/shape/core/PathNode"},"rest":{"first":{"shape":c:"https://linked.cm/shape/core/PathNode","zeroOrOnePath":{"first":{"id":"https://example.org/field/b"},"rest":{"first":{"id":"https://example.org/field/c"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"}},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathList"},"shape":c:"https://linked.cm/shape/core/PathNode"}},{"__id":"https://linked.cm/shape/field-notes/Trail.zeroOrMore","label":"zeroOrMore","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"shape":c:"https://linked.cm/shape/core/PathNode","zeroOrMorePath":{"id":"https://example.org/field/next"}},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}},{"__id":"https://linked.cm/shape/field-notes/Trail.zeroOrOne","label":"zeroOrOne","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"shape":c:"https://linked.cm/shape/core/PathNode","zeroOrOnePath":{"id":"https://example.org/field/next"}},"valueShape":{"id":"https://linked.cm/shape/field-notes/Trail"}}],"targetClass":{"id":"https://example.org/field/Trail"}},"iri":"https://linked.cm/shape/field-notes/Trail"}
 ```
 
-SHA-256: `175606bf67544ec0bc392a78ad0cc094825aa1662c167a686fa60bc39cde4252`
+SHA-256: `820941e24186e11737c616359aee4f060811d6e2b74f3c3ac7011575f35f42a8`
 
 #### `shape-hash.shapes/Specimen`
 
@@ -5137,11 +5191,11 @@ shapeSyncHash(buildNodeShapeData(Specimen.shape, Specimen.shape.id), Specimen.sh
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"Line one.\nA \"quoted\" word, a back\\slash, a\ttab: é ☕ 🎉","properties":[{"__id":"https://linked.cm/shape/field-notes/Specimen.active","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"defaultValue":b:false,"hasValue":b:true,"label":"active","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/active"}},{"__id":"https://linked.cm/shape/field-notes/Specimen.amount","datatype":{"id":"http://www.w3.org/2001/XMLSchema#decimal"},"defaultValue":n:1e-7,"label":"amount","maxExclusive":n:1e+21,"minInclusive":n:-0.5,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/amount"}},{"__id":"https://linked.cm/shape/field-notes/Specimen.awkward","defaultValue":{"id":"https://example.org/field/"},"hasValue":{"id":"https://example.org/field/ends-with."},"label":"awkward","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/a/b"}},{"__id":"https://linked.cm/shape/field-notes/Specimen.code","displayHidden":b:false,"displayRank":n:2,"label":"code","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"order":n:0,"path":{"id":"https://example.org/field/code"},"pattern":"^\\d+\\/\"[\\\\w]\"$"},{"__id":"https://linked.cm/shape/field-notes/Specimen.habitats","class":{"id":"https://example.org/field/Habitat"},"label":"habitats","minCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNode"},"path":{"id":"https://example.org/field/habitat"}},{"__id":"https://linked.cm/shape/field-notes/Specimen.levels","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"hasValue":n:3,"in":(n:3,n:1,n:2.5),"label":"levels","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/level"}},{"__id":"https://linked.cm/shape/field-notes/Specimen.marks","in":("b","a","b","",{"id":"https://example.org/field/Mark"},b:true),"label":"marks","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/mark"}},{"__id":"https://linked.cm/shape/field-notes/Specimen.opensAt","datatype":{"id":"http://www.w3.org/2001/XMLSchema#time"},"defaultValue":"09:30:00","label":"opensAt","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/opensAt"}},{"__id":"https://linked.cm/shape/field-notes/Specimen.seenOn","datatype":{"id":"http://www.w3.org/2001/XMLSchema#date"},"defaultValue":d:2024-02-29T00:00:00.000Z,"label":"seenOn","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/seenOn"}}],"targetClass":{"id":"https://example.org/field/Specimen"}},"iri":"https://linked.cm/shape/field-notes/Specimen"}
 ```
 
-SHA-256: `61fb5e78088a3ec2fb6a5c8497467faca94ad01379339620bae46ba7678d8a44`
+SHA-256: `32cf24db12f88dadfeef7d391fa91b3689784f401922b385f5b80a45dd32b996`
 
 #### `shape-hash.shapes/Crate`
 
@@ -5152,11 +5206,11 @@ shapeSyncHash(buildNodeShapeData(Crate.shape, Crate.shape.id), Crate.shape.id)
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"properties":[{"__id":"https://acme.example.org/shape/acme-inventory/Crate.lids","contains":b:true,"label":"lids","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://example.org/field/lid"},"valueShape":{"id":"https://acme.example.org/shape/acme-inventory/Crate"}}]},"iri":"https://acme.example.org/shape/acme-inventory/Crate"}
 ```
 
-SHA-256: `f6f22d16e5d44b632b99d477cf130792bdc428b67fe7bfe6393231e0761c8d03`
+SHA-256: `52a6d65a358d18941d95bd1b44e78dfb45d5adeeeecc0ee184768f7fa3dab306`
 
 #### `shape-hash.shapes/Extended`
 
@@ -5167,11 +5221,11 @@ shapeSyncHash(buildNodeShapeData(fromWire(Extended), Extended.id), Extended.id)
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"andShapes":{"__id":"https://linked.cm/shape/field-notes/Extended.and.0","first":{"id":"https://linked.cm/shape/field-notes/Topic"},"rest":{"__id":"https://linked.cm/shape/field-notes/Extended.and.1","first":{"id":"https://linked.cm/shape/field-notes/Entry"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/List"},"shape":c:"https://linked.cm/shape/core/List"},"closed":b:false,"deactivated":b:false,"dependent":b:true,"extends":{"id":"https://linked.cm/shape/field-notes/Entry"},"message":["Not an extended entry","Zie de \"regels\""],"name":"Extended entry","notShape":{"id":"https://linked.cm/shape/field-notes/Route"},"properties":[{"__id":"https://linked.cm/shape/field-notes/Extended.nothing","in":(),"label":"nothing","languageIn":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"path":{"id":"https://example.org/field/nothing"}},{"__id":"https://linked.cm/shape/field-notes/Extended.summary","deactivated":b:true,"flags":"i","label":"summary","languageIn":{"__id":"https://linked.cm/shape/field-notes/Extended.summary.languageIn.0","first":"nl","rest":{"__id":"https://linked.cm/shape/field-notes/Extended.summary.languageIn.1","first":"en-GB","rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/List"},"shape":c:"https://linked.cm/shape/core/List"},"message":["No summary"],"minCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/summary"},"pattern":"^\\S","properties":[{"id":"https://linked.cm/shape/field-notes/Entry.code"}],"qualifiedMinCount":n:1,"severity":{"id":"http://www.w3.org/ns/shacl#Info"},"uniqueLang":b:true}],"severity":{"id":"http://www.w3.org/ns/shacl#Warning"},"sharedTargetClass":b:true,"targetClass":{"id":"https://example.org/field/Extended"},"targetSubjectsOf":[{"id":"https://example.org/field/code"},{"id":"https://example.org/field/extends"}],"xoneShapes":{"__id":"https://linked.cm/shape/field-notes/Extended.xone.0","first":{"id":"https://linked.cm/shape/field-notes/Section"},"rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/List"}},"iri":"https://linked.cm/shape/field-notes/Extended"}
 ```
 
-SHA-256: `592de3b5f6cb77f8141044c7355584cd48709cc43c278c8ed15110eb0c1b7097`
+SHA-256: `6bcae2abc7ea03d9d5f877f5863b1cbe7c97b4916eb180ba0326712ab4a61a0d`
 
 #### `shape-hash.shapes/Sparse`
 
@@ -5182,11 +5236,11 @@ shapeSyncHash(buildNodeShapeData(fromWire(Sparse), Sparse.id), Sparse.id)
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"closed":b:false,"deactivated":b:false,"properties":[{"__id":"https://linked.cm/shape/field-notes/Sparse.counts","defaultValue":n:0,"displayRank":n:0,"label":"counts","maxCount":n:0,"maxInclusive":n:0,"maxLength":n:0,"minCount":n:0,"minInclusive":n:0,"minLength":n:0,"order":n:0,"path":{"id":"https://example.org/field/counts"},"qualifiedMinCount":n:0},{"__id":"https://linked.cm/shape/field-notes/Sparse.lists","in":(),"label":"lists","languageIn":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"path":{"id":"https://example.org/field/lists"}},{"__id":"https://linked.cm/shape/field-notes/Sparse.marks","deactivated":b:false,"defaultValue":b:false,"displayHidden":b:false,"hasValue":b:false,"label":"marks","path":{"id":"https://example.org/field/marks"},"uniqueLang":b:false},{"__id":"https://linked.cm/shape/field-notes/Sparse.texts","defaultValue":"","hasValue":"","in":(""),"label":"texts","languageIn":{"__id":"https://linked.cm/shape/field-notes/Sparse.texts.languageIn.0","first":"","rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/List"},"message":[""],"path":{"id":"https://example.org/field/texts"},"pattern":"(?:)"}],"targetClass":{"id":"https://example.org/field/Sparse"}},"iri":"https://linked.cm/shape/field-notes/Sparse"}
 ```
 
-SHA-256: `67cf6e1d89358795a98911b07033f2dac8da1b85bebbb5f14cc4be4e5ce1b708`
+SHA-256: `10d4f9dcd9320f221d036e381d60bdf010b3224ac8e38e5074f35aee886ab751`
 
 #### `shape-hash.shapes/Patterns`
 
@@ -5199,11 +5253,28 @@ shapeSyncHash(buildNodeShapeData(Patterns.shape, Patterns.shape.id), Patterns.sh
 Registered after the built-in shapes: `Patterns`.
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/Patterns.empty","label":"empty","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/empty"},"pattern":"(?:)"},{"__id":"https://linked.cm/shape/field-notes/Patterns.lineEndEscaped","label":"lineEndEscaped","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/lineEndEscaped"},"pattern":"a\\nb\\\\\\n"},{"__id":"https://linked.cm/shape/field-notes/Patterns.lineEnds","label":"lineEnds","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/lineEnds"},"pattern":"a\\nb\\r[\\n]\\u2028\\u2029\t"},{"__id":"https://linked.cm/shape/field-notes/Patterns.slash","label":"slash","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/slash"},"pattern":"^a\\/b$"},{"__id":"https://linked.cm/shape/field-notes/Patterns.slashEscaped","label":"slashEscaped","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/slashEscaped"},"pattern":"^a\\/b$"},{"__id":"https://linked.cm/shape/field-notes/Patterns.slashInClass","label":"slashInClass","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/slashInClass"},"pattern":"[[/\\]/]\\/\\[\\/"}],"targetClass":{"id":"https://example.org/field/Patterns"}},"iri":"https://linked.cm/shape/field-notes/Patterns"}
 ```
 
-SHA-256: `744a9bc8bfe53676ddf9dafd569403a6ff0f05e11d13fde8df27a30d89d78e6e`
+SHA-256: `572991a2f588045cf0a27751d71deb4c42445c9f5382978e3702513af714fb58`
+
+#### `shape-hash.shapes/Translated`
+
+Languages, and the flags of a pattern that SHACL has.
+
+```ts
+shapeSyncHash(buildNodeShapeData(Translated.shape, Translated.shape.id), Translated.shape.id)
+```
+
+Registered after the built-in shapes: `Translated`.
+
+```text
+linked-shape-sync/6
+{"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/Translated.code","flags":"ims","label":"code","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/code"},"pattern":"^a.b$"},{"__id":"https://linked.cm/shape/field-notes/Translated.title","label":"title","languageIn":{"__id":"https://linked.cm/shape/field-notes/Translated.title.languageIn.0","first":"nl","rest":{"__id":"https://linked.cm/shape/field-notes/Translated.title.languageIn.1","first":"en-GB","rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/List"},"shape":c:"https://linked.cm/shape/core/List"},"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/title"},"uniqueLang":b:true}],"targetClass":{"id":"https://example.org/field/Translated"}},"iri":"https://linked.cm/shape/field-notes/Translated"}
+```
+
+SHA-256: `7af460183b9ff31cacf835204065dd0f774148ff369dd324767bff23d01a52a6`
 
 #### `shape-hash.shapes/Blank`
 
@@ -5216,15 +5287,15 @@ shapeSyncHash(buildNodeShapeData(Blank.shape, Blank.shape.id), Blank.shape.id)
 Registered after the built-in shapes: `Blank`.
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/Blank.defaults","defaultValue":"","label":"defaults","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/defaults"}},{"__id":"https://linked.cm/shape/field-notes/Blank.has","hasValue":"","label":"has","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/has"}},{"__id":"https://linked.cm/shape/field-notes/Blank.texts","label":"texts","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/texts"}}],"targetClass":{"id":"https://example.org/field/Blank"}},"iri":"https://linked.cm/shape/field-notes/Blank"}
 ```
 
-SHA-256: `64b70c2c93237840c5e238f1e9f00542dcb956903751aef648e9d0e1be74d592`
+SHA-256: `b05226a75be7665adfec5abd74308cf328c90aa4e328a4a7e3d199637d32132b`
 
 #### `shape-hash.shapes/Sealed`
 
-Disallowed properties: 0 only in place of a `maxCount` the property itself states.
+Disallowed properties: `maxCount` 0, whatever was stated before.
 
 ```ts
 shapeSyncHash(buildNodeShapeData(Sealed.shape, Sealed.shape.id), Sealed.shape.id)
@@ -5233,11 +5304,11 @@ shapeSyncHash(buildNodeShapeData(Sealed.shape, Sealed.shape.id), Sealed.shape.id
 Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`.
 
 ```text
-linked-shape-sync/5
-{"data":{"extends":{"id":"https://linked.cm/shape/field-notes/HalfSealed"},"generatedShapes":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://example.org/field/listed"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://example.org/field/Sealed"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://example.org/field/listed"}]}],"properties":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed","contains":b:true,"label":"listed","maxCount":n:1,"path":{"id":"https://example.org/field/listed"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.narrowed","label":"narrowed","maxCount":n:2,"maxLength":n:9,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/narrowed"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.stated","label":"stated","maxCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/stated"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.unlimited","label":"unlimited","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/unlimited"}}],"targetClass":{"id":"https://example.org/field/Sealed"}},"iri":"https://linked.cm/shape/field-notes/Sealed"}
+linked-shape-sync/6
+{"data":{"extends":{"id":"https://linked.cm/shape/field-notes/HalfSealed"},"generatedShapes":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://example.org/field/listed"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://example.org/field/Sealed"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://example.org/field/listed"}]}],"properties":[{"__id":"https://linked.cm/shape/field-notes/Sealed.listed","contains":b:true,"label":"listed","maxCount":n:0,"path":{"id":"https://example.org/field/listed"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.narrowed","label":"narrowed","maxCount":n:0,"maxLength":n:9,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/narrowed"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.stated","label":"stated","maxCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/stated"}},{"__id":"https://linked.cm/shape/field-notes/Sealed.unlimited","label":"unlimited","maxCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/unlimited"}}],"targetClass":{"id":"https://example.org/field/Sealed"}},"iri":"https://linked.cm/shape/field-notes/Sealed"}
 ```
 
-SHA-256: `de9c964ebc5ea1c9907ba5952e55f8f8b78a8de43c50273ea1c13a2be819e3b7`
+SHA-256: `e70a1c38cf06cbcf395c76b463fb2968850145a09d95a0f5c870ff27898291cc`
 
 #### `shape-hash.shapes/Resealed`
 
@@ -5250,11 +5321,11 @@ shapeSyncHash(buildNodeShapeData(Resealed.shape, Resealed.shape.id), Resealed.sh
 Registered after the built-in shapes: `Unsealed`, `Restated`, `Resealed`.
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"extends":{"id":"https://linked.cm/shape/field-notes/Restated"},"properties":[{"__id":"https://linked.cm/shape/field-notes/Resealed.unlimited","label":"unlimited","maxCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/unlimited"}}],"targetClass":{"id":"https://example.org/field/Resealed"}},"iri":"https://linked.cm/shape/field-notes/Resealed"}
 ```
 
-SHA-256: `d48f2bc769dcca944381e1b044968cf1939dcd26908d1f06bfa2f9817d33256a`
+SHA-256: `3ae9be2b23864e39ceb6b38c0aedd261002b8d7e0e133d11f7a7499b9c06f913`
 
 #### `shape-hash.shapes/Reopened`
 
@@ -5267,11 +5338,11 @@ shapeSyncHash(buildNodeShapeData(Reopened.shape, Reopened.shape.id), Reopened.sh
 Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`, `Reopened`.
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"extends":{"id":"https://linked.cm/shape/field-notes/Sealed"},"properties":[{"__id":"https://linked.cm/shape/field-notes/Reopened.stated","label":"stated","maxCount":n:0,"maxLength":n:4,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/stated"}}],"targetClass":{"id":"https://example.org/field/Reopened"}},"iri":"https://linked.cm/shape/field-notes/Reopened"}
 ```
 
-SHA-256: `6959caf36a97a55af43811ed21269e605688e6191ca9e40e217b52827d333ba6`
+SHA-256: `10342eeb82bcf8788a7fefbc5a4cea5c023429d407cec69f1198491e886de737`
 
 #### `shape-hash.shapes/core-Shape`
 
@@ -5282,11 +5353,11 @@ shapeSyncHash(buildNodeShapeData(Shape.shape, Shape.shape.id), Shape.shape.id)
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"properties":[{"__id":"https://linked.cm/shape/core/Shape.label","label":"label","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/2000/01/rdf-schema#label"}},{"__id":"https://linked.cm/shape/core/Shape.type","label":"type","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#type"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}}]},"iri":"https://linked.cm/shape/core/Shape"}
 ```
 
-SHA-256: `0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e`
+SHA-256: `fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9`
 
 #### `shape-hash.shapes/core-NodeShape`
 
@@ -5297,11 +5368,11 @@ shapeSyncHash(buildNodeShapeData(NodeShape.shape, NodeShape.shape.id), NodeShape
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"Represents a SHACL NodeShape; defines constraints for a class of RDF nodes. Links to multiple PropertyShapes. (schema, constraint, class validation)","generatedShapes":[{"__id":"https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"https://linked.cm/ont/core/generatedShape"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"http://www.w3.org/ns/shacl#NodeShape"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"https://linked.cm/ont/core/generatedShape"}]},{"__id":"https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"http://www.w3.org/ns/shacl#ignoredProperties"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"http://www.w3.org/ns/shacl#NodeShape"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"http://www.w3.org/ns/shacl#ignoredProperties"}]},{"__id":"https://linked.cm/shape/core/NodeShape.properties.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"http://www.w3.org/ns/shacl#property"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"http://www.w3.org/ns/shacl#NodeShape"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"http://www.w3.org/ns/shacl#property"}]}],"properties":[{"__id":"https://linked.cm/shape/core/NodeShape.andShapes","label":"andShapes","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#and"}},{"__id":"https://linked.cm/shape/core/NodeShape.class","label":"class","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#class"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/NodeShape.closed","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"closed","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#closed"}},{"__id":"https://linked.cm/shape/core/NodeShape.deactivated","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"deactivated","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#deactivated"}},{"__id":"https://linked.cm/shape/core/NodeShape.dependent","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"dependent","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/dependent"}},{"__id":"https://linked.cm/shape/core/NodeShape.description","label":"description","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/2000/01/rdf-schema#comment"}},{"__id":"https://linked.cm/shape/core/NodeShape.extends","label":"extends","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://linked.cm/ont/core/isExtending"},"valueShape":{"id":"https://linked.cm/shape/core/NodeShape"}},{"__id":"https://linked.cm/shape/core/NodeShape.generated","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"generated","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/generated"}},{"__id":"https://linked.cm/shape/core/NodeShape.generatedShapes","contains":b:true,"label":"generatedShapes","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"https://linked.cm/ont/core/generatedShape"},"valueShape":{"id":"https://linked.cm/shape/core/NodeShape"}},{"__id":"https://linked.cm/shape/core/NodeShape.ignoredProperties","contains":b:true,"label":"ignoredProperties","maxCount":n:1,"path":{"id":"http://www.w3.org/ns/shacl#ignoredProperties"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/core/NodeShape.message","label":"message","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#message"}},{"__id":"https://linked.cm/shape/core/NodeShape.name","label":"name","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#name"}},{"__id":"https://linked.cm/shape/core/NodeShape.notShape","label":"notShape","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#not"},"valueShape":{"id":"https://linked.cm/shape/core/NodeShape"}},{"__id":"https://linked.cm/shape/core/NodeShape.orShapes","label":"orShapes","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#or"}},{"__id":"https://linked.cm/shape/core/NodeShape.properties","contains":b:true,"label":"properties","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#property"},"valueShape":{"id":"https://linked.cm/shape/core/PropertyShape"}},{"__id":"https://linked.cm/shape/core/NodeShape.severity","label":"severity","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#severity"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/NodeShape.shapeHash","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"shapeHash","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/shapeHash"}},{"__id":"https://linked.cm/shape/core/NodeShape.sharedTargetClass","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"sharedTargetClass","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/sharedTargetClass"}},{"__id":"https://linked.cm/shape/core/NodeShape.targetClass","label":"targetClass","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#targetClass"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/NodeShape.targetNode","label":"targetNode","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#targetNode"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/NodeShape.targetObjectsOf","label":"targetObjectsOf","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#targetObjectsOf"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/NodeShape.targetSubjectsOf","label":"targetSubjectsOf","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#targetSubjectsOf"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/NodeShape.type","label":"type","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#type"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/NodeShape.xoneShapes","label":"xoneShapes","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#xone"}}],"targetClass":{"id":"http://www.w3.org/ns/shacl#NodeShape"}},"iri":"https://linked.cm/shape/core/NodeShape"}
 ```
 
-SHA-256: `4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c`
+SHA-256: `4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd`
 
 #### `shape-hash.shapes/core-PropertyShape`
 
@@ -5312,11 +5383,11 @@ shapeSyncHash(buildNodeShapeData(PropertyShape.shape, PropertyShape.shape.id), P
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)","generatedShapes":[{"__id":"https://linked.cm/shape/core/PropertyShape.in.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"http://www.w3.org/ns/shacl#in"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"http://www.w3.org/ns/shacl#PropertyShape"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"http://www.w3.org/ns/shacl#in"}]},{"__id":"https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"http://www.w3.org/ns/shacl#languageIn"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"http://www.w3.org/ns/shacl#PropertyShape"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"http://www.w3.org/ns/shacl#languageIn"}]},{"__id":"https://linked.cm/shape/core/PropertyShape.properties.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"http://www.w3.org/ns/shacl#property"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"http://www.w3.org/ns/shacl#PropertyShape"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"http://www.w3.org/ns/shacl#property"}]}],"properties":[{"__id":"https://linked.cm/shape/core/PropertyShape.class","label":"class","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#class"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.contains","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"contains","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/contains"}},{"__id":"https://linked.cm/shape/core/PropertyShape.datatype","label":"datatype","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#datatype"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.deactivated","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"deactivated","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#deactivated"}},{"__id":"https://linked.cm/shape/core/PropertyShape.defaultValue","label":"defaultValue","maxCount":n:1,"path":{"id":"http://www.w3.org/ns/shacl#defaultValue"}},{"__id":"https://linked.cm/shape/core/PropertyShape.description","label":"description","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#description"}},{"__id":"https://linked.cm/shape/core/PropertyShape.disjoint","label":"disjoint","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#disjoint"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.displayHidden","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"displayHidden","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/displayHidden"}},{"__id":"https://linked.cm/shape/core/PropertyShape.displayRank","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"displayRank","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/displayRank"}},{"__id":"https://linked.cm/shape/core/PropertyShape.equalsConstraint","label":"equalsConstraint","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#equals"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.flags","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"flags","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#flags"}},{"__id":"https://linked.cm/shape/core/PropertyShape.group","label":"group","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#group"},"valueShape":{"id":"https://linked.cm/shape/core/PropertyGroup"}},{"__id":"https://linked.cm/shape/core/PropertyShape.hasValue","label":"hasValue","maxCount":n:1,"path":{"id":"http://www.w3.org/ns/shacl#hasValue"}},{"__id":"https://linked.cm/shape/core/PropertyShape.in","contains":b:true,"label":"in","maxCount":n:1,"path":{"id":"http://www.w3.org/ns/shacl#in"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/core/PropertyShape.languageIn","contains":b:true,"label":"languageIn","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#languageIn"},"valueShape":{"id":"https://linked.cm/shape/core/List"}},{"__id":"https://linked.cm/shape/core/PropertyShape.lessThan","label":"lessThan","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#lessThan"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.lessThanOrEquals","label":"lessThanOrEquals","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#lessThanOrEquals"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.maxCount","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"maxCount","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#maxCount"}},{"__id":"https://linked.cm/shape/core/PropertyShape.maxExclusive","label":"maxExclusive","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#maxExclusive"}},{"__id":"https://linked.cm/shape/core/PropertyShape.maxInclusive","label":"maxInclusive","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#maxInclusive"}},{"__id":"https://linked.cm/shape/core/PropertyShape.maxLength","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"maxLength","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#maxLength"}},{"__id":"https://linked.cm/shape/core/PropertyShape.message","label":"message","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#message"}},{"__id":"https://linked.cm/shape/core/PropertyShape.minCount","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"minCount","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#minCount"}},{"__id":"https://linked.cm/shape/core/PropertyShape.minExclusive","label":"minExclusive","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#minExclusive"}},{"__id":"https://linked.cm/shape/core/PropertyShape.minInclusive","label":"minInclusive","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#minInclusive"}},{"__id":"https://linked.cm/shape/core/PropertyShape.minLength","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"minLength","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#minLength"}},{"__id":"https://linked.cm/shape/core/PropertyShape.name","label":"name","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#name"}},{"__id":"https://linked.cm/shape/core/PropertyShape.nodeKind","label":"nodeKind","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#nodeKind"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.order","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"order","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#order"}},{"__id":"https://linked.cm/shape/core/PropertyShape.path","label":"path","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#path"}},{"__id":"https://linked.cm/shape/core/PropertyShape.pattern","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"pattern","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#pattern"}},{"__id":"https://linked.cm/shape/core/PropertyShape.properties","contains":b:true,"label":"properties","nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#property"},"valueShape":{"id":"https://linked.cm/shape/core/PropertyShape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.qualifiedMaxCount","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"qualifiedMaxCount","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#qualifiedMaxCount"}},{"__id":"https://linked.cm/shape/core/PropertyShape.qualifiedMinCount","datatype":{"id":"http://www.w3.org/2001/XMLSchema#integer"},"label":"qualifiedMinCount","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#qualifiedMinCount"}},{"__id":"https://linked.cm/shape/core/PropertyShape.qualifiedValueShape","label":"qualifiedValueShape","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#qualifiedValueShape"},"valueShape":{"id":"https://linked.cm/shape/core/NodeShape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.severity","label":"severity","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#severity"},"valueShape":{"id":"https://linked.cm/shape/core/Shape"}},{"__id":"https://linked.cm/shape/core/PropertyShape.uniqueLang","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"uniqueLang","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#uniqueLang"}},{"__id":"https://linked.cm/shape/core/PropertyShape.valueShape","label":"valueShape","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/shacl#node"},"valueShape":{"id":"https://linked.cm/shape/core/NodeShape"}}],"targetClass":{"id":"http://www.w3.org/ns/shacl#PropertyShape"}},"iri":"https://linked.cm/shape/core/PropertyShape"}
 ```
 
-SHA-256: `fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25`
+SHA-256: `86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa`
 
 #### `shape-hash.shapes/core-List`
 
@@ -5327,11 +5398,11 @@ shapeSyncHash(buildNodeShapeData(List.shape, List.shape.id), List.shape.id)
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"generatedShapes":[{"__id":"https://linked.cm/shape/core/List.rest.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/List.rest.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#List"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"}]}],"properties":[{"__id":"https://linked.cm/shape/core/List.first","label":"first","maxCount":n:1,"path":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#first"}},{"__id":"https://linked.cm/shape/core/List.rest","contains":b:true,"label":"rest","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"},"valueShape":{"id":"https://linked.cm/shape/core/List"}}],"targetClass":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#List"}},"iri":"https://linked.cm/shape/core/List"}
 ```
 
-SHA-256: `f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1`
+SHA-256: `75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2`
 
 #### `shape-hash.shapes/core-PathNode`
 
@@ -5342,11 +5413,11 @@ shapeSyncHash(buildNodeShapeData(PathNode.shape, PathNode.shape.id), PathNode.sh
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"generatedShapes":[{"__id":"https://linked.cm/shape/core/PathNode.alternativePath.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"http://www.w3.org/ns/shacl#alternativePath"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"https://linked.cm/ont/core/PathNode"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"http://www.w3.org/ns/shacl#alternativePath"}]}],"properties":[{"__id":"https://linked.cm/shape/core/PathNode.alternativePath","contains":b:true,"label":"alternativePath","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#alternativePath"},"valueShape":{"id":"https://linked.cm/shape/core/PathList"}},{"__id":"https://linked.cm/shape/core/PathNode.inversePath","label":"inversePath","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#inversePath"}},{"__id":"https://linked.cm/shape/core/PathNode.oneOrMorePath","label":"oneOrMorePath","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#oneOrMorePath"}},{"__id":"https://linked.cm/shape/core/PathNode.zeroOrMorePath","label":"zeroOrMorePath","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#zeroOrMorePath"}},{"__id":"https://linked.cm/shape/core/PathNode.zeroOrOnePath","label":"zeroOrOnePath","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/ns/shacl#zeroOrOnePath"}}],"targetClass":{"id":"https://linked.cm/ont/core/PathNode"}},"iri":"https://linked.cm/shape/core/PathNode"}
 ```
 
-SHA-256: `d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff`
+SHA-256: `9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2`
 
 #### `shape-hash.shapes/core-PathList`
 
@@ -5357,11 +5428,11 @@ shapeSyncHash(buildNodeShapeData(PathList.shape, PathList.shape.id), PathList.sh
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"generatedShapes":[{"__id":"https://linked.cm/shape/core/PathList.rest.singleOwner","generated":b:true,"properties":[{"__id":"https://linked.cm/shape/core/PathList.rest.singleOwner.owners","label":"owners","path":{"inversePath":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"},"shape":c:"https://linked.cm/shape/core/PathNode"},"qualifiedMaxCount":n:1,"qualifiedValueShape":{"class":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#List"},"shape":c:"https://linked.cm/shape/core/NodeShape"}}],"targetObjectsOf":[{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"}]}],"properties":[{"__id":"https://linked.cm/shape/core/PathList.first","label":"first","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#first"}},{"__id":"https://linked.cm/shape/core/PathList.rest","contains":b:true,"label":"rest","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#BlankNodeOrIRI"},"path":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest"},"valueShape":{"id":"https://linked.cm/shape/core/PathList"}}],"sharedTargetClass":b:true,"targetClass":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#List"}},"iri":"https://linked.cm/shape/core/PathList"}
 ```
 
-SHA-256: `0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c`
+SHA-256: `0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c`
 
 #### `shape-hash.shapes/core-PropertyGroup`
 
@@ -5372,11 +5443,11 @@ shapeSyncHash(buildNodeShapeData(PropertyGroup.shape, PropertyGroup.shape.id), P
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)","properties":[{"__id":"https://linked.cm/shape/core/PropertyGroup.description","label":"description","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/2000/01/rdf-schema#comment"}},{"__id":"https://linked.cm/shape/core/PropertyGroup.order","datatype":{"id":"http://www.w3.org/2001/XMLSchema#decimal"},"label":"order","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://www.w3.org/ns/shacl#order"}}],"targetClass":{"id":"http://www.w3.org/ns/shacl#PropertyGroup"}},"iri":"https://linked.cm/shape/core/PropertyGroup"}
 ```
 
-SHA-256: `a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd`
+SHA-256: `c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57`
 
 #### `shape-hash.shapes/core-OntologySync`
 
@@ -5387,11 +5458,11 @@ shapeSyncHash(buildNodeShapeData(OntologySync.shape, OntologySync.shape.id), Ont
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"The combined hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph. (ontology sync)","properties":[{"__id":"https://linked.cm/shape/core/OntologySync.ontologyHash","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"ontologyHash","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/ontologyHash"}}],"targetClass":{"id":"https://linked.cm/ont/core/OntologySync"}},"iri":"https://linked.cm/shape/core/OntologySync"}
 ```
 
-SHA-256: `689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98`
+SHA-256: `018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658`
 
 #### `shape-hash.shapes/core-NamedGraph`
 
@@ -5402,11 +5473,11 @@ shapeSyncHash(buildNodeShapeData(NamedGraph.shape, NamedGraph.shape.id), NamedGr
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)","properties":[{"__id":"https://linked.cm/shape/core/NamedGraph.attributedTo","label":"attributedTo","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/prov#wasAttributedTo"}},{"__id":"https://linked.cm/shape/core/NamedGraph.contentHash","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"contentHash","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/contentHash"}},{"__id":"https://linked.cm/shape/core/NamedGraph.feedsHierarchy","datatype":{"id":"http://www.w3.org/2001/XMLSchema#boolean"},"label":"feedsHierarchy","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/feedsHierarchy"}},{"__id":"https://linked.cm/shape/core/NamedGraph.modified","datatype":{"id":"http://www.w3.org/2001/XMLSchema#dateTime"},"label":"modified","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://purl.org/dc/terms/modified"}},{"__id":"https://linked.cm/shape/core/NamedGraph.name","label":"name","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#IRI"},"path":{"id":"http://www.w3.org/ns/sparql-service-description#name"}},{"__id":"https://linked.cm/shape/core/NamedGraph.sources","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"sources","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"http://purl.org/dc/terms/source"}}],"targetClass":{"id":"http://www.w3.org/ns/sparql-service-description#NamedGraph"}},"iri":"https://linked.cm/shape/core/NamedGraph"}
 ```
 
-SHA-256: `b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174`
+SHA-256: `a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce`
 
 #### `shape-hash.shapes/core-OntologyGraph`
 
@@ -5417,11 +5488,11 @@ shapeSyncHash(buildNodeShapeData(OntologyGraph.shape, OntologyGraph.shape.id), O
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"The registry record of a package's ontology graph. (graph registry, ontology graph)","extends":{"id":"https://linked.cm/shape/core/NamedGraph"},"properties":[{"__id":"https://linked.cm/shape/core/OntologyGraph.package","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"package","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/package"}},{"__id":"https://linked.cm/shape/core/OntologyGraph.packageHashes","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"packageHashes","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/packageHash"}},{"__id":"https://linked.cm/shape/core/OntologyGraph.version","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"version","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/version"}}],"targetClass":{"id":"https://linked.cm/ont/core/OntologyGraph"}},"iri":"https://linked.cm/shape/core/OntologyGraph"}
 ```
 
-SHA-256: `b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8`
+SHA-256: `192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923`
 
 #### `shape-hash.shapes/core-ShapesGraph`
 
@@ -5432,11 +5503,11 @@ shapeSyncHash(buildNodeShapeData(ShapesGraph.shape, ShapesGraph.shape.id), Shape
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"The registry record of a package's shapes graph. (graph registry, shapes graph)","extends":{"id":"https://linked.cm/shape/core/NamedGraph"},"properties":[{"__id":"https://linked.cm/shape/core/ShapesGraph.package","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"package","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/package"}},{"__id":"https://linked.cm/shape/core/ShapesGraph.packageHashes","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"packageHashes","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/packageHash"}},{"__id":"https://linked.cm/shape/core/ShapesGraph.version","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"version","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/version"}}],"targetClass":{"id":"https://linked.cm/ont/core/ShapesGraph"}},"iri":"https://linked.cm/shape/core/ShapesGraph"}
 ```
 
-SHA-256: `2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2`
+SHA-256: `db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff`
 
 #### `shape-hash.shapes/core-ComponentsGraph`
 
@@ -5447,11 +5518,11 @@ shapeSyncHash(buildNodeShapeData(ComponentsGraph.shape, ComponentsGraph.shape.id
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"The registry record of a package's component index graph. (graph registry, components graph)","extends":{"id":"https://linked.cm/shape/core/NamedGraph"},"properties":[{"__id":"https://linked.cm/shape/core/ComponentsGraph.commit","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"commit","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/commit"}},{"__id":"https://linked.cm/shape/core/ComponentsGraph.package","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"package","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/package"}},{"__id":"https://linked.cm/shape/core/ComponentsGraph.version","datatype":{"id":"http://www.w3.org/2001/XMLSchema#string"},"label":"version","maxCount":n:1,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://linked.cm/ont/core/version"}}],"targetClass":{"id":"https://linked.cm/ont/core/ComponentsGraph"}},"iri":"https://linked.cm/shape/core/ComponentsGraph"}
 ```
 
-SHA-256: `8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4`
+SHA-256: `ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350`
 
 #### `shape-hash.shapes/core-DraftGraph`
 
@@ -5462,11 +5533,11 @@ shapeSyncHash(buildNodeShapeData(DraftGraph.shape, DraftGraph.shape.id), DraftGr
 ```
 
 ```text
-linked-shape-sync/5
+linked-shape-sync/6
 {"data":{"description":"The registry record of a draft graph a dataset owns. (graph registry, draft graph)","extends":{"id":"https://linked.cm/shape/core/NamedGraph"},"properties":[],"targetClass":{"id":"https://linked.cm/ont/core/DraftGraph"}},"iri":"https://linked.cm/shape/core/DraftGraph"}
 ```
 
-SHA-256: `92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826`
+SHA-256: `c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf`
 
 ## shape-sync.data
 
@@ -5536,7 +5607,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -5659,7 +5730,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "e437b88cda6bae606acac327b7d1aaff259ecc28e319123fbbc56509abd4cd2a"
+    "shapeHash": "ed5c7a336556ee8ab6d37771466e2eb59bb9546d7f4ea458bf8cca9136f3fdc1"
   }
 }
 ```
@@ -5706,7 +5777,7 @@ Task 1 sends:
         {
           "__id": "https://linked.cm/shape/field-notes/Entry.code",
           "path": {
-            "@id": "field:code"
+            "@id": "https://example.org/field/code"
           },
           "label": "code",
           "nodeKind": {
@@ -5726,7 +5797,8 @@ Task 1 sends:
           "displayRank": 1,
           "minLength": 4,
           "maxLength": 12,
-          "pattern": "^[a-z]{2}-\\d+$"
+          "pattern": "^[a-z]{2}-\\d+$",
+          "flags": "i"
         },
         {
           "__id": "https://linked.cm/shape/field-notes/Entry.createdAt",
@@ -5767,7 +5839,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "136bd0ddbf2491741b2514d1ba91db0b4acf00569a4eac19ffe50cca779b3df0"
+    "shapeHash": "6db9d376b2d751fc637614a0fbcf0de1380c3b2dfe45211193937265d2b78864"
   }
 }
 ```
@@ -6259,7 +6331,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "c86b1ddc9b861750af3a2059335777649006df049016aef3f36873a9b4381115"
+    "shapeHash": "48a47968435dd8f3c8182d483669ae8b2d84406ce7da66f57cdb2f71ad81880e"
   }
 }
 ```
@@ -6348,7 +6420,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "5b341d796ea327a6b117d5ec6e376f870f6a5d43aa61c949c0344c07c4703095"
+    "shapeHash": "64ba0ba83d3f52e66988d1a365c8c9cadadffc310a12ddfd463f7e86bf921a75"
   }
 }
 ```
@@ -6400,7 +6472,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "52f796ca98d711ca9f73a116798cd608aefb07fe48a9b0d47380475088cf5906"
+    "shapeHash": "62d1a307f3cb4cbc53acc042d07f21e929fe38ebc91537e0d74c622251f1ac6c"
   }
 }
 ```
@@ -6458,7 +6530,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "410cc6ffffcc944a786cbdadc55a1c53f8ffb044eb9e5093a7cd5acc3ad3d8fd"
+    "shapeHash": "d92afc5c3d25d285a48bb20bb64a7f0af072ca8107381216533c356b8c33183f"
   }
 }
 ```
@@ -6513,7 +6585,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "6b806b9a8b3855662bb729b6031d3f91a2588ef07cbd67648ec977b347ac8584"
+    "shapeHash": "9c3e1828eb418c2c9387af621f770d01ea9167bf1422a315d356046b54cf984d"
   }
 }
 ```
@@ -6569,7 +6641,7 @@ Task 1 sends:
         {
           "__id": "https://linked.cm/shape/field-notes/Trail.prefixed",
           "path": {
-            "@id": "field:prefixed"
+            "@id": "https://example.org/field/prefixed"
           },
           "label": "prefixed",
           "nodeKind": {
@@ -6582,11 +6654,11 @@ Task 1 sends:
           "path": {
             "__shape": "https://linked.cm/shape/core/PathList",
             "first": {
-              "@id": "field:a"
+              "@id": "https://example.org/field/a"
             },
             "rest": {
               "first": {
-                "@id": "field:b"
+                "@id": "https://example.org/field/b"
               },
               "rest": {
                 "@id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"
@@ -6630,17 +6702,17 @@ Task 1 sends:
             "__shape": "https://linked.cm/shape/core/PathNode",
             "alternativePath": {
               "first": {
-                "@id": "field:a"
+                "@id": "https://example.org/field/a"
               },
               "rest": {
                 "first": {
                   "__shape": "https://linked.cm/shape/core/PathList",
                   "first": {
-                    "@id": "field:b"
+                    "@id": "https://example.org/field/b"
                   },
                   "rest": {
                     "first": {
-                      "@id": "field:c"
+                      "@id": "https://example.org/field/c"
                     },
                     "rest": {
                       "@id": "http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"
@@ -6663,7 +6735,7 @@ Task 1 sends:
           "path": {
             "__shape": "https://linked.cm/shape/core/PathNode",
             "inversePath": {
-              "@id": "field:next"
+              "@id": "https://example.org/field/next"
             }
           },
           "label": "previous",
@@ -6679,7 +6751,7 @@ Task 1 sends:
           "path": {
             "__shape": "https://linked.cm/shape/core/PathNode",
             "zeroOrMorePath": {
-              "@id": "field:next"
+              "@id": "https://example.org/field/next"
             }
           },
           "label": "zeroOrMore",
@@ -6695,7 +6767,7 @@ Task 1 sends:
           "path": {
             "__shape": "https://linked.cm/shape/core/PathNode",
             "oneOrMorePath": {
-              "@id": "field:next"
+              "@id": "https://example.org/field/next"
             }
           },
           "label": "oneOrMore",
@@ -6711,7 +6783,7 @@ Task 1 sends:
           "path": {
             "__shape": "https://linked.cm/shape/core/PathNode",
             "zeroOrOnePath": {
-              "@id": "field:next"
+              "@id": "https://example.org/field/next"
             }
           },
           "label": "zeroOrOne",
@@ -6730,13 +6802,13 @@ Task 1 sends:
               "__shape": "https://linked.cm/shape/core/PathNode",
               "alternativePath": {
                 "first": {
-                  "@id": "field:a"
+                  "@id": "https://example.org/field/a"
                 },
                 "rest": {
                   "first": {
                     "__shape": "https://linked.cm/shape/core/PathNode",
                     "inversePath": {
-                      "@id": "field:b"
+                      "@id": "https://example.org/field/b"
                     }
                   },
                   "rest": {
@@ -6842,7 +6914,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "175606bf67544ec0bc392a78ad0cc094825aa1662c167a686fa60bc39cde4252"
+    "shapeHash": "820941e24186e11737c616359aee4f060811d6e2b74f3c3ac7011575f35f42a8"
   }
 }
 ```
@@ -7038,7 +7110,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "61fb5e78088a3ec2fb6a5c8497467faca94ad01379339620bae46ba7678d8a44"
+    "shapeHash": "32cf24db12f88dadfeef7d391fa91b3689784f401922b385f5b80a45dd32b996"
   }
 }
 ```
@@ -7093,7 +7165,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "f6f22d16e5d44b632b99d477cf130792bdc428b67fe7bfe6393231e0761c8d03"
+    "shapeHash": "52a6d65a358d18941d95bd1b44e78dfb45d5adeeeecc0ee184768f7fa3dab306"
   }
 }
 ```
@@ -7184,7 +7256,7 @@ Answer: `[]`
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -7271,7 +7343,7 @@ Answer: `[]`
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -7304,7 +7376,7 @@ Task 1 sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"}]`
+Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"}]`
 
 #### `shape-sync.one/changed`
 
@@ -7388,7 +7460,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"0000000
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -7477,7 +7549,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic"}]`
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -7564,7 +7636,7 @@ Answer: `null`
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -7597,7 +7669,7 @@ Task 1 sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"}]`
+Answer: `[{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"}]`
 
 ```json
 {
@@ -7651,7 +7723,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"474a9
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -7720,7 +7792,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -7823,7 +7895,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"
+    "shapeHash": "fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"
   }
 }
 ```
@@ -8266,7 +8338,7 @@ Task 2 sends:
         }
       ]
     },
-    "shapeHash": "4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"
+    "shapeHash": "4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"
   }
 }
 ```
@@ -8892,7 +8964,7 @@ Task 3 sends:
         }
       ]
     },
-    "shapeHash": "fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"
+    "shapeHash": "86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"
   }
 }
 ```
@@ -8984,7 +9056,7 @@ Task 4 sends:
         }
       ]
     },
-    "shapeHash": "f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"
+    "shapeHash": "75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"
   }
 }
 ```
@@ -9112,7 +9184,7 @@ Task 5 sends:
         }
       ]
     },
-    "shapeHash": "d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"
+    "shapeHash": "9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"
   }
 }
 ```
@@ -9208,7 +9280,7 @@ Task 6 sends:
         }
       ]
     },
-    "shapeHash": "0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"
+    "shapeHash": "0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"
   }
 }
 ```
@@ -9268,7 +9340,7 @@ Task 7 sends:
         }
       ]
     },
-    "shapeHash": "a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"
+    "shapeHash": "c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"
   }
 }
 ```
@@ -9317,7 +9389,7 @@ Task 8 sends:
         }
       ]
     },
-    "shapeHash": "689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"
+    "shapeHash": "018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"
   }
 }
 ```
@@ -9429,7 +9501,7 @@ Task 9 sends:
         }
       ]
     },
-    "shapeHash": "b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"
+    "shapeHash": "a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"
   }
 }
 ```
@@ -9508,7 +9580,7 @@ Task 10 sends:
         }
       ]
     },
-    "shapeHash": "b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"
+    "shapeHash": "192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"
   }
 }
 ```
@@ -9587,7 +9659,7 @@ Task 11 sends:
         }
       ]
     },
-    "shapeHash": "2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"
+    "shapeHash": "db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"
   }
 }
 ```
@@ -9667,7 +9739,7 @@ Task 12 sends:
         }
       ]
     },
-    "shapeHash": "8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"
+    "shapeHash": "ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"
   }
 }
 ```
@@ -9704,7 +9776,7 @@ Task 13 sends:
     "properties": {
       "@list": []
     },
-    "shapeHash": "92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"
+    "shapeHash": "c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"
   }
 }
 ```
@@ -9763,7 +9835,7 @@ Task 14 sends:
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -9876,7 +9948,7 @@ Task 15 sends:
         }
       ]
     },
-    "shapeHash": "e437b88cda6bae606acac327b7d1aaff259ecc28e319123fbbc56509abd4cd2a"
+    "shapeHash": "ed5c7a336556ee8ab6d37771466e2eb59bb9546d7f4ea458bf8cca9136f3fdc1"
   }
 }
 ```
@@ -9923,7 +9995,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"},{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"e437b88cda6bae606acac327b7d1aaff259ecc28e319123fbbc56509abd4cd2a"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"},{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"ed5c7a336556ee8ab6d37771466e2eb59bb9546d7f4ea458bf8cca9136f3fdc1"}]`
 
 No tasks.
 
@@ -9969,7 +10041,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"0000000000000000000000000000000000000000000000000000000000000000"},{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"e437b88cda6bae606acac327b7d1aaff259ecc28e319123fbbc56509abd4cd2a"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"0000000000000000000000000000000000000000000000000000000000000000"},{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"ed5c7a336556ee8ab6d37771466e2eb59bb9546d7f4ea458bf8cca9136f3fdc1"}]`
 
 Task 1 sends:
 
@@ -10025,7 +10097,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -10074,7 +10146,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"0000000000000000000000000000000000000000000000000000000000000000"},{"id":"https://linked.cm/shape/field-notes/SubTopic"},{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"}]`
+Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"0000000000000000000000000000000000000000000000000000000000000000"},{"id":"https://linked.cm/shape/field-notes/SubTopic"},{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"}]`
 
 Task 1 sends:
 
@@ -10184,7 +10256,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "e437b88cda6bae606acac327b7d1aaff259ecc28e319123fbbc56509abd4cd2a"
+    "shapeHash": "ed5c7a336556ee8ab6d37771466e2eb59bb9546d7f4ea458bf8cca9136f3fdc1"
   }
 }
 ```
@@ -10232,7 +10304,7 @@ Task 2 sends:
         }
       ]
     },
-    "shapeHash": "410cc6ffffcc944a786cbdadc55a1c53f8ffb044eb9e5093a7cd5acc3ad3d8fd"
+    "shapeHash": "d92afc5c3d25d285a48bb20bb64a7f0af072ca8107381216533c356b8c33183f"
   }
 }
 ```
@@ -10274,7 +10346,7 @@ Task 3 sends:
         }
       ]
     },
-    "shapeHash": "52f796ca98d711ca9f73a116798cd608aefb07fe48a9b0d47380475088cf5906"
+    "shapeHash": "62d1a307f3cb4cbc53acc042d07f21e929fe38ebc91537e0d74c622251f1ac6c"
   }
 }
 ```
@@ -10333,7 +10405,7 @@ Task 4 sends:
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -10379,7 +10451,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"}]`
 
 No tasks.
 
@@ -10424,7 +10496,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"},{"id":"https://linked.cm/shape/field-notes/Gone","shapeHash":"0000000000000000000000000000000000000000000000000000000000000000"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"},{"id":"https://linked.cm/shape/field-notes/Gone","shapeHash":"0000000000000000000000000000000000000000000000000000000000000000"}]`
 
 No tasks.
 
@@ -10488,7 +10560,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"
+    "shapeHash": "fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"
   }
 }
 ```
@@ -10931,7 +11003,7 @@ Task 2 sends:
         }
       ]
     },
-    "shapeHash": "4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"
+    "shapeHash": "4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"
   }
 }
 ```
@@ -11557,7 +11629,7 @@ Task 3 sends:
         }
       ]
     },
-    "shapeHash": "fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"
+    "shapeHash": "86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"
   }
 }
 ```
@@ -11649,7 +11721,7 @@ Task 4 sends:
         }
       ]
     },
-    "shapeHash": "f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"
+    "shapeHash": "75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"
   }
 }
 ```
@@ -11777,7 +11849,7 @@ Task 5 sends:
         }
       ]
     },
-    "shapeHash": "d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"
+    "shapeHash": "9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"
   }
 }
 ```
@@ -11873,7 +11945,7 @@ Task 6 sends:
         }
       ]
     },
-    "shapeHash": "0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"
+    "shapeHash": "0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"
   }
 }
 ```
@@ -11933,7 +12005,7 @@ Task 7 sends:
         }
       ]
     },
-    "shapeHash": "a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"
+    "shapeHash": "c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"
   }
 }
 ```
@@ -11982,7 +12054,7 @@ Task 8 sends:
         }
       ]
     },
-    "shapeHash": "689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"
+    "shapeHash": "018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"
   }
 }
 ```
@@ -12094,7 +12166,7 @@ Task 9 sends:
         }
       ]
     },
-    "shapeHash": "b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"
+    "shapeHash": "a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"
   }
 }
 ```
@@ -12173,7 +12245,7 @@ Task 10 sends:
         }
       ]
     },
-    "shapeHash": "b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"
+    "shapeHash": "192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"
   }
 }
 ```
@@ -12252,7 +12324,7 @@ Task 11 sends:
         }
       ]
     },
-    "shapeHash": "2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"
+    "shapeHash": "db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"
   }
 }
 ```
@@ -12332,7 +12404,7 @@ Task 12 sends:
         }
       ]
     },
-    "shapeHash": "8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"
+    "shapeHash": "ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"
   }
 }
 ```
@@ -12369,7 +12441,7 @@ Task 13 sends:
     "properties": {
       "@list": []
     },
-    "shapeHash": "92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"
+    "shapeHash": "c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"
   }
 }
 ```
@@ -12411,7 +12483,7 @@ Task 14 sends:
         }
       ]
     },
-    "shapeHash": "52f796ca98d711ca9f73a116798cd608aefb07fe48a9b0d47380475088cf5906"
+    "shapeHash": "62d1a307f3cb4cbc53acc042d07f21e929fe38ebc91537e0d74c622251f1ac6c"
   }
 }
 ```
@@ -12462,7 +12534,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"},{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"e437b88cda6bae606acac327b7d1aaff259ecc28e319123fbbc56509abd4cd2a"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"},{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"ed5c7a336556ee8ab6d37771466e2eb59bb9546d7f4ea458bf8cca9136f3fdc1"}]`
 
 ```json
 {
@@ -12562,7 +12634,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"},{"id":"https://acme.example.org/shape/acme-inventory/Part","shapeHash":"52f796ca98d711ca9f73a116798cd608aefb07fe48a9b0d47380475088cf5906"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"},{"id":"https://acme.example.org/shape/acme-inventory/Part","shapeHash":"62d1a307f3cb4cbc53acc042d07f21e929fe38ebc91537e0d74c622251f1ac6c"}]`
 
 ```json
 {
@@ -12646,7 +12718,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"}]`
 
 ```json
 {
@@ -12703,7 +12775,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"},{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"}]`
 
 No tasks.
 
@@ -12748,7 +12820,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"}]`
 
 ```json
 {
@@ -12816,7 +12888,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -12909,7 +12981,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"
+    "shapeHash": "fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"
   }
 }
 ```
@@ -13352,7 +13424,7 @@ Task 2 sends:
         }
       ]
     },
-    "shapeHash": "4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"
+    "shapeHash": "4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"
   }
 }
 ```
@@ -13978,7 +14050,7 @@ Task 3 sends:
         }
       ]
     },
-    "shapeHash": "fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"
+    "shapeHash": "86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"
   }
 }
 ```
@@ -14070,7 +14142,7 @@ Task 4 sends:
         }
       ]
     },
-    "shapeHash": "f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"
+    "shapeHash": "75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"
   }
 }
 ```
@@ -14198,7 +14270,7 @@ Task 5 sends:
         }
       ]
     },
-    "shapeHash": "d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"
+    "shapeHash": "9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"
   }
 }
 ```
@@ -14294,7 +14366,7 @@ Task 6 sends:
         }
       ]
     },
-    "shapeHash": "0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"
+    "shapeHash": "0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"
   }
 }
 ```
@@ -14354,7 +14426,7 @@ Task 7 sends:
         }
       ]
     },
-    "shapeHash": "a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"
+    "shapeHash": "c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"
   }
 }
 ```
@@ -14403,7 +14475,7 @@ Task 8 sends:
         }
       ]
     },
-    "shapeHash": "689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"
+    "shapeHash": "018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"
   }
 }
 ```
@@ -14515,7 +14587,7 @@ Task 9 sends:
         }
       ]
     },
-    "shapeHash": "b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"
+    "shapeHash": "a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"
   }
 }
 ```
@@ -14594,7 +14666,7 @@ Task 10 sends:
         }
       ]
     },
-    "shapeHash": "b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"
+    "shapeHash": "192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"
   }
 }
 ```
@@ -14673,7 +14745,7 @@ Task 11 sends:
         }
       ]
     },
-    "shapeHash": "2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"
+    "shapeHash": "db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"
   }
 }
 ```
@@ -14753,7 +14825,7 @@ Task 12 sends:
         }
       ]
     },
-    "shapeHash": "8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"
+    "shapeHash": "ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"
   }
 }
 ```
@@ -14790,7 +14862,7 @@ Task 13 sends:
     "properties": {
       "@list": []
     },
-    "shapeHash": "92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"
+    "shapeHash": "c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"
   }
 }
 ```
@@ -14849,7 +14921,7 @@ Task 14 sends:
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -14990,7 +15062,7 @@ Task 1 sends:
 
 Answer: `[]`
 
-Task 1 fails: negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation.
+Task 1 fails: The shape https://linked.cm/shape/field-notes/Route cannot be stored: negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation.
 
 #### `shape-sync.failures/negated-path-all`
 
@@ -15039,7 +15111,7 @@ Answer: `[]`
 Refused:
 
 ```text
-negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation.
+The shape https://linked.cm/shape/field-notes/Route cannot be stored: negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation.
 ```
 
 #### `shape-sync.failures/negated-path-force`
@@ -15102,7 +15174,7 @@ Task 1 sends:
         }
       ]
     },
-    "shapeHash": "0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"
+    "shapeHash": "fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"
   }
 }
 ```
@@ -15545,7 +15617,7 @@ Task 2 sends:
         }
       ]
     },
-    "shapeHash": "4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"
+    "shapeHash": "4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"
   }
 }
 ```
@@ -16171,7 +16243,7 @@ Task 3 sends:
         }
       ]
     },
-    "shapeHash": "fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"
+    "shapeHash": "86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"
   }
 }
 ```
@@ -16263,7 +16335,7 @@ Task 4 sends:
         }
       ]
     },
-    "shapeHash": "f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"
+    "shapeHash": "75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"
   }
 }
 ```
@@ -16391,7 +16463,7 @@ Task 5 sends:
         }
       ]
     },
-    "shapeHash": "d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"
+    "shapeHash": "9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"
   }
 }
 ```
@@ -16487,7 +16559,7 @@ Task 6 sends:
         }
       ]
     },
-    "shapeHash": "0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"
+    "shapeHash": "0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"
   }
 }
 ```
@@ -16547,7 +16619,7 @@ Task 7 sends:
         }
       ]
     },
-    "shapeHash": "a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"
+    "shapeHash": "c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"
   }
 }
 ```
@@ -16596,7 +16668,7 @@ Task 8 sends:
         }
       ]
     },
-    "shapeHash": "689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"
+    "shapeHash": "018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"
   }
 }
 ```
@@ -16708,7 +16780,7 @@ Task 9 sends:
         }
       ]
     },
-    "shapeHash": "b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"
+    "shapeHash": "a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"
   }
 }
 ```
@@ -16787,7 +16859,7 @@ Task 10 sends:
         }
       ]
     },
-    "shapeHash": "b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"
+    "shapeHash": "192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"
   }
 }
 ```
@@ -16866,7 +16938,7 @@ Task 11 sends:
         }
       ]
     },
-    "shapeHash": "2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"
+    "shapeHash": "db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"
   }
 }
 ```
@@ -16946,7 +17018,7 @@ Task 12 sends:
         }
       ]
     },
-    "shapeHash": "8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"
+    "shapeHash": "ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"
   }
 }
 ```
@@ -16983,14 +17055,14 @@ Task 13 sends:
     "properties": {
       "@list": []
     },
-    "shapeHash": "92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"
+    "shapeHash": "c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"
   }
 }
 ```
 
 Task 14 sends nothing.
 
-Task 14 fails: negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation.
+Task 14 fails: The shape https://linked.cm/shape/field-notes/Route cannot be stored: negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation.
 
 #### `shape-sync.failures/read-fails`
 
@@ -17206,7 +17278,7 @@ Answer: `[]`
         }
       ]
     },
-    "shapeHash": "474a960e5b8efaae6a77f1bf8b581a80ff79437dad3245b11beaa8b8af356318"
+    "shapeHash": "3da22851698a7e0e572ab55ea7e28bc1e2c85bcf87d46f964d2e0072fce500be"
   }
 }
 ```
@@ -17258,7 +17330,7 @@ Planning sends:
 }
 ```
 
-Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"}]`
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9efa5122905d1db2df9c73959c301dde1dcf90f002c866bf990f9"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4fc67cbc052800752717400fc0b7e56b23cdc58fe051dba372f6a627503be9dd"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"86d4c0cf0990fe7b0977d235bd133e21a27196ce9fc4b4b6566e5e3324aaf7fa"},{"id":"https://linked.cm/shape/core/List","shapeHash":"75d31adddbd5bbd3fab012c66edc6d439c6c599339c4ff98022f44fe07a0cee2"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"9a4fe2465796c07a364fbc8b17ea7376b8a0a54e9209edf618bc0d63431883e2"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0f75ac88c1e0c0d509a43dfe4695f750cadeb91c83c8d8903cf62ed59bdc7c3c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"c04cd08aa9ffe53ba015262d99e7a91fdfe4c2081b5710e3ceaab02940d99a57"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"018729402e6e46957a5f4b995fcc5b58c5ffac9230ea17fcf8d92609ad986658"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"a8863f426877d78a9e76448c847bb431a4a632acc877ca86f397237e87bbc1ce"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"192d75c22169b9ba3a9b8fa5ad51b9ed34852d9ad7fa33d9c1a19bc7acbcb923"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"db775bdc02615b5765b4131338085962f58c2d357863af43ab41a338e341bfff"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"ced4d541ce0f45b119164cb0d11da5a656fcff97f2487390405b1969aed16350"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"c9421668367db1c8fc1afc6e013a8b69b8fe4923fa48260fd19859eafe743fdf"}]`
 
 Task 1 sends:
 
@@ -17319,7 +17391,7 @@ Task 2 sends:
         }
       ]
     },
-    "shapeHash": "f6f22d16e5d44b632b99d477cf130792bdc428b67fe7bfe6393231e0761c8d03"
+    "shapeHash": "52a6d65a358d18941d95bd1b44e78dfb45d5adeeeecc0ee184768f7fa3dab306"
   }
 }
 ```
@@ -17361,7 +17433,7 @@ Task 3 sends:
         }
       ]
     },
-    "shapeHash": "52f796ca98d711ca9f73a116798cd608aefb07fe48a9b0d47380475088cf5906"
+    "shapeHash": "62d1a307f3cb4cbc53acc042d07f21e929fe38ebc91537e0d74c622251f1ac6c"
   }
 }
 ```

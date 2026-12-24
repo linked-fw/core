@@ -334,8 +334,6 @@
           "prefixItems": [
             {
               "enum": [
-                "and",
-                "or",
                 "CONCAT",
                 "COALESCE"
               ]
@@ -345,6 +343,22 @@
             "$ref": "#/$defs/value"
           },
           "minItems": 3
+        },
+        {
+          "description": "Two values; an `and` of one is a boolean property that is a whole condition.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "and",
+                "or"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 2
         },
         {
           "description": "A value and the list it is, or is not, in.",

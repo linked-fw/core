@@ -115,6 +115,40 @@
         "message": "DeleteBuilder.toJSON(): this mutation names its graph with .into(<urn:graph:a>), which DSL-JSON never carries (the receiving store picks the graph from its routing). Run it on a server-side store, or leave out .into().",
         "when": "serialize"
       }
+    },
+    {
+      "id": "delete/where-twice",
+      "title": "a second `where` adds its condition",
+      "kind": "delete",
+      "ts": "DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Go'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}"
+    },
+    {
+      "id": "delete/where-after-all",
+      "title": "a filter after `all` is that filter",
+      "kind": "delete",
+      "ts": "DeleteBuilder.from(Person).all().where((p) => p.name.equals('Moa'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"name\":\"Moa\"}}"
+    },
+    {
+      "id": "delete/where-after-ids",
+      "title": "a filter after ids",
+      "ts": "DeleteBuilder.from(Person, [entity('p1')]).where((p) => p.name.equals('Moa'))",
+      "error": {
+        "name": "Error",
+        "message": ".where() cannot follow ids on this delete: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "delete/all-after-where",
+      "title": "`all` after a filter",
+      "ts": "DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).all()",
+      "error": {
+        "name": "Error",
+        "message": ".all() cannot follow .where() on this delete: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
+        "when": "build"
+      }
     }
   ]
 }

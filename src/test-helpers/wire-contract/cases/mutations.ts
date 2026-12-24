@@ -175,6 +175,7 @@ export const mutationFeatures = [
     wire('where', 'on those that match', () => Metric.update((m) => ({count: m.count.plus(1)})).where((m) => m.count.lt(10))),
     wire('dates', 'a date function', () => Metric.update((m) => ({count: m.joinedOn.year()})).for(entity('m1'))),
     wire('aggregate', 'an aggregate is written here; core refuses it when it runs the update', () => Metric.update({count: Expr.count() as any}).for(entity('m1'))),
+    wire('size', 'a count as the argument: written too, and refused likewise when it runs', () => Metric.update((m) => ({count: m.count.plus((m.scores as any).size())})).for(entity('m1'))),
   ]),
 
   feature('update.bulk', 'Updating many nodes', [
@@ -187,7 +188,16 @@ export const mutationFeatures = [
     wire('where-computed', 'a computed condition', () => Person.update({hobby: 'Archived'}).where((p) => p.name.strlen().gt(3))),
     wire('one-after-one', 'the last `for` wins', () => Person.update({hobby: 'Chess'}).for(entity('p1')).for(entity('p2'))),
     wire('all-after-one', '`forAll` replaces `for`', () => Person.update({hobby: 'Chess'}).for(entity('p1')).forAll(), RESULTING_QUERY),
-    wire('one-after-where', '`for` replaces `where`', () => Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p1')), RESULTING_QUERY),
+    refused('one-after-where', 'a target after a filter', () => Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p1'))),
+    refused('where-after-one', 'a filter after a target', () => Person.update({hobby: 'Chess'}).for(entity('p1')).where((p) => p.name.equals('Moa'))),
+    refused('all-after-where', '`forAll` after a filter', () => Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).forAll()),
+    wire('where-after-all', 'a filter after `forAll` is that filter', () => Person.update({hobby: 'Chess'}).forAll().where((p) => p.name.equals('Moa'))),
+    wire('where-twice', 'a second `where` adds its condition', () =>
+      Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Go')),
+    ),
+    wire('where-node', 'one node, only when a condition holds', () =>
+      Person.update({hobby: 'Chess'}).where((p) => p.equals(entity('p1')).and(p.name.equals('Moa'))),
+    ),
   ]),
 
   feature('upsert', 'Create or update a node with a known id', [
@@ -217,6 +227,12 @@ export const mutationFeatures = [
     refused('none', 'an empty list', () => Person.delete([])),
     refused('no-mode', 'neither ids, all nor where', () => DeleteBuilder.from(Person)),
     refused('into', 'a delete from one graph has no JSON form', () => Person.delete(entity('p1')).into('urn:graph:a')),
+    wire('where-twice', 'a second `where` adds its condition', () =>
+      DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Go')),
+    ),
+    wire('where-after-all', 'a filter after `all` is that filter', () => DeleteBuilder.from(Person).all().where((p) => p.name.equals('Moa'))),
+    refused('where-after-ids', 'a filter after ids', () => DeleteBuilder.from(Person, [entity('p1')]).where((p) => p.name.equals('Moa'))),
+    refused('all-after-where', '`all` after a filter', () => DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).all()),
   ]),
 
   feature('delete.shapeless', 'Deleting nodes of unknown type', [
@@ -234,6 +250,11 @@ export const mutationFeatures = [
     refused('nested-required', 'a nested node of a create may not', () =>
       Article.create({code: 'NL-1', title: 'x', sections: [{position: 1}]}),
     ),
+    refused('deep', 'at any depth: here the twelfth level', () => {
+      let person: any = {isRealPerson: 'true'};
+      for (let level = 0; level < 11; level++) person = {bestFriend: person};
+      return Person.create(person);
+    }),
     refused('null-required', 'clearing a required property with null', () => Section.update({heading: null}).for(entity('s1'))),
     wire('nested-required-update', 'a nested node of an update may lack a required property', () => Article.update({sections: [{position: 1}]}).for(entity('a1'))),
     refused('too-many', 'two values where one is allowed', () => Person.create({name: ['a', 'b'] as any})),

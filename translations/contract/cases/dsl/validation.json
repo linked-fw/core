@@ -23,6 +23,16 @@
       }
     },
     {
+      "id": "validation/deep",
+      "title": "at any depth: here the twelfth level",
+      "ts": "let person: any = {isRealPerson: 'true'};\nfor (let level = 0; level < 11; level++) person = {bestFriend: person};\nreturn Person.create(person);",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'isRealPerson' expects xsd:boolean (a boolean), but was given a string.",
+        "when": "serialize"
+      }
+    },
+    {
       "id": "validation/null-required",
       "title": "clearing a required property with null",
       "ts": "Section.update({heading: null}).for(entity('s1'))",

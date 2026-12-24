@@ -1,0 +1,187 @@
+{
+  "feature": "results.conditions",
+  "title": "What a missing value and a count mean in a condition",
+  "cases": [
+    {
+      "id": "results.conditions/not",
+      "title": "a comparison with a missing value is false, so `not` holds",
+      "query": "where.logic/not-and",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/not-or",
+      "title": "also around an `or`",
+      "query": "where.logic/not-or",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/every",
+      "title": "`every` fails for a member without the value, and holds without members",
+      "query": "where.quantifiers/filtered-every",
+      "answer": "[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/every-members",
+      "title": "without a filter",
+      "query": "where.quantifiers/every",
+      "answer": "[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/or",
+      "title": "an `or` finds a node that has only one of the values",
+      "query": "where.logic/boolean-property-nested",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/size",
+      "title": "a count beside another condition",
+      "query": "where.size/second",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/size-not",
+      "title": "negated: a node without values has the count 0",
+      "query": "where.size/not",
+      "answer": "[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/size-argument",
+      "title": "a property compared with a count",
+      "query": "where.size/argument",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"count\":12}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/m1",
+          "count": {
+            "@type": "xsd:integer",
+            "@value": "12"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/size-minus",
+      "title": "left out by a count",
+      "query": "select.minus/size",
+      "answer": "[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/where-twice",
+      "title": "several `where` calls all hold",
+      "query": "select.builder/where-quantifier",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "reference": true
+    }
+  ]
+}

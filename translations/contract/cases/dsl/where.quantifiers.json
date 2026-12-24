@@ -102,10 +102,13 @@
     },
     {
       "id": "where.quantifiers/outer-path",
-      "title": "a path of the outer node is written like one of the member",
-      "kind": "select",
+      "title": "a path of an outer node has no form",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"@path\":\"bestFriend.name\"}}}}"
+      "error": {
+        "name": "Error",
+        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
+        "when": "serialize"
+      }
     },
     {
       "id": "where.quantifiers/two-of-the-member",
@@ -170,6 +173,99 @@
       "error": {
         "name": "Error",
         "message": "Validation callback must return an ExpressionNode or ExistsCondition",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.quantifiers/boolean-property",
+      "title": "a boolean property of the member",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson.and(f.name.equals('Moa'))))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}}"
+    },
+    {
+      "id": "where.quantifiers/boolean-property-every",
+      "title": "one that stands alone: an `and` of one",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.isRealPerson.not()))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":[\"and\",{\"@path\":\"isRealPerson\"}]}}"
+    },
+    {
+      "id": "where.quantifiers/filtered-some",
+      "title": "`some` of a filtered relation: the filter and the condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).some((f) => f.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":\"Chess\",\"name\":\"Moa\"}}}"
+    },
+    {
+      "id": "where.quantifiers/filtered-none",
+      "title": "`none` likewise",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).none((f) => f.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\",\"name\":\"Moa\"}}}"
+    },
+    {
+      "id": "where.quantifiers/filtered-every",
+      "title": "`every`: no member that passes the filter and fails the condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"hobby\":\"Chess\"},{\"not\":{\"name\":\"Moa\"}}]}}}"
+    },
+    {
+      "id": "where.quantifiers/filtered-every-not",
+      "title": "and its `not`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.name.equals('Moa')).not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"hobby\":\"Chess\"},{\"not\":{\"name\":\"Moa\"}}]}}}"
+    },
+    {
+      "id": "where.quantifiers/filtered-equals",
+      "title": "a filter before `equals`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).equals(entity('p2')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":\"Chess\",\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
+    },
+    {
+      "id": "where.quantifiers/filtered-nested",
+      "title": "a quantifier on the member comes before the filter",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.friends.some((g) => g.name.equals('Moa'))),\n)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.none\":{\"name\":\"Moa\"}},{\"hobby\":\"Chess\"}]}}}"
+    },
+    {
+      "id": "where.quantifiers/filtered-cast",
+      "title": "after a cast",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) =>\n  p.pets.as(Dog).where((d) => d.guardDogLevel.gt(1)).some((d) => d.bestFriend.isDefined()),\n)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"pets.as(Dog).some\":{\"and\":[{\"guardDogLevel\":{\">\":1}},[\"BOUND\",{\"@path\":\"bestFriend\"}]]}}}"
+    },
+    {
+      "id": "where.quantifiers/filtered-path",
+      "title": "a filter before a property",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).name.equals('Moa'))",
+      "error": {
+        "name": "Error",
+        "message": "The inline filter on \"friends\" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.quantifiers/filtered-earlier",
+      "title": "a filter on an earlier relation",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.some((f) => f.name.equals('Moa')))",
+      "error": {
+        "name": "Error",
+        "message": "The inline filter on \"friends\" cannot be used in a quantifier on a relation after it: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.quantifiers/outer-alone",
+      "title": "a condition on the outer node only",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))",
+      "error": {
+        "name": "Error",
+        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
         "when": "serialize"
       }
     }

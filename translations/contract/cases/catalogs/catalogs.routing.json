@@ -379,7 +379,7 @@
     },
     {
       "id": "catalogs.routing/same-iri",
-      "title": "the store of a registered shape is not that of a shape of a catalog with its IRI",
+      "title": "a shape of a catalog goes to the store of its IRI",
       "catalogs": {
         "main": [
           {
@@ -555,14 +555,14 @@
             "name"
           ],
           "send": true,
-          "store": "default",
+          "store": "people",
           "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
         }
       ]
     },
     {
       "id": "catalogs.routing/extends",
-      "title": "nor that of one that extends it",
+      "title": "or to that of the nearest shape it extends",
       "catalogs": {
         "own": [
           {
@@ -623,7 +623,7 @@
             "deadline"
           ],
           "send": true,
-          "store": "default",
+          "store": "people",
           "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/UrgentTask\",\"fields\":[\"deadline\"]}"
         }
       ]

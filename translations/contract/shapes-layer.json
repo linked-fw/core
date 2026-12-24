@@ -1733,6 +1733,50 @@
       "ts": "@linkedShape\nexport class Patterns extends Shape {\n  static targetClass = field('Patterns');\n\n  @literalProperty({path: field('slash'), pattern: new RegExp('^a/b$')})\n  get slash(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('slashEscaped'), pattern: new RegExp('^a\\\\/b$')})\n  get slashEscaped(): string[] {\n    return [];\n  }\n\n  /** Not escaped inside a class, whatever the class holds. */\n  @literalProperty({path: field('slashInClass'), pattern: new RegExp('[[/\\\\]/]/\\\\[/')})\n  get slashInClass(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('lineEnds'), pattern: new RegExp('a\\nb\\r[\\n]\\u2028\\u2029\\t')})\n  get lineEnds(): string[] {\n    return [];\n  }\n\n  /** A line end that has a backslash already keeps one. */\n  @literalProperty({path: field('lineEndEscaped'), pattern: new RegExp('a\\\\\\nb\\\\\\\\\\n')})\n  get lineEndEscaped(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('empty'), pattern: new RegExp('')})\n  get empty(): string[] {\n    return [];\n  }\n}"
     },
     {
+      "name": "Translated",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Translated",
+      "targetClass": {
+        "id": "https://example.org/field/Translated"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Translated.title",
+          "label": "title",
+          "path": {
+            "id": "https://example.org/field/title"
+          },
+          "languageIn": [
+            "nl",
+            "en-GB"
+          ],
+          "uniqueLang": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Translated.code",
+          "label": "code",
+          "path": {
+            "id": "https://example.org/field/code"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^a.b$",
+          "patternFlags": "gims"
+        }
+      ],
+      "labels": [
+        "title",
+        "code",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Translated extends Shape {\n  static targetClass = field('Translated');\n\n  @literalProperty({path: field('title'), languageIn: ['nl', 'en-GB'], uniqueLang: true})\n  get title(): string[] {\n    return [];\n  }\n\n  /** `sh:flags` holds `i`, `m` and `s` only, in this order. */\n  @literalProperty({path: field('code'), pattern: new RegExp('^a.b$', 'sgmi')})\n  get code(): string[] {\n    return [];\n  }\n}"
+    },
+    {
       "name": "Blank",
       "package": "@example/Field_Notes",
       "id": "https://linked.cm/shape/field-notes/Blank",
@@ -1913,7 +1957,8 @@
           },
           "nodeKind": {
             "id": "http://www.w3.org/ns/shacl#Literal"
-          }
+          },
+          "maxCount": 0
         },
         {
           "id": "https://linked.cm/shape/field-notes/Sealed.listed",
@@ -1925,7 +1970,7 @@
           "listMemberKind": {
             "id": "http://www.w3.org/ns/shacl#Literal"
           },
-          "maxCount": 1,
+          "maxCount": 0,
           "contains": true,
           "valueShape": {
             "id": "https://linked.cm/shape/core/List"
@@ -1941,7 +1986,7 @@
           "nodeKind": {
             "id": "http://www.w3.org/ns/shacl#Literal"
           },
-          "maxCount": 2
+          "maxCount": 0
         }
       ],
       "labels": [

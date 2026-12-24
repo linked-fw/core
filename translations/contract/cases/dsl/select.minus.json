@@ -85,6 +85,23 @@
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess')).minus((p) => p.friends)",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"hobby\":\"Chess\"}},{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.friends\"]]}]}"
+    },
+    {
+      "id": "select.minus/filtered-path",
+      "title": "a path with a filter",
+      "ts": "Person.select((p) => p.name).minus((p) => p.friends.where((f) => f.hobby.equals('Go')))",
+      "error": {
+        "name": "Error",
+        "message": "The inline filter on \"friends\" cannot be used in minus(): it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.minus/size",
+      "title": "by the number of values",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).minus((p) => p.friends.size().gt(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":[\">\",[\"count\",{\"@path\":\"friends\"}],1]}]}"
     }
   ]
 }

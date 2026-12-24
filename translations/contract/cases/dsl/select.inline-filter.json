@@ -102,10 +102,10 @@
     },
     {
       "id": "select.inline-filter/count",
-      "title": "the size of a filtered relation",
+      "title": "the size of a filtered relation counts what the filter keeps",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\"}}]}"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"where\":{\"hobby\":\"Chess\"},\"whereIndex\":0}}]}"
     },
     {
       "id": "select.inline-filter/twice",
@@ -124,6 +124,61 @@
       "error": {
         "name": "Error",
         "message": "WHERE callback must return ExpressionNode or ExistsCondition",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.inline-filter/count-named",
+      "title": "a filtered count beside one of all members",
+      "kind": "select",
+      "ts": "Person.select((p) => ({all: p.friends.size(), moas: p.friends.where((f) => f.name.equals('Moa')).size()}))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"all\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"moas\",\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/count-second-segment",
+      "title": "the size of a filtered relation further on",
+      "kind": "select",
+      "ts": "Person.select((p) => p.bestFriend.friends.where((f) => f.name.equals('Moa')).size())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend.friends\":{\"aggregation\":\"count\",\"where\":{\"name\":\"Moa\"},\"whereIndex\":1}}]}"
+    },
+    {
+      "id": "select.inline-filter/count-first-segment",
+      "title": "a filter before the relation that is counted",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).friends.size())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.friends\":{\"aggregation\":\"count\",\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/count-subselect",
+      "title": "a filtered count in a sub-select",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, moas: f.friends.where((g) => g.name.equals('Moa')).size()})))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"moas\",\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}]}"
+    },
+    {
+      "id": "select.inline-filter/boolean-property",
+      "title": "a boolean property among the conditions",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.isRealPerson.and(f.name.equals('Moa'))).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]],\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.inline-filter/outer-path",
+      "title": "a path of the outer node in the filter",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.equals(p.name)).name)",
+      "error": {
+        "name": "Error",
+        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.inline-filter/computed",
+      "title": "a filter in a computed value",
+      "ts": "Person.select((p) => ({len: p.hobby.where((h) => h.equals('Go')).strlen()}))",
+      "error": {
+        "name": "Error",
+        "message": "The inline filter on \"hobby\" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.hobby.some((m) => …)` on a relation.",
         "when": "serialize"
       }
     }

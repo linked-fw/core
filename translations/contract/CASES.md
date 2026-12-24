@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1174 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1241 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -18,38 +18,38 @@ Generated from core by `npm run contract:update`; do not edit. 1174 cases. The J
 - [`shape.owned-refusals`](#shapeowned-refusals) Ownership needs a shape (1)
 - [`select.fields`](#selectfields) Selecting paths (22)
 - [`select.object`](#selectobject) Named fields (an object result) (7)
-- [`select.subselect`](#selectsubselect) Sub-selects on a relation (14)
+- [`select.subselect`](#selectsubselect) Sub-selects on a relation (16)
 - [`select.class-relation`](#selectclass-relation) Relations that name a class instead of a shape (12)
 - [`select.all`](#selectall) Selecting every property (9)
-- [`select.inline-filter`](#selectinline-filter) Filters inside a selected path (`where` on a segment) (17)
+- [`select.inline-filter`](#selectinline-filter) Filters inside a selected path (`where` on a segment) (24)
 - [`select.size`](#selectsize) Counting the values of a property (7)
-- [`select.nested-paging`](#selectnested-paging) Sorting and paging inside a sub-select (10)
+- [`select.nested-paging`](#selectnested-paging) Sorting and paging inside a sub-select (13)
 - [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (16)
 - [`select.type`](#selecttype) The types of a node (`$type()`) (13)
-- [`select.preload`](#selectpreload) Preloading what a component needs (7)
+- [`select.preload`](#selectpreload) Preloading what a component needs (8)
 - [`select.target`](#selecttarget) Reading named nodes (32)
-- [`select.paging`](#selectpaging) Limit and offset (5)
+- [`select.paging`](#selectpaging) Limit and offset (8)
 - [`select.sort`](#selectsort) Sorting (20)
-- [`select.minus`](#selectminus) Leaving instances out (`minus`) (12)
+- [`select.minus`](#selectminus) Leaving instances out (`minus`) (14)
 - [`select.graphs`](#selectgraphs) Reading from named graphs (`from`) (9)
-- [`select.builder`](#selectbuilder) Building a select from strings (11)
+- [`select.builder`](#selectbuilder) Building a select from strings (14)
 - [`select.combinations`](#selectcombinations) Features together (17)
 - [`select.list-refusals`](#selectlist-refusals) What a list property cannot do (6)
-- [`transactions`](#transactions) Queries that run in a store transaction (8)
+- [`transactions`](#transactions) Queries that run in a store transaction (10)
 - [`where.equals`](#whereequals) Equality (22)
 - [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
 - [`where.compare`](#wherecompare) Comparison operators (21)
 - [`where.one-of`](#whereone-of) Membership (15)
-- [`where.logic`](#wherelogic) Combining conditions (21)
-- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (24)
+- [`where.logic`](#wherelogic) Combining conditions (23)
+- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (36)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
 - [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
 - [`where.cast`](#wherecast) Casts in conditions (14)
 - [`where.existence`](#whereexistence) Having a value (7)
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
-- [`where.size`](#wheresize) Conditions on the number of values (16)
+- [`where.size`](#wheresize) Conditions on the number of values (26)
 - [`where.special-labels`](#wherespecial-labels) Labels that read like something else (3)
-- [`context`](#context) Values that are known only when the query runs (34)
+- [`context`](#context) Values that are known only when the query runs (41)
 - [`expr.arithmetic`](#exprarithmetic) Arithmetic (18)
 - [`expr.compare`](#exprcompare) Comparisons as values (11)
 - [`expr.string`](#exprstring) Text (21)
@@ -59,7 +59,7 @@ Generated from core by `npm run contract:update`; do not edit. 1174 cases. The J
 - [`expr.hash`](#exprhash) Hashes (3)
 - [`expr.functions`](#exprfunctions) Functions of `Expr` (11)
 - [`expr.aggregates`](#expraggregates) Aggregates outside a grouping (10)
-- [`expr.fields`](#exprfields) Computed fields (9)
+- [`expr.fields`](#exprfields) Computed fields (11)
 - [`expr.where`](#exprwhere) Computed conditions (10)
 - [`values.numbers`](#valuesnumbers) How numbers are written (12)
 - [`values.strings`](#valuesstrings) How strings are written (10)
@@ -70,12 +70,12 @@ Generated from core by `npm run contract:update`; do not edit. 1174 cases. The J
 - [`mutation.lists`](#mutationlists) List properties (14)
 - [`update`](#update) Updating nodes (26)
 - [`update.set-change`](#updateset-change) Adding to and removing from a multi-valued property (10)
-- [`update.expression`](#updateexpression) Values computed from the stored ones (10)
-- [`update.bulk`](#updatebulk) Updating many nodes (8)
+- [`update.expression`](#updateexpression) Values computed from the stored ones (11)
+- [`update.bulk`](#updatebulk) Updating many nodes (13)
 - [`upsert`](#upsert) Create or update a node with a known id (8)
-- [`delete`](#delete) Deleting nodes (15)
+- [`delete`](#delete) Deleting nodes (19)
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
-- [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (34)
+- [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (35)
 - [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
 - [`count`](#count) How many instances match (15)
 - [`ask`](#ask) Whether something exists (12)
@@ -1627,6 +1627,34 @@ Employee.select((e) => e.bestFriend.select((b) => ({name: b.name, dept: b.depart
 }
 ```
 
+#### `select.subselect/outer-path`
+
+A path of the outer node as a field.
+
+```ts
+Person.select((p) => p.friends.select((f) => [f.name, p.name]))
+```
+
+Refused (serialize): 
+
+```text
+The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+```
+
+#### `select.subselect/outer-computed`
+
+Or in a computed field.
+
+```ts
+Person.select((p) => p.friends.select((f) => ({both: f.name.concat(p.name as any)})))
+```
+
+Refused (serialize): 
+
+```text
+The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+```
+
 ## select.class-relation
 
 Relations that name a class instead of a shape.
@@ -2583,7 +2611,7 @@ Person.select((p) => p.friends.where((f) => f.oneOf([entity('p2'), entity('p3')]
 
 #### `select.inline-filter/count`
 
-The size of a filtered relation.
+The size of a filtered relation counts what the filter keeps.
 
 ```ts
 Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size())
@@ -2596,7 +2624,11 @@ Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size())
   "fields": [
     {
       "friends": {
-        "aggregation": "count"
+        "aggregation": "count",
+        "where": {
+          "hobby": "Chess"
+        },
+        "whereIndex": 0
       }
     }
   ]
@@ -2629,6 +2661,190 @@ Refused (serialize):
 
 ```text
 WHERE callback must return ExpressionNode or ExistsCondition
+```
+
+#### `select.inline-filter/count-named`
+
+A filtered count beside one of all members.
+
+```ts
+Person.select((p) => ({all: p.friends.size(), moas: p.friends.where((f) => f.name.equals('Moa')).size()}))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": {
+        "aggregation": "count",
+        "customKey": "all"
+      }
+    },
+    {
+      "friends": {
+        "aggregation": "count",
+        "customKey": "moas",
+        "where": {
+          "name": "Moa"
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `select.inline-filter/count-second-segment`
+
+The size of a filtered relation further on.
+
+```ts
+Person.select((p) => p.bestFriend.friends.where((f) => f.name.equals('Moa')).size())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "bestFriend.friends": {
+        "aggregation": "count",
+        "where": {
+          "name": "Moa"
+        },
+        "whereIndex": 1
+      }
+    }
+  ]
+}
+```
+
+#### `select.inline-filter/count-first-segment`
+
+A filter before the relation that is counted.
+
+```ts
+Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).friends.size())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends.friends": {
+        "aggregation": "count",
+        "where": {
+          "name": "Moa"
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `select.inline-filter/count-subselect`
+
+A filtered count in a sub-select.
+
+```ts
+Person.select((p) => p.friends.select((f) => ({name: f.name, moas: f.friends.where((g) => g.name.equals('Moa')).size()})))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        {
+          "name": {
+            "customKey": "name"
+          }
+        },
+        {
+          "friends": {
+            "aggregation": "count",
+            "customKey": "moas",
+            "where": {
+              "name": "Moa"
+            },
+            "whereIndex": 0
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `select.inline-filter/boolean-property`
+
+A boolean property among the conditions.
+
+```ts
+Person.select((p) => p.friends.where((f) => f.isRealPerson.and(f.name.equals('Moa'))).name)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends.name": {
+        "where": [
+          "and",
+          {
+            "@path": "isRealPerson"
+          },
+          [
+            "=",
+            {
+              "@path": "name"
+            },
+            "Moa"
+          ]
+        ],
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `select.inline-filter/outer-path`
+
+A path of the outer node in the filter.
+
+```ts
+Person.select((p) => p.friends.where((f) => f.name.equals(p.name)).name)
+```
+
+Refused (serialize): 
+
+```text
+The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+```
+
+#### `select.inline-filter/computed`
+
+A filter in a computed value.
+
+```ts
+Person.select((p) => ({len: p.hobby.where((h) => h.equals('Go')).strlen()}))
+```
+
+Refused (serialize): 
+
+```text
+The inline filter on "hobby" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.hobby.some((m) => …)` on a relation.
 ```
 
 ## select.size
@@ -3129,6 +3345,48 @@ Person.select((p) => p.friends.select((f) => f.name).limit(0))
     }
   ]
 }
+```
+
+#### `select.nested-paging/order-path`
+
+Sorting by a path of several steps.
+
+```ts
+Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.bestFriend.name))
+```
+
+Refused (serialize): 
+
+```text
+orderBy: a nested select sorts by the member's own properties, and "bestFriend.name" is a path of another node. Use one property of the callback's own argument.
+```
+
+#### `select.nested-paging/order-outer`
+
+Sorting by a property of the outer node.
+
+```ts
+Person.select((p) => p.friends.select((f) => f.name).orderBy(() => p.name))
+```
+
+Refused (serialize): 
+
+```text
+orderBy: a nested select sorts by the member's own properties, and "name" is a path of another node. Use one property of the callback's own argument.
+```
+
+#### `select.nested-paging/limit-negative`
+
+A limit below 0.
+
+```ts
+Person.select((p) => p.friends.select((f) => f.name).limit(-1))
+```
+
+Refused (serialize): 
+
+```text
+limit must be an integer of 0 or more; got -1.
 ```
 
 ## select.cast
@@ -4033,6 +4291,43 @@ SelectBuilder.from(Person).preload('bestFriend', PersonCard)
 }
 ```
 
+#### `select.preload/filtered`
+
+On a filtered relation.
+
+```ts
+Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).preloadFor(PersonCard))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": {
+        "where": {
+          "hobby": "Chess"
+        },
+        "whereIndex": 0,
+        "fields": [
+          {
+            "name": {
+              "customKey": "name"
+            }
+          },
+          {
+            "hobby": {
+              "customKey": "hobby"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
 ## select.target
 
 Reading named nodes.
@@ -4261,7 +4556,7 @@ Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))
 
 #### `select.target/after-null`
 
-`.for(id)` after `.for(null)` still says nobody.
+`.for(id)` takes back `.for(null)`.
 
 ```ts
 Person.select((p) => p.name).for(null).for(entity('p1'))
@@ -4275,8 +4570,7 @@ Person.select((p) => p.name).for(null).for(entity('p1'))
     "name"
   ],
   "subject": "linked://tmp/entities/p1",
-  "one": true,
-  "nullSubject": true
+  "one": true
 }
 ```
 
@@ -4322,7 +4616,7 @@ Person.select((p) => p.name).forAll([entity('p1')]).for(null)
 
 #### `select.target/several-after-null`
 
-`.forAll` after `.for(null)` still says nobody.
+So does `.forAll(ids)`.
 
 ```ts
 Person.select((p) => p.name).for(null).forAll([entity('p1')])
@@ -4337,16 +4631,13 @@ Person.select((p) => p.name).for(null).forAll([entity('p1')])
   ],
   "subjects": [
     "linked://tmp/entities/p1"
-  ],
-  "nullSubject": true
+  ]
 }
 ```
 
-Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"one":true,"nullSubject":true}`.
-
 #### `select.target/all-after-null`
 
-Also without ids.
+And `.forAll()`.
 
 ```ts
 Person.select((p) => p.name).for(null).forAll()
@@ -4358,12 +4649,9 @@ Person.select((p) => p.name).for(null).forAll()
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
-  ],
-  "nullSubject": true
+  ]
 }
 ```
-
-Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"one":true,"nullSubject":true}`.
 
 #### `select.target/one-after-one`
 
@@ -4786,6 +5074,48 @@ Person.select((p) => p.name).limit(10).limit(3)
   ],
   "limit": 3
 }
+```
+
+#### `select.paging/limit-negative`
+
+A limit below 0.
+
+```ts
+Person.select((p) => p.name).limit(-1)
+```
+
+Refused (build): 
+
+```text
+limit must be an integer of 0 or more; got -1.
+```
+
+#### `select.paging/limit-fraction`
+
+A limit that is no whole number.
+
+```ts
+Person.select((p) => p.name).limit(1.5)
+```
+
+Refused (build): 
+
+```text
+limit must be an integer of 0 or more; got 1.5.
+```
+
+#### `select.paging/offset-negative`
+
+An offset below 0.
+
+```ts
+Person.select((p) => p.name).offset(-1)
+```
+
+Refused (build): 
+
+```text
+offset must be an integer of 0 or more; got -1.
 ```
 
 ## select.sort
@@ -5621,6 +5951,52 @@ Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess'
 }
 ```
 
+#### `select.minus/filtered-path`
+
+A path with a filter.
+
+```ts
+Person.select((p) => p.name).minus((p) => p.friends.where((f) => f.hobby.equals('Go')))
+```
+
+Refused (serialize): 
+
+```text
+The inline filter on "friends" cannot be used in minus(): it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.
+```
+
+#### `select.minus/size`
+
+By the number of values.
+
+```ts
+Person.select((p) => p.name).minus((p) => p.friends.size().gt(1))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "minusEntries": [
+    {
+      "where": [
+        ">",
+        [
+          "count",
+          {
+            "@path": "friends"
+          }
+        ],
+        1
+      ]
+    }
+  ]
+}
+```
+
 ## select.graphs
 
 Reading from named graphs (`from`).
@@ -5908,7 +6284,7 @@ Person.select((p) => p.name).select((p) => p.hobby)
 
 #### `select.builder/where-replaced`
 
-A second `where` replaces the first.
+A second `where` adds its condition.
 
 ```ts
 Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess'))
@@ -5922,12 +6298,11 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.h
     "name"
   ],
   "where": {
+    "name": "Moa",
     "hobby": "Chess"
   }
 }
 ```
-
-A library whose steps do not replace each other writes the query that results; see "Where a case is silent" in the README.
 
 #### `select.builder/everything`
 
@@ -6030,6 +6405,103 @@ Refused (serialize):
 
 ```text
 Person.nope is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).
+```
+
+#### `select.builder/where-three`
+
+Conditions add up from the left, as with `.and()`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess')).where((p) => p.birthDate.isDefined())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "and": [
+      {
+        "name": "Moa",
+        "hobby": "Chess"
+      },
+      [
+        "BOUND",
+        {
+          "@path": "birthDate"
+        }
+      ]
+    ]
+  }
+}
+```
+
+#### `select.builder/where-or`
+
+An `or` stays together.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess').or(p.hobby.equals('Go')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "and": [
+      {
+        "name": "Moa"
+      },
+      {
+        "or": [
+          {
+            "hobby": "Chess"
+          },
+          {
+            "hobby": "Go"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### `select.builder/where-quantifier`
+
+A quantifier in a later `where` is written first.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Semmy')).where((p) => p.friends.some((f) => f.name.equals('Jinx')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "and": [
+      {
+        "friends.some": {
+          "name": "Jinx"
+        }
+      },
+      {
+        "name": "Semmy"
+      }
+    ]
+  }
+}
 ```
 
 ## select.combinations
@@ -6965,6 +7437,48 @@ Refused (build):
 
 ```text
 A transaction id must be a non-empty string.
+```
+
+#### `transactions/step-after`
+
+A step after it stays in the transaction.
+
+```ts
+inTransaction(Person.select((p) => p.name), 't-1').limit(3)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "limit": 3,
+  "txId": "t-1"
+}
+```
+
+#### `transactions/target-after`
+
+Also on an update.
+
+```ts
+inTransaction(Person.update({name: 'Moa'}), 't-1').for(entity('p1'))
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "name": "Moa"
+  },
+  "targetId": "linked://tmp/entities/p1",
+  "txId": "t-1"
+}
 ```
 
 ## where.equals
@@ -9069,7 +9583,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').not().not())
 
 #### `where.logic/boolean-property`
 
-A boolean property as a condition.
+A boolean property as a condition: the array form.
 
 ```ts
 Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Moa')))
@@ -9082,14 +9596,21 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Moa'
   "fields": [
     "name"
   ],
-  "where": {
-    "@path": "isRealPerson",
-    "name": "Moa"
-  }
+  "where": [
+    "and",
+    {
+      "@path": "isRealPerson"
+    },
+    [
+      "=",
+      {
+        "@path": "name"
+      },
+      "Moa"
+    ]
+  ]
 }
 ```
-
-Core cannot decode this itself: Property '@path' not found on shape 'Person' while resolving path '@path'
 
 #### `where.logic/boolean-property-not`
 
@@ -9106,15 +9627,14 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.not())
   "fields": [
     "name"
   ],
-  "where": {
-    "not": {
+  "where": [
+    "not",
+    {
       "@path": "isRealPerson"
     }
-  }
+  ]
 }
 ```
-
-Core cannot decode this itself: Property '@path' not found on shape 'Person' while resolving path '@path'
 
 #### `where.logic/boolean-property-or`
 
@@ -9131,20 +9651,91 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.or(p.name.equals('Moa')
   "fields": [
     "name"
   ],
+  "where": [
+    "or",
+    {
+      "@path": "isRealPerson"
+    },
+    [
+      "=",
+      {
+        "@path": "name"
+      },
+      "Moa"
+    ]
+  ]
+}
+```
+
+#### `where.logic/boolean-property-nested`
+
+Only the `and`, `or` or `not` that holds it takes the array form.
+
+```ts
+Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Semmy')).or(p.hobby.equals('Chess').and(p.name.equals('Jinx'))))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
   "where": {
     "or": [
+      [
+        "and",
+        {
+          "@path": "isRealPerson"
+        },
+        [
+          "=",
+          {
+            "@path": "name"
+          },
+          "Semmy"
+        ]
+      ],
       {
-        "@path": "isRealPerson"
-      },
-      {
-        "name": "Moa"
+        "hobby": "Chess",
+        "name": "Jinx"
       }
     ]
   }
 }
 ```
 
-Core cannot decode this itself: Property '@path' not found on shape 'Person' while resolving path '@path'
+#### `where.logic/boolean-property-not-and`
+
+Its `not` beside another condition.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson.not()))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "and": [
+      {
+        "name": "Moa"
+      },
+      [
+        "not",
+        {
+          "@path": "isRealPerson"
+        }
+      ]
+    ]
+  }
+}
+```
 
 ## where.quantifiers
 
@@ -9500,27 +10091,16 @@ Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => 
 
 #### `where.quantifiers/outer-path`
 
-A path of the outer node is written like one of the member.
+A path of an outer node has no form.
 
 ```ts
 Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name)))
 ```
 
-```json
-{
-  "v": "1.10",
-  "shape": "https://linked.cm/shape/core/Person",
-  "fields": [
-    "name"
-  ],
-  "where": {
-    "friends.some": {
-      "name": {
-        "@path": "bestFriend.name"
-      }
-    }
-  }
-}
+Refused (serialize): 
+
+```text
+The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
 ```
 
 #### `where.quantifiers/two-of-the-member`
@@ -9741,6 +10321,316 @@ Refused (serialize):
 
 ```text
 Validation callback must return an ExpressionNode or ExistsCondition
+```
+
+#### `where.quantifiers/boolean-property`
+
+A boolean property of the member.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson.and(f.name.equals('Moa'))))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      "and",
+      {
+        "@path": "isRealPerson"
+      },
+      [
+        "=",
+        {
+          "@path": "name"
+        },
+        "Moa"
+      ]
+    ]
+  }
+}
+```
+
+#### `where.quantifiers/boolean-property-every`
+
+One that stands alone: an `and` of one.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.none((f) => f.isRealPerson.not()))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.every": [
+      "and",
+      {
+        "@path": "isRealPerson"
+      }
+    ]
+  }
+}
+```
+
+#### `where.quantifiers/filtered-some`
+
+`some` of a filtered relation: the filter and the condition.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).some((f) => f.name.equals('Moa')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "hobby": "Chess",
+      "name": "Moa"
+    }
+  }
+}
+```
+
+#### `where.quantifiers/filtered-none`
+
+`none` likewise.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).none((f) => f.name.equals('Moa')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.none": {
+      "hobby": "Chess",
+      "name": "Moa"
+    }
+  }
+}
+```
+
+#### `where.quantifiers/filtered-every`
+
+`every`: no member that passes the filter and fails the condition.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.name.equals('Moa')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.none": {
+      "and": [
+        {
+          "hobby": "Chess"
+        },
+        {
+          "not": {
+            "name": "Moa"
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifiers/filtered-every-not`
+
+And its `not`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.name.equals('Moa')).not())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "and": [
+        {
+          "hobby": "Chess"
+        },
+        {
+          "not": {
+            "name": "Moa"
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifiers/filtered-equals`
+
+A filter before `equals`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).equals(entity('p2')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "hobby": "Chess",
+      "": {
+        "@id": "linked://tmp/entities/p2"
+      }
+    }
+  }
+}
+```
+
+#### `where.quantifiers/filtered-nested`
+
+A quantifier on the member comes before the filter.
+
+```ts
+Person.select((p) => p.name).where((p) =>
+  p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.friends.some((g) => g.name.equals('Moa'))),
+)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.none": {
+      "and": [
+        {
+          "friends.none": {
+            "name": "Moa"
+          }
+        },
+        {
+          "hobby": "Chess"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifiers/filtered-cast`
+
+After a cast.
+
+```ts
+Person.select((p) => p.name).where((p) =>
+  p.pets.as(Dog).where((d) => d.guardDogLevel.gt(1)).some((d) => d.bestFriend.isDefined()),
+)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "pets.as(Dog).some": {
+      "and": [
+        {
+          "guardDogLevel": {
+            ">": 1
+          }
+        },
+        [
+          "BOUND",
+          {
+            "@path": "bestFriend"
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifiers/filtered-path`
+
+A filter before a property.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).name.equals('Moa'))
+```
+
+Refused (serialize): 
+
+```text
+The inline filter on "friends" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.
+```
+
+#### `where.quantifiers/filtered-earlier`
+
+A filter on an earlier relation.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.some((f) => f.name.equals('Moa')))
+```
+
+Refused (serialize): 
+
+```text
+The inline filter on "friends" cannot be used in a quantifier on a relation after it: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.
+```
+
+#### `where.quantifiers/outer-alone`
+
+A condition on the outer node only.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))
+```
+
+Refused (serialize): 
+
+```text
+The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
 ```
 
 ## where.quantifier-nesting
@@ -11888,6 +12778,292 @@ Person.select((p) => p.name).where((p) => p.friends.size().gt(1).and(p.name.equa
 }
 ```
 
+#### `where.size/second`
+
+As the second condition.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Semmy').and(p.friends.size().gt(1)))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "and": [
+      {
+        "name": "Semmy"
+      },
+      [
+        ">",
+        [
+          "count",
+          {
+            "@path": "friends"
+          }
+        ],
+        1
+      ]
+    ]
+  }
+}
+```
+
+#### `where.size/not`
+
+Negated.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.size().gt(1).not())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "not": [
+      ">",
+      [
+        "count",
+        {
+          "@path": "friends"
+        }
+      ],
+      1
+    ]
+  }
+}
+```
+
+#### `where.size/one-of`
+
+One of several numbers.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.size().oneOf([1, 2]))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "in",
+    [
+      "count",
+      {
+        "@path": "friends"
+      }
+    ],
+    1,
+    2
+  ]
+}
+```
+
+#### `where.size/not-one-of`
+
+None of them.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.size().notOneOf([1, 2]))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "not-in",
+    [
+      "count",
+      {
+        "@path": "friends"
+      }
+    ],
+    1,
+    2
+  ]
+}
+```
+
+#### `where.size/two-sizes`
+
+Compared with another count.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.size().gt(p.nickNames.size()))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    ">",
+    [
+      "count",
+      {
+        "@path": "friends"
+      }
+    ],
+    [
+      "count",
+      {
+        "@path": "nickNames"
+      }
+    ]
+  ]
+}
+```
+
+#### `where.size/against-property`
+
+Compared with a property.
+
+```ts
+Metric.select((m) => m.count).where((m) => m.scores.size().gt(m.count))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "fields": [
+    "count"
+  ],
+  "where": [
+    ">",
+    [
+      "count",
+      {
+        "@path": "scores"
+      }
+    ],
+    {
+      "@path": "count"
+    }
+  ]
+}
+```
+
+#### `where.size/argument`
+
+As the right side of a property.
+
+```ts
+Metric.select((m) => m.count).where((m) => m.count.gt(m.scores.size() as any))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "fields": [
+    "count"
+  ],
+  "where": {
+    "count": {
+      ">": [
+        "count",
+        {
+          "@path": "scores"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.size/argument-equals`
+
+Also for equality.
+
+```ts
+Metric.select((m) => m.count).where((m) => m.count.equals(m.scores.size()))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "fields": [
+    "count"
+  ],
+  "where": {
+    "count": [
+      "count",
+      {
+        "@path": "scores"
+      }
+    ]
+  }
+}
+```
+
+#### `where.size/in-filter`
+
+In an inline filter.
+
+```ts
+Person.select((p) => p.friends.where((f) => f.friends.size().gt(1)).name)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends.name": {
+        "where": [
+          ">",
+          [
+            "count",
+            {
+              "@path": "friends"
+            }
+          ],
+          1
+        ],
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `where.size/filtered`
+
+Of a filtered relation.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.name.equals('Moa')).size().gt(1))
+```
+
+Refused (serialize): 
+
+```text
+The inline filter on "friends" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.
+```
+
 ## where.special-labels
 
 Labels that read like something else.
@@ -12035,7 +13211,7 @@ Person.select((p) => p.name).for(null).for(getQueryContext('user'))
 
 #### `context/subject-set-after-null`
 
-With a value the query still says nobody, as with any other id.
+And so it does with a value.
 
 ```ts
 setQueryContext('user', entity('p3'), Person);
@@ -12050,8 +13226,7 @@ return Person.select((p) => p.name).for(null).for(getQueryContext('user'));
     "name"
   ],
   "subject": "linked://tmp/entities/p3",
-  "one": true,
-  "nullSubject": true
+  "one": true
 }
 ```
 
@@ -12461,7 +13636,7 @@ return Person.select((p) => p.name).where((p) => p.name.equals(user.name));
 
 #### `context/path-nested`
 
-A nested property of the context: only the last segment is written.
+Only one property of a context, not a longer path.
 
 ```ts
 setQueryContext('user', entity('p3'), Person);
@@ -12469,25 +13644,15 @@ const user = getQueryContext<Person>('user');
 return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));
 ```
 
-```json
-{
-  "v": "1.10",
-  "shape": "https://linked.cm/shape/core/Person",
-  "fields": [
-    "name"
-  ],
-  "where": {
-    "name": {
-      "@ctx": "user",
-      "@path": "name"
-    }
-  }
-}
+Refused (serialize): 
+
+```text
+`getQueryContext('user').bestFriend.name` is a path of 2 steps, and a query can read a query context's own properties only. Set a context of its own for the node in between.
 ```
 
 #### `context/path-other-shape`
 
-A property of the context, whose shape is not the one that is read.
+A property of the context, whose shape is not the one that is read: a cast says so.
 
 ```ts
 setQueryContext('user', entity('p3'), Person);
@@ -12505,15 +13670,11 @@ return Article.select((a) => a.title).where((a) => a.author.name.equals(user.nam
   "where": {
     "author.name": {
       "@ctx": "user",
-      "@path": "name"
+      "@path": "as(Person).name"
     }
   }
 }
 ```
-
-Core cannot decode this itself: Property 'name' not found on shape 'Article' while resolving path 'name'
-
-These bytes are right, but core reads them wrongly: it looks for `name` on `Article`, the shape that is read, and not on that of the context. Here it finds none; if `Article` had a `name`, core would compare with that one. A library that decodes needs the shape of the context.
 
 #### `context/minus`
 
@@ -12808,6 +13969,168 @@ Person.delete(getQueryContext('user') as any)
     }
   ]
 }
+```
+
+#### `context/path-override`
+
+A property the shape of the context declares again names that shape.
+
+```ts
+setQueryContext('user', entity('p3'), Employee);
+const user = getQueryContext<Employee>('user');
+return Person.select((p) => p.name).where((p) => p.name.equals(user.name));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "name": {
+      "@ctx": "user",
+      "@path": "as(Employee).name"
+    }
+  }
+}
+```
+
+#### `context/path-argument`
+
+As the argument of a function.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Article.select((a) => a.title).where((a) => a.title.contains(user.name as any));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": [
+    "CONTAINS",
+    {
+      "@path": "title"
+    },
+    {
+      "@ctx": "user",
+      "@path": "as(Person).name"
+    }
+  ]
+}
+```
+
+#### `context/path-field`
+
+A property of the context as a field: a computed one.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Person.select((p) => ({mine: p.name, theirs: user.name}));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "name": {
+        "customKey": "mine"
+      }
+    },
+    {
+      "value": {
+        "@ctx": "user",
+        "@path": "name"
+      },
+      "customKey": "theirs"
+    }
+  ]
+}
+```
+
+#### `context/path-field-other-shape`
+
+The same on another shape.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Article.select((a) => ({title: a.title, theirs: user.name}));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    {
+      "title": {
+        "customKey": "title"
+      }
+    },
+    {
+      "value": {
+        "@ctx": "user",
+        "@path": "as(Person).name"
+      },
+      "customKey": "theirs"
+    }
+  ]
+}
+```
+
+#### `context/quantifier`
+
+A condition on a relation of the context.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Person.select((p) => p.name).where(() => user.friends.some((f) => f.name.equals('Moa')));
+```
+
+Refused (serialize): 
+
+```text
+`getQueryContext('user').friends` starts at a query context, and this place holds a path of the queried node only. Use it as a value in a condition, or select it as a field of its own.
+```
+
+#### `context/subjects-unset`
+
+Without a value in `.forAll`.
+
+```ts
+Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')])
+```
+
+Refused (serialize): 
+
+```text
+Query context "user" is not set and could not be resolved at lowering time.
+```
+
+#### `context/remove-unset`
+
+Without a value in `{remove}`.
+
+```ts
+Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'))
+```
+
+Refused (serialize): 
+
+```text
+Query context "user" is not set and could not be resolved at lowering time.
 ```
 
 ## expr.arithmetic
@@ -15969,7 +17292,7 @@ Person.select((p) => p.friends.select((f) => f.bestFriend.select((b) => ({x: b.n
 
 #### `expr.fields/cast`
 
-Through a cast: the cast is not written.
+Through a cast.
 
 ```ts
 Person.select((p) => ({x: p.firstPet.as(Dog).guardDogLevel.plus(1)}))
@@ -15984,7 +17307,7 @@ Person.select((p) => ({x: p.firstPet.as(Dog).guardDogLevel.plus(1)}))
       "value": [
         "+",
         {
-          "@path": "firstPet.guardDogLevel"
+          "@path": "firstPet.as(Dog).guardDogLevel"
         },
         1
       ],
@@ -15993,8 +17316,6 @@ Person.select((p) => ({x: p.firstPet.as(Dog).guardDogLevel.plus(1)}))
   ]
 }
 ```
-
-Core cannot decode this itself: Property 'guardDogLevel' not found on shape 'Pet' while resolving path 'firstPet.guardDogLevel'
 
 #### `expr.fields/sort-cast`
 
@@ -16016,7 +17337,7 @@ Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel.plu
       "value": [
         "+",
         {
-          "@path": "firstPet.guardDogLevel"
+          "@path": "firstPet.as(Dog).guardDogLevel"
         },
         1
       ],
@@ -16026,7 +17347,63 @@ Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel.plu
 }
 ```
 
-Core cannot decode this itself: Property 'guardDogLevel' not found on shape 'Pet' while resolving path 'firstPet.guardDogLevel'
+#### `expr.fields/update-cast`
+
+In the new value of an update.
+
+```ts
+Person.update((p) => ({hobby: (p.firstPet as any).as(Dog).guardDogLevel.str()})).for(entity('p1'))
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "hobby": [
+      "STR",
+      {
+        "@path": "firstPet.as(Dog).guardDogLevel"
+      }
+    ]
+  },
+  "targetId": "linked://tmp/entities/p1"
+}
+```
+
+#### `expr.fields/size-argument`
+
+A count as the argument.
+
+```ts
+Article.select((a) => ({total: a.wordCount.plus(a.sections.size() as any)}))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    {
+      "value": [
+        "+",
+        {
+          "@path": "wordCount"
+        },
+        [
+          "count",
+          {
+            "@path": "sections"
+          }
+        ]
+      ],
+      "customKey": "total"
+    }
+  ]
+}
+```
 
 ## expr.where
 
@@ -19299,6 +20676,38 @@ Metric.update({count: Expr.count() as any}).for(entity('m1'))
 }
 ```
 
+#### `update.expression/size`
+
+A count as the argument: written too, and refused likewise when it runs.
+
+```ts
+Metric.update((m) => ({count: m.count.plus((m.scores as any).size())})).for(entity('m1'))
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "mode": "for",
+  "data": {
+    "count": [
+      "+",
+      {
+        "@path": "count"
+      },
+      [
+        "count",
+        {
+          "@path": "scores"
+        }
+      ]
+    ]
+  },
+  "targetId": "linked://tmp/entities/m1"
+}
+```
+
 ## update.bulk
 
 Updating many nodes.
@@ -19470,10 +20879,52 @@ A library whose steps do not replace each other writes the query that results; s
 
 #### `update.bulk/one-after-where`
 
-`for` replaces `where`.
+A target after a filter.
 
 ```ts
 Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p1'))
+```
+
+Refused (build): 
+
+```text
+.for(id) cannot follow .where() on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.
+```
+
+#### `update.bulk/where-after-one`
+
+A filter after a target.
+
+```ts
+Person.update({hobby: 'Chess'}).for(entity('p1')).where((p) => p.name.equals('Moa'))
+```
+
+Refused (build): 
+
+```text
+.where() cannot follow .for(id) on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.
+```
+
+#### `update.bulk/all-after-where`
+
+`forAll` after a filter.
+
+```ts
+Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).forAll()
+```
+
+Refused (build): 
+
+```text
+.forAll() cannot follow .where() on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.
+```
+
+#### `update.bulk/where-after-all`
+
+A filter after `forAll` is that filter.
+
+```ts
+Person.update({hobby: 'Chess'}).forAll().where((p) => p.name.equals('Moa'))
 ```
 
 ```json
@@ -19481,15 +20932,65 @@ Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p
   "v": "1.10",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
-  "mode": "for",
+  "mode": "where",
   "data": {
     "hobby": "Chess"
   },
-  "targetId": "linked://tmp/entities/p1"
+  "where": {
+    "name": "Moa"
+  }
 }
 ```
 
-A library whose steps do not replace each other writes the query that results; see "Where a case is silent" in the README.
+#### `update.bulk/where-twice`
+
+A second `where` adds its condition.
+
+```ts
+Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Go'))
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "where",
+  "data": {
+    "hobby": "Chess"
+  },
+  "where": {
+    "name": "Moa",
+    "hobby": "Go"
+  }
+}
+```
+
+#### `update.bulk/where-node`
+
+One node, only when a condition holds.
+
+```ts
+Person.update({hobby: 'Chess'}).where((p) => p.equals(entity('p1')).and(p.name.equals('Moa')))
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "where",
+  "data": {
+    "hobby": "Chess"
+  },
+  "where": {
+    "": {
+      "@id": "linked://tmp/entities/p1"
+    },
+    "name": "Moa"
+  }
+}
+```
 
 ## upsert
 
@@ -19939,6 +21440,75 @@ Refused (serialize):
 DeleteBuilder.toJSON(): this mutation names its graph with .into(<urn:graph:a>), which DSL-JSON never carries (the receiving store picks the graph from its routing). Run it on a server-side store, or leave out .into().
 ```
 
+#### `delete/where-twice`
+
+A second `where` adds its condition.
+
+```ts
+DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Go'))
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "delete",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "where",
+  "where": {
+    "name": "Moa",
+    "hobby": "Go"
+  }
+}
+```
+
+#### `delete/where-after-all`
+
+A filter after `all` is that filter.
+
+```ts
+DeleteBuilder.from(Person).all().where((p) => p.name.equals('Moa'))
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "delete",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "where",
+  "where": {
+    "name": "Moa"
+  }
+}
+```
+
+#### `delete/where-after-ids`
+
+A filter after ids.
+
+```ts
+DeleteBuilder.from(Person, [entity('p1')]).where((p) => p.name.equals('Moa'))
+```
+
+Refused (build): 
+
+```text
+.where() cannot follow ids on this delete: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.
+```
+
+#### `delete/all-after-where`
+
+`all` after a filter.
+
+```ts
+DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).all()
+```
+
+Refused (build): 
+
+```text
+.all() cannot follow .where() on this delete: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.
+```
+
 ## delete.shapeless
 
 Deleting nodes of unknown type.
@@ -20087,6 +21657,22 @@ Refused (serialize):
 
 ```text
 Property 'heading' requires at least 1 value(s), but none were provided.
+```
+
+#### `validation/deep`
+
+At any depth: here the twelfth level.
+
+```ts
+let person: any = {isRealPerson: 'true'};
+for (let level = 0; level < 11; level++) person = {bestFriend: person};
+return Person.create(person);
+```
+
+Refused (serialize): 
+
+```text
+Property 'isRealPerson' expects xsd:boolean (a boolean), but was given a string.
 ```
 
 #### `validation/null-required`

@@ -32,6 +32,19 @@ const unsupported = (feature: string): Answer =>
   json({error: `The store does not support ${feature}.`, code: 'unsupported-query-feature'}, 501);
 const refusal = (code: string, status = 400): Answer => json({error: 'refused', code}, status);
 
+/** One query, made once and sent for each set of values; without an answer nothing may be sent. */
+const withContexts = (id: string, title: string, values: Record<string, string>[], name: string, answer?: Answer): StoreCaseDefinition => ({
+  ...store(
+    id,
+    title,
+    values.map((contexts) => ({
+      ...query(name, ...(answer ? [answer] : [])),
+      contexts: Object.fromEntries(Object.entries(contexts).map(([key, node]) => [key, `linked://tmp/entities/${node}`])),
+    })),
+  ),
+  authored: true,
+});
+
 export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
   dataFeature('store.methods', 'Every query and the request it makes', [
     store('select', 'a select', [query(SELECT, ROWS)]),
@@ -89,6 +102,28 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     ]),
     store('unauthorized', 'a refused token stays that', [query('graph-queries/drop', refusal('no-access', 403))]),
     store('failed', 'a failing server', [query('graph-queries/drop', json({error: 'internal server error'}, 500))]),
+  ]),
+  dataFeature('store.contexts', 'Query contexts: the server gets their values', [
+    withContexts('subject', 'the subject: the IRI alone', [{user: 'p3'}], 'context/subject', json({id: 'linked://tmp/entities/p3', name: 'Jinx'})),
+    withContexts('where', 'in a condition: a node', [{user: 'p3'}], 'context/where', ROWS),
+    withContexts('where-some', 'in a quantifier', [{user: 'p3'}], 'context/where-some', ROWS),
+    withContexts('one-of', 'in a list of nodes', [{user: 'p3'}], 'context/one-of', ROWS),
+    withContexts('minus', 'in `minus`', [{user: 'p3'}], 'context/minus', ROWS),
+    withContexts('inline-filter', 'in an inline filter', [{user: 'p3'}], 'context/inline-filter', json([])),
+    withContexts('count', 'of a count', [{user: 'p3'}], 'count/context', json(1)),
+    withContexts('update-target', 'the target of an update: the IRI alone', [{user: 'p3'}], 'context/update-target', json({id: 'linked://tmp/entities/p3', hobby: 'Chess'})),
+    withContexts('update-value', 'a new value: a node', [{user: 'p3'}], 'context/update-value', created),
+    withContexts('add', 'a member that is added', [{user: 'p3'}], 'context/add', created),
+    withContexts('delete', 'the ids of a delete: the IRI alone', [{user: 'p3'}], 'context/delete', json({deleted: [{id: 'linked://tmp/entities/p3'}], count: 1})),
+    withContexts('changed', 'the value of the moment it is sent', [{user: 'p3'}, {user: 'p4'}], 'context/where', ROWS),
+    withContexts('unset', 'a read without a value is not sent: `null`, as it is not ready', [{}], 'context/subject'),
+    withContexts('unset-where', 'also when it stands in a condition', [{}], 'context/where'),
+    withContexts('unset-count', 'a count of the node: 0', [{}], 'count/context'),
+    withContexts('unset-update-target', 'a write without a value fails', [{}], 'context/update-target'),
+    withContexts('unset-update-value', 'also for a value', [{}], 'context/update-value'),
+    withContexts('unset-delete', 'and for a delete', [{}], 'context/delete'),
+    withContexts('path', 'a property of a context has no form: refused', [{user: 'p3'}], 'context/path'),
+    withContexts('path-unset', 'with or without a value', [{}], 'context/path'),
   ]),
   dataFeature('store.config', 'Url and token', [
     store('path', 'a url with a path', [query(SELECT, ROWS)], {config: {url: '{base}/data/api'}}),
@@ -170,7 +205,7 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     ]),
     store('commit-lost', 'no answer to a commit', [{...commit('t-1', 'closed'), library: 'unknown'}], {note: 'The transaction may or may not be written; nothing is sent again.'}),
     store('commit-unknown', 'an answer to a commit that is not that of the server', [
-      ...[text(502, 'Bad Gateway'), json({error: 'gateway timeout'}, 504), text(200, '<html></html>', {'content-type': 'text/html'}), EMPTY].map(
+      ...[text(502, 'Bad Gateway'), json({error: 'gateway timeout'}, 504), text(408, 'Request Timeout'), text(524, 'A timeout occurred'), text(200, '<html></html>', {'content-type': 'text/html'}), EMPTY].map(
         (answer) => ({...commit('t-1', answer), library: 'unknown' as const}),
       ),
       {...commit('t-1', {status: 200, body: 'nul', cut: true}), library: 'unknown'},

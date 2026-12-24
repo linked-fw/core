@@ -152,6 +152,8 @@ const SURFACES: Surface[] = [
       shapeType: INTERNAL,
       traceResponse: INTERNAL,
       parentSegments: INTERNAL,
+      segmentsFromStart: INTERNAL,
+      inlineFilterOf: INTERNAL,
       parentWherePath: INTERNAL,
       parentWherePathIndex: INTERNAL,
       innerLimit: INTERNAL,
@@ -211,7 +213,7 @@ const SURFACES: Surface[] = [
     title: 'Query proxy: `.size()`',
     from: ['queries/SelectQuery.ts#SetSize'],
     usedBy: ['select.size', 'where.size'],
-    without: {getPropertyPath: INTERNAL},
+    without: {getPropertyPath: INTERNAL, countExpression: INTERNAL},
   },
   {title: 'Quantifiers', from: ['expressions/ExpressionNode.ts#ExistsCondition'], usedBy: ['where.quantifier'], without: {chain: INTERNAL}},
   {title: 'Expressions: any value', from: ['expressions/ExpressionMethods.ts#BaseExpressionMethods'], usedBy: ['expr', 'where']},
@@ -240,10 +242,6 @@ const SURFACES: Surface[] = [
       'shapes/SHACL.ts#ObjectPropertyShapeConfig',
     ],
     usedBy: 'shapes',
-    without: {
-      languageIn: 'accepted and ignored: core does not record it',
-      uniqueLang: 'accepted and ignored: core does not record it',
-    },
   },
   {
     title: 'Registry: finding shapes',
@@ -316,11 +314,15 @@ const inFeatures = (id: string, features: string[]): boolean => {
   return features.some((prefix) => feature === prefix || feature.startsWith(prefix));
 };
 
-const SHAPE_SOURCES = ['src/test-helpers/query-fixtures.ts', 'src/test-helpers/wire-contract/shapes.ts'];
+/** Where a declaration ends up, and the files that declare. */
+const SHAPE_SOURCES = {
+  '`shapes.json`': ['src/test-helpers/query-fixtures.ts', 'src/test-helpers/wire-contract/shapes.ts'],
+  '`shapes-layer.json`': ['src/test-helpers/wire-contract/moreShapes.ts'],
+};
 
 export function coverageOf(results: {id: string; ts: string; error?: unknown}[]): CoverageRow[] {
   const calls = readInstanceCalls('src/test-helpers/wire-contract/cases');
-  const shapeText = SHAPE_SOURCES.map((path) => readSource(path)).join('\n');
+  const shapeTexts = Object.entries(SHAPE_SOURCES).map(([file, paths]) => [file, paths.map((path) => readSource(path)).join('\n')] as const);
   return SURFACES.flatMap(({title, from, usedBy, statics, staticOnly, options, through = [], without = {}}) => {
     const members = new Set(
       from.flatMap((ref) => {
@@ -337,7 +339,8 @@ export function coverageOf(results: {id: string; ts: string; error?: unknown}[])
     return [...members].map((member): CoverageRow => {
       if (without[member]) return {surface: title, member, without: without[member]};
       if (usedBy === 'shapes') {
-        return {surface: title, member, cases: new RegExp(`\\b${member}[:,]`).test(shapeText) ? ['`shapes.json`'] : []};
+        const declared = shapeTexts.find(([, text]) => new RegExp(`\\b${member}[:,]`).test(text));
+        return {surface: title, member, cases: declared ? [declared[0]] : []};
       }
       const name = member.replace('$', '\\$');
       const uses = (id: string, ts: string): boolean => {

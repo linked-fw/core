@@ -99,6 +99,26 @@
       "kind": "select",
       "ts": "Employee.select((e) => e.bestFriend.select((b) => ({name: b.name, dept: b.department})))",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}},{\"department\":{\"customKey\":\"dept\"}}]}]}"
+    },
+    {
+      "id": "select.subselect/outer-path",
+      "title": "a path of the outer node as a field",
+      "ts": "Person.select((p) => p.friends.select((f) => [f.name, p.name]))",
+      "error": {
+        "name": "Error",
+        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.subselect/outer-computed",
+      "title": "or in a computed field",
+      "ts": "Person.select((p) => p.friends.select((f) => ({both: f.name.concat(p.name as any)})))",
+      "error": {
+        "name": "Error",
+        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
+        "when": "serialize"
+      }
     }
   ]
 }

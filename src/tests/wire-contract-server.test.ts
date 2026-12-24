@@ -80,15 +80,11 @@ afterAll(async () => {
 
 /** What core cannot turn into SPARQL (`docs/backlog/121-dsl-json-encoder-findings.md`), or refuses to: the server answers with 500. */
 const NOT_LOWERED = [
-  'count/aggregate-where',
   'count/nobody',
   'create/expression',
-  'expr.aggregates/arithmetic',
-  'expr.aggregates/arithmetic-all',
   'expr.fields/unnamed-list',
   'select.all/no-properties',
   'select.combinations/report',
-  'select.fields/duplicate',
   'select.nested-paging/everything',
   'select.nested-paging/limit',
   'select.nested-paging/limit-offset',
@@ -101,9 +97,9 @@ const NOT_LOWERED = [
   'select.nested-paging/zero',
   'shape.iri/own-root',
   'update.expression/aggregate',
+  'update.expression/size',
   'update/blank-id',
   'update/plain-id',
-  'where.size/in-quantifier',
 ];
 /** The store has no name for its default graph, so it cannot read it beside others. */
 const NO_DEFAULT_GRAPH_NAME = ['count/graphs-on-count', 'select.graphs/portable'];

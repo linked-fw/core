@@ -113,6 +113,79 @@
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.size().gt(1).and(p.name.equals('Moa')))",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[[\">\",[\"count\",{\"@path\":\"friends\"}],1],{\"name\":\"Moa\"}]}}"
+    },
+    {
+      "id": "where.size/second",
+      "title": "as the second condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Semmy').and(p.friends.size().gt(1)))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Semmy\"},[\">\",[\"count\",{\"@path\":\"friends\"}],1]]}}"
+    },
+    {
+      "id": "where.size/not",
+      "title": "negated",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.size().gt(1).not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":[\">\",[\"count\",{\"@path\":\"friends\"}],1]}}"
+    },
+    {
+      "id": "where.size/one-of",
+      "title": "one of several numbers",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.size().oneOf([1, 2]))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"in\",[\"count\",{\"@path\":\"friends\"}],1,2]}"
+    },
+    {
+      "id": "where.size/not-one-of",
+      "title": "none of them",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.size().notOneOf([1, 2]))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"not-in\",[\"count\",{\"@path\":\"friends\"}],1,2]}"
+    },
+    {
+      "id": "where.size/two-sizes",
+      "title": "compared with another count",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.size().gt(p.nickNames.size()))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\">\",[\"count\",{\"@path\":\"friends\"}],[\"count\",{\"@path\":\"nickNames\"}]]}"
+    },
+    {
+      "id": "where.size/against-property",
+      "title": "compared with a property",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.scores.size().gt(m.count))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":[\">\",[\"count\",{\"@path\":\"scores\"}],{\"@path\":\"count\"}]}"
+    },
+    {
+      "id": "where.size/argument",
+      "title": "as the right side of a property",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.gt(m.scores.size() as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">\":[\"count\",{\"@path\":\"scores\"}]}}}"
+    },
+    {
+      "id": "where.size/argument-equals",
+      "title": "also for equality",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.count.equals(m.scores.size()))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":[\"count\",{\"@path\":\"scores\"}]}}"
+    },
+    {
+      "id": "where.size/in-filter",
+      "title": "in an inline filter",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.friends.size().gt(1)).name)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":[\">\",[\"count\",{\"@path\":\"friends\"}],1],\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "where.size/filtered",
+      "title": "of a filtered relation",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.name.equals('Moa')).size().gt(1))",
+      "error": {
+        "name": "Error",
+        "message": "The inline filter on \"friends\" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
+        "when": "serialize"
+      }
     }
   ]
 }

@@ -54,11 +54,54 @@
     },
     {
       "id": "update.bulk/one-after-where",
-      "title": "`for` replaces `where`",
-      "kind": "update",
+      "title": "a target after a filter",
       "ts": "Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p1\"}",
-      "note": "A library whose steps do not replace each other writes the query that results; see \"Where a case is silent\" in the README."
+      "error": {
+        "name": "Error",
+        "message": ".for(id) cannot follow .where() on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "update.bulk/where-after-one",
+      "title": "a filter after a target",
+      "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).where((p) => p.name.equals('Moa'))",
+      "error": {
+        "name": "Error",
+        "message": ".where() cannot follow .for(id) on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "update.bulk/all-after-where",
+      "title": "`forAll` after a filter",
+      "ts": "Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).forAll()",
+      "error": {
+        "name": "Error",
+        "message": ".forAll() cannot follow .where() on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "update.bulk/where-after-all",
+      "title": "a filter after `forAll` is that filter",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).forAll().where((p) => p.name.equals('Moa'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"name\":\"Moa\"}}"
+    },
+    {
+      "id": "update.bulk/where-twice",
+      "title": "a second `where` adds its condition",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Go'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}"
+    },
+    {
+      "id": "update.bulk/where-node",
+      "title": "one node, only when a condition holds",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).where((p) => p.equals(entity('p1')).and(p.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"},\"name\":\"Moa\"}}"
     }
   ]
 }

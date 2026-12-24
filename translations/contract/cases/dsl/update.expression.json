@@ -71,6 +71,13 @@
       "kind": "update",
       "ts": "Metric.update({count: Expr.count() as any}).for(entity('m1'))",
       "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"mode\":\"for\",\"data\":{\"count\":[\"count\",{\"@path\":\"\"}]},\"targetId\":\"linked://tmp/entities/m1\"}"
+    },
+    {
+      "id": "update.expression/size",
+      "title": "a count as the argument: written too, and refused likewise when it runs",
+      "kind": "update",
+      "ts": "Metric.update((m) => ({count: m.count.plus((m.scores as any).size())})).for(entity('m1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"mode\":\"for\",\"data\":{\"count\":[\"+\",{\"@path\":\"count\"},[\"count\",{\"@path\":\"scores\"}]]},\"targetId\":\"linked://tmp/entities/m1\"}"
     }
   ]
 }

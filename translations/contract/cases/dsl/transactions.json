@@ -63,6 +63,20 @@
         "message": "A transaction id must be a non-empty string.",
         "when": "build"
       }
+    },
+    {
+      "id": "transactions/step-after",
+      "title": "a step after it stays in the transaction",
+      "kind": "select",
+      "ts": "inTransaction(Person.select((p) => p.name), 't-1').limit(3)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":3,\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/target-after",
+      "title": "also on an update",
+      "kind": "update",
+      "ts": "inTransaction(Person.update({name: 'Moa'}), 't-1').for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"t-1\"}"
     }
   ]
 }

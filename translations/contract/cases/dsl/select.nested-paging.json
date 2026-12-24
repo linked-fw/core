@@ -71,6 +71,36 @@
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).limit(0))",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":0,\"fields\":[\"name\"]}}]}"
+    },
+    {
+      "id": "select.nested-paging/order-path",
+      "title": "sorting by a path of several steps",
+      "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.bestFriend.name))",
+      "error": {
+        "name": "Error",
+        "message": "orderBy: a nested select sorts by the member's own properties, and \"bestFriend.name\" is a path of another node. Use one property of the callback's own argument.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.nested-paging/order-outer",
+      "title": "sorting by a property of the outer node",
+      "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy(() => p.name))",
+      "error": {
+        "name": "Error",
+        "message": "orderBy: a nested select sorts by the member's own properties, and \"name\" is a path of another node. Use one property of the callback's own argument.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.nested-paging/limit-negative",
+      "title": "a limit below 0",
+      "ts": "Person.select((p) => p.friends.select((f) => f.name).limit(-1))",
+      "error": {
+        "name": "Error",
+        "message": "limit must be an integer of 0 or more; got -1.",
+        "when": "serialize"
+      }
     }
   ]
 }

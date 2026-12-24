@@ -327,8 +327,25 @@ export class Blank extends Shape {
   }
 }
 
+/** Languages and pattern flags. Registered by its own cases only. */
+@linkedShape
+export class Translated extends Shape {
+  static targetClass = field('Translated');
+
+  @literalProperty({path: field('title'), languageIn: ['nl', 'en-GB'], uniqueLang: true})
+  get title(): string[] {
+    return [];
+  }
+
+  /** `sh:flags` holds `i`, `m` and `s` only, in this order. */
+  @literalProperty({path: field('code'), pattern: new RegExp('^a.b$', 'sgmi')})
+  get code(): string[] {
+    return [];
+  }
+}
+
 /** The shapes that are registered by their own cases only. */
-export const separateShapes = [Clash, Patterns, Blank, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened];
+export const separateShapes = [Clash, Patterns, Translated, Blank, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened];
 
 export const moreShapes = [SubTopic, IndexCard, Trail, Specimen, Crate];
 

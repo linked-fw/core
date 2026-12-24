@@ -155,10 +155,14 @@ export const expressionFeatures = [
     wire('subselect-deep', 'two levels down', () =>
       Person.select((p) => p.friends.select((f) => f.bestFriend.select((b) => ({x: b.name.concat('!')})))),
     ),
-    wire('cast', 'through a cast: the cast is not written', () => Person.select((p) => ({x: p.firstPet.as(Dog).guardDogLevel.plus(1)}))),
+    wire('cast', 'through a cast', () => Person.select((p) => ({x: p.firstPet.as(Dog).guardDogLevel.plus(1)}))),
     wire('sort-cast', 'the same for a computed sort key', () =>
       Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel.plus(1)),
     ),
+    wire('update-cast', 'in the new value of an update', () =>
+      Person.update((p) => ({hobby: (p.firstPet as any).as(Dog).guardDogLevel.str()})).for(entity('p1')),
+    ),
+    wire('size-argument', 'a count as the argument', () => Article.select((a) => ({total: a.wordCount.plus(a.sections.size() as any)}))),
   ]),
 
   feature('expr.where', 'Computed conditions', [

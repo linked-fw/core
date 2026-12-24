@@ -6,7 +6,7 @@ import {PathNode} from '../../../shapes/PathNode';
 import {Shape} from '../../../shapes/Shape';
 import {buildNodeShapeData, syncShape, syncShapes} from '../../../shapes/syncShapes';
 import {Person} from '../../query-fixtures';
-import {Blank, Clash, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Unsealed} from '../moreShapes';
+import {Blank, Clash, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Translated, Unsealed} from '../moreShapes';
 import {Article, Part, Route, Section, Topic} from '../shapes';
 import {allBuiltInShapes, createDataOf, fails, hashes, layerFixtures, feature, type LayerFeature, syncs, upToDate} from '../shapesLayer';
 
@@ -59,11 +59,15 @@ export const syncFeatures: LayerFeature[] = [
         ...only(Patterns),
         ts: 'shapeSyncHash(buildNodeShapeData(Patterns.shape, Patterns.shape.id), Patterns.shape.id)',
       }),
+      hashes('Translated', 'languages, and the flags of a pattern that SHACL has', () => createDataOf(cls(Translated)), {
+        ...only(Translated),
+        ts: 'shapeSyncHash(buildNodeShapeData(Translated.shape, Translated.shape.id), Translated.shape.id)',
+      }),
       hashes('Blank', 'an empty text as a value is hashed, an empty description is not', () => createDataOf(cls(Blank)), {
         ...only(Blank),
         ts: 'shapeSyncHash(buildNodeShapeData(Blank.shape, Blank.shape.id), Blank.shape.id)',
       }),
-      hashes('Sealed', 'disallowed properties: 0 only in place of a `maxCount` the property itself states', () => createDataOf(cls(Sealed)), {
+      hashes('Sealed', 'disallowed properties: `maxCount` 0, whatever was stated before', () => createDataOf(cls(Sealed)), {
         ...only(Unsealed, HalfSealed, Sealed),
         ts: 'shapeSyncHash(buildNodeShapeData(Sealed.shape, Sealed.shape.id), Sealed.shape.id)',
       }),

@@ -1,0 +1,779 @@
+{
+  "feature": "store.contexts",
+  "title": "Query contexts: the server gets their values",
+  "cases": [
+    {
+      "id": "store.contexts/subject",
+      "title": "the subject: the IRI alone",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/subject",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p3",
+            "name": "Jinx"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/where",
+      "title": "in a condition: a node",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/where",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/where-some",
+      "title": "in a quantifier",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/where-some",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/one-of",
+      "title": "in a list of nodes",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/one-of",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p3\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/minus",
+      "title": "in `minus`",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/minus",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/inline-filter",
+      "title": "in an inline filter",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/inline-filter",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"whereIndex\":0}}]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/count",
+      "title": "of a count",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "count/context",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p3\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "1"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/update-target",
+      "title": "the target of an update: the IRI alone",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/update-target",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/updateQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p3\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"id\":\"linked://tmp/entities/p3\",\"hobby\":\"Chess\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p3",
+            "hobby": "Chess"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/update-value",
+      "title": "a new value: a node",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/update-value",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/updateQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1",
+            "name": "Semmy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/add",
+      "title": "a member that is added",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/add",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/updateQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p3\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1",
+            "name": "Semmy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/delete",
+      "title": "the ids of a delete: the IRI alone",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/delete",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/deleteQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p3\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"deleted\":[{\"id\":\"linked://tmp/entities/p3\"}],\"count\":1}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "deleted": [
+              {
+                "id": "linked://tmp/entities/p3"
+              }
+            ],
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/changed",
+      "title": "the value of the moment it is sent",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/where",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        },
+        {
+          "call": "query",
+          "query": "context/where",
+          "contexts": {
+            "user": "linked://tmp/entities/p4"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p4\"}}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/unset",
+      "title": "a read without a value is not sent: `null`, as it is not ready",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/subject",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/unset-where",
+      "title": "also when it stands in a condition",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/where",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/unset-count",
+      "title": "a count of the node: 0",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "count/context",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/unset-update-target",
+      "title": "a write without a value fails",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/update-target",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/unset-update-value",
+      "title": "also for a value",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/update-value",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/unset-delete",
+      "title": "and for a delete",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/delete",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/path",
+      "title": "a property of a context has no form: refused",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/path",
+          "contexts": {
+            "user": "linked://tmp/entities/p3"
+          },
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "Error",
+            "message": "A property of the query context \"user\" cannot be sent to a data server. Read its value first, and use that."
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/path-unset",
+      "title": "with or without a value",
+      "config": {
+        "url": "{base}"
+      },
+      "authored": true,
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/path",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "Error",
+            "message": "A property of the query context \"user\" cannot be sent to a data server. Read its value first, and use that."
+          }
+        }
+      ]
+    }
+  ]
+}

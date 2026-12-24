@@ -135,7 +135,7 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
   dataFeature('catalogs.routing', 'The store of a query made in a catalog', [
     catalogs('default', 'the default store; the store works outside the catalog', both, [send(select('main', TASK, 'title')), send({in: 'draft', do: 'select', shape: TASK, fields: ['priority'], then: 'main'}), send({in: 'draft', do: 'create', shape: TASK, data: {priority: 1}})]),
     catalogs('built-in', "core's own shapes keep their store", both, [send(select('main', NodeShape.shape.id, 'targetClass')), send(select(null, NodeShape.shape.id, 'targetClass'))], {pinned: {[NodeShape.shape.id]: 'shapes'}}),
-    catalogs('same-iri', 'the store of a registered shape is not that of a shape of a catalog with its IRI', both, [send(select(null, PERSON, 'name')), send(select('main', PERSON, 'name'))], {pinned: {[PERSON]: 'people'}}),
-    catalogs('extends', 'nor that of one that extends it', {own: [shape(PERSON, {name: {}}), shape(URGENT, {deadline: {}}, {extends: {id: PERSON}})]}, [send(select('own', URGENT, 'deadline'))], {pinned: {[PERSON]: 'people', [(Topic as unknown as typeof Shape).shape.id]: 'topics'}}),
+    catalogs('same-iri', 'a shape of a catalog goes to the store of its IRI', both, [send(select(null, PERSON, 'name')), send(select('main', PERSON, 'name'))], {pinned: {[PERSON]: 'people'}}),
+    catalogs('extends', 'or to that of the nearest shape it extends', {own: [shape(PERSON, {name: {}}), shape(URGENT, {deadline: {}}, {extends: {id: PERSON}})]}, [send(select('own', URGENT, 'deadline'))], {pinned: {[PERSON]: 'people', [(Topic as unknown as typeof Shape).shape.id]: 'topics'}}),
   ]),
 ];
