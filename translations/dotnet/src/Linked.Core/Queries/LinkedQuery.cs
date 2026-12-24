@@ -63,7 +63,9 @@ public abstract class LinkedQuery
         var json = ToJson();
         dataset ??= LinkedStorage.RequireDataset(Route);
         QueryFeatures.Require(dataset, this is ITransactional { TransactionId: not null } ? [.. Features, QueryFeatures.Transactions] : Features);
-        return await method(dataset, json, cancellationToken).ConfigureAwait(false);
+
+        // A dataset that makes queries of its own makes them of its own shapes.
+        return await ShapeCatalog.With(null, () => method(dataset, json, cancellationToken)).ConfigureAwait(false);
     }
 }
 

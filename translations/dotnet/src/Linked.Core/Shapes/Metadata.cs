@@ -8,6 +8,7 @@ public sealed class ShapeMetadata
     private readonly Dictionary<string, PropertyMetadata> _byLabel;
 
     internal ShapeMetadata(ShapeIdentity identity, ShapeMetadata? parent, IReadOnlyList<PropertyMetadata> properties)
+        : this(parent, properties)
     {
         Type = identity.Type;
         Id = identity.Id;
@@ -19,6 +20,22 @@ public sealed class ShapeMetadata
         IgnoredProperties = identity.Attribute.IgnoredProperties ?? [];
         Dependent = identity.Attribute.Dependent;
         SharedTargetClass = identity.Attribute.SharedTargetClass;
+    }
+
+    /// <summary>A shape that is data, and has no class.</summary>
+    internal ShapeMetadata(ShapeCatalog catalog, string id, ShapeMetadata parent, IReadOnlyList<PropertyMetadata> properties)
+        : this(parent, properties)
+    {
+        Catalog = catalog;
+        Type = typeof(Shape);
+        Id = id;
+        Name = id;
+        Package = "";
+    }
+
+    private ShapeMetadata(ShapeMetadata? parent, IReadOnlyList<PropertyMetadata> properties)
+    {
+        (Type, Id, Name, Package) = (typeof(Shape), "", "", "");
         Parent = parent;
         Properties = properties;
         AllProperties = parent is null
@@ -27,35 +44,38 @@ public sealed class ShapeMetadata
         _byLabel = AllProperties.ToDictionary(p => p.Label, StringComparer.Ordinal);
     }
 
-    /// <summary>The C# class.</summary>
-    public Type Type { get; }
+    /// <summary>The C# class. A shape of a <see cref="ShapeCatalog"/> has none, and has <see cref="Shape"/> here.</summary>
+    public Type Type { get; private init; }
+
+    /// <summary>The catalog that holds the shape; null for a shape with a class.</summary>
+    public ShapeCatalog? Catalog { get; }
 
     /// <summary>The IRI of the shape.</summary>
-    public string Id { get; }
+    public string Id { get; private init; }
 
-    /// <summary>The name of the shape, the last part of its IRI.</summary>
-    public string Name { get; }
+    /// <summary>The name of the shape. With a class it is the last part of the IRI.</summary>
+    public string Name { get; internal init; }
 
-    /// <summary>The name of the package the shape belongs to.</summary>
-    public string Package { get; }
+    /// <summary>The name of the package the shape belongs to; empty for a shape of a catalog, which does not say.</summary>
+    public string Package { get; private init; }
 
     /// <summary>The IRI of the class the shape describes.</summary>
-    public string? TargetClass { get; }
+    public string? TargetClass { get; internal init; }
 
     /// <summary>What the shape describes.</summary>
-    public string? Description { get; }
+    public string? Description { get; internal init; }
 
     /// <summary>Whether undeclared properties make a node invalid; null when the shape does not say.</summary>
-    public bool? Closed { get; }
+    public bool? Closed { get; internal init; }
 
     /// <summary>The IRIs a closed shape allows besides its own.</summary>
-    public IReadOnlyList<string> IgnoredProperties { get; }
+    public IReadOnlyList<string> IgnoredProperties { get; internal init; } = [];
 
     /// <summary>Whether the nodes exist only as part of another node.</summary>
-    public bool Dependent { get; }
+    public bool Dependent { get; internal init; }
 
     /// <summary>Whether the shape shares its target class on purpose.</summary>
-    public bool SharedTargetClass { get; }
+    public bool SharedTargetClass { get; internal init; }
 
     /// <summary>The shape of the base class; <see cref="Shape"/> itself has none.</summary>
     public ShapeMetadata? Parent { get; }
@@ -84,10 +104,26 @@ public sealed class ShapeMetadata
     /// The shape as data: what a sync stores, as a node of the shape <see cref="NodeShape"/>. The constraints that give each
     /// owned node one owner are in it, under <c>generatedShapes</c>.
     /// </summary>
-    /// <exception cref="ShapeException">The path of a property has no form in SHACL.</exception>
-    public NodeData ToNodeData() => ShapeData.Of(this);
+    /// <exception cref="ShapeException">The path of a property has no form in SHACL, or the shape is one of a catalog.</exception>
+    public NodeData ToNodeData() => Catalog is null
+        ? ShapeData.Of(this)
+        : throw new ShapeException($"{Name} is a shape of {Catalog}, which keeps only what queries need. Store the data it was read from.");
 
-    internal bool IsOrExtends(ShapeMetadata other) => other.Type.IsAssignableFrom(Type);
+    /// <summary>Whether this is <see cref="Shape"/> itself.</summary>
+    internal bool IsRoot => Parent is null;
+
+    internal bool IsOrExtends(ShapeMetadata other)
+    {
+        for (var shape = this; shape is not null; shape = shape.Parent)
+        {
+            if (shape == other)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <inheritdoc/>
     public override string ToString() => Name;
@@ -142,10 +178,22 @@ public sealed record PropertyMetadata
     public string? Class { get; internal init; }
 
     /// <summary>The IRI of the shape of the values.</summary>
-    public string? ValueShape => ValueShapeType is null ? null : Shapes.IriOf(ValueShapeType);
+    public string? ValueShape => ValueShapeType is null ? CatalogValueShape : Shapes.IriOf(ValueShapeType);
 
-    /// <summary>The class of the shape of the values.</summary>
+    /// <summary>The class of the shape of the values; null for a property of a shape of a catalog.</summary>
     public Type? ValueShapeType { get; internal init; }
+
+    /// <summary>The IRI of the shape of the values, in the <see cref="Catalog"/>.</summary>
+    internal string? CatalogValueShape { get; init; }
+
+    /// <summary>The catalog of the shape that declares the property.</summary>
+    internal ShapeCatalog? Catalog { get; init; }
+
+    /// <summary>The shape of the values. Null when the property names none, or one its catalog does not hold.</summary>
+    internal ShapeMetadata? ValueShapeMetadata =>
+        ValueShapeType is not null ? Shapes.Get(ValueShapeType)
+        : CatalogValueShape is not null ? Catalog!.Find(CatalogValueShape)
+        : null;
 
     /// <summary>Whether the node owns the values.</summary>
     public bool Contains { get; internal init; }
@@ -229,11 +277,11 @@ public sealed record PropertyMetadata
     internal bool IsMany => MaxCount is not 1;
 
     /// <summary>Whether the values are nodes a query can go through.</summary>
-    internal bool IsRelation => !List && (ValueShapeType is not null || Class is not null
+    internal bool IsRelation => !List && (ValueShape is not null || Class is not null
         || NodeKind is NodeKind.Iri or NodeKind.BlankNode or NodeKind.BlankNodeOrIri);
 
     /// <summary>Whether the values can be nodes although the property is not only for them.</summary>
-    internal bool HoldsNodes => !List && Datatype is null && NodeKind is NodeKind.Any or NodeKind.IriOrLiteral or NodeKind.BlankNodeOrLiteral;
+    internal bool HoldsNodes => !List && !IsRelation && Datatype is null && NodeKind is NodeKind.Any or NodeKind.IriOrLiteral or NodeKind.BlankNodeOrLiteral;
 
     /// <summary>The IRI of the shape that declares the property.</summary>
     internal string DeclaringShape => Id[..Id.LastIndexOf('.')];

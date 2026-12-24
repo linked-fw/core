@@ -384,6 +384,8 @@ internal sealed partial class Translator
                 return path.Append(shape.Find(label) ?? throw Unsupported(expression, $"the shape {shape.Name} has no property '{label}'."));
             case PathTerm { Last.List: true }:
                 throw ListIsWhole(receiver, expression);
+            case PathTerm { Last: { ValueShape: { } missing, Catalog: { } catalog } }:
+                throw Unsupported(expression, $"{catalog} does not hold the shape <{missing}> of these nodes.");
             case ContextTerm context when declaring is not null:
                 return ContextPath(context.Name, declaring);
             case ContextPathTerm context when declaring is not null:
@@ -445,7 +447,9 @@ internal sealed partial class Translator
         if (AsNodes(term) is PathTerm { Shape: { } shape } path)
         {
             // A cast to a base class reads the same node with fewer properties; it is no cast in the query.
-            return to.IsAssignableFrom(shape.Type) ? path : path with { Shape = Shapes.Get(to) };
+            return to.IsAssignableFrom(shape.Type) ? path
+                : shape.Catalog is { } catalog ? throw Unsupported(expression, $"a shape of {catalog} has no class to be read as.")
+                : path with { Shape = Shapes.Get(to) };
         }
 
         return term is PathTerm { Last.List: true } ? throw ListIsWhole(term, expression)

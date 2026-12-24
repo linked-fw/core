@@ -25,13 +25,13 @@ internal static class TermEncoder
             {
                 var declaring = segment.DeclaringShape;
                 text.Append("as(").Append(declaring, declaring.LastIndexOf('/') + 1, declaring.Length - declaring.LastIndexOf('/') - 1).Append(").");
-                current = Shapes.Get(declaring);
+                current = Shapes.Registered(declaring);
             }
 
             text.Append(segment.Label);
-            if (current is not null && segment.ValueShapeType is { } next)
+            if (current is not null && segment.ValueShapeMetadata is { } next)
             {
-                current = Shapes.Get(next);
+                current = next;
             }
         }
 

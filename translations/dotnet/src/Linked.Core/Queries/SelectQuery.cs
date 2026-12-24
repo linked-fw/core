@@ -299,7 +299,7 @@ public sealed class CountQuery : LinkedQuery<long>, ITransactional
 {
     private readonly SelectModel _model;
 
-    internal CountQuery(SelectModel model) => _model = model.Shape.Type != typeof(Shape)
+    internal CountQuery(SelectModel model) => _model = !model.Shape.IsRoot
         ? model
         : throw new QueryException("Shape has no instances of its own to count: count those of a shape that derives from it.");
 
@@ -341,7 +341,7 @@ public sealed class AskQuery : LinkedQuery<bool>, ITransactional
     private readonly SelectModel _model;
 
     internal AskQuery(ShapeMetadata? shape, SelectModel model) =>
-        (_shape, _model) = (shape?.Type == typeof(Shape) && model.Subject is not null ? null : shape, model);
+        (_shape, _model) = (shape is { IsRoot: true } && model.Subject is not null ? null : shape, model);
 
     string? ITransactional.TransactionId => _model.TransactionId;
 

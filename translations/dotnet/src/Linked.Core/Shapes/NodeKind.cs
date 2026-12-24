@@ -49,6 +49,9 @@ internal static class NodeKinds
         _ => null,
     };
 
+    public static NodeKind? Of(string iri) =>
+        Enum.GetValues<NodeKind>().Where(kind => Iri(kind) == iri).Select(kind => (NodeKind?)kind).FirstOrDefault();
+
     /// <summary>Whether every term <paramref name="narrow"/> admits is one <paramref name="wide"/> admits.</summary>
     public static bool Narrows(NodeKind wide, NodeKind narrow) =>
         wide == NodeKind.Any || (narrow != NodeKind.Any && (AtomsOf(narrow) & ~AtomsOf(wide)) == Atoms.None);

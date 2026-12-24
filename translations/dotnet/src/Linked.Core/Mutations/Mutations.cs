@@ -201,7 +201,7 @@ public sealed class DeleteQuery : LinkedQuery<DeleteResult>, ITransactional
 
         return ids.Length == 0
             ? throw new QueryException("Delete needs at least one node. To delete them all, use DeleteAll().")
-            : new(new DeleteModel(shape.Type == typeof(Shape) ? null : shape) { Ids = [.. ids.Select(n => n.ToTerm(Iris.ResolveTarget))] });
+            : new(new DeleteModel(shape.IsRoot ? null : shape) { Ids = [.. ids.Select(n => n.ToTerm(Iris.ResolveTarget))] });
     }
 
     /// <summary>The same delete, leaving the links of other nodes to these: they are written again right after.</summary>
@@ -292,7 +292,7 @@ internal static class WriteData
             : throw new QueryException($"The data is a {data.Shape!.Name}, but this is a query on {shape.Name}. Use {data.Shape.Type.Name}.Create or {data.Shape.Type.Name}.Update.");
 
     public static ShapeMetadata Writable(ShapeMetadata shape) =>
-        typeof(NamedGraph).IsAssignableFrom(shape.Type)
+        shape.IsOrExtends(Shapes.Get<NamedGraph>())
             ? throw new QueryException("The record of a graph changes with the graph: use Graph.Create, Graph.Update or Graph.Drop.")
             : shape;
 }

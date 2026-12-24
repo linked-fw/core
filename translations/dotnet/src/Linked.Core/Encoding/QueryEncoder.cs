@@ -288,7 +288,7 @@ internal static class QueryEncoder
             CustomKey(x, field.Name);
             if (filter is not null)
             {
-                Filter(x, path, path.Segments[filter.Segment].ValueShapeType is { } valueShape ? Shapes.Get(valueShape) : shape);
+                Filter(x, path, path.Segments[filter.Segment].ValueShapeMetadata ?? shape);
             }
 
             if (hasPaging)

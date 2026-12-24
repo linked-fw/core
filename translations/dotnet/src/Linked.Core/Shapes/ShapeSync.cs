@@ -63,6 +63,10 @@ public sealed class ShapeSyncTask
 /// Stores the shapes of the program in a dataset, so that tools and validators find them there. A shape is written only when
 /// it has changed since the last sync, in whichever language that was.
 /// </summary>
+/// <remarks>
+/// Not over a <see cref="RemoteDataset"/>: a data server refuses to replace a stored shape for a client. Nothing changes then, and the
+/// error says so.
+/// </remarks>
 public static class ShapeSync
 {
     /// <summary>
@@ -93,6 +97,7 @@ public static class ShapeSync
         this IDataset dataset, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dataset);
+        RefuseInCatalog();
         options ??= new ShapeSyncOptions();
         var registry = options.Registry ?? Shapes.Registry;
         if (options.Orphans == OrphanScope.All && registry.All.All(s => ShapeRegistry.IsBuiltIn(s.Id)))
@@ -152,6 +157,14 @@ public static class ShapeSync
         return await SyncAsync(dataset, shape, options, cancellationToken).ConfigureAwait(false);
     }
 
+    private static void RefuseInCatalog()
+    {
+        if (ShapeCatalog.Current is { } catalog)
+        {
+            throw new ShapeException($"A sync stores the registered shapes, and cannot run while {catalog} is active.");
+        }
+    }
+
     internal static async Task WriteAsync(IDataset dataset, NodeData shape, CancellationToken cancellationToken)
     {
         shape.Add("shapeHash", ShapeHash.Of(shape));
@@ -160,7 +173,17 @@ public static class ShapeSync
         var create = NodeShape.Create(shape);
         create.ToJson();
         cancellationToken.ThrowIfCancellationRequested();
-        await NodeShape.Delete(Node.Ref(shape.Id!)).KeepingIncoming().ExecAsync(dataset, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await NodeShape.Delete(Node.Ref(shape.Id!)).KeepingIncoming().ExecAsync(dataset, cancellationToken).ConfigureAwait(false);
+        }
+        catch (RemoteDatasetException error) when (error.Status == 400 && error.Message.Contains("keepIncoming", StringComparison.Ordinal))
+        {
+            throw new DatasetException(
+                $"The data server at {error.Url} does not let a client replace a stored shape: the links to it would have to stay. Nothing has changed. " +
+                "Sync shapes with a dataset that talks to the store itself.", error);
+        }
+
         await create.ExecAsync(dataset, CancellationToken.None).ConfigureAwait(false);
     }
 
@@ -168,6 +191,7 @@ public static class ShapeSync
         IDataset dataset, ShapeMetadata shape, ShapeSyncOptions? options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(dataset);
+        RefuseInCatalog();
         if (shape.Package == ShapeRegistry.CorePackage)
         {
             throw new ShapeException($"<{shape.Id}> belongs to the library. Its shapes are stored by SyncShapesAsync, with all others.");

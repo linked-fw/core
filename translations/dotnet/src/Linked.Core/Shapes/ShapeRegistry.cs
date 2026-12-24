@@ -44,6 +44,13 @@ public sealed class ShapeRegistry
     public ShapeRegistry Add(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);
+        RefuseInCatalog();
+        return Know(assembly);
+    }
+
+    /// <summary>The same, for an assembly of which a shape is used, wherever that is.</summary>
+    internal ShapeRegistry Know(Assembly assembly)
+    {
         lock (_gate)
         {
             if (_assemblies.Contains(assembly))
@@ -80,6 +87,7 @@ public sealed class ShapeRegistry
     public ShapeRegistry Add(Type shape)
     {
         ArgumentNullException.ThrowIfNull(shape);
+        RefuseInCatalog();
         lock (_gate)
         {
             var id = Shapes.IriOf(shape);
@@ -94,12 +102,21 @@ public sealed class ShapeRegistry
     public ShapeRegistry Replace<T>()
         where T : Shape
     {
+        RefuseInCatalog();
         lock (_gate)
         {
             Place(typeof(T));
         }
 
         return this;
+    }
+
+    private static void RefuseInCatalog()
+    {
+        if (ShapeCatalog.Current is { } catalog)
+        {
+            throw new ShapeException($"Shapes cannot be registered while {catalog} is active: do it when the program starts, or make a catalog with them.");
+        }
     }
 
     /// <summary>The shape with this IRI, or null.</summary>

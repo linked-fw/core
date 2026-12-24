@@ -132,9 +132,9 @@ public static class LinkedStorage
             cancellationToken);
     }
 
-    /// <summary>The dataset of a shape, or the default one without a shape.</summary>
+    /// <summary>The dataset of a shape, or the default one without a shape, or for one of a catalog, which has no class to route.</summary>
     internal static IDataset RequireDataset(ShapeMetadata? shape) =>
-        (shape is null ? _routes.Default : GetDatasetForShapeClass(shape.Type)) ?? throw NoDataset(shape);
+        (shape is null or { Catalog: not null } ? _routes.Default : GetDatasetForShapeClass(shape.Type)) ?? throw NoDataset(shape);
 
     /// <summary>Every dataset, for a read that no shape sends to one of them.</summary>
     internal static IReadOnlyList<IDataset> RequireDatasets() => GetDatasets() is { Count: > 0 } known ? known : throw NoDataset(null);

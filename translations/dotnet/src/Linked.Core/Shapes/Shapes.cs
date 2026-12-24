@@ -12,15 +12,18 @@ public static class Shapes
     private static readonly ConcurrentDictionary<Type, ShapeIdentity> Identities = new();
     private static readonly ConcurrentDictionary<Type, ShapeMetadata> Built = new();
 
-    /// <summary>The shapes that are known.</summary>
+    /// <summary>The shapes that are known, whatever <see cref="ShapeCatalog"/> is active.</summary>
     public static ShapeRegistry Registry { get; } = new();
 
-    /// <summary>Every known shape: those of the library first, then those of each assembly.</summary>
+    /// <summary>
+    /// Every known shape: those of the library first, then those of each assembly. While a <see cref="ShapeCatalog"/> is active, the
+    /// shapes of that one.
+    /// </summary>
     /// <exception cref="ShapeException">The declaration of one is wrong.</exception>
-    public static IReadOnlyList<ShapeMetadata> All => Registry.All;
+    public static IReadOnlyList<ShapeMetadata> All => ShapeCatalog.Current?.All ?? Registry.All;
 
     /// <summary>Makes every shape of an assembly known.</summary>
-    /// <exception cref="ShapeException">Two shapes of the assembly have the same IRI.</exception>
+    /// <exception cref="ShapeException">Two shapes of the assembly have the same IRI, or a <see cref="ShapeCatalog"/> is active.</exception>
     public static void Register(Assembly assembly) => Registry.Add(assembly);
 
     /// <summary>The metadata of a shape class.</summary>
@@ -39,20 +42,31 @@ public static class Shapes
         }
 
         var identity = IdentityOf(type);
-        Registry.Add(type.Assembly);
+        Registry.Know(type.Assembly);
         return Built.GetOrAdd(type, _ => ShapeReader.Read(identity));
     }
 
-    /// <summary>The metadata of the shape with this IRI.</summary>
+    /// <summary>The metadata of the shape with this IRI. While a <see cref="ShapeCatalog"/> is active, only its shapes are known.</summary>
     /// <exception cref="ShapeException">No known shape has it.</exception>
-    public static ShapeMetadata Get(string iri) =>
+    public static ShapeMetadata Get(string iri) => ShapeCatalog.Current is { } catalog ? catalog.Get(iri) : Registered(iri);
+
+    internal static ShapeMetadata Registered(string iri) =>
         Registry.Find(iri) ?? throw new ShapeException(
             $"No known shape is <{iri}>. Shapes are known once their assembly is used or registered: Shapes.Register(typeof(MyShape).Assembly).");
 
     /// <summary>Queries on a shape known only when the program runs, by labels instead of C# members.</summary>
-    /// <param name="iri">The IRI of a known shape.</param>
+    /// <param name="iri">The IRI of a known shape. While a <see cref="ShapeCatalog"/> is active, only its shapes are known.</param>
     /// <exception cref="ShapeException">No known shape has it.</exception>
     public static DynamicShape Open(string iri) => new(Get(iri));
+
+    /// <summary>The metadata of a class a query starts at.</summary>
+    /// <exception cref="ShapeException">The active catalog has another shape with the IRI: which one is meant?</exception>
+    internal static ShapeMetadata ForQueries<T>()
+        where T : Shape => ShapeCatalog.Current is { } catalog && catalog.Find(IriOf(typeof(T))) is { Catalog: not null }
+            ? throw new ShapeException(
+                $"{typeof(T).Name} is <{IriOf(typeof(T))}>, and {catalog}, which is active, has a shape of its own with that IRI. " +
+                "Use Shapes.Open(iri) for that one, or ShapeCatalog.With(null, …) for the class.")
+            : Get<T>();
 
     internal static ShapeMetadata Root => Get<Shape>();
 

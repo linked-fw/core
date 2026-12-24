@@ -97,7 +97,7 @@ internal static class ShapeReader
         },
     ]);
 
-    private static void CheckLabel(string label)
+    public static void CheckLabel(string label)
     {
         if (label.StartsWith('$') || label is "and" or "or" or "not")
         {
@@ -136,6 +136,11 @@ internal sealed class PropertyReader(
             Shapes.IriOf(valueShape);
         }
 
+        if (option is { GivenRequired: { } required, GivenMinCount: { } count } && required != count > 0)
+        {
+            throw new ShapeException($"{Name} says Required = {(required ? "true" : "false")} and MinCount = {count}: say one of them.");
+        }
+
         var pattern = option.Pattern is null ? null : JavaScriptPattern.Source(option.Pattern);
         if (pattern is not null)
         {
@@ -168,7 +173,7 @@ internal sealed class PropertyReader(
             HasValue = option.HasValue is null ? null : ConstraintValue(option.HasValue, type, "HasValue"),
             In = option.In?.Select(v => ConstraintValue(v, type, "In")).ToArray() ?? type.EnumTexts,
             SortBy = option.SortBy is null ? null : PropertyPath.Parse(option.SortBy),
-            MinCount = option.GivenMinCount ?? (type is { IsMany: false, IsNullable: false } ? 1 : null),
+            MinCount = option.GivenMinCount ?? (option.GivenRequired ?? type is { IsMany: false, IsNullable: false } ? 1 : null),
             Deactivated = option.GivenDeactivated ?? inherited?.Deactivated,
         };
         property = option.List || inherited?.List == true

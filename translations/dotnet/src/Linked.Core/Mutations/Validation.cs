@@ -67,7 +67,7 @@ internal sealed partial class Validation
 
                 return;
             case SetChangeTerm change:
-                if (property.ValueShapeType is null)
+                if (property.ValueShape is null)
                 {
                     _errors.Add($"Property '{property.Label}' cannot be added to or removed from: it declares no shape for its values. Give it all its values.");
                     return;
@@ -108,22 +108,28 @@ internal sealed partial class Validation
 
     private void CheckNested(PropertyMetadata property, DescriptionTerm node)
     {
-        if (property.ValueShapeType is { } type && node.Shape is { } given && !given.IsOrExtends(Shapes.Get(type)))
+        if (property.ValueShapeMetadata is { } expected && node.Shape is { } given && !given.IsOrExtends(expected))
         {
-            _errors.Add($"A value of '{property.Label}' must be a {Shapes.Get(type).Name}, not a {given.Name}.");
+            _errors.Add($"A value of '{property.Label}' must be a {Named(expected, given)}, not a {given.Name}.");
             return;
         }
 
-        var shape = node.Shape ?? (property.ValueShapeType is { } expected ? Shapes.Get(expected) : null);
+        var shape = node.Shape ?? property.ValueShapeMetadata;
         if (shape is null)
         {
-            _errors.Add($"The value of '{property.Label}' needs a shape, because the property declares none: new NodeData(typeof(…)) {{ … }}.");
+            _errors.Add(property.ValueShape is { } missing
+                ? $"The value of '{property.Label}' has the shape <{missing}>, which {property.Catalog} does not hold."
+                : $"The value of '{property.Label}' needs a shape, because the property declares none: new NodeData(typeof(…)) {{ … }}.");
         }
         else
         {
             CheckNode(node, shape);
         }
     }
+
+    // A class and a shape of a catalog can have one name.
+    private static string Named(ShapeMetadata expected, ShapeMetadata given) =>
+        expected.Name == given.Name && expected.Catalog is { } catalog ? $"{expected.Name} of {catalog}" : expected.Name;
 
     private void CheckList(PropertyMetadata property, Term value)
     {
@@ -181,7 +187,7 @@ internal sealed partial class Validation
     private void CheckKind(PropertyMetadata property, Term value)
     {
         var isNode = !IsLiteral(value);
-        var pointsAtNodes = property.ValueShapeType is not null || property.Class is not null;
+        var pointsAtNodes = property.ValueShape is not null || property.Class is not null;
         if (isNode && (property.NodeKind == NodeKind.Literal || (property.NodeKind == NodeKind.Any && property.Datatype is not null && !pointsAtNodes)))
         {
             _errors.Add($"Property '{property.Label}' is a literal property but was given a node.");

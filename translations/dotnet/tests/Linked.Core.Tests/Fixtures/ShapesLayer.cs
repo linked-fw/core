@@ -201,6 +201,7 @@ internal static class GivenAsData
 {
     private const string Shacl = "http://www.w3.org/ns/shacl#";
     private const string Iri = "https://linked.cm/shape/field-notes/Extended";
+    private const string SparseIri = "https://linked.cm/shape/field-notes/Sparse";
 
     public static NodeData Extended => new(Iri)
     {
@@ -242,6 +243,77 @@ internal static class GivenAsData
                     { "label", "nothing" },
                     { "in", Array.Empty<object>() },
                     { "languageIn", Node.List([]) },
+                },
+            }
+        },
+    };
+
+    /// <summary>Empty texts, empty lists, false marks and noughts.</summary>
+    public static NodeData Sparse => new(SparseIri)
+    {
+        { "description", "" },
+        { "targetClass", Node.Ref(Ns.Field + "Sparse") },
+        { "dependent", false },
+        { "sharedTargetClass", false },
+        { "closed", false },
+        { "ignoredProperties", Array.Empty<object>() },
+        { "name", "" },
+        { "targetSubjectsOf", Array.Empty<object>() },
+        { "deactivated", false },
+        { "message", Array.Empty<string>() },
+        { "andShapes", Node.List([]) },
+        { "xoneShapes", Node.List([]) },
+        {
+            "properties", new[]
+            {
+                new NodeData(SparseIri + ".texts")
+                {
+                    { "label", "texts" },
+                    { "path", Node.Ref(Ns.Field + "texts") },
+                    { "name", "" },
+                    { "description", "" },
+                    { "defaultValue", "" },
+                    { "hasValue", "" },
+                    { "pattern", "" },
+                    { "flags", "" },
+                    { "in", new[] { "" } },
+                    { "languageIn", Node.List([""], SparseIri + ".texts.languageIn") },
+                    { "message", new[] { "" } },
+                },
+                new NodeData(SparseIri + ".lists")
+                {
+                    { "label", "lists" },
+                    { "path", Node.Ref(Ns.Field + "lists") },
+                    { "in", Array.Empty<object>() },
+                    { "languageIn", Node.List([]) },
+                    { "message", Array.Empty<string>() },
+                    { "properties", Array.Empty<object>() },
+                },
+                new NodeData(SparseIri + ".marks")
+                {
+                    { "label", "marks" },
+                    { "path", Node.Ref(Ns.Field + "marks") },
+                    { "displayHidden", false },
+                    { "contains", false },
+                    { "uniqueLang", false },
+                    { "deactivated", false },
+                    { "defaultValue", false },
+                    { "hasValue", false },
+                },
+                new NodeData(SparseIri + ".counts")
+                {
+                    { "label", "counts" },
+                    { "path", Node.Ref(Ns.Field + "counts") },
+                    { "minCount", 0 },
+                    { "maxCount", 0 },
+                    { "order", 0 },
+                    { "displayRank", 0 },
+                    { "minLength", 0 },
+                    { "maxLength", 0 },
+                    { "minInclusive", 0 },
+                    { "maxInclusive", 0 },
+                    { "qualifiedMinCount", 0 },
+                    { "defaultValue", 0 },
                 },
             }
         },

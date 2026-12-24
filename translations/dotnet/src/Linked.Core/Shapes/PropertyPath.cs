@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Linked;
 
 /// <summary>What a <see cref="PropertyPath"/> is.</summary>
@@ -77,6 +79,41 @@ public sealed class PropertyPath
 
         var parser = new Parser(text);
         return parser.ParseAll();
+    }
+
+    /// <summary>Reads a path as core writes it in JSON: <c>{"id": …}</c>, <c>{"seq": [ … ]}</c> and so on, or a text that is one step.</summary>
+    /// <exception cref="ShapeException">It is no path, or a step is no IRI.</exception>
+    internal static PropertyPath Read(JsonElement json, string at)
+    {
+        if (json.ValueKind == JsonValueKind.String && Parse(json.GetString()!) is { Kind: PathKind.Predicate } step)
+        {
+            return step;
+        }
+
+        if (json.ValueKind != JsonValueKind.Object || json.EnumerateObject().ToArray() is not [{ Name: var name, Value: var value }])
+        {
+            throw Wrong();
+        }
+
+        return name switch
+        {
+            "id" when value.ValueKind == JsonValueKind.String => Step(value.GetString()!, value.GetString()!),
+            "seq" => Of(PathKind.Sequence, Items()),
+            "alt" => Of(PathKind.Alternative, Items()),
+            "inv" => Of(PathKind.Inverse, Read(value, at)),
+            "zeroOrMore" => Of(PathKind.ZeroOrMore, Read(value, at)),
+            "oneOrMore" => Of(PathKind.OneOrMore, Read(value, at)),
+            "zeroOrOne" => Of(PathKind.ZeroOrOne, Read(value, at)),
+            "negatedPropertySet" when Items() is var items
+                && items.All(i => i.Kind == PathKind.Predicate || i is { Kind: PathKind.Inverse, Items: [{ Kind: PathKind.Predicate }] }) => Of(PathKind.NegatedSet, items),
+            _ => throw Wrong(),
+        };
+
+        PropertyPath[] Items() => value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0
+            ? [.. value.EnumerateArray().Select(item => Read(item, at))]
+            : throw Wrong();
+
+        ShapeException Wrong() => new($"The path of <{at}> cannot be read.");
     }
 
     private static bool IsBareIri(string text)

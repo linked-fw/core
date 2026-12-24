@@ -255,10 +255,10 @@ public sealed class RemoteDataset : IDataset
                 : throw new RemoteDatasetException($"RemoteDataset: the data server at {Url} answered {method} with a body that is not JSON", Url, status);
         }
 
-        var code = Text(json, "code");
+        var code = Text(json, "code") is { } given ? Hide(given) : null;
         var detail = Text(json, "error") ?? (json.ValueKind == JsonValueKind.String ? TextOf(json) : isJson ? null : Encoding.UTF8.GetString(text.Span));
         detail = string.IsNullOrEmpty(detail) ? response.ReasonPhrase : detail;
-        var message = $"RemoteDataset: the data server at {Url} answered {method} with {status}{(code is null ? "" : $" ({Hide(code)})")}" +
+        var message = $"RemoteDataset: the data server at {Url} answered {method} with {status}{(code is null ? "" : $" ({code})")}" +
             (string.IsNullOrEmpty(detail) ? "" : ": " + Hide(detail));
         return response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden ? throw new RemoteDatasetUnauthorizedException(message, Url, status, code)
             : method == "ping" && (!isJson || status is 404 or 501 or 502 or 503 or 504) ? throw new RemoteDatasetUnreachableException(message, Url, status, code)

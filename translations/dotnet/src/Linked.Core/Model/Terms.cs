@@ -249,7 +249,7 @@ internal static class Relations
     /// </summary>
     public static ShapeMetadata? ShapeOfMembers(PropertyMetadata property) =>
         property.List ? null
-        : property.ValueShapeType is { } type ? Shapes.Get(type)
+        : property.ValueShape is not null ? property.ValueShapeMetadata
         : property.IsRelation ? Shapes.Root
         : null;
 
@@ -258,8 +258,8 @@ internal static class Relations
     /// property names neither.
     /// </summary>
     public static ShapeMetadata? ShapeOnTheWire(PropertyMetadata property) =>
-        property.ValueShapeType is { } type ? Shapes.Get(type)
-        : property.Class is { } targetClass ? Shapes.ForClass(targetClass)
+        property.ValueShape is not null ? property.ValueShapeMetadata
+        : property.Class is { } targetClass ? (property.Catalog is { } catalog ? catalog.ForClass(targetClass) : Shapes.ForClass(targetClass))
         : property == PropertyMetadata.Types ? Shapes.Root
         : null;
 }

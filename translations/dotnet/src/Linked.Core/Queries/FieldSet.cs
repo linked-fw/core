@@ -27,19 +27,26 @@ public sealed class FieldSet : IFieldSource<Row>
 
     /// <summary>Fields by label or dotted path.</summary>
     public static FieldSet For<T>(params string[] labels)
-        where T : Shape => Of(Shapes.Get<T>(), labels);
+        where T : Shape => Of(Shapes.ForQueries<T>(), labels);
 
     /// <summary>Fields written as in a query.</summary>
     public static FieldSet For<T>(Expression<Func<T, object?>> fields)
         where T : Shape
     {
         ArgumentNullException.ThrowIfNull(fields);
-        var shape = Shapes.Get<T>();
+        var shape = Shapes.ForQueries<T>();
         return new(shape, Translator.Fields(fields, shape).Fields);
     }
 
     /// <summary>Fields of a shape known by its IRI.</summary>
     public static FieldSet For(string shapeIri, params string[] labels) => Of(Shapes.Get(shapeIri), labels);
+
+    /// <summary>Fields of a shape that is at hand: <c>FieldSet.For(catalog.Open(iri).Metadata, "name")</c>.</summary>
+    public static FieldSet For(ShapeMetadata shape, params string[] labels)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        return Of(shape, labels);
+    }
 
     /// <summary>Every property of a shape.</summary>
     /// <param name="depth">
@@ -53,7 +60,7 @@ public sealed class FieldSet : IFieldSource<Row>
             throw new QueryException("The depth is at least 1.");
         }
 
-        var shape = Shapes.Get<T>();
+        var shape = Shapes.ForQueries<T>();
         return new(shape, AllOf(shape, depth, [shape.Id]));
     }
 
@@ -155,7 +162,7 @@ public sealed class FieldSet : IFieldSource<Row>
         foreach (var property in shape.AllProperties)
         {
             var path = new PathTerm(shape).Append(property);
-            var related = property.ValueShapeType is { } type ? Shapes.Get(type) : null;
+            var related = property.ValueShapeMetadata;
             fields.Add(new Field(depth > 1 && related is not null && used.Add(related.Id)
                 ? new SubSelectTerm(path, related, AllOf(related, depth - 1, used), [], null, null)
                 : path));

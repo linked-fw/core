@@ -56,9 +56,7 @@ public sealed class OntologyTests : IDisposable
             var name = expected.GetProperty("name").GetString()!;
             var type = typeof(Rdf).Assembly.GetTypes().Single(t => t.Namespace == "Linked.Ontologies" && t.Name.Equals(name == "core" ? "LinkedCore" : name, StringComparison.OrdinalIgnoreCase));
             var terms = type.GetFields().Where(f => f.IsLiteral).ToDictionary(f => f.Name, f => (string)f.GetRawConstantValue()!);
-
-            // The contract has the node of OWL itself here, which is written without the #.
-            var iri = expected.GetProperty("namespace").GetString()! + (name == "owl" ? "#" : "");
+            var iri = expected.GetProperty("namespace").GetString()!;
             Assert.True(terms.Remove("Namespace", out var given));
             Assert.Equal(iri, given);
             Assert.Equal(

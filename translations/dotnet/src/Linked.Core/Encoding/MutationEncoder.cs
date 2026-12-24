@@ -116,7 +116,7 @@ internal static class MutationEncoder
         switch (value)
         {
             case DescriptionTerm node:
-                Node(json, node, property.ValueShapeType is { } type ? Shapes.Get(type) : null);
+                Node(json, node, property.ValueShapeMetadata);
                 break;
             case ListTerm or SetChangeTerm or NothingTerm:
                 throw new QueryException($"A value of '{property.Label}' cannot itself be a list or null.");

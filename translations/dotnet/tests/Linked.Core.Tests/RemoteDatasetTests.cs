@@ -1,0 +1,221 @@
+using System.Globalization;
+using System.Text.Json;
+using Linked.Tests.Contract;
+using Linked.Tests.Fixtures;
+
+namespace Linked.Tests;
+
+/// <summary>What the cases of the contract do not say about a data server, and the file of datasets.</summary>
+[Collection(ProcessCollection.Name)]
+public sealed class RemoteDatasetTests : IDisposable
+{
+    private const string Secret = "secret-1";
+    private const string Moa = """[{"id":"urn:moa","name":"Moa"}]""";
+
+    private static readonly Dictionary<string, string> Text = new() { ["content-type"] = "text/plain" };
+
+    static RemoteDatasetTests() => ContractTests.Prepare();
+
+    public void Dispose()
+    {
+        LinkedStorage.SetDefaultDataset(null);
+        LinkedStorage.UnsetDatasetForShape(typeof(Metric));
+    }
+
+    [Fact]
+    public async Task Two_servers_get_their_own_shapes_only()
+    {
+        await using var people = new TestServer(Moa, """{"id":"urn:jinx","name":"Jinx"}""");
+        await using var metrics = new TestServer("""[{"id":"urn:m","score":4.5}]""");
+        var config = DatasetsConfig.Parse(
+            """
+            {
+              "_note": "comments may use ${ANYTHING}",
+              "datasets": {
+                "people": {"store": "@_linked/server/shapes/quadstores/RemoteDataset", "config": {"url": "${PEOPLE_URL}", "token": "${TOKEN:-secret-1}"}},
+                "metrics": {"store": "@_linked/server/shapes/quadstores/RemoteDataset", "config": {"url": "${METRICS_URL}/", "_token": "none"}}
+              }
+            }
+            """,
+            new Dictionary<string, string> { ["PEOPLE_URL"] = people.Url, ["METRICS_URL"] = metrics.Url, ["TOKEN"] = "" });
+        var stores = config.LoadStores();
+        LinkedStorage.SetDefaultDataset(stores["people"]);
+        LinkedStorage.SetDatasetForShapes(stores["metrics"], typeof(Metric));
+
+        var names = await Person.Select(p => new { p.Name });
+        var scores = await Metric.Select(m => m.Score);
+        var jinx = await Person.Create(() => new Person { Name = "Jinx" });
+
+        Assert.Equal("Moa", Assert.Single(names).Name);
+        Assert.Equal(4.5m, Assert.Single(scores));
+        Assert.Equal(("urn:jinx", "Jinx"), (jinx.Id, jinx.Name));
+        Assert.Equal(["readQuery", "createQuery"], people.Received.Select(r => r.Line.Split(' ')[1].Split('/')[^1]));
+        Assert.All(people.Received, r => Assert.Contains("core/Person", r.Body, StringComparison.Ordinal));
+        Assert.All(people.Received, r => Assert.Equal("Bearer " + Secret, r.Headers["authorization"]));
+        Assert.Contains("core/Metric", Assert.Single(metrics.Received).Body, StringComparison.Ordinal);
+        Assert.False(metrics.Received.Single().Headers.ContainsKey("authorization"));
+    }
+
+    [Fact]
+    public async Task A_request_is_sent_once_also_when_the_connection_was_used_before()
+    {
+        await using var server = new TestServer("""{"id":"urn:a"}""", Reply.Closed);
+        var dataset = new RemoteDataset(server.Url);
+        await Person.Create(() => new Person { Name = "Moa" }).ExecAsync(dataset);
+        await Assert.ThrowsAsync<RemoteDatasetUnreachableException>(() => Person.Create(() => new Person { Name = "Moa" }).ExecAsync(dataset));
+        Assert.Equal(2, server.Received.Count);
+    }
+
+    [Fact]
+    public async Task A_server_that_is_slow_and_a_caller_that_stops()
+    {
+        var hold = new TaskCompletionSource<Reply>();
+        await using var server = new TestServer(_ => hold.Task);
+        var slow = await Assert.ThrowsAsync<RemoteDatasetUnreachableException>(
+            () => Person.Select().ExecAsync(new RemoteDataset(server.Url) { Timeout = TimeSpan.FromMilliseconds(100) }));
+        Assert.Contains("no answer in time", slow.Message, StringComparison.Ordinal);
+
+        using var stop = new CancellationTokenSource(100);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Person.Select().ExecAsync(new RemoteDataset(server.Url), stop.Token));
+        hold.SetResult(Reply.Closed);
+        Assert.Equal(2, server.Received.Count);
+    }
+
+    [Fact]
+    public async Task A_redirect_is_not_followed_and_a_client_that_did_is_refused()
+    {
+        await using var elsewhere = new TestServer(_ => Task.FromResult<Reply>("[]"));
+        Reply redirect = new(307, "", new Dictionary<string, string> { ["location"] = elsewhere.Url + "/call/x" });
+        await using var server = new TestServer(redirect, redirect);
+
+        await Assert.ThrowsAsync<RemoteDatasetException>(() => Person.Select().ExecAsync(new RemoteDataset(server.Url, Secret)));
+        Assert.Empty(elsewhere.Received);
+
+        using var follows = new HttpClient();
+        var error = await Assert.ThrowsAsync<RemoteDatasetException>(() => Person.Select().ExecAsync(new RemoteDataset(server.Url) { HttpClient = follows }));
+        Assert.Contains("AllowAutoRedirect", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_token_is_in_no_text()
+    {
+        await using var server = new TestServer(
+            new(500, $$"""{"error":"bad token {{Secret}}","code":"{{Secret}}"}"""), new(500, "Bearer " + Secret, Text), new(401, $"\"{Secret}\""), new(200, Secret, Text));
+        var dataset = new RemoteDataset(server.Url, Secret)
+        {
+            UserToken = (_, _) => Task.FromResult<UserToken?>(new("user-secret", "proof-secret")),
+        };
+        for (var i = 0; i < 5; i++)
+        {
+            var error = await Assert.ThrowsAnyAsync<RemoteDatasetException>(() => Person.Select().ExecAsync(dataset));
+            Assert.DoesNotContain("secret", error + error.Code, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("secret", $"{dataset} {new UserToken("user-secret", "proof-secret")}", StringComparison.Ordinal);
+        Assert.DoesNotContain("se\ncret", Assert.Throws<ArgumentException>(() => new RemoteDataset(server.Url, "se\ncret")).Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ftp://data.example.org")]
+    [InlineData("data.example.org")]
+    [InlineData("https://user:pass-word@data.example.org")]
+    [InlineData("https://data.example.org?a=b")]
+    public void Another_address_is_refused_without_repeating_it(string url) =>
+        Assert.DoesNotContain("pass-word", Assert.Throws<ArgumentException>(() => new RemoteDataset(url)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public async Task What_no_server_should_answer_is_an_error_and_no_crash()
+    {
+        string[] answers =
+        [
+            new string('[', 100_000), new string('[', 200) + new string(']', 200), "3", "true", "{}", "[null]", "[[]]", "[{\"id\":3}]", "[{\"id\":\"urn:a\",\"name\":{}}]",
+            "[{\"id\":\"urn:a\",\"name\":\"\\ud800\"}]", "[{\"id\":\"urn:a\",\"name\":\"a\"}", "\u0001", "{\"$type\":\"System.IO.FileInfo\"}", "NaN",
+        ];
+        foreach (var answer in answers)
+        {
+            await using var server = new TestServer(answer);
+            await Assert.ThrowsAnyAsync<DatasetException>(() => Person.Select(p => new { p.Name }).ExecAsync(new RemoteDataset(server.Url)));
+        }
+    }
+
+    [Fact]
+    public async Task Numbers_and_dates_that_do_not_fit_are_refused()
+    {
+        foreach (var (field, value) in new[] { ("count", "2147483648"), ("count", "1e400"), ("joinedOn", "\"2024-02-30\""), ("views", "1e30"), ("score", "\"4.5\"") })
+        {
+            await using var server = new TestServer($$"""[{"id":"urn:m","{{field}}":{{value}}}]""");
+            var query = Metric.Select(m => new { m.Count, m.JoinedOn, m.Views, m.Score });
+            Assert.Equal(field, (await Assert.ThrowsAsync<AnswerException>(() => query.ExecAsync(new RemoteDataset(server.Url)))).Field);
+        }
+    }
+
+    [Fact]
+    public async Task Answers_do_not_depend_on_the_language_of_the_machine()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            var comma = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            (comma.NumberFormat.NumberDecimalSeparator, comma.NumberFormat.NumberGroupSeparator) = (",", ".");
+            CultureInfo.CurrentCulture = comma;
+            await using var server = new TestServer("""[{"id":"urn:m","score":4.5,"joinedOn":"2024-02-29"}]""");
+            var row = Assert.Single(await Metric.Select(m => new { m.Score, m.JoinedOn }).ExecAsync(new RemoteDataset(server.Url)));
+            Assert.Equal((4.5m, new DateOnly(2024, 2, 29)), (row.Score, row.JoinedOn));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Theory]
+    [InlineData("nope", "no JSON")]
+    [InlineData("[]", "must be an object")]
+    [InlineData("null", "must be an object")]
+    [InlineData("{}", "\"datasets\"")]
+    [InlineData("""{"datasets": []}""", "\"datasets\"")]
+    [InlineData("""{"datasets": {"a": null}}""", "\"a\" must be an object")]
+    [InlineData("""{"datasets": {"a": {}}}""", "\"store\"")]
+    [InlineData("""{"datasets": {"a": {"store": ""}}}""", "\"store\"")]
+    [InlineData("""{"datasets": {"a": {"store": 1}}}""", "\"store\"")]
+    [InlineData("""{"datasets": {"a": {"store": "x", "config": []}}}""", "\"config\"")]
+    [InlineData("""{"datasets": {}, "other": ["${MISSING}"]}""", "\"MISSING\"")]
+    [InlineData("""{"datasets": {"a": {"store": "x", "config": {"b": "${EMPTY}"}}}}""", "\"EMPTY\"")]
+    public void A_file_that_is_not_right(string json, string reason) => Assert.Contains(
+        reason, Assert.Throws<DatasetException>(() => DatasetsConfig.Parse(json, new Dictionary<string, string> { ["EMPTY"] = "" })).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void Variables_and_comments_in_a_file()
+    {
+        var config = DatasetsConfig.Parse(
+            """{"datasets": {"_old": 1, "a": {"store": "x", "config": {"b": "${A}-${B:-${C}-${d}", "_c": "${NOT_SET}", "n": 1.50, "list": ["${E:-}", null, true]}}}}""",
+            new Dictionary<string, string> { ["A"] = "1${B}", ["C"] = "3" });
+        Assert.Equal("""{"b":"1${B}-${C-${d}","n":1.50,"list":["",null,true]}""", Assert.Single(config.Datasets).Value.Config.GetRawText());
+    }
+
+    [Fact]
+    public void A_store_of_your_own_and_one_nobody_knows()
+    {
+        var config = DatasetsConfig.Parse("""{"datasets": {"a": {"store": "@acme/Store", "config": {"path": "x"}}, "b": {"store": "@acme/Store"}}}""");
+        var stores = config.LoadStores(new Dictionary<string, Func<JsonElement, IDataset>> { ["@acme/Store"] = _ => new RecordingDataset() });
+        Assert.Equal(["a", "b"], stores.Keys);
+        Assert.Contains("\"@acme/Store\"", Assert.Throws<DatasetException>(() => config.LoadStores()).Message, StringComparison.Ordinal);
+
+        // A name is a name: what it could load as code does not matter.
+        Assert.Throws<DatasetException>(() => DatasetsConfig.Parse("""{"datasets": {"a": {"store": "Linked.RemoteDataset, Linked.Core"}}}""").LoadStores());
+        Assert.Contains("\"a\"", Assert.Throws<DatasetException>(
+            () => DatasetsConfig.Parse("""{"datasets": {"a": {"store": "@_linked/server/shapes/quadstores/RemoteDataset", "config": {"url": 1}}}}""").LoadStores()).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_file_can_keep_the_token_of_the_user_here()
+    {
+        const string file = """{"datasets": {"a": {"store": "@_linked/server/shapes/quadstores/RemoteDataset", "config": {"url": "http://a", "forwardUserToken": ?}}}}""";
+        static Task<UserToken?> Ask(Uri uri, CancellationToken token) => Task.FromResult<UserToken?>(null);
+        foreach (var (value, forwards) in new[] { ("false", false), ("\"false\"", false), ("true", true), ("null", true) })
+        {
+            var store = DatasetsConfig.Parse(file.Replace("?", value, StringComparison.Ordinal)).LoadStores(userToken: Ask)["a"];
+            Assert.Equal(forwards, Assert.IsType<RemoteDataset>(store).UserToken is not null);
+        }
+    }
+}

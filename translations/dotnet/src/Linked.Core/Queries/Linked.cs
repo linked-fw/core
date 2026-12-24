@@ -12,7 +12,7 @@ namespace Linked;
 public static class Linked<T>
     where T : Shape
 {
-    private static ShapeMetadata Metadata => Shapes.Get<T>();
+    private static ShapeMetadata Metadata => Shapes.ForQueries<T>();
 
     /// <inheritdoc cref="ShapeQueries.Select{T}()"/>
     public static SelectQuery<T, T> Select() => SelectQuery<T, T>.All(Metadata);

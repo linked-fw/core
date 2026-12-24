@@ -94,6 +94,7 @@ public sealed class PropertyAttribute(string path) : Attribute
     private double? _maxInclusive;
     private double? _minExclusive;
     private double? _maxExclusive;
+    private bool? _required;
     private bool? _contains;
     private bool? _deactivated;
     private bool? _displayHidden;
@@ -124,6 +125,12 @@ public sealed class PropertyAttribute(string path) : Attribute
 
     /// <summary>The fewest values a node may have.</summary>
     public int MinCount { get => _minCount ?? 0; set => _minCount = value; }
+
+    /// <summary>
+    /// A node must have a value: the same as <c>MinCount = 1</c>. A type that cannot be null says it by itself, so this is for lists and
+    /// for <c>string?</c>. <c>false</c> says that a node may go without, whatever the type.
+    /// </summary>
+    public bool Required { get => _required ?? false; set => _required = value; }
 
     /// <summary>The most values a node may have.</summary>
     public int MaxCount { get => _maxCount ?? 0; set => _maxCount = value; }
@@ -204,6 +211,8 @@ public sealed class PropertyAttribute(string path) : Attribute
 
     // An attribute argument cannot be nullable, so "not given" is read here.
     internal int? GivenMinCount => _minCount;
+
+    internal bool? GivenRequired => _required;
 
     internal int? GivenMaxCount => _maxCount;
 
