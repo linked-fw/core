@@ -503,6 +503,26 @@ describe('queries written as text', () => {
   });
 });
 
+describe('a triples read of rdf:type', () => {
+  const type = {id: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type'};
+  const person = {id: 'https://example.org/types/Person'};
+
+  test('reads what is stored: it is no class check', async () => {
+    expect(await read(TriplesBuilder.toNode(person).withPredicate(type).toTriplesQuery())).toBe(
+      'SELECT ?s WHERE { GRAPH <urn:store:default> { ?s rdf:type t:Person . } }',
+    );
+    expect(await read(TriplesBuilder.toNode([person]).withPredicate(type).toTriplesTermsQuery())).toBe(
+      'SELECT DISTINCT ?t WHERE { VALUES ?t { t:Person } FILTER(EXISTS { GRAPH <urn:store:default> { ?s rdf:type ?t . } }) }',
+    );
+  });
+
+  test('of one node too', async () => {
+    expect(await read(TriplesBuilder.forNode(e('p1')).withPredicate(type).toTriplesQuery())).toBe(
+      'SELECT ?o WHERE { GRAPH <urn:store:default> { e:p1 rdf:type ?o . } }',
+    );
+  });
+});
+
 describe('graph names', () => {
   test("a triple's graph under the default graph's own name is the default graph", async () => {
     const store = new CaptureStore();

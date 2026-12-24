@@ -18,8 +18,9 @@
  *
  * **The union.** `GRAPH <graphs.union> { … }` loses its `GRAPH`.
  *
- * **Type checks.** `?x a <C>` in graph `g` is the stored type in `g`, and the hierarchy outside
- * every `GRAPH`: `GRAPH g { ?x a ?t } ?t rdfs:subClassOf* <C>` (zero steps give `C` itself). A node
+ * **Type checks.** A triple marked `instanceOf` in graph `g` is the stored type in `g`, and the hierarchy outside
+ * every `GRAPH`: `GRAPH g { ?x a ?t } ?t rdfs:subClassOf* <C>` (zero steps give `C` itself). Any
+ * other `rdf:type` triple reads what is stored and stays as it is. A node
  * with two matching types would be two solutions, so the check is written as one of:
  *
  * - `FILTER(EXISTS { … })`, where the patterns of the same group bind `?x` (and the graph variable);
@@ -53,7 +54,6 @@ import type {
 import type {SparqlOptions} from './sparqlUtils.js';
 import {assertSafeIri} from './sparqlUtils.js';
 import {graphs} from '../ontologies/graphs.js';
-import {rdf} from '../ontologies/rdf.js';
 import {rdfs} from '../ontologies/rdfs.js';
 import {pathExprToSparql} from '../paths/pathExprToSparql.js';
 
@@ -141,12 +141,7 @@ class StoreForm {
   }
 
   private isTypeCheck(triple: SparqlTriple): boolean {
-    return (
-      this.options.typeChecks === 'hierarchy' &&
-      triple.predicate.kind === 'iri' &&
-      triple.predicate.value === rdf.type.id &&
-      (triple.object.kind === 'iri' || triple.classVariable === true)
-    );
+    return this.options.typeChecks === 'hierarchy' && !!triple.instanceOf;
   }
 
   private open(node: SparqlAlgebraNode, ref: GraphRef, from: Omit<Group, 'bound'>): Group {

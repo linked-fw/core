@@ -13,11 +13,13 @@ export type SparqlTriple = {
   predicate: SparqlTerm;
   object: SparqlTerm;
   /**
-   * On `?x rdf:type ?class`: the variable stands for every class of `?x`, superclasses included (a
-   * filter or `VALUES` names the ones meant). A store that does not infer them reads them through
-   * the class hierarchy (`SparqlOptions.typeChecks`).
+   * On `?x rdf:type …`: this asks whether `?x` is an instance of one of these classes or of a
+   * subclass, and is not a read of its stored type. The object is the class, or for several a
+   * variable that a filter (`IN`) or `VALUES` of the same pattern limits to them and nothing else
+   * reads. A store that does not infer the superclasses follows the class hierarchy
+   * (`SparqlOptions.typeChecks`); without the mark a triple is always matched as it is written.
    */
-  classVariable?: true;
+  instanceOf?: readonly string[];
 };
 
 // --- Algebra node types ---

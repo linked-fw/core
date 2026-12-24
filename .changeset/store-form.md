@@ -18,4 +18,4 @@ class MyStore extends SparqlDataset {
 }
 ```
 
-With `typeChecks: 'hierarchy'`, a node with several matching types is still one row, so counts and pages stay right. A read of the `type` property itself returns the stored types. See "What a store may declare" in `documentation/sparql-algebra.md`.
+With `typeChecks: 'hierarchy'`, a node with several matching types is still one row, so counts and pages stay right. A read of the `type` property itself, or a triples read of `rdf:type`, returns the stored types. A plan you build yourself marks its class checks with `SparqlTriple.instanceOf: [classIri]`; an unmarked triple is matched as written. See "What a store may declare" in `documentation/sparql-algebra.md`.
