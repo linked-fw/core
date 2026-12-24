@@ -74,13 +74,15 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   if (ps.maxExclusive !== undefined) d.maxExclusive = ps.maxExclusive;
   if (typeof ps.minLength === 'number') d.minLength = ps.minLength;
   if (typeof ps.maxLength === 'number') d.maxLength = ps.maxLength;
-  // sh:pattern is serialized as its regex source string.
+  // sh:pattern is serialized as its regex source string, and sh:flags as those of its flags that
+  // an XPath regular expression has (`g`, `y`, `d`, `u` and `v` change no answer or have no form).
   if (ps.pattern) d.pattern = ps.pattern.source;
+  const flags = ps.flags ?? ps.pattern?.flags.replace(/[^ims]/g, '');
   if (ps.hasValueConstraint !== undefined) d.hasValue = ps.hasValueConstraint;
   if (ps.defaultValue !== undefined) d.defaultValue = ps.defaultValue;
   if (ps.valueShape) d.valueShape = ps.valueShape;
   if (ps.contains) d.contains = true;
-  if (ps.flags) d.flags = ps.flags;
+  if (flags) d.flags = flags;
   if (ps.languageIn) d.languageIn = rdfList(ps.languageIn, {base: childIri(psIri, 'languageIn')});
   if (ps.uniqueLang !== undefined) d.uniqueLang = ps.uniqueLang;
   if (typeof ps.qualifiedMinCount === 'number') d.qualifiedMinCount = ps.qualifiedMinCount;
@@ -162,7 +164,7 @@ export function buildNodeShapeData(
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export const SHAPE_HASH_VERSION = 5;
+export const SHAPE_HASH_VERSION = 6;
 
 /**
  * The labels of the shape-graph list properties (`list: true` on NodeShape and PropertyShape:

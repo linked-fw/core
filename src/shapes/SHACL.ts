@@ -1041,6 +1041,8 @@ export function createPropertyShape<
     if (lit.minLength !== undefined) propertyShape.minLength = lit.minLength;
     if (lit.maxLength !== undefined) propertyShape.maxLength = lit.maxLength;
     if (lit.pattern !== undefined) propertyShape.pattern = lit.pattern;
+    if (lit.languageIn !== undefined) propertyShape.languageIn = [...lit.languageIn];
+    if (lit.uniqueLang !== undefined) propertyShape.uniqueLang = lit.uniqueLang;
   }
   if (config.hasValue !== undefined) {
     const v = config.hasValue;
@@ -1204,6 +1206,8 @@ export function disallowProperty(
       }
       const clonedPropertyShape = clonePropertyShape(superPropertyShape);
       clonedPropertyShape.maxCount = 0;
+      // Stated here: without the mark the inherited `maxCount` would be put back.
+      (clonedPropertyShape as unknown as ExplicitFlags)[EXPLICIT_MAX_COUNT_SYMBOL] = true;
       registerPropertyShape(shape, clonedPropertyShape);
     },
     '',

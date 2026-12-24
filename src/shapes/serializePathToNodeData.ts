@@ -5,6 +5,7 @@
  */
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import {isPathRef} from '../paths/PropertyPathExpr.js';
+import {pathRefIri} from '../paths/propertyPathSafety.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {PathList} from './PathList.js';
 import {rdf} from '../ontologies/rdf.js';
@@ -21,7 +22,8 @@ export type PathNodeData =
 /**
  * Translate a `PathExpr` into create-pipeline node-data for `sh:path`.
  *
- * - simple `PathRef` → `{id}` (a shared predicate IRI; NOT owned)
+ * - simple `PathRef` → `{id}` (a shared predicate IRI; NOT owned), a prefixed name (`ex:name`)
+ *   expanded with the app's prefix map: an unknown prefix throws `UnknownPrefixError`
  * - sequence → a `PathList` (an `rdf:List`) of segments
  * - inverse / alternative / cardinality → a `PathNode` operator node (alt's operand is a `PathList`)
  *
@@ -49,7 +51,7 @@ export function serializePathToNodeData(path: PathExpr, _base?: string): PathNod
   });
   const serialize = (e: PathExpr): PathNodeData => {
     if (isPathRef(e)) {
-      return {id: typeof e === 'string' ? e : e.id};
+      return {id: pathRefIri(e)};
     }
     if ('seq' in e) {
       // SHACL §2.3.1: a sequence path is a list with **at least two** members.

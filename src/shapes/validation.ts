@@ -37,8 +37,8 @@
  * A deactivated property shape (`sh:deactivated true`) is checked for none of these: its values
  * are accepted as they are.
  *
- * Not covered: `sh:languageIn` / `sh:uniqueLang` (skipped at serialization time
- * too, so there is no metadata to check against) and `sh:hasValue`.
+ * Not covered: `sh:languageIn` / `sh:uniqueLang` (values carry no language tag here; the stored
+ * shape has both, for a SHACL validator) and `sh:hasValue`.
  */
 import {getShapeRegistryInstanceCount, getQueryShapeClass} from '../utils/ShapeClass.js';
 import {shacl} from '../ontologies/shacl.js';
@@ -1027,7 +1027,9 @@ function validateProperty(
   if (isDeferredValue(value)) return [];
 
   // A list property holds one list, given as the array of its members.
-  if (ps.list) return listViolations(value, propCtx);
+  if (ps.list) {
+    return ps.maxCount === 0 ? maxCountCheck([value], propCtx) : listViolations(value, propCtx);
+  }
 
   // A set modification adds to and removes from what the store already holds,
   // so the resulting *count* is unknowable here — but each added value is as
@@ -1037,7 +1039,9 @@ function validateProperty(
   if (isSetModification(value)) {
     const {add} = value as {add?: unknown};
     if (add === undefined) return [];
-    return runChecks(VALUE_CONSTRAINTS, toValues(add), propCtx, walk);
+    // Of a property that takes no value (`@disallowProperty`) none can be added either.
+    const checks = ps.maxCount === 0 ? [maxCountCheck, ...VALUE_CONSTRAINTS] : VALUE_CONSTRAINTS;
+    return runChecks(checks, toValues(add), propCtx, walk);
   }
 
   return runChecks(PROPERTY_CONSTRAINTS, toValues(value), propCtx, walk);
@@ -1045,7 +1049,7 @@ function validateProperty(
 
 /**
  * A list property's value (`list: true`): an array of members, each a literal or an `{id}`
- * reference. The array is the one list, so `maxCount` and the value shape do not apply to it.
+ * reference. The array is the one list, so a `maxCount` above 0 and the value shape do not apply to it.
  */
 function listViolations(value: unknown, propCtx: PropertyContext): ValidationResult[] {
   const label = labelOf(propCtx.propertyShape);

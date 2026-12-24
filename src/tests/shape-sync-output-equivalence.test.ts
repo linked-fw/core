@@ -215,6 +215,10 @@ const SHAPE_HASH_LEDGER: ReadonlyArray<{version: number; goldenDigest: string}> 
   // Child IRIs with `.`: property shapes at `{shape}.{accessor}`, list cells at `{ps}.in.{i}`,
   // single-owner shapes at `{shape}.{accessor}.singleOwner` and their `….owners`.
   {version: 5, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
+  // Prefixed names in paths are written as full IRIs, pattern flags as sh:flags, a disallowed
+  // property as sh:maxCount 0, and sh:languageIn / sh:uniqueLang are written; this fixture has
+  // none of these, so its golden is unchanged.
+  {version: 6, goldenDigest: '923f2dfa0c49f79da88efa385a625a4fcc149140dcc8b70fb9aaf403115b2f2f'},
 ];
 
 const insertDataOf = (updates: string[]) => {
