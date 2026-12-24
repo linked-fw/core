@@ -123,8 +123,10 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 ### For reviewers
 
-- A query takes an instance wherever it takes a `Node`: `Invoice.delete(invoice)`.
+- A query takes an instance wherever it takes a `Node`: `Invoice.delete(invoice)`. A relation refuses one that is of another shape.
+- The function `headers` of a `RemoteDataset` runs for the user whose code runs the query, also when it is awaited. `tests/test_users.py` has several users at once in tasks, threads and transactions.
 - An answer with another node than the one asked for, or without a count, is an error. Core gives it to the caller.
+- After `change()` the relation is `person["knows"]`, a `Changed(added, removed)`; `person.knows` is an error, as what it holds is not known.
 - `sync_shapes()`, which writes shape by shape, does not work through a data server: the server refuses its deletes and creates. The error and the README say so, and name `sync_shape_graphs()`.
 - Not here: writing ontologies to a store, and reading a query back from its JSON.
 
@@ -134,18 +136,20 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 | Run | Tests |
 | --- | --- |
-| Pinned contract 1.10.4 | 2073 passed; the cases of the new layers are skipped |
-| The newer contract, with the cases of the new layers | 2520 passed (commit 920c074 of core) |
+| Contract 1.10.5 | 2648 passed |
 
-| Cases of contract 1.10.4 | Count |
+| Cases of contract 1.10.5 | Count |
 | --- | --- |
-| Queries: JSON, byte for byte | 1007 of 1007 |
-| Queries: refused with an error | 152 |
-| Queries: refused because they cannot be written | 13 |
+| Queries: JSON, byte for byte | 1051 of 1051 |
+| Queries: refused with an error | 177 |
+| Queries: refused because they cannot be written | 14 |
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
-| Shapes: registry, Turtle, hashes, syncing | 175 of 175 |
+| Shapes: registry, Turtle, hashes, syncing | 179 of 179 |
+| Ontologies, results, stores, routing, config | 415 of 415 |
+| Sync of shapes as graphs | 31 of 31; the other 49 of `sync` are of ontologies, as are the 33 of Turtle |
+| Shape catalogs | 23 of 28; the other 5 read a query from its JSON |
 
-`RemoteDataset` and the example run against local HTTP servers that check every request.
+`RemoteDataset` and the example run against local HTTP servers that check every request. The results and the sync of shapes also ran against the reference server of the contract.
 
 ## Details
 
@@ -164,12 +168,16 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 | The operators beside the methods | Python users expect them. The methods are the documented form, as `==` between texts is not checked by type checkers. |
 | Two targets on one write are refused | Core keeps the last and drops the other, which would write to other nodes. |
 | A `datetime` for an `xsd:date` that is on another day in UTC is refused | It would be stored as the day before or after. A `date` is always written as that day. |
-| A commit without an answer of the server gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. That is also so for 502, 504 and an empty answer. |
+| A commit without an answer of the server gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. That is also so for a gateway that gives up (408, 502, 504, 524), an empty answer, and one that is not `null`. |
 | On a store without transactions a rollback gives the state `"failed"`, core `rolledBack` | What was written stays. The test of `routing.transactions/unsupported` expects this. |
 | An update of many nodes gives `None` | Core gives a node with an empty id. |
-| Reading a relation after `change()` is an error | The property is typed as a sequence, and what it holds is not known. |
+| After `change()` the attribute of the relation is an error, and `person["knows"]` is what was added and removed | The attribute is typed as a sequence of what the relation holds, which is not known. |
+| A node that was read as another shape is refused in a relation | `Person.create(knows=[dog])` is a mistake. A node read as something more general is taken, and so is `Node(iri)`. |
+| Awaited queries run in threads of the library, not in those of asyncio | In those another request may have left its user in a `threading.local`, which `headers` would read. |
 | `await query.exec_async(tx)` | `await query` has no place for a transaction, and `exec(tx)` would hold up the event loop. |
-| `RemoteDataset` sends the node a context stands for, also in conditions | A server refuses contexts, as its own are not the caller's. Without a node a read gives nothing (`None`, and `[]` where core gives null for a list) and a write is an `UnresolvedContextError`. |
+| A select through a `RemoteDataset` that waits for a context gives `None` for one node, and `[]` for several | Core gives null for both. A list is what the caller has a type for. |
+| `count()`, `exists()` and `group_by()` after `in_transaction()` are refused | They make another query, and whether it is of the transaction would not show. |
+| A transaction inside the block of another gives a warning | They have nothing to do with each other, and it looks as if they had. |
 | A cancelled query makes its transaction fail; a block that ends with queries nobody awaited fails too, core waits for them | A commit without one of its queries would be wrong without a word, and a coroutine that never began cannot be waited for. |
 | A pattern that is long, deep, or repeats a repeat is not checked, with a warning | Python cannot stop a pattern that runs. |
 | A value must have the type of its annotation, also when the shape states no datatype | `Book.create(title=3)` would make every later read of a title fail. |
@@ -178,7 +186,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 | An answer has at most `max_answer_size` bytes, 256 MB by default | A server could fill the memory. |
 | `headers` that gives something else than headers is an error; one that raises gives a warning, as in core | The first is a mistake in the program, and nothing is sent. |
 | A function reads its own parameter only | The wire has no way to compare a member with the outer node. Core writes another query than the one meant. |
-| `exec()` and `await`, no promise | One library for both kinds of program. `await` runs the query in a thread, with the context variables of the task. |
+| `exec()` and `await`, no promise | One library for both kinds of program. `await` runs the query in a thread, with the context variables of the code that made the call. |
 | `set_default_dataset()` sends nothing | `LinkedStorage.init()` asks the servers, when the program chooses. A transaction prepares its own store. |
 | Queries of one transaction run one after another | Threads can share one. |
 | Contexts belong to a thread or task | A server answers several users at once. `use_query_context()` sets them for a block. |
@@ -204,21 +212,26 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 - **A name in the result is there once.** Two fields that would have it, one of them named by hand, are refused. Names that are whole numbers come first, as JavaScript orders them.
 - **What is easily mistaken fails loudly**: a query, relation or condition used as a truth value, a loop over one, an f-string with an expression, a base class that is no shape, an annotation without a property.
 - **A name in an annotation means the shape of its own module**, also when that is declared later. Two candidates in other modules are an error that asks for an import.
-- **A computed value or count that would lose a cast or a filter** is refused, unless core has a case for it.
-- **`in_transaction()` comes last.** Core loses the transaction when another step follows it.
+- **A count with a filter** is refused in a condition, a computed value and an order, where core loses the filter. Selected by itself it keeps it.
+- **A boolean property alone as a condition**, or as the last part of one, is refused with the form to write: core has a case for the other places only.
 - **Two shapes cannot share an IRI**, and two attributes no label. A module may be reloaded.
 - **Nesting has a limit** of about 900 conditions joined one by one; the error proposes `.one_of()`.
-- **`disallowed()` does nothing for a property whose last declaration gives no `max_count`**, because core does that and the hash depends on it. This library gives a warning.
 
 ### Not expressible
 
-`create` no-data, into, into-empty; `create.nested` unshaped; `update` no-data, into; `update.set-change` other-key; `upsert` for-all, where; `delete` no-mode, into; `delete.shapeless` all, into. All are refusals. The reasons are beside them in `tests/corpus/mutations.py`, and `tests/typing_cases/refused.py` shows that a type checker refuses the ones that are a wrong call.
+`create` no-data, into, into-empty; `create.nested` unshaped; `update` no-data, into; `update.set-change` other-key; `upsert` for-all, where; `delete` no-mode, all-after-where, into; `delete.shapeless` all, into. All are refusals. The reasons are beside them in `tests/corpus/mutations.py`, and `tests/typing_cases/refused.py` shows that a type checker refuses the ones that are a wrong call.
 
 ### Checks against core
 
-Made for the queries, hashes, Turtle and shape syncs of the first round, and not repeated since: 150 queries beyond the corpus, 16,600 pairs of random shapes and 1,600 random syncs gave the same bytes as core. 102 of the queries stay as `tests/test_combinations.py`.
+102 queries beyond the corpus are in `tests/test_combinations.py`, with what core writes for them; four changed with core's fixes and were made again. The comparison with core for 16,600 pairs of random shapes and 1,600 random syncs is of the first round, and was not repeated.
 
-The 94 results cases that the contract marks for it were also read from the contract's own test server. 93 fit, and `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`. That server has no queries of whole graphs, so the sync of shape graphs ran only against the exchanges of the contract and a small server in the tests.
+Against the reference server of the contract, on core's SPARQL store:
+
+- Of the 109 results cases that are marked for it 108 fit. `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`.
+- `sync_shape_graphs()` wrote the packages of core and of the example and the graph of the app, and a second sync skipped all three. `sync_shape_graphs_routed()` found nothing to do after it.
+- `sync_shape()` was refused, as it must be (`keepIncoming`).
+
+With `--store memory` the server has no queries of whole graphs, so a sync of shapes fails there with an error for each shape. A transaction ran and was committed.
 
 ### Beyond core
 
@@ -234,7 +247,7 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 ### Open points
 
 - Ontology sync is not started. `LINKED_ONTOLOGY_GRAPH` is read and checked by `graph_targets_from_env()`, and has no use until then. `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
-- The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it they are skipped. The workflow of the pull request tests the merge with the newer contract, so the tests that compare with the pin (the lock, the list of features, new cases, the new shape `Sparse`) fail there until the pin moves.
+- `routing.transactions/unsupported` of the contract expects `rolledBack` where this library says `"failed"`. The test expects that until the contract marks it.
 - After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
 - The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
 - `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes.

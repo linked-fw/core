@@ -163,7 +163,7 @@ as in core; `datatype=xsd.string` adds it.
 
 `literal_property()`, `object_property()` and `linked_property()` (literals or nodes) give the path
 and the constraints. Those are core's: `required`, `min_count`, `max_count`, `datatype`, `node_kind`,
-`class_`, `in_`, `pattern` and `pattern_flags`, `min_length`, `max_length`, `min_inclusive` and the
+`class_`, `in_`, `pattern` and `pattern_flags`, `language_in`, `unique_lang`, `min_length`, `max_length`, `min_inclusive` and the
 like, `equals`, `disjoint`, `less_than`, `has_value`, `contains`, `default_value`, `sort_by`, `order`,
 `group` and others. An editor lists them.
 
@@ -172,10 +172,11 @@ Attributes are `snake_case` and their labels in JSON `camelCase` (`birth_date` â
 word that Python reserves, or that shapes use themselves (`select_`).
 
 A path can be more than one step: `[schema.knows, schema.name]`, `paths.inverse(schema.knows)` or
-`paths.one_or_more(schema.knows)`. A text such as `"^schema:knows"` works too, but is stored as
-written: use full IRIs (`"^<https://schema.org/knows>"`), as a store does not know your prefixes.
+`paths.one_or_more(schema.knows)`. A text such as `"^schema:knows"` works too. Its prefix must be loaded
+when the shape is stored or written as Turtle, which have the full IRI.
 
-A subclass has all properties. It may narrow them, or forbid one with `disallowed()`:
+A subclass has all properties. It may narrow them, or forbid one with `email = disallowed()`, which
+takes no value any more:
 
 ```python
 from linked import One, create_name_space, literal_property
@@ -328,6 +329,9 @@ Member.select().where(lambda p: p.knows.none(lambda k: k.hobby.is_defined()))
 A function uses its own parameter only: no query can compare a member with the outer node, so `p`
 inside `lambda k: ...` is an error.
 
+A property that is a `bool` can be a part of a condition as it is: `p.active & (p.name == "Moa")`. Alone,
+or as the last part, it needs `p.active.equals(True)`.
+
 ### Missing values in a condition
 
 A comparison with a value the node does not have is false, and its negation is true. So `~` keeps the
@@ -341,8 +345,8 @@ Member.select(lambda p: p.name).where(
 )
 ```
 
-`p.hobby.not_equals("Chess")` is a comparison too: it is false for a member without a hobby. A computed
-value in a select (`p.hobby.strlen()`) stays `None` there.
+`p.hobby.not_equals("Chess")` is a comparison too: it is false for a member without a hobby. A count is
+never missing: it is 0. A computed value in a select (`p.hobby.strlen()`) stays `None` there.
 
 `None` as an argument is an error when the query is made, so a value that is missing by accident never
 matches everything. An empty text does: every text contains `""`.
@@ -367,7 +371,8 @@ Member.select().where(lambda p: p.name.equals("Semmy")).count()
 Member.select(lambda p: p.knows.size())
 ```
 
-`size()` right after `where()` counts all members, as in core.
+`p.knows.where(...).size()` counts those members only. In a condition, a computed value or an order it is
+an error, as core loses the filter there.
 
 ### Grouping
 
@@ -497,6 +502,9 @@ with use_query_context(user=semmy):
     friends.to_json()  # .exec() here
 ```
 
+`get_query_context("user", Member).name` is a property of that node, for a store that knows the contexts.
+It is one property: `me.best_friend.name` is an error.
+
 ### Preload, and fields to use again
 
 ```python
@@ -595,7 +603,8 @@ query.to_json()
 ## Running a query
 
 `query.exec()` runs it and gives its result. `await query` does the same without holding up the event
-loop: the query runs in a thread, with the context variables of the task. `query.exec_async(tx)` is the
+loop: the query runs in a thread, with the context variables of the code that made the call.
+`query.exec_async(tx)` is the
 same with a transaction or a dataset, and gives a coroutine, which `asyncio.create_task()` needs:
 
 ```python
@@ -632,9 +641,10 @@ says so; one that is only written down is found by mypy with
 `enable_error_code = ["unused-awaitable"]`.
 
 What a write gives is an echo of what was asked, not a new read. An update of a node that is not there
-gives the same answer as one that is, a computed value is `None`, reading a relation after `change()` is
-an error that says to read it again, and `count` of `delete_where()` and
-`delete_all()` is 0 whatever they deleted. Only a read says what is in the store.
+gives the same answer as one that is, a computed value is `None`, and `count` of `delete_where()` and
+`delete_all()` is 0 whatever they deleted. After a `change()` the relation itself is not known:
+`member.knows` is an error, and `member["knows"]` is a `Changed` with what was `added` and `removed`. Only a
+read says what is in the store.
 
 A context without a node is an `UnresolvedContextError` for a write through a `RemoteDataset`. A read
 waits for its node: `None`, or `[]` for a list.
@@ -665,10 +675,27 @@ A query goes to one store. The invoices here have a `customer`, whose name is in
 not followed, as the token is for that server only. Failures are a `RemoteDatasetError` with `url`,
 `status`, `code` and `detail`, or one of its kinds, `RemoteDatasetUnreachableError` and
 `RemoteDatasetUnauthorizedError`. When its `outcome_unknown` is true the request was sent and the
-server gave no answer of its own: a write may have been carried out, and only a read tells. The token
-is in no message, nor is a header of eight characters or more. `headers=` is a function that gives more
-headers for each request, such as those of the signed-in user. `timeout` is for the server and not for
-that function, and `max_answer_size` limits what is read.
+server gave no answer of its own (nothing, an empty one, or a 408, 502, 504 or 524 of a gateway): a
+write may have been carried out, and only a read tells. The token is in no message, nor is a header of
+eight characters or more. `timeout` is for the server, and `max_answer_size` limits what is read.
+
+`headers=` is a function that gives more headers for each request, such as the token of the signed-in
+user. Keep that user in a `ContextVar`: the function sees the context variables of the code that runs the
+query, also for `await query`. It does not see a `threading.local`, since an awaited query runs in a thread
+of the library:
+
+```python
+from contextvars import ContextVar
+
+user_token: ContextVar[str] = ContextVar("user_token")
+
+
+def of_the_user(url: str) -> dict[str, str]:
+    return {"x-linked-user-token": user_token.get()}
+
+
+tasks = RemoteDataset("http://localhost:4000", "t0ken", headers=of_the_user)
+```
 
 A data server does not know the contexts of this program, so a `RemoteDataset` sends the node each one
 stands for at that moment, in that thread or task. A property of a context, `me.name`, cannot be sent:
@@ -737,6 +764,8 @@ a warning. What it wrote stays, so after an error the state is `"failed"`: only 
 When the task is cancelled during the commit the state is `"unknown"` until the server has answered.
 
 A query in the block that is not given `tx` runs outside the transaction, at once. A warning says so.
+Another transaction inside the block has nothing to do with it either: what it commits stays when the outer
+one is rolled back. That gives a warning too.
 
 `LinkedStorage.begin()` gives a transaction to `commit()` or `rollback()` by hand.
 
@@ -852,8 +881,9 @@ draft[TASK].create(title="Tune the piano")
 
 `draft[TASK]` is a shape class like any other. Its attributes are the labels of its properties, with a
 `_` after a name that Python or shapes use. A query keeps to its catalog wherever it goes, and the JSON
-has only IRIs. A catalog never changes. It has core's own shapes, and no other declared shape. All its
-shapes are in the default dataset.
+has only IRIs. A catalog never changes. It has core's own shapes, and no other declared shape. Its query
+goes to the dataset that was set for the IRI, or for the nearest shape it extends in the catalog:
+`LinkedStorage.set_dataset_for_shapes(store, [TASK])`.
 
 A shape can come from outside, and with it a `pattern`. One that is too long, too deep, or repeats a
 repeat, such as `(a+)+`, gives a warning and is not checked. Others can still be slow, which Python cannot
@@ -884,5 +914,4 @@ pytest && mypy && pyright && ruff check . && ruff format --check .
 `tests/corpus/` has the cases of the wire contract in [`../contract`](../contract), or wherever
 `LINKED_CONTRACT_DIR` points. A case of the contract that is not written there fails the tests, and
 so does a contract that differs from the one in `contract.lock.json`. To move to a newer contract:
-write what is new, then update the lock. `LINKED_NEXT_CONTRACT_DIR` points at a contract that is not
-pinned yet, for its cases of stores, results, routing, ontologies, config and catalogs.
+write what is new, then update the lock.
