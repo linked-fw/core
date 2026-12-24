@@ -11,7 +11,9 @@ import type {
   IRDeleteShapelessMutation,
   IRUpdateWhereMutation,
   IRGraphPattern,
+  IRAggregateExpression,
   IREntityAggregateExpression,
+  IRProjectionItem,
   IRExpression,
   IRTraversalPattern,
   IRFieldValue,
@@ -845,7 +847,157 @@ export function selectToAlgebra(
   if (catalog !== undefined && catalog !== getActiveShapeCatalog()) {
     return withShapeCatalog(catalog, () => selectToAlgebra(query, _options));
   }
-  const registry = new VariableRegistry();
+  return query.groupBy?.length && aggregatesIn([query.projection, query.having, query.orderBy]).some((a) => a.name !== 'count')
+    ? groupValuesApart(query, _options)
+    : planSelect(query, _options);
+}
+
+/** Every aggregate over the rows in `value` (part of an IR query), at any depth, in order. */
+function aggregatesIn(value: unknown): IRAggregateExpression[] {
+  if (!value || typeof value !== 'object') return [];
+  const node = value as IRExpression;
+  return node.kind === 'aggregate_expr' ? [node] : Object.values(value).flatMap(aggregatesIn);
+}
+
+/** An expression as a key, the same for two that read the same: a path by its node and property only. */
+const readKey = (expr: IRExpression): string => JSON.stringify(expr, function (this: Record<string, unknown>, key, value) {
+  if (this[key] instanceof Date) return {date: value};
+  return value?.kind === 'property_expr' ? [value.sourceAlias, value.property] : value;
+});
+
+/** The key of a member without a value for it: an unbound variable would join with every group. */
+const NO_KEY: SparqlExpression = {kind: 'iri_expr', value: 'urn:linked:no-key'};
+
+/**
+ * A grouped select with a `min`, `max`, `sum` or `avg`. In SPARQL one member without a value makes the
+ * aggregate an error, and the values of one path repeat for each value of another. So the groups and
+ * their counts are one sub-select, and the values an aggregate reads another, over distinct rows that
+ * have one: `{ SELECT ?level (COUNT(…) AS ?n) … } OPTIONAL { { SELECT ?group_0 (MAX(?score) AS ?top) … } }`.
+ * A group where no member has a value has no row in the second, so its aggregate stays unbound.
+ */
+function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions): SparqlSelectPlan {
+  const names = new VariableRegistry();
+  const traversals = new Map(collectTraversePatternsInOrder(query.patterns).map((t) => [t.to, t]));
+  // A relation that a path of the query follows is read as the node on that path.
+  const asNode = (e: IRExpression): IRExpression => {
+    const step = e.kind === 'property_expr'
+      ? [...traversals.values()].reverse().find((t) => !t.filter && t.from === e.sourceAlias && t.property === e.property) : undefined;
+    return step ? {kind: 'alias_expr', alias: step.to} : e;
+  };
+  const keys = query.groupBy!.map(asNode);
+  /** The traversed nodes on the paths `exprs` read. */
+  const nodesOf = (exprs: readonly IRExpression[]): Set<string> => {
+    const aliases = new Set<string>();
+    for (const expr of exprs) collectExpressionAliases(expr, aliases);
+    const onPath = new Set<string>();
+    for (const alias of aliases) markAliasAndAncestors(alias, traversals, onPath);
+    return onPath;
+  };
+
+  // Each aggregate once, under a name of its own.
+  const aggregates = new Map(
+    aggregatesIn([query.projection, query.having, query.orderBy]).map((expression) => [readKey(expression), expression]));
+  const named = [...aggregates].map(([key, expression], i) => ({key, expression, alias: `value_${i}`}));
+  const aliasOf = new Map(named.map(({key, alias}) => [key, alias]));
+
+  // The query's members with the paths of the keys, the where and `read`, not those of the other aggregates.
+  const ofAggregates = nodesOf(named.flatMap((a) => a.expression.args));
+  const membersWith = (read: IRProjectionItem[], group: boolean, registry: VariableRegistry): SparqlSelectPlan => {
+    const wanted = nodesOf([...keys, ...(query.where ? [query.where] : []), ...read.map((item) => item.expression)]);
+    return planSelect({
+      ...query,
+      patterns: query.patterns.filter((p) => p.kind !== 'traverse' || wanted.has(p.to) || !ofAggregates.has(p.to)),
+      projection: [...keys.map((expression, i) => ({alias: `key_${i}`, expression})), ...read],
+      groupBy: group ? keys : undefined, having: undefined, orderBy: undefined, limit: undefined, offset: undefined,
+    }, options, registry);
+  };
+  const joinKeys = keys.map((_, i) => `group_${i}`);
+  const keyVariables = (registry: VariableRegistry) => keys.map((key) => resolveExpressionVariable(key, registry)!);
+  const withJoinKeys = (inner: SparqlAlgebraNode, registry: VariableRegistry): SparqlAlgebraNode =>
+    keyVariables(registry).reduce<SparqlAlgebraNode>((node, name, i) => ({
+      type: 'extend', inner: node, variable: joinKeys[i],
+      expression: {kind: 'function_expr', name: 'COALESCE', args: [{kind: 'variable_expr', name}, NO_KEY]},
+    }), inner);
+
+  const groups = names.scope();
+  const {algebra: members, projection: counted, groupBy} = membersWith(named.filter((a) => a.expression.name === 'count'), true, groups);
+  let algebra = withJoinKeys({
+    type: 'subselect',
+    projection: groupBy!,
+    expressions: counted.flatMap((p) => (p.kind === 'variable' ? [] : [{alias: p.alias, expression: p.expression}])),
+    inner: members,
+    groupBy,
+  }, groups);
+
+  // The aggregates of one argument read the same rows.
+  const ofArgument = new Map<string, typeof named>();
+  for (const value of named) {
+    if (value.expression.name === 'count') continue;
+    const key = readKey(value.expression.args[0]);
+    ofArgument.set(key, [...(ofArgument.get(key) ?? []), value]);
+  }
+  for (const values of ofArgument.values()) {
+    const [argument] = values[0].expression.args;
+    const registry = names.scope();
+    const {algebra: inner} = membersWith([{alias: 'read', expression: argument}], false, registry);
+    const single = resolveExpressionVariable(argument, registry);
+    const read = single ?? 'read';
+    // One row for each value of a member, by each path to it, however many rows the where or a key makes.
+    const rows: SparqlAlgebraNode = {
+      type: 'subselect',
+      distinct: true,
+      projection: [...new Set([
+        query.root.alias, ...keyVariables(registry), ...nodesOf([argument]),
+        ...propertyExpressionsIn(argument).map((p) => registry.getOrCreate(p.sourceAlias, p.property)),
+      ])],
+      expressions: single ? [] : [{alias: read, expression: convertExpression(argument, registry, [])}],
+      inner,
+    };
+    algebra = wrapOptional(algebra, {
+      type: 'subselect',
+      projection: joinKeys,
+      expressions: values.map(({alias, expression: {name}}) => (
+        {alias, expression: {kind: 'aggregate_expr', name, args: [{kind: 'variable_expr', name: read}]}})),
+      inner: withJoinKeys({type: 'filter', expression: {kind: 'bound_expr', variable: read}, inner: rows}, registry),
+      groupBy: joinKeys,
+    });
+  }
+
+  // From here on a row is a group, with a variable for each key and each aggregate.
+  const ofGroup = (value: unknown): unknown => {
+    if (!value || typeof value !== 'object' || value instanceof Date) return value;
+    if (Array.isArray(value)) return value.map(ofGroup);
+    const e = value as IRExpression;
+    if (e.kind === 'aggregate_expr') return {kind: 'alias_expr', alias: aliasOf.get(readKey(e))!};
+    if (e.kind === 'property_expr') return {kind: 'alias_expr', alias: resolveExpressionVariable(asNode(e), groups)!};
+    return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, ofGroup(v)]));
+  };
+  const outer = names.scope();
+  const converted = (expr: IRExpression) => convertExpression(ofGroup(expr) as IRExpression, outer, []);
+  const isKey = (expr: IRExpression) => keys.some((key) => readKey(key) === readKey(asNode(expr)));
+  const projection: SparqlProjectionItem[] = [
+    ...groupBy!.map((name) => ({kind: 'variable' as const, name})),
+    ...query.projection.filter((item) => !isKey(item.expression))
+      .map(({alias, expression}) => ({kind: 'expression' as const, alias, expression: converted(expression)})),
+  ];
+  const scoped = scopeSelect(query.having
+    ? {type: 'filter', expression: convertCondition(ofGroup(query.having) as IRExpression, outer), inner: algebra}
+    : algebra, query, names, options);
+  return {
+    type: 'select',
+    algebra: scoped.algebra,
+    ...(scoped.dataset ? {dataset: scoped.dataset} : {}),
+    projection,
+    orderBy: orderWithBoundFirst(
+      query.orderBy?.map(({expression, direction}) => ({expression: converted(expression), direction})), query.root.alias, projection),
+    limit: query.limit,
+    offset: query.offset,
+  };
+}
+
+/** The plan of `query`, as a part of another select when `within` gives it its names: then its graphs are not scoped yet. */
+function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, within?: VariableRegistry): SparqlSelectPlan {
+  const registry = within ?? new VariableRegistry();
   const subjectIris = query.subjectIds?.length ? query.subjectIds : query.subjectId ? [query.subjectId] : undefined;
   if (subjectIris && query.root) registry.subjects = {alias: query.root.alias, iris: [...new Set(subjectIris)]};
 
@@ -1448,24 +1600,7 @@ export function selectToAlgebra(
       aggregates.length > 0 &&
       (orderBy ?? []).some((o) => !(o.expression.kind === 'variable_expr' && o.expression.name === rootAlias)));
 
-  // `.from()` scopes the read to its graphs (expanded by the store); without it, a shape whose
-  // instances live in one named graph (the graph-registry records, `NamedGraph.storedInGraph`)
-  // is read there. Counts and asks reuse this algebra and its dataset clause.
-  //
-  // With graph routing (the store passes it only when its dataset has routes) and no `.from()`,
-  // each subject group reads the graphs its shape is routed to (see `routedReadScope`).
-  const storedIn = storedGraphOf(query.root.shape);
-  const routed =
-    !query.graphs && _options?.routing
-      ? routedReadScope(rootAlias, query.root.shape, registry, _options.routing)
-      : undefined;
-  const scoped = scopeAlgebraToGraphs(
-    routed && _options?.routing
-      ? routedPathsTheStoredWay(algebra, query, registry, routed, _options.routing)
-      : algebra,
-    query.graphs ?? routed ?? (storedIn ? [storedIn] : undefined),
-    _options,
-  );
+  const scoped: ReturnType<typeof scopeSelect> = within ? {algebra} : scopeSelect(algebra, query, registry, _options);
   const paged = subjectSubSelect
     ? pageBySubject(
       scoped.algebra,
@@ -1525,6 +1660,28 @@ export function selectToAlgebra(
     having: havingExpr,
     aggregates: aggregates.length > 0 ? aggregates : undefined,
   };
+}
+
+/**
+ * The algebra of a select, read in its graphs. `.from()` scopes the read to its graphs (expanded by the
+ * store); without it, a shape whose instances live in one named graph (the graph-registry records,
+ * `NamedGraph.storedInGraph`) is read there. Counts and asks reuse this algebra and its dataset clause.
+ *
+ * With graph routing (the store passes it only when its dataset has routes) and no `.from()`,
+ * each subject group reads the graphs its shape is routed to (see `routedReadScope`).
+ */
+function scopeSelect(
+  algebra: SparqlAlgebraNode, query: IRSelectQuery, registry: VariableRegistry, options?: SparqlCompileOptions,
+): ReturnType<typeof scopeAlgebraToGraphs> {
+  const storedIn = storedGraphOf(query.root.shape);
+  const routed = !query.graphs && options?.routing
+    ? routedReadScope(query.root.alias, query.root.shape, registry, options.routing)
+    : undefined;
+  return scopeAlgebraToGraphs(
+    routed && options?.routing ? routedPathsTheStoredWay(algebra, query, registry, routed, options.routing) : algebra,
+    query.graphs ?? routed ?? (storedIn ? [storedIn] : undefined),
+    options,
+  );
 }
 
 // ---------------------------------------------------------------------------

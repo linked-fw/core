@@ -166,10 +166,9 @@ describe('grouped select SPARQL (unit)', () => {
 
   test('max per group, ordered by the aggregate', async () => {
     const sparql = await sparqlOf(queries.latestPerFriend);
-    expect(sparql).toMatch(/\(MAX\(\?a0_birthDate\) AS \?\w+\)/);
     expect(sparql).toContain('GROUP BY ?a0_bestFriend');
-    // The group without a birth date sorts last: a bound-first key on the aggregate's alias.
-    expect(sparql).toMatch(/\(MAX\(\?a0_birthDate\) AS \?(\w+)\)[\s\S]*ORDER BY DESC\(BOUND\(\?\1\)\) DESC\(MAX\(\?a0_birthDate\)\)$/);
+    // Over the members that have one, apart from the groups. The group without a birth date sorts last.
+    expect(sparql).toMatch(/\(MAX\(\?a0_birthDate\) AS \?(\w+)\)[\s\S]*FILTER\(BOUND\(\?a0_birthDate\)\)[\s\S]*ORDER BY DESC\(BOUND\(\?\1\)\) DESC\(\?\1\)$/);
   });
 
   test('a nested path key groups by the traversed value only', async () => {
@@ -417,6 +416,18 @@ describeFuseki('grouped selects', () => {
       {friend: {id: `${ENT}p3`}, last: new Date('2005-01-01T00:00:00Z')},
       {friend: null, last: new Date('2000-01-01T00:00:00Z')},
       {friend: {id: `${ENT}p2`}, last: new Date('1990-01-01T00:00:00Z')},
+    ]);
+  });
+
+  // In process, with sum, avg, having and routing: group-values-missing.test.ts.
+  test('min and max are over the members that have the value', async () => {
+    const query = () => Person.select((p) => ({
+      hobby: p.hobby, n: Expr.count(), last: p.bestFriend.birthDate.max(), first: p.nickNames.min(), friends: p.friends.size(),
+    })).groupBy('hobby');
+    expect(byKey(await runLive(query), 'hobby')).toEqual([
+      {hobby: 'Chess', n: 1, last: null, first: null, friends: 0},
+      {hobby: 'Reading', n: 2, last: new Date('2000-01-01T00:00:00Z'), first: 'A', friends: 2},
+      {hobby: null, n: 1, last: new Date('2000-01-01T00:00:00Z'), first: null, friends: 0},
     ]);
   });
 

@@ -87,7 +87,7 @@ describe('sorting keeps instances (lowering)', () => {
     const sparql = sparqlOf(
       Person.select((p) => ({name: p.name, last: p.bestFriend.name.max()})).groupBy('name').orderBy('last'),
     );
-    expect(sparql).toMatch(/\(MAX\(\?a1_name\) AS \?(\w+)\)[\s\S]*ORDER BY DESC\(BOUND\(\?\1\)\) ASC\(MAX\(\?a1_name\)\)$/);
+    expect(sparql).toMatch(/\(MAX\(\?a1_name\) AS \?(\w+)\)[\s\S]*ORDER BY DESC\(BOUND\(\?\1\)\) ASC\(\?\1\)$/);
   });
 
   test('a count in the where is per subject, whatever rows the fields add', () => {

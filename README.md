@@ -1212,14 +1212,20 @@ const latest = await Person.select((p) => ({friend: p.bestFriend, last: p.birthD
   .orderBy('last', 'DESC')
   .limit(10);
 
-// Lowers to: SELECT ?a0_bestFriend (MAX(?a0_birthDate) AS ?a2) WHERE { … }
-//            GROUP BY ?a0_bestFriend HAVING(MAX(?a0_birthDate) > "2000-01-01T00:00:00.000Z"^^xsd:dateTime)
-//            ORDER BY DESC(MAX(?a0_birthDate)) LIMIT 10
+// Lowers to: the groups and their counts, joined with the maximum over the members that have a birth date:
+//   SELECT ?a0_bestFriend (?value_0 AS ?a2) WHERE {
+//     { SELECT ?a0_bestFriend WHERE { … } GROUP BY ?a0_bestFriend } …
+//     OPTIONAL { { SELECT ?group_0 (MAX(?a0_birthDate) AS ?value_0) WHERE { … FILTER(BOUND(?a0_birthDate)) } GROUP BY ?group_0 } }
+//     FILTER(?value_0 > "2000-01-01T00:00:00.000Z"^^xsd:dateTime)
+//   } ORDER BY … DESC(?value_0) LIMIT 10
 ```
 
 - **Aggregates:** `Expr.count()` (the members of the group), `.countDistinct()` on a
   single-valued path, `.size()` on a multi-valued one, `.min()` / `.max()` on literal paths. Each
   is typed: a count is a `number`, `min`/`max` the value's type.
+- **Missing values:** `min` and `max` are over the values there are: a member without one counts in
+  `Expr.count()` and changes nothing else. In a group where no member has a value they are `null`, and
+  `.size()` and `.countDistinct()` are 0. Aggregates beside each other do not change one another.
 - **Keys:** `groupBy('a', 'b')` names one or more fields; every field that is not an aggregate
   must be a key (a type error and a runtime error otherwise). A key can be a nested path
   (`p.bestFriend.hobby`), a relation (its value is `{id}`), the subject itself (`{person: p}`), or

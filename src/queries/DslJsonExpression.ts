@@ -211,8 +211,9 @@ function decodeValueExprInner(
       return {ir: {kind: 'reference_expr', value: o['@id'] as string}, refs: new Map()};
     }
     if ('@ctx' in o) {
-      if (typeof o['@path'] === 'string') {
-        const [property, ...rest] = pathToSegmentIds(shape, o['@path']);
+      // Present in any form, it is no bare context: read as one, a write would link the context's node.
+      if ('@path' in o) {
+        const [property, ...rest] = typeof o['@path'] === 'string' ? pathToSegmentIds(shape, o['@path']) : [];
         if (property === undefined || rest.length > 0) {
           throw new Error(`Invalid "@path" ${JSON.stringify(o['@path'])} beside "@ctx": it names one property of the context.`);
         }

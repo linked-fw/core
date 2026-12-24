@@ -45,6 +45,7 @@ await Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby
 - A write can compute a value from a property of a query context (`{name: user.name.ucase()}`); it was refused as a context that is not set. `{"@ctx", "@path"}` as the value of a decoded write is that property; it wrote the context node.
 - `isDefined()` compared with a value (`.isDefined().equals(false)`) holds behind a missing relation.
 - Unchanged: a field on the path a filter reads holds the fitting values only (`p.friends.where((f) => f.nickNames.equals('n1')).select((f) => f.nickNames)` answers `n1`). A count is not limited.
+- `min` and `max` in a grouped select are over the members that have a value. One member without it made them `null` for the whole group, also in `having` and `orderBy`. A `sum` or `avg` in an envelope leaves such members out too, and is no longer multiplied by another path of the select.
 - `minus` with a condition on a property that is also selected removes the right nodes.
 - A step after `inTransaction(query, txId)` stays in the transaction.
 - A property of a query context is read from the context's shape, also when the query is on another shape, and can be selected as a field.
