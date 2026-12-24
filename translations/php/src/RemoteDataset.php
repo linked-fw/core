@@ -29,6 +29,9 @@ use Linked\Query\Upsert;
  */
 final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringable
 {
+    /** The name of this store in the file that {@see DatasetsConfig} reads, the same for every Linked library. */
+    public const STORE = '@_linked/server/shapes/quadstores/RemoteDataset';
+
     private const PACKAGE = '@_linked/server';
 
     /** Statuses with which a ping says that there is no data server. */
