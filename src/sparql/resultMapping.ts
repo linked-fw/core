@@ -102,7 +102,7 @@ function collectTraverseVars(patterns: readonly IRGraphPattern[], out = new Map<
   for (const pattern of patterns) {
     switch (pattern.kind) {
       case 'traverse':
-        out.set(traverseKey(pattern.from, pattern.property), pattern.to);
+        if (!pattern.filter) out.set(traverseKey(pattern.from, pattern.property), pattern.to);
         break;
       case 'join':
         collectTraverseVars(pattern.patterns, out);
@@ -218,6 +218,9 @@ type NestingDescriptor = {
   nestedGroups: NestedGroup[];
 };
 
+type TraverseStep = {from: string; property: string; maxCount?: number; resultKey?: string};
+type ChainLink = {alias: string; property: string; maxCount?: number; resultKey?: string};
+
 /**
  * Builds the alias chain from sourceAlias back to rootAlias by walking the traverseMap.
  * Returns the chain from root outward, e.g. [{alias: "a1", property: "friends"}, {alias: "a2", property: "bestFriend"}].
@@ -225,14 +228,14 @@ type NestingDescriptor = {
 function buildAliasChain(
   sourceAlias: string,
   rootAlias: string,
-  traverseMap: Map<string, {from: string; property: string; maxCount?: number}>,
-): Array<{alias: string; property: string; maxCount?: number}> {
-  const chain: Array<{alias: string; property: string; maxCount?: number}> = [];
+  traverseMap: Map<string, TraverseStep>,
+): Array<ChainLink> {
+  const chain: Array<ChainLink> = [];
   let current = sourceAlias;
   while (current !== rootAlias) {
     const info = traverseMap.get(current);
     if (!info) break;
-    chain.unshift({alias: current, property: info.property, maxCount: info.maxCount});
+    chain.unshift({alias: current, property: info.property, maxCount: info.maxCount, resultKey: info.resultKey});
     current = info.from;
   }
   return chain;
@@ -244,7 +247,7 @@ function buildAliasChain(
  */
 function insertIntoTree(
   root: {flatFields: FieldDescriptor[]; nestedGroups: NestedGroup[]},
-  chain: Array<{alias: string; property: string; maxCount?: number}>,
+  chain: Array<ChainLink>,
   field: FieldDescriptor,
 ): void {
   if (chain.length === 0) {
@@ -265,7 +268,7 @@ function insertIntoTree(
   let group = root.nestedGroups.find((g) => g.traverseAlias === target.alias);
   if (!group) {
     group = {
-      key: propertyLabelOf(target.property),
+      key: target.resultKey ?? propertyLabelOf(target.property),
       traverseAlias: target.alias,
       flatFields: [],
       nestedGroups: [],
@@ -286,10 +289,15 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   const rootAlias = query.root.alias;
 
   // Build a map from alias → traverse pattern (to identify which aliases are traversals)
-  const traverseMap = new Map<string, {from: string; property: string; maxCount?: number}>();
+  const traverseMap = new Map<string, TraverseStep>();
   for (const pattern of query.patterns) {
     if (pattern.kind === 'traverse') {
-      traverseMap.set(pattern.to, {from: pattern.from, property: pattern.property, maxCount: pattern.maxCount});
+      traverseMap.set(pattern.to, {
+        from: pattern.from,
+        property: pattern.property,
+        maxCount: pattern.maxCount,
+        resultKey: pattern.resultKey,
+      });
     }
   }
 
@@ -340,7 +348,17 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
       // `f.friends.size()`) is grouped per that entity — anchor the field to
       // the argument's source alias, not the root.
       const propArg = expression.args.find((a) => a.kind === 'property_expr');
-      sourceAlias = propArg && propArg.kind === 'property_expr' ? propArg.sourceAlias : rootAlias;
+      // The size of a filtered set counts its members: it belongs to the node the set is of.
+      const aliasArg = expression.args.find((a) => a.kind === 'alias_expr');
+      sourceAlias =
+        projItem.scope ??
+        (propArg?.kind === 'property_expr'
+          ? propArg.sourceAlias
+          : aliasArg?.kind === 'alias_expr'
+            ? (traverseMap.get(aliasArg.alias)?.from ?? rootAlias)
+            : rootAlias);
+    } else if (projItem.scope) {
+      sourceAlias = projItem.scope;
     } else {
       sourceAlias = rootAlias;
     }

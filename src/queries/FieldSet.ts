@@ -11,7 +11,9 @@ import {
 } from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
 import type {WherePath} from './SelectQuery.js';
+import {closeExpression, inScopeOf, outerDistanceOf, rootOfPath, SCOPE_ROOT} from './queryScopes.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
+import {TO_EXPRESSION} from '../expressions/toExpression.js';
 import {isExpressionNode, ExpressionNode} from '../expressions/ExpressionNode.js';
 import {encodeValueExpr, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
 import {
@@ -211,6 +213,9 @@ export class FieldSet<R = any, Source = any> {
   readonly parentWherePath?: WherePath;
   readonly parentWherePathIndex?: number;
 
+  /** For sub-select FieldSets: the callback the parent path starts in (see `queryScopes`). */
+  readonly [SCOPE_ROOT]?: object;
+
   /**
    * For sub-select FieldSets: inner LIMIT/OFFSET/ORDER BY carried from
    * `.limit()`/`.offset()`/`.orderBy()` chained on the nested select.
@@ -306,11 +311,14 @@ export class FieldSet<R = any, Source = any> {
     const nodeShape = shapeClass.shape || shapeClass;
     // Trace once: get both the raw response (for type carriers) and the entries
     const proxy = createProxiedPathBuilder(shapeClass);
-    const traceResponse = fn(proxy as any);
-    const entries = FieldSet.extractSubSelectEntries(nodeShape, traceResponse);
+    const {traceResponse, entries} = inScopeOf(proxy, () => {
+      const traceResponse = fn(proxy as any);
+      return {traceResponse, entries: FieldSet.extractSubSelectEntries(nodeShape, traceResponse)};
+    });
     const fs = new FieldSet(nodeShape, entries) as FieldSet<R, Source>;
     // Writable cast — these readonly fields are initialised once here at construction time
-    const w = fs as {-readonly [K in 'traceResponse' | 'parentSegments' | 'shapeType' | 'parentWherePath' | 'parentWherePathIndex']: FieldSet<R, Source>[K]};
+    const w = fs as {-readonly [K in 'traceResponse' | 'parentSegments' | 'shapeType' | 'parentWherePath' | 'parentWherePathIndex' | typeof SCOPE_ROOT]: FieldSet<R, Source>[K]};
+    if (source) w[SCOPE_ROOT] = rootOfPath(source);
     w.traceResponse = traceResponse;
     w.parentSegments = parentSegments;
     w.shapeType = shapeClass;
@@ -458,6 +466,7 @@ export class FieldSet<R = any, Source = any> {
       shapeType: this.shapeType,
       parentWherePath: this.parentWherePath,
       parentWherePathIndex: this.parentWherePathIndex,
+      [SCOPE_ROOT]: this[SCOPE_ROOT],
       innerLimit: this.innerLimit,
       innerOffset: this.innerOffset,
       innerOrderBy: this.innerOrderBy,
@@ -519,7 +528,16 @@ export class FieldSet<R = any, Source = any> {
         'orderBy(callback) is only available on a nested select(); pass a property-name string otherwise',
       );
     }
-    const response = fn(createProxiedPathBuilder(this.shapeType));
+    const proxy = createProxiedPathBuilder(this.shapeType);
+    const response = inScopeOf(proxy, () => {
+      const response = fn(proxy);
+      for (const key of Array.isArray(response) ? response : [response]) {
+        if (isQueryBuilderObject(key) && outerDistanceOf(key) > 0) {
+          throw new Error('orderBy: a nested select is sorted by properties of its members, not of the select around it');
+        }
+      }
+      return response;
+    });
     const results = Array.isArray(response) ? response : [response];
     return results.map((result) => {
       const segments = FieldSet.collectPropertySegments(result as QueryBuilderObjectLike);
@@ -886,7 +904,10 @@ export class FieldSet<R = any, Source = any> {
     fn: (p: any) => any,
   ): FieldSetEntry[] {
     const proxy = createProxiedPathBuilder(shapeClass);
-    const result = fn(proxy);
+    return inScopeOf(proxy, () => FieldSet.entriesOfTrace(nodeShape, fn(proxy)));
+  }
+
+  private static entriesOfTrace(nodeShape: NodeShapeData, result: any): FieldSetEntry[] {
 
     // Normalize result: could be a single value, array, or custom object
     if (Array.isArray(result)) {
@@ -925,16 +946,44 @@ export class FieldSet<R = any, Source = any> {
   }
 
   /**
+   * A path of a callback around this one, as a field here: a literal is computed for each row
+   * (`d.shops.select((s) => ({shop: s.name, district: d.name}))`). A relation or a nested select
+   * would have to repeat the outer node's members in every row, so it is refused.
+   */
+  private static outerValue(rootShape: NodeShapeData, obj: any): FieldSetEntry | undefined {
+    const path = isLinkedInstance(obj, FieldSet) ? obj : isBoundComponent(obj) ? obj.source : obj;
+    if (!path || typeof path !== 'object' || (!path[SCOPE_ROOT] && !isQueryBuilderObject(path))) return undefined;
+    if (outerDistanceOf(path) === 0) return undefined;
+    const property: PropertyShapeData | undefined = isQueryBuilderObject(obj) ? obj.property : undefined;
+    if (!property || isSetSize(obj) || isBoundComponent(obj) || property.valueShape || property.maxCount !== 1 || obj.wherePath) {
+      throw new Error(
+        `A nested select cannot take ${property ? `'${property.label}'` : 'a relation'} of the select around it as a ` +
+          'field. Select it there, next to the nested select; single-valued literals and expressions can be used here.',
+      );
+    }
+    return {
+      path: new PropertyPath(rootShape, []),
+      expressionNode: closeExpression((obj as {[TO_EXPRESSION](): ExpressionNode})[TO_EXPRESSION]()),
+    };
+  }
+
+  /**
    * Convert a single proxy trace result (QueryBuilderObject, SetSize, or FieldSet sub-select)
    * into a FieldSetEntry.
    */
   private static convertTraceResult(rootShape: NodeShapeData, obj: any): FieldSetEntry {
+    if (obj !== null && typeof obj === 'object' && !isExpressionNode(obj)) {
+      const outer = FieldSet.outerValue(rootShape, obj);
+      if (outer) return outer;
+    }
+
     // SetSize → aggregation: 'count'
     if (isSetSize(obj)) {
       const segments = FieldSet.collectPropertySegments(obj.subject);
       return {
         path: new PropertyPath(rootShape, segments),
         aggregation: 'count',
+        ...FieldSet.filterOf(obj.subject, segments),
       };
     }
 
@@ -952,23 +1001,7 @@ export class FieldSet<R = any, Source = any> {
     // QueryBuilderObject → walk the chain to collect PropertyPath segments
     if (isQueryBuilderObject(obj)) {
       const segments = FieldSet.collectPropertySegments(obj);
-      const entry: FieldSetEntry = {
-        path: new PropertyPath(rootShape, segments),
-      };
-      // Walk from leaf to root to find wherePath on any object in the chain.
-      // Track which segment it belongs to so desugarEntry attaches the filter correctly.
-      let current: QueryBuilderObjectLike | undefined = obj;
-      let leafDistance = 0;
-      while (current) {
-        if (current.wherePath) {
-          entry.scopedFilter = current.wherePath as WherePath;
-          entry.scopedFilterIndex = segments.length - 1 - leafDistance;
-          break;
-        }
-        current = current.subject;
-        leafDistance++;
-      }
-      return entry;
+      return {path: new PropertyPath(rootShape, segments), ...FieldSet.filterOf(obj, segments)};
     }
 
     // The FieldSet and ExpressionNode checks come after the QueryBuilderObject branch: most
@@ -999,7 +1032,7 @@ export class FieldSet<R = any, Source = any> {
     if (isExpressionNode(obj)) {
       return {
         path: new PropertyPath(rootShape, []),
-        expressionNode: obj,
+        expressionNode: closeExpression(obj),
       };
     }
 
@@ -1009,6 +1042,21 @@ export class FieldSet<R = any, Source = any> {
     }
 
     throw new Error(`Unknown trace result type: ${obj}`);
+  }
+
+  /**
+   * The inline filter on a path (`p.friends.where(…).hobby`), found walking leaf to root, and the
+   * segment it belongs to, so desugaring attaches it there.
+   */
+  private static filterOf(
+    obj: QueryBuilderObjectLike,
+    segments: readonly PropertyShapeData[],
+  ): Pick<FieldSetEntry, 'scopedFilter' | 'scopedFilterIndex'> {
+    let index = segments.length - 1;
+    for (let current: QueryBuilderObjectLike | undefined = obj; current; current = current.subject, index--) {
+      if (current.wherePath) return {scopedFilter: current.wherePath as WherePath, scopedFilterIndex: index};
+    }
+    return {};
   }
 
   /**

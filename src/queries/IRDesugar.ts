@@ -54,6 +54,8 @@ export type DesugaredPropertyStep = {
   maxCount?: number;
   /** The property is a list (`list: true`), read as its members in order. */
   list?: true;
+  /** The key the select gave the members reached by this step; set while lowering. */
+  resultKey?: string;
 };
 
 export type DesugaredCountStep = {
@@ -201,6 +203,14 @@ const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
       kind: 'expression_select',
       expressionNode: entry.expressionNode,
     };
+  }
+
+  // A filtered set's size counts the members the filter keeps: the filtered path, then the count
+  // of its end.
+  if (entry.aggregation === 'count' && entry.scopedFilter) {
+    const {steps} = desugarEntry({...entry, aggregation: undefined, customKey: undefined}) as DesugaredSelectionPath;
+    const label = entry.customKey || segments[segments.length - 1].label;
+    return {kind: 'selection_path', steps: [...steps, {kind: 'count_step', path: [], label}]};
   }
 
   // Count aggregation → DesugaredCountStep

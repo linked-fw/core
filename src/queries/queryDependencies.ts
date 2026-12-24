@@ -218,6 +218,7 @@ class DependencyCollector {
           // A scoped where (`t.members.where(m => …)`) decides which related rows
           // take part; its chain stops at the traversal it scopes, whose own
           // predicate is attributed wherever that traversal lands.
+          for (const step of pattern.filterPatterns ?? []) this.walkPattern(step, true);
           this.scopedFilters.push({expr: pattern.filter, scope: pattern.to});
         }
         for (const order of pattern.innerOrderBy ?? []) {

@@ -123,6 +123,11 @@ export type IRCountQuery = {
 export type IRProjectionItem = {
   alias: IRAlias;
   expression: IRExpression;
+  /**
+   * The nested select a computed value belongs to, by the alias of its members: the result carries
+   * the value on each of them. Absent for a value of the root, and for a path, which names its node.
+   */
+  scope?: IRAlias;
 };
 
 export type IROrderByItem = {
@@ -157,7 +162,15 @@ export type IRTraversePattern = {
   property: string;
   pathExpr?: PathExpr;
   filter?: IRExpression;
+  /**
+   * The traversals `filter` reads, from this pattern's node or from one of an enclosing scope
+   * (`d.shops.where((s) => s.location.within(d.region.boundary))`). They belong to the filter: a
+   * node without them is not left out for that, and they bind nothing outside it.
+   */
+  filterPatterns?: IRTraversePattern[];
   maxCount?: number;
+  /** The key the members have in the result, when the select named it (`{buddies: p.friends.select(…)}`). */
+  resultKey?: string;
   /**
    * Inner LIMIT/OFFSET/ORDER BY for a nested select on this traversal's
    * related collection. When set, the root→child traverse is wrapped in a

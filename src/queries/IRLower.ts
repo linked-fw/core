@@ -5,13 +5,14 @@ import type {
 import type {
   DesugaredExpressionSelect,
   DesugaredExpressionWhere,
+  DesugaredPropertyStep,
   DesugaredExistsWhere,
   DesugaredSelection,
   DesugaredSelectionPath,
   DesugaredStep,
   DesugaredWhere,
 } from './IRDesugar.js';
-import {resolveExpressionRefs, ExistsCondition} from '../expressions/ExpressionNode.js';
+import {enterOuterScope, resolveExpressionRefs, ExistsCondition, type ExpressionNode} from '../expressions/ExpressionNode.js';
 import {resolveContextId} from './ContextRef.js';
 import type {
   IRExpression,
@@ -25,6 +26,7 @@ import type {
 } from './IntermediateRepresentation.js';
 import {lowerSelectionPathExpression, projectionKeyFromPath} from './IRProjection.js';
 import {IRAliasScope} from './IRAliasScope.js';
+import {propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
@@ -58,7 +60,9 @@ class LoweringContext {
   private counter = 0;
   private patterns: IRGraphPattern[] = [];
   private traverseMap = new Map<string, string>();
-  private filterMap = new Map<string, IRExpression>();
+  private filterMap = new Map<string, {filter: IRExpression; patterns: IRTraversePattern[]}>();
+  /** By traversal: the key the projection gives its members, or null when it uses the relation's own. */
+  private resultKeys = new Map<string, string | null>();
   private innerPaginationMap = new Map<
     string,
     {limit?: number; offset?: number; orderBy?: import('./IntermediateRepresentation.js').IRInnerOrderBy[]}
@@ -82,14 +86,43 @@ class LoweringContext {
     return toAlias;
   }
 
-  /** The traversal `getOrCreateTraversal` would share for this step, if there is one. */
-  existingTraversal(fromAlias: string, propertyShapeId: string): string | undefined {
-    return this.traverseMap.get(`${fromAlias}:${propertyShapeId}`);
+  /**
+   * The traversal of a projected step. A step with a filter has one of its own per filter, never
+   * shared with an unfiltered use of the relation. So has one whose members the select gives
+   * another key than an earlier field did (`{a: p.friends.select(…), b: p.friends.select(…)}`).
+   */
+  getOrCreateProjected(
+    fromAlias: string,
+    step: DesugaredPropertyStep,
+    filterKey: string | undefined,
+    lowerFilter: (toAlias: string) => {filter: IRExpression; patterns: IRTraversePattern[]},
+  ): string {
+    const key = `${fromAlias}:${step.propertyShapeId}${filterKey === undefined ? '' : `:where:${filterKey}`}`;
+    const name = step.resultKey ?? null;
+    let slot = key;
+    let alias = this.traverseMap.get(slot);
+    if (alias !== undefined && (this.resultKeys.get(alias) ?? name) !== name) {
+      slot = `${key}:as:${name ?? ''}`;
+      alias = this.traverseMap.get(slot);
+    }
+    if (alias === undefined) {
+      alias = this.createTraversal(fromAlias, step.propertyShapeId, step.pathExpr, step.maxCount);
+      this.traverseMap.set(slot, alias);
+      if (filterKey !== undefined) this.filterMap.set(alias, lowerFilter(alias));
+    }
+    this.resultKeys.set(alias, name);
+    return alias;
   }
 
-  /** Whether an inline filter is attached to the traversal reaching `toAlias`. */
-  hasFilter(toAlias: string): boolean {
-    return this.filterMap.has(toAlias);
+  /** A traversal of its own for a filtered step. */
+  createFiltered(
+    fromAlias: string,
+    step: DesugaredPropertyStep,
+    lowerFilter: (toAlias: string) => {filter: IRExpression; patterns: IRTraversePattern[]},
+  ): string {
+    const alias = this.createTraversal(fromAlias, step.propertyShapeId, step.pathExpr, step.maxCount);
+    this.filterMap.set(alias, lowerFilter(alias));
+    return alias;
   }
 
   /** A traversal of its own, never shared through `getOrCreateTraversal`. */
@@ -116,14 +149,6 @@ class LoweringContext {
   }
 
   /**
-   * Attaches an inline where filter to the traverse pattern targeting `toAlias`.
-   * The filter will be merged into the pattern when `getPatterns()` is called.
-   */
-  attachFilter(toAlias: string, filter: IRExpression): void {
-    this.filterMap.set(toAlias, filter);
-  }
-
-  /**
    * Attaches inner LIMIT/OFFSET/ORDER BY (from a nested select) to the traverse
    * pattern targeting `toAlias`. Merged into the pattern in `getPatterns()`.
    */
@@ -138,9 +163,16 @@ class LoweringContext {
     return this.patterns.map((p) => {
       if (p.kind !== 'traverse') return p;
       let pattern = p;
-      if (this.filterMap.has(p.to)) {
-        pattern = {...pattern, filter: this.filterMap.get(p.to)!};
+      const filtered = this.filterMap.get(p.to);
+      if (filtered) {
+        pattern = {
+          ...pattern,
+          filter: filtered.filter,
+          ...(filtered.patterns.length > 0 ? {filterPatterns: filtered.patterns} : {}),
+        };
       }
+      const resultKey = this.resultKeys.get(p.to);
+      if (resultKey) pattern = {...pattern, resultKey};
       const pagination = this.innerPaginationMap.get(p.to);
       if (pagination) {
         pattern = {
@@ -163,7 +195,33 @@ type AliasGenerator = {
 type PathLoweringOptions = {
   rootAlias: string;
   resolveTraversal: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) => string;
+  /** The nodes of the scopes around this one, innermost first: what an outer path (`^.name`) starts at. */
+  outerAliases?: readonly string[];
 };
+
+/** The collector of the traversals one filter or quantifier reads. */
+const ownTraversals = (ctx: AliasGenerator) =>
+  createTraversalResolver(
+    () => ctx.generateAlias(),
+    (from, to, property): IRTraversePattern => ({kind: 'traverse', from, to, property}),
+  );
+
+/**
+ * What a condition says, as a key: equal for two conditions built apart from the same paths and
+ * values. The expressions' placeholders are replaced by the paths they stand for.
+ */
+const conditionKey = (condition: ExpressionNode | ExistsCondition): string =>
+  isLinkedInstance(condition, ExistsCondition)
+    ? JSON.stringify([
+        condition.pathSegmentIds,
+        condition.negated,
+        conditionKey(condition.predicate),
+        condition.chain.map(({op, condition: link}) => [op, conditionKey(link)]),
+      ])
+    : JSON.stringify(condition.ir, (_, value) => (typeof value === 'string' ? (condition._refs.get(value) ?? value) : value));
+
+const conditionOfWhere = (where: DesugaredWhere): ExpressionNode | ExistsCondition =>
+  where.kind === 'where_expression' ? where.expressionNode : where.existsCondition;
 
 /**
  * Resolve any `{@ctx}` context references carried in a lowered expression tree —
@@ -226,6 +284,7 @@ const lowerWhere = (
         exprWhere.expressionNode._refs,
         options.rootAlias,
         options.resolveTraversal,
+        options.outerAliases,
       ));
     }
     case 'where_exists_condition': {
@@ -248,26 +307,26 @@ const lowerExistsCondition = (
   options: PathLoweringOptions,
 ): IRExpression => {
   // Build traversal patterns for the collection path
-  const {resolve: existsResolve, patterns: traversals} = createTraversalResolver(
-    () => ctx.generateAlias(),
-    (from, to, property): IRTraversePattern => ({kind: 'traverse', from, to, property}),
-  );
+  const {resolve: existsResolve, patterns: traversals} = ownTraversals(ctx);
 
   // Walk the path segments to create traversal patterns
-  let currentAlias = options.rootAlias;
-  for (const segmentId of condition.pathSegmentIds) {
+  const {alias, segments} = enterOuterScope(condition.pathSegmentIds, options.rootAlias, options.outerAliases ?? []);
+  let currentAlias = alias;
+  for (const segmentId of segments) {
     currentAlias = existsResolve(currentAlias, segmentId);
   }
+  const outerAliases = [options.rootAlias, ...(options.outerAliases ?? [])];
 
   // Resolve the inner predicate's property refs against the EXISTS scope; an inner quantifier
   // is an EXISTS of its own, rooted at the member.
   const filter = isLinkedInstance(condition.predicate, ExistsCondition)
-    ? lowerExistsCondition(condition.predicate, ctx, {rootAlias: currentAlias, resolveTraversal: existsResolve})
+    ? lowerExistsCondition(condition.predicate, ctx, {rootAlias: currentAlias, resolveTraversal: existsResolve, outerAliases})
     : resolveExpressionRefs(
       condition.predicate.ir,
       condition.predicate._refs,
       currentAlias,
       existsResolve,
+      outerAliases,
     );
 
   let existsExpr: IRExpression = {
@@ -296,6 +355,7 @@ const lowerExistsCondition = (
           link.condition._refs,
           options.rootAlias,
           options.resolveTraversal,
+          options.outerAliases,
         );
       }
       result = {
@@ -315,11 +375,14 @@ type ProjectionSeed =
       kind: 'path';
       path: DesugaredSelectionPath;
       key?: string;
+      scopes: readonly number[];
     }
   | {
       kind: 'expression';
       expression: IRExpression;
       key: string;
+      /** The members of the nested select the value belongs to; the root's values have none. */
+      scope?: string;
     };
 
 const combineWithParentPath = (
@@ -351,31 +414,67 @@ export const lowerSelectQuery = (
     alias: ctx.rootAlias,
   };
 
-  const aliasAfterPath = (steps: DesugaredStep[]): string => {
-    let currentAlias = pathOptions.rootAlias;
-    for (const step of steps) {
-      if (step.kind === 'property_step') {
-        currentAlias = pathOptions.resolveTraversal(currentAlias, step.propertyShapeId, step.pathExpr, step.maxCount);
-      }
-    }
-    return currentAlias;
+  /**
+   * The filter on a step, lowered in the scope of the members `toAlias` reaches. `scopes` are the
+   * steps (counted from the root) at which the selects around it start: the filter's outer paths
+   * leave to the innermost of those that starts before the step, then to the next.
+   */
+  const filterLowering = (step: DesugaredPropertyStep, index: number, aliases: readonly string[], scopes: readonly number[]) => {
+    const outerAliases = scopes.filter((start) => start <= index).map((start) => aliases[start]).reverse();
+    return {
+      key: step.where && `${conditionKey(conditionOfWhere(step.where))}:${outerAliases.join()}`,
+      lower: (toAlias: string) => {
+        const {resolve, patterns} = ownTraversals(ctx);
+        return {filter: lowerWhere(step.where!, ctx, {rootAlias: toAlias, resolveTraversal: resolve, outerAliases}), patterns};
+      },
+    };
+  };
+
+  /** The traversals of a projected path, whose steps from `scopes` on belong to the selects nested there. */
+  const projected = (scopes: readonly number[]) => ({
+    ...pathOptions,
+    enterStep: (step: DesugaredPropertyStep, index: number, aliases: readonly string[]) => {
+      const filter = filterLowering(step, index, aliases, scopes);
+      return ctx.getOrCreateProjected(aliases[index], step, filter.key, filter.lower);
+    },
+  });
+
+  /** The nodes a path of a nested select's parent reaches at each of its steps. */
+  const aliasesAlong = (steps: DesugaredStep[], scopes: readonly number[]): string[] => {
+    const aliases = [ctx.rootAlias];
+    const {enterStep} = projected(scopes);
+    steps.forEach((step, i) => {
+      aliases.push(step.kind === 'property_step' ? enterStep(step, i, aliases) : aliases[i]);
+    });
+    return aliases;
+  };
+
+  /** `steps` with the key the select gave the members they reach, when it is not the relation's own name. */
+  const keyed = (steps: DesugaredStep[], key: string | undefined): DesugaredStep[] => {
+    const last = steps[steps.length - 1];
+    if (!key || last?.kind !== 'property_step' || propertyLabelOf(last.propertyShapeId) === key) return steps;
+    return [...steps.slice(0, -1), {...last, resultKey: key}];
   };
 
   const collectProjectionSeeds = (
     selection: DesugaredSelection,
     key?: string,
     parentPath: DesugaredStep[] = [],
+    scopes: readonly number[] = [0],
   ): ProjectionSeed[] => {
     if (selection.kind === 'selection_path') {
+      const last = selection.steps[selection.steps.length - 1];
+      const steps = last?.kind === 'property_step' && last.where ? keyed(selection.steps, key) : selection.steps;
       return [{
         kind: 'path',
-        path: combineWithParentPath(parentPath, selection),
+        path: combineWithParentPath(parentPath, {kind: 'selection_path', steps}),
         key,
+        scopes,
       }];
     }
 
     if (selection.kind === 'sub_select') {
-      const combinedParentPath = [...parentPath, ...selection.parentPath];
+      const combinedParentPath = [...parentPath, ...keyed(selection.parentPath, key)];
       // Nested-select inner LIMIT/OFFSET/ORDER BY → attach to the root→child
       // traverse (the alias reached by walking combinedParentPath). The serializer
       // wraps that traverse in a SPARQL sub-SELECT. Single-subject is enforced in
@@ -385,7 +484,7 @@ export const lowerSelectQuery = (
         typeof selection.innerOffset === 'number' ||
         (selection.innerOrderBy && selection.innerOrderBy.length > 0);
       if (hasInnerPagination) {
-        const childAlias = aliasAfterPath(combinedParentPath);
+        const childAlias = aliasesAlong(combinedParentPath, scopes)[combinedParentPath.length];
         ctx.attachInnerPagination(childAlias, {
           limit: selection.innerLimit,
           offset: selection.innerOffset,
@@ -397,18 +496,18 @@ export const lowerSelectQuery = (
       }
       return collectProjectionSeeds(
         selection.selections,
-        // The enclosing key identifies the sub-select container. Result-map
-        // entries produced inside that container must retain their own property
-        // keys. This also covers one-element array selections, which desugaring
-        // intentionally collapses to a single selection.
+        // The enclosing key names the sub-select's members (`keyed`), not what is selected of them:
+        // those keep their own keys. This also covers one-element array selections, which
+        // desugaring collapses to a single selection.
         undefined,
         combinedParentPath,
+        [...scopes, combinedParentPath.length],
       );
     }
 
     if (selection.kind === 'custom_object_select') {
       return selection.entries.flatMap((entry) =>
-        collectProjectionSeeds(entry.value, entry.key, parentPath),
+        collectProjectionSeeds(entry.value, entry.key, parentPath, scopes),
       );
     }
 
@@ -418,14 +517,14 @@ export const lowerSelectQuery = (
         // replace the individual keys of an array/multi-selection. Each child
         // derives its own key from its terminal property (or carries its own
         // explicit custom key).
-        collectProjectionSeeds(nestedSelection, undefined, parentPath),
+        collectProjectionSeeds(nestedSelection, undefined, parentPath, scopes),
       );
     }
 
-
-
     if (selection.kind === 'expression_select') {
       const exprSelect = selection as DesugaredExpressionSelect;
+      const aliases = aliasesAlong(parentPath, scopes);
+      const [scope, ...outerAliases] = scopes.map((start) => aliases[start]).reverse();
       // Resolve property refs AND any {@ctx} context references — a projected
       // expression (e.g. `select(p => ({flag: p.x.equals(getQueryContext('user'))}))`)
       // reaches the SPARQL algebra just like a where-filter, so its context refs
@@ -433,13 +532,16 @@ export const lowerSelectQuery = (
       const resolved = resolveContextRefs(resolveExpressionRefs(
         exprSelect.expressionNode.ir,
         exprSelect.expressionNode._refs,
-        aliasAfterPath(parentPath),
+        scope,
         pathOptions.resolveTraversal,
+        outerAliases,
       ));
       return [{
         kind: 'expression',
-        key: key || 'expr',
+        // An outer path selected as it is (`d.shops.select((s) => [s.name, d.name])`) has its property's name.
+        key: key || (resolved.kind === 'property_expr' ? resolved.property : 'expr'),
         expression: resolved,
+        ...(scope !== ctx.rootAlias ? {scope} : {}),
       }];
     }
 
@@ -455,16 +557,6 @@ export const lowerSelectQuery = (
   const projection: IRProjectionItem[] = [];
   const resultMapEntries: IRResultMapEntry[] = [];
 
-  // Inline filter handler: when a property step has `.where()`, canonicalize
-  // and lower the where predicate, then attach it to the traverse pattern.
-  const inlineFilterHandler = (traverseAlias: string, where: DesugaredWhere) => {
-    const filterExpr = lowerWhere(where, ctx, {
-      rootAlias: traverseAlias,
-      resolveTraversal: pathOptions.resolveTraversal,
-    });
-    ctx.attachFilter(traverseAlias, filterExpr);
-  };
-
   for (const seed of projectionSeeds) {
     const key = seed.kind === 'path'
       ? (seed.key || projectionKeyFromPath(seed.path))
@@ -473,8 +565,9 @@ export const lowerSelectQuery = (
     projection.push({
       alias,
       expression: seed.kind === 'path'
-        ? lowerSelectionPathExpression(seed.path, pathOptions, inlineFilterHandler)
+        ? lowerSelectionPathExpression(seed.path, projected(seed.scopes))
         : seed.expression,
+      ...(seed.kind === 'expression' && seed.scope ? {scope: seed.scope} : {}),
     });
     resultMapEntries.push({
       key,
@@ -496,30 +589,25 @@ export const lowerSelectQuery = (
   const groupBy = group ? group.keys.map((key) => projectionOfKey(key, 'groupBy')) : undefined;
   const having = group?.having ? lowerWhere(group.having, ctx, pathOptions) : undefined;
 
-  // A sort key shares the traversals of the projection and the where, except where the filters
-  // differ: a step the key filters (`p.friends.where(…).hobby`), or one whose shared traversal a
-  // filtered projection holds, gets a traversal of its own. Otherwise the key would sort by
-  // members another filter chose, or filter the projection by its own.
+  // A sort key shares the unfiltered traversals of the projection and the where. A step the key
+  // filters (`p.friends.where(…).hobby`) gets a traversal of its own: sharing the projection's
+  // would drop what an equal filter there leaves unsorted.
   const lowerSortKey = (key: DesugaredSelectionPath | DesugaredExpressionSelect): IRExpression => {
-    const steps = key.kind === 'selection_path' ? key.steps : [];
-    let call = 0;
-    const resolveTraversal = (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) => {
-      const step = steps[call++];
-      const filtered = step?.kind === 'property_step' && !!step.where;
-      const shared = ctx.existingTraversal(fromAlias, propertyShapeId);
-      return filtered || (shared !== undefined && ctx.hasFilter(shared))
-        ? ctx.createTraversal(fromAlias, propertyShapeId, pathExpr, maxCount)
-        : ctx.getOrCreateTraversal(fromAlias, propertyShapeId, pathExpr, maxCount);
-    };
     if (key.kind === 'expression_select') {
       return resolveContextRefs(resolveExpressionRefs(
         key.expressionNode.ir,
         key.expressionNode._refs,
         ctx.rootAlias,
-        resolveTraversal,
+        pathOptions.resolveTraversal,
       ));
     }
-    return lowerSelectionPathExpression(key, {rootAlias: ctx.rootAlias, resolveTraversal}, inlineFilterHandler);
+    return lowerSelectionPathExpression(key, {
+      ...pathOptions,
+      enterStep: (step, index, aliases) =>
+        step.where
+          ? ctx.createFiltered(aliases[index], step, filterLowering(step, index, aliases, [0]).lower)
+          : ctx.getOrCreateTraversal(aliases[index], step.propertyShapeId, step.pathExpr, step.maxCount),
+    });
   };
   const orderBy: IROrderByItem[] | undefined = group
     ? group.orderBy?.map((o) => ({expression: projectionOfKey(o.key, 'orderBy'), direction: o.direction}))
@@ -563,10 +651,7 @@ export const lowerSelectQuery = (
         minusPatterns.push({kind: 'minus', pattern: innerPattern});
       } else if (entry.where) {
         // Condition-based exclusion: MINUS { ?a0 <prop> ?val . FILTER(...) }
-        const {resolve: minusResolveTraversal, patterns: minusTraversals} = createTraversalResolver(
-          () => ctx.generateAlias(),
-          (from, to, property): IRTraversePattern => ({kind: 'traverse', from, to, property}),
-        );
+        const {resolve: minusResolveTraversal, patterns: minusTraversals} = ownTraversals(ctx);
         const minusOptions: PathLoweringOptions = {
           rootAlias: ctx.rootAlias,
           resolveTraversal: minusResolveTraversal,
@@ -623,10 +708,7 @@ export const lowerWhereToIR = (
     generateAlias: () => `a${counter++}`,
   };
 
-  const {resolve, patterns: traversals} = createTraversalResolver(
-    () => ctx.generateAlias(),
-    (from, to, property): IRTraversePattern => ({kind: 'traverse', from, to, property}),
-  );
+  const {resolve, patterns: traversals} = ownTraversals(ctx);
 
   const expr = lowerWhere(where, ctx, {rootAlias, resolveTraversal: resolve});
   return {where: expr, wherePatterns: traversals};

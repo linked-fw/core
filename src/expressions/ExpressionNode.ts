@@ -537,6 +537,25 @@ export function tracedAliasExpression(
   return new ExpressionNode(ir, refs);
 }
 
+/** The alias a path starts at, and the path from there: each leading `^` leaves one scope. */
+export function enterOuterScope(
+  segments: readonly string[],
+  rootAlias: string,
+  outerAliases: readonly string[],
+): {alias: string; segments: readonly string[]} {
+  let steps = 0;
+  while (segments[steps] === '^') steps++;
+  if (steps === 0) return {alias: rootAlias, segments};
+  const alias = outerAliases[steps - 1];
+  if (alias === undefined) {
+    throw new Error(
+      'A path refers to a scope around the query that this query does not have: it was built inside ' +
+        'the callback of another query, and uses that callback\'s parameter.',
+    );
+  }
+  return {alias, segments: segments.slice(steps)};
+}
+
 /**
  * Resolve unresolved property references in an IRExpression tree.
  * Walks the tree and replaces placeholder sourceAlias values with
@@ -547,16 +566,24 @@ export function resolveExpressionRefs(
   refs: PropertyRefMap,
   rootAlias: string,
   resolveTraversal: (fromAlias: string, propertyShapeId: string) => string,
+  /** The aliases of the scopes around this one, innermost first: what a path's leading `^`s name. */
+  outerAliases: readonly string[] = [],
 ): IRExpression {
   if (refs.size === 0) return expr;
+
+  const pathOf = (placeholder: string) => {
+    const segments = refs.get(placeholder);
+    return segments && enterOuterScope(segments, rootAlias, outerAliases);
+  };
 
   const resolve = (e: IRExpression): IRExpression => {
     switch (e.kind) {
       case 'property_expr': {
-        const segments = refs.get(e.sourceAlias);
-        if (!segments) return e;
+        const path = pathOf(e.sourceAlias);
+        if (!path) return e;
         // Resolve: first N-1 segments are traversals, last is property
-        let currentAlias = rootAlias;
+        const {segments} = path;
+        let currentAlias = path.alias;
         for (let i = 0; i < segments.length - 1; i++) {
           currentAlias = resolveTraversal(currentAlias, segments[i]);
         }
@@ -567,11 +594,11 @@ export function resolveExpressionRefs(
         };
       }
       case 'alias_expr': {
-        const segments = refs.get(e.alias);
-        if (!segments) return e;
+        const path = pathOf(e.alias);
+        if (!path) return e;
         // Resolve all segments as traversals, return alias_expr for the final alias
-        let currentAlias = rootAlias;
-        for (const seg of segments) {
+        let currentAlias = path.alias;
+        for (const seg of path.segments) {
           currentAlias = resolveTraversal(currentAlias, seg);
         }
         return {kind: 'alias_expr', alias: currentAlias};
