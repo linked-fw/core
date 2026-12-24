@@ -9,6 +9,7 @@ import cm.linked.wire.MutationModel.Data;
  *
  * @param <T> what the node is given as
  */
+@CheckReturnValue
 public final class UpsertTarget<T> {
 
     private final ShapeDefinition shape;

@@ -2,6 +2,7 @@
 package cm.linked.shape;
 
 import cm.linked.query.Ask;
+import cm.linked.query.CheckReturnValue;
 import cm.linked.query.Condition;
 import cm.linked.query.ConditionalMutation;
 import cm.linked.query.Count;
@@ -30,6 +31,7 @@ import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.shape.RdfListCell}. */
 @ModelOf("cm.linked.shape.RdfListCell")
+@CheckReturnValue
 public final class RdfListCell_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */

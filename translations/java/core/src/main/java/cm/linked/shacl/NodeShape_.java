@@ -5,6 +5,7 @@ import cm.linked.query.Ask;
 import cm.linked.query.BooleanExpression;
 import cm.linked.query.BooleanPath;
 import cm.linked.query.BooleanSetPath;
+import cm.linked.query.CheckReturnValue;
 import cm.linked.query.Condition;
 import cm.linked.query.ConditionalMutation;
 import cm.linked.query.Count;
@@ -40,6 +41,7 @@ import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.shacl.NodeShape}. */
 @ModelOf("cm.linked.shacl.NodeShape")
+@CheckReturnValue
 public final class NodeShape_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */

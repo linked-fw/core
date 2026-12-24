@@ -19,6 +19,7 @@ import cm.linked.query.Query;
 import cm.linked.query.Row;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -153,6 +154,78 @@ class RemoteDatasetTest {
     }
 
     @Test
+    void neverSendsAWriteAgainOnALineThatWasOpen() {
+        AtomicInteger seen = new AtomicInteger();
+        try (TestServer server = new TestServer(request -> seen.incrementAndGet() == 1
+                ? new Answer(200, Map.of("connection", "keep-alive"), "{\"id\":\"urn:p1\"}")
+                : null)) {
+            RemoteDataset dataset = new RemoteDataset(server.url());
+            Person_.create(p -> p.name("Moa")).exec(dataset);
+            assertThrows(RemoteDatasetUnreachableException.class, () -> Person_.create(p -> p.name("Jinx"))
+                    .exec(dataset));
+            assertEquals(2, seen.get());
+        }
+    }
+
+    @Test
+    void neverShowsWhatTheApplicationSaysAboutItsUser() {
+        try (TestServer server = new TestServer(request -> new Answer(
+                500,
+                Map.of(),
+                "{\"error\":\"bad proof " + request.headers().get("dpop") + " and "
+                        + request.headers().get("x-user").split(" ")[1] + "\"}"))) {
+            RemoteDataset dataset = RemoteDataset.builder(server.url())
+                    .headers(address -> Map.of("DPoP", "pr00f-1", "x-user", "Bearer us3r-1"))
+                    .build();
+            RemoteDatasetException refused = assertThrows(RemoteDatasetException.class, () -> NAMES.exec(dataset));
+            assertEquals("bad proof … and …", refused.detail());
+            assertFalse(refused.toString().contains("pr00f-1"), refused::toString);
+            assertFalse(refused.toString().contains("us3r-1"), refused::toString);
+        }
+    }
+
+    @Test
+    void refusesHeadersThatCannotBeSent() {
+        try (TestServer server = TestServer.answering(200, "[]")) {
+            Map<String, String> empty = new HashMap<>();
+            empty.put("x-user", null);
+            for (Map<String, String> wrong : List.of(
+                    empty, Map.of("x user", "secret-9"), Map.of("Host", "secret-9"), Map.of("x-user", "secret-9\n"))) {
+                RemoteDataset dataset = RemoteDataset.builder(server.url())
+                        .headers(address -> wrong)
+                        .build();
+                String problem = assertThrows(IllegalArgumentException.class, () -> NAMES.exec(dataset))
+                        .getMessage();
+                assertTrue(problem.contains(wrong.keySet().iterator().next()), problem);
+                assertFalse(problem.contains("secret-9"), problem);
+            }
+            assertEquals(List.of(), server.requests);
+        }
+    }
+
+    @Test
+    void saysThatTheOutcomeOfACommitIsNotKnown() {
+        try (TestServer server = new TestServer(request -> request.path().endsWith("/ping")
+                ? new Answer(200, Map.of(), "{\"supports\":[\"transactions\"]}")
+                : request.path().endsWith("/beginTransaction")
+                        ? new Answer(200, Map.of(), "\"tx-1\"")
+                        : request.path().endsWith("/createQuery")
+                                ? new Answer(200, Map.of(), "{\"id\":\"urn:p1\"}")
+                                : null)) {
+            LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
+            Transaction transaction = LinkedStorage.begin();
+            Person_.create(p -> p.name("Moa")).exec(transaction);
+            String problem = assertThrows(IllegalStateException.class, transaction::commit)
+                    .getMessage();
+            assertTrue(problem.contains("is not known"), problem);
+            assertEquals(Transaction.State.UNKNOWN, transaction.state());
+            assertTrue(assertThrows(TransactionEndedException.class, transaction::rollback)
+                    .getMessage()
+                    .contains("may or may not have been committed"));
+        }
+    }
+
+    @Test
     void takesNoTokenToAnotherServer() {
         try (TestServer other = TestServer.answering(200, "[]");
                 TestServer server =
@@ -208,7 +281,7 @@ class RemoteDatasetTest {
         try (TestServer server = TestServer.answering(200, "[".repeat(200_000))) {
             RemoteDatasetException refused =
                     assertThrows(RemoteDatasetException.class, () -> NAMES.exec(new RemoteDataset(server.url())));
-            assertTrue(refused.getMessage().contains("not JSON"), refused.getMessage());
+            assertTrue(refused.getMessage().contains("nested deeper than 250"), refused.getMessage());
         }
     }
 

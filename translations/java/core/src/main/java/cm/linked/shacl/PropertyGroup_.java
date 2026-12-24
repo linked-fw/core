@@ -2,6 +2,7 @@
 package cm.linked.shacl;
 
 import cm.linked.query.Ask;
+import cm.linked.query.CheckReturnValue;
 import cm.linked.query.Condition;
 import cm.linked.query.ConditionalMutation;
 import cm.linked.query.Count;
@@ -38,6 +39,7 @@ import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.shacl.PropertyGroup}. */
 @ModelOf("cm.linked.shacl.PropertyGroup")
+@CheckReturnValue
 public final class PropertyGroup_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */

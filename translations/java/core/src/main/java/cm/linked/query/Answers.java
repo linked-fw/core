@@ -1,7 +1,10 @@
 package cm.linked.query;
 
+import cm.linked.Prefix;
 import cm.linked.Ref;
+import cm.linked.UnknownPrefixException;
 import cm.linked.ontology.Xsd;
+import cm.linked.wire.SelectModel;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.DateTimeException;
@@ -60,6 +63,27 @@ final class Answers {
     /** The row of a select for one node. */
     static Optional<Row> row(Object answer, Columns columns) {
         return answer == null ? Optional.empty() : Optional.of(row(null, answer, columns));
+    }
+
+    /**
+     * Refuses a row about a node that was not asked for. An id with a prefix that is not known here cannot be compared.
+     */
+    static Row asked(Row row, SelectModel query) {
+        SelectModel.Target target = query.target();
+        String id = target.subject() == null || target.subject().context()
+                ? null
+                : target.subject().value();
+        if (id == null || id.equals(row.id())) {
+            return row;
+        }
+        try {
+            if (!Prefix.toFull(id).equals(row.id())) {
+                throw new AnswerException("id", "the row is about <" + row.id() + ">, and <" + id + "> was asked for.");
+            }
+        } catch (UnknownPrefixException unknown) {
+            return row;
+        }
+        return row;
     }
 
     /** The number a count is answered with. */
@@ -132,7 +156,7 @@ final class Answers {
                         : literal(field, one, values.property().datatype());
             });
         } else if (column instanceof Columns.Size) {
-            return value == null ? null : literal(field, value, Xsd.integer);
+            return literal(field, value, Xsd.integer);
         }
         return value == null ? null : literal(field, value, ((Columns.Computed) column).datatype());
     }
@@ -183,7 +207,7 @@ final class Answers {
                 }
                 throw misfit(field, value, "a number");
             case Xsd.double_, Xsd.float_:
-                if (value instanceof Number number) {
+                if (value instanceof Number number && Double.isFinite(number.doubleValue())) {
                     return number.doubleValue();
                 }
                 throw misfit(field, value, "a number");

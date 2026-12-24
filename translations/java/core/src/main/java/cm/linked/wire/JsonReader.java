@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * Reads the answers of datasets. It gives a {@link Map}, a {@link List}, a {@link String}, a {@link Boolean}, {@code
  * null} or a {@link Number}: a {@link Long} or {@link BigInteger} for digits only, a {@link Double} when there is an
- * exponent, as only a double is written with one, and otherwise a {@link BigDecimal}.
+ * exponent, as only a double is written with one, and a {@link BigDecimal} otherwise and beyond a double.
  */
 public final class JsonReader {
 
@@ -30,6 +30,7 @@ public final class JsonReader {
     /**
      * Reads one value.
      *
+     * @throws LimitException when it goes beyond a limit
      * @throws IllegalArgumentException when the text is no JSON
      */
     public static Object read(String text) {
@@ -45,7 +46,7 @@ public final class JsonReader {
     private Object value() {
         skipSpace();
         if (++depth > DEEPEST) {
-            throw error("values nested too deeply");
+            throw limit("values nested deeper than " + DEEPEST);
         }
         Object value =
                 switch (peek()) {
@@ -147,13 +148,18 @@ public final class JsonReader {
             throw error("unexpected text");
         }
         if (digits.length() > LONGEST) {
-            throw error("a number with too many digits");
+            throw limit("a number with more than " + LONGEST + " digits");
         } else if (digits.indexOf('e') >= 0 || digits.indexOf('E') >= 0) {
             double value = Double.parseDouble(digits);
-            if (Double.isInfinite(value)) {
-                throw error("a number that is too large");
+            if (Double.isFinite(value)) {
+                return value;
             }
-            return value;
+            // Beyond a double: what it is read as says whether it fits.
+            try {
+                return new BigDecimal(digits);
+            } catch (NumberFormatException e) {
+                throw limit("a number that is too large");
+            }
         } else if (digits.indexOf('.') >= 0) {
             return new BigDecimal(digits);
         }
@@ -186,6 +192,20 @@ public final class JsonReader {
     private void skipSpace() {
         while (position < text.length() && " \t\r\n".indexOf(text.charAt(position)) >= 0) {
             position++;
+        }
+    }
+
+    private LimitException limit(String what) {
+        return new LimitException("This JSON is not read: it has " + what + " at position " + position + ".");
+    }
+
+    /** The text may well be JSON, and goes beyond what this library reads. */
+    public static final class LimitException extends IllegalArgumentException {
+
+        private static final long serialVersionUID = 1L;
+
+        private LimitException(String message) {
+            super(message);
         }
     }
 

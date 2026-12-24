@@ -23,6 +23,7 @@ import java.util.function.Function;
  * @param <T> what a row is given as: the interface of the shape, unless {@link #as} says something else
  * @param <N> the generated model of one node
  */
+@CheckReturnValue
 public final class Select<T, N extends NodePath<N>> extends SelectQuery<Select<T, N>, T, N, List<T>> {
 
     Select(SelectModel query, Function<Route, N> model, Class<T> rowType) {

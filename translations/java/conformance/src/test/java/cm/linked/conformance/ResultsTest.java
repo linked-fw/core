@@ -62,7 +62,7 @@ class ResultsTest {
         Query<?> query = made.get();
         if (one.has("misfit")) {
             AnswerException problem = assertThrows(AnswerException.class, () -> query.exec(dataset));
-            assertEquals(one.get("misfit").textValue(), problem.field());
+            assertEquals(one.get("misfit").textValue(), problem.field() == null ? "" : problem.field());
             assertTrue(problem.getMessage().contains(one.get("misfit").textValue()), problem.getMessage());
             return;
         }

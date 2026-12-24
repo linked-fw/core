@@ -68,9 +68,9 @@ final class Values {
         if (wanted.isInstance(number)) {
             return number;
         } else if (wanted == Double.class) {
-            return number.doubleValue();
+            return Double.isFinite(number.doubleValue()) ? number.doubleValue() : null;
         } else if (wanted == Float.class) {
-            return number.floatValue();
+            return Float.isFinite(number.floatValue()) ? number.floatValue() : null;
         } else if (wanted == BigDecimal.class) {
             return Answers.decimal(number);
         }

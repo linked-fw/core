@@ -18,6 +18,7 @@ import java.util.function.Function;
  * @param <S> the generated model of a set of nodes
  * @param <D> the generated description of a node to write
  */
+@CheckReturnValue
 public final class ShapeType<T, N extends NodePath<N>, S extends NodeSetPath<N, S>, D extends NodeData<D>>
         implements ShapeSource {
 

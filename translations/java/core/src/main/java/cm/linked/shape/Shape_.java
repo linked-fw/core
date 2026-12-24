@@ -2,6 +2,7 @@
 package cm.linked.shape;
 
 import cm.linked.query.Ask;
+import cm.linked.query.CheckReturnValue;
 import cm.linked.query.DeleteResult;
 import cm.linked.query.Linked;
 import cm.linked.query.Mutation;
@@ -22,6 +23,7 @@ import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.shape.Shape}. */
 @ModelOf("cm.linked.shape.Shape")
+@CheckReturnValue
 public final class Shape_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */

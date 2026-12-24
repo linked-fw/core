@@ -7,6 +7,7 @@ import cm.linked.query.Ask;
 import cm.linked.query.BooleanExpression;
 import cm.linked.query.BooleanPath;
 import cm.linked.query.BooleanSetPath;
+import cm.linked.query.CheckReturnValue;
 import cm.linked.query.Condition;
 import cm.linked.query.ConditionalMutation;
 import cm.linked.query.Count;
@@ -45,6 +46,7 @@ import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.shacl.PropertyShape}. */
 @ModelOf("cm.linked.shacl.PropertyShape")
+@CheckReturnValue
 public final class PropertyShape_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */

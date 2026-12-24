@@ -28,10 +28,12 @@ public final class Transaction implements AutoCloseable {
         OPEN,
         /** Everything has taken effect. */
         COMMITTED,
-        /** Nothing has taken effect. */
+        /** Nothing has taken effect, except in a dataset without transactions. */
         ROLLED_BACK,
         /** Some datasets committed, and another refused to. */
-        FAILED
+        FAILED,
+        /** A dataset did not answer when it was asked to commit: everything has taken effect, or nothing. */
+        UNKNOWN
     }
 
     private static final Set<Dataset> WARNED =
@@ -134,7 +136,20 @@ public final class Transaction implements AutoCloseable {
         } catch (RuntimeException e) {
             failure = e;
             state = done == 0 ? State.ROLLED_BACK : State.FAILED;
-            rollback(started.subList(done, started.size()));
+            boolean undone = rollback(started.subList(done, started.size()));
+            if (e instanceof RemoteDatasetUnreachableException && !undone) {
+                state = done == 0 ? State.UNKNOWN : State.FAILED;
+                throw new IllegalStateException(
+                        "Whether the transaction was committed in " + LinkedStorage.name(started.get(done))
+                                + " is not known, as it did not answer: " + e.getMessage()
+                                + " Read what it wrote before you do it again."
+                                + (done == 0
+                                        ? ""
+                                        : " It was committed in "
+                                                + String.join(", ", LinkedStorage.names(started.subList(0, done)))
+                                                + "."),
+                        e);
+            }
             if (done == 0) {
                 throw e;
             }
@@ -176,7 +191,9 @@ public final class Transaction implements AutoCloseable {
         } else if (failure != null) {
             throw new TransactionEndedException(
                     "The transaction was rolled back after a query failed, and its code went on as if it had not. "
-                            + "Nothing it wrote was committed.",
+                            + (opened.containsValue(null)
+                                    ? "What it wrote before that in a dataset without transactions stays."
+                                    : "Nothing it wrote was committed."),
                     failure);
         }
     }
@@ -187,10 +204,13 @@ public final class Transaction implements AutoCloseable {
         return started;
     }
 
-    private void rollback(List<Dataset> datasets) {
+    /** Whether the first of them, which may have been asked to commit, says that it has rolled back. */
+    private boolean rollback(List<Dataset> datasets) {
+        boolean first = false;
         for (Dataset dataset : datasets) {
             try {
                 dataset.rollback(opened.get(dataset));
+                first |= dataset == datasets.get(0);
             } catch (RuntimeException e) {
                 LinkedStorage.LOG.log(
                         Level.WARNING,
@@ -198,15 +218,18 @@ public final class Transaction implements AutoCloseable {
                                 + ", so it expires there: " + e.getMessage());
             }
         }
+        return first;
     }
 
     private void checkOpen(String consequence) {
         if (state != State.OPEN) {
             String how = state == State.COMMITTED
                     ? "was committed"
-                    : state == State.FAILED
-                            ? "failed to commit in every dataset"
-                            : failure == null ? "was rolled back" : "was rolled back after a query failed";
+                    : state == State.UNKNOWN
+                            ? "may or may not have been committed"
+                            : state == State.FAILED
+                                    ? "failed to commit in every dataset"
+                                    : failure == null ? "was rolled back" : "was rolled back after a query failed";
             throw new TransactionEndedException("This transaction " + how + ", so " + consequence + ".", failure);
         }
     }

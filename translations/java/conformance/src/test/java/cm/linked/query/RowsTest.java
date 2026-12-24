@@ -180,4 +180,37 @@ class RowsTest {
         assertThrows(UnsupportedOperationException.class, () -> query.exec(dataset));
         assertEquals(List.of(), dataset.sent);
     }
+
+    @Test
+    void refusesARowThatWasNotAskedFor() {
+        FakeDataset other = FakeDataset.answering("{\"id\":\"urn:p2\",\"name\":\"Moa\"}");
+        String problem = assertThrows(
+                        AnswerException.class,
+                        () -> Person_.select(p -> p.name).forId("urn:p1").exec(other))
+                .getMessage();
+        assertTrue(problem.contains("urn:p2"), problem);
+    }
+
+    @Test
+    void refusesAnswersThatHideAFailure() {
+        for (String wrong : new String[] {"{}", "null", "\"\"", "true"}) {
+            FakeDataset dataset = FakeDataset.answering(wrong);
+            assertThrows(AnswerException.class, () -> Person_.selectAll().exec(dataset), wrong);
+            assertThrows(AnswerException.class, () -> Person_.delete("urn:p1").exec(dataset), wrong);
+            assertThrows(AnswerException.class, () -> Person_.select().count().exec(dataset), wrong);
+        }
+        assertThrows(AnswerException.class, () -> Person_.select(p -> fields(p.hobby.as("hobby"), count().as("n")))
+                .groupBy("hobby")
+                .exec(FakeDataset.answering("[{\"hobby\":\"Chess\"}]")));
+    }
+
+    @Test
+    void readsDatesBeyondTheYear9999() {
+        Instant far = Instant.parse("+12345-06-07T08:09:10Z");
+        String json = Person_.create(p -> p.name("Moa").birthDate(far)).toJson();
+        String written = json.replaceAll(".*(\\+[0-9-]+T[0-9:.]+Z).*", "$1");
+        FakeDataset dataset =
+                FakeDataset.answering("[{\"id\":\"urn:p1\",\"birthDate\":{\"__dt\":\"" + written + "\"}}]");
+        assertEquals(far, Person_.select(p -> p.birthDate).exec(dataset).get(0).birthDate());
+    }
 }

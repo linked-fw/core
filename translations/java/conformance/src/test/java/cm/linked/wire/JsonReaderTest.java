@@ -78,7 +78,8 @@ class JsonReaderTest {
     @Test
     void refusesNumbersThatWouldFillTheMemory() {
         assertThrows(IllegalArgumentException.class, () -> JsonReader.read("9".repeat(100_000)));
-        assertThrows(IllegalArgumentException.class, () -> JsonReader.read("1e999"));
+        assertThrows(IllegalArgumentException.class, () -> JsonReader.read("1e99999999999"));
+        assertEquals(new BigDecimal("1e999"), JsonReader.read("1e999"));
     }
 
     @Test

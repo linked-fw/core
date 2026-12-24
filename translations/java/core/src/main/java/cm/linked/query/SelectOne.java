@@ -14,6 +14,7 @@ import java.util.function.Function;
  * @param <T> what the row is given as: the interface of the shape, unless {@link #as} says something else
  * @param <N> the generated model of one node
  */
+@CheckReturnValue
 public final class SelectOne<T, N extends NodePath<N>> extends SelectQuery<SelectOne<T, N>, T, N, Optional<T>> {
 
     SelectOne(SelectModel query, Function<Route, N> model, Class<T> rowType) {
@@ -85,7 +86,7 @@ public final class SelectOne<T, N extends NodePath<N>> extends SelectQuery<Selec
     Optional<T> read(Object answer) {
         Columns columns = Columns.of(query);
         RowType<T> type = columns.as(rowType);
-        return Answers.row(answer, columns).map(type::read);
+        return Answers.row(answer, columns).map(row -> type.read(Answers.asked(row, query)));
     }
 
     private Select<T, N> many() {

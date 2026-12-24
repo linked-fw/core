@@ -8,6 +8,7 @@ import cm.linked.wire.SelectModel;
 import java.util.Set;
 
 /** Asks how many nodes a select reads. */
+@CheckReturnValue
 public final class Count extends Query<Long> {
 
     private final SelectModel query;

@@ -18,7 +18,7 @@ import java.util.function.Function;
 
 /**
  * An HTTP server on this computer that keeps every request as it came over the line, and answers what a test says. It
- * writes the answers itself, so that a test can also cut the line or answer with anything.
+ * writes the answers itself, and closes the line unless the answer has {@code connection: keep-alive}, so that a test can also cut the line or answer with anything.
  */
 public final class TestServer implements AutoCloseable {
 
@@ -112,30 +112,39 @@ public final class TestServer implements AutoCloseable {
 
     private void serve(Socket line) {
         try (line) {
-            Request request = read(line.getInputStream());
-            requests.add(request);
-            Answer answer = answers.apply(request);
-            if (answer == null) {
-                return;
-            }
-            byte[] body = answer.body().getBytes(StandardCharsets.UTF_8);
-            StringBuilder head = new StringBuilder("HTTP/1.1 " + answer.status() + " \r\n");
-            Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-            headers.put("content-type", "application/json");
-            headers.put("content-length", String.valueOf(body.length + (answer.cut() ? 10 : 0)));
-            headers.put("connection", "close");
-            headers.putAll(answer.headers());
-            headers.forEach((name, value) ->
-                    head.append(name).append(": ").append(value).append("\r\n"));
-            line.getOutputStream().write(head.append("\r\n").toString().getBytes(StandardCharsets.ISO_8859_1));
-            line.getOutputStream().write(body);
-            line.getOutputStream().flush();
-            while (answer.stuck() && !socket.isClosed()) {
-                Thread.sleep(20);
+            boolean another = true;
+            while (another) {
+                another = serveOne(line);
             }
         } catch (IOException | InterruptedException gone) {
             // The client closed the line, which some tests are about.
         }
+    }
+
+    /** Answers one request, and says whether the line stays open for another. */
+    private boolean serveOne(Socket line) throws IOException, InterruptedException {
+        Request request = read(line.getInputStream());
+        requests.add(request);
+        Answer answer = answers.apply(request);
+        if (answer == null) {
+            return false;
+        }
+        byte[] body = answer.body().getBytes(StandardCharsets.UTF_8);
+        StringBuilder head = new StringBuilder("HTTP/1.1 " + answer.status() + " \r\n");
+        Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        headers.put("content-type", "application/json");
+        headers.put("content-length", String.valueOf(body.length + (answer.cut() ? 10 : 0)));
+        headers.put("connection", "close");
+        headers.putAll(answer.headers());
+        headers.forEach(
+                (name, value) -> head.append(name).append(": ").append(value).append("\r\n"));
+        line.getOutputStream().write(head.append("\r\n").toString().getBytes(StandardCharsets.ISO_8859_1));
+        line.getOutputStream().write(body);
+        line.getOutputStream().flush();
+        while (answer.stuck() && !socket.isClosed()) {
+            Thread.sleep(20);
+        }
+        return headers.get("connection").equals("keep-alive");
     }
 
     private static Request read(InputStream in) throws IOException {

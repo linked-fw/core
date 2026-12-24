@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Asks whether a select reads any node. */
+@CheckReturnValue
 public final class Ask extends Query<Boolean> {
 
     private final SelectModel query;

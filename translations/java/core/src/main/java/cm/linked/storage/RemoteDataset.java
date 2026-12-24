@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -21,6 +22,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -224,12 +226,19 @@ public final class RemoteDataset implements Dataset {
                     null,
                     null);
         }
-        HttpResponse<String> response = send(method, "{\"args\":[" + String.join(",", arguments) + "]}");
+        // What the application sends about its user is as secret as the token.
+        URI target = URI.create(url + "/call/" + PACKAGE + "/" + method);
+        Map<String, String> given = headers(target);
+        HttpResponse<String> response = send(method, target, given, "{\"args\":[" + String.join(",", arguments) + "]}");
         String text = response.body();
         Object body = null;
         String noJson = null;
+        String beyond = "";
         try {
             body = text.isEmpty() ? null : JsonReader.read(text);
+        } catch (JsonReader.LimitException e) {
+            noJson = e.getMessage();
+            beyond = ", or not one this library reads: " + e.getMessage();
         } catch (IllegalArgumentException e) {
             noJson = e.getMessage();
         }
@@ -240,21 +249,23 @@ public final class RemoteDataset implements Dataset {
                 return body;
             }
             String message = "RemoteDataset: the data server at " + url + " answered " + method
-                    + " with a body that is not JSON";
+                    + " with a body that is not JSON" + beyond;
             throw ping
                     ? new RemoteDatasetUnreachableException(message, url, status, null, null)
                     : new RemoteDatasetException(message, url, status, null);
         }
         Map<?, ?> said = body instanceof Map<?, ?> entries ? entries : Map.of();
-        String code = said.get("code") instanceof String given ? given : null;
-        String own = said.get("error") instanceof String error ? withoutToken(error) : null;
+        String code = said.get("code") instanceof String stated ? stated : null;
+        String own = said.get("error") instanceof String error ? withoutSecrets(error, given) : null;
         String detail = own != null
                 ? own
                 : noJson != null
                         ? text
                         : body instanceof String plain && !plain.isEmpty() ? plain : REASONS.get(status);
-        String message = withoutToken("RemoteDataset: the data server at " + url + " answered " + method + " with "
-                + status + (code == null ? "" : " (" + code + ")") + (detail == null ? "" : ": " + shortened(detail)));
+        String message = withoutSecrets(
+                "RemoteDataset: the data server at " + url + " answered " + method + " with " + status
+                        + (code == null ? "" : " (" + code + ")") + (detail == null ? "" : ": " + shortened(detail)),
+                given);
         if (status == 401 || status == 403) {
             throw new RemoteDatasetUnauthorizedException(message, url, status, code, own);
         } else if (ping && (NOT_THERE.contains(status) || noJson != null || text.isEmpty())) {
@@ -263,17 +274,16 @@ public final class RemoteDataset implements Dataset {
         throw new RemoteDatasetException(message, url, status, code, own);
     }
 
-    private HttpResponse<String> send(String method, String body) {
-        URI target = URI.create(url + "/call/" + PACKAGE + "/" + method);
+    private HttpResponse<String> send(String method, URI target, Map<String, String> given, String body) {
         HttpRequest.Builder request = HttpRequest.newBuilder(target)
                 .timeout(timeout)
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
-                .POST(BodyPublishers.ofString(body));
+                .POST(new Once(BodyPublishers.ofString(body)));
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }
-        addHeaders(request, target);
+        given.forEach((name, value) -> addHeader(request, name, value));
         AtomicBoolean begun = new AtomicBoolean();
         CompletableFuture<HttpResponse<String>> answer = client.sendAsync(request.build(), response -> {
             begun.set(true);
@@ -305,14 +315,14 @@ public final class RemoteDataset implements Dataset {
         }
     }
 
-    /** Adds the headers of the application. When it has none to give, the query goes without them. */
-    private void addHeaders(HttpRequest.Builder request, URI target) {
+    /** The headers of the application. When it has none to give, the query goes without them. */
+    private Map<String, String> headers(URI target) {
         if (headers == null) {
-            return;
+            return Map.of();
         }
-        Map<String, String> given;
         try {
-            given = headers.apply(target);
+            Map<String, String> given = headers.apply(target);
+            return given == null ? Map.of() : given;
         } catch (RuntimeException e) {
             if (headersFailed.compareAndSet(false, true)) {
                 LinkedStorage.LOG.log(
@@ -320,18 +330,22 @@ public final class RemoteDataset implements Dataset {
                         "The headers for the data server at " + url + " could not be made ("
                                 + e.getClass().getName() + "), so its queries go without them.");
             }
-            return;
+            return Map.of();
         }
-        if (given != null) {
-            given.forEach((name, value) -> {
-                try {
-                    request.setHeader(name, value);
-                } catch (IllegalArgumentException e) {
-                    // The message of the JDK has the value, which can be a secret.
-                    throw new IllegalArgumentException("The header " + name + " for the data server at " + url
-                            + " cannot be sent: its name or value has a character that is not allowed.");
-                }
-            });
+    }
+
+    private void addHeader(HttpRequest.Builder request, String name, String value) {
+        if (name == null || value == null) {
+            throw new IllegalArgumentException("A header for the data server at " + url + " has no "
+                    + (name == null ? "name." : "value: " + name + ". Leave it out of the map instead."));
+        }
+        try {
+            request.setHeader(name, value);
+        } catch (IllegalArgumentException e) {
+            // The message of the JDK has the value, which can be a secret.
+            throw new IllegalArgumentException("The header " + name + " for the data server at " + url
+                    + " cannot be sent: it is one that only the HTTP client sets, or its name or value has a character "
+                    + "that is not allowed.");
         }
     }
 
@@ -340,12 +354,48 @@ public final class RemoteDataset implements Dataset {
     }
 
     private RemoteDatasetUnreachableException unreachable(String message) {
-        return new RemoteDatasetUnreachableException(withoutToken(message), url, 0, null, null);
+        return new RemoteDatasetUnreachableException(withoutSecrets(message, Map.of()), url, 0, null, null);
     }
 
     /** A server, or something in front of it, may repeat what it was sent. */
-    private String withoutToken(String message) {
-        return token == null ? message : message.replace(token, "…");
+    private String withoutSecrets(String message, Map<String, String> given) {
+        String shown = token == null ? message : message.replace(token, "…");
+        for (String value : given.values()) {
+            for (String part : value.split("\\s+")) {
+                // Anything shorter is no secret, and would be found in words.
+                shown = part.length() < 4 ? shown : shown.replace(part, "…");
+            }
+        }
+        return shown;
+    }
+
+    /** A body that can be sent one time only, so that nothing below this can repeat a write. */
+    private record Once(HttpRequest.BodyPublisher body, AtomicBoolean sent) implements HttpRequest.BodyPublisher {
+
+        Once(HttpRequest.BodyPublisher body) {
+            this(body, new AtomicBoolean());
+        }
+
+        @Override
+        public long contentLength() {
+            return body.contentLength();
+        }
+
+        @Override
+        public void subscribe(Flow.Subscriber<? super ByteBuffer> subscriber) {
+            if (sent.compareAndSet(false, true)) {
+                body.subscribe(subscriber);
+                return;
+            }
+            subscriber.onSubscribe(new Flow.Subscription() {
+                @Override
+                public void request(long n) {}
+
+                @Override
+                public void cancel() {}
+            });
+            subscriber.onError(new IOException("the connection was lost, and nothing is sent a second time"));
+        }
     }
 
     private static String shortened(String detail) {

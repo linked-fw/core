@@ -85,8 +85,11 @@ final class Columns {
                 : new Values(((Values) key).property, false);
     }
 
-    /** The smallest and the largest value of a property have its datatype. */
-    private static Computed computed(Term value) {
+    /** A count is always there. The smallest and the largest value of a property have its datatype. */
+    private static Column computed(Term value) {
+        if (value instanceof Term.Aggregate count && count.name().equals("count")) {
+            return new Size();
+        }
         boolean ofProperty = value instanceof Term.Aggregate aggregate
                 && Set.of("min", "max").contains(aggregate.name())
                 && aggregate.argument() instanceof Term.Path path

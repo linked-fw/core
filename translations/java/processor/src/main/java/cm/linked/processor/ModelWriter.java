@@ -29,6 +29,7 @@ final class ModelWriter {
         doc("Queries on nodes with the shape {@link " + shape.type().getQualifiedName() + "}.");
         line("@" + core("shape.ModelOf") + "("
                 + Source.string(shape.type().getQualifiedName().toString()) + ")");
+        line("@" + query("CheckReturnValue"));
         open(visibility + "final class " + shape.modelName());
         line("");
         definition();

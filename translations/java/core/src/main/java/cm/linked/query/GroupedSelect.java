@@ -27,6 +27,7 @@ import java.util.function.Function;
  *
  * @param <T> what a row is given as: a {@link Row}, unless {@link #as} says something else
  */
+@CheckReturnValue
 public final class GroupedSelect<T> extends Query<List<T>> {
 
     private final GroupModel query;

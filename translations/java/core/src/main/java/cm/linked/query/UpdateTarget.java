@@ -13,6 +13,7 @@ import java.util.function.Function;
  * @param <T> what the node is given as
  * @param <N> the generated model of one node
  */
+@CheckReturnValue
 public final class UpdateTarget<T, N extends NodePath<N>> {
 
     private final ShapeDefinition shape;

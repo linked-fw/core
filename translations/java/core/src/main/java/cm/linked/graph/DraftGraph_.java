@@ -4,6 +4,7 @@ package cm.linked.graph;
 import cm.linked.query.BooleanExpression;
 import cm.linked.query.BooleanPath;
 import cm.linked.query.BooleanSetPath;
+import cm.linked.query.CheckReturnValue;
 import cm.linked.query.DateTimeExpression;
 import cm.linked.query.DateTimePath;
 import cm.linked.query.DateTimeSetPath;
@@ -37,6 +38,7 @@ import java.util.function.Function;
 
 /** Queries on nodes with the shape {@link cm.linked.graph.DraftGraph}. */
 @ModelOf("cm.linked.graph.DraftGraph")
+@CheckReturnValue
 public final class DraftGraph_ {
 
     /** The shape as a value, for casts and for code that works with any shape. */
