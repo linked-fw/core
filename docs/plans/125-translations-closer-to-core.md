@@ -63,7 +63,7 @@ The owner added R8-R10 after the start of the round.
 
 **R8. Backends from a config file.** `parseDatasetsConfig` and `loadStores` of core, for the file core reads (`linked.datasets.json`): the same rules for `${VAR}`, `${VAR:-default}`, `_` comments and malformed input. One file serves an app in any language, so the `store` value core uses for `RemoteDataset` means the library's own; other names are registered by the app, never loaded as code by the name in the file. Routing by shape stays in code, as in core.
 
-**R9. Ontology sync.** `syncOntologies` as in core: the data files a registration names (Turtle), what is sent for each graph mode, content hashes, registry records, skipping what is unchanged, never deleting what the package does not own. It runs over `RemoteDataset` through graph queries. Together with shape sync there is a routed form, as in core.
+**R9. Ontology sync (last, lower priority by the owner).** It waits until everything else, texts and reviews included, is done, and holds up no PR. `syncOntologies` as in core: the data files a registration names (Turtle), what is sent for each graph mode, content hashes, registry records, skipping what is unchanged, never deleting what the package does not own. It runs over `RemoteDataset` through graph queries. Together with shape sync there is a routed form, as in core.
 
 **R10. Shape catalogs.** `ShapeCatalog.from(wires, {name})` and `withShapeCatalog(catalog, fn)`: shapes read at run time, of which the same IRI can differ per project or branch. A query keeps the catalog it was made in; the wire never carries it; core's built-in shapes always come from code; a catalog never falls back to the global registry for what it should hold. Rules: `docs/architecture/runtime-instances.md`, "Shape catalogs". The dynamic form of a query (by IRI and labels) is the way in, as there is no class. A scope must not leak between threads or async tasks.
 
@@ -73,7 +73,7 @@ The owner added R8-R10 after the start of the round.
 |---|---|---|---|
 | C | Fix the main findings of backlog 121 in core, one PR to `main` | `fix/dsl-json-findings` | - |
 | K | Contract: `ontologies.json`, store and result cases, routing cases, a reference server; rebase on C; 1.11.0 | `claude/fervent-hamilton-wc7scp` | C for the rebase |
-| L×5 | R1-R6, then R8-R10 in each library | `translations/<lang>` | starts now; K to finish |
+| L×5 | R1-R6, R8 and R10 in each library; R9 last | `translations/<lang>` | starts now; K to finish |
 | V | Independent review per library; all five against one live reference server | - | L |
 
 The languages start at once with R1-R4, for which nothing is missing, and take the store cases when K has them. After K: `git rebase --onto <new contract> <old contract> translations/<lang>`, pushed with `--force-with-lease`. The owner asked for this rebase; it touches only these seven branches.
