@@ -81,6 +81,14 @@ final class Contract {
         return Path.of(folder);
     }
 
+    static JsonNode parse(String json) {
+        try {
+            return JSON.readTree(json);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** Maps, lists and texts as JSON. */
     static JsonNode tree(Object value) {
         return JSON.valueToTree(value);
