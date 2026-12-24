@@ -21,7 +21,7 @@ import {
   resolveGraphQuery,
   resolveRead,
 } from '../queries/queryDispatch.js';
-import {readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
 import {ALL_QUERY_FEATURES} from '../queries/queryFeatures.js';
 import {
   catalogOf,
@@ -466,6 +466,8 @@ export abstract class LinkedStorage {
     } catch (err) {
       return Promise.reject(err);
     }
+    const nobody = answerForNobody(query);
+    if (nobody) return Promise.resolve(nobody.answer as ReadResult<Q>);
     switch (kind) {
       case 'select':
       case 'count':

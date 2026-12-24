@@ -369,6 +369,11 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: undefined}) as any;
   }
 
+  /** Whether the query is `.for(null)`, or for a context that is not set (`answerForNobody`). */
+  _readsNobody(): boolean {
+    return !!this._nullSubject || this.hasPendingContext();
+  }
+
   /**
    * Whether the query has a pending (lazy) context that hasn't resolved yet.
    * Returns true when .for() received a PendingQueryContext whose value isn't available yet.
@@ -1055,6 +1060,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
         ),
     };
 
+    if (this._nullSubject) input.nullSubject = true;
     if (where) {
       input.where = where;
     }
@@ -1114,14 +1120,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     target: IDataset | undefined,
     swallowUnresolvedContext: boolean,
   ): Promise<unknown> {
-    if (this._nullSubject) {
-      // .for(null/undefined) was called — return null instead of executing a broken query.
-      return null;
-    }
-    if (this._pendingContextName && !this._subject?.id) {
-      // Pending context hasn't resolved yet — return null rather than querying without a subject.
-      return null;
-    }
+    if (this._readsNobody()) return null;
     // Dispatch the live (closed) query; the dataset decides whether to lower it.
     // `async` ensures a missing global dispatch surfaces as a rejected promise, not a sync throw.
     const dispatch = target ?? getQueryDispatch();

@@ -92,7 +92,7 @@ export {
   parseTriplesTermsQuery,
 } from './queries/triplesQuery.js';
 export type {LiteralTerm, Triple, TripleObject, TriplesQuery, TriplesTermsQuery} from './queries/triplesQuery.js';
-export {readKindOf} from './queries/readQuery.js';
+export {answerForNobody, readKindOf} from './queries/readQuery.js';
 export type {ReadKind, ReadQuery, ReadResult} from './queries/readQuery.js';
 export {graphs, dataGraph, OWN_GRAPH} from './ontologies/graphs.js';
 export type {DataGraphRoute, GraphRoute} from './ontologies/graphs.js';

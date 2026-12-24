@@ -14,7 +14,7 @@ import {
   type TriplesTermsQuery,
 } from './triplesQuery.js';
 import {unsupportedGraphQuery} from './graphQuery.js';
-import {readKindOf, type ReadQuery, type ReadResult} from './readQuery.js';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from './readQuery.js';
 import {catalogOf, withShapeCatalog} from '../utils/ShapeClass.js';
 import type {QueryFeature} from './queryFeatures.js';
 import {inTransaction, txIdOf} from './transactionQuery.js';
@@ -146,6 +146,7 @@ export function assertReadSupported(target: FeatureTarget, query: ReadQuery): vo
  * to, and the observing wrapper of the dispatch all come here rather than calling
  * `readQuery` directly, so every store is held to the same contract:
  *
+ * - a read of **nobody** is answered without asking ({@link answerForNobody});
  * - **refused before it is sent** when `target` does not declare what the read needs
  *   ({@link assertReadSupported});
  * - a **select** answers what the store answers;
@@ -166,6 +167,8 @@ export async function resolveRead<Q extends ReadQuery>(
   target: ReadTarget | undefined | null,
   query: Q,
 ): Promise<ReadResult<Q>> {
+  const nobody = answerForNobody(query);
+  if (nobody) return nobody.answer as ReadResult<Q>;
   assertReadSupported(target, query);
   const kind = readKindOf(query);
   if (kind === 'ask' && !(target?.supports ?? []).includes('ask')) {
@@ -252,11 +255,7 @@ async function existenceBySelect(target: ReadTarget | undefined | null, query: A
         'cannot be answered.',
     );
   }
-  const {op: _op, nullSubject, txId, ...pattern} = query.toJSON();
-  // `.for(null)`: no subject to ask about. AskBuilder.exec answers false before this, but a
-  // rehydrated ask can arrive here directly, and without a subject the select would match any
-  // instance.
-  if (nullSubject) return false;
+  const {op: _op, txId, ...pattern} = query.toJSON();
   if (!pattern.shape) {
     throw new Error(
       "This dataset does not declare 'ask' in `supports`, and a shapeless ask " +

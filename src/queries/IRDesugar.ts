@@ -33,6 +33,8 @@ export type RawSelectInput = {
   entries: readonly FieldSetEntry[];
   where?: WherePath;
   sortBy?: SortByPath;
+  /** Set by `.for(null)`: the query reads nobody. */
+  nullSubject?: boolean;
   subject?: unknown;
   subjects?: unknown[];
   shape?: {shape?: {id?: string}; id?: string};

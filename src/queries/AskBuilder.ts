@@ -224,6 +224,12 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
     return new AskBuilder(spec);
   }
 
+  /** Whether the query is `.for(null)`, or for a context that is not set (`answerForNobody`). */
+  _readsNobody(): boolean {
+    const {nullSubject, subject} = this._spec;
+    return !!nullSubject || (isLinkedInstance(subject, PendingQueryContext) && !subject.id);
+  }
+
   /**
    * Execute and resolve to a real boolean.
    *
@@ -234,9 +240,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
    * no id exist?" has a correct total answer, and it is `false`.
    */
   async exec(target?: IDataset): Promise<boolean> {
-    const {nullSubject, subject} = this._spec;
-    if (nullSubject) return false;
-    if (isLinkedInstance(subject, PendingQueryContext) && !subject.id) return false;
+    if (this._readsNobody()) return false;
     // `async` ensures a missing global dispatch rejects rather than throwing
     // synchronously past the caller's `.catch()`.
     const dispatch = target ?? getQueryDispatch();

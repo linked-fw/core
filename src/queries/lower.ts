@@ -196,6 +196,13 @@ function lowerShapelessDelete(spec: DeleteLowerSpec): IRDeleteQuery {
 }
 
 /**
+ * A read's subject, a query context resolved. One that is not set throws `UnresolvedContextError`:
+ * without a subject the read matches any instance.
+ */
+const resolvedSubject = (subject: unknown): unknown =>
+  isLinkedInstance(subject, PendingQueryContext) ? {id: resolveContextId(subject.contextName, true)!} : subject;
+
+/**
  * Lower an ask to its canonical IR.
  *
  * The shaped case reuses the select pipeline to build the pattern — one
@@ -217,10 +224,7 @@ function lowerAsk(input: RawAskInput): IRAskQuery {
   const subject = input.subject;
   if (!input.shape) {
     // Shapeless: no rdf:type constraint, so no shape scan and no property refs.
-    const id =
-      isLinkedInstance(subject, PendingQueryContext)
-        ? resolveContextId(subject.contextName, true)!
-        : (subject as {id?: string} | undefined)?.id;
+    const id = (resolvedSubject(subject) as {id?: string} | undefined)?.id;
     return attachCatalog<IRAskQuery>({
       kind: 'ask',
       patterns: [],
@@ -231,7 +235,7 @@ function lowerAsk(input: RawAskInput): IRAskQuery {
   const selected = buildSelectQuery({
     entries: [],
     shape: input.shape,
-    subject,
+    subject: resolvedSubject(subject),
     subjects: input.subjects,
     where: input.where,
     minusEntries: input.minusEntries,
@@ -290,10 +294,7 @@ function lowerCount(input: RawCountInput): IRCountQuery {
   // straight to a store. Resolve it here, which throws `UnresolvedContextError` when
   // the context is unset — the same "not ready" a where-clause reference raises, and
   // never a plausible number.
-  const subject =
-    isLinkedInstance(input.subject, PendingQueryContext)
-      ? {id: resolveContextId(input.subject.contextName, true)!}
-      : input.subject;
+  const subject = resolvedSubject(input.subject);
   const selected = buildSelectQuery({
     entries: [],
     shape: input.shape,
@@ -349,6 +350,14 @@ export function lower(
   switch (query.__queryKind) {
     case 'select': {
       const input = query.toRawInput();
+      // Without its subject the pattern would match any instance (see `lowerCount`).
+      if (input.nullSubject) {
+        throw new Error(
+          'Cannot lower a select query with no subject (`.for(null)`). It resolves to `null` without ' +
+          'querying — execute it through `exec()`, or answer it with `answerForNobody` in a store.',
+        );
+      }
+      input.subject = resolvedSubject(input.subject);
       const ir = buildSelectQuery(input);
       // `.from()` is not part of the pattern pipeline: it rides on the IR untouched. Without it, a
       // shape that declares a default read set (`static defaultReadGraphs`) reads that.
