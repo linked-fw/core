@@ -1,5 +1,7 @@
 package cm.linked.query;
 
+import cm.linked.wire.Json;
+
 /** The answer to a query does not fit what was asked. */
 public final class AnswerException extends RuntimeException {
 
@@ -9,7 +11,7 @@ public final class AnswerException extends RuntimeException {
 
     AnswerException(String field, String problem) {
         super((field == null ? "The answer does not fit the query: " : "The answer does not fit '" + field + "': ")
-                + problem);
+                + Json.printable(problem));
         this.field = field;
     }
 

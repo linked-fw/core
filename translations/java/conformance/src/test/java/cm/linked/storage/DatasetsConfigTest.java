@@ -11,6 +11,7 @@ import cm.linked.conformance.TestServer;
 import cm.linked.fixtures.FakeDataset;
 import cm.linked.fixtures.people.Person_;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Handler;
@@ -80,7 +81,34 @@ class DatasetsConfigTest {
 
     @Test
     void warnsOfWhatNothingReads() {
-        List<String> warnings = new ArrayList<>();
+        List<String> warnings =
+                warnings(() -> config("{\"store\":\"own\",\"graphs\":{},\"config\":{\"shapeGraph\":\"default\"}}")
+                        .loadStores(Map.of("own", settings -> FakeDataset.answering("[]"))));
+        assertEquals(2, warnings.size(), warnings::toString);
+    }
+
+    @Test
+    void warnsOfAQueryBesideItsTransaction() {
+        FakeDataset dataset = FakeDataset.answering("{\"deleted\":[],\"count\":0}");
+        LinkedStorage.setDefaultDataset(dataset.supporting());
+        try {
+            List<String> warnings = warnings(() -> LinkedStorage.transaction(tx -> {
+                Person_.delete("urn:p1").exec(tx);
+                Person_.delete("urn:p1").exec();
+                Person_.delete("urn:p1").execAsync().join();
+                Person_.delete("urn:p1").exec(dataset);
+            }));
+            assertEquals(
+                    2, warnings.stream().filter(one -> one.contains("exec(tx)")).count(), warnings::toString);
+            assertFalse(LinkedStorage.isInTransaction());
+            assertEquals(List.of(), warnings(() -> Person_.delete("urn:p1").exec()));
+        } finally {
+            LinkedStorage.setDefaultDataset(null);
+        }
+    }
+
+    private static List<String> warnings(Runnable code) {
+        List<String> warnings = Collections.synchronizedList(new ArrayList<>());
         Handler log = new Handler() {
             @Override
             public void publish(LogRecord record) {
@@ -96,11 +124,10 @@ class DatasetsConfigTest {
         Logger logger = Logger.getLogger(LinkedStorage.class.getName());
         logger.addHandler(log);
         try {
-            config("{\"store\":\"own\",\"graphs\":{},\"config\":{\"shapeGraph\":\"default\"}}")
-                    .loadStores(Map.of("own", settings -> FakeDataset.answering("[]")));
+            code.run();
         } finally {
             logger.removeHandler(log);
         }
-        assertEquals(2, warnings.size(), warnings::toString);
+        return warnings;
     }
 }

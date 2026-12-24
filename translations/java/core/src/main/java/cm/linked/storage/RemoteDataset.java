@@ -258,8 +258,15 @@ public final class RemoteDataset implements Dataset {
         }
         // What the application sends about its user is as secret as the token.
         URI target = URI.create(url + "/call/" + PACKAGE + "/" + method);
+        long start = System.nanoTime();
         Map<String, String> given = headers(target);
-        HttpResponse<String> response = send(method, target, given, "{\"args\":[" + String.join(",", arguments) + "]}");
+        Duration left = timeout.minusNanos(System.nanoTime() - start);
+        if (left.isNegative() || left.toMillis() == 0) {
+            throw unreachable("RemoteDataset: the headers for the data server at " + url + " (" + method
+                    + ") took longer " + "than " + timeout.toMillis() + " ms, so nothing was sent.");
+        }
+        HttpResponse<String> response =
+                send(method, target, given, left, "{\"args\":[" + String.join(",", arguments) + "]}");
         String text = response.body();
         Object body = null;
         String noJson = null;
@@ -285,8 +292,8 @@ public final class RemoteDataset implements Dataset {
                     : new RemoteDatasetException(message, url, status, null);
         }
         Map<?, ?> said = body instanceof Map<?, ?> entries ? entries : Map.of();
-        String code = said.get("code") instanceof String stated ? stated : null;
-        String own = said.get("error") instanceof String error ? withoutSecrets(error, given) : null;
+        String code = said.get("code") instanceof String stated ? Json.printable(stated) : null;
+        String own = said.get("error") instanceof String error ? Json.printable(withoutSecrets(error, given)) : null;
         String detail = own != null
                 ? own
                 : noJson != null
@@ -311,9 +318,10 @@ public final class RemoteDataset implements Dataset {
         throw new RemoteDatasetException(message, url, status, code, own);
     }
 
-    private HttpResponse<String> send(String method, URI target, Map<String, String> given, String body) {
+    private HttpResponse<String> send(
+            String method, URI target, Map<String, String> given, Duration left, String body) {
         HttpRequest.Builder request = HttpRequest.newBuilder(target)
-                .timeout(timeout)
+                .timeout(left)
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .POST(new Once(BodyPublishers.ofString(body)));
@@ -328,7 +336,7 @@ public final class RemoteDataset implements Dataset {
         });
         try {
             // The timeout of a request ends with its headers; this one is for all of the answer.
-            return answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            return answer.get(left.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             throw unreachable(method, "no answer within " + timeout.toMillis() + " ms" + outcome(method));
         } catch (ExecutionException e) {
@@ -451,7 +459,7 @@ public final class RemoteDataset implements Dataset {
     }
 
     private static String shortened(String detail) {
-        return detail.length() > 1000 ? detail.substring(0, 1000) + "…" : detail;
+        return Json.printable(detail.length() > 1000 ? detail.substring(0, 1000) + "…" : detail);
     }
 
     /** The url, without the token. */
@@ -526,7 +534,8 @@ public final class RemoteDataset implements Dataset {
 
         /**
          * Headers for every request, such as who the user is. The function gets the address the request goes to, and is
-         * asked each time. When it throws, the request goes without its headers.
+         * asked each time, on the thread that runs the query. When it throws, the request goes without its headers. Its
+         * time counts for {@link #timeout}, but nothing here can stop a function that never ends.
          */
         public Builder headers(Function<URI, Map<String, String>> value) {
             this.headers = value;

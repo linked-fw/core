@@ -399,6 +399,8 @@ It commits when the code returns and rolls back when it throws. `LinkedStorage.b
 it can be used in `try (…)`, and rolls back when it was not committed. The queries go to the datasets of their shapes, each
 with a transaction of its own.
 
+- **Do not forget `tx`.** `exec()` inside the block is not part of the transaction. The log warns about it when it is on the
+  same thread.
 - **In a dataset without transactions the queries run at once** and stay, also when a later one fails. A warning says so
   the first time. Whether a server has them is what its `ping` says.
 - When a commit gets no answer of the server itself, `state()` is `UNKNOWN`, and `commit()` says so: all of it was written, or nothing. Read it
@@ -506,6 +508,22 @@ Person_.select().where(p -> p.knows().none(f -> f.hobby.eq("Chess")));
 **Inside `some`, `every`, `none` and `where`, every path starts at the member.** `p.knows().some(f -> f.name.eq(p.name))`
 compares the name of the friend with itself. A select sends it like that, as the TypeScript library does; an update or a
 delete refuses it.
+
+#### Missing values in a condition
+
+A comparison with a value that the node does not have is false, and its negation is true. So `not` keeps the nodes
+without the value, `every` fails for a member without it, and an `or` holds when one of its sides does.
+
+```java
+// Everybody but the chess players called Moa, also a person without a hobby.
+Person_.select(p -> p.name).where(p -> p.name.eq("Moa").and(p.hobby.eq("Chess")).not());
+```
+
+`p.hobby.neq("Chess")` is a comparison too: it is false for a person without a hobby. A computed value in a select,
+`p.hobby.strlen()`, stays `null` there.
+
+A `null` that you compare with, or search for, is an error when the query is made, so it can never match every node. An
+empty text does occur in every text.
 
 #### Outer where
 

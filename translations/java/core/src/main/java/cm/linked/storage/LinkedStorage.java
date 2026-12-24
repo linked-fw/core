@@ -36,6 +36,9 @@ public final class LinkedStorage {
 
     private static volatile Routes routes = new Routes(null, Map.of());
 
+    /** How many transaction(…) this thread is in. */
+    private static final ThreadLocal<Integer> DEPTH = new ThreadLocal<>();
+
     private LinkedStorage() {}
 
     /** Whether there is a default dataset. */
@@ -164,11 +167,24 @@ public final class LinkedStorage {
 
     /** As {@link #transaction}, for code that gives something back. */
     public static <T> T transactionGet(Function<Transaction, T> code) {
+        Integer around = DEPTH.get();
+        DEPTH.set(around == null ? 1 : around + 1);
         try (Transaction transaction = begin()) {
             T result = code.apply(transaction);
             transaction.finish();
             return result;
+        } finally {
+            if (around == null) {
+                DEPTH.remove();
+            } else {
+                DEPTH.set(around);
+            }
         }
+    }
+
+    /** Whether this thread runs the code of a {@link #transaction}. */
+    public static boolean isInTransaction() {
+        return DEPTH.get() != null;
     }
 
     /** The one dataset that a query of a transaction goes to. */

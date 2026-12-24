@@ -194,4 +194,9 @@ public final class Json {
         }
         return exact.round(new MathContext(17, RoundingMode.HALF_EVEN));
     }
+
+    /** A text from elsewhere, for a message: what steers a terminal or starts a new line in a log is a space. */
+    public static String printable(String text) {
+        return text.replaceAll("[\\p{Cc}\\p{Cf}\\u2028\\u2029]+", " ");
+    }
 }

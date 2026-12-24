@@ -22,6 +22,7 @@ import cm.linked.storage.Dataset;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -432,5 +433,56 @@ class RefusalsTest {
                 Compiler.compile(Map.of("acme.Wrong", source)).errors();
         assertFalse(errors.isEmpty());
         assertTrue(errors.toString().contains(message), errors::toString);
+    }
+
+    /** A search text that is missing by accident must not match everything, least of all in a delete. */
+    @Test
+    void refusesNullInACondition() {
+        String none = null;
+        LocalDate noDay = null;
+        Collection<String> withNull = java.util.Arrays.asList("a", null);
+        List<Function<Person_.Node, Condition>> conditions = List.of(
+                p -> p.name.eq(none),
+                p -> p.name.neq(none),
+                p -> p.name.contains(none),
+                p -> p.name.startsWith(none),
+                p -> p.name.endsWith(none),
+                p -> p.name.matches(none),
+                p -> p.name.matches("a", null),
+                p -> p.name.gt(none),
+                p -> p.name.lte(none),
+                p -> p.name.concat("a", null).eq("a"),
+                p -> p.name.replace("a", null).eq("a"),
+                p -> p.name.before(none).eq("a"),
+                p -> p.name.after(none).eq("a"),
+                p -> p.name.defaultTo(none).eq("a"),
+                p -> p.name.oneOf("a", null),
+                p -> p.name.notOneOf("a", null),
+                p -> p.name.oneOf(withNull),
+                p -> p.name.notOneOf(withNull),
+                p -> p.nickNames.eq(none),
+                p -> p.bestFriend().eq(null),
+                p -> p.bestFriend().oneOf((NodeOperand) null),
+                p -> p.friends().eq(null),
+                p -> p.friends().some(f -> f.name.contains(none)),
+                p -> p.friends().some(f -> null),
+                p -> p.name.eq("a").and((BooleanExpression) null),
+                p -> null);
+        for (int i = 0; i < conditions.size(); i++) {
+            Function<Person_.Node, Condition> condition = conditions.get(i);
+            String which = "condition " + i;
+            assertThrows(
+                    RuntimeException.class, () -> Person_.deleteWhere(condition).toJson(), which);
+            assertThrows(
+                    RuntimeException.class,
+                    () -> Person_.select().where(condition).toJson(),
+                    which);
+            assertThrows(
+                    RuntimeException.class,
+                    () -> Person_.update(p -> p.hobby("x")).where(condition).toJson(),
+                    which);
+        }
+        assertThrows(RuntimeException.class, () -> Metric_.deleteWhere(m -> m.joinedOn.lt(noDay)));
+        assertThrows(RuntimeException.class, () -> Person_.deleteWhere(null));
     }
 }

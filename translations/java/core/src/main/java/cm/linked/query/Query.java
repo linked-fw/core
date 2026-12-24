@@ -8,6 +8,7 @@ import cm.linked.storage.QueryFeature;
 import cm.linked.storage.Transaction;
 import cm.linked.wire.DebugText;
 import cm.linked.wire.Internals;
+import java.lang.System.Logger.Level;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -22,6 +23,8 @@ import java.util.function.Supplier;
  * @param <R> what the answer is read as
  */
 public abstract class Query<R> {
+
+    private static final System.Logger LOG = System.getLogger(LinkedStorage.class.getName());
 
     static {
         Internals.connect(
@@ -82,7 +85,18 @@ public abstract class Query<R> {
      * @throws AnswerException when the answer does not fit the query
      */
     public R exec() {
+        warnOutsideTransaction();
         return exec(LinkedStorage.getDatasetForShapeClass(shape()));
+    }
+
+    /** It is easy to forget the transaction in exec(tx), and the query is then written whatever becomes of the rest. */
+    private void warnOutsideTransaction() {
+        if (runsInTransaction() && transactionId() == null && LinkedStorage.isInTransaction()) {
+            LOG.log(
+                    Level.WARNING,
+                    "A query with exec() inside LinkedStorage.transaction(…) is not part of the transaction. Use exec(tx), "
+                            + "or exec(dataset) when that is what you mean.");
+        }
     }
 
     /**
@@ -105,6 +119,7 @@ public abstract class Query<R> {
 
     /** Sends the query to the dataset for its shape. The answer, or the failure, arrives later. */
     public final CompletableFuture<R> execAsync() {
+        warnOutsideTransaction();
         return async(this::exec);
     }
 

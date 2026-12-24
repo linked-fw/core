@@ -189,6 +189,43 @@ class RemoteDatasetTest {
     }
 
     @Test
+    void countsTheTimeOfTheHeaders() {
+        try (TestServer server = TestServer.answering(200, "[]")) {
+            RemoteDataset dataset = RemoteDataset.builder(server.url())
+                    .timeout(Duration.ofMillis(50))
+                    .headers(address -> {
+                        sleep(100);
+                        return Map.of();
+                    })
+                    .build();
+            String problem = assertThrows(RemoteDatasetUnreachableException.class, () -> NAMES.exec(dataset))
+                    .getMessage();
+            assertTrue(problem.contains("nothing was sent"), problem);
+            assertEquals(List.of(), server.requests);
+        }
+    }
+
+    @Test
+    void showsNoControlCharactersOfTheServer() {
+        for (String error : List.of("{\"error\":\"a\\u001b[2J\\r\\nb\",\"code\":\"c\\n\"}", "a\u001b[2J\r\nb")) {
+            try (TestServer server = TestServer.answering(500, error)) {
+                String problem = assertThrows(
+                                RemoteDatasetException.class, () -> NAMES.exec(new RemoteDataset(server.url())))
+                        .getMessage();
+                assertTrue(problem.contains("a [2J b"), problem);
+                assertTrue(problem.chars().noneMatch(Character::isISOControl), problem);
+            }
+        }
+        try (TestServer server = TestServer.answering(200, "{\"id\":\"urn:a\\u001b[2J\",\"name\":\"Moa\"}")) {
+            String problem = assertThrows(
+                            AnswerException.class,
+                            () -> Person_.select(p -> p.name).forId("urn:p1").exec(new RemoteDataset(server.url())))
+                    .getMessage();
+            assertTrue(problem.chars().noneMatch(Character::isISOControl), problem);
+        }
+    }
+
+    @Test
     void refusesHeadersThatCannotBeSent() {
         try (TestServer server = TestServer.answering(200, "[]")) {
             Map<String, String> empty = new HashMap<>();
@@ -293,7 +330,7 @@ class RemoteDatasetTest {
     @Test
     void waitsNoLongerThanItMay() {
         try (TestServer silent = new TestServer(request -> {
-                    sleep();
+                    sleep(2000);
                     return null;
                 });
                 TestServer stuck =
@@ -310,9 +347,9 @@ class RemoteDatasetTest {
         }
     }
 
-    private static void sleep() {
+    private static void sleep(long milliseconds) {
         try {
-            Thread.sleep(2000);
+            Thread.sleep(milliseconds);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
