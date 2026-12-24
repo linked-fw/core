@@ -206,7 +206,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 Made for the queries, hashes, Turtle and shape syncs of the first round, and not repeated since: 150 queries beyond the corpus, 16,600 pairs of random shapes and 1,600 random syncs gave the same bytes as core. 102 of the queries stay as `tests/test_combinations.py`.
 
-The 42 results cases that the contract marks for it were also read from the contract's own test server. 41 fit; the other is `results.writes/delete-shapeless`, which is refused before it is sent, as a data server does not list `shapelessDelete`. That server has no queries of whole graphs, so the sync of shape graphs ran only against the exchanges of the contract and a small server in the tests.
+The 96 results cases that the contract marks for it were also read from the contract's own test server. 94 fit. `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`, and `results.writes/create-local-day` is in the open points. That server has no queries of whole graphs, so the sync of shape graphs ran only against the exchanges of the contract and a small server in the tests.
 
 ### Beyond core
 
@@ -222,7 +222,7 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 ### Open points
 
 - Ontology sync is not started. `LINKED_ONTOLOGY_GRAPH` is read and checked by `graph_targets_from_env()`, and has no use until then. `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
-- The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it they are skipped. The workflow of the pull request tests the merge with the newer contract, so six tests fail there until the pin moves: the lock, the list of features and the new shape `Sparse`.
+- The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it they are skipped. The workflow of the pull request tests the merge with the newer contract, so eight tests fail there: seven until the pin moves (the lock, the list of features, two new cases, the new shape `Sparse`), and `results.writes/create-local-day` below.
 - After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
 - The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
 - In the newer contract, `results.writes/create-local-day` gives an instant for an `xsd:date` property, while its SPEC (section on results) says to take the day of the UTC instant. This library follows the SPEC and gives `date(2024, 12, 30)`, so this one case fails.
