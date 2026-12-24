@@ -19,9 +19,13 @@ fn main() {
     let _ = Person::query().where_(|p| {
         linked_core::expr::if_then(p.friends().some(|f| f.name().equals("Jinx")), "a", "b").equals("a")
     });
-    // A boolean property by itself.
+    // where.logic/boolean-property-alone
     let _ = Person::query().where_(|p| p.is_real_person());
+    // where.logic/boolean-property-last
     let _ = Person::query().where_(|p| p.name().equals("Moa") & p.is_real_person());
+    // where.logic/boolean-property-last-or
+    let _ = Person::query().where_(|p| p.name().equals("Moa") | p.is_real_person());
+    // A boolean property and a condition on members.
     let _ = Person::query().where_(|p| p.is_real_person() & p.friends().some(|f| f.name().equals("Moa")));
     // Several values where one is asked for.
     let _ = Person::query().where_(|p| p.friends().name().contains("x"));

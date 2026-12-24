@@ -707,15 +707,3 @@ async fn a_token_that_would_arrive_as_another_is_not_sent() {
     Person::count().exec_on(&store).await.expect_err("no header");
     assert!(server.received().is_empty());
 }
-
-#[tokio::test]
-async fn a_create_with_an_id_is_answered_with_that_id() {
-    let server = backend("data");
-    let store = RemoteDataset::new(&server.url);
-    let create = |id: &'static str| Person::create(|p| p.name().set("Moa")).with_id(id);
-    create("https://example.org/data").exec_on(&store).await.expect("a node");
-    let error = create("https://example.org/moa").exec_on(&store).await.expect_err("another node");
-    assert!(error.to_string().contains("answered createQuery wrongly"), "{error}");
-    let ExecError::Dataset(error) = error else { panic!("no error of the server: {error}") };
-    assert!(store.may_have_happened(&error));
-}

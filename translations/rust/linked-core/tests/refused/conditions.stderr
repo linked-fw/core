@@ -181,9 +181,9 @@ note: required by a bound in `linked_core::Select::<S, R, C>::where_`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `Prop<linked_core::expr::kind::Bool, Optional, bool>` is no condition on single values
-  --> tests/refused/conditions.rs:24:63
+  --> tests/refused/conditions.rs:25:63
    |
-24 |     let _ = Person::query().where_(|p| p.name().equals("Moa") & p.is_real_person());
+25 |     let _ = Person::query().where_(|p| p.name().equals("Moa") & p.is_real_person());
    |                                                               ^ expected a comparison
    |
    = help: the trait `SingleCondition` is not implemented for `Prop<linked_core::expr::kind::Bool, Optional, bool>`
@@ -203,10 +203,33 @@ help: the following other types implement trait `SingleCondition`
    = note: required for `Expr<linked_core::expr::kind::Bool, bool>` to implement `BitAnd<Prop<linked_core::expr::kind::Bool, Optional, bool>>`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `Exists` is no condition on single values
-  --> tests/refused/conditions.rs:25:59
+error[E0277]: `Prop<linked_core::expr::kind::Bool, Optional, bool>` is no condition on single values
+  --> tests/refused/conditions.rs:27:63
    |
-25 |     let _ = Person::query().where_(|p| p.is_real_person() & p.friends().some(|f| f.name().equals("Moa")));
+27 |     let _ = Person::query().where_(|p| p.name().equals("Moa") | p.is_real_person());
+   |                                                               ^ expected a comparison
+   |
+   = help: the trait `SingleCondition` is not implemented for `Prop<linked_core::expr::kind::Bool, Optional, bool>`
+   = note: `some`, `every` and `none` ask about the members of a relation; only `where_` can do that
+   = note: a boolean property by itself is no condition: compare it, `p.published().equals(true)`
+help: the following other types implement trait `SingleCondition`
+  --> src/expr.rs
+   |
+   |         impl<V> SingleCondition for Expr<$kind, V> {}
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         |
+   |         `Expr<linked_core::expr::kind::Any, V>`
+   |         `Expr<linked_core::expr::kind::Bool, V>`
+...
+   | conditions!(Bool Any);
+   | --------------------- in this macro invocation
+   = note: required for `Expr<linked_core::expr::kind::Bool, bool>` to implement `BitOr<Prop<linked_core::expr::kind::Bool, Optional, bool>>`
+   = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Exists` is no condition on single values
+  --> tests/refused/conditions.rs:29:59
+   |
+29 |     let _ = Person::query().where_(|p| p.is_real_person() & p.friends().some(|f| f.name().equals("Moa")));
    |                                                           ^ expected a comparison
    |
    = help: the trait `SingleCondition` is not implemented for `Exists`
@@ -227,9 +250,9 @@ help: the following other types implement trait `SingleCondition`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `Prop<linked_core::expr::kind::Text, Many, std::string::String>` can have several values, and this method takes one
-  --> tests/refused/conditions.rs:27:59
+  --> tests/refused/conditions.rs:31:59
    |
-27 |     let _ = Person::query().where_(|p| p.friends().name().contains("x"));
+31 |     let _ = Person::query().where_(|p| p.friends().name().contains("x"));
    |                                                           ^^^^^^^^ the path reaches several values
    |
    = help: the trait `linked_core::handle::SingleValue` is not implemented for `Prop<linked_core::expr::kind::Text, Many, std::string::String>`
@@ -253,9 +276,9 @@ note: required by a bound in `Prop::<K, Many, V>::contains`
    = note: this error originates in the macro `needs_one_value` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `Option<&str>` is not a `linked_core::expr::kind::Text` value
-  --> tests/refused/conditions.rs:29:56
+  --> tests/refused/conditions.rs:33:56
    |
-29 |     let _ = Person::delete_where(|p| p.name().contains(None::<&str>));
+33 |     let _ = Person::delete_where(|p| p.name().contains(None::<&str>));
    |                                               -------- ^^^^^^^^^^^^ expected a `linked_core::expr::kind::Text` value here
    |                                               |
    |                                               required by a bound introduced by this call
@@ -287,9 +310,9 @@ note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind
    = note: this error originates in the macro `text_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `Option<std::string::String>` is not a `linked_core::expr::kind::Text` value
-  --> tests/refused/conditions.rs:30:56
+  --> tests/refused/conditions.rs:34:56
    |
-30 |     let _ = Person::query().where_(|p| p.name().equals(None::<String>));
+34 |     let _ = Person::query().where_(|p| p.name().equals(None::<String>));
    |                                                 ------ ^^^^^^^^^^^^^^ expected a `linked_core::expr::kind::Text` value here
    |                                                 |
    |                                                 required by a bound introduced by this call
@@ -321,9 +344,9 @@ note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind
    = note: this error originates in the macro `literal_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `{integer}` is not a `linked_core::expr::kind::Text` value
-  --> tests/refused/conditions.rs:32:56
+  --> tests/refused/conditions.rs:36:56
    |
-32 |     let _ = Person::query().where_(|p| p.name().equals(1));
+36 |     let _ = Person::query().where_(|p| p.name().equals(1));
    |                                                 ------ ^ expected a `linked_core::expr::kind::Text` value here
    |                                                 |
    |                                                 required by a bound introduced by this call
@@ -357,9 +380,9 @@ note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind
    = note: this error originates in the macro `literal_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `&str` is not a `linked_core::expr::kind::Number` value
-  --> tests/refused/conditions.rs:33:55
+  --> tests/refused/conditions.rs:37:55
    |
-33 |     let _ = Metric::query().where_(|m| m.counted().gt("1"));
+37 |     let _ = Metric::query().where_(|m| m.counted().gt("1"));
    |                                                    -- ^^^ expected a `linked_core::expr::kind::Number` value here
    |                                                    |
    |                                                    required by a bound introduced by this call

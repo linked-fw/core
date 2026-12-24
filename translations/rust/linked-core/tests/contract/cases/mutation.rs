@@ -380,6 +380,10 @@ pub fn validation(t: &mut Feature) {
     t.case("nested-required-update", Article::update(|a| a.sections().set([untitled()])).for_(a1()));
     t.case("too-many", person().set(|p| p.property("name").set(["a", "b"])));
     t.case("disallowed", PressReleaseShape::update(|r| r.legacy_id().set("x")).for_(entity("r1")));
+    // A date where the shape says text needs the shape without its types.
+    let release = || Update::from_shape(iri_of::<PressReleaseShape>()).for_(entity("r1"));
+    t.case("disallowed-computed", release().set(|r| r.property("legacyId").set(expr::now())));
+    t.case("disallowed-context", release().set(|r| r.property("legacyId").set(Person::context("user"))));
     t.case("literal-for-relation", person().set(|p| p.property("bestFriend").set("Moa")));
     t.case("node-for-literal", person().set(|p| p.property("name").set(entity("p1"))));
     t.case("string-for-integer", metric().set(|m| m.property("count").set("1")));

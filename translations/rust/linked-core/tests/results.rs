@@ -87,6 +87,17 @@ fn a_field_a_tuple_and_a_struct() {
 }
 
 #[test]
+fn a_create_with_an_id_is_answered_with_that_id() {
+    let create = || {
+        Person::create(|p| (p.name().set("Moa"), p.home().set(iri("urn:home"))))
+            .with_id("https://example.org/moa")
+    };
+    let row = |id: &str| json!({"id": id, "name": "Moa", "home": {"id": "urn:home"}});
+    read(create(), row("https://example.org/moa"));
+    assert!(misfit(create(), row("https://example.org/other")).contains("<https://example.org/other>"));
+}
+
+#[test]
 fn one_or_nothing() {
     let one = || Person::select(|p| p.name()).for_("https://example.org/moa");
     let moa: Option<Row<String>> = read(one(), json!({"id": "https://example.org/moa", "name": "Moa"}));

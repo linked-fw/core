@@ -347,13 +347,7 @@ impl RemoteDataset {
                 Filled::Answer(answer) => return Ok(answer),
             };
             let query = filled.as_deref().unwrap_or(query);
-            let answer = self.0.call(method, query.json()).await?;
-            query.check_created(&answer).map_err(|misfit| {
-                let error =
-                    self.0.error(Kind::Other, 200, None, &format!("answered {method} wrongly: {misfit}"));
-                RemoteDatasetError { unknown: true, ..error }
-            })?;
-            Ok(answer)
+            Ok(self.0.call(method, query.json()).await?)
         })
     }
 

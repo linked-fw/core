@@ -32,7 +32,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `select.all` | done | `Person::select_all()`, `p.friends().select_all()` | `select::select_all`, 9 |
 | `select.inline-filter` | done | `p.friends().where_(\|f\| f.name().equals("Moa")).hobby()` | `select::select_inline_filter`, 24 |
 | `select.size` | done | `p.friends().size()` | `select::select_size`, 7 |
-| `select.nested-paging` | done | `p.friends().select(…).order_by(\|f\| f.name()).limit(3)` | `select::select_nested_paging`, 13 |
+| `select.nested-paging` | done | `p.friends().select(…).order_by(\|f\| f.name()).limit(3)` | `select::select_nested_paging`, 14 |
 | `select.cast` | done | `p.pets().as_::<Dog>().guard_dog_level()` | `select::select_cast`, 16 |
 | `select.type` | done | `p.types()` | `select::select_type`, 13 |
 | `select.preload` | done | `p.best_friend().preload_for(&card)`, `.preload(\|p\| p.best_friend(), &card)` | `select::select_preload`, 8 |
@@ -44,21 +44,21 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `select.builder` | done | `Person::query().select_fields(["name", "friends.name"])`, `Select::from_shape("…")` | `select::select_builder`, 14 |
 | `select.combinations` | done | all of the above | `select::select_combinations`, 17 |
 | `select.list-refusals` | done | a `ListProp` has no methods to compare, count or walk it | `select::select_list_refusals`, 6 |
-| `transactions` | done | `.in_transaction("t-1")` | `select::transactions`, 10 |
+| `transactions` | done | `.in_transaction("t-1")` | `select::transactions`, 12 |
 | `where.equals` | done | `.where_(\|p\| p.name().equals("Moa"))` | `where_::where_equals`, 22 |
 | `where.implicit-some` | done | `p.friends().name().equals("Moa")` | `where_::where_implicit_some`, 7 |
 | `where.compare` | done | `not_equals`, `gt`, `gte`, `lt`, `lte` | `where_::where_compare`, 21 |
 | `where.one-of` | done | `one_of(["Chess", "Go"])`, `not_one_of([…])` | `where_::where_one_of`, 15 |
-| `where.logic` | done | `a.and(b)`, `a.or(b)`, `a.not()`, or `a & b`, `a \| b`, `!a` | `where_::where_logic`, 23 |
-| `where.quantifiers` | done | `p.friends().some(\|f\| …)`, `every`, `none` | `where_::where_quantifiers`, 36 |
+| `where.logic` | done | `a.and(b)`, `a.or(b)`, `a.not()`, or `a & b`, `a \| b`, `!a` | `where_::where_logic`, 32 |
+| `where.quantifiers` | done | `p.friends().some(\|f\| …)`, `every`, `none` | `where_::where_quantifiers`, 37 |
 | `where.quantifier-nesting` | done | `p.friends().some(\|f\| f.friends().none(\|g\| …))` | `where_::where_quantifier_nesting`, 13 |
 | `where.quantifier-logic` | done | `p.friends().some(…) & p.name().equals("Moa")`, in either order | `where_::where_quantifier_logic`, 18 |
 | `where.cast` | done | `p.pets().as_::<Dog>().some(\|d\| d.guard_dog_level().gt(2))` | `where_::where_cast`, 14 |
 | `where.existence` | done | `is_defined()`, `is_not_defined()` | `where_::where_existence`, 7 |
 | `where.terms` | done | `is_iri()`, `is_blank()`, `str()` | `where_::where_terms`, 7 |
-| `where.size` | done | `p.friends().size().gt(2)` | `where_::where_size`, 26 |
+| `where.size` | done | `p.friends().size().gt(2)` | `where_::where_size`, 27 |
 | `where.special-labels` | done | `p.label()`, `p.type_property()` | `where_::where_special_labels`, 3 |
-| `context` | done | `let user = Person::context("user"); p.best_friend().equals(&user)`, `with_value(…)` | `context::context`, 41 |
+| `context` | done | `let user = Person::context("user"); p.best_friend().equals(&user)`, `with_value(…)` | `context::context`, 46 |
 | `expr.arithmetic` | done | `(m.count() + 1) * 2`, `abs`, `round`, `ceil`, `floor`, `power(3)` | `expr::expr_arithmetic`, 18 |
 | `expr.compare` | done | `p.name().equals("Moa").named("isMoa")` | `expr::expr_compare`, 11 |
 | `expr.string` | done | `concat`, `contains`, `starts_with`, `substr`, `replace`, `matches`, `ucase`, `strlen`, … | `expr::expr_string`, 21 |
@@ -84,10 +84,10 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `upsert` | done | `Person::upsert(…).for_("https://…/moa")` | `mutation::upsert`, 8 |
 | `delete` | done | `Person::delete(["https://…/a", "https://…/b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 19 |
 | `delete.shapeless` | done | `Resource::delete("https://…/a")`; by the name of a shape `Delete::from_shape`, `where_from_shape`, `all_from_shape` | `mutation::delete_shapeless`, 7 |
-| `validation` | done | errors of `to_json()`: all that is wrong at once | `mutation::validation`, 35 |
+| `validation` | done | errors of `to_json()`: all that is wrong at once | `mutation::validation`, 37 |
 | `validation.patterns` | done | `pattern = r"^\d+$"`, with the rules of JavaScript | `mutation::validation_patterns`, 25 |
-| `count` | done | `Person::count()`, `query.count()` | `answers::count`, 16 |
-| `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 13 |
+| `count` | done | `Person::count()`, `query.count()` | `answers::count`, 17 |
+| `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 15 |
 | `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 38 |
 | `group-by.refusals` | done | errors of `to_json()` | `group::group_by_refusals`, 17 |
 | `triples` | done | `Triples::for_node(…)`, `to_node`, `of_predicate`, `DraftGraph::read_content(…)` | `graphs::triples`, 17 |
@@ -148,11 +148,11 @@ Each of the 179 cases gives what the contract has, or is refused where the contr
 | `results.fields` | done | `(p.name(), p.age())` is a tuple, `fields!` a struct | `results::every_result_is_read`, 12 |
 | `results.labels` | done | the names in `fields!`; the labels in the JSON of `select_fields` | `results::every_result_is_read`, 11 |
 | `results.nested` | done | `p.knows().name()` is a `Vec`; `p.knows().select(…)` a `Vec<Row<_>>` | `results::every_result_is_read`, 21 |
-| `results.conditions` | done | a comparison with a missing value is false, its negation true | `results::every_result_is_read`, 10 |
+| `results.conditions` | done | a comparison with a missing value is false, its negation true | `results::every_result_is_read`, 16 |
 | `results.rows` | done | `Vec<Row<T>>`; `Option<Row<T>>` after `for_` and `one` | `results::every_result_is_read`, 7 |
 | `results.grouped` | done | `Vec<T>`, without ids | `results::every_result_is_read`, 16 |
 | `results.min-max` | done | `Option` of the type of the property | `results::every_result_is_read`, 5 |
-| `results.scalars` | done | `u64`, `bool` | `results::every_result_is_read`, 8 |
+| `results.scalars` | done | `u64`, `bool` | `results::every_result_is_read`, 13 |
 | `results.writes` | done | `Row<Value>`, `DeleteResponse`; `()` for writes to many | `results::every_result_is_read`, 19 |
 | `results.lenient` | done | dates as text, `3.0` for a whole number | `results::every_result_is_read`, 4 |
 | `results.misfits` | done | `ExecError::Answer`, which names the field | `results::every_result_is_read`, 16 |
@@ -168,7 +168,7 @@ Each of the 179 cases gives what the contract has, or is refused where the contr
 | `routing.count` | done | an answer that is no count is an error | `routing::queries_go_where_the_contract_says`, 2 |
 | `routing.triples` | done | `Triples::for_node(…)`, joined from every dataset | `routing::queries_go_where_the_contract_says`, 3 |
 | `routing.graphs` | done | `DraftGraph::create(…)`, by its kind of record | `routing::queries_go_where_the_contract_says`, 4 |
-| `routing.transactions` | done | `LinkedStorage::begin()`, `LinkedStorage::transaction(\|tx\| …)`, `exec_on(&tx)` | `routing::queries_go_where_the_contract_says`, 24 |
+| `routing.transactions` | done | `LinkedStorage::begin()`, `LinkedStorage::transaction(\|tx\| …)`, `exec_on(&tx)` | `routing::queries_go_where_the_contract_says`, 32 |
 
 ## Layer `store`
 
@@ -230,5 +230,5 @@ Reading data files is the first step of the sync of ontologies, behind the featu
 | `catalogs.contents` | done | `ShapeCatalog::from_json("name", json)`, `ShapeCatalog::new("name", shapes)` | `catalogs::catalogs_do_what_the_contract_says`, 6 |
 | `catalogs.queries` | done | `Select::from_shape(catalog.shape("https://…")?)` | `catalogs::catalogs_do_what_the_contract_says`, 9 |
 | `catalogs.kept` | done | a query keeps the shape it was made with | `catalogs::catalogs_do_what_the_contract_says`, 4 |
-| `catalogs.decode` | done | the same query, built with shapes of the catalog | `catalogs::catalogs_do_what_the_contract_says`, 5 |
+| `catalogs.decode` | done, 1 n/a | the same query, built with shapes of the catalog. DSL-JSON is not read back, so there is no reader to refuse a write that contradicts its mode | `catalogs::catalogs_do_what_the_contract_says`, 6 |
 | `catalogs.routing` | done | by the IRI of the shape, or of the nearest one it extends | `catalogs::catalogs_do_what_the_contract_says`, 4 |

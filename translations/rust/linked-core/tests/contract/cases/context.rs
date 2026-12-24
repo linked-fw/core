@@ -25,6 +25,15 @@ pub fn context(t: &mut Feature) {
         "path-other-shape",
         Article::select(|a| a.title()).where_(|a| a.author().name().equals(known.name())),
     );
+    let friends = |p: &PersonFields| p.friends().size();
+    t.case("path-size", names().where_(|p| friends(&p).gt(known.friends().size())));
+    t.case("path-size-first", names().where_(|_| known.friends().size().gt(1)));
+    t.case(
+        "path-size-other-shape",
+        Article::select(|a| a.title()).where_(|a| a.word_count().gt(known.friends().size())),
+    );
+    t.case("sort", names().order_by(|_| known.name()));
+    t.case("sort-computed", names().order_by(|p| p.name().equals(known.name())));
     t.case("minus", names().minus(|p| p.equals(&user)));
     t.case("inline-filter", Person::select(|p| p.friends().where_(|f| f.best_friend().equals(&user)).name()));
     t.case("update-target", Person::update(|p| p.hobby().set("Chess")).for_(&user));

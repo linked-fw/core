@@ -95,7 +95,7 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 - **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, follows no redirect and shows no token.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that gives each store the shapes of its data and writes only what changed, and catalogs of shapes read at run time.
 - One crate to add. No `unsafe`. Rust 1.88 or later.
-- Contract 1.10.5 is pinned. All of its 1,979 cases are covered. `FEATURES.md` has the list.
+- Contract 1.10.6 is pinned. All of its 2,023 cases are covered, but for two that Rust cannot say. `FEATURES.md` has the list.
 - On purpose, an update or a delete with two targets is refused, and what core would still lose without a word, such as a filter in a nested field set, is an error that says how to write it instead.
 - Not in this change: SPARQL, stores, file storage, live queries, and the server side.
 
@@ -105,11 +105,11 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 
 | | |
 | --- | --- |
-| Contract | 1.10.5, digest pinned in `contract.lock.json` |
-| Query cases with JSON | 1,051: 1,048 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
-| Refused query cases | 193: 139 errors of `to_json()`, 52 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
+| Contract | 1.10.6, digest pinned in `contract.lock.json` |
+| Query cases with JSON | 1,067: 1,064 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
+| Refused query cases | 201: 144 errors of `to_json()`, 55 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
 | Shapes cases | 179: 162 identical, 17 refused (16 at run time, 1 does not compile) |
-| Other layers | results 129, routing 69, store 113, config 52, catalogs 28, ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
+| Other layers | results 140, routing 77, store 113, config 52, catalogs 29 with one not applicable (`catalogs.decode/contradictions` is for a library that reads DSL-JSON back), ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
 | Features | 164 of 164 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
@@ -119,9 +119,9 @@ Patterns were compared with JavaScript on 20,000 random expressions and 240,000 
 
 The shapes layer was compared with core on 43,000 random shapes with odd values (empty and non-ASCII texts, IRIs that Turtle cannot shorten, large and negative numbers, nested paths): Turtle, generated constraints and hash were equal, or both refused. That found two mistakes, now fixed: of two properties with one label the first counts, and an empty IRI is written where core writes it. A sync of four declared shapes against a store with changed, unchanged and orphaned shapes sent the same queries as core; the built-in shapes come in the order of the contract, which core only has when its modules are loaded in that order.
 
-The example and some 60 other queries were run by hand against the reference server of the contract (commit 01516a5), with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
+The example and some 60 other queries were run by hand against the reference server of the contract, with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
 
-The sync of ontologies ran against that server with its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before.
+The sync of ontologies ran against that server with contract 1.10.6 and its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before.
 
 Every query in the README is compiled and run by a test, and so are the blocks above.
 
@@ -228,12 +228,12 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 88 | transactions | taken back, and a store without transactions keeps a write | `Failed`; `rollback()` is still `Ok` | `RolledBack`, as core | the rule for libraries of contract 1.10.6 |
 | 89 | transactions | one inside the function of another | independent, with a warning | refuse it | `begin()` gives no error, and a second storage may be meant. A `Transaction` itself has no `begin` |
 | 90 | remote | a user token or proof with letters outside ASCII or white space around it | not sent, as when there is none, with a warning | send it as it is | it would arrive as another. White space around the token of the program is dropped, as the contract says |
-| 91 | writes | a create with an id of its own, answered with another | an error, as for an update, but in `RemoteDataset` only, and the write may have been carried out | in every dataset; accept it | it is about another node. The routing cases of 1.10.5 have stores that answer so |
+| 91 | writes | a create with an id of its own, answered with another | an error in every dataset, as for an update; the write was carried out | accept it | it is about another node |
 | 92 | dates | a moment for a property that holds days, `birthDate = 2020-01-01T10:00Z` | refused, in data and in comparisons; midnight UTC is that day | cut the time off, as core | the caller has two facts and one would be lost |
 | 93 | shapes | which prefixes count in a path that is stored | those that are loaded, then the well-known ones the library brings (`rdf`, `rdfs`, `owl`, `sh`, `xsd`) | loaded ones only | they are written that way in declarations, and mean one thing |
 | 94 | contexts | what the error for a context without a value is | `UnresolvedContextError`, with `context()` and the words of core | an error of the dataset | the program can ask for a login |
 | 95 | shapes | `language_in` and `unique_lang` on a property that is no text | an error of the shape | recorded | they could never hold |
-| 96 | routing | the cases of 1.10.5 say `rolledBack` where a store without transactions keeps a write, and the rule for libraries says failed | the rule. The test lists the five cases by name | the cases | the coordinator of the libraries decided it, and 1.10.6 will say it in the cases |
+| 96 | routing | core says `rolledBack` where a store without transactions keeps a write | `Failed`, which the cases state as `library` since 1.10.6 | as core | the write is still there |
 | 97 | contract | the 82 cases for the sync of ontologies, which came later | listed as `later` in `FEATURES.md` until the sync was there; the word is gone with it | leave them out in silence | nobody should have taken them for done |
 | 98 | sync | an IRI that no store takes, `https://example.org/not one`, in a shape | refused before the delete of its task is sent | found by the store, after the delete | the shape would be gone |
 | 99 | catalogs | a shape extends one that the catalog lacks | it has its own properties, a warning in the log, and the store of that parent | refused, as before | contract 1.10.5 routes such shapes |
@@ -247,6 +247,7 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 107 | ontology sync | the superclasses that core also keeps in memory after a sync | not kept | the same | core needs them for its store in memory, which is not here |
 | 108 | ontology sync | the file of the words of Linked | a copy in `linked-core/data`, and a test that it is that of the contract | include it from the contract | the crate has to hold it when it is published |
 | 109 | ontology sync | case `failures/no-method` | the three reads that come before the first graph query are allowed there | a method that says whether a dataset takes graph queries | here every dataset has the method, and it refuses |
+| 110 | contract | `catalogs.decode/contradictions` | not applicable: it is about reading DSL-JSON, and nothing here does. The suite names it and `FEATURES.md` counts it | leave it out in silence | the contract asks it of libraries that decode |
 
 ### Beyond core
 
@@ -260,9 +261,8 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 
 ### Found in core and in the contract
 
-Still so in 1.10.5; what was fixed since 1.10.4 is not listed.
+Still so in 1.10.6, where the first two were run again. The third is in SPEC's list. What was fixed before is not listed.
 
-- The routing cases answer `create/with-id` with another id than the one given, and five of them say `rolledBack` where a write stays (decision 96).
 - `p.friends.pets.as(Dog)` and `p.pluralTestProp.where(…).pets.as(Dog)` fail with "Cannot read properties of null (reading 'getLeastSpecificShape')".
 - `p.bestFriend.equals(p)` and `p.bestFriend.equals(p.bestFriend.bestFriend)` fail in `JSON.stringify` with "Converting circular structure to JSON", not when they are made.
 - A filter in a nested field set, `[{friends: FieldSet.for(Person, (p) => [p.friends.where(…).name])}]`, is written with `"whereIndex":2`, the segment `name`; it is on 1. SPEC lists it under "What a library may refuse", and it is refused here.

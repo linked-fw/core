@@ -151,6 +151,15 @@ pub fn where_logic(t: &mut Feature) {
         "or-inside-and",
         names().where_(|p| p.name().equals("Moa") & (p.hobby().equals("Go") | p.hobby().equals("Chess"))),
     );
+    t.case("several-not", names().where_(|p| !p.friends().name().equals("Moa")));
+    t.case("several-some-neq", names().where_(|p| p.friends().some(|f| f.name().not_equals("Moa"))));
+    t.case("several-literals-not", names().where_(|p| !p.nick_names().equals("S")));
+    t.case("several-double-not", names().where_(|p| !!p.nick_names().equals("S")));
+    t.case("several-not-or", names().where_(|p| !(p.nick_names().equals("S") | p.name().equals("Moa"))));
+    t.case("several-not-field", Person::select(|p| p.nick_names()).where_(|p| !p.nick_names().equals("X")));
+    for case in ["boolean-property-alone", "boolean-property-last", "boolean-property-last-or"] {
+        t.no_compile(case, "a property is no condition: write `.equals(true)`");
+    }
     t.case("double-not", names().where_(|p| !!p.name().equals("Moa")));
     t.case("boolean-property", names().where_(|p| p.is_real_person() & p.name().equals("Moa")));
     t.case("boolean-property-not", names().where_(|p| !p.is_real_person()));
@@ -225,6 +234,13 @@ pub fn where_quantifiers(t: &mut Feature) {
     );
     t.case("filtered-path", names().where_(|p| players(&p).name().equals("Moa")));
     t.case("filtered-earlier", names().where_(|p| players(&p).friends().some(|f| f.name().equals("Moa"))));
+    t.case(
+        "outer-prebuilt",
+        names().where_(|p| {
+            let moa = p.name().equals("Moa");
+            p.friends().some(|f| f.friends().some(|g| g.hobby().equals("Chess") & moa.clone()))
+        }),
+    );
     t.case("outer-alone", names().where_(|p| p.friends().every(|_| p.name().equals("Moa"))));
 }
 
@@ -474,6 +490,10 @@ pub fn where_size(t: &mut Feature) {
     t.case("not", names().where_(|p| !p.friends().size().gt(1)));
     t.case("one-of", names().where_(|p| p.friends().size().one_of([1, 2])));
     t.case("not-one-of", names().where_(|p| p.friends().size().not_one_of([1, 2])));
+    t.case(
+        "one-of-member",
+        Metric::select(|m| m.counted()).where_(|m| m.counted().one_of((m.scores().size(), 7))),
+    );
     t.case("two-sizes", names().where_(|p| p.friends().size().gt(p.nick_names().size())));
     t.case("against-property", counts().where_(|m| m.scores().size().gt(m.counted())));
     t.case("argument", counts().where_(|m| m.counted().gt(m.scores().size())));

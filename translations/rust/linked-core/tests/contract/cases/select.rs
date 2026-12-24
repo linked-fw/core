@@ -311,6 +311,13 @@ pub fn select_nested_paging(t: &mut Feature) {
         "order-path",
         Person::select(|p| p.friends().select(|f| f.name()).order_by(|f| f.best_friend().name())),
     );
+    t.case(
+        "order-filtered",
+        Person::select(|p| {
+            let friends = p.friends().select(|f| f.name());
+            friends.order_by(|f| f.friends().where_(|g| g.name().equals("Moa")))
+        }),
+    );
     t.case("order-outer", Person::select(|p| p.friends().select(|f| f.name()).order_by(|_| p.name())));
     t.no_compile("limit-negative", "a limit is a u64");
 }
@@ -679,5 +686,7 @@ pub fn transactions(t: &mut Feature) {
     t.case("other-id", names().in_transaction("t-1").in_transaction("t-2"));
     t.case("empty-id", names().in_transaction(""));
     t.case("step-after", names().in_transaction("t-1").limit(3));
+    t.case("count-after", names().in_transaction("t-1").count());
+    t.case("exists-after", names().in_transaction("t-1").exists());
     t.case("target-after", Person::update(|p| p.name().set("Moa")).in_transaction("t-1").for_(entity("p1")));
 }

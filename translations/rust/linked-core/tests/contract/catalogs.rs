@@ -213,6 +213,12 @@ fn catalogs_do_what_the_contract_says() {
     println!("{} cases of catalogs", cases.len());
     let mut problems = Vec::new();
     for case in cases.iter().filter(|case| case["untyped"] != true) {
+        // Its steps are texts that contradict themselves, to be refused by a library that reads them.
+        // Here nothing reads such a text, and the builders have no way to say one of these things.
+        if case["id"] == "catalogs.decode/contradictions" {
+            println!("not expressible: {}", case["id"]);
+            continue;
+        }
         let mut run = Run::new(case);
         for (index, step) in case["steps"].as_array().expect("steps").iter().enumerate() {
             if let Err(problem) = run.step(step) {

@@ -385,19 +385,9 @@ impl Request {
         let asked = match self.kind {
             QueryKind::Select => self.text_of("subject"),
             QueryKind::Update | QueryKind::Upsert => self.text_of("targetId"),
+            QueryKind::Create => self.own_id(),
             _ => None,
         };
-        Self::check_id(asked, answer)
-    }
-
-    /// Refuses the answer to a create that gives its node an id, when it is about another node.
-    #[cfg(feature = "remote")]
-    pub(crate) fn check_created(&self, answer: &Value) -> Result<(), Misfit> {
-        let asked = if self.kind == QueryKind::Create { self.own_id() } else { None };
-        Self::check_id(asked, answer)
-    }
-
-    fn check_id(asked: Option<&str>, answer: &Value) -> Result<(), Misfit> {
         match (asked, answer.get("id").and_then(Value::as_str)) {
             (Some(asked), Some(answered)) if asked != answered => {
                 Err(Misfit::new(format!("is <{answered}>, and the query is about <{asked}>")).inside("id"))
@@ -407,7 +397,6 @@ impl Request {
     }
 
     /// The id that a create gives its node.
-    #[cfg(feature = "remote")]
     fn own_id(&self) -> Option<&str> {
         let Some(Json::Object(data)) = self.entry("data") else { return None };
         match &data.iter().find(|(key, _)| key == "__id")?.1 {
