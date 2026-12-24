@@ -338,8 +338,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
       // `f.friends.size()`) is grouped per that entity — anchor the field to
       // the argument's source alias, not the root.
       const propArg = expression.args.find((a) => a.kind === 'property_expr');
-      // The size of a filtered set counts its members: it belongs to the node the set is of.
-      const aliasArg = expression.args.find((a) => a.kind === 'alias_expr');
+      // The size of a filtered set names the select it is written in, unless that is the root's.
       sourceAlias =
         projItem.scope ??
         // A renamed count of the root's own select (`p.friends.friends.size()`) is one value per row.
@@ -347,9 +346,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
           ? rootAlias
           : propArg?.kind === 'property_expr'
           ? propArg.sourceAlias
-          : aliasArg?.kind === 'alias_expr'
-            ? (traverseMap.get(aliasArg.alias)?.from ?? rootAlias)
-            : rootAlias);
+          : rootAlias);
     } else {
       sourceAlias = rootAlias;
     }

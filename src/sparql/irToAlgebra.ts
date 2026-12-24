@@ -1070,10 +1070,11 @@ export function selectToAlgebra(
     }),
   );
 
-  const requiredTraverseTriples = traverseTriples.filter((triple) =>
-    !(triple.object.kind === 'variable' &&
-      optionalTraversalAliases.has(triple.object.name))
-  );
+  const requiredTraverseTriples = traverseTriples.filter((triple) => {
+    // The step to every node of a shape is a type triple: it binds its subject.
+    const bound = triple.object.kind === 'variable' ? triple.object : triple.subject;
+    return !(bound.kind === 'variable' && optionalTraversalAliases.has(bound.name));
+  });
 
   const nestedOptionalPropertyTriplesByAlias = new Map<string, SparqlTriple[]>();
   const topLevelOptionalPropertyTriples: SparqlTriple[] = [];
@@ -1444,18 +1445,21 @@ export function selectToAlgebra(
     if (p.kind === 'variable') projectedNames.add(p.name);
     else if (p.kind === 'aggregate' || p.kind === 'expression') projectedNames.add(p.alias);
   }
-  // A filtered set that is only counted (`p.friends.where(…).size()`) must not be: the select
-  // would group by the members it counts.
+  // A filtered set that is only counted (`p.friends.where(…).size()`) must not be, nor the nodes
+  // read only on the way to it: the select would group by the members it counts.
   const countedOnly = new Set<string>();
   for (const {expression} of query.projection) {
     if (expression.kind !== 'aggregate_expr') continue;
-    for (const arg of expression.args) if (arg.kind === 'alias_expr') countedOnly.add(arg.alias);
+    for (const arg of expression.args) if (arg.kind === 'alias_expr') markAliasAndAncestors(arg.alias, traversePatternMap, countedOnly);
   }
   for (const item of query.projection) {
-    if (item.scope) countedOnly.delete(item.scope);
-    if (item.expression.kind === 'aggregate_expr') continue;
-    const read = new Set<string>();
-    collectExpressionAliases(item.expression, read);
+    const read = new Set<string>(item.scope ? [item.scope] : []);
+    // The members a value is given on are projected, also when a count's own name was one of theirs.
+    for (let current = item.scope; current; current = traversePatternMap.get(current)?.from) {
+      aggregateRenamedAliases.delete(current);
+    }
+    if (item.expression.kind !== 'aggregate_expr') collectExpressionAliases(item.expression, read);
+    else for (const arg of item.expression.args) if (arg.kind === 'property_expr') read.add(arg.sourceAlias);
     for (const alias of read) {
       for (let current: string | undefined = alias; current; current = traversePatternMap.get(current)?.from) {
         countedOnly.delete(current);

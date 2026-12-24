@@ -211,7 +211,7 @@ function canonicalize(value: unknown, ordered = false): string {
     return ordered ? `(${items.join(',')})` : `[${items.sort().join(',')}]`;
   }
   if (value instanceof Date) return `d:${value.toISOString()}`;
-  if (isTypedLiteral(value)) return `t:${value.datatype}:${value.lexical}`;
+  if (isTypedLiteral(value)) return `t:${JSON.stringify([value.datatype, value.lexical])}`;
   if (value instanceof RegExp) return `r:${JSON.stringify(value.source)}/${value.flags}`;
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record)

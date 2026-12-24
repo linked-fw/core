@@ -435,6 +435,7 @@ export class ValueExpression<T = unknown> extends ExpressionNode {
   minus(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.minus(n)); }
   times(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.times(n)); }
   divide(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.divide(n)); }
+  power(n: number): ValueExpression<number> { return this.asValue(super.power(n)); }
   abs(): ValueExpression<number> { return this.asValue(super.abs()); }
   round(): ValueExpression<number> { return this.asValue(super.round()); }
   ceil(): ValueExpression<number> { return this.asValue(super.ceil()); }

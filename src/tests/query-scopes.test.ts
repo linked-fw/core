@@ -191,7 +191,18 @@ describe('paths that share a node', () => {
     expect(() => warned.toCount()).not.toThrow();
   });
 
+  test('the node\'s types and a set of values can be named and matched', () => {
+    const types = both(QueryBuilder.from(District).select([{path: '$type', as: 't'}, {path: 'patron.$type', as: 't'}]));
+    expect(types).not.toContain('FILTER');
+    expect(types.match(/\?a\d rdf:type \?a0__type \./g)).toHaveLength(2);
+    const byName = both(District.select((d) => [d.shops.tags.as('t'), d.name.as('t')]));
+    expect(both(District.select((d) => [d.shops.tags.as('t'), d.name.matches(d.shops.tags.as('t'))]))).toBe(byName);
+    const set = both(District.select((d) => [d.name.as('t'), d.shops.tags.matches(d.name.as('t'))]));
+    expect(set).toContain('?a1 <tag> ?a0_name');
+  });
+
   test('a path that goes on from a named one is refused', () => {
+    expect(() => District.select((d) => d.shops.as('x').owner.select((o) => o.name)).toJSON()).toThrow('goes on from it');
     expect(() => District.select((d) => d.patron.as('who').name).toJSON()).toThrow("`p.friends.as('x').select(");
     expect(() => sparql(District.select((d) => [d.shops.where((s) => s.at.gt(1)).owner.as('x'), d.patron.as('x')]))).toThrow(
       'filtered or paginated relation',
@@ -214,6 +225,18 @@ describe('filters and sizes', () => {
   test('a filtered size keeps the rows without the relation before it', () => {
     const text = both(Person.select((p) => ({n: p.bestFriend.friends.where((f) => f.name.equals('Moa')).size()})));
     expect(text).toMatch(/OPTIONAL \{ \?a0 \S*bestFriend/);
+  });
+
+  test('a filtered size through a relation is per row of its select', () => {
+    const text = both(
+      Person.select((p) => ({name: p.name, n: p.friends.friends.where((f) => f.name.equals('Moa')).size()})),
+    );
+    expect(text).toMatch(/GROUP BY \?a0 \?a0_name$/);
+    const nested = lower(
+      Person.select((p) => ({fs: p.friends.select((f) => ({n: f.bestFriend.friends.where((g) => g.name.equals('Moa')).size()}))})) as any,
+    ) as IRSelectQuery;
+    expect(nested.projection.map((p) => p.scope)).toEqual(['a1']);
+    expect(selectToSparql(nested)).toMatch(/GROUP BY \?a0 \?a1\s*$/);
   });
 
   test('the same relation under its own key and another is two sets', () => {

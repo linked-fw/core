@@ -252,13 +252,10 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (Array.isArray(fnOrLabelsOrFieldSet)) {
       const labels = fnOrLabelsOrFieldSet;
       // `$type` is a method on the proxy (the node's types), not a property label.
+      const step = (path: any, label: string) => (label === NODE_TYPE_LABEL ? path.$type() : path[label]);
       const selectFn = ((p: any) =>
         labels.map((label) =>
-          typeof label === 'object'
-            ? label.path.split('.').reduce((path, step) => path[step], p).as(label.as)
-            : label === NODE_TYPE_LABEL
-              ? p.$type()
-              : p[label],
+          typeof label === 'object' ? label.path.split('.').reduce(step, p).as(label.as) : step(p, label),
         )) as unknown as QueryBuildFn<S, any>;
       return this.clone<NewR, any>({selectFn, selectAllLabels: undefined, fieldSet: undefined});
     }

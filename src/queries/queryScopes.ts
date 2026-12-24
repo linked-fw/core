@@ -20,20 +20,27 @@
  */
 import {ExistsCondition, ExpressionNode, type PropertyRefMap} from '../expressions/ExpressionNode.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
+import {sharedState} from '../utils/sharedState.js';
 
 /** The step of a path that leaves its callback for the one around it. */
 export const OUTER = '^';
 
-/** The roots of the callbacks being evaluated, outermost first. */
-const open: object[] = [];
-/** The callbacks' parameters, beside {@link open}. */
-const parameters: unknown[] = [];
-/** The roots whose callback has returned: a path from one belongs to a query that is finished. */
-const closed = new WeakSet<object>();
-/** The root a traced path (its array of segment ids) starts at. */
-const rootOf = new WeakMap<readonly string[], object>();
-/** The callback a quantifier was written in, by its path: what the `^`s in its condition count from. */
-const writtenIn = new WeakMap<readonly string[], object>();
+/**
+ * The scopes being evaluated and where paths start, shared by every copy of core in the process: a
+ * select of one copy may hold `Shape.match()` or a path of another.
+ */
+const {open, parameters, closed, rootOf, writtenIn} = sharedState('@_linked/core', 'queryScopes', () => ({
+  /** The roots of the callbacks being evaluated, outermost first. */
+  open: [] as object[],
+  /** The callbacks' parameters, beside `open`. */
+  parameters: [] as unknown[],
+  /** The roots whose callback has returned: a path from one belongs to a query that is finished. */
+  closed: new WeakSet<object>(),
+  /** The root a traced path (its array of segment ids) starts at. */
+  rootOf: new WeakMap<readonly string[], object>(),
+  /** The callback a quantifier was written in, by its path: what the `^`s in its condition count from. */
+  writtenIn: new WeakMap<readonly string[], object>(),
+}));
 
 /** On a value that is the root of a scope, or that names its root itself: the root. A symbol, as the query proxies refuse unknown names. */
 export const SCOPE_ROOT = Symbol.for('@_linked/core/scopeRoot');

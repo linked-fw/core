@@ -40,6 +40,10 @@ export class ScopeShop extends Shape {
   get tags(): string[] {
     return [];
   }
+  @objectProperty({path: iri('staff'), shape: ScopeOwner})
+  get staff(): ShapeSet<ScopeOwner> {
+    return null;
+  }
   @objectProperty({path: iri('owner'), maxCount: 1, shape: ScopeOwner})
   get owner(): ScopeOwner {
     return null;
@@ -77,8 +81,8 @@ const districts = [
   {id: 'empty', name: 'Empty', from: 50, to: 60, shops: []},
 ];
 const shops = [
-  {id: 'bakery', name: 'Bakery', at: 3, tags: ['food', 'bread'], owner: 'ann'},
-  {id: 'books', name: 'Books', at: 12, tags: [], owner: 'bob'},
+  {id: 'bakery', name: 'Bakery', at: 3, tags: ['food', 'bread'], owner: 'ann', staff: ['ann', 'bob']},
+  {id: 'books', name: 'Books', at: 12, tags: [], owner: 'bob', staff: ['ann']},
   {id: 'cheese', name: 'Cheese', at: 15, tags: ['food'], owner: 'ann'},
   {id: 'nowhere', name: 'North', tags: ['food'], at: undefined},
 ];
@@ -106,6 +110,7 @@ export const SCOPE_DATA = (() => {
     add(s.id, `${SCOPE_NS}name`, `"${s.name}"`);
     if (s.at !== undefined) add(s.id, `${SCOPE_NS}at`, int(s.at));
     for (const tag of s.tags) add(s.id, `${SCOPE_NS}tag`, `"${tag}"`);
+    for (const o of s.staff ?? []) add(s.id, `${SCOPE_NS}staff`, `<${SCOPE_NS}${o}>`);
     if (s.owner) add(s.id, `${SCOPE_NS}owner`, `<${SCOPE_NS}${s.owner}>`);
   }
   for (const o of owners) {

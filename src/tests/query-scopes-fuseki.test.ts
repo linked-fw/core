@@ -7,6 +7,7 @@ import {afterAll, beforeAll, expect, test} from '@jest/globals';
 import {clearAllData, createTestDataset, executeSparqlQuery, loadTestData} from '../test-helpers/fuseki-test-store';
 import {describeFuseki, fusekiLive} from '../test-helpers/fuseki-live';
 import {SCOPE_DATA, SCOPE_NS, ScopeDistrict as District, ScopeOwner as Owner, ScopeShop as Shop} from '../test-helpers/scope-fixtures';
+import {Person} from '../test-helpers/query-fixtures';
 import {lower} from '../queries/lower';
 import {QueryBuilder} from '../queries/QueryBuilder';
 import type {IRSelectQuery} from '../queries/IntermediateRepresentation';
@@ -181,6 +182,28 @@ describeFuseki('queries whose scopes use each other', () => {
   test('match in a minus', async () => {
     const rows = await answer(Shop.select((s) => s.name).minus((s) => District.match(inside2(s)).some()));
     expect(rows.map((r: any) => r.id)).toEqual(['nowhere']);
+  });
+
+  test('match without a filter keeps the rows when the shape has no nodes', async () => {
+    const rows = await answer(District.select(() => ({people: Person.match().select((p) => p.name), n: Person.match().size()})));
+    expect(rows.map((r: any) => [r.id, r.people, r.n])).toEqual([['empty', [], 0], ['north', [], 0], ['south', [], 0]]);
+  });
+
+  test('a filtered size through a relation is one number per row of its select', async () => {
+    const rows = await answer(District.select((d) => ({name: d.name, n: d.shops.staff.where((o) => o.name.isDefined()).size()})));
+    expect(rows).toEqual([
+      {id: 'empty', name: 'Empty', n: 0},
+      {id: 'north', name: 'North', n: 2},
+      {id: 'south', name: 'South', n: 0},
+    ]);
+    const nested = await answer(
+      District.select((d) => ({shops: d.shops.select((s) => ({n: s.staff.where((o) => o.name.isDefined()).size()}))})),
+    );
+    expect(nested).toEqual([
+      {id: 'empty', shops: []},
+      {id: 'north', shops: [{id: 'bakery', n: 2}, {id: 'books', n: 1}]},
+      {id: 'south', shops: [{id: 'cheese', n: 0}]},
+    ]);
   });
 
   test('a filtered set is quantified as filtered', async () => {

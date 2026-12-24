@@ -331,7 +331,7 @@ export class FieldSet<R = any, Source = any> {
     w.traceResponse = traceResponse;
     w.parentSegments = parentSegments;
     w.shapeType = shapeClass;
-    const named = (source as {sharedAs?: string} | undefined)?.sharedAs;
+    const named = FieldSet.sharedNameOf(source);
     if (named) w.sharedAs = named;
     // Carry an inline `.where()` from the parent traversal chain (walked
     // leaf→root, same convention as convertTraceResult for plain paths).

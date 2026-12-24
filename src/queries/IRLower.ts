@@ -581,6 +581,14 @@ export const lowerSelectQuery = (
   const projection: IRProjectionItem[] = [];
   const resultMapEntries: IRResultMapEntry[] = [];
 
+  /** The size of a filtered set is of the select it is written in, however long the path to the set. */
+  const countScopeOf = (seed: ProjectionSeed, expression: IRExpression): {scope?: string} => {
+    if (seed.kind !== 'path' || expression.kind !== 'aggregate_expr') return {};
+    const start = seed.scopes[seed.scopes.length - 1];
+    if (start === 0 || !expression.args.some((arg) => arg.kind === 'alias_expr')) return {};
+    return {scope: aliasesAlong(seed.path.steps.slice(0, start), seed.scopes)[start]};
+  };
+
   for (const seed of projectionSeeds) {
     const key = seed.kind === 'path'
       ? (seed.key || projectionKeyFromPath(seed.path))
@@ -593,7 +601,7 @@ export const lowerSelectQuery = (
     projection.push({
       alias,
       expression,
-      ...(seed.kind === 'expression' && seed.scope ? {scope: seed.scope} : {}),
+      ...(seed.kind === 'expression' && seed.scope ? {scope: seed.scope} : countScopeOf(seed, expression)),
     });
     resultMapEntries.push({
       key,

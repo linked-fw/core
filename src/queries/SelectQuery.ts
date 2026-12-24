@@ -1884,12 +1884,17 @@ export class QueryPrimitiveSet<
     return [...this.contents.values()];
   }
 
-  //this is needed because we extend CoreSet which has a createNew method but does not expect the constructor to have arguments
   /** Name the value at the end of this path: selected paths with one name end at the same value. */
   as(name: string): this {
     return sharing(this, name);
   }
 
+  /** End at the same value as another path of the select: the name given to it with `.as()`, or that path. */
+  matches(other: string | QueryBuilderObject): this {
+    return sharing(this, sharedNameFrom(other));
+  }
+
+  //this is needed because we extend CoreSet which has a createNew method but does not expect the constructor to have arguments
   createNew(...args): this {
     return new (<any>this.constructor)(
       this.property,
