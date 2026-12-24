@@ -36,7 +36,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `select.cast` | done | `p.pets().as_::<Dog>().guard_dog_level()` | `select::select_cast`, 16 |
 | `select.type` | done | `p.types()` | `select::select_type`, 13 |
 | `select.preload` | done | `p.best_friend().preload_for(&card)`, `.preload(\|p\| p.best_friend(), &card)` | `select::select_preload`, 8 |
-| `select.target` | done | `.for_("https://…/moa")`, `.for_all([…])`, `.for_all()`, `.one()`, `Person::select_all().for_("https://…/moa")` | `select::select_target`, 32 |
+| `select.target` | done | `.for_("https://…/moa")`, `.for_all([…])`, `.for_all()`, `.one()`, `Person::select_all().for_("https://…/moa")` | `select::select_target`, 33 |
 | `select.paging` | done | `.limit(10).offset(20)` | `select::select_paging`, 8 |
 | `select.sort` | done | `.order_by(\|p\| (p.hobby(), p.name()))`, `.order_by_desc(…)` | `select::select_sort`, 20 |
 | `select.minus` | done | `.minus(\|p\| p.hobby().equals("Chess"))`, `.minus(\|p\| p.friends())`, `.minus_shape::<Employee>()` | `select::select_minus`, 14 |
@@ -149,7 +149,7 @@ Each of the 180 cases gives what the contract has, or is refused where the contr
 | `results.labels` | done | the names in `fields!`; the labels in the JSON of `select_fields` | `results::every_result_is_read`, 11 |
 | `results.nested` | done | `p.knows().name()` is a `Vec`; `p.knows().select(…)` a `Vec<Row<_>>` | `results::every_result_is_read`, 21 |
 | `results.conditions` | done | a comparison with a missing value is false, its negation true | `results::every_result_is_read`, 16 |
-| `results.rows` | done | `Vec<Row<T>>`; `Option<Row<T>>` after `for_` and `one` | `results::every_result_is_read`, 7 |
+| `results.rows` | done | `Vec<Row<T>>`; `Option<Row<T>>` after `for_` and `one` | `results::every_result_is_read`, 8 |
 | `results.grouped` | done | `Vec<T>`, without ids | `results::every_result_is_read`, 22 |
 | `results.min-max` | done | `Option` of the type of the property | `results::every_result_is_read`, 5 |
 | `results.scalars` | done | `u64`, `bool` | `results::every_result_is_read`, 13 |

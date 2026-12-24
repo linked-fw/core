@@ -424,6 +424,7 @@ pub fn select_target(t: &mut Feature) {
     t.case("after-null", names().for_(None::<&str>).for_(entity("p1")));
     t.case("one", names().one());
     t.case("one-filtered", names().where_(|p| p.equals(entity("p1"))).one());
+    t.case("one-sorted", names().order_by_desc(|p| p.name()).one());
     t.case("one-after-limit", names().limit(5).one());
     t.case("limit-after-one", names().one().limit(5));
     t.case("all-after-first", names().limit(5).one().for_all(()));

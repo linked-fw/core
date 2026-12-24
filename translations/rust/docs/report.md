@@ -95,7 +95,7 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 - **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, says when it is not known whether a write was carried out, follows no redirect and shows no token.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that gives each store the shapes of its data and writes only what changed, and catalogs of shapes read at run time.
 - One crate to add. No `unsafe`. Rust 1.88 or later.
-- Contract 1.10.7 is pinned. All of its 2,049 cases are covered, but for one that Rust cannot say and five that are only for a library that reads the JSON of queries. `FEATURES.md` has the list.
+- Contract 1.10.8 is pinned. All of its 2,051 cases are covered, but for one that Rust cannot say and five that are only for a library that reads the JSON of queries. `FEATURES.md` has the list.
 - On purpose, an update or a delete with two targets is refused, and what core would still lose without a word, such as a filter in a nested field set, is an error that says how to write it instead.
 - Not in this change: SPARQL, stores, file storage, live queries, and the server side.
 
@@ -105,11 +105,11 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 
 | | |
 | --- | --- |
-| Contract | 1.10.7, digest pinned in `contract.lock.json` |
-| Query cases with JSON | 1,074: 1,071 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
+| Contract | 1.10.8, digest pinned in `contract.lock.json` |
+| Query cases with JSON | 1,075: 1,072 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
 | Refused query cases | 201: 144 errors of `to_json()`, 55 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
 | Shapes cases | 180: 163 identical, 17 refused (16 at run time, 1 does not compile) |
-| Other layers | results 146, routing 82, store 116, config 52, catalogs 33 with five not applicable (in `catalogs.decode`, `contradictions`, `null-members`, `unknown-op`, `context-path` and `context-path-malformed` are for a library that reads DSL-JSON back), ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
+| Other layers | results 147, routing 82, store 116, config 52, catalogs 33 with five not applicable (in `catalogs.decode`, `contradictions`, `null-members`, `unknown-op`, `context-path` and `context-path-malformed` are for a library that reads DSL-JSON back), ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
 | Features | 164 of 164 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
@@ -121,7 +121,7 @@ The shapes layer was compared with core on 43,000 random shapes with odd values 
 
 The example and some 60 other queries were run by hand against the reference server of the contract, with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
 
-The sync of ontologies ran against that server with contract 1.10.7 and its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before.
+The sync of ontologies ran against that server with contract 1.10.8 and its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before.
 
 Every query in the README is compiled and run by a test, and so are the blocks above.
 
@@ -269,7 +269,7 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 
 ### Found in core and in the contract
 
-Still so in 1.10.7, where the first two were run again. The third is in SPEC's list. What was fixed before is not listed.
+Still so in 1.10.8, where the first two were run again. The third is in SPEC's list. What was fixed before is not listed.
 
 - `p.friends.pets.as(Dog)` and `p.pluralTestProp.where(…).pets.as(Dog)` fail with "Cannot read properties of null (reading 'getLeastSpecificShape')".
 - `p.bestFriend.equals(p)` and `p.bestFriend.equals(p.bestFriend.bestFriend)` fail in `JSON.stringify` with "Converting circular structure to JSON", not when they are made.
