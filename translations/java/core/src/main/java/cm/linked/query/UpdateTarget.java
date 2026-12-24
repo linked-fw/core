@@ -4,6 +4,7 @@ import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.MutationModel;
 import cm.linked.wire.MutationModel.Data;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Changes that still need to know which nodes they are for.
@@ -19,32 +20,52 @@ public final class UpdateTarget<T, N extends NodePath<N>> {
     private final Function<Route, N> model;
     private final Data.Description changes;
 
-    UpdateTarget(ShapeDefinition shape, Class<T> rowType, Function<Route, N> model, NodeData<?> changes) {
+    /** What is wrong with the changes, or {@code null}. */
+    private final RuntimeException refusal;
+
+    UpdateTarget(
+            ShapeDefinition shape,
+            Class<T> rowType,
+            Function<Route, N> model,
+            Supplier<? extends NodeData<?>> changes) {
         this.shape = shape;
         this.rowType = rowType;
         this.model = model;
-        this.changes = DataTerms.partial(Checks.given(changes, "The data"));
+        Data.Description read = null;
+        RuntimeException wrong = null;
+        try {
+            read = DataTerms.partial(Checks.given(changes.get(), "The data"));
+        } catch (RuntimeException e) {
+            wrong = e;
+        }
+        this.changes = read;
+        this.refusal = wrong;
     }
 
     /** Changes one node. */
     public Mutation<T> forId(NodeReference id) {
-        return new Mutation<>(
-                new MutationModel(
-                        "update",
-                        shape,
-                        "for",
-                        changes,
-                        Ids.target(Checks.given(id, "The id")),
-                        null,
-                        false,
-                        null,
-                        null),
-                Mutation.written(rowType));
+        return Mutation.attempt("update", shape, () -> {
+            if (refusal != null) {
+                throw refusal;
+            }
+            return new Mutation<>(
+                    new MutationModel(
+                            "update",
+                            shape,
+                            "for",
+                            changes,
+                            Ids.target(Checks.given(id, "The id")),
+                            null,
+                            false,
+                            null,
+                            null),
+                    Mutation.written(rowType));
+        });
     }
 
     /** Changes one node; the id is a full IRI or a prefixed name. */
     public Mutation<T> forId(String id) {
-        return forId(Ids.reference(id));
+        return Mutation.attempt("update", shape, () -> forId(Ids.reference(id)));
     }
 
     /** Changes every node that meets a condition. */
@@ -54,6 +75,6 @@ public final class UpdateTarget<T, N extends NodePath<N>> {
 
     /** Changes every node of the shape. */
     public ConditionalMutation<N, Void> forAll() {
-        return ConditionalMutation.ofAll("update", "forAll", shape, changes, model, answer -> null);
+        return ConditionalMutation.ofAll("update", "forAll", shape, changes, model, answer -> null, refusal);
     }
 }

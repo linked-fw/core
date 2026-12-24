@@ -12,10 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import cm.linked.conformance.TestServer;
 import cm.linked.conformance.TestServer.Answer;
 import cm.linked.fixtures.notes.Topic_;
+import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.AnswerException;
+import cm.linked.query.Linked;
+import cm.linked.query.Mutation;
 import cm.linked.query.Query;
 import cm.linked.query.Row;
 import cm.linked.shape.ShapeSync;
@@ -29,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -295,6 +299,10 @@ class RemoteDatasetTest {
         "408, ''",
         "524, ''",
         "504, '{\"error\":\"gateway\"}'",
+        "503, '<html>Service Unavailable</html>'",
+        "503, ''",
+        "500, '{}'",
+        "500, '\"Internal Server Error\"'",
         "200, ''",
         "200, '<html>'",
         "0, 'HTTP/1.1 200 OK\r\ncon'"
@@ -496,6 +504,91 @@ class RemoteDatasetTest {
             assertThrows(IllegalStateException.class, transaction::commit);
             assertEquals(Transaction.State.UNKNOWN, transaction.state());
         }
+    }
+
+    /** Only an error in the words of the server says that nothing was done. */
+    @Test
+    void believesTheServerWhenItRefuses() {
+        for (String body : List.of("{\"error\":\"The store is busy\"}", "<html>busy</html>")) {
+            boolean ofTheServer = body.startsWith("{");
+            try (TestServer server = TestServer.answering(503, body)) {
+                RemoteDatasetException problem =
+                        assertThrows(RemoteDatasetException.class, () -> Person_.create(p -> p.name("Moa"))
+                                .exec(new RemoteDataset(server.url())));
+                assertEquals(!ofTheServer, problem.mayHaveBeenDone());
+                assertEquals(!ofTheServer, problem.getMessage().contains("read it back"), problem.getMessage());
+            }
+        }
+    }
+
+    /** Also when the code catches what went wrong: a transaction without one of its writes is not what was asked for. */
+    @Test
+    void doesNotCommitWithoutARefusedWrite() {
+        List<Function<Transaction, Object>> refused = List.of(
+                tx -> Person_.create(p -> p.name("Moa").bestFriend(Dog_.data().guardDogLevel(1)))
+                        .exec(tx),
+                tx -> Person_.create(p -> p.name("Moa").add("name")).exec(tx),
+                tx -> Person_.create(p -> p.bestFriend(Linked.iri("unknown:moa")))
+                        .exec(tx),
+                tx -> Person_.update(p -> p.name("Moa")).forId("unknown:moa").exec(tx),
+                tx -> Person_.update(p -> p.set("none", 1)).forAll().exec(tx),
+                tx -> Person_.upsert(p -> p.set("none", 1)).forId("urn:a").exec(tx),
+                tx -> Person_.delete("unknown:moa").exec(tx),
+                tx -> Person_.delete(List.of()).exec(tx),
+                tx -> Person_.deleteWhere(p -> p.name.eq((String) null)).exec(tx));
+        for (int i = 0; i < refused.size(); i++) {
+            Function<Transaction, Object> write = refused.get(i);
+            try (TestServer server = inTransactions()) {
+                LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
+                TransactionEndedException problem = assertThrows(
+                        TransactionEndedException.class,
+                        () -> LinkedStorage.transaction(tx -> {
+                            Person_.create(p -> p.name("Moa")).exec(tx);
+                            assertThrows(RuntimeException.class, () -> write.apply(tx));
+                            assertEquals(Transaction.State.ROLLED_BACK, tx.state());
+                        }),
+                        "write " + i);
+                assertTrue(problem.getCause() instanceof RuntimeException, problem::getMessage);
+                Transaction own = LinkedStorage.begin();
+                assertThrows(RuntimeException.class, () -> write.apply(own));
+                assertThrows(TransactionEndedException.class, own::commit);
+                assertEquals(
+                        List.of(),
+                        server.requests.stream()
+                                .filter(request -> request.path().endsWith("/commit"))
+                                .toList());
+            }
+        }
+    }
+
+    /** What is wrong says so once, wherever the write is used. */
+    @Test
+    void sendsNoRefusedWrite() {
+        try (TestServer server = TestServer.answering(200, "null")) {
+            RemoteDataset dataset = new RemoteDataset(server.url());
+            Mutation<?> write = Person_.create(p -> p.name("Moa").set("none", 1));
+            assertThrows(IllegalArgumentException.class, write::toJson);
+            assertThrows(IllegalArgumentException.class, () -> write.exec(dataset));
+            assertThrows(IllegalArgumentException.class, () -> write.inTransaction("t-1")
+                    .toJson());
+            assertTrue(
+                    assertThrows(CompletionException.class, () -> write.execAsync(dataset)
+                                            .join())
+                                    .getCause()
+                            instanceof IllegalArgumentException);
+            assertEquals(List.of(), server.requests);
+        }
+    }
+
+    private static TestServer inTransactions() {
+        return new TestServer(request -> new Answer(
+                200,
+                Map.of(),
+                request.path().endsWith("ping")
+                        ? "{\"supports\":[\"transactions\"]}"
+                        : request.path().endsWith("beginTransaction")
+                                ? "\"t-1\""
+                                : request.path().endsWith("createQuery") ? "{\"id\":\"urn:p1\"}" : "null"));
     }
 
     /** In a dataset without transactions a write stays, and the state must not say that it was taken back. */

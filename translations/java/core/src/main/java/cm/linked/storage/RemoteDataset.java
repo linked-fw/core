@@ -557,7 +557,7 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
                 message += " A data server does not let a client replace a stored shape, so ShapeSync cannot write "
                         + "through one. Use ShapeGraphSync.";
             }
-            if (RemoteDatasetException.isGateway(status)) {
+            if (RemoteDatasetException.isUnknown(status, own != null)) {
                 message += outcome();
             }
             if (status == 401 || status == 403) {

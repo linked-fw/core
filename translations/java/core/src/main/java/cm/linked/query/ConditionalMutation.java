@@ -8,7 +8,8 @@ import cm.linked.wire.Term;
 import java.util.function.Function;
 
 /**
- * An update or a delete of every node of a shape, or of those that meet a condition.
+ * An update or a delete of every node of a shape, or of those that meet a condition. What is wrong with it is thrown when
+ * it is executed or written as JSON, as for a {@link Mutation}.
  *
  * @param <N> the generated model of one node
  * @param <R> what the answer is read as; nothing says which nodes were changed
@@ -19,10 +20,15 @@ public final class ConditionalMutation<N extends NodePath<N>, R> extends Query<R
     private final MutationModel mutation;
     private final Function<Object, R> reader;
 
-    private ConditionalMutation(Function<Route, N> model, MutationModel mutation, Function<Object, R> reader) {
+    /** What is wrong with it, or {@code null}. */
+    private final RuntimeException refusal;
+
+    private ConditionalMutation(
+            Function<Route, N> model, MutationModel mutation, Function<Object, R> reader, RuntimeException refusal) {
         this.model = model;
         this.mutation = mutation;
         this.reader = reader;
+        this.refusal = refusal;
     }
 
     /** A change of every node, until {@link #where} says of which. */
@@ -32,15 +38,34 @@ public final class ConditionalMutation<N extends NodePath<N>, R> extends Query<R
             ShapeDefinition shape,
             MutationModel.Data.Description changes,
             Function<Route, N> model,
-            Function<Object, R> reader) {
+            Function<Object, R> reader,
+            RuntimeException refusal) {
         return new ConditionalMutation<>(
-                model, new MutationModel(operation, shape, mode, changes, null, null, false, null, null), reader);
+                model,
+                new MutationModel(operation, shape, mode, changes, null, null, false, null, null),
+                reader,
+                refusal);
     }
 
     /** Only for the nodes that meet a condition. A second one is added: both must hold. */
     public ConditionalMutation<N, R> where(Function<? super N, ? extends Condition> condition) {
-        Term added = Terms.condition(condition, model.apply(Route.start(mutation.shape())));
-        return new ConditionalMutation<>(model, mutation.withWhere(Terms.both(mutation.where(), added)), reader);
+        if (refusal != null) {
+            return this;
+        }
+        try {
+            Term added = Terms.condition(condition, model.apply(Route.start(mutation.shape())));
+            return new ConditionalMutation<>(
+                    model, mutation.withWhere(Terms.both(mutation.where(), added)), reader, null);
+        } catch (RuntimeException e) {
+            return new ConditionalMutation<>(model, mutation, reader, e);
+        }
+    }
+
+    @Override
+    void checkReadable() {
+        if (refusal != null) {
+            throw refusal;
+        }
     }
 
     @Override
@@ -55,12 +80,13 @@ public final class ConditionalMutation<N extends NodePath<N>, R> extends Query<R
 
     @Override
     public String toJson() {
+        checkReadable();
         return Encoder.encode(mutation);
     }
 
     @Override
     ConditionalMutation<N, R> withTransactionId(String id) {
-        return new ConditionalMutation<>(model, mutation.withTransactionId(id), reader);
+        return new ConditionalMutation<>(model, mutation.withTransactionId(id), reader, refusal);
     }
 
     @Override

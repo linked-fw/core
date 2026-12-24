@@ -78,7 +78,8 @@ final class BikeShop {
 
     void refuseAWrongPostcode() {
         try {
-            Customer_.create(c -> c.name("J").address(a -> a.street("Kade 2").postcode("1011")));
+            Customer_.create(c -> c.name("J").address(a -> a.street("Kade 2").postcode("1011")))
+                    .exec();
         } catch (InvalidDataException e) {
             out.println(e.getMessage());
         }

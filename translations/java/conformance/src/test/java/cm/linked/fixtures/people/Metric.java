@@ -1,5 +1,6 @@
 package cm.linked.fixtures.people;
 
+import cm.linked.ontology.Xsd;
 import cm.linked.shape.LinkedShape;
 import cm.linked.shape.LiteralProperty;
 import cm.linked.shape.Shape;
@@ -16,7 +17,7 @@ public interface Metric extends Shape {
     @LiteralProperty(path = "https://example.org/props/metricRating")
     Double rating();
 
-    @LiteralProperty(path = "https://example.org/props/metricViews")
+    @LiteralProperty(path = "https://example.org/props/metricViews", datatype = Xsd.long_)
     Long views();
 
     @LiteralProperty(path = "https://example.org/props/metricCount")

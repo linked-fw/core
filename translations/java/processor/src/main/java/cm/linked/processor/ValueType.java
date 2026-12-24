@@ -45,18 +45,19 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
     static final String SHAPE = "cm.linked.shape.Shape";
     private static final String XSD = "http://www.w3.org/2001/XMLSchema#";
 
+    /** One datatype for each kind, whatever its size, as other languages have fewer types for the same shape. */
     private static final Map<String, String> NUMBERS = Map.ofEntries(
             Map.entry("byte", "integer"),
             Map.entry("short", "integer"),
             Map.entry("int", "integer"),
-            Map.entry("long", "long"),
-            Map.entry("float", "float"),
+            Map.entry("long", "integer"),
+            Map.entry("float", "double"),
             Map.entry("double", "double"),
             Map.entry("java.lang.Byte", "integer"),
             Map.entry("java.lang.Short", "integer"),
             Map.entry("java.lang.Integer", "integer"),
-            Map.entry("java.lang.Long", "long"),
-            Map.entry("java.lang.Float", "float"),
+            Map.entry("java.lang.Long", "integer"),
+            Map.entry("java.lang.Float", "double"),
             Map.entry("java.lang.Double", "double"),
             Map.entry("java.math.BigInteger", "integer"),
             Map.entry("java.math.BigDecimal", "decimal"));

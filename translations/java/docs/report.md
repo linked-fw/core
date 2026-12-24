@@ -125,7 +125,7 @@ void showWorkload() {
 }
 ```
 
-**5. Write.** Data is checked before it is sent, and the exception lists every problem.
+**5. Write.** `exec()` checks the data before it sends anything, and the exception lists every problem.
 
 ```java
 Ref register() {
@@ -146,7 +146,8 @@ void changeAndDelete(Ref customer) {
 
 void refuseAWrongPostcode() {
     try {
-        Customer_.create(c -> c.name("J").address(a -> a.street("Kade 2").postcode("1011")));
+        Customer_.create(c -> c.name("J").address(a -> a.street("Kade 2").postcode("1011")))
+                .exec();
     } catch (InvalidDataException e) {
         out.println(e.getMessage());
     }
@@ -226,6 +227,9 @@ Start reading at `README.md`, then `FEATURES.md`.
 | A value of the core that Java cannot tell from another | refused, with what to write instead |
 | A row read back or made | is a node wherever an id goes |
 | A write of many | an update gives nothing, a delete a `DeleteResult` |
+| A wrong write | throws when it is executed or written as JSON, not where it is made, so that a transaction hears of it: caught or not, the transaction rolls back. A read or a graph query that is wrong throws where it is made |
+| Numbers of Java without a counterpart elsewhere | `long` is `xsd:integer` and `float` is `xsd:double`, so that programs in several languages agree on a shape; `datatype` says another |
+| A 5xx without an error in the words of the server | unknown whether it was done, as for a gateway |
 | A computed value in an answer to a write | `null` |
 | A set changed by adding | read as `Changed(added, removed)` |
 | The answer to a write | must have the ids that were asked for |

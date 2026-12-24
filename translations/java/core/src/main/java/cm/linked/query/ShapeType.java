@@ -8,6 +8,7 @@ import cm.linked.wire.SelectModel;
 import java.util.Collection;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * A shape as a value: {@code Person_.SHAPE}. It is what casts and {@code minus} take, and it starts the same queries as
@@ -112,63 +113,80 @@ public final class ShapeType<T, N extends NodePath<N>, S extends NodeSetPath<N, 
 
     /** Creates a node: {@code create(p -> p.name("Moa").bestFriend(moa))}. */
     public Mutation<T> create(Function<? super D, ? extends D> describe) {
-        return create(Checks.<D, D>call(describe, data(), "The data"));
+        return Mutation.attempt("create", definition, () -> create(Checks.<D, D>call(describe, data(), "The data")));
     }
 
     /** Creates a node. */
     public Mutation<T> create(D node) {
-        return Mutation.create(checkMutable(), node, rowType);
+        return Mutation.attempt("create", definition, () -> Mutation.create(checkMutable(), node, rowType));
     }
 
     /** Changes nodes; name them next with {@code forId}, {@code where} or {@code forAll}. */
     public UpdateTarget<T, N> update(Function<? super D, ? extends D> describe) {
-        return update(Checks.<D, D>call(describe, data(), "The data"));
+        return updateWith(() -> Checks.<D, D>call(describe, data(), "The data"));
     }
 
     /** Changes nodes, computing from what they have now: {@code update((m, old) -> m.count(old.count.plus(1)))}. */
     public UpdateTarget<T, N> update(BiFunction<? super D, ? super N, ? extends D> describe) {
-        return update(Checks.given(describe, "The data").apply(data(), node(Route.start(definition))));
+        return updateWith(() -> Checks.given(describe, "The data").apply(data(), node(Route.start(definition))));
     }
 
     /** Changes nodes. */
     public UpdateTarget<T, N> update(D changes) {
-        return new UpdateTarget<>(checkMutable(), rowType, node, changes);
+        return updateWith(() -> changes);
+    }
+
+    private UpdateTarget<T, N> updateWith(Supplier<? extends D> changes) {
+        return new UpdateTarget<>(definition, rowType, node, () -> {
+            checkMutable();
+            return changes.get();
+        });
     }
 
     /** Changes a node, or creates it when it does not exist; name it next with {@code forId}. */
     public UpsertTarget<T> upsert(Function<? super D, ? extends D> describe) {
-        return upsert(Checks.<D, D>call(describe, data(), "The data"));
+        return upsertWith(() -> Checks.<D, D>call(describe, data(), "The data"));
     }
 
     /** Changes a node, or creates it when it does not exist, computing from what it has now. */
     public UpsertTarget<T> upsert(BiFunction<? super D, ? super N, ? extends D> describe) {
-        return upsert(Checks.given(describe, "The data").apply(data(), node(Route.start(definition))));
+        return upsertWith(() -> Checks.given(describe, "The data").apply(data(), node(Route.start(definition))));
     }
 
     /** Changes a node, or creates it when it does not exist. */
     public UpsertTarget<T> upsert(D changes) {
-        return new UpsertTarget<>(checkMutable(), rowType, changes);
+        return upsertWith(() -> changes);
+    }
+
+    private UpsertTarget<T> upsertWith(Supplier<? extends D> changes) {
+        return new UpsertTarget<>(definition, rowType, () -> {
+            checkMutable();
+            return changes.get();
+        });
     }
 
     /** Deletes nodes. */
     public Mutation<DeleteResult> delete(NodeReference first, NodeReference... more) {
-        return Mutation.delete(checkMutable(), first, more);
+        return Mutation.attempt("delete", definition, () -> Mutation.delete(checkMutable(), first, more));
     }
 
     /** Deletes nodes; the ids are full IRIs or prefixed names. */
     public Mutation<DeleteResult> delete(String first, String... more) {
-        return Mutation.delete(checkMutable(), Ids.reference(first), Ids.references(more));
+        return Mutation.attempt(
+                "delete",
+                definition,
+                () -> Mutation.delete(checkMutable(), Ids.reference(first), Ids.references(more)));
     }
 
     /** Deletes the nodes in a collection, which must not be empty. */
     public Mutation<DeleteResult> delete(Collection<? extends NodeReference> ids) {
-        return Mutation.delete(checkMutable(), ids);
+        return Mutation.attempt("delete", definition, () -> Mutation.delete(checkMutable(), ids));
     }
 
     /** Deletes every node of this shape. */
     public ConditionalMutation<N, DeleteResult> deleteAll() {
         return ConditionalMutation.ofAll(
-                "delete", "all", checkMutable(), null, this::node, answer -> DeleteResult.read(answer, null));
+                "delete", "all", checkMutable(), null, this::node, answer -> DeleteResult.read(answer, null), null);
     }
 
     /** Deletes the nodes that meet a condition. */

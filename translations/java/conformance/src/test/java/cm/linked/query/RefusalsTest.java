@@ -21,9 +21,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -32,9 +32,19 @@ class RefusalsTest {
 
     private static final FieldSet CARD = FieldSet.of(Person_.SHAPE, "name");
 
-    private static void refused(String part, Executable query) {
-        String message = assertThrows(RuntimeException.class, query).getMessage();
+    /** A write says what is wrong when it is used, anything else when it is made. */
+    private static void refused(String part, Supplier<?> query) {
+        String message = assertThrows(RuntimeException.class, () -> {
+                    if (query.get() instanceof Query<?> made && isWrite(made)) {
+                        made.toJson();
+                    }
+                })
+                .getMessage();
         assertTrue(message.contains(part), message);
+    }
+
+    private static boolean isWrite(Query<?> query) {
+        return query instanceof Mutation || query instanceof ConditionalMutation;
     }
 
     @Test
@@ -98,7 +108,7 @@ class RefusalsTest {
     void putsNoPathInANameOrAnId() {
         Context user = Context.named("user");
         String shape = "urn:" + Person_.SHAPE;
-        for (Executable query : List.<Executable>of(
+        for (Supplier<?> query : List.<Supplier<?>>of(
                 () -> Person_.select(p -> p.name.as("n" + p.hobby)),
                 () -> Person_.select(p -> p.bestFriend().as("of " + p)),
                 () -> Linked.ref("urn:" + user),
@@ -193,7 +203,7 @@ class RefusalsTest {
     @Test
     void keepsAContextOrRefusesIt() {
         Person_.Node user = Context.named("user").as(Person_.SHAPE);
-        for (Executable query : List.<Executable>of(
+        for (Supplier<?> query : List.<Supplier<?>>of(
                 () -> user.friends().some(f -> f.name.eq("Moa")),
                 () -> user.friends().every(f -> f.name.eq("Moa")),
                 () -> user.friends().eq(Ref.of("urn:a")))) {
@@ -340,7 +350,8 @@ class RefusalsTest {
                     () -> Person_.update(p -> p.hobby("x")).where(condition).toJson(),
                     which);
         }
-        assertThrows(RuntimeException.class, () -> Metric_.deleteWhere(m -> m.joinedOn.lt(noDay)));
-        assertThrows(RuntimeException.class, () -> Person_.deleteWhere(null));
+        assertThrows(RuntimeException.class, () -> Metric_.deleteWhere(m -> m.joinedOn.lt(noDay))
+                .toJson());
+        assertThrows(RuntimeException.class, () -> Person_.deleteWhere(null).toJson());
     }
 }

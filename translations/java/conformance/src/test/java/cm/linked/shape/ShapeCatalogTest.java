@@ -44,9 +44,15 @@ class ShapeCatalogTest {
                 "{\"v\":\"" + cm.linked.Contract.WIRE_VERSION + "\",\"op\":\"create\",\"shape\":\"" + TASK
                         + "\",\"data\":{\"title\":\"Abc\"}}",
                 MAIN.shape(TASK).create(t -> t.set("title", "Abc")).toJson());
-        assertThrows(InvalidDataException.class, () -> MAIN.shape(TASK).create(t -> t.set("title", "abcdef")));
-        assertThrows(InvalidDataException.class, () -> MAIN.shape(TASK).create(t -> t.set("title", "a1")));
-        assertThrows(InvalidDataException.class, () -> MAIN.shape(TASK).create(t -> t));
+        assertThrows(
+                InvalidDataException.class,
+                () -> MAIN.shape(TASK).create(t -> t.set("title", "abcdef")).toJson());
+        assertThrows(
+                InvalidDataException.class,
+                () -> MAIN.shape(TASK).create(t -> t.set("title", "a1")).toJson());
+        assertThrows(
+                InvalidDataException.class,
+                () -> MAIN.shape(TASK).create(t -> t).toJson());
     }
 
     @Test

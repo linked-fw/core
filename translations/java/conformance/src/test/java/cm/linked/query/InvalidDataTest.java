@@ -16,14 +16,16 @@ import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeRegistry;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 
 /** What is said about data that does not fit its shape. */
 class InvalidDataTest {
 
-    private static InvalidDataException refusal(Executable write) {
-        return assertThrows(InvalidDataException.class, write);
+    /** What is wrong is said when the write is used, so that a transaction hears of it. */
+    private static InvalidDataException refusal(Supplier<Mutation<?>> write) {
+        Mutation<?> made = write.get();
+        return assertThrows(InvalidDataException.class, made::toJson);
     }
 
     @Test
@@ -59,21 +61,23 @@ class InvalidDataTest {
     @Test
     void refusesNumbersThatWouldChange() {
         String message = assertThrows(
-                        IllegalArgumentException.class, () -> Metric_.create(m -> m.views(9007199254740993L)))
+                        IllegalArgumentException.class,
+                        () -> Metric_.create(m -> m.views(9007199254740993L)).toJson())
                 .getMessage();
         assertTrue(message.contains("9007199254740993") && message.contains("views"), message);
     }
 
     @Test
     void doesNotClearWhatIsRequired() {
-        String message =
-                refusal(() -> Section_.update(s -> s.heading((String) null))).getMessage();
+        String message = refusal(
+                        () -> Section_.update(s -> s.heading((String) null)).forId("urn:s"))
+                .getMessage();
         assertTrue(message.contains("'heading' is required and cannot be cleared"), message);
-        for (Executable write : List.<Executable>of(
-                () -> Section_.update(s -> s.unsetHeading()),
-                () -> Section_.update(s -> s.unset("heading")),
+        for (Supplier<Mutation<?>> write : List.<Supplier<Mutation<?>>>of(
+                () -> Section_.update(s -> s.unsetHeading()).forId("urn:s"),
+                () -> Section_.update(s -> s.unset("heading")).forId("urn:s"),
                 () -> Section_.create(s -> s.unsetHeading()),
-                () -> Section_.upsert(s -> s.unsetHeading()))) {
+                () -> Section_.upsert(s -> s.unsetHeading()).forId("urn:s"))) {
             assertEquals(message, refusal(write).getMessage());
         }
         assertTrue(message.contains("forceUnset(\"heading\")"), message);

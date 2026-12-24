@@ -125,7 +125,7 @@ void showWorkload() {
 }
 ```
 
-**5. Write.** Data is checked before it is sent, and the exception lists every problem.
+**5. Write.** `exec()` checks the data before it sends anything, and the exception lists every problem.
 
 ```java
 Ref register() {
@@ -146,7 +146,8 @@ void changeAndDelete(Ref customer) {
 
 void refuseAWrongPostcode() {
     try {
-        Customer_.create(c -> c.name("J").address(a -> a.street("Kade 2").postcode("1011")));
+        Customer_.create(c -> c.name("J").address(a -> a.street("Kade 2").postcode("1011")))
+                .exec();
     } catch (InvalidDataException e) {
         out.println(e.getMessage());
     }
@@ -353,6 +354,19 @@ public interface Person extends Shape {
 }
 ```
 
+| Java type | Datatype |
+| --- | --- |
+| `String` | none, or the one that `datatype` gives |
+| `int`, `long`, `short`, `byte`, their classes, `BigInteger` | `xsd:integer` |
+| `double`, `float`, their classes | `xsd:double` |
+| `BigDecimal` | `xsd:decimal` |
+| `boolean`, `Boolean` | `xsd:boolean` |
+| `Instant`, `OffsetDateTime`, `ZonedDateTime` | `xsd:dateTime` |
+| `LocalDate` | `xsd:date` |
+
+These are the ones that shapes in other languages have too, so that programs in several can keep one shape between them. Another
+one is said with `datatype`: `@LiteralProperty(path = Schema.views, datatype = Xsd.long_)`.
+
 A shape can extend another one, and narrow what it inherits:
 
 ```java
@@ -466,7 +480,7 @@ gave is in a message or a log. Make one for a server and keep it; `close()` ends
 | `RemoteDatasetUnreachableException` | No answer, or half of one. |
 | `RemoteDatasetUnauthorizedException` | The server does not know you (401) or does not allow it (403). |
 | `RemoteDatasetException` | The server refuses the query. `status()`, `code()` and `detail()` say why. |
-| any of these, with `mayHaveBeenDone()` | The request was sent and no answer of the server itself came back. **A write may have been carried out**: read it back before you repeat it. When the connection was refused it is `false`. |
+| any of these, with `mayHaveBeenDone()` | The request was sent and no answer of the server itself came back: nothing, half of it, an error page of something in between. **A write may have been carried out**: read it back before you repeat it. When the connection was refused it is `false`. |
 | `AnswerException` | The answer does not fit the query. `field()` names what is wrong. An answer that is missing is never read as an empty one, and one to a write must be about the nodes that you asked for. After a write it does not mean that nothing was written. |
 
 **What a data server does differently** from a store you own:
@@ -492,6 +506,8 @@ with a transaction of its own.
 
 - **Do not forget `tx`.** `exec()` inside the block is not part of the transaction. The log warns about it when it is on the
   same thread.
+- **A write that fails or is refused ends the transaction**, also when your code catches the exception: `commit()` then throws,
+  and nothing is kept. That is why wrong data is an error in `exec`, and not where you describe it.
 - **In a dataset without transactions the queries run at once** and stay, also when a later one fails. A warning says so
   the first time, and after a rollback `state()` is `FAILED`, not `ROLLED_BACK`, when a write stayed. Whether a server has
   them is what its `ping` says.

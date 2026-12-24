@@ -3,7 +3,10 @@ package cm.linked.query;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** Data does not fit its shape. The message names everything that is wrong, one problem per line. */
+/**
+ * Data does not fit its shape. The message names everything that is wrong, one problem per line. A write throws it when it
+ * is executed or written as JSON.
+ */
 public final class InvalidDataException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;

@@ -31,7 +31,7 @@ public abstract class Query<R> {
 
     static {
         Internals.connect(
-                query -> ((Mutation<?>) query).mutation.data(),
+                query -> ((Mutation<?>) query).model().data(),
                 query -> ((Mutation<?>) query).keepingIncoming(),
                 (query, answer) -> ((Query<?>) query).read(answer));
     }
@@ -109,8 +109,8 @@ public abstract class Query<R> {
      * @throws UnsupportedOperationException when the dataset does not know something the query needs
      */
     public R exec(Dataset dataset) {
-        checkSupported(dataset);
         checkReadable();
+        checkSupported(dataset);
         ContextValues contexts = ContextValues.of(this);
         return contexts.run(() -> {
             // The dataset may look up shapes of its own, which have nothing to do with the catalog this runs in.
@@ -162,8 +162,8 @@ public abstract class Query<R> {
         if (later == null || !canStart(dataset)) {
             return onAnotherThread(() -> exec(dataset));
         }
-        checkSupported(dataset);
         checkReadable();
+        checkSupported(dataset);
         ContextValues contexts = ContextValues.of(this);
         Object started = contexts.run(() -> ShapeCatalog.withShapeCatalog(null, () -> send(later)));
         if (contexts.notReady()) {
@@ -193,7 +193,7 @@ public abstract class Query<R> {
     /** Hands the query to the method of the dataset for this kind. */
     abstract Object send(Dataset dataset);
 
-    /** Refuses a query whose answer could not be read, before it is sent. */
+    /** Refuses a query that is wrong, or whose answer could not be read, before it is sent. */
     void checkReadable() {}
 
     /** Reads the answer. */

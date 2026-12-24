@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import cm.linked.ontology.Xsd;
 import cm.linked.processor.Compiler.Problem;
 import cm.linked.processor.Compiler.Result;
 import java.util.List;
@@ -71,6 +72,46 @@ class ProcessorTest {
         assertTrue(model.contains("public final DateTimePath<LocalDate> born;"), model);
         assertTrue(model.contains("public final ListPath tags;"), model);
         assertTrue(model.contains("Thing_.NodeSet parts()"), model);
+    }
+
+    /** The other languages have one type for whole numbers and one for the rest, and the shapes must be the same. */
+    @Test
+    void givesNumbersOneDatatypeForEachKind() {
+        Map<String, String> datatypes = Map.ofEntries(
+                Map.entry("byte", "integer"),
+                Map.entry("short", "integer"),
+                Map.entry("int", "integer"),
+                Map.entry("long", "integer"),
+                Map.entry("Byte", "integer"),
+                Map.entry("Short", "integer"),
+                Map.entry("Integer", "integer"),
+                Map.entry("Long", "integer"),
+                Map.entry("java.math.BigInteger", "integer"),
+                Map.entry("float", "double"),
+                Map.entry("double", "double"),
+                Map.entry("Float", "double"),
+                Map.entry("Double", "double"),
+                Map.entry("java.math.BigDecimal", "decimal"));
+        List<String> types = List.copyOf(datatypes.keySet());
+        StringBuilder members = new StringBuilder();
+        for (int i = 0; i < types.size(); i++) {
+            members.append("@LiteralProperty(path = \"https://a.example/n\", required = true) ")
+                    .append(types.get(i))
+                    .append(" n" + i + "();\n");
+        }
+        String model = compile(shape(members.toString())).generated().get("acme.crm.Thing_");
+        for (int i = 0; i < types.size(); i++) {
+            String property = model.substring(model.indexOf("literal(\"n" + i + "\")"));
+            Matcher datatype = Pattern.compile("XMLSchema#(\\w+)").matcher(property);
+            assertTrue(datatype.find());
+            assertEquals(datatypes.get(types.get(i)), datatype.group(1), types.get(i));
+        }
+        assertEquals(
+                Xsd.long_,
+                cm.linked.fixtures.people.Metric_.SHAPE
+                        .definition()
+                        .property("views")
+                        .datatype());
     }
 
     @Test

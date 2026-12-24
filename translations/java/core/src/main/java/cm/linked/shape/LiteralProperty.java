@@ -21,10 +21,10 @@ import java.lang.annotation.Target;
  * <caption>What the return type means</caption>
  * <tr><th>Return type</th><th>Datatype</th></tr>
  * <tr><td>{@code String}</td><td>none unless {@link #datatype()} gives one</td></tr>
- * <tr><td>{@code int}/{@code Integer}, {@code long}/{@code Long}, {@code BigInteger}</td>
- *     <td>{@code xsd:integer}, {@code xsd:long}, {@code xsd:integer}</td></tr>
- * <tr><td>{@code BigDecimal}, {@code double}/{@code Double}, {@code float}/{@code Float}</td>
- *     <td>{@code xsd:decimal}, {@code xsd:double}, {@code xsd:float}</td></tr>
+ * <tr><td>{@code int}, {@code long}, {@code short}, {@code byte}, their classes, {@code BigInteger}</td>
+ *     <td>{@code xsd:integer}</td></tr>
+ * <tr><td>{@code double}, {@code float}, their classes</td><td>{@code xsd:double}</td></tr>
+ * <tr><td>{@code BigDecimal}</td><td>{@code xsd:decimal}</td></tr>
  * <tr><td>{@code boolean}/{@code Boolean}</td><td>{@code xsd:boolean}</td></tr>
  * <tr><td>{@code Instant}, {@code OffsetDateTime}, {@code ZonedDateTime}</td><td>{@code xsd:dateTime}</td></tr>
  * <tr><td>{@code LocalDate}</td><td>{@code xsd:date}</td></tr>

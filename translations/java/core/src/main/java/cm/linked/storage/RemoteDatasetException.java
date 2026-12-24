@@ -35,12 +35,15 @@ public class RemoteDatasetException extends RuntimeException {
      * then.
      */
     public boolean mayHaveBeenDone() {
-        return sent && (status == 0 || (status >= 200 && status < 300) || isGateway(status));
+        return sent && (status == 0 || (status >= 200 && status < 300) || isUnknown(status, detail != null));
     }
 
-    /** Whether something in front of the server gives this status when it got no answer in time. */
-    static boolean isGateway(int status) {
-        return status == 408 || status == 502 || status == 504 || status == 524;
+    /**
+     * Whether an answer that is no success leaves open what was done: something in front of the server got no answer in
+     * time, or gave an error that is not worded as the server does it.
+     */
+    static boolean isUnknown(int status, boolean ofTheServer) {
+        return status == 408 || status == 502 || status == 504 || status == 524 || (status >= 500 && !ofTheServer);
     }
 
     /** The url of the data server. */
