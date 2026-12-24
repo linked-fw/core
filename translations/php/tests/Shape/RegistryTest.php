@@ -178,17 +178,21 @@ final class RegistryTest extends TestCase
     #[Test]
     public function an_empty_text_in_a_shape_given_as_data_counts_as_a_value_only(): void
     {
-        /**
-         * @param array<string, mixed> $shape
-         * @param array<string, mixed> $property
-         */
-        $hash = static fn(array $shape, array $property) => ShapeHash::of(Shacl\NodeShape::node(['id' => 'urn:s', ...$shape, 'properties' => [
-            ['id' => 'urn:s.a', 'path' => new Node('urn:p'), 'label' => 'a', ...$property],
-        ]]));
-        $plain = $hash([], []);
+        $plain = self::hashOf([], []);
 
-        self::assertSame($plain, $hash(['description' => '', 'ignoredProperties' => [], 'dependent' => false], ['name' => '', 'flags' => '', 'contains' => false]));
-        self::assertNotSame($plain, $hash([], ['defaultValue' => '']));
-        self::assertNotSame($plain, $hash([], ['hasValue' => '']));
+        self::assertSame($plain, self::hashOf(['description' => '', 'ignoredProperties' => [], 'dependent' => false], ['name' => '', 'flags' => '', 'contains' => false]));
+        self::assertNotSame($plain, self::hashOf([], ['defaultValue' => '']));
+        self::assertNotSame($plain, self::hashOf([], ['hasValue' => '']));
+    }
+
+    /**
+     * @param array<string, mixed> $shape
+     * @param array<string, mixed> $property
+     */
+    private static function hashOf(array $shape, array $property): string
+    {
+        $property += ['id' => 'urn:s.a', 'path' => new Node('urn:p'), 'label' => 'a'];
+
+        return ShapeHash::of(Shacl\NodeShape::node($shape + ['id' => 'urn:s', 'properties' => [$property]]));
     }
 }
