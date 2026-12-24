@@ -56,6 +56,27 @@ const add = (id: string, values: Record<string, Value>) =>
 const found = async (where: (p: any) => any) =>
   ((await P.select().where(where).exec(store)) as {id: string}[]).map((row) => short(row.id)).sort();
 
+describe('a condition compared with a boolean or another condition', () => {
+  const go = (p: any) => p.hobby.equals('Chess');
+  const nick = (p: any) => p.nickNames.equals('n1');
+  test.each<[string, (p: any) => any, string[]]>([
+    ['equals(true)', (p) => go(p).equals(true), ['moa']],
+    ['equals(false), also without a value', (p) => go(p).equals(false), ['ann', 'bob', 'cid']],
+    ['neq(true)', (p) => go(p).neq(true), ['ann', 'bob', 'cid']],
+    ['a negation, equals(true)', (p) => go(p).not().equals(true), ['ann', 'bob', 'cid']],
+    ['equals(false), negated', (p) => go(p).equals(false).not(), ['moa']],
+    ['with several values, equals(false)', (p) => nick(p).equals(false), ['bob', 'cid']],
+    ['with several values, equals(true)', (p) => nick(p).equals(true), ['ann', 'moa']],
+    ['two conditions', (p) => go(p).equals(nick(p)), ['bob', 'cid', 'moa']],
+    ['two conditions, neq', (p) => go(p).neq(nick(p)), ['ann']],
+    ['behind a missing relation', (p) => p.bestFriend.name.equals('Bob').equals(false), ['bob', 'cid', 'moa']],
+  ])('%s', async (_name, where, want) => {
+    expect(await found(where)).toEqual(want);
+    const decoded = fromJSON(JSON.parse(JSON.stringify(P.select().where(where)))) as any;
+    expect((await decoded.exec(store)).map((row: {id: string}) => short(row.id)).sort()).toEqual(want);
+  });
+});
+
 describe('a condition on a path with several values', () => {
   test('negated, holds when none of them fits', async () => {
     expect(await found((p) => p.nickNames.equals('n1').not())).toEqual(['bob', 'cid']);

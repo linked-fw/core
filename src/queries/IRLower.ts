@@ -326,6 +326,31 @@ const readsManyValues = (expr: IRExpression, refs: PropertyRefMap): boolean => {
   return many;
 };
 
+const COMPARISONS = new Set(['=', '!=', '>', '<', '>=', '<=']);
+const TESTS = new Set(['BOUND', 'CONTAINS', 'STRSTARTS', 'STRENDS', 'REGEX', 'LANGMATCHES', 'SAMETERM', 'ISIRI', 'ISURI', 'ISBLANK', 'ISLITERAL', 'ISNUMERIC']);
+const isCondition = (expr: IRExpression): boolean =>
+  ['not_expr', 'logical_expr', 'in_expr', 'exists_expr'].includes(expr.kind) ||
+  (expr.kind === 'binary_expr' && COMPARISONS.has(expr.operator)) ||
+  (expr.kind === 'function_expr' && TESTS.has(expr.name.toUpperCase()));
+
+/**
+ * `p.hobby.equals('Go').equals(false)`: a condition compared with a boolean, or with another condition,
+ * as the conditions it stands for, so that a missing value and several values count as they do elsewhere.
+ */
+const comparedCondition = (expr: IRExpression): IRExpression | undefined => {
+  if (expr.kind !== 'binary_expr' || (expr.operator !== '=' && expr.operator !== '!=')) return undefined;
+  const [condition, other] = isCondition(expr.left) ? [expr.left, expr.right] : [expr.right, expr.left];
+  if (!isCondition(condition)) return undefined;
+  const is = (e: IRExpression, truth: boolean): IRExpression =>
+    !isCondition(e) ? {kind: 'binary_expr', operator: '=', left: e, right: {kind: 'literal_expr', value: truth}}
+      : truth ? e : {kind: 'not_expr', expression: e};
+  const same = expr.operator === '=';
+  if (other.kind === 'literal_expr' && typeof other.value === 'boolean') return is(condition, other.value === same);
+  const both = (truth: boolean): IRExpression =>
+    ({kind: 'logical_expr', operator: 'and', expressions: [is(condition, truth), is(other, truth === same)]});
+  return {kind: 'logical_expr', operator: 'or', expressions: [both(true), both(false)]};
+};
+
 /**
  * Resolve a condition. A path with several values asks whether some value fits, so its negation is
  * that none does: `p.friends.name.equals('Moa').not()` is `none`, a NOT EXISTS with paths of its own.
@@ -333,6 +358,8 @@ const readsManyValues = (expr: IRExpression, refs: PropertyRefMap): boolean => {
 const resolveCondition = (node: {ir: IRExpression; _refs: PropertyRefMap}, ctx: AliasGenerator, options: ConditionOptions): IRExpression => {
   const {ir, _refs} = node;
   const resolve = (e: IRExpression, scope = options) => resolveCondition({ir: e, _refs}, ctx, scope);
+  const compared = comparedCondition(ir);
+  if (compared) return resolve(compared);
   if (ir.kind === 'logical_expr') return {...ir, expressions: ir.expressions.map((e) => resolve(e))};
   if (ir.kind !== 'not_expr') return resolveValue(node, ctx, options);
   if (!readsManyValues(ir.expression, _refs)) return {...ir, expression: resolve(ir.expression)};
