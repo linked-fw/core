@@ -156,6 +156,12 @@ public class Notice : Shape
     [Property(Ns.Field + "letter", Pattern = "^[ks]$", PatternFlags = "i")]
     public string? Letter { get; set; }
 
+    [Property(Ns.Field + "folded", Pattern = @"^\w$", PatternFlags = "iu")]
+    public string? Folded { get; set; }
+
+    [Property(Ns.Field + "edge", Pattern = @"\bx", PatternFlags = "iu")]
+    public string? Edge { get; set; }
+
     [Property(Ns.Field + "line", Pattern = "^ok$", PatternFlags = "m")]
     public string? Line { get; set; }
 

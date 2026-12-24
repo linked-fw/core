@@ -6,6 +6,8 @@ namespace Linked.Tests.Contract.Cases;
 [Corpus]
 internal static class GraphCases
 {
+    private static GraphContent TextFirst => GraphContent.Turtle("<urn:a> <urn:b> 1 .") with { TextFirst = true };
+
     public static readonly Feature TriplesCases = new("triples")
     {
         ["node"] = () => Triples.ForNode(Entity("p1")),
@@ -35,6 +37,12 @@ internal static class GraphCases
         ["limit-dropped"] = () => Triples.ToNodes(Field("A")).From("urn:graph:a"),
         ["repeats"] = () => Triples.ToNodes(Field("A"), Field("A")).From("urn:graph:a"),
         ["which-exist"] = () => Triples.ToNodes(Field("A")).From("urn:graph:a"),
+        ["objects-alone"] = () => Triples.ToNodes(Field("A"), Field("B")),
+        ["objects-predicate-alone"] = () => Triples.ToNodes(Field("A")).WithPredicate(Field("topic")),
+        ["objects-none"] = () => Triples.ToNodes().From("urn:graph:a"),
+        ["predicates-none"] = () => Triples.WithPredicates().From("urn:graph:a"),
+        ["predicates-to-node"] = () => Triples.ToNode(Entity("p1")).WithPredicates(Field("a"), Field("b")),
+        ["predicates-alone"] = () => Triples.WithPredicates(Field("a")),
         ["exists"] = () => Sent(Triples.ToNodes(Field("A")).From("urn:graph:a")),
     };
 
@@ -62,6 +70,9 @@ internal static class GraphCases
             .Insert(GraphContent.Turtle("<urn:a> <urn:b> 1 .")).Delete(GraphContent.Turtle("<urn:a> <urn:b> 2 .")).WithContentHash("h"),
         ["update-unset"] = () => Graph.Update<ComponentsGraph>("urn:graph:c", _ => new ComponentsGraph { AttributedTo = null }),
         ["replace"] = () => Graph.Replace<DraftGraph>("urn:graph:d", GraphContent.Turtle("<urn:a> <urn:b> 1 .")),
+        ["replace-text-first"] = () => Graph.Replace<DraftGraph>("urn:graph:d", TextFirst),
+        ["replace-text-first-sent"] = () => Sent(Graph.Replace<DraftGraph>("urn:graph:d", TextFirst)),
+        ["patch-text-first"] = () => Graph.Patch<DraftGraph>("urn:graph:d").Insert(TextFirst),
         ["replace-hash"] = () => Graph.Replace<DraftGraph>("urn:graph:d", GraphContent.Turtle("<urn:a> <urn:b> 1 ."), contentHash: "h"),
         ["patch"] = () => Graph.Patch<DraftGraph>("urn:graph:d").Insert(GraphContent.Turtle("<urn:a> <urn:b> 1 .")),
         ["drop"] = () => Graph.Drop<DraftGraph>("urn:graph:d"),

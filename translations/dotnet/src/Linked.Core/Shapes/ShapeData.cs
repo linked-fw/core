@@ -21,7 +21,7 @@ internal static class ShapeData
     {
         var data = new NodeData(shape.Id);
         Give(data, "targetClass", Node(shape.TargetClass));
-        Give(data, "description", Text(shape.Description));
+        Give(data, "description", shape.Description);
         Give(data, "extends", shape.Parent is { Parent: not null } parent ? Node(parent.Id) : null);
         Give(data, "dependent", OnlyTrue(shape.Dependent));
         Give(data, "sharedTargetClass", OnlyTrue(shape.SharedTargetClass));
@@ -71,8 +71,8 @@ internal static class ShapeData
         Give(data, "datatype", Node(property.Datatype));
         Give(data, "minCount", property.MinCount);
         Give(data, "maxCount", property.MaxCount);
-        Give(data, "name", Text(property.Name));
-        Give(data, "description", Text(property.Description));
+        Give(data, "name", property.Name);
+        Give(data, "description", property.Description);
         Give(data, "order", property.Order);
         Give(data, "group", Node(property.Group));
         Give(data, "displayRank", property.DisplayRank);
@@ -121,6 +121,45 @@ internal static class ShapeData
         static NodeData Operator(string label, object operand) => new(typeof(PathNode)) { { label, operand } };
     }
 
+    /// <summary>
+    /// A shape that a caller gives as data, without what says nothing: core leaves an empty text or list and a false mark out,
+    /// so that they change neither the hash nor the Turtle (SPEC section 21).
+    /// </summary>
+    public static DescriptionTerm Given(NodeData shape) => Meaningful(Values.Describe(shape), isProperty: false);
+
+    private static DescriptionTerm Meaningful(DescriptionTerm node, bool isProperty) => node with
+    {
+        Properties =
+        [
+            .. node.Properties
+                .Where(p => !SaysNothing(p.Key, p.Value, isProperty))
+                .Select(p => KeyValuePair.Create(p.Key, (p.Key, p.Value) switch
+                {
+                    ("pattern", LiteralTerm { Value: string pattern }) => new LiteralTerm(JavaScriptPattern.Source(pattern)),
+                    ("properties", _) => Nested(p.Value, isProperty: true),
+                    ("generatedShapes", _) => Nested(p.Value, isProperty: false),
+                    _ => p.Value,
+                })),
+        ],
+    };
+
+    private static Term Nested(Term value, bool isProperty) => value switch
+    {
+        DescriptionTerm node => Meaningful(node, isProperty),
+        ListTerm list => list with { Items = [.. list.Items.Select(i => Nested(i, isProperty))] },
+        _ => value,
+    };
+
+    private static bool SaysNothing(string label, Term value, bool isProperty) => value switch
+    {
+        // An empty pattern is one: it matches everything.
+        LiteralTerm { Value: "" } => label is not ("defaultValue" or "hasValue" or "pattern"),
+        LiteralTerm { Value: false } => label is "dependent" or "sharedTargetClass" or "contains",
+        ListTerm { Items.IsEmpty: true } => label is "ignoredProperties" or "message" or "targetSubjectsOf" || (isProperty && label == "properties"),
+        ReferenceTerm { Id: Iris.RdfNil } => label is "andShapes" or "xoneShapes",
+        _ => false,
+    };
+
     private static void Give(NodeData data, string label, object? value)
     {
         if (value is not null)
@@ -130,8 +169,6 @@ internal static class ShapeData
     }
 
     private static object? Node(string? iri) => iri is null ? null : new NodeId(iri, isReference: true);
-
-    private static string? Text(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
     private static object? OnlyTrue(bool value) => value ? true : null;
 }

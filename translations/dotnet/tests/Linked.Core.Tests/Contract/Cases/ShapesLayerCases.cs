@@ -96,6 +96,7 @@ internal static class ShapesLayerCases
         ["Trail"] = _ => Turtle<Trail>(),
         ["Specimen"] = _ => Turtle<Specimen>(),
         ["Crate"] = _ => Turtle<Crate>(),
+        ["Blank"] = _ => Turtle<Blank>(),
         ["Extended"] = _ => ShapeTurtle.Write([GivenAsData.Extended], WithField),
         ["Patterns"] = _ => Turtle<Patterns>(),
         ["Sealed"] = _ => Turtle<Sealed>(),
@@ -188,6 +189,7 @@ internal static class ShapesLayerCases
         ["Trail"] = _ => Shapes.Get<Trail>(),
         ["Specimen"] = _ => Shapes.Get<Specimen>(),
         ["Crate"] = _ => Shapes.Get<Crate>(),
+        ["Blank"] = _ => Shapes.Get<Blank>(),
         ["Extended"] = _ => GivenAsData.Extended,
         ["Patterns"] = _ => Shapes.Get<Patterns>(),
         ["Sealed"] = _ => Shapes.Get<Sealed>(),
@@ -250,6 +252,7 @@ internal static class ShapesLayerCases
     {
         ["all"] = _ => new SyncAll(new() { Orphans = OrphanScope.All }),
         ["owned"] = _ => new SyncAll(new() { Orphans = OrphanScope.OwnedNamespaces }),
+        ["owned-built-in-only"] = _ => new SyncAll(new() { Orphans = OrphanScope.OwnedNamespaces }),
         ["none"] = _ => new SyncAll(new() { Orphans = OrphanScope.None }),
         ["after-writes"] = _ => new SyncAll(new() { Orphans = OrphanScope.All }),
         ["force"] = _ => new SyncAll(new() { Orphans = OrphanScope.All, Force = true }),

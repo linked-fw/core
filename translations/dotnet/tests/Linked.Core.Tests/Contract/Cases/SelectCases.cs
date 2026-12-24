@@ -233,6 +233,8 @@ internal static class SelectCases
         ["none-after-one"] = () => Linked<Person>.Select(p => p.Name).For(Entity("p1")).ForAll(Array.Empty<NodeId>()),
         ["several-repeated"] = () => Linked<Person>.Select(p => p.Name).ForAll(Entity("p1"), Entity("p1")),
         ["several-after-first"] = () => Linked<Person>.Select(p => p.Name).One().ForAll(Entity("p1"), Entity("p2")),
+        ["limit-after-one"] = () => Linked<Person>.Select(p => p.Name).One().Take(5),
+        ["all-after-first"] = () => Linked<Person>.Select(p => p.Name).Take(5).One().ForAll(),
         ["several-first"] = () => Linked<Person>.Select(p => p.Name).ForAll(Entity("p1"), Entity("p2")).One(),
         ["for-after-limit"] = () => Linked<Person>.Select(p => p.Name).Take(5).For(Entity("p1")),
     };
@@ -416,6 +418,9 @@ internal static class SelectCases
         ["one-of"] = () => Linked<Person>.Select(p => p.Name)
             .Where(p => new Person[] { Node.Context<Person>("user"), Entity<Person>("p2") }.Contains(p.BestFriend!)),
         ["path"] = () => WithUser(() => Linked<Person>.Select(p => p.Name).Where(p => p.Name == Node.Context<Person>("user").Name)),
+        ["path-other-shape"] = () => WithUser(() => Linked<Article>.Select(a => a.Title).Where(a => a.Author!.Name == Node.Context<Person>("user").Name)),
+        ["subject-after-null"] = () => Linked<Person>.Select(p => p.Name).For(null).For(Node.Context("user")),
+        ["subject-set-after-null"] = () => WithUser(() => Linked<Person>.Select(p => p.Name).For(null).For(Node.Context("user"))),
         ["path-nested"] = () => WithUser(() => Linked<Person>.Select(p => p.Name).Where(p => p.Name == Node.Context<Person>("user").BestFriend!.Name)),
         ["minus"] = () => Linked<Person>.Select(p => p.Name).Minus(p => p == Node.Context("user")),
         ["inline-filter"] = () => Linked<Person>.Select(p => p.Friends.Where(f => f.BestFriend == Node.Context("user")).Each().Name),

@@ -80,12 +80,70 @@ public class ShapeToolTests
     }
 
     [Fact]
-    public async Task Without_shapes_there_is_nothing_to_sync()
+    public void What_says_nothing_in_a_shape_given_as_data_changes_neither_hash_nor_Turtle()
+    {
+        const string iri = "https://x.org/S";
+        static NodeData Property(string label) => new($"{iri}.{label}") { { "path", Node.Ref("https://x.org/" + label) }, { "label", label } };
+
+        var blank = new NodeData(iri)
+        {
+            { "description", "" }, { "name", "" }, { "dependent", false }, { "sharedTargetClass", false }, { "closed", false },
+            { "ignoredProperties", Array.Empty<Shape>() }, { "targetSubjectsOf", Array.Empty<Shape>() }, { "message", Array.Empty<string>() },
+            { "andShapes", Node.List([]) }, { "xoneShapes", Node.List([]) }, { "deactivated", false },
+            {
+                "properties", new[]
+                {
+                    With(Property("a"), ("name", ""), ("description", ""), ("flags", ""), ("pattern", "a/b"), ("defaultValue", ""), ("hasValue", ""),
+                        ("contains", false), ("uniqueLang", false), ("displayHidden", false), ("message", Array.Empty<string>()),
+                        ("properties", Array.Empty<NodeData>()), ("in", Array.Empty<string>()), ("minCount", 0)),
+                    With(Property("b"), ("pattern", ""), ("message", new[] { "" }), ("in", new[] { "" })),
+                }
+            },
+        };
+        var stated = new NodeData(iri)
+        {
+            { "closed", false }, { "deactivated", false },
+            {
+                "properties", new[]
+                {
+                    With(Property("a"), ("pattern", @"a\/b"), ("defaultValue", ""), ("hasValue", ""), ("uniqueLang", false),
+                        ("displayHidden", false), ("in", Array.Empty<string>()), ("minCount", 0)),
+                    With(Property("b"), ("pattern", "(?:)"), ("message", new[] { "" }), ("in", new[] { "" })),
+                }
+            },
+        };
+
+        // The hash is the one core gives the first.
+        Assert.Equal("3c979c1152c5ab45f49bbf48b6c123fd60f27fb9de21cfc0849f12dce466f608", ShapeHash.Of(blank));
+        Assert.Equal(ShapeHash.Of(stated), ShapeHash.Of(blank));
+        Assert.Equal(ShapeTurtle.Write([stated]), ShapeTurtle.Write([blank]));
+
+        static NodeData With(NodeData data, params (string Label, object Value)[] values)
+        {
+            foreach (var (label, value) in values)
+            {
+                data.Add(label, value);
+            }
+
+            return data;
+        }
+    }
+
+    [Fact]
+    public async Task Removing_all_other_shapes_needs_shapes_of_your_own()
     {
         var dataset = new RecordingDataset();
-        var error = await Assert.ThrowsAsync<ShapeException>(() => dataset.SyncShapesAsync(new() { Registry = new ShapeRegistry() }));
+        var error = await Assert.ThrowsAsync<ShapeException>(() => dataset.SyncShapesAsync(new() { Registry = new ShapeRegistry(), Orphans = OrphanScope.All }));
         Assert.Contains("Shapes.Register", error.Message, StringComparison.Ordinal);
         Assert.Empty(dataset.Envelopes);
+
+        // The others do what core does, and delete no orphan.
+        foreach (var orphans in new[] { OrphanScope.None, OrphanScope.OwnedNamespaces })
+        {
+            var plan = await dataset.PlanShapeSyncAsync(new() { Registry = new ShapeRegistry(), Orphans = orphans });
+            Assert.Equal(13, plan.Count);
+            Assert.DoesNotContain(plan, step => step.IsRemoval);
+        }
     }
 
     [Fact]

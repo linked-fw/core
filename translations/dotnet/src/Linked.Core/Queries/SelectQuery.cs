@@ -106,7 +106,9 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     /// <summary>Reads at most this many.</summary>
     public SelectQuery<T> Take(int count)
     {
-        var (offset, limit) = Paging.Take(_model.Offset, _model.Limit, Paging.Check(count));
+        // The limit of One is not a page to stay within: the answer is one node anyway.
+        var page = _model is { One: true, Subject: null, NullSubject: false } ? null : _model.Limit;
+        var (offset, limit) = Paging.Take(_model.Offset, page, Paging.Check(count));
         return With(Open(_model) with { Offset = offset, Limit = limit });
     }
 
@@ -122,9 +124,14 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
 
     /// <summary>Reads one node. For <c>null</c> the answer is nothing.</summary>
     /// <param name="node">Its IRI, a prefixed name, a reference, or a context.</param>
-    public SelectQuery<T> For(NodeId? node) => With(node is null
-        ? Open(_model) with { Subject = null, Subjects = [], One = true, NullSubject = true }
-        : Open(_model) with { Subject = node.ToSubject(Iris.Resolve), Subjects = [], One = true });
+    public SelectQuery<T> For(NodeId? node)
+    {
+        var subject = node?.ToSubject(Iris.Resolve);
+
+        // Only a context without a value takes an earlier For(null) back (SPEC section 7).
+        var isNobody = subject is null || (_model.NullSubject && subject is not ContextTerm);
+        return With(Open(_model) with { Subject = subject, Subjects = [], One = true, NullSubject = isNobody });
+    }
 
     /// <summary>Reads these nodes; without any, all instances.</summary>
     public SelectQuery<T> ForAll(params NodeId[] nodes) => ForAll((IEnumerable<NodeId>)nodes);

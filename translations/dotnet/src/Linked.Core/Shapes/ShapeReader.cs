@@ -106,6 +106,9 @@ internal static class ShapeReader
         }
     }
 
+    /// <summary>An empty name, description or group is none. Only values can be empty (SPEC section 21).</summary>
+    public static string? TextOrNull(string? text) => string.IsNullOrEmpty(text) ? null : text;
+
     private static PropertyMetadata Disallow(ShapeIdentity identity, string label, PropertyMetadata? inherited) =>
         inherited is null
             ? throw new ShapeException($"{identity.Type.Name}.{label} is [Disallowed], but no base shape declares it.")
@@ -141,8 +144,8 @@ internal sealed class PropertyReader(
         var property = new PropertyMetadata
         {
             Path = path,
-            Name = option.Name,
-            Description = option.Description,
+            Name = ShapeReader.TextOrNull(option.Name),
+            Description = ShapeReader.TextOrNull(option.Description),
             Class = option.Class,
             EqualTo = option.EqualTo,
             Disjoint = option.Disjoint,
@@ -157,7 +160,7 @@ internal sealed class PropertyReader(
             MinExclusive = option.GivenMinExclusive,
             MaxExclusive = option.GivenMaxExclusive,
             Order = option.GivenOrder,
-            Group = option.Group,
+            Group = ShapeReader.TextOrNull(option.Group),
             DisplayRank = option.GivenDisplayRank,
             DisplayHidden = option.GivenDisplayHidden,
             DefaultValue = option.DefaultValue is null ? null : ConstraintValue(option.DefaultValue, type, "DefaultValue"),

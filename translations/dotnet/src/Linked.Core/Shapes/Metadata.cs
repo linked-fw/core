@@ -12,7 +12,7 @@ public sealed class ShapeMetadata
         Name = identity.Name;
         Package = identity.Package;
         TargetClass = identity.TargetClass;
-        Description = identity.Attribute.Description;
+        Description = ShapeReader.TextOrNull(identity.Attribute.Description);
         Closed = identity.Attribute.GivenClosed;
         IgnoredProperties = identity.Attribute.IgnoredProperties ?? [];
         Dependent = identity.Attribute.Dependent;

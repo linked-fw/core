@@ -86,17 +86,19 @@ public static class ShapeSync
 
     /// <summary>Finds out which shapes have changed, without writing anything.</summary>
     /// <returns>The steps, to run in any order.</returns>
-    /// <exception cref="ShapeException">A shape cannot be stored, or no shape is registered. Nothing is written.</exception>
+    /// <exception cref="ShapeException">
+    /// A shape cannot be stored, or all other shapes are to be removed and no shape is registered. Nothing is written.
+    /// </exception>
     public static async Task<IReadOnlyList<ShapeSyncTask>> PlanShapeSyncAsync(
         this ILinkedDataset dataset, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dataset);
         options ??= new ShapeSyncOptions();
         var registry = options.Registry ?? Shapes.Registry;
-        if (registry.All.All(s => ShapeRegistry.IsBuiltIn(s.Id)))
+        if (options.Orphans == OrphanScope.All && registry.All.All(s => ShapeRegistry.IsBuiltIn(s.Id)))
         {
             throw new ShapeException(
-                "No shapes are registered but those of the library, so there is nothing of yours to sync. Register them first: Shapes.Register(typeof(MyShape).Assembly).");
+                "No shapes are registered but those of the library, so this sync would remove every other shape from the store. Register yours first: Shapes.Register(typeof(MyShape).Assembly).");
         }
 
         var shapes = registry.All.Where(s => ShapeRegistry.IsBuiltIn(s.Id) || s.Package != ShapeRegistry.CorePackage).ToList();

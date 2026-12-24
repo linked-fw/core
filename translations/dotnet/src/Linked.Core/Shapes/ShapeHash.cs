@@ -30,7 +30,7 @@ public static class ShapeHash
     {
         ArgumentNullException.ThrowIfNull(shape);
         var id = shape.Id ?? throw new ShapeException("A shape given as data needs its IRI: new NodeData(\"https://…\").");
-        var data = Values.Describe(shape);
+        var data = ShapeData.Given(shape);
         return $"linked-shape-sync/{Version}\n{{\"data\":{Text(data with { Id = null, Shape = null })},\"iri\":{Quoted(id)}}}";
     }
 

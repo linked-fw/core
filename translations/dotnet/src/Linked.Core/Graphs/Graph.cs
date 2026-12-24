@@ -77,6 +77,12 @@ public static class Graph
 /// <param name="Text">The triples.</param>
 public sealed record GraphContent(string MediaType, string Text)
 {
+    /// <summary>
+    /// Whether the JSON has the text before the notation. It means the same; it is for content that must have the bytes of a
+    /// TypeScript program that writes it so.
+    /// </summary>
+    public bool TextFirst { get; init; }
+
     /// <summary>Content in Turtle.</summary>
     public static GraphContent Turtle(string text) => new("text/turtle", text);
 
@@ -225,15 +231,24 @@ internal static class GraphEncoder
                 });
             }
 
-            if (model.ContentHash is { } hash)
+            if (model.ContentHash is { Length: > 0 } hash)
             {
                 w.Key("contentHash").String(hash);
             }
         }).ToString();
     }
 
-    private static void Content(JsonWriter json, GraphContent content) =>
-        json.Object(w => w.Key("mediaType").String(content.MediaType).Key("text").String(content.Text));
+    private static void Content(JsonWriter json, GraphContent content) => json.Object(w =>
+    {
+        if (content.TextFirst)
+        {
+            w.Key("text").String(content.Text).Key("mediaType").String(content.MediaType);
+        }
+        else
+        {
+            w.Key("mediaType").String(content.MediaType).Key("text").String(content.Text);
+        }
+    });
 
     private static void Value(JsonWriter json, Term value)
     {

@@ -277,6 +277,11 @@ internal static class MutationCases
         ["letter"] = () => Linked<Notice>.Create(() => new Notice { Letter = "S" }),
         ["letter-kelvin"] = () => Linked<Notice>.Create(() => new Notice { Letter = "\u212a" }),
         ["letter-long-s"] = () => Linked<Notice>.Create(() => new Notice { Letter = "\u017f" }),
+        ["folded-long-s"] = () => Linked<Notice>.Create(() => new Notice { Folded = "\u017f" }),
+        ["folded-kelvin"] = () => Linked<Notice>.Create(() => new Notice { Folded = "\u212a" }),
+        ["folded-other"] = () => Linked<Notice>.Create(() => new Notice { Folded = "\u00e9" }),
+        ["edge-long-s"] = () => Linked<Notice>.Create(() => new Notice { Edge = "\u017fx" }),
+        ["edge-other"] = () => Linked<Notice>.Create(() => new Notice { Edge = "\u00e9x" }),
         ["line"] = () => Linked<Notice>.Create(() => new Notice { Line = "no\u2028ok" }),
         ["line-other"] = () => Linked<Notice>.Create(() => new Notice { Line = "nok" }),
     };

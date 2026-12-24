@@ -70,7 +70,19 @@ internal static partial class JavaScriptPattern
         }
     }
 
-    public static bool IsMatch(string text, string pattern, string? flags) => Compile(pattern, flags).IsMatch(text);
+    /// <exception cref="ShapeException">The engine of .NET cannot answer.</exception>
+    public static bool IsMatch(string text, string pattern, string? flags)
+    {
+        try
+        {
+            return Compile(pattern, flags).IsMatch(text);
+        }
+        catch (Exception error) when (error is RegexMatchTimeoutException or IndexOutOfRangeException)
+        {
+            // The second is a fault of the engine, with some captures inside a lookaround.
+            throw new ShapeException($"The pattern /{pattern}/{flags} cannot be checked: .NET's engine takes too long, or fails on it. Write a simpler one.", error);
+        }
+    }
 
     // Case is handled by the reader, as JavaScript and .NET pair different letters.
     private static Regex Compile(string pattern, string? flags) => Compiled.GetOrAdd((pattern, flags ?? ""), static key =>

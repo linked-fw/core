@@ -183,6 +183,19 @@ public class Reopened : Sealed
     public new IReadOnlyList<string> Stated { get; set; } = [];
 }
 
+[Shape(Ns.Field + "Blank", Package = Packages.FieldNotes, Description = "")]
+public class Blank : Shape
+{
+    [Property(Ns.Field + "defaults", DefaultValue = "")]
+    public IReadOnlyList<string> Defaults { get; set; } = [];
+
+    [Property(Ns.Field + "has", HasValue = "")]
+    public IReadOnlyList<string> Has { get; set; } = [];
+
+    [Property(Ns.Field + "texts", Name = "", Description = "")]
+    public IReadOnlyList<string> Texts { get; set; } = [];
+}
+
 /// <summary>Shapes that are no classes.</summary>
 internal static class GivenAsData
 {

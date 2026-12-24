@@ -157,7 +157,7 @@ internal sealed partial class TurtleWriter
             return;
         }
 
-        var data = Values.Describe(shape);
+        var data = ShapeData.Given(shape);
         if (data.Shape is { } other && other != Shape)
         {
             throw new ShapeException($"<{shape.Id}> is a {other.Name}. Only shapes, nodes of the shape NodeShape, are written.");

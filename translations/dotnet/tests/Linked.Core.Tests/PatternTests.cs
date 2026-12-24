@@ -88,6 +88,12 @@ public class PatternTests
             JavaScriptPattern.Check(pattern, flags);
         });
 
+    [Theory]
+    [InlineData("^(a+)+$", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", null)]
+    [InlineData(@"^(?<!([]*?[\ud83d\ude00-\d[-\u00e9]|(?!\u1fb3\k<n>\n))[.]\2\n)(?:(?!([^\p{Lu}9-\W]?)+?[^]|\u03bc)[.-[]((aa)){2})|(?<=[^])$", "-", "i")]
+    public void Is_an_error_of_its_own_when_the_engine_gives_up(string pattern, string text, string? flags) =>
+        Assert.Contains("simpler", Assert.Throws<ShapeException>(() => JavaScriptPattern.IsMatch(text, pattern, flags)).Message, StringComparison.Ordinal);
+
     [Fact]
     public void Flags_are_kept_in_the_order_of_JavaScript()
     {

@@ -61,7 +61,7 @@ public sealed class TermsQuery : LinkedQuery
     internal TermsQuery(TriplesModel model) => _model = model;
 
     /// <summary>Only in triples with this predicate.</summary>
-    public TermsQuery WithPredicate(NodeId predicate) => _model.Predicates.IsEmpty
+    public TermsQuery WithPredicate(NodeId predicate) => _model.Predicates is null
         ? new(_model with { Predicate = TriplesModel.Term(predicate, "predicate") })
         : throw new QueryException("This asks about predicates already.");
 
@@ -80,9 +80,11 @@ internal sealed record TriplesModel
 
     public string? Target { get; init; }
 
-    public ImmutableArray<string> Predicates { get; init; } = [];
+    /// <summary>The predicates asked about; null when the query does not ask about them.</summary>
+    public ImmutableArray<string>? Predicates { get; init; }
 
-    public ImmutableArray<string> Targets { get; init; } = [];
+    /// <summary>The objects asked about; null when the query does not ask about them.</summary>
+    public ImmutableArray<string>? Targets { get; init; }
 
     public ImmutableArray<string> Graphs { get; init; } = [];
 
@@ -90,7 +92,7 @@ internal sealed record TriplesModel
 
     public string? RecordClass { get; init; }
 
-    private bool AsksForTerms => !Predicates.IsEmpty || !Targets.IsEmpty;
+    private bool AsksForTerms => Predicates is not null || Targets is not null;
 
     public static string Term(NodeId node, string position)
     {
@@ -101,17 +103,15 @@ internal sealed record TriplesModel
     public static ImmutableArray<string> Terms(NodeId[] nodes, string position)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        return nodes.Length == 0
-            ? throw new QueryException($"The list of {position} is empty.")
-            : [.. nodes.Select(n => Term(n, position)).Distinct(StringComparer.Ordinal)];
+        return [.. nodes.Select(n => Term(n, position)).Distinct(StringComparer.Ordinal)];
     }
 
     /// <summary>The envelope of SPEC section 16. It carries no version: its transport does.</summary>
     public string ToJson()
     {
-        if (Graphs.IsEmpty && Subject is null && (Target is null || AsksForTerms))
+        if (Graphs.IsEmpty && Subject is null && Target is null && Targets is null)
         {
-            throw new QueryException("Reading by predicate, or asking about a list, needs graphs to read: From(…).");
+            throw new QueryException("Reading by predicate only needs graphs to read: From(…).");
         }
 
         return new JsonWriter().Object(w =>
@@ -122,7 +122,7 @@ internal sealed record TriplesModel
             Text("object", Target);
             List("predicates", Predicates);
             List("objects", Targets);
-            List("graphs", Graphs);
+            List("graphs", Graphs.IsEmpty ? null : Graphs);
             if (Limit is { } limit)
             {
                 w.Key("limit").Number(limit);
@@ -138,11 +138,11 @@ internal sealed record TriplesModel
                 }
             }
 
-            void List(string key, ImmutableArray<string> values)
+            void List(string key, ImmutableArray<string>? values)
             {
-                if (!values.IsEmpty)
+                if (values is { } terms)
                 {
-                    w.Key(key).Array(values, (x, value) => x.String(value));
+                    w.Key(key).Array(terms, (x, value) => x.String(value));
                 }
             }
         }).ToString();

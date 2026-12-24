@@ -299,7 +299,9 @@ foreach (var step in await dataset.PlanShapeSyncAsync(new() { Orphans = OrphanSc
 }
 ```
 
-`Orphans` says what happens to stored shapes that this process does not know. They stay by default. `OwnedNamespaces` removes those of your packages, so register every assembly of a package first. `All` removes every other shape in the store: only for the one app that writes shapes there, with all of them registered.
+A sync covers `Shapes.All`: the shapes of the library, and those that are registered or used so far. Print that list, or the steps of `PlanShapeSyncAsync` (`write https://…`, `remove https://…`), to see what a sync would do. Without shapes of your own, only the library's are written.
+
+`Orphans` says what happens to stored shapes that this process does not know. They stay by default. `OwnedNamespaces` removes those of your packages, so register every assembly of a package first. `All` removes every other shape in the store: only for the one app that writes shapes there, with all of them registered. It is refused when none of yours is.
 
 Two shapes with the same IRI are refused, when they are registered.
 
@@ -330,7 +332,7 @@ if (ids.Count > 0)
 
 **A property of a context.** Avoid `p.Name == Node.Context<Person>("user").Name`. The server looks `name` up on the shape you query, not on the shape of the context. When the two differ, it may refuse the query or read another property. Compare nodes instead where you can, `p.Spouse == Node.Context<Person>("user")`, or read the value first.
 
-**`Take` twice.** A page only gets smaller, as in LINQ: `Take(3).Take(9)` is 3, and `One().Take(9)` stays one. In TypeScript the last one wins.
+**`Take` twice.** A page only gets smaller, as in LINQ: `Take(3).Take(9)` is 3, and `One()` gives one node whatever `Take` follows. In TypeScript the last one wins.
 
 **`Take` before `Count`.** `Linked<Person>.All.Take(5).Count()` counts all of them: a count has no page. The same holds for `Exists`. And `Where` after `Take` filters first, whatever the order in C#.
 
