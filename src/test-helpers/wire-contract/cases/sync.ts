@@ -6,7 +6,7 @@ import {PathNode} from '../../../shapes/PathNode';
 import {Shape} from '../../../shapes/Shape';
 import {buildNodeShapeData, syncShape, syncShapes} from '../../../shapes/syncShapes';
 import {Person} from '../../query-fixtures';
-import {Clash, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, SubTopic, Unsealed} from '../moreShapes';
+import {Blank, Clash, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, SubTopic, Unsealed} from '../moreShapes';
 import {Article, Part, Route, Section, Topic} from '../shapes';
 import {allBuiltInShapes, createDataOf, fails, hashes, layerFixtures, feature, type LayerFeature, syncs, upToDate} from '../shapesLayer';
 
@@ -50,11 +50,15 @@ export const syncFeatures: LayerFeature[] = [
         }),
       ),
       hashes('Extended', 'the shape given as data', () => ({iri: Extended.id, data: buildNodeShapeData(fromWire(Extended), Extended.id)}), {
-        ts: 'shapeSyncHash(buildNodeShapeData(Extended, Extended.id), Extended.id)',
+        ts: 'shapeSyncHash(buildNodeShapeData(fromWire(Extended), Extended.id), Extended.id)',
       }),
       hashes('Patterns', 'patterns are hashed as `RegExp.source` writes them', () => createDataOf(cls(Patterns)), {
         ...only(Patterns),
         ts: 'shapeSyncHash(buildNodeShapeData(Patterns.shape, Patterns.shape.id), Patterns.shape.id)',
+      }),
+      hashes('Blank', 'an empty text as a value is hashed, an empty description is not', () => createDataOf(cls(Blank)), {
+        ...only(Blank),
+        ts: 'shapeSyncHash(buildNodeShapeData(Blank.shape, Blank.shape.id), Blank.shape.id)',
       }),
       hashes('Sealed', 'disallowed properties: 0 only in place of a `maxCount` the property itself states', () => createDataOf(cls(Sealed)), {
         ...only(Unsealed, HalfSealed, Sealed),
@@ -150,6 +154,13 @@ export const syncFeatures: LayerFeature[] = [
           ],
         ],
         note: 'A namespace is the IRI up to its last `/` or `#`. That of the built-in shapes is not owned.',
+      }),
+      syncs('owned-built-in-only', 'with nothing but the built-in shapes no namespace is owned: nothing is deleted', (ds) => syncShapes(ds, {orphanScope: 'ownedNamespaces'}), {
+        ...only(),
+        answers: () => [
+          builtInRows(),
+          [gone('https://linked.cm/shape/field-notes/Gone'), gone('https://linked.cm/shape/core/Gone'), ...allBuiltInShapes.map(({shape}) => ({id: shape.id}))],
+        ],
       }),
       syncs('none', 'the default, stated', (ds) => syncShapes(ds, {orphanScope: 'none'}), {
         ...only(Topic),

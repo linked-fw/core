@@ -335,11 +335,6 @@
               }
             ]
           },
-          "properties": {
-            "@path": {
-              "type": "string"
-            }
-          },
           "patternProperties": {
             "\\.(some|every|none)$": {
               "$ref": "#/$defs/condition"
@@ -897,7 +892,30 @@
         "v",
         "op"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "shape"
+          ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "where"
+                ]
+              },
+              {
+                "required": [
+                  "minusEntries"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     "create": {
       "type": "object",
@@ -1196,13 +1214,13 @@
           "const": "triples"
         },
         "subject": {
-          "$ref": "#/$defs/iri"
+          "$ref": "#/$defs/graphName"
         },
         "predicate": {
-          "$ref": "#/$defs/iri"
+          "$ref": "#/$defs/graphName"
         },
         "object": {
-          "$ref": "#/$defs/iri"
+          "$ref": "#/$defs/graphName"
         },
         "graphs": {
           "$ref": "#/$defs/graphs"
@@ -1212,7 +1230,7 @@
           "minimum": 1
         },
         "recordClass": {
-          "$ref": "#/$defs/iri"
+          "$ref": "#/$defs/graphName"
         }
       },
       "required": [
@@ -1251,27 +1269,25 @@
           "const": "triples_terms"
         },
         "subject": {
-          "$ref": "#/$defs/iri"
+          "$ref": "#/$defs/graphName"
         },
         "predicate": {
-          "$ref": "#/$defs/iri"
+          "$ref": "#/$defs/graphName"
         },
         "object": {
-          "$ref": "#/$defs/iri"
+          "$ref": "#/$defs/graphName"
         },
         "predicates": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/iri"
-          },
-          "minItems": 1
+            "$ref": "#/$defs/graphName"
+          }
         },
         "objects": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/iri"
-          },
-          "minItems": 1
+            "$ref": "#/$defs/graphName"
+          }
         },
         "graphs": {
           "$ref": "#/$defs/graphs"
@@ -1363,7 +1379,7 @@
               "$ref": "#/$defs/graphName"
             },
             "recordClass": {
-              "$ref": "#/$defs/iri"
+              "$ref": "#/$defs/graphName"
             },
             "record": {
               "$ref": "#/$defs/record"
@@ -1372,7 +1388,8 @@
               "$ref": "#/$defs/content"
             },
             "contentHash": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "required": [
@@ -1393,7 +1410,7 @@
               "$ref": "#/$defs/graphName"
             },
             "recordClass": {
-              "$ref": "#/$defs/iri"
+              "$ref": "#/$defs/graphName"
             },
             "record": {
               "$ref": "#/$defs/record"
@@ -1402,7 +1419,8 @@
               "$ref": "#/$defs/content"
             },
             "contentHash": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "required": [
@@ -1423,7 +1441,7 @@
               "$ref": "#/$defs/graphName"
             },
             "recordClass": {
-              "$ref": "#/$defs/iri"
+              "$ref": "#/$defs/graphName"
             },
             "record": {
               "$ref": "#/$defs/record"
@@ -1453,7 +1471,8 @@
               ]
             },
             "contentHash": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "required": [
@@ -1473,7 +1492,7 @@
               "$ref": "#/$defs/graphName"
             },
             "recordClass": {
-              "$ref": "#/$defs/iri"
+              "$ref": "#/$defs/graphName"
             }
           },
           "required": [

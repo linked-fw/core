@@ -17,6 +17,20 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}"
     },
     {
+      "id": "context/subject-after-null",
+      "title": "without a value it takes back `.for(null)`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(null).for(getQueryContext('user'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":{\"@ctx\":\"user\"},\"one\":true}"
+    },
+    {
+      "id": "context/subject-set-after-null",
+      "title": "with a value the query still says nobody, as with any other id",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.select((p) => p.name).for(null).for(getQueryContext('user'));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true,\"nullSubject\":true}"
+    },
+    {
       "id": "context/subject-then-changed",
       "title": "the subject is resolved at the call: a later value does not count",
       "kind": "select",
@@ -134,6 +148,15 @@
       "kind": "select",
       "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"name\"}}}"
+    },
+    {
+      "id": "context/path-other-shape",
+      "title": "a property of the context, whose shape is not the one that is read",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Article.select((a) => a.title).where((a) => a.author.name.equals(user.name));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"author.name\":{\"@ctx\":\"user\",\"@path\":\"name\"}}}",
+      "undecodable": "Property 'name' not found on shape 'Article' while resolving path 'name'",
+      "note": "These bytes are right, but core reads them wrongly: it looks for `name` on `Article`, the shape that is read, and not on that of the context. Here it finds none; if `Article` had a `name`, core would compare with that one. A library that decodes needs the shape of the context."
     },
     {
       "id": "context/minus",

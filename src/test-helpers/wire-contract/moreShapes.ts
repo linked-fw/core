@@ -306,8 +306,29 @@ export class Reopened extends Sealed {
   }
 }
 
+/** Empty texts: kept where a value is meant, left out of the metadata that is text. Registered by its own cases only. */
+@linkedShape({description: ''})
+export class Blank extends Shape {
+  static targetClass = field('Blank');
+
+  @literalProperty({path: field('defaults'), defaultValue: ''})
+  get defaults(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('has'), hasValue: ''})
+  get has(): string[] {
+    return [];
+  }
+
+  @literalProperty({path: field('texts'), name: '', description: ''})
+  get texts(): string[] {
+    return [];
+  }
+}
+
 /** The shapes that are registered by their own cases only. */
-export const separateShapes = [Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened];
+export const separateShapes = [Clash, Patterns, Blank, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened];
 
 export const moreShapes = [SubTopic, IndexCard, Trail, Specimen, Crate];
 

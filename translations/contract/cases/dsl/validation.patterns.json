@@ -162,6 +162,47 @@
       }
     },
     {
+      "id": "validation.patterns/folded-long-s",
+      "title": "with `i` and `u` together `\\w` matches the long s",
+      "kind": "create",
+      "ts": "Notice.create({folded: '\\u017f'})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"folded\":\"ſ\"}}"
+    },
+    {
+      "id": "validation.patterns/folded-kelvin",
+      "title": "and the Kelvin sign",
+      "kind": "create",
+      "ts": "Notice.create({folded: '\\u212a'})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"folded\":\"K\"}}"
+    },
+    {
+      "id": "validation.patterns/folded-other",
+      "title": "but no other letter",
+      "ts": "Notice.create({folded: '\\u00e9'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'folded' must match /^\\w$/iu, but was given \"é\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/edge-long-s",
+      "title": "so there is no `\\b` between the long s and a letter",
+      "ts": "Notice.create({edge: '\\u017fx'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'edge' must match /\\bx/iu, but was given \"ſx\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/edge-other",
+      "title": "but there is after another letter",
+      "kind": "create",
+      "ts": "Notice.create({edge: '\\u00e9x'})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"edge\":\"éx\"}}"
+    },
+    {
       "id": "validation.patterns/line",
       "title": "the flag `m`: `^` and `$` at every line end",
       "kind": "create",

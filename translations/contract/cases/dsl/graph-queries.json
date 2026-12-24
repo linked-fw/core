@@ -73,6 +73,22 @@
       "wire": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}"
     },
     {
+      "id": "graph-queries/replace-text-first",
+      "title": "content has the key order of the caller",
+      "kind": "graph_replace",
+      "ts": "DraftGraph.replaceContent('urn:graph:d', {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"text\":\"<urn:a> <urn:b> 1 .\",\"mediaType\":\"text/turtle\"}}",
+      "reencoded": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}"
+    },
+    {
+      "id": "graph-queries/replace-text-first-sent",
+      "title": "also when sent",
+      "kind": "graph_replace",
+      "ts": "DraftGraph.replaceContent('urn:graph:d', {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}).exec()",
+      "wire": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"text\":\"<urn:a> <urn:b> 1 .\",\"mediaType\":\"text/turtle\"}}",
+      "reencoded": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}"
+    },
+    {
       "id": "graph-queries/replace-hash",
       "title": "with its hash",
       "kind": "graph_replace",
@@ -101,6 +117,14 @@
       "ts": "DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), insert: turtle('<urn:a> <urn:b> 1 .')}).exec()",
       "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"},\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}}",
       "reencoded": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"},\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"}}}"
+    },
+    {
+      "id": "graph-queries/patch-text-first",
+      "title": "and so has the content in it",
+      "kind": "graph_patch",
+      "ts": "DraftGraph.patchContent('urn:graph:d', {insert: {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"insert\":{\"text\":\"<urn:a> <urn:b> 1 .\",\"mediaType\":\"text/turtle\"}}}",
+      "reencoded": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}}"
     },
     {
       "id": "graph-queries/patch-delete",

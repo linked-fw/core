@@ -252,9 +252,9 @@ Sorting, a filter inside a path, and the fields of a preloaded component do not 
 The builder is immutable: every call gives a new query, and the call order does not show, except:
 
 - `select`, `where`, `orderBy`, `limit`, `offset`, `from` replace what was there; `minus` and `preload` add.
-- `.one()` sets `limit` 1.
-- `.for(node)` clears `subjects`; `.forAll(nodes)` and `.forAll()` clear `subject` and `one`; `.for(null)` clears both and writes `one` and `nullSubject`. Nothing clears `nullSubject` again.
-- `.one()` and `.for()` keep a limit set before, and `.forAll` keeps the one of `.one()`. (`select.target`)
+- `.one()` sets `limit` to 1, whatever it was: `.limit(5).one()` writes `1`. `.for()` leaves the limit as it is.
+- `.for(node)` clears `subjects`; `.forAll(nodes)` and `.forAll()` clear `subject` and `one`; `.for(null)` clears both and writes `one` and `nullSubject`. After it, `.for(context)` with a context that has no value at that moment clears `nullSubject` and writes the reference (`context/subject-after-null`). Nothing else clears it: not an id, nor a context with a value (`context/subject-set-after-null`), nor `.forAll`.
+- `.forAll(nodes)` and `.forAll()` after `.one()` drop `one` and keep `"limit":1`. (`select.target/several-after-first`, `/all-after-first`)
 - An empty `.forAll([])` writes nothing: the query reads **all** instances.
 
 **Ids in strings.** `.for`, `.forAll` and `exists` resolve a string: with `://` in it, or with one of the schemes `http https urn mailto did file data` before its first colon (any case), it is an IRI and stays. Otherwise the part before the first colon is a prefix, replaced by its namespace; an unknown prefix, or no colon at all, is refused. An `{id}` is never touched. (`select.target`)
@@ -414,7 +414,7 @@ For each property given (looked up by label, own first; the rules are those of t
   - **length**, for strings, in UTF-16 units
   - **pattern**, for strings: a JavaScript regular expression, found anywhere in it (anchors are the pattern's own), with `patternFlags` (without `g` and `y`). Other engines differ, and data core accepts must not be refused (`validation.patterns`):
     - `\s` is tab, LF, VT, FF, CR, space, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF; not U+0085, U+180E or U+001C–U+001F.
-    - `\d` is `[0-9]` and `\w` is `[A-Za-z0-9_]`; `\b` follows `\w`.
+    - `\d` is `[0-9]` and `\w` is `[A-Za-z0-9_]`; `\b` follows `\w`. With the flags `i` and `u` together `\w` also has U+017F (long s) and U+212A (Kelvin sign), `\W` lacks them, and `\b` and `\B` follow that set; with one of the two flags it is not so.
     - `.` is anything but LF, CR, U+2028 and U+2029; with the flag `s` anything.
     - `$` is the very end, not before a last line end; with the flag `m`, `^` and `$` are also at each of those four line ends.
     - Without the flag `u` the pattern reads UTF-16 units, so an emoji is two; with it, code points.
@@ -440,7 +440,7 @@ Not checked, though declared: `equals`, `disjoint`, `lessThan`, `lessThanOrEqual
 | `{remove}` | its id | when the query is **serialized** (`context/remove-then-changed`, `context/remove-then-set`) |
 
 Everywhere else it is the reference, whatever happens to its value: conditions, data, `{add}`, the ids of a delete.
-A property read off it is `{"@ctx":"user","@path":"name"}`, which needs a value (the shape is known from it).
+A property read off it is `{"@ctx":"user","@path":"name"}`, which needs a value (the shape is known from it). Core reads that `@path` back on the shape the query reads, which is wrong when the two differ (`context/path-other-shape`); the bytes are right.
 
 ## 16. Triples
 
@@ -453,7 +453,11 @@ The second is a read with a **list** in one position (`toNode([…])`, `withPred
 
 Start from `forNode(subject)`, `toNode(object)`, `withPredicate(predicate)`, or `SomeGraph.readContent(graph)`, which sets `graphs` and `recordClass` (the `targetClass` of the graph class) and takes no `.from`. `exists()` is the query with `limit` 1 (a terms read stays as it is).
 
-Refused: a term that is no absolute IRI (as in section 15), `limit` not a whole number above 0, two lists, a predicate, or a list, without a node and without graphs, all three positions fixed, `exec()` on a terms read, `whichExist()` on one without a list. (`triples`, `triples.terms`)
+A list may be empty: `"objects":[]`, `"predicates":[]`.
+
+A whole read needs a subject, an object, a list of objects or graphs. So `toNode([…])` stands alone, with or without a predicate, also when the list is empty; a predicate or a list of predicates does not.
+
+Refused: a read without one of these, a term that is no absolute IRI (as in section 15), `limit` not a whole number above 0, two lists, all three positions fixed (a list counts), `exec()` on a terms read, `whichExist()` on one without a list. (`triples`, `triples.terms`)
 
 ## 17. Graph queries
 
@@ -470,7 +474,7 @@ Refused: a term that is no absolute IRI (as in section 15), `limit` not a whole 
 | `G.patchContent(graph, patch, …)` | `graph_patch` | the same, without `record` |
 | `G.delete(graph)` | `graph_drop` | |
 
-`recordClass` is the `targetClass` of `G`. A record is plain JSON as given: a node is `{"id":"…"}`, not `{"@id"}`, a list is an array, and `null` clears a field. A content is `{"mediaType":"text/turtle"|"application/n-triples","text":"…"}`; write its keys in this order. A patch has `insert` and `delete` **in the order the caller gives them**, also when sent (`graph-queries/patch-delete-first`); it needs one of the two.
+`recordClass` is the `targetClass` of `G`. A record is plain JSON as given: a node is `{"id":"…"}`, not `{"@id"}`, a list is an array, and `null` clears a field. A content is `{"mediaType":"text/turtle"|"application/n-triples","text":"…"}`. Its two keys keep **the order the caller gives them**, also in a patch and when sent (`graph-queries/replace-text-first`); decoding puts `mediaType` first. An empty `contentHash` is left out. A patch has `insert` and `delete` **in the order the caller gives them**, also when sent (`graph-queries/patch-delete-first`); it needs one of the two.
 
 When sent, not when built: the graph must be an absolute IRI and none of the portable names. `upsert`, `deleteAll`, `deleteWhere` do not exist on graph classes. Their records are read like any shape. (`graph-queries`)
 
@@ -493,7 +497,7 @@ What core does and a careful reader may take for a mistake in this contract. Rep
 - `count` and `ask` never carry `requires`.
 - An override of a property loses the pattern, lengths, ranges and `in` of the one it narrows.
 - `.forAll([])` reads everything.
-- `.for(null).for(id)` keeps `nullSubject`, and so does `.for(null).forAll(ids)`.
+- `.for(null).for(id)` keeps `nullSubject`, and so does `.for(null).forAll(ids)`; `.for(null).for(context)` does not when the context has no value.
 - A boolean property joined with `and` or `not` is `{"@path":…}`, which core cannot read back. Core refuses it alone, as the second part of an `and`, and as the predicate of a quantifier. There, refuse and point to `p.active.equals(true)`, which writes `{"active":true}`.
 - `@disallowProperty` does nothing for a property that states no `maxCount` (section 2).
 
@@ -549,7 +553,7 @@ A shape is stored as a create of the built-in shape `NodeShape`, with a `Propert
 
 `__id` (`{shape IRI}.{label}`), `path`, `label`, `nodeKind`, `datatype`, `minCount`, `maxCount`, `name`, `description`, `order`, `group`, `displayRank`, `displayHidden`, `class`, `in`, `equalsConstraint`, `disjoint`, `lessThan`, `lessThanOrEquals`, `minInclusive`, `maxInclusive`, `minExclusive`, `maxExclusive`, `minLength`, `maxLength`, `pattern` (the source), `hasValue` (metadata key `hasValueConstraint`), `defaultValue`, `valueShape`, `contains` (when true), `flags`, `languageIn`, `uniqueLang`, `qualifiedMinCount`, `deactivated`, `message`, `severity`, `properties`.
 
-- `0`, `false` and an empty `in` are written; an empty text, and an empty `ignoredProperties`, `message`, `targetSubjectsOf`, `andShapes`, `xoneShapes` or `properties` of a property, is not.
+- `0`, `false` and an empty `in` are written; so is an empty text in `defaultValue` and `hasValue` (`shape-hash.shapes/Blank`), which are left out only when absent. An empty text elsewhere (`description`, `name`, `group`, `flags`, …), and an empty `ignoredProperties`, `message`, `targetSubjectsOf`, `andShapes`, `xoneShapes` or `properties` of a property, is not.
 - Not written: the shape's own name (`name` in `shapes.json` and `shapes-layer.json#shapes`, `label` in `#data`, where `name` is the key above), `sortBy`, `list`, `listMemberKind`, `patternFlags`.
 - The metadata without a decorator option (`name`, `targetSubjectsOf`, `message`, `severity`, `andShapes`, …) occurs in shapes given as data: `shapes-layer.json#data`, in the form of `shapes.json`. They have Turtle and a hash; a sync takes registered shapes only.
 - `andShapes`, `xoneShapes` and `languageIn` are `rdfList`s (section 13), with base `{shape IRI}.and`, `.xone` and `{property IRI}.languageIn`. `in` and `ignoredProperties` are list properties: plain lists in the data.
@@ -660,6 +664,8 @@ Any may fail; the sync passes the failure on and sends nothing more for that sha
 4. A task for each shape whose hash is not the stored one. Computing the hashes already refuses a shape that cannot be written, so nothing is written then; forced, only its own task fails.
 5. With `orphanScope` other than `none` (the default): a second read, `{"v","shape":<NodeShape>,"graphs":[<default graph>]}`, and a task for each row, in the order of the answer, that is neither one of the shapes nor a generated constraint of one. It sends a delete **without** `keepIncoming`. With `ownedNamespaces` only for IRIs whose namespace (up to the last `/` or `#`) is that of a synced shape that is not built in. (`shape-sync.orphans`)
 
-**The sweep deletes data, so say this in your documentation.** "Not registered" only means that this process did not load the shape. `all` is right only for the one writer of a store, with every shape loaded. `ownedNamespaces` protects other packages, not the rest of a package this process loaded in part. Neither may be a default, and a sweep with nothing but the built-in shapes registered would delete every shape: refuse it.
+**The sweep deletes data, so say this in your documentation.** "Not registered" only means that this process did not load the shape. `all` is right only for the one writer of a store, with every shape loaded. `ownedNamespaces` protects other packages, not the rest of a package this process loaded in part. Neither may be a default.
+
+With nothing but the built-in shapes registered, `all` deletes every other stored shape, and `ownedNamespaces` deletes none, as no namespace is owned (`shape-sync.orphans/owned-built-in-only`). A library should refuse `all` then. That is a safeguard for its users, not something core does, so no case shows the envelopes; `ownedNamespaces` is not refused.
 
 A case lists `registered` (the fixtures after the built-in shapes), `plan` (the exchanges before there are tasks) and `tasks`; for one shape everything is in one task. Whether your library gives tasks, a stream or runs them itself is free. The envelopes and their order, when the tasks run one by one, are not.

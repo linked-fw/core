@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1151 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1174 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -27,7 +27,7 @@ Generated from core by `npm run contract:update`; do not edit. 1151 cases. The J
 - [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (16)
 - [`select.type`](#selecttype) The types of a node (`$type()`) (13)
 - [`select.preload`](#selectpreload) Preloading what a component needs (7)
-- [`select.target`](#selecttarget) Reading named nodes (30)
+- [`select.target`](#selecttarget) Reading named nodes (32)
 - [`select.paging`](#selectpaging) Limit and offset (5)
 - [`select.sort`](#selectsort) Sorting (20)
 - [`select.minus`](#selectminus) Leaving instances out (`minus`) (12)
@@ -38,7 +38,7 @@ Generated from core by `npm run contract:update`; do not edit. 1151 cases. The J
 - [`transactions`](#transactions) Queries that run in a store transaction (8)
 - [`where.equals`](#whereequals) Equality (22)
 - [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
-- [`where.compare`](#wherecompare) Comparison operators (17)
+- [`where.compare`](#wherecompare) Comparison operators (21)
 - [`where.one-of`](#whereone-of) Membership (15)
 - [`where.logic`](#wherelogic) Combining conditions (21)
 - [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (24)
@@ -49,7 +49,7 @@ Generated from core by `npm run contract:update`; do not edit. 1151 cases. The J
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
 - [`where.size`](#wheresize) Conditions on the number of values (16)
 - [`where.special-labels`](#wherespecial-labels) Labels that read like something else (3)
-- [`context`](#context) Values that are known only when the query runs (31)
+- [`context`](#context) Values that are known only when the query runs (34)
 - [`expr.arithmetic`](#exprarithmetic) Arithmetic (18)
 - [`expr.compare`](#exprcompare) Comparisons as values (11)
 - [`expr.string`](#exprstring) Text (21)
@@ -76,14 +76,14 @@ Generated from core by `npm run contract:update`; do not edit. 1151 cases. The J
 - [`delete`](#delete) Deleting nodes (15)
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
 - [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (34)
-- [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (20)
+- [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
 - [`count`](#count) How many instances match (15)
 - [`ask`](#ask) Whether something exists (12)
 - [`group-by`](#group-by) Grouping and aggregates (37)
 - [`group-by.refusals`](#group-byrefusals) What cannot be grouped (17)
 - [`triples`](#triples) Reading triples without a shape (17)
-- [`triples.terms`](#triplesterms) Which terms of a list occur (11)
-- [`graph-queries`](#graph-queries) Changing named graphs and their records (27)
+- [`triples.terms`](#triplesterms) Which terms of a list occur (17)
+- [`graph-queries`](#graph-queries) Changing named graphs and their records (30)
 - [`fieldset`](#fieldset) Reusable selections (`FieldSet`) (16)
 - [`fieldset.all`](#fieldsetall) Every property (6)
 - [`fieldset.compose`](#fieldsetcompose) Composing selections (12)
@@ -4618,6 +4618,47 @@ Person.select((p) => p.name).limit(5).one()
 }
 ```
 
+#### `select.target/limit-after-one`
+
+`.limit()` after `.one()` replaces its limit.
+
+```ts
+Person.select((p) => p.name).one().limit(5)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "limit": 5,
+  "one": true
+}
+```
+
+Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"limit":1,"one":true}`.
+
+#### `select.target/all-after-first`
+
+`.forAll()` after `.one()` keeps its limit, also without ids.
+
+```ts
+Person.select((p) => p.name).limit(5).one().forAll()
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "limit": 1
+}
+```
+
 #### `select.target/unknown-prefix`
 
 A prefix nobody loaded.
@@ -7891,6 +7932,100 @@ Person.select((p) => p.name).where((p) => p.name.lt('M'))
   "where": {
     "name": {
       "<": "M"
+    }
+  }
+}
+```
+
+#### `where.compare/string-gt`
+
+`gt`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.gt('M'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "name": {
+      ">": "M"
+    }
+  }
+}
+```
+
+#### `where.compare/string-gte`
+
+`gte`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.gte('M'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "name": {
+      ">=": "M"
+    }
+  }
+}
+```
+
+#### `where.compare/string-lte`
+
+`lte`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.lte('M'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "name": {
+      "<=": "M"
+    }
+  }
+}
+```
+
+#### `where.compare/date-gte`
+
+`gte` with a date.
+
+```ts
+Person.select((p) => p.name).where((p) => p.birthDate.gte(new Date('2000-01-01')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "birthDate": {
+      ">=": {
+        "@date": "2000-01-01T00:00:00.000Z"
+      }
     }
   }
 }
@@ -11876,6 +12011,50 @@ return Person.select((p) => p.name).for(getQueryContext('user'));
 }
 ```
 
+#### `context/subject-after-null`
+
+Without a value it takes back `.for(null)`.
+
+```ts
+Person.select((p) => p.name).for(null).for(getQueryContext('user'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subject": {
+    "@ctx": "user"
+  },
+  "one": true
+}
+```
+
+#### `context/subject-set-after-null`
+
+With a value the query still says nobody, as with any other id.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+return Person.select((p) => p.name).for(null).for(getQueryContext('user'));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subject": "linked://tmp/entities/p3",
+  "one": true,
+  "nullSubject": true
+}
+```
+
 #### `context/subject-then-changed`
 
 The subject is resolved at the call: a later value does not count.
@@ -12305,6 +12484,36 @@ return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.n
   }
 }
 ```
+
+#### `context/path-other-shape`
+
+A property of the context, whose shape is not the one that is read.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Article.select((a) => a.title).where((a) => a.author.name.equals(user.name));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": {
+    "author.name": {
+      "@ctx": "user",
+      "@path": "name"
+    }
+  }
+}
+```
+
+Core cannot decode this itself: Property 'name' not found on shape 'Article' while resolving path 'name'
+
+These bytes are right, but core reads them wrongly: it looks for `name` on `Article`, the shape that is read, and not on that of the context. Here it finds none; if `Article` had a `name`, core would compare with that one. A library that decodes needs the shape of the context.
 
 #### `context/minus`
 
@@ -20702,6 +20911,91 @@ Refused (serialize):
 Property 'letter' must match /^[ks]$/i, but was given "ſ".
 ```
 
+#### `validation.patterns/folded-long-s`
+
+With `i` and `u` together `\w` matches the long s.
+
+```ts
+Notice.create({folded: '\u017f'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "folded": "ſ"
+  }
+}
+```
+
+#### `validation.patterns/folded-kelvin`
+
+And the Kelvin sign.
+
+```ts
+Notice.create({folded: '\u212a'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "folded": "K"
+  }
+}
+```
+
+#### `validation.patterns/folded-other`
+
+But no other letter.
+
+```ts
+Notice.create({folded: '\u00e9'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'folded' must match /^\w$/iu, but was given "é".
+```
+
+#### `validation.patterns/edge-long-s`
+
+So there is no `\b` between the long s and a letter.
+
+```ts
+Notice.create({edge: '\u017fx'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'edge' must match /\bx/iu, but was given "ſx".
+```
+
+#### `validation.patterns/edge-other`
+
+But there is after another letter.
+
+```ts
+Notice.create({edge: '\u00e9x'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "edge": "éx"
+  }
+}
+```
+
 #### `validation.patterns/line`
 
 The flag `m`: `^` and `$` at every line end.
@@ -23660,6 +23954,111 @@ TriplesBuilder.toNode([field('A'), field('A')]).from('urn:graph:a').toTriplesTer
 }
 ```
 
+#### `triples.terms/objects-alone`
+
+A list of objects needs no graphs.
+
+```ts
+TriplesBuilder.toNode([field('A'), field('B')]).toTriplesTermsQuery()
+```
+
+```json
+{
+  "kind": "triples_terms",
+  "objects": [
+    "https://example.org/field/A",
+    "https://example.org/field/B"
+  ]
+}
+```
+
+#### `triples.terms/objects-predicate-alone`
+
+Nor with a predicate.
+
+```ts
+TriplesBuilder.toNode([field('A')]).withPredicate(field('topic')).toTriplesTermsQuery()
+```
+
+```json
+{
+  "kind": "triples_terms",
+  "predicate": "https://example.org/field/topic",
+  "objects": [
+    "https://example.org/field/A"
+  ]
+}
+```
+
+#### `triples.terms/objects-none`
+
+An empty list is written.
+
+```ts
+TriplesBuilder.toNode([]).from('urn:graph:a').toTriplesTermsQuery()
+```
+
+```json
+{
+  "kind": "triples_terms",
+  "objects": [],
+  "graphs": [
+    "urn:graph:a"
+  ]
+}
+```
+
+#### `triples.terms/predicates-none`
+
+Also of predicates.
+
+```ts
+TriplesBuilder.withPredicate([]).from('urn:graph:a').toTriplesTermsQuery()
+```
+
+```json
+{
+  "kind": "triples_terms",
+  "predicates": [],
+  "graphs": [
+    "urn:graph:a"
+  ]
+}
+```
+
+#### `triples.terms/predicates-to-node`
+
+As predicates that point at a node.
+
+```ts
+TriplesBuilder.toNode(entity('p1')).withPredicate([field('a'), field('b')]).toTriplesTermsQuery()
+```
+
+```json
+{
+  "kind": "triples_terms",
+  "object": "linked://tmp/entities/p1",
+  "predicates": [
+    "https://example.org/field/a",
+    "https://example.org/field/b"
+  ]
+}
+```
+
+#### `triples.terms/predicates-alone`
+
+A list of predicates without a node and without graphs.
+
+```ts
+TriplesBuilder.withPredicate([field('a')]).toTriplesTermsQuery()
+```
+
+Refused (build): 
+
+```text
+Invalid triples query: a predicate read needs graphs (.from(graphs)): it names the graphs it reads.
+```
+
 #### `triples.terms/which-exist`
 
 `whichExist` sends it.
@@ -23981,6 +24380,50 @@ DraftGraph.replaceContent('urn:graph:d', turtle('<urn:a> <urn:b> 1 .')).toGraphQ
 }
 ```
 
+#### `graph-queries/replace-text-first`
+
+Content has the key order of the caller.
+
+```ts
+DraftGraph.replaceContent('urn:graph:d', {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}).toGraphQuery()
+```
+
+```json
+{
+  "kind": "graph_replace",
+  "graph": "urn:graph:d",
+  "recordClass": "https://linked.cm/ont/core/DraftGraph",
+  "content": {
+    "text": "<urn:a> <urn:b> 1 .",
+    "mediaType": "text/turtle"
+  }
+}
+```
+
+Decoded and encoded again, core writes `{"kind":"graph_replace","graph":"urn:graph:d","recordClass":"https://linked.cm/ont/core/DraftGraph","content":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 1 ."}}`.
+
+#### `graph-queries/replace-text-first-sent`
+
+Also when sent.
+
+```ts
+DraftGraph.replaceContent('urn:graph:d', {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}).exec()
+```
+
+```json
+{
+  "kind": "graph_replace",
+  "graph": "urn:graph:d",
+  "recordClass": "https://linked.cm/ont/core/DraftGraph",
+  "content": {
+    "text": "<urn:a> <urn:b> 1 .",
+    "mediaType": "text/turtle"
+  }
+}
+```
+
+Decoded and encoded again, core writes `{"kind":"graph_replace","graph":"urn:graph:d","recordClass":"https://linked.cm/ont/core/DraftGraph","content":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 1 ."}}`.
+
 #### `graph-queries/replace-hash`
 
 With its hash.
@@ -24083,6 +24526,30 @@ DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), i
 ```
 
 Decoded and encoded again, core writes `{"kind":"graph_patch","graph":"urn:graph:d","recordClass":"https://linked.cm/ont/core/DraftGraph","patch":{"insert":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 1 ."},"delete":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 2 ."}}}`.
+
+#### `graph-queries/patch-text-first`
+
+And so has the content in it.
+
+```ts
+DraftGraph.patchContent('urn:graph:d', {insert: {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}}).toGraphQuery()
+```
+
+```json
+{
+  "kind": "graph_patch",
+  "graph": "urn:graph:d",
+  "recordClass": "https://linked.cm/ont/core/DraftGraph",
+  "patch": {
+    "insert": {
+      "text": "<urn:a> <urn:b> 1 .",
+      "mediaType": "text/turtle"
+    }
+  }
+}
+```
+
+Decoded and encoded again, core writes `{"kind":"graph_patch","graph":"urn:graph:d","recordClass":"https://linked.cm/ont/core/DraftGraph","patch":{"insert":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 1 ."}}}`.
 
 #### `graph-queries/patch-delete`
 

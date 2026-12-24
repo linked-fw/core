@@ -1733,6 +1733,56 @@
       "ts": "@linkedShape\nexport class Patterns extends Shape {\n  static targetClass = field('Patterns');\n\n  @literalProperty({path: field('slash'), pattern: new RegExp('^a/b$')})\n  get slash(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('slashEscaped'), pattern: new RegExp('^a\\\\/b$')})\n  get slashEscaped(): string[] {\n    return [];\n  }\n\n  /** Not escaped inside a class, whatever the class holds. */\n  @literalProperty({path: field('slashInClass'), pattern: new RegExp('[[/\\\\]/]/\\\\[/')})\n  get slashInClass(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('lineEnds'), pattern: new RegExp('a\\nb\\r[\\n]\\u2028\\u2029\\t')})\n  get lineEnds(): string[] {\n    return [];\n  }\n\n  /** A line end that has a backslash already keeps one. */\n  @literalProperty({path: field('lineEndEscaped'), pattern: new RegExp('a\\\\\\nb\\\\\\\\\\n')})\n  get lineEndEscaped(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('empty'), pattern: new RegExp('')})\n  get empty(): string[] {\n    return [];\n  }\n}"
     },
     {
+      "name": "Blank",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Blank",
+      "targetClass": {
+        "id": "https://example.org/field/Blank"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Blank.defaults",
+          "label": "defaults",
+          "path": {
+            "id": "https://example.org/field/defaults"
+          },
+          "defaultValue": "",
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Blank.has",
+          "label": "has",
+          "path": {
+            "id": "https://example.org/field/has"
+          },
+          "hasValueConstraint": "",
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Blank.texts",
+          "label": "texts",
+          "path": {
+            "id": "https://example.org/field/texts"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "defaults",
+        "has",
+        "texts",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape({description: ''})\nexport class Blank extends Shape {\n  static targetClass = field('Blank');\n\n  @literalProperty({path: field('defaults'), defaultValue: ''})\n  get defaults(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('has'), hasValue: ''})\n  get has(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: field('texts'), name: '', description: ''})\n  get texts(): string[] {\n    return [];\n  }\n}"
+    },
+    {
       "name": "Unsealed",
       "package": "@example/Field_Notes",
       "id": "https://linked.cm/shape/field-notes/Unsealed",

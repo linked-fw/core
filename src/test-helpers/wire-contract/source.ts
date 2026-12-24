@@ -1,6 +1,6 @@
 /** Reads the source text of the cases (and of core's public surface) with the TypeScript parser. */
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {readdirSync, readFileSync} from 'node:fs';
+import {join, relative, sep} from 'node:path';
 import ts from 'typescript';
 
 /** A source file with `\n` line ends, whatever the checkout has: its text goes into the contract. */
@@ -31,25 +31,69 @@ function bodyText(file: ts.SourceFile, fn: ts.ArrowFunction): string {
   return dedent(file, statements[0].getStart(file), statements[statements.length - 1].getEnd());
 }
 
-/** `<feature id>/<case id>` → the query's source text, for one case file. */
-export function readCaseSources(path: string): Map<string, string> {
-  const file = parse(path);
-  const out = new Map<string, string>();
+/** Calls `found` with `<feature id>/<case id>` and the function of every case of a case file. */
+function visitCases(file: ts.SourceFile, found: (key: string, run: ts.ArrowFunction) => void): void {
   const visit = (node: ts.Node, feature: string | undefined): void => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const name = node.expression.text;
       const [id, , run] = node.arguments;
       if (name === 'feature' && ts.isStringLiteral(id)) feature = id.text;
-      if (CASE_CALLS.has(name) && ts.isStringLiteral(id) && ts.isArrowFunction(run)) {
-        const key = `${feature}/${id.text}`;
-        if (out.has(key)) throw new Error(`The wire contract has two cases named ${key}.`);
-        out.set(key, bodyText(file, run));
-        return;
-      }
+      if (CASE_CALLS.has(name) && ts.isStringLiteral(id) && ts.isArrowFunction(run)) return found(`${feature}/${id.text}`, run);
     }
     ts.forEachChild(node, (child) => visit(child, feature));
   };
   visit(file, undefined);
+}
+
+/** `<feature id>/<case id>` → the query's source text, for one case file. */
+export function readCaseSources(path: string): Map<string, string> {
+  const file = parse(path);
+  const out = new Map<string, string>();
+  visitCases(file, (key, run) => {
+    if (out.has(key)) throw new Error(`The wire contract has two cases named ${key}.`);
+    out.set(key, bodyText(file, run));
+  });
+  return out;
+}
+
+export interface InstanceCall {
+  name: string;
+  /** `path#Declaration` under `src/` of every type that declares the method; none when the receiver is `any`. */
+  owners: string[];
+}
+
+/** `<feature id>/<case id>` → the methods its query calls, told apart by the type they are called on. */
+export function readInstanceCalls(directory: string): Map<string, InstanceCall[]> {
+  const root = process.cwd();
+  const paths = readdirSync(join(root, directory)).filter((name) => name.endsWith('.ts')).map((name) => join(root, directory, name));
+  const {options} = ts.getParsedCommandLineOfConfigFile(join(root, 'tsconfig-tests.json'), {}, {
+    ...ts.sys,
+    onUnRecoverableConfigFileDiagnostic: ({messageText}) => {
+      throw new Error(ts.flattenDiagnosticMessageText(messageText, '\n'));
+    },
+  });
+  const program = ts.createProgram(paths, options);
+  const checker = program.getTypeChecker();
+  const ownerOf = (declaration: ts.Declaration): string => {
+    const {parent} = declaration;
+    const name = (ts.isClassLike(parent) || ts.isInterfaceDeclaration(parent)) && parent.name ? parent.name.text : '';
+    return `${relative(join(root, 'src'), declaration.getSourceFile().fileName).split(sep).join('/')}#${name}`;
+  };
+  const out = new Map<string, InstanceCall[]>();
+  for (const path of paths) {
+    visitCases(program.getSourceFile(path), (key, run) => {
+      const calls: InstanceCall[] = [];
+      const visit = (node: ts.Node): void => {
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+          const {name} = node.expression;
+          calls.push({name: name.text, owners: (checker.getSymbolAtLocation(name)?.declarations ?? []).map(ownerOf)});
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(run.body);
+      out.set(key, calls);
+    });
+  }
   return out;
 }
 

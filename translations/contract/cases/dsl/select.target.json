@@ -202,6 +202,21 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
     },
     {
+      "id": "select.target/limit-after-one",
+      "title": "`.limit()` after `.one()` replaces its limit",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).one().limit(5)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":5,\"one\":true}",
+      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
+    },
+    {
+      "id": "select.target/all-after-first",
+      "title": "`.forAll()` after `.one()` keeps its limit, also without ids",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).limit(5).one().forAll()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1}"
+    },
+    {
       "id": "select.target/unknown-prefix",
       "title": "a prefix nobody loaded",
       "ts": "Person.select((p) => p.name).for('nope:p1')",

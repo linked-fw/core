@@ -69,6 +69,10 @@ export const whereFeatures = [
     wire('less-than-or-equal', '`lessThanOrEqual`', () => Metric.select((m) => m.count).where((m) => m.count.lessThanOrEqual(1))),
     wire('date', 'a date', () => Person.select((p) => p.name).where((p) => p.birthDate.gt(new Date('2000-01-01')))),
     wire('string', 'strings compare too', () => Person.select((p) => p.name).where((p) => p.name.lt('M'))),
+    wire('string-gt', '`gt`', () => Person.select((p) => p.name).where((p) => p.name.gt('M'))),
+    wire('string-gte', '`gte`', () => Person.select((p) => p.name).where((p) => p.name.gte('M'))),
+    wire('string-lte', '`lte`', () => Person.select((p) => p.name).where((p) => p.name.lte('M'))),
+    wire('date-gte', '`gte` with a date', () => Person.select((p) => p.name).where((p) => p.birthDate.gte(new Date('2000-01-01')))),
     wire('path', 'against another property', () => Metric.select((m) => m.count).where((m) => m.score.gt(m.rating as any))),
     wire('nested', 'on a nested path', () => Person.select((p) => p.name).where((p) => p.bestFriend.birthDate.lte(new Date('2000-01-01')))),
     wire('range', 'two bounds on one property do not merge into one key', () =>
@@ -438,6 +442,11 @@ export const whereFeatures = [
       setQueryContext('user', entity('p3'), Person);
       return Person.select((p) => p.name).for(getQueryContext('user'));
     }),
+    wire('subject-after-null', 'without a value it takes back `.for(null)`', () => Person.select((p) => p.name).for(null).for(getQueryContext('user'))),
+    wire('subject-set-after-null', 'with a value the query still says nobody, as with any other id', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.select((p) => p.name).for(null).for(getQueryContext('user'));
+    }),
     wire('subject-then-changed', 'the subject is resolved at the call: a later value does not count', () => {
       setQueryContext('user', entity('p3'), Person);
       const query = Person.select((p) => p.name).for(getQueryContext('user'));
@@ -512,6 +521,16 @@ export const whereFeatures = [
       const user = getQueryContext<Person>('user');
       return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));
     }),
+    wire(
+      'path-other-shape',
+      'a property of the context, whose shape is not the one that is read',
+      () => {
+        setQueryContext('user', entity('p3'), Person);
+        const user = getQueryContext<Person>('user');
+        return Article.select((a) => a.title).where((a) => a.author.name.equals(user.name));
+      },
+      'These bytes are right, but core reads them wrongly: it looks for `name` on `Article`, the shape that is read, and not on that of the context. Here it finds none; if `Article` had a `name`, core would compare with that one. A library that decodes needs the shape of the context.',
+    ),
     wire('minus', 'in `minus`', () => Person.select((p) => p.name).minus((p) => p.equals(getQueryContext('user')))),
     wire('inline-filter', 'in an inline filter', () =>
       Person.select((p) => p.friends.where((f) => f.bestFriend.equals(getQueryContext('user'))).name),

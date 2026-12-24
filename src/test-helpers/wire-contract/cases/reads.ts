@@ -232,6 +232,18 @@ export const readFeatures = [
       TriplesBuilder.toNode([field('A')]).from('urn:graph:a').limit(5).toTriplesTermsQuery(),
     ),
     wire('repeats', 'repeated terms', () => TriplesBuilder.toNode([field('A'), field('A')]).from('urn:graph:a').toTriplesTermsQuery()),
+    wire('objects-alone', 'a list of objects needs no graphs', () => TriplesBuilder.toNode([field('A'), field('B')]).toTriplesTermsQuery()),
+    wire('objects-predicate-alone', 'nor with a predicate', () =>
+      TriplesBuilder.toNode([field('A')]).withPredicate(field('topic')).toTriplesTermsQuery(),
+    ),
+    wire('objects-none', 'an empty list is written', () => TriplesBuilder.toNode([]).from('urn:graph:a').toTriplesTermsQuery()),
+    wire('predicates-none', 'also of predicates', () => TriplesBuilder.withPredicate([]).from('urn:graph:a').toTriplesTermsQuery()),
+    wire('predicates-to-node', 'as predicates that point at a node', () =>
+      TriplesBuilder.toNode(entity('p1')).withPredicate([field('a'), field('b')]).toTriplesTermsQuery(),
+    ),
+    refused('predicates-alone', 'a list of predicates without a node and without graphs', () =>
+      TriplesBuilder.withPredicate([field('a')]).toTriplesTermsQuery(),
+    ),
     sent('which-exist', '`whichExist` sends it', () => TriplesBuilder.toNode([field('A')]).from('urn:graph:a').whichExist()),
     sent('exists', '`exists` sends it too', () => TriplesBuilder.toNode([field('A')]).from('urn:graph:a').exists()),
     refused('two-lists', 'two lists', () => TriplesBuilder.toNode([field('A')]).withPredicate([field('b')])),
@@ -274,6 +286,12 @@ export const readFeatures = [
     ),
     wire('update-unset', 'null clears a field', () => ComponentsGraph.update('urn:graph:c').set({attributedTo: null}).toGraphQuery()),
     wire('replace', 'replace the content', () => DraftGraph.replaceContent('urn:graph:d', turtle('<urn:a> <urn:b> 1 .')).toGraphQuery()),
+    wire('replace-text-first', 'content has the key order of the caller', () =>
+      DraftGraph.replaceContent('urn:graph:d', {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}).toGraphQuery(),
+    ),
+    sent('replace-text-first-sent', 'also when sent', () =>
+      DraftGraph.replaceContent('urn:graph:d', {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}).exec(),
+    ),
     wire('replace-hash', 'with its hash', () =>
       DraftGraph.replaceContent('urn:graph:d', turtle('<urn:a> <urn:b> 1 .'), {contentHash: 'h'}).toGraphQuery(),
     ),
@@ -285,6 +303,9 @@ export const readFeatures = [
     ),
     sent('patch-delete-first-sent', 'what is sent has the same order', () =>
       DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), insert: turtle('<urn:a> <urn:b> 1 .')}).exec(),
+    ),
+    wire('patch-text-first', 'and so has the content in it', () =>
+      DraftGraph.patchContent('urn:graph:d', {insert: {text: '<urn:a> <urn:b> 1 .', mediaType: 'text/turtle'}}).toGraphQuery(),
     ),
     wire('patch-delete', 'only a delete', () => DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .')}).toGraphQuery()),
     wire('patch', 'patch the content', () => DraftGraph.patchContent('urn:graph:d', {insert: turtle('<urn:a> <urn:b> 1 .')}).toGraphQuery()),

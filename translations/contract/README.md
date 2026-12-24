@@ -20,7 +20,7 @@ There are two layers, `dsl` (SPEC sections 1–19) and `shapes` (20–24): a fol
 ## Version and digest
 
 ```json
-{"wireVersion": "1.10", "contractVersion": "1.10.3", "digest": "…"}
+{"wireVersion": "1.10", "contractVersion": "1.10.4", "digest": "…"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
@@ -114,7 +114,7 @@ Registering for this layer:
 | `getQueryContext('user')` | a context without a value, unless the case, or its `note`, calls `setQueryContext` |
 | `inTransaction(query, id)` | the query, to run in that transaction |
 | `SelectBuilder` (`QueryBuilder`), `CreateBuilder`, `UpdateBuilder`, `DeleteBuilder`, `AskBuilder`, `TriplesBuilder` | the builders behind `Person.select()` and the rest |
-| `Extended` | the shape of `shapes-layer.json#data` |
+| `Extended`, `fromWire` | the shape of `shapes-layer.json#data`; `fromWire` makes core's metadata of it |
 | `FIELD`, `FIELD_PACKAGE`, `ACME_PACKAGE` | `https://example.org/field/`, `@example/Field_Notes`, `acme.inventory` |
 | `T` | `https://example.org/T` |
 | `ds` | the store of a sync case |

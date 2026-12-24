@@ -98,11 +98,19 @@ describe('the wire contract', () => {
       {v: WIRE_VERSION, op: 'update', shape: 'urn:s', mode: 'for', data: {}},
       {v: WIRE_VERSION, shape: 'urn:s', graphs: ['graph/a']},
       {v: WIRE_VERSION, op: 'create', shape: 'urn:s', data: {a: {'@id': 'urn:a', '@note': 1}}},
+      {v: WIRE_VERSION, op: 'ask', where: {name: 'x'}},
+      {v: WIRE_VERSION, op: 'ask', subject: 'urn:s', minusEntries: [{where: {name: 'x'}}]},
+      {kind: 'triples', subject: 'ex:a b'},
+      {kind: 'triples', graphs: ['urn:g'], recordClass: 'Draft'},
+      {kind: 'triples_terms', objects: ['A']},
+      {kind: 'triples_terms', subject: 's', predicates: ['urn:p']},
       {kind: 'graph_patch', graph: 'urn:g', recordClass: 'urn:c', patch: {}},
+      {kind: 'graph_drop', graph: 'urn:g', recordClass: 'Draft'},
       {kind: 'graph_replace', graph: 'urn:g', recordClass: 'urn:c', content: {mediaType: 'application/ld+json', text: '{}'}},
     ];
     // A label may start with `@`; only the tags are taken.
     expect(schemaErrors(schema, {v: WIRE_VERSION, op: 'create', shape: 'urn:s', data: {'@note': 'x'}})).toEqual([]);
+    expect(schemaErrors(schema, {v: WIRE_VERSION, shape: 'urn:s', where: {'@path': 1}})).toEqual([]);
     expect(refused.filter((json) => schemaErrors(schema, json).length === 0)).toEqual([]);
   });
 
@@ -124,15 +132,15 @@ describe('the wire contract', () => {
   test('uses every feature a query can require', () => {
     const wires = contract.results.map(({wire}) => wire ?? '').join('\n');
     const written = ['groupBy', 'min', 'max'];
-    const evidence: Record<string, string> = {
-      shapelessDelete: '"mode":"shapeless"',
-      triplesPattern: '"kind":"triples"',
-      ask: '"op":"ask"',
-      triples: '"kind":"triples"',
-      triplesTerms: '"kind":"triples_terms"',
+    const evidence: Record<string, RegExp> = {
+      shapelessDelete: /"mode":"shapeless"/,
+      triplesPattern: /"kind":"triples",("subject":"[^"]*",)?"(predicate|object)":/,
+      ask: /"op":"ask"/,
+      triples: /"kind":"triples"/,
+      triplesTerms: /"kind":"triples_terms"/,
     };
     for (const feature of ALL_QUERY_FEATURES) {
-      expect(wires).toContain(written.includes(feature) ? `"requires":["${feature}"` : (evidence[feature] ?? feature));
+      expect(wires).toMatch(written.includes(feature) ? `"requires":["${feature}"` : (evidence[feature] ?? feature));
     }
   });
 });

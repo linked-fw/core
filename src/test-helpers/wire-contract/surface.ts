@@ -3,7 +3,7 @@
  * and option types is used by a case (or a contract shape), or is listed here with the reason it has
  * no JSON of its own. A member added to core fails the contract test until it has one or the other.
  */
-import {readFunctions, readMembers, readSource} from './source';
+import {readFunctions, readInstanceCalls, readMembers, readSource} from './source';
 
 interface Surface {
   title: string;
@@ -17,6 +17,8 @@ interface Surface {
   staticOnly?: boolean;
   /** The members are options, given as keys, not called. */
   options?: boolean;
+  /** The interfaces a query calls it through. */
+  through?: string[];
   /** Member → why it has no case. */
   without?: Record<string, string>;
 }
@@ -47,6 +49,10 @@ const BUILDER = {
   toRawInput: INTERNAL,
   requiredFeatures: INTERNAL,
 };
+
+const EXPRESSION_METHODS = ['Base', 'Numeric', 'String', 'Date', 'Boolean', 'Aggregate'].map(
+  (kind) => `expressions/ExpressionMethods.ts#${kind === 'Aggregate' ? kind : `${kind}Expression`}Methods`,
+);
 
 const SURFACES: Surface[] = [
   {
@@ -213,13 +219,13 @@ const SURFACES: Surface[] = [
   {title: 'Expressions: strings', from: ['expressions/ExpressionMethods.ts#StringExpressionMethods'], usedBy: ['expr', 'where.compare']},
   {title: 'Expressions: dates', from: ['expressions/ExpressionMethods.ts#DateExpressionMethods'], usedBy: ['expr', 'where.compare']},
   {title: 'Expressions: booleans', from: ['expressions/ExpressionMethods.ts#BooleanExpressionMethods'], usedBy: ['expr', 'where.logic']},
-  {title: 'Expressions: aggregates', from: ['expressions/ExpressionMethods.ts#AggregateMethods'], usedBy: ['expr.aggregates']},
+  {title: 'Expressions: aggregates', from: ['expressions/ExpressionMethods.ts#AggregateMethods'], usedBy: ['expr.aggregates', 'group-by']},
   {
     title: 'Expressions: arithmetic on an aggregate',
     from: ['expressions/ExpressionNode.ts#AggregateExpression'],
     usedBy: ['expr.aggregates', 'group-by'],
   },
-  {title: 'Expressions: on a computed value', from: ['expressions/ExpressionNode.ts#ExpressionNode'], usedBy: ['expr', 'where']},
+  {title: 'Expressions: the value they are called on', from: ['expressions/ExpressionNode.ts#ExpressionNode'], usedBy: ['expr', 'where', 'group-by'], through: EXPRESSION_METHODS},
   {title: '`Expr` functions', from: ['expressions/Expr.ts#Expr'], usedBy: ['expr'], statics: /^Expr$/, staticOnly: true},
   {
     title: 'Options of a shape',
@@ -313,8 +319,9 @@ const inFeatures = (id: string, features: string[]): boolean => {
 const SHAPE_SOURCES = ['src/test-helpers/query-fixtures.ts', 'src/test-helpers/wire-contract/shapes.ts'];
 
 export function coverageOf(results: {id: string; ts: string; error?: unknown}[]): CoverageRow[] {
+  const calls = readInstanceCalls('src/test-helpers/wire-contract/cases');
   const shapeText = SHAPE_SOURCES.map((path) => readSource(path)).join('\n');
-  return SURFACES.flatMap(({title, from, usedBy, statics, staticOnly, options, without = {}}) => {
+  return SURFACES.flatMap(({title, from, usedBy, statics, staticOnly, options, through = [], without = {}}) => {
     const members = new Set(
       from.flatMap((ref) => {
         const [path, declaration] = ref.split('#');
@@ -333,14 +340,15 @@ export function coverageOf(results: {id: string; ts: string; error?: unknown}[])
         return {surface: title, member, cases: new RegExp(`\\b${member}[:,]`).test(shapeText) ? ['`shapes.json`'] : []};
       }
       const name = member.replace('$', '\\$');
-      const uses = (ts: string): boolean => {
+      const uses = (id: string, ts: string): boolean => {
         if (options) return new RegExp(`\\b${name}:`).test(ts);
         if (isFunction) return new RegExp(`\\b${name}\\b\\s*[(<]`).test(ts);
-        // The same name on two APIs is told apart by what it is called on: a class, by its name, or an instance.
-        const calls = ts.matchAll(new RegExp(`(?:\\b([A-Z]\\w*)\\s*)?\\.${name}\\b\\s*[(<]`, 'g'));
-        return [...calls].some(([, className]) => (className ? !!statics?.test(className) : !staticOnly));
+        if (statics && [...ts.matchAll(new RegExp(`\\b([A-Z]\\w*)(?: as any\\))?\\s*\\.${name}\\b\\s*[(<]`, 'g'))].some(([, cls]) => statics.test(cls))) return true;
+        // The same name on two types is told apart by the type that declares it.
+        const declared = [...from, ...through];
+        return !staticOnly && calls.get(id).some((call) => call.name === member && call.owners.some((owner) => declared.includes(owner)));
       };
-      const using = results.filter(({id, ts}) => inFeatures(id, usedBy) && uses(ts));
+      const using = results.filter(({id, ts}) => inFeatures(id, usedBy) && uses(id, ts));
       const written = using.filter(({error}) => error === undefined);
       const refused = written.length === 0 && using.length > 0;
       return {surface: title, member, cases: (refused ? using : written).map(({id}) => id), ...(refused && {refused})};

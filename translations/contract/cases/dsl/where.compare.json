@@ -101,6 +101,34 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"<\":\"M\"}}}"
     },
     {
+      "id": "where.compare/string-gt",
+      "title": "`gt`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.gt('M'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\">\":\"M\"}}}"
+    },
+    {
+      "id": "where.compare/string-gte",
+      "title": "`gte`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.gte('M'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\">=\":\"M\"}}}"
+    },
+    {
+      "id": "where.compare/string-lte",
+      "title": "`lte`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.lte('M'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"<=\":\"M\"}}}"
+    },
+    {
+      "id": "where.compare/date-gte",
+      "title": "`gte` with a date",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.birthDate.gte(new Date('2000-01-01')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"birthDate\":{\">=\":{\"@date\":\"2000-01-01T00:00:00.000Z\"}}}}"
+    },
+    {
       "id": "where.compare/path",
       "title": "against another property",
       "kind": "select",

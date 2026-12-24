@@ -318,6 +318,8 @@ export const selectFeatures = [
     wire('one', '`.one()` is the first match', () => Person.select((p) => p.name).one()),
     wire('one-filtered', '`.one()` with a condition on the subject', () => Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()),
     wire('one-after-limit', '`.one()` replaces the limit', () => Person.select((p) => p.name).limit(5).one()),
+    wire('limit-after-one', '`.limit()` after `.one()` replaces its limit', () => Person.select((p) => p.name).one().limit(5)),
+    wire('all-after-first', '`.forAll()` after `.one()` keeps its limit, also without ids', () => Person.select((p) => p.name).limit(5).one().forAll()),
     refused('unknown-prefix', 'a prefix nobody loaded', () => Person.select((p) => p.name).for('nope:p1')),
     refused('no-iri', 'a string that is no IRI', () => Person.select((p) => p.name).for('p1')),
   ]),

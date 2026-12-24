@@ -393,6 +393,18 @@ export class Notice extends Shape {
     return '';
   }
 
+  /** With `i` and `u` together `\w` also has the Kelvin sign and the long s. */
+  @literalProperty({path: field('folded'), maxCount: 1, pattern: /^\w$/iu})
+  get folded(): string {
+    return '';
+  }
+
+  /** And so has `\b`. */
+  @literalProperty({path: field('edge'), maxCount: 1, pattern: /\bx/iu})
+  get edge(): string {
+    return '';
+  }
+
   /** Any line, since `m` lets `^` and `$` match at line ends. */
   @literalProperty({path: field('line'), maxCount: 1, pattern: /^ok$/m})
   get line(): string {

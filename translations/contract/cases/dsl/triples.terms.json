@@ -45,6 +45,51 @@
       "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\"],\"graphs\":[\"urn:graph:a\"]}"
     },
     {
+      "id": "triples.terms/objects-alone",
+      "title": "a list of objects needs no graphs",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([field('A'), field('B')]).toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"objects\":[\"https://example.org/field/A\",\"https://example.org/field/B\"]}"
+    },
+    {
+      "id": "triples.terms/objects-predicate-alone",
+      "title": "nor with a predicate",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([field('A')]).withPredicate(field('topic')).toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"predicate\":\"https://example.org/field/topic\",\"objects\":[\"https://example.org/field/A\"]}"
+    },
+    {
+      "id": "triples.terms/objects-none",
+      "title": "an empty list is written",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode([]).from('urn:graph:a').toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"objects\":[],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/predicates-none",
+      "title": "also of predicates",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.withPredicate([]).from('urn:graph:a').toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"predicates\":[],\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples.terms/predicates-to-node",
+      "title": "as predicates that point at a node",
+      "kind": "triples_terms",
+      "ts": "TriplesBuilder.toNode(entity('p1')).withPredicate([field('a'), field('b')]).toTriplesTermsQuery()",
+      "wire": "{\"kind\":\"triples_terms\",\"object\":\"linked://tmp/entities/p1\",\"predicates\":[\"https://example.org/field/a\",\"https://example.org/field/b\"]}"
+    },
+    {
+      "id": "triples.terms/predicates-alone",
+      "title": "a list of predicates without a node and without graphs",
+      "ts": "TriplesBuilder.withPredicate([field('a')]).toTriplesTermsQuery()",
+      "error": {
+        "name": "Error",
+        "message": "Invalid triples query: a predicate read needs graphs (.from(graphs)): it names the graphs it reads.",
+        "when": "build"
+      }
+    },
+    {
       "id": "triples.terms/which-exist",
       "title": "`whichExist` sends it",
       "kind": "triples_terms",

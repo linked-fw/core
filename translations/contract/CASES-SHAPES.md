@@ -1,22 +1,22 @@
 # Cases of the `shapes` layer
 
-Generated from core by `npm run contract:update`; do not edit. 172 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 175 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`registry.lookup`](#registrylookup) Registered shapes: all of them, and one by its IRI (6)
 - [`registry.inheritance`](#registryinheritance) Super-shapes and sub-shapes (9)
 - [`registry.target-class`](#registrytarget-class) Target classes and the shapes for a class (8)
 - [`registry.properties`](#registryproperties) The properties of a shape (8)
 - [`registry.packages`](#registrypackages) Shapes by package (6)
-- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (21)
+- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (22)
 - [`turtle.options`](#turtleoptions) Several shapes, prefixes, and what is refused (18)
 - [`turtle.single-owner`](#turtlesingle-owner) The generated single-owner constraints as Turtle (6)
 - [`turtle.packages`](#turtlepackages) The shapes of a package as Turtle (5)
 - [`shape-hash.values`](#shape-hashvalues) The canonical text of create data, by kind of value (11)
-- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (29)
+- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (30)
 - [`shape-sync.data`](#shape-syncdata) What a sync writes for every fixture shape (11)
 - [`shape-sync.one`](#shape-syncone) Syncing one shape (8)
 - [`shape-sync.all`](#shape-syncall) Syncing every registered shape (7)
-- [`shape-sync.orphans`](#shape-syncorphans) Removing stored shapes without code (5)
+- [`shape-sync.orphans`](#shape-syncorphans) Removing stored shapes without code (6)
 - [`shape-sync.failures`](#shape-syncfailures) What a sync refuses, and a store that fails (14)
 
 ## registry.lookup
@@ -1938,7 +1938,7 @@ shapesToTurtle([Crate], {prefixes: {field: 'https://example.org/field/'}})
 A shape given as data, with the metadata no decorator sets.
 
 ```ts
-shapesToTurtle([Extended], {prefixes: {field: 'https://example.org/field/'}})
+shapesToTurtle([fromWire(Extended)], {prefixes: {field: 'https://example.org/field/'}})
 ```
 
 ```turtle
@@ -2087,6 +2087,52 @@ Registered after the built-in shapes: `Patterns`.
   sh:nodeKind sh:Literal ;
   sh:path field:slashInClass ;
   sh:pattern "[[/\\]/]\\/\\[\\/" .
+```
+
+#### `turtle.shapes/Blank`
+
+An empty text as a value is written, an empty description is not.
+
+```ts
+shapesToTurtle([Blank], {prefixes: {field: 'https://example.org/field/'}})
+```
+
+Registered after the built-in shapes: `Blank`.
+
+```turtle
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix field: <https://example.org/field/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://linked.cm/shape/field-notes/Blank>
+  a sh:NodeShape ;
+  sh:property <https://linked.cm/shape/field-notes/Blank.defaults> ;
+  sh:property <https://linked.cm/shape/field-notes/Blank.has> ;
+  sh:property <https://linked.cm/shape/field-notes/Blank.texts> ;
+  sh:targetClass field:Blank .
+
+<https://linked.cm/shape/field-notes/Blank.defaults>
+  a sh:PropertyShape ;
+  rdfs:label "defaults" ;
+  sh:defaultValue "" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:defaults .
+
+<https://linked.cm/shape/field-notes/Blank.has>
+  a sh:PropertyShape ;
+  rdfs:label "has" ;
+  sh:hasValue "" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:has .
+
+<https://linked.cm/shape/field-notes/Blank.texts>
+  a sh:PropertyShape ;
+  rdfs:label "texts" ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:texts .
 ```
 
 #### `turtle.shapes/Sealed`
@@ -5037,7 +5083,7 @@ SHA-256: `f6f22d16e5d44b632b99d477cf130792bdc428b67fe7bfe6393231e0761c8d03`
 The shape given as data.
 
 ```ts
-shapeSyncHash(buildNodeShapeData(Extended, Extended.id), Extended.id)
+shapeSyncHash(buildNodeShapeData(fromWire(Extended), Extended.id), Extended.id)
 ```
 
 ```text
@@ -5063,6 +5109,23 @@ linked-shape-sync/5
 ```
 
 SHA-256: `744a9bc8bfe53676ddf9dafd569403a6ff0f05e11d13fde8df27a30d89d78e6e`
+
+#### `shape-hash.shapes/Blank`
+
+An empty text as a value is hashed, an empty description is not.
+
+```ts
+shapeSyncHash(buildNodeShapeData(Blank.shape, Blank.shape.id), Blank.shape.id)
+```
+
+Registered after the built-in shapes: `Blank`.
+
+```text
+linked-shape-sync/5
+{"data":{"properties":[{"__id":"https://linked.cm/shape/field-notes/Blank.defaults","defaultValue":"","label":"defaults","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/defaults"}},{"__id":"https://linked.cm/shape/field-notes/Blank.has","hasValue":"","label":"has","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/has"}},{"__id":"https://linked.cm/shape/field-notes/Blank.texts","label":"texts","nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/texts"}}],"targetClass":{"id":"https://example.org/field/Blank"}},"iri":"https://linked.cm/shape/field-notes/Blank"}
+```
+
+SHA-256: `64b70c2c93237840c5e238f1e9f00542dcb956903751aef648e9d0e1be74d592`
 
 #### `shape-hash.shapes/Sealed`
 
@@ -12447,6 +12510,62 @@ Task 2 sends:
 ```
 
 A namespace is the IRI up to its last `/` or `#`. That of the built-in shapes is not owned.
+
+#### `shape-sync.orphans/owned-built-in-only`
+
+With nothing but the built-in shapes no namespace is owned: nothing is deleted.
+
+```ts
+syncShapes(ds, {orphanScope: 'ownedNamespaces'})
+```
+
+Registered: the built-in shapes only.
+
+Planning sends:
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/NodeShape",
+  "fields": [
+    "shapeHash"
+  ],
+  "subjects": [
+    "https://linked.cm/shape/core/Shape",
+    "https://linked.cm/shape/core/NodeShape",
+    "https://linked.cm/shape/core/PropertyShape",
+    "https://linked.cm/shape/core/List",
+    "https://linked.cm/shape/core/PathNode",
+    "https://linked.cm/shape/core/PathList",
+    "https://linked.cm/shape/core/PropertyGroup",
+    "https://linked.cm/shape/core/OntologySync",
+    "https://linked.cm/shape/core/NamedGraph",
+    "https://linked.cm/shape/core/OntologyGraph",
+    "https://linked.cm/shape/core/ShapesGraph",
+    "https://linked.cm/shape/core/ComponentsGraph",
+    "https://linked.cm/shape/core/DraftGraph"
+  ],
+  "graphs": [
+    "https://linked.cm/pkg/core/graph/default"
+  ]
+}
+```
+
+Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"},{"id":"https://linked.cm/shape/core/NodeShape","shapeHash":"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"},{"id":"https://linked.cm/shape/core/PropertyShape","shapeHash":"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"},{"id":"https://linked.cm/shape/core/List","shapeHash":"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"},{"id":"https://linked.cm/shape/core/PathNode","shapeHash":"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"},{"id":"https://linked.cm/shape/core/PathList","shapeHash":"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"},{"id":"https://linked.cm/shape/core/PropertyGroup","shapeHash":"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"},{"id":"https://linked.cm/shape/core/OntologySync","shapeHash":"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"},{"id":"https://linked.cm/shape/core/NamedGraph","shapeHash":"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"},{"id":"https://linked.cm/shape/core/OntologyGraph","shapeHash":"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"},{"id":"https://linked.cm/shape/core/ShapesGraph","shapeHash":"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"},{"id":"https://linked.cm/shape/core/ComponentsGraph","shapeHash":"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"},{"id":"https://linked.cm/shape/core/DraftGraph","shapeHash":"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"}]`
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/NodeShape",
+  "graphs": [
+    "https://linked.cm/pkg/core/graph/default"
+  ]
+}
+```
+
+Answer: `[{"id":"https://linked.cm/shape/field-notes/Gone","shapeHash":"0000000000000000000000000000000000000000000000000000000000000000"},{"id":"https://linked.cm/shape/core/Gone","shapeHash":"0000000000000000000000000000000000000000000000000000000000000000"},{"id":"https://linked.cm/shape/core/Shape"},{"id":"https://linked.cm/shape/core/NodeShape"},{"id":"https://linked.cm/shape/core/PropertyShape"},{"id":"https://linked.cm/shape/core/List"},{"id":"https://linked.cm/shape/core/PathNode"},{"id":"https://linked.cm/shape/core/PathList"},{"id":"https://linked.cm/shape/core/PropertyGroup"},{"id":"https://linked.cm/shape/core/OntologySync"},{"id":"https://linked.cm/shape/core/NamedGraph"},{"id":"https://linked.cm/shape/core/OntologyGraph"},{"id":"https://linked.cm/shape/core/ShapesGraph"},{"id":"https://linked.cm/shape/core/ComponentsGraph"},{"id":"https://linked.cm/shape/core/DraftGraph"}]`
+
+No tasks.
 
 #### `shape-sync.orphans/none`
 

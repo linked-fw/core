@@ -31,7 +31,7 @@ import {readClassSources} from './source';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 3;
+export const CONTRACT_REVISION = 4;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
@@ -152,7 +152,8 @@ function exchangeMarkdown({wire, answer, fails}: Exchange): string {
 
 function layerCaseMarkdown(result: LayerResult): string {
   const parts = [`#### \`${result.id}\``, result.title[0].toUpperCase() + result.title.slice(1) + '.', code('ts', result.ts)];
-  if (result.registered) parts.push(`Registered after the built-in shapes: ${result.registered.map((name) => `\`${name}\``).join(', ')}.`);
+  if (result.registered?.length === 0) parts.push('Registered: the built-in shapes only.');
+  if (result.registered?.length) parts.push(`Registered after the built-in shapes: ${result.registered.map((name) => `\`${name}\``).join(', ')}.`);
   if (result.result !== undefined) parts.push(code('json', JSON.stringify(result.result, null, 2)));
   if (result.turtle !== undefined) parts.push(result.turtle === null ? NOTHING : code('turtle', result.turtle.trimEnd()));
   if (result.hash) parts.push(code('text', result.canonical), `SHA-256: \`${result.hash}\``);
@@ -236,9 +237,13 @@ export async function generateContract(): Promise<GeneratedContract> {
   const shapes = await runFeatures<LayerFeature, LayerResult>(shapesCaseFiles, runLayerCase);
   const generated: Record<Layer, GeneratedFeature<{id: string}>[]> = {dsl, shapes};
   for (const layer of LAYERS) {
+    const seen = new Set<string>();
     for (const {feature, results} of generated[layer]) {
+      const path = caseFilePath(layer, feature.id);
+      if (seen.has(path)) throw new Error(`The wire contract has two features named ${feature.id} in the layer ${layer}.`);
+      seen.add(path);
       if (results.length === 0) continue;
-      files.set(`cases/${layer}/${feature.id}.json`, jsonFile({feature: feature.id, title: feature.title, cases: results}));
+      files.set(path, jsonFile({feature: feature.id, title: feature.title, cases: results}));
     }
   }
   files.set(
@@ -285,11 +290,20 @@ export function contractFilesOnDisk(): Map<string, Buffer> {
 export const unknownFilesOnDisk = ({files}: GeneratedContract): string[] =>
   [...contractFilesOnDisk().keys()].filter((path) => isDigested(path) && !files.has(path) && !HAND_WRITTEN.includes(path));
 
-/** The case files of the contract on disk, by its own list of features. */
+/** A feature id is the name of a file. */
+const FEATURE_ID = /^[a-z0-9]+([.-][a-z0-9]+)*$/;
+
+function caseFilePath(layer: string, id: string): string {
+  if (!(LAYERS as readonly string[]).includes(layer)) throw new Error(`The wire contract has no layer ${JSON.stringify(layer)}.`);
+  if (!FEATURE_ID.test(id)) throw new Error(`${JSON.stringify(id)} is no feature id.`);
+  return `cases/${layer}/${id}.json`;
+}
+
+/** The case files of the contract on disk, by its own list of features; a list this generator did not write is refused. */
 function listedCaseFiles(): string[] {
   if (!existsSync(join(CONTRACT_DIR, 'features.json'))) return [];
   const {features} = JSON.parse(readContractFile('features.json')) as {features: {id: string; layer: string}[]};
-  return features.map(({id, layer}) => `cases/${layer}/${id}.json`);
+  return features.map(({id, layer}) => caseFilePath(layer, id));
 }
 
 /** Write what is generated, and remove the case files of features that are gone. */
