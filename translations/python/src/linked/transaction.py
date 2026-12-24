@@ -3,24 +3,28 @@
 from __future__ import annotations
 
 import threading
-import warnings
 from collections.abc import Callable
+from contextlib import suppress
+from contextvars import ContextVar
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, Literal, TypeAlias
-from weakref import WeakSet
+from weakref import ReferenceType, ref
 
+from ._calls import in_thread, warn
+from ._identity import ByIdentity
 from .dataset import Dataset, name_of, send
-from .errors import DatasetError, TransactionEndedError
-from .remote import RemoteDatasetUnreachableError
+from .errors import AnswerError, DatasetError, TransactionEndedError
 
 if TYPE_CHECKING:
     from .query import Query
 
-#: `"failed"`: committed in some stores only. `"unknown"`: a store did not answer the commit, and
-#: may have carried it out.
+#: `"rolled_back"`: nothing of it was kept. `"failed"`: only a part was, that of the stores that had
+#: committed or have no transactions. `"unknown"`: the commit got no answer, and may have been
+#: carried out.
 TransactionState: TypeAlias = Literal["open", "committed", "rolled_back", "failed", "unknown"]
 
-_warned: WeakSet[Dataset] = WeakSet()
+#: The datasets without transactions that a warning told of, by `id()`.
+_warned: dict[int, ReferenceType[Dataset]] = {}
 
 
 class Transaction:
@@ -35,8 +39,11 @@ class Transaction:
         self._dataset_for = dataset_for
         self._state: TransactionState = "open"
         self._failure: BaseException | None = None
+        self._undone = False
         #: The id of the transaction in each store it has reached; `None` where there are none.
-        self._stores: dict[Dataset, str | None] = {}
+        self._stores: ByIdentity[Dataset, str | None] = ByIdentity()
+        #: Datasets without transactions that have written: that stays.
+        self._kept: ByIdentity[Dataset, None] = ByIdentity()
         # Its queries run one after the other, whichever threads they come from.
         self._lock = threading.RLock()
 
@@ -59,33 +66,49 @@ class Transaction:
                 try:
                     dataset.commit(transaction)
                 except BaseException as error:
-                    lost = isinstance(error, RemoteDatasetUnreachableError)
-                    self._failure = error
-                    self._state = "unknown" if lost else "failed" if done else "rolled_back"
-                    self._roll_back(opened[position:], error)
-                    if lost:
-                        others = f" (committed: {', '.join(done)})" if done else ""
-                        raise DatasetError(
-                            f"{name_of(dataset)} did not answer the commit, so its queries may "
-                            f"have been carried out; only a read tells{others}: {error}"
-                        ) from error
-                    if not done or not isinstance(error, Exception):
-                        raise
-                    raise DatasetError(
-                        f"the transaction was committed in {', '.join(done)} and failed in "
-                        f"{name_of(dataset)}: {error}"
-                    ) from error
+                    self._not_committed(opened[position:], done, error)
+                    raise
                 done.append(name_of(dataset))
             self._state = "committed"
 
+    def _not_committed(
+        self, left: list[tuple[Dataset, str]], done: list[str], error: BaseException
+    ) -> None:
+        """Ends it after a commit that failed. Raises an error that says more, when there is."""
+        name = name_of(left[0][0])
+        is_unknown = _may_be_done(error)
+        self._failure = error
+        self._state = "failed" if done or self._kept else "unknown" if is_unknown else "rolled_back"
+        self._undone = self._state == "rolled_back"
+        problems = self._undo(left[1:] if is_unknown else left)
+        if is_unknown:
+            # It may still be open there. If not, the store refuses this, which says nothing new.
+            with suppress(Exception):
+                left[0][0].rollback(left[0][1])
+        _tell(problems, error)
+        if not isinstance(error, Exception) or not (done or is_unknown):
+            return
+        committed = f"the transaction was committed in {', '.join(done)}; " if done else ""
+        what = (
+            f"{name} did not answer the commit, so its queries may have been carried out, and only "
+            "a read tells"
+            if is_unknown
+            else f"the commit failed in {name}"
+        )
+        raise DatasetError(f"{committed}{what}: {error}") from error
+
     def rollback(self) -> None:
         """Undoes everything. Once is enough; again does nothing."""
+        self._roll_back(None)
+
+    def _roll_back(self, cause: BaseException | None) -> None:
         with self._lock:
-            if self._state == "rolled_back":
+            if self._undone:
                 return
             self._check_open("roll back")
-            self._state = "rolled_back"
-            self._roll_back(self._opened())
+            self._state = "failed" if self._kept else "rolled_back"
+            self._undone = True
+            _tell(self._undo(self._opened()), cause)
 
     def _send(self, query: Query[Any]) -> Any:
         from .query import Transactional
@@ -99,16 +122,23 @@ class Transaction:
             raise DatasetError("this query is part of another transaction already")
         with self._lock:
             self._check_open("run a query in")
+            dataset = None
+            sent = False
             try:
                 dataset = self._dataset_for(query)
                 transaction = self._reach(dataset)
-                return send(
+                sent = transaction is None and query._kind != "read"
+                answer = send(
                     query if transaction is None else query.in_transaction(transaction), dataset
                 )
+                if sent:
+                    self._kept[dataset] = None
+                return answer
             except BaseException as error:
+                if sent and dataset is not None and _may_be_done(error):
+                    self._kept[dataset] = None
+                self._roll_back(error)
                 self._failure = error
-                self._state = "rolled_back"
-                self._roll_back(self._opened(), error)
                 raise
 
     def _reach(self, dataset: Dataset) -> str | None:
@@ -121,30 +151,30 @@ class Transaction:
             transaction = dataset.begin_transaction()
             if not isinstance(transaction, str) or not transaction:
                 raise DatasetError(f"{name_of(dataset)} began a transaction but gave no id for it")
-        elif dataset not in _warned:
-            warnings.warn(
+        elif (known := _warned.get(id(dataset))) is None or known() is not dataset:
+            warn(
                 f"{name_of(dataset)} has no transactions: the queries of this one run there one "
-                "by one, and cannot be undone",
-                stacklevel=5,
+                "by one, and cannot be undone"
             )
             # After it, so that a warning that is an error is one every time.
-            _warned.add(dataset)
+            _warned[id(dataset)] = ref(dataset)
         self._stores[dataset] = transaction
         if others:
-            warnings.warn(
+            warn(
                 f"this transaction reaches {name_of(dataset)} as well as {others}; each has a "
-                "transaction of its own, and together they are not atomic",
-                stacklevel=5,
+                "transaction of its own, and together they are not atomic"
             )
         return transaction
 
     def _opened(self) -> list[tuple[Dataset, str]]:
         return [(dataset, id) for dataset, id in self._stores.items() if id is not None]
 
-    def _roll_back(
-        self, stores: list[tuple[Dataset, str]], cause: BaseException | None = None
-    ) -> None:
-        problems = []
+    def _undo(self, stores: list[tuple[Dataset, str]]) -> list[str]:
+        """Rolls back in these stores, all of them, and says what is not undone."""
+        problems = [
+            f"{name_of(dataset)} has no transactions, so what this one wrote there stays"
+            for dataset in self._kept
+        ]
         for dataset, transaction in stores:
             try:
                 dataset.rollback(transaction)
@@ -153,13 +183,7 @@ class Transaction:
                     f"{name_of(dataset)} could not roll back a transaction, which will expire "
                     f"there: {error}"
                 )
-        for problem in problems:
-            try:
-                warnings.warn(problem, stacklevel=3)
-            except Warning:
-                if cause is None:
-                    raise
-                cause.add_note(problem)  # what failed first is what the caller must see
+        return problems
 
     def _check_open(self, what: str) -> None:
         if self._state != "open":
@@ -169,6 +193,39 @@ class Transaction:
             ) from self._failure
 
 
+def _may_be_done(error: BaseException) -> bool:
+    """Whether a store may have done what it was asked, although this went wrong."""
+    return (
+        not isinstance(error, Exception)
+        or isinstance(error, (AnswerError, TimeoutError, ConnectionError))
+        or getattr(error, "outcome_unknown", False)
+    )
+
+
+def _tell(problems: list[str], cause: BaseException | None) -> None:
+    for problem in problems:
+        try:
+            warn(problem)
+        except Warning:
+            if cause is None:
+                raise
+            cause.add_note(problem)  # what failed first is what the caller must see
+
+
+#: The transaction of the `with` block that runs, in this thread or task.
+_current: ContextVar[Transaction | None] = ContextVar("linked_transaction", default=None)
+
+
+def warn_outside() -> None:
+    """For a query that is told nothing of the transaction it is written in."""
+    current = _current.get()
+    if current is not None and current.state == "open":
+        warn(
+            "this query runs outside the transaction of the block it is in; give it the "
+            "transaction, .exec(tx), or a dataset when that is meant"
+        )
+
+
 class TransactionScope:
     """A `with` block that is one transaction: it commits at the end, and rolls back when the
     block raises. `async with` works too."""
@@ -176,38 +233,42 @@ class TransactionScope:
     def __init__(self, begin: Callable[[], Transaction]) -> None:
         self._begin = begin
         self._transaction: Transaction | None = None
+        self._outer: Transaction | None = None
 
     def __enter__(self) -> Transaction:
         if self._transaction is not None:
             raise DatasetError("this transaction has begun already; ask for a new one")
         self._transaction = self._begin()
+        self._outer = _current.get()
+        _current.set(self._transaction)
         return self._transaction
 
     def __exit__(
         self, _: type[BaseException] | None, error: BaseException | None, __: TracebackType | None
     ) -> None:
+        _current.set(self._outer)
+        self._end(error)
+
+    def _end(self, error: BaseException | None) -> None:
         transaction = self._transaction
         assert transaction is not None
         if error is not None:
             if transaction.state == "open":
-                transaction.rollback()
+                transaction._roll_back(error)
         elif transaction.state == "open":
             transaction.commit()
         elif transaction.failed_with is not None:
+            kept = "only a part" if transaction.state == "failed" else "nothing"
             raise TransactionEndedError(
-                "a query of this transaction failed, so nothing of it was kept, and the block "
-                "went on as if it was"
+                f"a query of this transaction failed, so {kept} of it was kept, and the block "
+                "went on as if all was"
             ) from transaction.failed_with
 
     async def __aenter__(self) -> Transaction:
         return self.__enter__()
 
     async def __aexit__(
-        self,
-        kind: type[BaseException] | None,
-        error: BaseException | None,
-        at: TracebackType | None,
+        self, _: type[BaseException] | None, error: BaseException | None, __: TracebackType | None
     ) -> None:
-        import asyncio
-
-        await asyncio.to_thread(self.__exit__, kind, error, at)
+        _current.set(self._outer)
+        await in_thread(self._end, error)

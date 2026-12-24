@@ -11,6 +11,7 @@ from . import (
     metamodel,  # noqa: F401 - declares the shapes of core
     registry,
 )
+from ._calls import warn
 from ._shape_reader import id_of, parent_of, read_shape
 from .errors import ShapeError
 from .metadata import PropertyInfo, ShapeInfo
@@ -75,6 +76,11 @@ class ShapeCatalog(Mapping[str, Any]):
                 raise ShapeError(f"the shape <{parent}> extends itself")
             line[parent] = given[parent]
             parent = parent_of(given[parent])
+        if parent is not None and parent not in self._shapes:
+            warn(
+                f"{self!r} has <{next(reversed(line))}> without the shape <{parent}> that it "
+                "extends, so without the properties and constraints of that one"
+            )
         for data in reversed(line.values()):
             above = self._shapes.get(parent_of(data) or "")
             extended = None if above is None or above is Shape else above.__shape__

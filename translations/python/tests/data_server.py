@@ -23,8 +23,9 @@ class DataServer:
     """What the server was sent, and what it answers."""
 
     url: str
-    #: From a request to a status, headers and a body; `None` cuts the connection.
-    answer: Callable[[Request], tuple[int, Mapping[str, str], bytes] | None]
+    #: From a request to a status, headers and a body; `None` cuts the connection, and bytes are
+    #: all that is sent.
+    answer: Callable[[Request], tuple[int, Mapping[str, str], bytes] | bytes | None]
     requests: list[Request] = field(default_factory=list)
 
 
@@ -47,6 +48,9 @@ def data_server(answer: Any = None) -> Iterator[DataServer]:
             server.requests.append(request)
             answered = server.answer(request)
             self.close_connection = True
+            if isinstance(answered, bytes):
+                self.wfile.write(answered)
+                return
             if answered is None:
                 self.connection.shutdown(socket.SHUT_RDWR)
                 return

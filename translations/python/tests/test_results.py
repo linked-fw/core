@@ -18,7 +18,6 @@ from stores import Stub
 
 corpus.load()
 CASES = contract.layer("results")
-QUERIES = {**corpus.CASES, **corpus.NEWER}
 #: What the contract writes for a Python value that JSON does not have.
 _NUMBERS = {
     "xsd:integer": int,
@@ -36,6 +35,8 @@ class Answering(Stub):
 
 
 def expected(value: Any) -> Any:
+    if value == {"id": ""}:
+        return None  # an update of many nodes: core gives a node without an IRI
     if isinstance(value, list):
         return [expected(item) for item in value]
     if isinstance(value, dict) and "@type" in value:
@@ -67,7 +68,7 @@ def as_data(value: Any) -> Any:
 @pytest.mark.parametrize("case", [name for name, case in CASES.items() if "value" in case])
 def test_value(case: str) -> None:
     store = Answering(CASES[case]["answer"])
-    found = as_data(QUERIES[CASES[case]["query"]]().exec(store))
+    found = as_data(corpus.CASES[CASES[case]["query"]]().exec(store))
     want = expected(CASES[case]["value"])
     assert found == want
     # `1 == 1.0 == Decimal(1) == True`, so equal is not enough.
@@ -82,6 +83,6 @@ def types_of(value: Any) -> Any:
 
 @pytest.mark.parametrize("case", [name for name, case in CASES.items() if "misfit" in case])
 def test_misfit(case: str) -> None:
-    query = QUERIES[CASES[case]["query"]]()
+    query = corpus.CASES[CASES[case]["query"]]()
     with pytest.raises(AnswerError, match=rf"\b{re.escape(CASES[case]['misfit'])}\b"):
         query.exec(Answering(CASES[case]["answer"]))

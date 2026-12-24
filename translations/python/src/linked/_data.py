@@ -7,12 +7,12 @@ import re
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from . import _model as m
 from . import registry
 from ._patterns import matches
-from ._values import LITERAL_TYPES, constant, listed, number, other_day
+from ._values import LITERAL_TYPES, brief, constant, described, listed, node_id, number, other_day
 from .errors import QueryError, ValidationError, refuses_deep
 from .expressions import ExpressionNode, LiteralSet, Quantifier, operand
 from .metadata import NODE_KINDS, PropertyInfo
@@ -22,6 +22,7 @@ from .query_context import Context
 from .relations import Relation
 
 if TYPE_CHECKING:
+    from ._values import Literal
     from .shape import Shape
 
 
@@ -34,6 +35,8 @@ def read_data(data: Shape, *, complete: bool) -> m.NodeData:
     """
     reader = _Reader(type(data).__iri__, complete)
     node = reader.node(data, None)
+    if reader.refused is not None:
+        raise reader.refused
     if reader.problems:
         raise ValidationError(reader.problems)
     return node
@@ -45,10 +48,12 @@ class _Reader:
         self.complete = complete
         self.problems: list[str] = []
         self._open: list[Shape] = []
+        #: What cannot be written at all. It is an error of its own when nothing else is wrong.
+        self._refused: list[QueryError] = []
 
     def node(self, data: Shape, value_shape: str | None, *, nested: bool = False) -> m.NodeData:
         if any(data is outer for outer in self._open):
-            raise QueryError(f"{data!r} contains itself; refer to it by its id")
+            raise QueryError(f"{brief(data)} contains itself; refer to it by its id")
         self._open.append(data)
         shape = type(data).__shape__
         given = data._values
@@ -60,7 +65,7 @@ class _Reader:
         for label, value in given.items():
             found = shape.find(label)
             assert found is not None
-            values.append((found, self._property(found, value)))
+            values.append((found, self._checked(found, value)))
         self._open.pop()
         # A node of a relation says its shape only when the relation does not.
         named = shape.id if nested and shape.id != value_shape else None
@@ -69,7 +74,21 @@ class _Reader:
     def _problem(self, prop: PropertyInfo, problem: str) -> None:
         self.problems.append(f"{_name(prop)} {problem}")
 
+    @property
+    def refused(self) -> QueryError | None:
+        return self._refused[0] if len(self.problems) == 1 and self._refused else None
+
     # --- one property
+
+    def _checked(self, prop: PropertyInfo, value: Any) -> m.Value:
+        depth = len(self._open)
+        try:
+            return self._property(prop, value)
+        except QueryError as error:
+            del self._open[depth:]
+            self._refused.append(error)
+            self.problems.append(str(error))
+            return m.Unset()
 
     def _property(self, prop: PropertyInfo, value: Any) -> m.Value:
         from .mutations import UNSET, Change
@@ -89,7 +108,9 @@ class _Reader:
         if isinstance(value, Context):
             return m.ContextRef(value.name)
         if isinstance(value, (Mapping, bytes, bytearray)):
-            raise QueryError(f"{_name(prop)} cannot be {value!r}; describe a node as Person(...)")
+            raise QueryError(
+                f"{_name(prop)} cannot be {brief(value)}; describe a node as Person(...)"
+            )
         many = is_many(value)
         values = listed(value) if many else (value,)
         if not prop.deactivated:
@@ -116,19 +137,22 @@ class _Reader:
 
     def _list(self, prop: PropertyInfo, value: Any) -> m.Value:
         if not is_many(value):
-            self._problem(prop, f"is a list: give all its members in order, not {value!r}")
+            self._problem(prop, f"is a list: give all its members in order, not {brief(value)}")
             return m.Unset()
         items = []
         for item in listed(value):
-            is_node = isinstance(item, Node)
+            is_node = isinstance(item, Node) or described(item)
             if not is_node and not isinstance(item, LITERAL_TYPES):
-                self._problem(prop, f"has members that are literals or nodes, got {item!r}")
+                self._problem(prop, f"has members that are literals or nodes, got {brief(item)}")
             elif prop.list_member_kind == shacl.Literal and is_node:
-                self._problem(prop, f"has literal members, got {item!r}")
+                self._problem(prop, f"has literal members, got {brief(item)}")
             elif prop.list_member_kind == shacl.IRI and not is_node:
-                self._problem(prop, f"has nodes as members, got {item!r}")
+                self._problem(prop, f"has nodes as members, got {brief(item)}")
+            elif not is_node and (problem := _type_problem(prop, item)):
+                self._problem(prop, f"has members of another type: one {problem}")
             else:
-                items.append(m.NodeRef(item.id) if is_node else constant(item))
+                iri = node_id(item)
+                items.append(m.NodeRef(iri) if iri else constant(cast("Literal", item)))
         return m.ValueList(tuple(items))
 
     def _change(self, prop: PropertyInfo, change: Any) -> m.Value:
@@ -156,19 +180,23 @@ class _Reader:
         if isinstance(value, Context):
             return m.ContextRef(value.name)
         if value is None or is_many(value):
-            raise QueryError(f"{_name(prop)} cannot have {value!r} among its values")
+            raise QueryError(f"{_name(prop)} cannot have {brief(value)} among its values")
         is_node = isinstance(value, (Node, Shape))
         if not is_node and not isinstance(value, LITERAL_TYPES):
             raise QueryError(
-                f"{_name(prop)} cannot be {value!r}; a value is a literal, a Node, or a described "
-                "node such as Person(name=...)"
+                f"{_name(prop)} cannot be {brief(value)}; a value is a literal, a Node, or a "
+                "described node such as Person(name=...)"
             )
         if not prop.deactivated:
-            problem = _kind_problem(prop, is_node) or next(_literal_problems(prop, value), None)
-            if problem is None and prop.in_ and not _is_one_of(value, prop.in_):
-                problem = f"must be one of {', '.join(map(str, prop.in_))}, got {value!r}"
-            if problem:
+            kind = _kind_problem(prop, is_node)
+            problems = [kind] if kind else list(_literal_problems(prop, value))
+            if not kind and prop.in_ and not _is_one_of(value, prop.in_):
+                problems.append(
+                    f"must be one of {', '.join(map(str, prop.in_))}, got {brief(value)}"
+                )
+            for problem in problems:
                 self._problem(prop, problem)
+            if problems:
                 return m.Unset()
         if isinstance(value, Node):
             return m.NodeRef(value.id)
@@ -198,11 +226,11 @@ def is_many(value: object) -> bool:
 
 
 def _removed(node: object) -> m.NodeRef | m.ContextRef:
-    if isinstance(node, Node):
-        return m.NodeRef(node.id)
+    if (iri := node_id(node)) is not None:
+        return m.NodeRef(iri)
     if isinstance(node, Context):
         return m.ContextRef(node.name)
-    raise QueryError(f"change(remove=...) takes nodes, got {node!r}")
+    raise QueryError(f"change(remove=...) takes nodes, got {brief(node)}")
 
 
 # --- checks ---------------------------------------------------------------------------------
@@ -227,24 +255,38 @@ _WHOLE = (xsd.integer, xsd.long)
 _NUMBERS = (xsd.decimal, xsd.float, xsd.double)
 
 
+def _type_problem(prop: PropertyInfo, value: Any) -> str | None:
+    """What is wrong with the value by the annotation, which may say more than the datatype."""
+    if (
+        isinstance(value, Node)
+        or described(value)
+        or prop.python_type is not str
+        or isinstance(value, str)
+    ):
+        return None
+    return f"is text, got {brief(value)}"
+
+
 def _literal_problems(prop: PropertyInfo, value: Any) -> Iterator[str]:
     datatype = prop.datatype
     is_number = isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
     is_finite = is_number and (isinstance(value, int) or math.isfinite(value))
-    if datatype == xsd.string and not isinstance(value, str):
-        yield f"is text, got {value!r}"
+    if problem := _type_problem(prop, value):
+        yield problem
+    elif datatype == xsd.string and not isinstance(value, str):
+        yield f"is text, got {brief(value)}"
     elif datatype == xsd.boolean and not isinstance(value, bool):
-        yield f"is True or False, got {value!r}"
+        yield f"is True or False, got {brief(value)}"
     elif datatype in _WHOLE and not (is_finite and value % 1 == 0):
-        yield f"is a whole number, got {value!r}"
+        yield f"is a whole number, got {brief(value)}"
     elif datatype in _NUMBERS and not is_finite:
-        yield f"is a number, got {value!r}"
+        yield f"is a number, got {brief(value)}"
     elif datatype in (xsd.date, xsd.dateTime) and not isinstance(value, date):
-        yield f"is a date, got {value!r}"
+        yield f"is a date, got {brief(value)}"
     elif datatype == xsd.date and (problem := other_day(value)):
         yield problem
     elif datatype == xsd.time and not (isinstance(value, str) and _TIME.fullmatch(value)):
-        yield f"is a time such as '14:30:00' or '14:30:00.250Z', got {value!r}"
+        yield f"is a time such as '14:30:00' or '14:30:00.250Z', got {brief(value)}"
     if isinstance(value, (int, float, Decimal)) and is_number:
         yield from _range_problems(prop, value)
     if isinstance(value, str):
@@ -255,13 +297,13 @@ def _range_problems(prop: PropertyInfo, given: float | Decimal) -> Iterator[str]
     """Compares the numbers that are written: `Decimal("0.1")` and `0.1` are the same there."""
     value = number(given)
     if prop.min_inclusive is not None and value < number(prop.min_inclusive):
-        yield f"must be at least {prop.min_inclusive}, got {value}"
+        yield f"must be at least {prop.min_inclusive}, got {given}"
     if prop.max_inclusive is not None and value > number(prop.max_inclusive):
-        yield f"must be at most {prop.max_inclusive}, got {value}"
+        yield f"must be at most {prop.max_inclusive}, got {given}"
     if prop.min_exclusive is not None and value <= number(prop.min_exclusive):
-        yield f"must be above {prop.min_exclusive}, got {value}"
+        yield f"must be above {prop.min_exclusive}, got {given}"
     if prop.max_exclusive is not None and value >= number(prop.max_exclusive):
-        yield f"must be below {prop.max_exclusive}, got {value}"
+        yield f"must be below {prop.max_exclusive}, got {given}"
 
 
 def _text_problems(prop: PropertyInfo, value: str) -> Iterator[str]:
@@ -272,7 +314,7 @@ def _text_problems(prop: PropertyInfo, value: str) -> Iterator[str]:
     if prop.max_length is not None and length > prop.max_length:
         yield f"must have at most {prop.max_length} character(s), got {length}"
     if prop.pattern is not None and not matches(prop.pattern, prop.pattern_flags, value):
-        yield f"must match /{prop.pattern}/{prop.pattern_flags}, got {value!r}"
+        yield f"must match /{prop.pattern}/{prop.pattern_flags}, got {brief(value)}"
 
 
 def _is_one_of(value: Any, allowed: tuple[Any, ...]) -> bool:

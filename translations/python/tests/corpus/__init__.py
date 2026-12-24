@@ -19,9 +19,6 @@ TURNED_AROUND: dict[str, tuple[str, Callable[[], Any]]] = {}
 #: Refused cases that cannot even be written here, with the reason.
 NOT_EXPRESSIBLE: dict[str, str] = {}
 
-#: Queries of the newer contract, which the pinned version does not have yet.
-NEWER: dict[str, Callable[[], Any]] = {}
-
 ALL: set[str] = set()
 
 
@@ -47,10 +44,6 @@ def turned_around(feature: str, queries: Mapping[str, tuple[str, Callable[[], An
 
 def not_expressible(feature: str, reasons: Mapping[str, str]) -> None:
     _add(NOT_EXPRESSIBLE, feature, reasons)
-
-
-def newer(queries: Mapping[str, Callable[[], Any]]) -> None:
-    NEWER.update(queries)
 
 
 def _add(known: dict[str, Any], feature: str, more: Mapping[str, Any]) -> None:

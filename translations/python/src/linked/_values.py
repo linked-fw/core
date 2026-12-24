@@ -18,6 +18,39 @@ LITERAL_TYPES = (str, bool, int, float, Decimal, date)
 ItemT = TypeVar("ItemT")
 
 
+def described(value: object) -> bool:
+    """Whether it is an instance of a shape."""
+    from .shape import Shape
+
+    return isinstance(value, Shape)
+
+
+def node_id(value: object) -> str | None:
+    """The IRI of a node given as a term, or as an instance of a shape that has one."""
+    from .nodes import Node
+
+    if isinstance(value, Node):
+        return value.id
+    if not described(value):
+        return None
+    found: str | None = value.id  # type: ignore[attr-defined]
+    if found is None:
+        raise QueryError(f"this {type(value).__name__} has no id, so it names no node")
+    return found
+
+
+def brief(value: object) -> str:
+    """A value as errors show it: of an instance of a shape only the class and the id."""
+    if described(value):
+        found: str | None = value.id  # type: ignore[attr-defined]
+        return f"{type(value).__name__}({'' if found is None else f'id={found!r}'})"
+    if isinstance(value, (list, tuple)):
+        return f"[{', '.join(map(brief, value))}]"
+    if isinstance(value, dict):
+        return f"{{{', '.join(f'{key!r}: {brief(item)}' for key, item in value.items())}}}"
+    return repr(value)
+
+
 def listed(values: Iterable[ItemT]) -> tuple[ItemT, ...]:
     """The values as they are now, in their order. A set has none that is the same every time."""
     if isinstance(values, (set, frozenset)):
@@ -26,7 +59,7 @@ def listed(values: Iterable[ItemT]) -> tuple[ItemT, ...]:
             "give a list, such as sorted(...)"
         )
     if not isinstance(values, Iterable):
-        raise QueryError(f"a list is needed here, got {values!r}")
+        raise QueryError(f"a list is needed here, got {brief(values)}")
     return tuple(values)
 
 

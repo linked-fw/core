@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from . import _model as m
 from . import registry
 from ._json import in_order
-from ._values import listed
+from ._values import brief, listed
 from .errors import QueryError, UnknownPropertyError, refuses_deep
 from .expressions import ExpressionNode, ListExpr, LiteralSet, NumExpr, Quantifier, operand
 from .relations import Relation
@@ -99,8 +99,8 @@ def labelled_fields(scope: str, items: Iterable[Any]) -> tuple[m.Field, ...]:
                 fields += nested_fields(relation, inner)
         else:
             raise QueryError(
-                f"a list of fields has labels, field sets and dicts, got {item!r}; properties are "
-                "written as a function: lambda p: [p.name, p.age]"
+                f"a list of fields has labels, field sets and dicts, got {brief(item)}; properties "
+                "are written as a function: lambda p: [p.name, p.age]"
             )
     return one_of_each_name(fields)
 
@@ -160,7 +160,7 @@ def _field(item: object, name: str | None) -> m.Field:
         raise QueryError(
             f"{item.__name__} is a class; the node that is read is the parameter of the function"
         )
-    raise QueryError(f"{item!r} cannot be selected; give properties and expressions of p")
+    raise QueryError(f"{brief(item)} cannot be selected; give properties and expressions of p")
 
 
 def is_property(item: ExpressionNode | LiteralSet[Any] | ListExpr) -> bool:

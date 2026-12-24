@@ -21,7 +21,7 @@ from typing import (
 
 from . import _model as m
 from . import registry
-from ._values import listed
+from ._values import brief, listed
 from .errors import QueryError, ShapeError, UnknownPropertyError
 from .expressions import ExpressionNode, NodeExpr
 from .metadata import ROOT_SHAPE, PropertyInfo, ShapeInfo
@@ -358,7 +358,7 @@ class _Id:
 
     def __set__(self, instance: Any, value: str | Node | None) -> None:
         if value is not None and not isinstance(value, (str, Node)):
-            raise QueryError(f"an id is an IRI or a Node, got {value!r}")
+            raise QueryError(f"an id is an IRI or a Node, got {brief(value)}")
         instance._id = None if value is None else str(value)
 
 
@@ -454,9 +454,11 @@ class Shape(_Description, metaclass=ShapeMeta):
 
     def __repr__(self) -> str:
         fields = self._read or self._values
-        fields = {label: value for label, value in fields.items() if label != "id"}
+        shape = type(self).__shape__
+        names = {label: prop.attribute or label for label in fields if (prop := shape.find(label))}
+        fields = {names.get(label, label): fields[label] for label in fields if label != "id"}
         values = [] if self._id is None else [f"id={self._id!r}"]
-        values += (f"{label}={value!r}" for label, value in fields.items())
+        values += (f"{name}={value!r}" for name, value in fields.items())
         return f"{type(self).__name__}({', '.join(values)})"
 
 

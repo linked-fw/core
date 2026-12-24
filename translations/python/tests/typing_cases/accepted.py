@@ -150,3 +150,16 @@ async def running() -> None:
     async with LinkedStorage.transaction() as tx:
         assert_type(tx, Transaction)
     assert_type(sync_shapes(STORE), list[str])
+
+
+# An instance goes where its node goes.
+async def with_an_instance(moa: Person, tx: Transaction) -> None:
+    Person.select().for_(moa)
+    Person.select().where(lambda p: p.friends.equals(moa))
+    Person.select().where(lambda p: p.best_friend.one_of([moa, EX("jinx")]))
+    Person.exists(moa)
+    Person.delete([moa, EX("jinx")])
+    Shape.delete(moa)
+    Person.update(friends=change(remove=[moa])).for_(moa)
+    assert_type(await Person.create(name="Moa").exec_async(tx), Person)
+    assert_type(await Person.update(name="Moa").for_(moa).exec_async(tx), Person | None)

@@ -6,7 +6,6 @@ import http.client
 import re
 import ssl
 import threading
-import warnings
 from collections.abc import Callable, Collection, Mapping
 from json import JSONDecodeError
 from typing import TYPE_CHECKING, Any, Self, TypeAlias
@@ -14,6 +13,7 @@ from urllib.parse import quote, urlsplit
 
 from . import _model as m
 from ._answers import loads
+from ._calls import warn
 from ._json import dumps
 from .dataset import Dataset, Feature
 from .errors import DatasetError, GraphQueryError, QueryError
@@ -39,13 +39,35 @@ _GRAPH_REFUSALS = frozenset(
         "graph-exists",
     }
 )
+#: What a proxy answers when the server behind it did not.
+_GATEWAY = frozenset({502, 504})
+#: An empty answer to these says nothing: only `null` is "no match", and "committed".
+_MUST_ANSWER = frozenset({"readQuery", "commit"})
+#: Headers that belong to the connection, or to the body of another request.
+_NOT_FOR_HOOKS = frozenset(
+    {
+        "accept-encoding",
+        "connection",
+        "content-length",
+        "expect",
+        "host",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+    }
+)
+#: A shorter value is no secret, and the text of an error may have it by chance.
+_SECRET_LENGTH = 8
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _HEADER_VALUE = re.compile(r"[\t -~\x80-\xff]+")
 
 
 class RemoteDatasetError(DatasetError):
     """A data server refused or failed. `status` is that of HTTP, 0 without an answer; `code` is
-    what the server calls the problem, and `detail` what it says about it, when it does."""
+    what the server calls the problem, and `detail` what it says about it, when it does.
+    `outcome_unknown` says that the request was sent and the server gave no answer of its own: a
+    write may have been carried out."""
 
     def __init__(
         self,
@@ -54,16 +76,19 @@ class RemoteDatasetError(DatasetError):
         status: int,
         code: str | None = None,
         detail: str | None = None,
+        *,
+        outcome_unknown: bool = False,
     ) -> None:
         self.url = url
         self.status = status
         self.code = code
         self.detail = detail
+        self.outcome_unknown = outcome_unknown
         super().__init__(message)
 
 
 class RemoteDatasetUnreachableError(RemoteDatasetError):
-    """No data server answers at the URL."""
+    """No data server answers at the URL, or its answer broke off."""
 
 
 class RemoteDatasetUnauthorizedError(RemoteDatasetError):
@@ -92,7 +117,9 @@ class RemoteDataset(Dataset):
       and the query goes without them; when it gives no headers but something else, the query
       is not sent.
     - `forward_user_token=False` keeps the user's token, which `headers` may give, from this server.
-    - `timeout` is how many seconds to wait for the server each time it is silent.
+    - `timeout` is how many seconds to wait for the server each time it is silent. It is not that of
+      `headers`, which Python cannot stop.
+    - `max_answer_size` is how many bytes an answer may have.
     """
 
     def __init__(
@@ -103,8 +130,14 @@ class RemoteDataset(Dataset):
         headers: HeadersHook | None = None,
         forward_user_token: bool = True,
         timeout: float = 60,
+        max_answer_size: int = 256_000_000,
     ) -> None:
         self.url = url.strip().rstrip("/").strip()
+        if "?" in self.url or "#" in self.url:
+            raise QueryError(
+                "the URL of a data server is its address, without a query (?) or fragment (#); "
+                "use `token` for a key"
+            )
         parts = urlsplit(self.url)
         if parts.username is not None or parts.password is not None:
             raise QueryError("the URL of a data server has no name or password; use `token`")
@@ -115,6 +148,7 @@ class RemoteDataset(Dataset):
         self.headers = headers
         self.forward_user_token = forward_user_token
         self.timeout = timeout
+        self.max_answer_size = max_answer_size
         self._info: dict[str, Any] | None = None
         self._pinging = threading.Lock()
 
@@ -131,9 +165,7 @@ class RemoteDataset(Dataset):
         # Of use to core only, or told of by `load_stores()`.
         unknown = config.keys() - read - {"id", "name", "ontologyGraph", "shapeGraph"}
         if unknown:
-            warnings.warn(
-                f"a RemoteDataset does not read {', '.join(sorted(unknown))}", stacklevel=2
-            )
+            warn(f"a RemoteDataset does not read {', '.join(sorted(unknown))}")
         try:
             timeout = float(config.get("timeout", 60))
         except (TypeError, ValueError):
@@ -229,22 +261,38 @@ class RemoteDataset(Dataset):
         headers = self._headers(target)
         try:
             status, reason, text = _request(
-                target, f'{{"args":[{argument}]}}'.encode(), headers, self.timeout
+                target,
+                f'{{"args":[{argument}]}}'.encode(),
+                headers,
+                self.timeout,
+                self.max_answer_size,
             )
+        except _TooLargeError as error:
+            raise RemoteDatasetError(
+                f"the answer of the data server at {self.url} to {method} has more than "
+                f"{self.max_answer_size} bytes; read less with .limit(), or raise max_answer_size",
+                self.url,
+                200,
+            ) from error
         except _BrokenOffError as error:
             raise RemoteDatasetUnreachableError(
                 f"the answer of the data server at {self.url} broke off ({method}); a write may "
                 "have been carried out",
                 self.url,
                 0,
+                outcome_unknown=True,
             ) from error
-        except (OSError, http.client.HTTPException, ValueError) as error:
+        except (_NoAnswerError, OSError, http.client.HTTPException, ValueError) as error:
+            sent = isinstance(error, _NoAnswerError)
+            why = error.__cause__ or error
+            more = "; the request was sent, and a write may have been carried out" if sent else ""
             raise RemoteDatasetUnreachableError(
                 f"cannot reach the data server at {self.url} ({method}): "
-                f"{error or type(error).__name__}",
+                f"{str(why) or type(why).__name__}{more}",
                 self.url,
                 0,
-            ) from error
+                outcome_unknown=sent,
+            ) from why
         try:
             body, is_json, flaw = loads(text), True, None
         except ValueError as error:
@@ -253,11 +301,20 @@ class RemoteDataset(Dataset):
         if 200 <= status < 300:
             if is_json:
                 return body
+            if method in _MUST_ANSWER and not text and (method, status) != ("commit", 204):
+                raise RemoteDatasetError(
+                    f"{answered} with nothing, not even null",
+                    self.url,
+                    status,
+                    outcome_unknown=True,
+                )
             if method == "ping" or text:
                 kind = RemoteDatasetUnreachableError if method == "ping" else RemoteDatasetError
                 invalid = isinstance(flaw, JSONDecodeError)
                 what = "is not JSON" if invalid else f"cannot be read: {flaw}"
-                raise kind(f"{answered} with a body that {what}", self.url, status)
+                raise kind(
+                    f"{answered} with a body that {what}", self.url, status, outcome_unknown=True
+                )
             return None
         record = body if isinstance(body, dict) else {}
         code = record.get("code") if isinstance(record.get("code"), str) else None
@@ -272,7 +329,14 @@ class RemoteDataset(Dataset):
             kind = RemoteDatasetUnauthorizedError
         elif method == "ping" and (status in _NOT_THERE or not is_json):
             kind = RemoteDatasetUnreachableError
-        raise kind(message, self.url, status, code and _without_secrets(code, headers), words)
+        raise kind(
+            message,
+            self.url,
+            status,
+            code and _without_secrets(code, headers),
+            words,
+            outcome_unknown=status in _GATEWAY,
+        )
 
     def _headers(self, target: str) -> dict[str, str]:
         own = dict(_OWN_HEADERS)
@@ -283,10 +347,9 @@ class RemoteDataset(Dataset):
         try:
             given = self.headers(target)
         except Exception as error:
-            warnings.warn(
+            warn(
                 f"the headers of {self!r} failed with {type(error).__name__}; the query goes "
-                "without them",
-                stacklevel=2,
+                "without them"
             )
             return own
         more = _checked_headers(given)
@@ -308,6 +371,8 @@ def _checked_headers(given: object) -> dict[str, str]:
     for name, value in given.items():
         if not isinstance(name, str) or not _HEADER_NAME.fullmatch(name):
             raise DatasetError(f"headers gave {name!r}, which is no name of a header")
+        if name.lower() in _NOT_FOR_HOOKS:
+            raise DatasetError(f"headers gave {name}, which the request itself decides")
         if not isinstance(value, str) or not _HEADER_VALUE.fullmatch(value):
             raise DatasetError(
                 f"headers gave a value for {name} that cannot be sent; it is text without line "
@@ -320,8 +385,16 @@ class _BrokenOffError(Exception):
     """The answer began and did not end."""
 
 
+class _TooLargeError(Exception):
+    """The answer has more bytes than it may have."""
+
+
+class _NoAnswerError(Exception):
+    """The request was sent, as a whole or in part, and no answer came."""
+
+
 def _request(
-    target: str, body: bytes, headers: Mapping[str, str], timeout: float
+    target: str, body: bytes, headers: Mapping[str, str], timeout: float, max_size: int
 ) -> tuple[int, str, str]:
     """One POST, over a connection of its own."""
     parts = urlsplit(target)
@@ -335,21 +408,49 @@ def _request(
         else http.client.HTTPConnection(parts.hostname, parts.port, timeout=timeout)
     )
     try:
-        connection.request("POST", quote(parts.path, safe="/%:@!$&'()*+,;=~"), body, headers)
-        answer = connection.getresponse()
+        connection.connect()
         try:
-            text = answer.read().decode("utf-8-sig", errors="replace")
+            path = quote(parts.path, safe="/%:@!$&'()*+,;=~")
+            connection.request("POST", path, body, headers)
+            answer = connection.getresponse()
+        except (OSError, http.client.HTTPException) as error:
+            raise _NoAnswerError from error
+        try:
+            text = _read(answer, max_size).decode("utf-8-sig", errors="replace")
         except (OSError, http.client.HTTPException) as error:
             raise _BrokenOffError from error
+        # Python takes the end of the connection for the end of the headers.
+        has_end = answer.headers["content-length"] or answer.headers["transfer-encoding"]
+        if 200 <= answer.status < 300 and answer.status != 204 and not text and not has_end:
+            cause = ConnectionError("the connection was closed within the headers of the answer")
+            raise _NoAnswerError from cause
         return answer.status, answer.reason, text
     finally:
         connection.close()
+
+
+def _read(answer: http.client.HTTPResponse, max_size: int) -> bytes:
+    if (answer.length or 0) > max_size:
+        raise _TooLargeError
+    found = bytearray()
+    while part := answer.read(65536):
+        found += part
+        if len(found) > max_size:
+            raise _TooLargeError
+    if answer.length:
+        raise http.client.IncompleteRead(bytes(found[:0]), answer.length)
+    return bytes(found)
+
+
+#: Characters that end a line of a log, hide text or turn it around.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]+")
 
 
 def _without_secrets(message: str, headers: Mapping[str, str]) -> str:
     """A server may repeat what it was sent."""
     for name, value in headers.items():
         if name not in _OWN_HEADERS:
-            for secret in filter(None, (value.strip(), value.split(" ")[-1])):
-                message = message.replace(secret, "***")
-    return message
+            for secret in (value.strip(), value.split(" ")[-1]):
+                if len(secret) >= _SECRET_LENGTH:
+                    message = message.replace(secret, "***")
+    return _CONTROL.sub(" ", message)

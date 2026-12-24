@@ -123,6 +123,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 ### For reviewers
 
+- A query takes an instance wherever it takes a `Node`: `Invoice.delete(invoice)`.
 - An answer with another node than the one asked for, or without a count, is an error. Core gives it to the caller.
 - `sync_shapes()`, which writes shape by shape, does not work through a data server: the server refuses its deletes and creates. The error and the README say so, and name `sync_shape_graphs()`.
 - Not here: writing ontologies to a store, and reading a query back from its JSON.
@@ -133,8 +134,8 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 | Run | Tests |
 | --- | --- |
-| Pinned contract 1.10.4 | 1989 passed; the cases of the new layers are skipped |
-| The newer contract, with the cases of the new layers | 2429 passed, 1 failed (see the open points) |
+| Pinned contract 1.10.4 | 2040 passed; the cases of the new layers are skipped |
+| The newer contract, with the cases of the new layers | 2487 passed (commit 920c074 of core) |
 
 | Cases of contract 1.10.4 | Count |
 | --- | --- |
@@ -163,7 +164,15 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 | The operators beside the methods | Python users expect them. The methods are the documented form, as `==` between texts is not checked by type checkers. |
 | Two targets on one write are refused | Core keeps the last and drops the other, which would write to other nodes. |
 | A `datetime` for an `xsd:date` that is on another day in UTC is refused | It would be stored as the day before or after. A `date` is always written as that day. |
-| A commit without an answer gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. |
+| A commit without an answer of the server gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. That is also so for 502, 504 and an empty answer. |
+| On a store without transactions a rollback gives the state `"failed"`, core `rolledBack` | What was written stays. The test of `routing.transactions/unsupported` expects this. |
+| An update of many nodes gives `None` | Core gives a node with an empty id. |
+| Reading a relation after `change()` is an error | The property is typed as a sequence, and what it holds is not known. |
+| `await query.exec_async(tx)` | `await query` has no place for a transaction, and `exec(tx)` would hold up the event loop. |
+| A value must have the type of its annotation, also when the shape states no datatype | `Book.create(title=3)` would make every later read of a title fail. |
+| A query in a transaction block that is not given the transaction gives a warning | It is easy to forget, and runs outside it. |
+| The `timeout` is not for the `headers` function | Python cannot stop a function, and in a thread of its own it would lose the thread-locals that say who is signed in. |
+| An answer has at most `max_answer_size` bytes, 256 MB by default | A server could fill the memory. |
 | `headers` that gives something else than headers is an error; one that raises gives a warning, as in core | The first is a mistake in the program, and nothing is sent. |
 | A function reads its own parameter only | The wire has no way to compare a member with the outer node. Core writes another query than the one meant. |
 | `exec()` and `await`, no promise | One library for both kinds of program. `await` runs the query in a thread, with the context variables of the task. |
@@ -206,7 +215,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 Made for the queries, hashes, Turtle and shape syncs of the first round, and not repeated since: 150 queries beyond the corpus, 16,600 pairs of random shapes and 1,600 random syncs gave the same bytes as core. 102 of the queries stay as `tests/test_combinations.py`.
 
-The 96 results cases that the contract marks for it were also read from the contract's own test server. 94 fit. `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`, and `results.writes/create-local-day` is in the open points. That server has no queries of whole graphs, so the sync of shape graphs ran only against the exchanges of the contract and a small server in the tests.
+The 94 results cases that the contract marks for it were also read from the contract's own test server. 93 fit, and `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`. That server has no queries of whole graphs, so the sync of shape graphs ran only against the exchanges of the contract and a small server in the tests.
 
 ### Beyond core
 
@@ -222,8 +231,7 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 ### Open points
 
 - Ontology sync is not started. `LINKED_ONTOLOGY_GRAPH` is read and checked by `graph_targets_from_env()`, and has no use until then. `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
-- The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it they are skipped. The workflow of the pull request tests the merge with the newer contract, so eight tests fail there: seven until the pin moves (the lock, the list of features, two new cases, the new shape `Sparse`), and `results.writes/create-local-day` below.
+- The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it they are skipped. The workflow of the pull request tests the merge with the newer contract, so the tests that compare with the pin (the lock, the list of features, new cases, the new shape `Sparse`) fail there until the pin moves.
 - After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
 - The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
-- In the newer contract, `results.writes/create-local-day` gives an instant for an `xsd:date` property, while its SPEC (section on results) says to take the day of the UTC instant. This library follows the SPEC and gives `date(2024, 12, 30)`, so this one case fails.
 - `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes.

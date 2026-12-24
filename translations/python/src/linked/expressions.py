@@ -24,7 +24,7 @@ from typing import (
 )
 
 from . import _model as m
-from ._values import LITERAL_TYPES, constant, listed, other_day
+from ._values import LITERAL_TYPES, brief, constant, described, listed, node_id, other_day
 from .errors import QueryError, refuses_deep
 from .metadata import TYPES
 from .nodes import Node
@@ -44,7 +44,7 @@ if TYPE_CHECKING:
     NumLike: TypeAlias = "int | float | Decimal | NumExpr | TermExpr"
     DateLike: TypeAlias = "date | DateExpr | TermExpr"
     BoolLike: TypeAlias = "bool | Condition | BoolExpr | TermExpr"
-    NodeLike: TypeAlias = "Node | Context | NodeExpr | type[Shape]"
+    NodeLike: TypeAlias = "Node | Shape | Context | NodeExpr | type[Shape]"
 
 
 class Symbolic:
@@ -275,12 +275,16 @@ _IN_WORDS = {
 def _node_operand(value: object, *, literal: object = False) -> m.Expression:
     from .relations import Relation
 
-    if literal or isinstance(value, (Node, Context, NodeExpr, Relation, TermExpr)):
+    if (
+        literal
+        or isinstance(value, (Node, Context, NodeExpr, Relation, TermExpr))
+        or described(value)
+    ):
         return operand(value)
     if value is None:
         raise QueryError("a comparison with None means nothing in a query; use .is_not_defined()")
-    hint = f"; write Node({value!r})" if isinstance(value, str) else ""
-    raise QueryError(f"a node is compared with a node, not with {value!r}{hint}")
+    hint = f"; write Node({brief(value)})" if isinstance(value, str) else ""
+    raise QueryError(f"a node is compared with a node, not with {brief(value)}{hint}")
 
 
 class LiteralExpr(ExpressionNode):
@@ -415,25 +419,32 @@ class StrExpr(LiteralExpr):
     def __radd__(self, other: str) -> StrExpr:
         return StrExpr(m.Call("CONCAT", (operand(other), operand(self))))
 
+    def _with_text(self, name: str, *texts: object) -> m.Call:
+        # A store cannot do this with a number, and the opposite of what it cannot do is true.
+        for text in texts:
+            if isinstance(text, LITERAL_TYPES) and not isinstance(text, str):
+                raise QueryError(f"this takes text, got {text!r}; use str(...)")
+        return self._call(name, *texts)
+
     def concat(self, *others: StrLike) -> StrExpr:
-        return StrExpr(self._call("CONCAT", *others))
+        return StrExpr(self._with_text("CONCAT", *others))
 
     def contains(self, text: StrLike) -> Condition:
-        return Condition(self._call("CONTAINS", text))
+        return Condition(self._with_text("CONTAINS", text))
 
     def starts_with(self, text: StrLike) -> Condition:
-        return Condition(self._call("STRSTARTS", text))
+        return Condition(self._with_text("STRSTARTS", text))
 
     def ends_with(self, text: StrLike) -> Condition:
-        return Condition(self._call("STRENDS", text))
+        return Condition(self._with_text("STRENDS", text))
 
     def matches(self, pattern: str, flags: str = "") -> Condition:
         """Whether a regular expression is found in the text. `flags` are any of `i`, `m`, `s`."""
-        return Condition(self._call("REGEX", pattern, *_regex_flags(flags)))
+        return Condition(self._with_text("REGEX", pattern, *_regex_flags(flags)))
 
     def replace(self, pattern: str, by: str, flags: str = "") -> StrExpr:
         """Replaces what a regular expression matches."""
-        return StrExpr(self._call("REPLACE", pattern, by, *_regex_flags(flags)))
+        return StrExpr(self._with_text("REPLACE", pattern, by, *_regex_flags(flags)))
 
     def substr(self, start: int, length: int | None = None) -> StrExpr:
         """Part of the text. As in SPARQL, the first character is number 1."""
@@ -441,11 +452,11 @@ class StrExpr(LiteralExpr):
 
     def before(self, text: StrLike) -> StrExpr:
         """What stands before the first occurrence of `text`."""
-        return StrExpr(self._call("STRBEFORE", text))
+        return StrExpr(self._with_text("STRBEFORE", text))
 
     def after(self, text: StrLike) -> StrExpr:
         """What stands after the first occurrence of `text`."""
-        return StrExpr(self._call("STRAFTER", text))
+        return StrExpr(self._with_text("STRAFTER", text))
 
     def ucase(self) -> StrExpr:
         return StrExpr(self._call("UCASE"))
@@ -461,6 +472,8 @@ class StrExpr(LiteralExpr):
 
 
 def _regex_flags(flags: str) -> list[str]:
+    if not isinstance(flags, str):
+        raise QueryError(f"the flags of a regular expression are text, got {flags!r}")
     unknown = set(flags) - set("ims")
     if unknown:
         raise QueryError(f"unknown regular expression flag {min(unknown)!r}; use i, m and s")
@@ -681,7 +694,7 @@ class BoolExpr(_TruthExpr):
 
 def _right_condition(left: _TruthExpr, other: object) -> m.Expression:
     if not isinstance(other, (_TruthExpr, TermExpr)):
-        raise QueryError(f"got {other!r}: {PARENTHESES}")
+        raise QueryError(f"got {brief(other)}: {PARENTHESES}")
     # Core takes a property by itself only on the right of another one.
     if not (_is_property(left) and isinstance(other, BoolExpr)):
         _refuse_property(other)
@@ -870,7 +883,7 @@ def path_of(value: object) -> m.Path:
         return value._path
     inner = getattr(value, "_expression", None) if _is_expression(value) else None
     if not isinstance(inner, m.PathValue):
-        raise QueryError(f"a property is needed here, got {value!r}")
+        raise QueryError(f"a property is needed here, got {brief(value)}")
     return inner.path
 
 
@@ -894,8 +907,8 @@ def operand(value: object) -> m.Expression:
                 "in a condition use .some(lambda member: ...)"
             )
         return m.PathValue(value._path) if isinstance(value, Relation) else value._expression
-    if isinstance(value, Node):
-        return m.NodeRef(value.id)
+    if (iri := node_id(value)) is not None:
+        return m.NodeRef(iri)
     if isinstance(value, Context):
         return m.ContextRef(value.name)
     if isinstance(value, LITERAL_TYPES):
@@ -913,12 +926,12 @@ def operand(value: object) -> m.Expression:
             f"{value.__name__} is a class; the node that is read is the parameter of the function, "
             "the p in lambda p: ..."
         )
-    raise QueryError(f"{value!r} cannot be used in a query")
+    raise QueryError(f"{brief(value)} cannot be used in a query")
 
 
 def _operands(values: Iterable[object]) -> tuple[m.Expression, ...]:
     if isinstance(values, str):
-        raise QueryError(f"one_of() takes a list of values, got the string {values!r}")
+        raise QueryError(f"one_of() takes a list of values, got the string {brief(values)}")
     values = listed(values)
     if any(map(_is_size, values)):
         raise QueryError(
@@ -936,7 +949,9 @@ def condition_model(value: object) -> m.Condition:
         return operand(value)
     if callable(value) and not isinstance(value, type):
         raise QueryError("the function gives a function; it gives a condition on its parameter")
-    raise QueryError(f"a condition is needed here, such as p.name.equals('Moa'); got {value!r}")
+    raise QueryError(
+        f"a condition is needed here, such as p.name.equals('Moa'); got {brief(value)}"
+    )
 
 
 def _is_size(value: object) -> bool:
@@ -961,7 +976,7 @@ def condition_on(member: Any, function: object) -> Predicate:
     if not callable(function) or isinstance(function, type):
         raise QueryError(
             "a condition is written as a function: lambda p: p.name.equals('Moa'); "
-            f"got {function!r}"
+            f"got {brief(function)}"
         )
     condition: Any = function(member)
     condition_model(condition)

@@ -133,7 +133,7 @@ here.
 | --- | --- | --- |
 | Terms and ontologies | `create_name_space()`, `linked.ontologies`, `Package.register_ontologies()`, `get_registered_ontologies()` | `test_ontologies.py` |
 | Prefixes | `Prefix.load()`, `Prefix.to_full()`, `Prefix.to_prefixed()`, `suggested_prefixes()` | `test_ontologies.py` |
-| Running | `query.exec()`, `await query`, `query.exec(dataset)`, `query.exec(tx)` | `test_running.py` |
+| Running | `query.exec()`, `await query`, `query.exec(dataset)`, `query.exec(tx)`, `await query.exec_async(tx)` | `test_running.py` |
 | Routing by shape | `LinkedStorage.set_default_dataset()`, `.set_dataset_for_shapes()`, `.init()` | `test_routing.py` |
 | A store of your own | `class Store(Dataset)`, `supports` | `test_routing.py`, `test_running.py` |
 | Transactions | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()` | `test_routing.py` |

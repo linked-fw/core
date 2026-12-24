@@ -241,7 +241,14 @@ Member.select(lambda p: p.todos)  # an ordered list keeps its order and its repe
 Member.select(lambda p: p.name).for_(semmy)  # a Member, or None when it is not there
 Member.select(lambda p: p.name).for_all([semmy, moa])
 Member.exists(semmy)
+
+
+def friends_of(member: Member) -> Member | None:
+    return Member.select(lambda p: p.knows.name).for_(member).exec()
 ```
+
+A node that was read or created goes wherever its `Node` goes: in `for_()`, `exists()`, `delete()`,
+`equals()` and as a value.
 
 Beware: `for_all([])` is no restriction, as in core. It reads every node, so check for an empty list
 first.
@@ -259,7 +266,9 @@ Member.select(lambda p: p.knows.best_friend.name)
 Member.select(lambda p: p.knows.select(lambda k: [k.name, k.hobby]))
 Member.select_all()
 Member.select(lambda p: p.knows.select_all())
-Member.select(lambda p: p.knows.select(lambda k: k.name).order_by(lambda k: k.name).limit(3))
+Member.select(lambda p: p.knows.select(lambda k: k.name).order_by(lambda k: k.name).limit(3)).for_(
+    semmy
+)
 ```
 
 ### Conditions
@@ -297,6 +306,25 @@ Member.select().where(lambda p: p.knows.none(lambda k: k.hobby.is_defined()))
 
 A function uses its own parameter only: no query can compare a member with the outer node, so `p`
 inside `lambda k: ...` is an error.
+
+### Missing values in a condition
+
+A comparison with a value the node does not have is false, and its negation is true. So `~` keeps the
+nodes without the value, `every` fails for a member without it, and an `|` holds when one of its sides
+does, also for a node that lacks what the other side reads:
+
+```python
+# Everybody but the chess players called Moa, also a member without a hobby.
+Member.select(lambda p: p.name).where(
+    lambda p: p.name.equals("Moa").and_(p.hobby.equals("Chess")).not_()
+)
+```
+
+`p.hobby.not_equals("Chess")` is a comparison too: it is false for a member without a hobby. A computed
+value in a select (`p.hobby.strlen()`) stays `None` there.
+
+`None` as an argument is an error when the query is made, so a value that is missing by accident never
+matches everything. An empty text does: every text contains `""`.
 
 ### Several conditions
 
@@ -346,6 +374,8 @@ Aggregates are `Expr.count()`, `count_distinct()`, `size()`, `min()` and `max()`
 Member.select(lambda p: [p.name, p.types()])
 Member.select(lambda p: p.name).where(lambda p: p.types().equals(club("Trainer")))
 ```
+
+Of a member that was read, `member["$type"]` has the types.
 
 ### Triples, without a shape
 
@@ -496,6 +526,8 @@ Member.delete_where(lambda p: p.active.equals(False))
 Shape.delete([semmy, moa])  # nodes of any shape
 ```
 
+A `RemoteDataset` refuses the last one before it is sent: a data server deletes through a shape only.
+
 ### Named graphs
 
 ```python
@@ -542,7 +574,21 @@ query.to_json()
 ## Running a query
 
 `query.exec()` runs it and gives its result. `await query` does the same without holding up the event
-loop: the query runs in a thread, with the context variables of the task.
+loop: the query runs in a thread, with the context variables of the task. `query.exec_async(tx)` is the
+same with a transaction or a dataset, and gives a coroutine, which `asyncio.create_task()` needs:
+
+```python
+import asyncio
+
+
+async def pay_and_look(invoice: Invoice) -> list[Person]:
+    people = asyncio.create_task(Person.select(lambda p: p.name).exec_async())
+    async with LinkedStorage.transaction() as tx:
+        await Invoice.update(status="paid").for_(invoice).exec_async(tx)
+    return await people
+```
+
+A task that is cancelled stops waiting for the query, not the query: a write that was sent is done.
 
 | Query | Result |
 | --- | --- |
@@ -550,6 +596,7 @@ loop: the query runs in a thread, with the context variables of the task.
 | `.for_(node)`, `.one()` | `Person` or `None` |
 | `.count()`, `.exists()` | `int`, `bool` |
 | `Person.create(...)`, `.update(...)`, `.upsert(...)` | the `Person` that was written |
+| `Person.update(...).where(...)`, `.for_all()` | `None`: it is told of no node |
 | `Person.delete(...)` | `DeleteResult(deleted, count, failed)` |
 
 A result has the types of the shape: a `Decimal`, a `date`, a `Person` with what was read of it. One
@@ -562,7 +609,8 @@ says so; one that is only written down is found by mypy with
 `enable_error_code = ["unused-awaitable"]`.
 
 What a write gives is an echo of what was asked, not a new read. An update of a node that is not there
-gives the same answer as one that is, a computed value is `None`, and `count` of `delete_where()` and
+gives the same answer as one that is, a computed value is `None`, reading a relation after `change()` is
+an error that says to read it again, and `count` of `delete_where()` and
 `delete_all()` is 0 whatever they deleted. Only a read says what is in the store.
 
 `print(query)` shows the JSON, and `query.exec(dataset)` runs it in that dataset, whatever its shape.
@@ -587,12 +635,14 @@ program does when it starts.
 A query goes to one store. The invoices here have a `customer`, whose name is in the other store:
 `i.customer.name` is not found there, so read the person by itself.
 
-**`RemoteDataset`** speaks to a data server of `@_linked/server`. Nothing is sent twice: after a write
-that ends as unreachable with status 0, only a read tells whether it was carried out. A redirect is
+**`RemoteDataset`** speaks to a data server of `@_linked/server`. Nothing is sent twice. A redirect is
 not followed, as the token is for that server only. Failures are a `RemoteDatasetError` with `url`,
 `status`, `code` and `detail`, or one of its kinds, `RemoteDatasetUnreachableError` and
-`RemoteDatasetUnauthorizedError`. The token is in no message. `headers=` is a function that gives more
-headers for each request, such as those of the signed-in user.
+`RemoteDatasetUnauthorizedError`. When its `outcome_unknown` is true the request was sent and the
+server gave no answer of its own: a write may have been carried out, and only a read tells. The token
+is in no message, nor is a header of eight characters or more. `headers=` is a function that gives more
+headers for each request, such as those of the signed-in user. `timeout` is for the server and not for
+that function, and `max_answer_size` limits what is read.
 
 A grouped query is sent too, and names what it needs. When the store behind the server cannot group,
 the server refuses it, and the error has its reason. A server chooses the IRIs of new nodes itself: it
@@ -651,7 +701,10 @@ The queries that get `tx` belong to it. The end of the block commits, an error r
 commit, nobody knows whether it was carried out: that is a `DatasetError`, and `tx.state` is
 `"unknown"`. Each store has a transaction of its own, begun by its first query: with several stores a
 warning says that they are not one whole. A store without transactions runs the queries at once, with
-a warning.
+a warning. What it wrote stays, so after an error the state is `"failed"`: only a part was kept.
+`"rolled_back"` says that nothing was.
+
+A query in the block that is not given `tx` runs outside the transaction, at once. A warning says so.
 
 `LinkedStorage.begin()` gives a transaction to `commit()` or `rollback()` by hand.
 
@@ -736,7 +789,8 @@ linked.shape_hash(Person)  # changes when the shape does
 
 There is one declared shape for an IRI. A server for several projects, or several versions of one, has
 other properties under the same IRI. It makes a catalog of each, from the shapes as data (the JSON of
-core's `toWire()`):
+core's `toWire()`; what `to_data()` gives works too, which has the name in `name` and not in `label`). A
+shape that extends one the catalog does not have gives a warning:
 
 ```python
 from linked import ShapeCatalog

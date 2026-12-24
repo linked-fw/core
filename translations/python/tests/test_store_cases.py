@@ -11,15 +11,19 @@ import pytest
 
 import contract
 import corpus
-from data_server import DataServer, Request, closed_url, data_server
+from data_server import DataServer, Request, closed_url, data_server, json_answer
+from fixtures.people import Person
 from linked import (
+    DatasetError,
     GraphQueryError,
     LinkedError,
+    LinkedStorage,
     RemoteDataset,
     RemoteDatasetError,
     RemoteDatasetUnauthorizedError,
     RemoteDatasetUnreachableError,
 )
+from stores import routing
 
 corpus.load()
 CASES = contract.layer("store")
@@ -102,6 +106,8 @@ class Play:
             self.wrong.append(f"{got} is not {want}")
         if answer == "closed":
             return None
+        if answer == "closed-in-headers":
+            return b"HTTP/1.1 200 OK\r\ncontent-len"
         body = answer.get("body", "").encode()
         headers = dict(answer.get("headers", {}))
         if answer.get("cut"):  # more is promised than comes
@@ -135,6 +141,8 @@ class Play:
         self.expected = self.filled(step.get("exchanges", []))
         if "error" in step:
             self.fails(self.filled(step["error"]), step)
+        elif step.get("library") in ("error", "unknown"):
+            self.fails({"name": "RemoteDatasetError"}, step)
         else:
             assert with_tagged_dates(self.call(step)) == step.get("value")
         assert not self.wrong
@@ -173,3 +181,41 @@ def test_store(case: str) -> None:
         play = Play(server, CASES[case])
         for step in CASES[case]["steps"]:
             play.step(step)
+
+
+COMMITS = [
+    (name, step["library"], step["exchanges"][0]["answer"])
+    for name, case in CASES.items()
+    for step in case["steps"]
+    if step["call"] == "commit" and "library" in step
+]
+
+
+@pytest.mark.parametrize(("case", "state", "answer"), COMMITS)
+def test_what_is_known_after_a_commit(case: str, state: str, answer: Any) -> None:
+    with data_server() as server, routing(), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        play = Play(server, CASES[case])
+
+        def respond(request: Request) -> Any:
+            method = request.line.split()[1].rpartition("/")[2]
+            if method == "commit":
+                play.expected = [{"request": COMMIT, "answer": answer}]
+                return play.answer(request)
+            return json_answer(200, ANSWERS.get(method, "null"))
+
+        server.answer = respond
+        LinkedStorage.set_default_dataset(play.store)
+        transaction = LinkedStorage.begin()
+        Person.create(name="Moa").exec(transaction)
+        with pytest.raises(DatasetError):
+            transaction.commit()
+        assert transaction.state == {"rolledBack": "rolled_back"}.get(state, state)
+
+
+COMMIT = {"method": "POST", "path": "", "headers": {}, "body": ""}
+ANSWERS = {
+    "ping": '{"supports": ["transactions"]}',
+    "beginTransaction": '"t-1"',
+    "createQuery": '{"id": "ex:moa", "name": "Moa"}',
+}

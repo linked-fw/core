@@ -3,7 +3,7 @@
 import asyncio
 from decimal import Decimal
 
-from linked import Node, ValidationError
+from linked import ValidationError
 
 from .shapes import Invoice, InvoiceLine, Person
 from .stores import connect
@@ -45,7 +45,7 @@ def refuse(customer: Person) -> None:
             print("refused:", problem)
 
 
-async def total_of(invoice: Node) -> Decimal:
+async def total_of(invoice: Invoice) -> Decimal:
     found = await Invoice.select(lambda i: [i.lines.quantity, i.lines.price]).for_(invoice)
     total = Decimal(0)
     for line in found.lines if found else []:
@@ -57,7 +57,7 @@ def main() -> None:
     connect()
     customer, *_ = friends_of_semmy()
     refuse(customer)
-    invoice = Node(bill(customer).id or "")
+    invoice = bill(customer)
     print("total", asyncio.run(total_of(invoice)))
 
     Invoice.update(status="paid").for_(invoice).exec()

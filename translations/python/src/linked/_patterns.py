@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import re
 import sys
-import warnings
 from collections.abc import Iterable, Iterator, Mapping
 from functools import lru_cache
+
+from ._calls import warn
 
 _Ranges = tuple[tuple[int, int], ...]
 
@@ -75,10 +76,7 @@ def matcher(source: str, flags: str) -> re.Pattern[str] | None:
         pattern = source if by_character else _units(source)
         return re.compile("".join(_translated(pattern, flags)))
     except (re.error, OverflowError) as error:
-        warnings.warn(
-            f"values are not checked against /{source}/{flags}, which Python cannot run: {error}",
-            stacklevel=2,
-        )
+        warn(f"values are not checked against /{source}/{flags}, which Python cannot run: {error}")
         return None
 
 

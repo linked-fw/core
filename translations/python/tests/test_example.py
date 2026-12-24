@@ -15,7 +15,7 @@ from demo import answer
 OUTPUT = """\
 Moa 1990-04-01 ['Semmy']
 refused: Invoice.number must match /^INV-\\d{4}$/, got '42'
-refused: InvoiceLine.price must be above 0, got 0.0
+refused: InvoiceLine.price must be above 0, got 0
 made INV-0042 for Moa
 total 183.25
 {'id': 'https://acme.example.org/invoice/42', 'status': 'paid', 'lines': 2}

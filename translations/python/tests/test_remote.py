@@ -90,7 +90,7 @@ def test_a_silent_server(server: DataServer) -> None:
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        (b"", "not with null"),
+        (b"", "with nothing, not even null"),
         (b"null", "not with null"),
         (b"{}", "not with an object"),
         (b"[1]", "has 1 for a row"),
@@ -178,11 +178,11 @@ def test_headers_that_cannot_be_sent(server: DataServer, headers: Any) -> None:
 def test_no_header_is_repeated_in_an_error(server: DataServer) -> None:
     def answer(request: Any) -> Any:
         sent = " ".join(value for value in request.headers.values())
-        text = json.dumps({"error": "x" * 960 + sent + " s3cret-key", "code": "k-ey"})
+        text = json.dumps({"error": "x" * 960 + sent + " s3cret-key", "code": "k-ey-1234"})
         return json_answer(500, text)
 
     server.answer = answer
-    more = {"authorization": "Basic s3cret-key", "x-key": "k-ey", "x-blank": " "}
+    more = {"authorization": "Basic s3cret-key", "x-key": "k-ey-1234", "x-blank": " "}
     with pytest.raises(RemoteDatasetError) as raised:
         names.exec(RemoteDataset(server.url, headers=lambda _: more))
     shown = f"{raised.value} {raised.value.code} {raised.value.detail} {raised.value!r}"

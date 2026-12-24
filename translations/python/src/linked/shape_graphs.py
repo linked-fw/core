@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import re
-import warnings
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Literal, TypeAlias
 
 from . import registry
+from ._calls import warn
+from ._identity import ByIdentity
 from ._json import utf16
 from ._shape_data import single_owner_shapes
 from ._turtle import package_to_turtle, single_owner_turtle
@@ -324,11 +325,10 @@ def _shared_graphs(records: _Records, target: str | None = None) -> list[str]:
 
 def _tell(target: str, found: list[str]) -> None:
     if found:
-        warnings.warn(
+        warn(
             f"shapes are synced to the target {target!r}, and the store also has "
             f"{'; '.join(found)}. A sync leaves those as they are: delete them when no program "
-            "reads them",
-            stacklevel=4,
+            "reads them"
         )
 
 
@@ -441,10 +441,10 @@ def sync_shape_graphs_routed(
     names = declared_packages()
     texts: dict[str, str] = {}
     done: list[tuple[Dataset, ShapeGraphsResult]] = []
-    failed: dict[Dataset, Exception] = {}
+    failed: ByIdentity[Dataset, Exception] = ByIdentity()
     for dataset in goes.datasets:
-        members = frozenset(name for name in names if dataset in goes.shapes[name])
-        gets_app = dataset in goes.app_shapes
+        members = frozenset(name for name in names if _is_in(dataset, goes.shapes[name]))
+        gets_app = _is_in(dataset, goes.app_shapes)
         if not members and not gets_app:
             continue
         chosen = members if len(members) < len(names) else None
@@ -469,18 +469,21 @@ def sync_shape_graphs_routed(
     )
     if result.leftovers:
         left = "; ".join(f"<{one.graph}> in {name_of(one.dataset)}" for one in result.leftovers)
-        warnings.warn(
+        warn(
             f"these shapes are in another store now, and a sync only cleans the default one: "
-            f"{left}. Delete them there when no other program reads them",
-            stacklevel=2,
+            f"{left}. Delete them there when no other program reads them"
         )
     if failed:
         raise RoutedSyncError(list(failed.values()), result)
     return result
 
 
+def _is_in(dataset: Dataset, datasets: Iterable[Dataset]) -> bool:
+    return any(dataset is one for one in datasets)
+
+
 @contextmanager
-def _noting(dataset: Dataset, failed: dict[Dataset, Exception]) -> Generator[None]:
+def _noting(dataset: Dataset, failed: ByIdentity[Dataset, Exception]) -> Generator[None]:
     try:
         yield
     except Exception as error:
@@ -506,7 +509,7 @@ def _moved(
             or (only is not None and package not in only)
         ):
             continue
-        if graph != str(ShapesGraph.iri_for(package)) or dataset in goes.shapes[package]:
+        if graph != str(ShapesGraph.iri_for(package)) or _is_in(dataset, goes.shapes[package]):
             continue
         if dataset is LinkedStorage.get_default_dataset():
             execute(ShapesGraph.delete(graph), dataset)
@@ -529,11 +532,11 @@ def graph_sync_targets() -> GraphSyncTargets:
         return GraphSyncTargets(shapes=dict.fromkeys(declared_packages(), ()))
     datasets = LinkedStorage.get_datasets()
 
-    def of(shapes: Iterable[type[Shape]]) -> set[Dataset]:
-        return {LinkedStorage.get_dataset_for_shape_class(shape) or default for shape in shapes}
+    def of(shapes: Iterable[type[Shape]]) -> list[Dataset]:
+        return [LinkedStorage.get_dataset_for_shape_class(shape) or default for shape in shapes]
 
-    def in_order(found: set[Dataset]) -> tuple[Dataset, ...]:
-        return tuple(dataset for dataset in datasets if dataset in found)
+    def in_order(found: list[Dataset]) -> tuple[Dataset, ...]:
+        return tuple(dataset for dataset in datasets if _is_in(dataset, found))
 
     declared = tuple(registry.declared())
     describing = {str(shacl.NodeShape), str(shacl.PropertyShape)}
@@ -542,6 +545,6 @@ def graph_sync_targets() -> GraphSyncTargets:
     owners = [shape for shape in declared if any(issubclass(shape, owner) for owner in owning)]
     return GraphSyncTargets(
         datasets,
-        {name: in_order(of(registry.shapes_of(name)) | described) for name in declared_packages()},
-        in_order(of(owners) | described),
+        {name: in_order(of(registry.shapes_of(name)) + described) for name in declared_packages()},
+        in_order(of(owners) + described),
     )

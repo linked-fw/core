@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import threading
-import warnings
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from . import _model as m
 from . import registry
+from ._calls import warn
+from ._identity import unique
 from .dataset import Dataset, check_support, name_of, send
 from .errors import DatasetError, QueryError
 from .nodes import Node
-from .transaction import Transaction, TransactionScope
+from .transaction import Transaction, TransactionScope, warn_outside
 
 if TYPE_CHECKING:
     from .query import Query
@@ -39,6 +40,8 @@ class LinkedStorage:
     @classmethod
     def set_default_dataset(cls, dataset: Dataset | None) -> None:
         """The dataset for every shape without one of its own."""
+        if dataset is not None:
+            _check_dataset(dataset)
         with cls._lock:
             cls._default = dataset
 
@@ -49,7 +52,8 @@ class LinkedStorage:
     @classmethod
     def set_dataset_for_shapes(cls, dataset: Dataset, shapes: Iterable[type[Shape] | str]) -> None:
         """The dataset for these shapes, and for shapes that extend them and have none."""
-        if isinstance(shapes, (str, type)):
+        _check_dataset(dataset)
+        if isinstance(shapes, (str, type)) or not isinstance(shapes, Iterable):
             raise DatasetError("set_dataset_for_shapes() takes a list of shapes: [Report]")
         shapes = tuple(shapes)
         for shape in shapes:
@@ -72,7 +76,7 @@ class LinkedStorage:
     def get_datasets(cls) -> tuple[Dataset, ...]:
         """Every dataset once: the default, then those of shapes."""
         first = () if cls._default is None else (cls._default,)
-        return tuple(dict.fromkeys((*first, *cls._pinned.values())))
+        return unique((*first, *cls._pinned.values()))
 
     @classmethod
     def get_dataset_for_shape_class(cls, shape: type[Shape] | str) -> Dataset | None:
@@ -174,10 +178,9 @@ class LinkedStorage:
     def _several(cls, what: str) -> tuple[Dataset, ...]:
         datasets = cls.get_datasets()
         if len(datasets) > 1:
-            warnings.warn(
+            warn(
                 f"this {what} names no shape, so it goes to all {len(datasets)} datasets, one "
-                "after the other; to ask one, name it: .exec(dataset)",
-                stacklevel=6,
+                "after the other; to ask one, name it: .exec(dataset)"
             )
         return datasets or (_found(),)
 
@@ -211,6 +214,7 @@ def _execute(query: Query[Any], target: Dataset | Transaction | None) -> Any:
     if isinstance(model, m.TallyQuery) and model.select.no_subject:
         return 0 if model.operation == "count" else False
     if target is None:
+        warn_outside()
         return LinkedStorage._send(query)
     if isinstance(target, Transaction):
         return target._send(query)
@@ -220,6 +224,14 @@ def _execute(query: Query[Any], target: Dataset | Transaction | None) -> Any:
             "a store extends linked.Dataset"
         )
     return send(query, target)
+
+
+def _check_dataset(dataset: object) -> None:
+    if not isinstance(dataset, Dataset):
+        raise DatasetError(
+            f"a dataset is needed here, such as RemoteDataset(url), got {name_of(dataset)}; a "
+            "store of your own extends linked.Dataset"
+        )
 
 
 def _iri(shape: type[Shape] | str | Node) -> str:

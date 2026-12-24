@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import socket
@@ -9,12 +10,14 @@ import threading
 import time
 import warnings
 from collections.abc import Iterator
+from contextlib import suppress
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
 import pytest
 
+from data_server import closed_url, data_server, json_answer
 from fixtures import entity
 from fixtures.people import Metric, Person
 from linked import (
@@ -25,8 +28,12 @@ from linked import (
     Node,
     QueryError,
     RemoteDataset,
+    RemoteDatasetError,
     RemoteDatasetUnreachableError,
     Shape,
+    ShapeCatalog,
+    Transaction,
+    TransactionEndedError,
     ValidationError,
 )
 from stores import Stub, routing
@@ -83,6 +90,130 @@ def test_a_request_is_sent_once() -> None:
     assert len(requests) == 2
 
 
+def always(status: int, text: str = "") -> Any:
+    return lambda _: (status, {}, text.encode())
+
+
+def test_an_answer_that_ends_in_its_headers() -> None:
+    with data_server() as server:
+        server.answer = lambda _: b"HTTP/1.1 200 OK\r\ncontent-len"
+        store = RemoteDataset(server.url)
+        for query in (names, names.for_(entity.p1), Person.create(name="Moa")):
+            with pytest.raises(RemoteDatasetUnreachableError, match="may have been") as raised:
+                query.exec(store)
+            assert raised.value.status == 0
+        # No answer is not "no match".
+        for status in (200, 204):
+            server.answer = always(status)
+            with pytest.raises(RemoteDatasetError, match="with nothing, not even null"):
+                names.for_(entity.p1).exec(store)
+        server.answer = lambda _: json_answer(200, "null")
+        assert names.for_(entity.p1).exec(store) is None
+
+
+def test_what_is_known_of_a_request_without_an_answer() -> None:
+    write = Person.create(name="Moa")
+    with data_server() as server:
+        server.answer = lambda _: None
+        with pytest.raises(RemoteDatasetError, match="a write may have been") as cut:
+            write.exec(RemoteDataset(server.url))
+        server.answer = lambda _: time.sleep(0.2)
+        with pytest.raises(RemoteDatasetError, match=r"timed out;.*may have been") as late:
+            write.exec(RemoteDataset(server.url, timeout=0.05))
+    with pytest.raises(RemoteDatasetError) as never:
+        write.exec(RemoteDataset(closed_url()))
+    assert "may have been" not in str(never.value)
+    assert [e.value.outcome_unknown for e in (cut, late, never)] == [True, True, False]
+
+
+@pytest.mark.parametrize("url", ["http://h/?key=s3cret", "http://h/data#s3cret", "http://h?"])
+def test_a_url_with_more_than_an_address(url: str) -> None:
+    with pytest.raises(QueryError, match="without a query") as raised:
+        RemoteDataset(url)
+    assert "s3cret" not in str(raised.value)
+
+
+@pytest.mark.parametrize("name", ["Host", "content-length", "Transfer-Encoding", "Accept-Encoding"])
+def test_headers_that_are_not_for_the_hook(name: str) -> None:
+    with data_server("[]") as server:
+        with pytest.raises(DatasetError, match=f"headers gave {name}"):
+            names.exec(RemoteDataset(server.url, headers=lambda _: {name: "7"}))
+        assert not server.requests
+
+
+def test_a_short_header_does_not_blot_out_the_message() -> None:
+    with data_server() as server:
+        server.answer = lambda _: json_answer(500, '{"error": "a bad day at the data server"}')
+        with pytest.raises(RemoteDatasetError) as raised:
+            names.exec(RemoteDataset(server.url, headers=lambda _: {"x-tenant": "a"}))
+    assert raised.value.detail == "a bad day at the data server"
+
+
+def test_an_answer_has_a_largest_size() -> None:
+    with data_server("[" + " " * 200_000 + "]") as server:
+        assert names.exec(RemoteDataset(server.url)) == []
+        with pytest.raises(RemoteDatasetError, match=r"more than 100000 bytes; read less"):
+            names.exec(RemoteDataset(server.url, max_answer_size=100_000))
+        # Without a length to know it by.
+        text = b"HTTP/1.1 200 OK\r\n\r\n[" + b" " * 200_000 + b"]"
+        server.answer = lambda _: text
+        with pytest.raises(RemoteDatasetError, match="more than 100000 bytes"):
+            names.exec(RemoteDataset(server.url, max_answer_size=100_000))
+
+
+def test_a_message_is_one_line() -> None:
+    problem = {"error": "a\r\nERROR b\x1b[2J\u202ec", "code": "x\ny"}
+    with data_server() as server:
+        server.answer = always(500, json.dumps(problem))
+        with pytest.raises(RemoteDatasetError) as raised:
+            names.exec(RemoteDataset(server.url))
+    assert str(raised.value).endswith("with 500 (x y): a ERROR b [2J c")
+    assert (raised.value.code, raised.value.detail) == ("x y", "a ERROR b [2J c")
+
+
+# --- conditions
+
+
+def test_a_missing_value_in_a_condition() -> None:
+    """Nothing that is `None` by accident may match more than was meant, least of all here."""
+    lost: Any = None
+    for condition in (
+        lambda p: p.name.equals(lost),
+        lambda p: p.name == lost,
+        lambda p: p.name.contains(lost),
+        lambda p: ~p.name.contains(lost),
+        lambda p: p.name.starts_with(lost),
+        lambda p: p.name.ends_with(lost),
+        lambda p: p.name.matches(lost),
+        lambda p: p.name.matches("a", lost),
+        lambda p: p.name.concat(lost).equals("a"),
+        lambda p: p.name.one_of(lost),
+        lambda p: p.name.not_one_of([lost]),
+        lambda p: p.birth_date.gt(lost),
+        lambda p: p.best_friend.equals(lost),
+        lambda p: p.friends.not_equals(lost),
+        lambda p: p.friends.some(lost),
+        lambda p: p.friends.none(lambda f: lost),
+        lambda p: p.name.equals("a").or_(lost),
+        lambda p: ~p.name.contains(3),
+        lambda p: lost,
+        lost,
+    ):
+        with pytest.raises(QueryError):
+            Person.delete_where(condition)
+        with pytest.raises(QueryError):
+            Person.update(name="Moa").where(condition)
+    for nodes in (None, [], [None], ""):
+        with pytest.raises(QueryError):
+            Person.delete(nodes)  # type: ignore[arg-type]
+
+
+def test_a_node_that_is_not_there_is_none() -> None:
+    row = Person.select(lambda p: {"n": p.friends.size(), "real": p.is_real_person})
+    for query in (names.for_(entity.p1), names.one(), row.for_(entity.p1), row.one()):
+        assert query.exec(Answering(None)) is None
+
+
 # --- dates
 
 
@@ -120,6 +251,13 @@ def test_a_moment_on_another_day_in_utc_is_no_day() -> None:
             Metric.select().where(condition)
     # A property with a time has no such problem.
     assert "2024-01-02T07:00" in Person.create(birth_date=late).to_json()
+
+
+@pytest.mark.parametrize("text", ["2024", "20240102", "2024-W01-2", "1/2/2024", "2024-01-02T00:00"])
+def test_a_date_is_read_in_one_form(text: str) -> None:
+    rows = [{"id": MOA, "joinedOn": text}]
+    with pytest.raises(AnswerError, match="joinedOn, not a date"):
+        Metric.select(lambda x: x.joined_on).exec(Answering(rows))
 
 
 @pytest.mark.parametrize("text", ["+010000-01-01T00:00:00.000Z", "-000001-01-01T00:00:00.000Z"])
@@ -210,7 +348,7 @@ class Ledger(Stub):
 
     def commit(self, transaction: str) -> None:
         if self.lost:
-            raise RemoteDatasetUnreachableError("no answer", "http://data", 0)
+            raise RemoteDatasetUnreachableError("lost", "http://data", 0, outcome_unknown=True)
 
     def rollback(self, transaction: str) -> None:
         self.done.append("rollback")
@@ -265,11 +403,171 @@ def test_a_commit_without_an_answer_is_unknown() -> None:
         warnings.simplefilter("ignore")
         transaction = LinkedStorage.begin()
         Person.create(name="Moa").exec(transaction)
-        with pytest.raises(DatasetError, match="may have been carried out; only a read tells"):
+        with pytest.raises(DatasetError, match="may have been carried out, and only a read tells"):
             transaction.commit()
         assert transaction.state == "unknown"
         with pytest.raises(DatasetError, match="it is unknown"):
             transaction.commit()
+
+
+def test_what_a_store_without_transactions_did_stays() -> None:
+    def fresh() -> Transaction:
+        transaction = LinkedStorage.begin()
+        Person.create(name="Moa").exec(transaction)
+        return transaction
+
+    store = Plain()
+    with routing(store), warnings.catch_warnings(record=True) as warned:
+        warnings.simplefilter("always")
+        by_hand = fresh()
+        by_hand.rollback()
+        by_hand.rollback()
+        assert by_hand.state == "failed"
+        assert "what this one wrote there stays" in str(warned[-1].message)
+        LinkedStorage.set_dataset_for_shapes(Ledger(), [Metric])
+        scope = LinkedStorage.transaction()
+        block = scope.__enter__()
+        Person.create(name="Moa").exec(block)
+        with suppress(OSError):
+            Metric.create(count=1).exec(block)
+        with pytest.raises(TransactionEndedError, match="only a part of it was kept"):
+            scope.__exit__(None, None, None)
+        assert block.state == "failed"
+
+
+def test_a_query_that_forgets_its_transaction() -> None:
+    async def awaited() -> None:
+        async with LinkedStorage.transaction():
+            with pytest.warns(UserWarning, match="outside the transaction"):
+                await names
+        await names
+
+    with routing(Answering([])):
+        with LinkedStorage.transaction():
+            with pytest.warns(UserWarning, match="outside the transaction"):
+                names.exec()
+            names.exec(Answering([]))
+        names.exec()  # and no warning after it
+        asyncio.run(awaited())
+
+
+# --- asyncio
+
+
+def test_await_with_a_transaction_or_a_dataset() -> None:
+    threads = []
+
+    class Threaded(Ledger):
+        def answer(self, wire: str) -> Any:
+            threads.append(threading.current_thread())
+            return {"id": "ex:a", "name": "Moa"}
+
+        def commit(self, transaction: str) -> None:
+            self.done.append(f"commit {transaction}")
+
+    store, other = Threaded(), Threaded()
+
+    async def work() -> None:
+        async with LinkedStorage.transaction() as tx:
+            moa = await Person.create(name="Moa").exec_async(tx)
+            assert moa.name == "Moa"
+        await asyncio.create_task(Person.create(name="Moa").exec_async(other))
+
+    with routing(store):
+        asyncio.run(work())
+    assert store.done == ["commit t"]
+    assert len(threads) == 2
+    assert threading.main_thread() not in threads
+
+
+# --- warnings
+
+
+def no_user(_: str) -> dict[str, str]:
+    raise KeyError("user")
+
+
+def test_warnings_point_at_the_program() -> None:
+    async def awaited() -> None:
+        async with LinkedStorage.transaction() as tx:
+            await Person.create(name="Moa").exec_async(tx)
+
+    def blocking() -> None:
+        with LinkedStorage.transaction() as tx:
+            Person.create(name="Moa").exec(tx)
+
+    def failing_hook() -> None:
+        with data_server("[]") as server:
+            names.exec(RemoteDataset(server.url, headers=no_user))
+
+    def everywhere() -> None:
+        with routing(Stubborn()):
+            LinkedStorage.set_dataset_for_shapes(Stubborn(), [Person])
+            Shape.exists(entity.p1).exec()
+
+    uses: list[Any] = [lambda: asyncio.run(awaited()), blocking, failing_hook, everywhere]
+    for use in uses:
+        with routing(Plain()), warnings.catch_warnings(record=True) as warned:
+            warnings.simplefilter("always")
+            use()
+        assert warned
+        assert {warning.filename for warning in warned} == {__file__}
+        # Python shows these unless it is told not to.
+        assert {warning.category for warning in warned} == {UserWarning}
+
+
+# --- datasets
+
+
+class Stubborn(Stub):
+    """Equal to every other one, and without a hash."""
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Stubborn)
+
+    def answer(self, wire: str) -> Any:
+        return False
+
+    def begin_transaction(self) -> str:
+        return "t"
+
+    def commit(self, transaction: str) -> None: ...
+
+
+def test_datasets_are_told_apart_by_identity() -> None:
+    first, second = Stubborn(), Stubborn()
+    with routing(first):
+        LinkedStorage.set_dataset_for_shapes(second, [Person])
+        assert [id(one) for one in LinkedStorage.get_datasets()] == [id(first), id(second)]
+        with LinkedStorage.transaction() as tx, pytest.raises(AnswerError):
+            Person.create(name="Moa").exec(tx)
+
+
+def test_a_dataset_that_is_none() -> None:
+    storage: Any = LinkedStorage
+    with routing():
+        for wrong in ("http://x", Plain, [Person], None):
+            with pytest.raises(DatasetError, match="a dataset is needed here"):
+                storage.set_dataset_for_shapes(wrong, [Person])
+            if wrong is not None:
+                with pytest.raises(DatasetError, match="a dataset is needed here"):
+                    storage.set_default_dataset(wrong)
+        with pytest.raises(DatasetError, match="a dataset is needed here"):
+            storage.set_dataset_for_shapes([Person], Plain())
+        assert LinkedStorage.get_datasets() == ()
+
+
+def test_a_catalog_without_a_shape_that_is_extended() -> None:
+    task = {
+        "id": "https://example.org/shape/Task",
+        "label": "Task",
+        "extends": {"id": "https://example.org/shape/Item"},
+        "propertyShapes": [],
+    }
+    with pytest.warns(UserWarning, match=r"Task> without the shape <.*Item> that it extends"):
+        ShapeCatalog.from_([task])
 
 
 # --- arguments

@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Final, Generic, Literal, Self, TypeAlias, TypeVar
+from typing import TYPE_CHECKING, Any, Final, Generic, Literal, Self, TypeAlias, TypeVar, cast
 
 from . import _model as m
 from ._answers import read_deleted, read_written
 from ._data import is_many, read_data
-from ._values import listed
+from ._values import brief, described, listed, node_id
 from .errors import QueryError
 from .expressions import Predicate
 from .nodes import Node, expand_target
@@ -59,7 +59,7 @@ class Change:
 def change(
     *,
     add: Iterable[Shape | Node | Context] | Shape | Node | Context | None = None,
-    remove: Iterable[Node | Context] | Node | Context | None = None,
+    remove: Iterable[Shape | Node | Context] | Shape | Node | Context | None = None,
 ) -> Change:
     """Adds to and removes from what a relation has, instead of replacing it:
     `Person.update(friends=change(add=[jinx]))`."""
@@ -81,9 +81,9 @@ class Create(Transactional[ShapeT_co], Generic[ShapeT_co]):
         shape = type(data).__iri__
         return Create(m.CreateQuery(shape, read_data(data, complete=True)))
 
-    def with_id(self, node: Node | str) -> Self:
+    def with_id(self, node: Node | Shape | str) -> Self:
         """The IRI of the new node; without one the store makes it."""
-        return self._with(data=replace(self._model.data, id=str(node)))
+        return self._with(data=replace(self._model.data, id=node_id(node) or str(node)))
 
 
 class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
@@ -120,7 +120,8 @@ class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
 class Update(_ToOneNode["ShapeT_co | None", ShapeT_co], Generic[ShapeT_co]):
     """Changes the given properties of nodes, and leaves the others as they are.
 
-    Say which nodes with `.for_()`, `.where()` or `.for_all()`.
+    Say which nodes with `.for_()`, `.where()` or `.for_all()`. The result is the node of `.for_()`;
+    for the others, which can be any number of nodes, it is `None`.
     """
 
     __slots__ = ()
@@ -129,9 +130,8 @@ class Update(_ToOneNode["ShapeT_co | None", ShapeT_co], Generic[ShapeT_co]):
         data, target = self._model.data, self._model.target
         if isinstance(target, m.NodeRef):
             return read_written(replace(data, id=target.iri), self._model.shape, answer)
-        if isinstance(target, (m.Where, m.Everything)):
-            # Which nodes it was is not told, so there is no node with these values.
-            data = replace(data, values=())
+        if isinstance(target, (m.Where, m.Everything)) and isinstance(answer, dict):
+            return None  # which nodes it was is not told
         return read_written(data, self._model.shape, answer)
 
     def where(self, condition: Callable[[type[ShapeT_co]], Predicate]) -> Self:
@@ -155,12 +155,14 @@ def values_of(shape: type[ShapeT], function: Callable[[type[ShapeT]], Mapping[st
     if not callable(function):
         raise QueryError(
             "values are given by name, update(name='Moa'), or as a function when computed: "
-            f"update(lambda p: {{'age': p.age.plus(1)}}); got {function!r}"
+            f"update(lambda p: {{'age': p.age.plus(1)}}); got {brief(function)}"
         )
     node: Any = Relation(m.Path(shape.__iri__))
     values = function(node)
     if not isinstance(values, Mapping):
-        raise QueryError(f"the function gives a dict of new values by property, got {values!r}")
+        raise QueryError(
+            f"the function gives a dict of new values by property, got {brief(values)}"
+        )
     return shape(**values)
 
 
@@ -176,10 +178,11 @@ class Delete(Transactional[DeleteResult], Generic[ShapeT_co]):
 
     @classmethod
     def _nodes(cls, shape: str | None, nodes: Target | Iterable[Target]) -> Delete[Any]:
-        targets = (nodes,) if isinstance(nodes, (Node, Context, str)) else listed(nodes)
+        one = isinstance(nodes, (Node, Context, str)) or described(nodes)
+        targets = (nodes,) if one else listed(cast("Iterable[Target]", nodes))
         if not targets:
             raise QueryError("delete() needs at least one node")
-        return cls(m.DeleteQuery(shape, tuple(map(by_name, targets))))
+        return cls(m.DeleteQuery(shape, tuple(by_name(cast("Target", node)) for node in targets)))
 
     @classmethod
     def _where(cls, shape: str, condition: object) -> Delete[Any]:
@@ -207,11 +210,13 @@ def by_name(node: Target) -> m.NodeRef | m.ContextRef:
     """A node to write to. A context stays a name."""
     if isinstance(node, Context):
         return m.ContextRef(node.name)
-    if isinstance(node, Node):
-        return m.NodeRef(node.id)
+    if (iri := node_id(node)) is not None:
+        return m.NodeRef(iri)
     if isinstance(node, str) and node:
         return m.NodeRef(expand_target(node))
-    raise QueryError(f"a node is needed: a term, an IRI or get_query_context(...); got {node!r}")
+    raise QueryError(
+        f"a node is needed: a term, an IRI or get_query_context(...); got {brief(node)}"
+    )
 
 
 def target(node: Target) -> m.NodeRef | m.ContextRef:

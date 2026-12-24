@@ -400,6 +400,8 @@ def _written(prop: PropertyInfo, value: m.Value, answer: Any, where: str) -> Any
             else _property(prop)([found], where)[0]
             for item, found in zip(value.items, answer, strict=True)
         ]
+    if isinstance(value, m.Unset) and (prop.is_list or not prop.is_single):
+        return []
     return None
 
 

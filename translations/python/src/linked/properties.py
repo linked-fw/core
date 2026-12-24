@@ -7,7 +7,6 @@ them and what else is known.
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
@@ -28,6 +27,7 @@ from typing import (
 )
 
 from . import registry
+from ._calls import warn
 from ._values import listed
 from .errors import ShapeError, UnknownPropertyError
 from .metadata import LIST_SHAPE, PropertyInfo, ShapeInfo, Term
@@ -179,7 +179,17 @@ class Property:
                 f"{self.attribute} was not read of this {owner.__name__}; add it to the fields: "
                 f".select(lambda p: [p.{self.attribute}, ...])"
             )
-        return instance._values.get(self.label)
+        value = instance._values.get(self.label)
+        if value is None and instance._read is not None and self._has_many(owner):
+            raise UnknownPropertyError(
+                f"what {self.attribute} holds now is not known: the store does not say it after "
+                f"change() or a computed value; read this {owner.__name__} again"
+            )
+        return value
+
+    def _has_many(self, owner: type[Shape]) -> bool:
+        prop = owner.__shape__.find(self.label)
+        return prop is not None and (prop.is_list or not prop.is_single)
 
     def __set__(self, instance: Shape, value: Any) -> None:
         # An iterator can be read once, and a description can be used in several queries.
@@ -426,10 +436,9 @@ def property_info(
         if inherited is None:
             raise ShapeError(f"{owner.name}.{label} is disallowed but no parent shape has it")
         if not (inherited.states_max_count or inherited.max_count == 0):
-            warnings.warn(
+            warn(
                 f"{owner.name}.{label} stays allowed: core only disallows a property whose last "
-                "declaration gives a max_count",
-                stacklevel=7,  # the class statement
+                "declaration gives a max_count"
             )
         return replace(
             inherited,

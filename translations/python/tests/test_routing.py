@@ -96,6 +96,8 @@ class Play:
             for name, store in case["stores"].items()
         }
         self.transactions: dict[str, Any] = {}
+        #: Whether something was written that no rollback undoes. Core says `rolledBack` then too.
+        self.keeps = False
 
     def step(self, step: dict[str, Any]) -> None:
         action: Callable[[dict[str, Any]], Any] = getattr(
@@ -116,9 +118,13 @@ class Play:
         assert not self.expected
         # A warning of the case is one here, though in other words.
         assert not step.get("warnings") or warned
+        for call in step.get("sent", []):
+            if call["method"] in ("createQuery", "updateQuery", "deleteQuery") and "in" in step:
+                self.keeps |= "transactions" not in self.stores[call["store"]].supports
         if "state" in step:
             tx = self.transactions[step.get("in") or step["tx"]]
-            assert tx.state == STATES.get(step["state"], step["state"])
+            state = STATES.get(step["state"], step["state"])
+            assert tx.state == ("failed" if self.keeps and state == "rolled_back" else state)
 
     def do_default(self, step: dict[str, Any]) -> None:
         LinkedStorage.set_default_dataset(self.stores.get(step["store"]))

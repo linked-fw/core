@@ -19,7 +19,7 @@ from . import _model as m
 from . import registry
 from ._answers import read_one, read_rows
 from ._fields import fields_of, is_property, refuse_other
-from ._values import listed
+from ._values import brief, described, listed, node_id
 from .errors import QueryError, refuses_deep
 from .expressions import (
     ExpressionNode,
@@ -49,8 +49,9 @@ ShapeT = TypeVar("ShapeT", bound="Shape")
 #: What one node is read as: its shape, or a `Row` when the fields have names.
 RowT = TypeVar("RowT")
 
-#: A node by itself, by context name, or by its IRI or prefixed name.
-Target: TypeAlias = "Node | Context | str"
+#: A node by itself, as an instance that has an id, by context name, or by its IRI or prefixed
+#: name.
+Target: TypeAlias = "Node | Shape | Context | str"
 
 #: One field: a property, an expression, a nested select or a field set.
 _Value: TypeAlias = "ExpressionNode | Quantifier | LiteralSet[Any] | ListExpr"
@@ -144,7 +145,9 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
             raise QueryError("preload() takes a function: .preload(lambda p: p.best_friend, Card)")
         found: Any = relation(_node(scope))
         if not isinstance(found, Relation):
-            raise QueryError(f"preload() reads of a relation, such as p.best_friend; got {found!r}")
+            raise QueryError(
+                f"preload() reads of a relation, such as p.best_friend; got {brief(found)}"
+            )
         added = m.field_at(preloaded(found, component)._as_field(None), scope)
         return self._with(preloads=(*self._model.preloads, added))
 
@@ -180,13 +183,13 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         """Only these nodes, or every node of the shape again. Beware: as in core, an empty list
         is no restriction and reads every node; check for it first."""
         self._refuse_nested("for_all")
-        if isinstance(nodes, str):
+        if isinstance(nodes, (str, Node)) or described(nodes):
             raise QueryError("for_all() takes a list of nodes; for one node use for_()")
         ids = []
         for node in listed(nodes):
             found = subject(node)
             if isinstance(found, m.ContextRef):
-                raise QueryError(f"for_all() needs known nodes; nothing is set for {node!r}")
+                raise QueryError(f"for_all() needs known nodes; nothing is set for {brief(node)}")
             ids.append(found.iri)
         return self._as(Select, subject=None, subjects=tuple(ids), one=False)
 
@@ -208,7 +211,7 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         assert scope is not None
         if not callable(keys):
             raise QueryError(
-                f"order_by() takes a function: .order_by(lambda p: p.name); got {keys!r}"
+                f"order_by() takes a function: .order_by(lambda p: p.name); got {brief(keys)}"
             )
         node = _node(scope)
         written: Any = keys(node)
@@ -399,11 +402,13 @@ def subject(node: Target) -> m.NodeRef | m.ContextRef:
     """The node a query is about. A context counts by name only while nothing is set for it."""
     if isinstance(node, Context):
         return m.NodeRef(node.node.id) if node.node else m.ContextRef(node.name)
-    if isinstance(node, Node):
-        return m.NodeRef(node.id)
+    if (iri := node_id(node)) is not None:
+        return m.NodeRef(iri)
     if isinstance(node, str):
         return m.NodeRef(Prefix.to_full(node))
-    raise QueryError(f"a node is needed: a term, an IRI or get_query_context(...); got {node!r}")
+    raise QueryError(
+        f"a node is needed: a term, an IRI or get_query_context(...); got {brief(node)}"
+    )
 
 
 def preloaded(relation: Relation, component: Preloadable) -> Select[Any, Any]:
@@ -414,7 +419,11 @@ def preloaded(relation: Relation, component: Preloadable) -> Select[Any, Any]:
         )
     query: Any = component
     if not isinstance(query, (SelectBase, FieldSet)):
-        query = query.query
+        query = getattr(query, "query", None)
+    if not isinstance(query, (SelectBase, FieldSet)):
+        raise QueryError(
+            f"a component with a `query` is needed, or a select or FieldSet; got {brief(component)}"
+        )
     if isinstance(query, FieldSet):
         fields: tuple[m.Field, ...] = query._fields
     elif query._relation is None:
@@ -440,7 +449,7 @@ def _exclusion(scope: str, what: Any) -> m.Exclusion:
     if not callable(what):
         raise QueryError(
             "minus() takes a shape, or a function to a condition or properties: "
-            f"lambda p: p.hobby.equals('Go'); got {what!r}"
+            f"lambda p: p.hobby.equals('Go'); got {brief(what)}"
         )
     found = what(_node(scope))
     if not isinstance(found, (list, tuple)) and not _is_path(found):
@@ -455,7 +464,9 @@ def _exclusion(scope: str, what: Any) -> m.Exclusion:
             else None
         )
         if path is None or item._filter or not path.steps:
-            raise QueryError(f"several things to leave out must all be properties, got {item!r}")
+            raise QueryError(
+                f"several things to leave out must all be properties, got {brief(item)}"
+            )
         paths.append(path.rooted_at(scope))
     if not paths:
         raise QueryError("minus() needs a shape, a condition or properties")
@@ -486,4 +497,4 @@ def _sort_key(key: object, node: Relation, descending: bool) -> m.SortKey:
                 ".count_distinct()); group first, then sort the groups"
             )
         return m.SortKey(expression, descending)
-    raise QueryError(f"order_by() sorts by properties and expressions of p, got {key!r}")
+    raise QueryError(f"order_by() sorts by properties and expressions of p, got {brief(key)}")

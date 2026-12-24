@@ -18,12 +18,12 @@ from __future__ import annotations
 
 import os
 import re
-import warnings
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any, TypeAlias
 
 from ._answers import loads
+from ._calls import warn
 from .dataset import Dataset
 from .errors import DatasetError
 from .remote import RemoteDataset
@@ -116,14 +116,13 @@ def _check(name: str, entry: Any) -> None:
 
 def _tell_ignored(name: str, entry: Mapping[str, Any]) -> None:
     if "graphs" in entry:
-        warnings.warn(
+        warn(
             f'dataset {name!r}: "graphs" is not read; which shape goes to which dataset is said in '
-            "code, with LinkedStorage.set_dataset_for_shapes()",
-            stacklevel=3,
+            "code, with LinkedStorage.set_dataset_for_shapes()"
         )
     for key in ("ontologyGraph", "shapeGraph"):
         if key in entry["config"]:
-            warnings.warn(f"dataset {name!r}: {key!r} is not read in its config", stacklevel=3)
+            warn(f"dataset {name!r}: {key!r} is not read in its config")
 
 
 def _filled(value: Any, env: Mapping[str, str]) -> Any:

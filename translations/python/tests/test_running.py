@@ -93,9 +93,8 @@ def test_a_node_that_was_read_is_written_as_a_reference() -> None:
 
 
 def test_a_bulk_update_is_not_one_node() -> None:
-    changed = read(Person.update(hobby="Go").for_all(), {"id": "", "hobby": "Go"})
-    with pytest.raises(UnknownPropertyError):
-        _ = changed.hobby
+    assert read(Person.update(hobby="Go").for_all(), {"id": "", "hobby": "Go"}) is None
+    assert read(Person.update(hobby="Go").where(lambda p: p.hobby.equals("Go")), {"id": ""}) is None
 
 
 # --- where queries go

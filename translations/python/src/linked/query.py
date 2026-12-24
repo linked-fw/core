@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Generator
+from collections.abc import Coroutine, Generator
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, NoReturn, Self, TypeVar
 
+from ._calls import in_thread
 from .errors import LinkedError, QueryError, UnknownPropertyError
 
 if TYPE_CHECKING:
@@ -47,8 +47,15 @@ class Query(Generic[AnswerT_co]):
         return result
 
     def __await__(self) -> Generator[Any, None, AnswerT_co]:
-        """`await query` is `query.exec()` in a thread, with the context variables of the task."""
-        return asyncio.to_thread(self.exec).__await__()
+        """`await query` is `await query.exec_async()`."""
+        return in_thread(self.exec).__await__()
+
+    def exec_async(
+        self, dataset: Dataset | Transaction | None = None
+    ) -> Coroutine[Any, Any, AnswerT_co]:
+        """`exec()` for asyncio: `await query.exec_async(tx)`. It runs in a thread, with the context
+        variables of the task. A task that is cancelled stops waiting; what was sent is done."""
+        return in_thread(self.exec, dataset)
 
     def _read(self, answer: Any) -> Any:
         """The result, of what the store answers."""
