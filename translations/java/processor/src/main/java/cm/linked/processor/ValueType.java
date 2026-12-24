@@ -85,6 +85,19 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             "java.util.Map",
             "Declare a relation to a shape with the keys as properties.");
 
+    /** The same with Shape itself as the shape of the values. */
+    ValueType ofAnyShape(Element method, TypeElement root) throws DeclarationException {
+        if (kind != Kind.NODE || many == Many.LIST || shape != null) {
+            throw new DeclarationException(method, "anyShape is for a relation of type Shape or Set<Shape>.");
+        }
+        return new ValueType(kind, many, javaType, datatype, root);
+    }
+
+    /** One value, for an inherited set of which a shape allows one: Java keeps the return type. */
+    ValueType narrowedToOne() {
+        return new ValueType(kind, Many.ONE, javaType, datatype, shape);
+    }
+
     /** Reads a return type. */
     static ValueType of(Element method, TypeMirror type) throws DeclarationException {
         if (type.getKind() == TypeKind.DECLARED) {

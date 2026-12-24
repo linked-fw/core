@@ -27,7 +27,7 @@ public final class ConditionalMutation<N extends NodePath<N>> implements Query {
             Function<Route, N> model,
             Function<? super N, ? extends Condition> condition) {
         return new ConditionalMutation<>(
-                        model, new MutationModel(operation, shape, "where", changes, null, null, null, null))
+                        model, new MutationModel(operation, shape, "where", changes, null, null, false, null, null))
                 .where(condition);
     }
 

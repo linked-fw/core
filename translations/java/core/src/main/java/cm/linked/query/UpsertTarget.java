@@ -18,7 +18,7 @@ public final class UpsertTarget {
     /** Changes this node, or creates it. */
     public Update forId(NodeReference id) {
         return new Update(new MutationModel(
-                "upsert", shape, "for", changes, Ids.target(Checks.given(id, "The id")), null, null, null));
+                "upsert", shape, "for", changes, Ids.target(Checks.given(id, "The id")), null, false, null, null));
     }
 
     /** Changes this node, or creates it; the id is a full IRI or a prefixed name. */

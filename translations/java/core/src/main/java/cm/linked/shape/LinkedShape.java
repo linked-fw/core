@@ -45,4 +45,10 @@ public @interface LinkedShape {
 
     /** The IRIs of properties that a {@link #closed()} shape allows nevertheless. */
     String[] ignoredProperties() default {};
+
+    /**
+     * Whether {@link ShapeRegistry#global()} finds the shape by itself. Set it to {@code false} for a shape that only
+     * some registries should have, and register it there.
+     */
+    boolean discovered() default true;
 }

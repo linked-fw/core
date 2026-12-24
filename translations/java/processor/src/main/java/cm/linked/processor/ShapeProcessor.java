@@ -81,7 +81,9 @@ public final class ShapeProcessor extends AbstractProcessor {
                     .openWriter()) {
                 out.write(source);
             }
-            providers.put(shape.qualifiedModelName() + "$Provider", type);
+            if (!Annotations.find(type, Annotations.LINKED_SHAPE).denies("discovered")) {
+                providers.put(shape.qualifiedModelName() + "$Provider", type);
+            }
         } catch (DeclarationException e) {
             // An error in a shape that this one extends or names is reported there as well.
             error(e.element(), e.getMessage());

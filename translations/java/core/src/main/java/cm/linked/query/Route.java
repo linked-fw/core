@@ -73,7 +73,9 @@ public final class Route {
         if (relation.valueShape() != null || relation.valueClass() == null) {
             return relation.valueShape();
         }
-        return ShapeRegistry.findByTargetClass(relation.valueClass()).orElse(null);
+        return ShapeRegistry.global().shapesForClass(relation.valueClass()).stream()
+                .findFirst()
+                .orElse(null);
     }
 
     /** The filter, for a key to sort by. */

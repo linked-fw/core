@@ -115,6 +115,11 @@ final class ModelWriter {
                 if (option.code().contains("Ref.of(")) {
                     core("Ref");
                 }
+                if (option.code().contains("LocalDate.parse(")) {
+                    use("java.time.LocalDate");
+                } else if (option.code().contains("Instant.parse(")) {
+                    use("java.time.Instant");
+                }
                 if (option.code().contains("NodeKind.")) {
                     core("shape.NodeKind");
                 }

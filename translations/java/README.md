@@ -173,6 +173,37 @@ String answer = Person_.select(p -> p.name).run(dataset);
 Queries, field sets and descriptions of nodes never change: each method gives a new one, so they can be shared and built
 upon.
 
+## Shapes as data
+
+`ShapeRegistry` knows every shape on the class path.
+
+```java
+ShapeRegistry shapes = ShapeRegistry.global();
+shapes.all().forEach(shape -> System.out.println(shape.id() + " " + shape.labels()));
+shapes.shapesForClass("https://acme.example/Person");
+shapes.subShapes(Person_.SHAPE);
+```
+
+`ShapeTurtle` writes shapes as SHACL; the same shapes always give the same text.
+
+```java
+String turtle = new ShapeTurtle().prefix("ex", "https://acme.example/").write(Person_.SHAPE, Employee_.SHAPE);
+```
+
+`ShapeSync` stores them in a dataset, each with a hash, so that the next sync only writes what changed. It gives a task
+for each shape to write. Run them in turn, or side by side with `CompletableFuture`.
+
+```java
+ShapeSync sync = ShapeSync.to(dataset);
+sync.all().forEach(Runnable::run);
+sync.one(Person_.SHAPE).run();
+CompletableFuture.allOf(sync.all().stream().map(CompletableFuture::runAsync).toArray(CompletableFuture[]::new)).join();
+```
+
+Shapes that are stored but no longer in the code stay, unless you ask otherwise:
+`sync.orphans(ShapeSync.Orphans.DELETE_IN_OWN_NAMESPACES)`. A sync reads rows from the dataset, so its answer to a select must be
+JSON: `[{"id": "…", "shapeHash": "…"}]`.
+
 ## Work on the library
 
 ```bash

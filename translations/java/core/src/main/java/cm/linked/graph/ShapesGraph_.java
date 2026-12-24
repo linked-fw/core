@@ -48,6 +48,7 @@ public final class ShapesGraph_ {
                 .parent(cm.linked.graph.NamedGraph_.SHAPE.definition())
                 .targetClass("https://linked.cm/ont/core/ShapesGraph")
                 .description("The registry record of a package's shapes graph. (graph registry, shapes graph)")
+                .declaredBy("cm.linked.graph.ShapesGraph")
                 .property(PropertyDefinition.literal("package")
                         .path("https://linked.cm/ont/core/package")
                         .single()

@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 /** The files of the wire contract. Only assertions read them. */
 final class Contract {
@@ -49,6 +50,18 @@ final class Contract {
                                         node.get("title").textValue(),
                                         node.path("wire").textValue()));
                     })
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Every case about shapes, as it is in the files. */
+    static List<JsonNode> shapeCases() {
+        try (Stream<Path> files = Files.list(FOLDER.resolve("cases/shapes"))) {
+            return files.sorted()
+                    .flatMap(
+                            file -> StreamSupport.stream(read(file).get("cases").spliterator(), false))
                     .toList();
         } catch (IOException e) {
             throw new UncheckedIOException(e);

@@ -21,11 +21,17 @@ class ShapeRegistryTest {
 
     @Test
     void findsGeneratedShapesBeforeTheyAreUsed() {
-        assertTrue(ShapeRegistry.find("https://linked.cm/shape/core/Person").isPresent());
+        assertTrue(ShapeRegistry.global()
+                .find("https://linked.cm/shape/core/Person")
+                .isPresent());
         assertSame(
                 Person_.SHAPE.definition(),
-                ShapeRegistry.find("https://linked.cm/shape/core/Person").orElseThrow());
-        assertFalse(ShapeRegistry.find("https://linked.cm/shape/core/Nobody").isPresent());
+                ShapeRegistry.global()
+                        .find("https://linked.cm/shape/core/Person")
+                        .orElseThrow());
+        assertFalse(ShapeRegistry.global()
+                .find("https://linked.cm/shape/core/Nobody")
+                .isPresent());
     }
 
     @Test
@@ -37,9 +43,12 @@ class ShapeRegistryTest {
                         .datatype("http://www.w3.org/2001/XMLSchema#integer")
                         .maxCount(1))
                 .build();
-        ShapeRegistry.register(box);
+        ShapeRegistry.global().register(box);
         assertSame(
-                box, ShapeRegistry.findByTargetClass("https://acme.example/Box").orElseThrow());
+                box,
+                ShapeRegistry.global()
+                        .shapesForClass("https://acme.example/Box")
+                        .get(0));
         assertEquals(
                 "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/registry/Box\",\"op\":\"create\",\"data\":{\"size\":3}}"
                         .length(),

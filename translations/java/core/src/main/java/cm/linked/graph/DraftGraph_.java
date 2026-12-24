@@ -47,6 +47,7 @@ public final class DraftGraph_ {
                 .parent(cm.linked.graph.NamedGraph_.SHAPE.definition())
                 .targetClass("https://linked.cm/ont/core/DraftGraph")
                 .description("The registry record of a draft graph a dataset owns. (graph registry, draft graph)")
+                .declaredBy("cm.linked.graph.DraftGraph")
                 .build();
     }
 

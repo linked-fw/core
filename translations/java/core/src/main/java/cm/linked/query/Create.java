@@ -11,11 +11,24 @@ public final class Create implements Query {
 
     Create(ShapeDefinition shape, NodeData<?> data) {
         this(new MutationModel(
-                "create", shape, null, DataTerms.complete(Checks.given(data, "The data")), null, null, null, null));
+                "create",
+                shape,
+                null,
+                DataTerms.complete(Checks.given(data, "The data")),
+                null,
+                null,
+                false,
+                null,
+                null));
     }
 
     private Create(MutationModel mutation) {
         this.mutation = mutation;
+    }
+
+    /** What is written, after it was checked: for code that stores or prints it in another form. */
+    public MutationModel.Data.Description data() {
+        return mutation.data();
     }
 
     /** The same query inside a transaction. */

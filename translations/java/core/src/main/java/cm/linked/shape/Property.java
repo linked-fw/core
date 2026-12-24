@@ -30,7 +30,7 @@ import java.lang.annotation.Target;
  *     <td>one ordered list ({@code rdf:List}) of literals, of nodes, or of both</td></tr>
  * </table>
  *
- * <p>A method that a shape inherits may be declared again to narrow it. The number of values, the node kind, what
+ * <p>A method that a shape inherits may be declared again to narrow it; a {@code Set} can become one value with {@code maxCount = 1}. The number of values, the node kind, what
  * the values are, {@link #owned()} and {@link #deactivated()} are taken from the inherited property when left out.
  * Everything else is not: repeat the pattern, the lengths, the ranges and {@link #in()}, or the property is without.
  */
@@ -66,6 +66,12 @@ public @interface Property {
 
     /** The IRI of the class the values belong to, for a relation that names no shape. */
     String valueClass() default "";
+
+    /**
+     * Names {@link Shape} itself as the shape of the values. A relation of type {@code Shape} otherwise states no shape,
+     * which reads the same but is stored differently.
+     */
+    boolean anyShape() default false;
 
     /** Set when the values are part of the node: they are deleted with it. */
     boolean owned() default false;
@@ -117,9 +123,6 @@ public @interface Property {
 
     /** The IRI of a property whose values are all greater or the same. */
     String lessThanOrEquals() default "";
-
-    /** Set when each language has at most one value. */
-    boolean uniqueLang() default false;
 
     /** The IRI of the property of the values to sort them by. */
     String sortBy() default "";

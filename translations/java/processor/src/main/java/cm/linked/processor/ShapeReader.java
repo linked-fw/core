@@ -98,13 +98,22 @@ final class ShapeReader {
             code.add("dependent()");
         }
         List<String> ignored = shape.texts("ignoredProperties");
-        if (shape.flag("closed")) {
-            builder.closed(ignored.toArray(String[]::new));
-            code.add("closed("
-                    + String.join(", ", ignored.stream().map(Source::string).toList()) + ")");
-        } else if (!ignored.isEmpty()) {
-            throw new DeclarationException(type, "ignoredProperties only means something with closed = true.");
+        if (shape.given().containsKey("closed")) {
+            builder.closed(shape.flag("closed"));
+            code.add("closed(" + shape.flag("closed") + ")");
         }
+        if (!ignored.isEmpty()) {
+            if (!shape.flag("closed")) {
+                throw new DeclarationException(type, "ignoredProperties only means something with closed = true.");
+            }
+            for (String iri : ignored) {
+                PropertyOptions.checkIri(type, "ignoredProperties", iri);
+            }
+            builder.ignoredProperties(ignored.toArray(String[]::new));
+            code.add("ignoredProperties("
+                    + String.join(", ", ignored.stream().map(Source::string).toList()) + ")");
+        }
+        code.add("declaredBy(" + Source.string(type.getQualifiedName().toString()) + ")");
         try {
             for (PropertyModel property : properties) {
                 if (property.disallowed()) {
@@ -250,6 +259,14 @@ final class ShapeReader {
             label = inherited.label();
         }
         ValueType type = ValueType.of(method, method.getReturnType());
+        if (values.flag("anyShape")) {
+            type = type.ofAnyShape(method, elements.getTypeElement(ValueType.SHAPE));
+        }
+        if (inherited != null
+                && type.many() == ValueType.Many.SET
+                && Integer.valueOf(1).equals(values.count("maxCount"))) {
+            type = type.narrowedToOne();
+        }
         String text = label == null ? member : label;
         List<Option> options = new PropertyOptions(method, type, narrowed, this).read(values);
         return new PropertyModel(method, member, text, type, options, doc(method, values));

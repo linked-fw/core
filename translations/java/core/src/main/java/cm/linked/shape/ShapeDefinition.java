@@ -11,7 +11,7 @@ import java.util.function.Supplier;
  * The metadata of a shape. The generated model holds that of its shape ({@code Person_.SHAPE.definition()}), and {@link
  * ShapeRegistry} finds all of them.
  */
-public final class ShapeDefinition {
+public final class ShapeDefinition implements ShapeSource {
 
     private final PackageInfo packageInfo;
     private final String name;
@@ -21,8 +21,17 @@ public final class ShapeDefinition {
     private final String description;
     private final boolean sharedTargetClass;
     private final boolean dependent;
-    private final boolean closed;
+    private final Boolean closed;
     private final List<String> ignoredProperties;
+    private final String displayName;
+    private final List<String> targetSubjectsOf;
+    private final Boolean deactivated;
+    private final List<String> message;
+    private final String severity;
+    private final List<String> andShapes;
+    private final List<String> xoneShapes;
+    private final String notShape;
+    private final String declaredBy;
     private final List<PropertyDefinition> properties;
 
     private ShapeDefinition(Builder builder) {
@@ -30,12 +39,21 @@ public final class ShapeDefinition {
         this.name = builder.name;
         this.id = packageInfo.shapeIri(name);
         this.parent = builder.parent;
-        this.targetClass = builder.targetClass;
+        this.targetClass = builder.targetClass == null && parent != null ? parent.targetClass : builder.targetClass;
         this.description = builder.description;
         this.sharedTargetClass = builder.sharedTargetClass;
         this.dependent = builder.dependent;
         this.closed = builder.closed;
         this.ignoredProperties = List.copyOf(builder.ignoredProperties);
+        this.displayName = builder.displayName;
+        this.targetSubjectsOf = List.copyOf(builder.targetSubjectsOf);
+        this.deactivated = builder.deactivated;
+        this.message = List.copyOf(builder.message);
+        this.severity = builder.severity;
+        this.andShapes = List.copyOf(builder.andShapes);
+        this.xoneShapes = List.copyOf(builder.xoneShapes);
+        this.notShape = builder.notShape;
+        this.declaredBy = builder.declaredBy;
         List<PropertyDefinition> own = new ArrayList<>();
         for (PropertyDefinition.Builder property : builder.properties) {
             own.add(new PropertyDefinition(PropertyRules.complete(property, name, parent), id, this));
@@ -55,6 +73,11 @@ public final class ShapeDefinition {
     /** Starts the definition of a shape. */
     public static Builder builder(PackageInfo packageInfo, String name) {
         return new Builder(packageInfo, name);
+    }
+
+    @Override
+    public ShapeDefinition definition() {
+        return this;
     }
 
     /** The IRI of the shape. */
@@ -77,7 +100,16 @@ public final class ShapeDefinition {
         return parent;
     }
 
-    /** The IRI of the class whose nodes have this shape, or {@code null}. */
+    /** The shapes this one extends, directly or not: the nearest first, {@link Shape} last. */
+    public List<ShapeDefinition> superShapes() {
+        List<ShapeDefinition> found = new ArrayList<>();
+        for (ShapeDefinition shape = parent; shape != null; shape = shape.parent) {
+            found.add(shape);
+        }
+        return List.copyOf(found);
+    }
+
+    /** The IRI of the class whose nodes have this shape: its own, or that of the nearest shape it extends, or {@code null}. */
     public String targetClass() {
         return targetClass;
     }
@@ -99,6 +131,11 @@ public final class ShapeDefinition {
 
     /** Whether nodes may have no properties but the declared ones. */
     public boolean closed() {
+        return Boolean.TRUE.equals(closed);
+    }
+
+    /** Whether {@link #closed()} is stated, true or false, which a stored shape shows. */
+    Boolean statedClosed() {
         return closed;
     }
 
@@ -107,9 +144,80 @@ public final class ShapeDefinition {
         return ignoredProperties;
     }
 
+    /** The name for people, or {@code null}. */
+    public String displayName() {
+        return displayName;
+    }
+
+    /** The IRIs of properties whose subjects have this shape. */
+    public List<String> targetSubjectsOf() {
+        return targetSubjectsOf;
+    }
+
+    /** Whether nodes are not checked. */
+    public boolean deactivated() {
+        return Boolean.TRUE.equals(deactivated);
+    }
+
+    Boolean statedDeactivated() {
+        return deactivated;
+    }
+
+    /** What to say about a node that does not fit. */
+    public List<String> message() {
+        return message;
+    }
+
+    /** The IRI of how bad it is when a node does not fit, or {@code null}. */
+    public String severity() {
+        return severity;
+    }
+
+    /** The IRIs of shapes that a node has all of. */
+    public List<String> andShapes() {
+        return andShapes;
+    }
+
+    /** The IRIs of shapes of which a node has exactly one. */
+    public List<String> xoneShapes() {
+        return xoneShapes;
+    }
+
+    /** The IRI of a shape that a node does not have, or {@code null}. */
+    public String notShape() {
+        return notShape;
+    }
+
+    /** Who declares the shape, for messages: the interface, when it has one. */
+    String declaredBy() {
+        return declaredBy == null ? "a definition built by hand" : declaredBy;
+    }
+
+    /** Whether both come from the same interface, perhaps loaded twice, or are one definition. */
+    boolean isSameAs(ShapeDefinition other) {
+        return this == other || declaredBy != null && declaredBy.equals(other.declaredBy);
+    }
+
     /** The properties the shape declares itself, in order. */
     public List<PropertyDefinition> properties() {
         return properties;
+    }
+
+    /**
+     * The shape's own properties and then those of each shape it extends, nearest first. A property that was declared
+     * again to narrow it is there for each declaration; {@link #uniqueProperties()} has the nearest only.
+     */
+    public List<PropertyDefinition> allProperties() {
+        List<PropertyDefinition> all = new ArrayList<>();
+        for (ShapeDefinition shape = this; shape != null; shape = shape.parent) {
+            all.addAll(shape.properties);
+        }
+        return List.copyOf(all);
+    }
+
+    /** The property for each of {@link #labels()}: what nodes of the shape have. */
+    public List<PropertyDefinition> uniqueProperties() {
+        return labels().stream().map(this::property).toList();
     }
 
     /** Every label once: the shape's own first, then those it inherits. */
@@ -149,6 +257,24 @@ public final class ShapeDefinition {
                     "Shape " + name + " has no property '" + label + "'. It has: " + String.join(", ", labels()) + ".");
         }
         return found;
+    }
+
+    /**
+     * The property with this label that the shape declares itself.
+     *
+     * @return the property, or {@code null} when there is none
+     */
+    public PropertyDefinition findOwnProperty(String label) {
+        return properties.stream()
+                .filter(property -> property.label().equals(label))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** Whether this extends the given shape, directly or not. No shape extends itself. */
+    public boolean isSubShapeOf(ShapeSource other) {
+        ShapeDefinition shape = other.definition();
+        return !shape.id.equals(id) && isOrExtends(shape);
     }
 
     /** Whether this is the given shape or extends it. */
@@ -198,7 +324,16 @@ public final class ShapeDefinition {
         private String description;
         private boolean sharedTargetClass;
         private boolean dependent;
-        private boolean closed;
+        private Boolean closed;
+        private String displayName;
+        private List<String> targetSubjectsOf = List.of();
+        private Boolean deactivated;
+        private List<String> message = List.of();
+        private String severity;
+        private List<String> andShapes = List.of();
+        private List<String> xoneShapes = List.of();
+        private String notShape;
+        private String declaredBy;
         private List<String> ignoredProperties = List.of();
         private final List<PropertyDefinition.Builder> properties = new ArrayList<>();
         private final List<String> disallowed = new ArrayList<>();
@@ -238,10 +373,69 @@ public final class ShapeDefinition {
             return this;
         }
 
-        /** Says that nodes have no properties but the declared ones and these. */
-        public Builder closed(String... ignored) {
-            this.closed = true;
-            this.ignoredProperties = List.of(ignored);
+        /** Says whether nodes have no properties but the declared ones and the ignored ones. */
+        public Builder closed(boolean value) {
+            this.closed = value;
+            return this;
+        }
+
+        /** The IRIs of the properties a closed shape allows nevertheless. */
+        public Builder ignoredProperties(String... iris) {
+            this.ignoredProperties = List.of(iris);
+            return this;
+        }
+
+        /** The name for people. */
+        public Builder displayName(String value) {
+            this.displayName = value;
+            return this;
+        }
+
+        /** The IRIs of properties whose subjects have this shape. */
+        public Builder targetSubjectsOf(String... iris) {
+            this.targetSubjectsOf = List.of(iris);
+            return this;
+        }
+
+        /** Says whether nodes are left unchecked. */
+        public Builder deactivated(boolean value) {
+            this.deactivated = value;
+            return this;
+        }
+
+        /** What to say about a node that does not fit, in one or more texts. */
+        public Builder message(String... texts) {
+            this.message = List.of(texts);
+            return this;
+        }
+
+        /** The IRI of how bad it is when a node does not fit. */
+        public Builder severity(String iri) {
+            this.severity = iri;
+            return this;
+        }
+
+        /** The IRIs of shapes that a node has all of. */
+        public Builder andShapes(String... iris) {
+            this.andShapes = List.of(iris);
+            return this;
+        }
+
+        /** The IRIs of shapes of which a node has exactly one. */
+        public Builder xoneShapes(String... iris) {
+            this.xoneShapes = List.of(iris);
+            return this;
+        }
+
+        /** The IRI of a shape that a node does not have. */
+        public Builder notShape(String iri) {
+            this.notShape = iri;
+            return this;
+        }
+
+        /** The interface that declares the shape. Generated models say it, so that messages can. */
+        public Builder declaredBy(String typeName) {
+            this.declaredBy = typeName;
             return this;
         }
 

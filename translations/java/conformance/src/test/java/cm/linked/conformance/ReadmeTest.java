@@ -30,6 +30,7 @@ class ReadmeTest {
             import cm.linked.shape.*;
             import java.time.*;
             import java.util.*;
+            import java.util.concurrent.*;
 
             """;
 
@@ -58,7 +59,8 @@ class ReadmeTest {
                 "@cm.linked.shape.LinkedPackage(name = \"@acme/crm\")\npackage com.acme.crm;\n");
         sources.put(
                 "com.acme.crm.Examples",
-                START + "interface Examples {\nstatic String post(String url, String json) { return json; }\n"
+                START
+                        + "interface Examples {\nDataset dataset = json -> null;\nstatic String post(String url, String json) { return json; }\n"
                         + String.join("", queries) + "}\n");
         assertEquals(List.of(), Compiler.compile(sources).errors());
     }

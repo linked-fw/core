@@ -1,0 +1,177 @@
+package cm.linked.wire;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Reads the few answers of a dataset that the library itself needs. It gives a {@link Map}, a {@link List}, a {@link
+ * String}, a {@link Double}, a {@link Boolean} or {@code null}.
+ */
+public final class JsonReader {
+
+    private static final int DEEPEST = 200;
+
+    private final String text;
+    private int position;
+    private int depth;
+
+    private JsonReader(String text) {
+        this.text = text;
+    }
+
+    /**
+     * Reads one value.
+     *
+     * @throws IllegalArgumentException when the text is no JSON
+     */
+    public static Object read(String text) {
+        JsonReader reader = new JsonReader(text);
+        Object value = reader.value();
+        reader.skipSpace();
+        if (reader.position < text.length()) {
+            throw reader.error("something after the value");
+        }
+        return value;
+    }
+
+    private Object value() {
+        skipSpace();
+        if (++depth > DEEPEST) {
+            throw error("values nested too deeply");
+        }
+        Object value =
+                switch (peek()) {
+                    case '{' -> object();
+                    case '[' -> array();
+                    case '"' -> string();
+                    case 't' -> word("true", true);
+                    case 'f' -> word("false", false);
+                    case 'n' -> word("null", null);
+                    default -> number();
+                };
+        depth--;
+        return value;
+    }
+
+    private Map<String, Object> object() {
+        Map<String, Object> entries = new LinkedHashMap<>();
+        position++;
+        if (take('}')) {
+            return entries;
+        }
+        do {
+            skipSpace();
+            String key = string();
+            expect(':');
+            entries.put(key, value());
+        } while (take(','));
+        expect('}');
+        return entries;
+    }
+
+    private List<Object> array() {
+        List<Object> items = new ArrayList<>();
+        position++;
+        if (take(']')) {
+            return items;
+        }
+        do {
+            items.add(value());
+        } while (take(','));
+        expect(']');
+        return items;
+    }
+
+    private String string() {
+        if (peek() != '"') {
+            throw error("expected a string");
+        }
+        StringBuilder out = new StringBuilder();
+        for (position++; peek() != '"'; position++) {
+            char c = peek();
+            if (c < 0x20) {
+                throw error("a control character in a string");
+            }
+            out.append(c == '\\' ? escape() : c);
+        }
+        position++;
+        return out.toString();
+    }
+
+    private char escape() {
+        position++;
+        char c = peek();
+        return switch (c) {
+            case '"', '\\', '/' -> c;
+            case 'b' -> '\b';
+            case 'f' -> '\f';
+            case 'n' -> '\n';
+            case 'r' -> '\r';
+            case 't' -> '\t';
+            case 'u' -> {
+                String digits = text.substring(position + 1, Math.min(position + 5, text.length()));
+                if (!digits.matches("[0-9A-Fa-f]{4}")) {
+                    throw error("\\u without four hexadecimal digits");
+                }
+                position += 4;
+                yield (char) Integer.parseInt(digits, 16);
+            }
+            default -> throw error("an unknown escape");
+        };
+    }
+
+    private Object word(String word, Object value) {
+        if (!text.startsWith(word, position)) {
+            throw error("unexpected text");
+        }
+        position += word.length();
+        return value;
+    }
+
+    private Double number() {
+        int start = position;
+        while (position < text.length() && "+-.0123456789eE".indexOf(text.charAt(position)) >= 0) {
+            position++;
+        }
+        String digits = text.substring(start, position);
+        if (!digits.matches("-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?")) {
+            position = start;
+            throw error("unexpected text");
+        }
+        return Double.valueOf(digits);
+    }
+
+    private char peek() {
+        if (position >= text.length()) {
+            throw error("unexpected end");
+        }
+        return text.charAt(position);
+    }
+
+    private boolean take(char expected) {
+        skipSpace();
+        if (position < text.length() && text.charAt(position) == expected) {
+            position++;
+            return true;
+        }
+        return false;
+    }
+
+    private void expect(char expected) {
+        if (!take(expected)) {
+            throw error("expected '" + expected + "'");
+        }
+    }
+
+    private void skipSpace() {
+        while (position < text.length() && " \t\r\n".indexOf(text.charAt(position)) >= 0) {
+            position++;
+        }
+    }
+
+    private IllegalArgumentException error(String problem) {
+        return new IllegalArgumentException("This is no JSON: " + problem + " at position " + position + ".");
+    }
+}

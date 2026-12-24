@@ -193,7 +193,37 @@ public final class PropertyDefinition {
 
     /** Whether each language has at most one value. */
     public boolean uniqueLang() {
-        return data.uniqueLang;
+        return Boolean.TRUE.equals(data.uniqueLang);
+    }
+
+    /** The languages a value may be in, or {@code null}. */
+    public List<String> languageIn() {
+        return data.languageIn;
+    }
+
+    /** The regular expression flags to store. A pattern has its own, {@link #patternFlags()}, which are not stored. */
+    public String flags() {
+        return data.flags;
+    }
+
+    /** What to say about values that do not fit. */
+    public List<String> message() {
+        return data.message;
+    }
+
+    /** The IRI of how bad it is when a value does not fit. */
+    public String severity() {
+        return data.severity;
+    }
+
+    /** The least number of values that fit the qualified shape. */
+    public Integer qualifiedMinCount() {
+        return data.qualifiedMinCount;
+    }
+
+    /** The IRIs of properties of the values. */
+    public List<String> valueProperties() {
+        return data.valueProperties;
     }
 
     /** The IRI of the property of the values to sort them by. */
@@ -228,12 +258,17 @@ public final class PropertyDefinition {
 
     /** Whether displays leave the property out. */
     public boolean displayHidden() {
-        return data.displayHidden;
+        return Boolean.TRUE.equals(data.displayHidden);
     }
 
     /** Whether the values are not checked. */
     public boolean deactivated() {
         return Boolean.TRUE.equals(data.deactivated);
+    }
+
+    /** The options as they were given, for those where leaving one out is not the same as {@code false} or empty. */
+    Builder stated() {
+        return data;
     }
 
     /** Whether the declaration itself says how many values there can be, rather than the property it narrows. */
@@ -289,14 +324,20 @@ public final class PropertyDefinition {
         String disjoint;
         String lessThan;
         String lessThanOrEquals;
-        boolean uniqueLang;
+        Boolean uniqueLang;
+        List<String> languageIn;
+        String flags;
+        List<String> message = List.of();
+        String severity;
+        Integer qualifiedMinCount;
+        List<String> valueProperties = List.of();
         String sortBy;
         String name;
         String description;
         Double order;
         String group;
         Double displayRank;
-        boolean displayHidden;
+        Boolean displayHidden;
         Boolean deactivated;
 
         private Builder(String label) {
@@ -336,6 +377,12 @@ public final class PropertyDefinition {
             this.lessThan = other.lessThan;
             this.lessThanOrEquals = other.lessThanOrEquals;
             this.uniqueLang = other.uniqueLang;
+            this.languageIn = other.languageIn;
+            this.flags = other.flags;
+            this.message = other.message;
+            this.severity = other.severity;
+            this.qualifiedMinCount = other.qualifiedMinCount;
+            this.valueProperties = other.valueProperties;
             this.sortBy = other.sortBy;
             this.name = other.name;
             this.description = other.description;
@@ -518,9 +565,45 @@ public final class PropertyDefinition {
             return this;
         }
 
-        /** Allows one value for each language. */
-        public Builder uniqueLang() {
-            this.uniqueLang = true;
+        /** Says whether there is at most one value for each language. */
+        public Builder uniqueLang(boolean value) {
+            this.uniqueLang = value;
+            return this;
+        }
+
+        /** The languages a value may be in. */
+        public Builder languageIn(String... tags) {
+            this.languageIn = List.of(tags);
+            return this;
+        }
+
+        /** The regular expression flags to store with the property. */
+        public Builder flags(String value) {
+            this.flags = value;
+            return this;
+        }
+
+        /** What to say about values that do not fit, in one or more texts. */
+        public Builder message(String... texts) {
+            this.message = List.of(texts);
+            return this;
+        }
+
+        /** The IRI of how bad it is when a value does not fit. */
+        public Builder severity(String iri) {
+            this.severity = iri;
+            return this;
+        }
+
+        /** The least number of values that fit the qualified shape. */
+        public Builder qualifiedMinCount(int value) {
+            this.qualifiedMinCount = value;
+            return this;
+        }
+
+        /** The IRIs of properties of the values. */
+        public Builder valueProperties(String... iris) {
+            this.valueProperties = List.of(iris);
             return this;
         }
 
@@ -560,21 +643,15 @@ public final class PropertyDefinition {
             return this;
         }
 
-        /** Leaves the property out of displays. */
-        public Builder displayHidden() {
-            this.displayHidden = true;
+        /** Says whether displays leave the property out. */
+        public Builder displayHidden(boolean value) {
+            this.displayHidden = value;
             return this;
         }
 
-        /** Keeps the property without checking its values. */
-        public Builder deactivated() {
-            this.deactivated = true;
-            return this;
-        }
-
-        /** Checks the values again, where the inherited property is deactivated. */
-        public Builder active() {
-            this.deactivated = false;
+        /** Says whether the values are left unchecked; {@code false} checks them again after an inherited {@code true}. */
+        public Builder deactivated(boolean value) {
+            this.deactivated = value;
             return this;
         }
     }

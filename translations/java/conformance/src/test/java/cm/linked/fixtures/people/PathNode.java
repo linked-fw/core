@@ -5,7 +5,7 @@ import cm.linked.shape.Property;
 import cm.linked.shape.Shape;
 import java.util.Set;
 
-@LinkedShape(targetClass = "linked://pp/Node")
+@LinkedShape(targetClass = "linked://pp/Node", discovered = false)
 public interface PathNode extends Shape {
 
     @Property(path = "<linked://pp/knows>/<linked://pp/name>")

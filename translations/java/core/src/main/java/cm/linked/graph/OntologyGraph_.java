@@ -48,6 +48,7 @@ public final class OntologyGraph_ {
                 .parent(cm.linked.graph.NamedGraph_.SHAPE.definition())
                 .targetClass("https://linked.cm/ont/core/OntologyGraph")
                 .description("The registry record of a package's ontology graph. (graph registry, ontology graph)")
+                .declaredBy("cm.linked.graph.OntologyGraph")
                 .property(PropertyDefinition.literal("package")
                         .path("https://linked.cm/ont/core/package")
                         .single()

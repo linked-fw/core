@@ -29,7 +29,8 @@ public final class DynamicShape {
      * @throws IllegalArgumentException when there is none
      */
     public static ShapeType<Node, NodeSet, Data> of(String shapeId) {
-        return of(ShapeRegistry.find(shapeId)
+        return of(ShapeRegistry.global()
+                .find(shapeId)
                 .orElseThrow(() -> new IllegalArgumentException("No shape is registered as " + shapeId + ".")));
     }
 

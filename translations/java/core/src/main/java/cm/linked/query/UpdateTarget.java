@@ -44,6 +44,6 @@ public final class UpdateTarget<N extends NodePath<N>> {
     }
 
     private Update update(String mode, NodeId id) {
-        return new Update(new MutationModel("update", shape, mode, changes, id, null, null, null));
+        return new Update(new MutationModel("update", shape, mode, changes, id, null, false, null, null));
     }
 }

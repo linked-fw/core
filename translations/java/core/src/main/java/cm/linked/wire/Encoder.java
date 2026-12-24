@@ -106,6 +106,9 @@ public final class Encoder {
             json.put("where", condition(mutation.where(), mutation.shape()));
         }
         putTransaction(json, mutation.transactionId());
+        if (mutation.keepIncoming()) {
+            json.put("keepIncoming", true);
+        }
         return json;
     }
 
@@ -471,7 +474,8 @@ public final class Encoder {
         }
     }
 
-    private static String date(Instant instant) {
+    /** A date as it is written, always in UTC and with milliseconds. */
+    public static String date(Instant instant) {
         var utc = instant.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
         int year = utc.getYear();
         String digits = year >= 0 && year <= 9999

@@ -80,7 +80,9 @@ class NotExpressibleTest {
 
     private static Map<String, DoesNotCompile> cases(boolean declarations) {
         Map<String, DoesNotCompile> cases = new LinkedHashMap<>();
-        CorpusTest.notExpressible().forEach((id, one) -> {
+        Map<String, DoesNotCompile> all = new LinkedHashMap<>(CorpusTest.notExpressible());
+        all.putAll(ShapeLayerTest.notExpressible());
+        all.forEach((id, one) -> {
             if (one.code().startsWith("@") == declarations) {
                 cases.put(id, one);
             }

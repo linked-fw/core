@@ -38,6 +38,7 @@ public final class RdfListCell_ {
         return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "List")
                 .parent(cm.linked.shape.Shape_.SHAPE.definition())
                 .targetClass("http://www.w3.org/1999/02/22-rdf-syntax-ns#List")
+                .declaredBy("cm.linked.shape.RdfListCell")
                 .property(PropertyDefinition.untyped("first")
                         .path("http://www.w3.org/1999/02/22-rdf-syntax-ns#first")
                         .single())

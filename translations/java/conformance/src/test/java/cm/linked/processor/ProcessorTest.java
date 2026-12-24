@@ -224,7 +224,7 @@ class ProcessorTest {
                 }
                 """);
         assertEquals(List.of(), result.problems());
-        assertTrue(result.generated().get("acme.crm.New_").contains(".active()"));
+        assertTrue(result.generated().get("acme.crm.New_").contains(".deactivated(false)"));
     }
 
     @ParameterizedTest

@@ -2,7 +2,7 @@
 
 Every feature of the wire contract, how it reads in Java, and what tests it.
 
-- `done`: every case of the feature gives the exact JSON of the contract, or is refused as the case says.
+- `done`: every case of the feature gives exactly what the contract has, or is refused as the case says.
 - `todo`: not there yet.
 
 `FeaturesTest` compares this table with `features.json` of the contract. A refused case may be refused by the compiler: those are marked with `doesNotCompile` in the tests, each with its reason, and `NotExpressibleTest` checks that they really do not compile. In the examples `p` is a person and `Linked.*` is imported statically.
@@ -96,3 +96,19 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `fixtures.queries` | done | the queries that stores are tested with | `FixtureCases` |
 | `fixtures.counts` | done | the same, for counts | `FixtureCases` |
 | `fixtures.asks` | done | the same, for asks | `FixtureCases` |
+| `registry.lookup` | done | `ShapeRegistry.global().all()`, `.find(iri)`; `Person_.SHAPE.definition()` | `ShapeLayerCases` |
+| `registry.inheritance` | done | `shape.superShapes()`, `shape.isSubShapeOf(Person_.SHAPE)`, `registry.subShapes(Person_.SHAPE)` | `ShapeLayerCases` |
+| `registry.target-class` | done | `shape.targetClass()`, `registry.shapesForClass(iri)` | `ShapeLayerCases` |
+| `registry.properties` | done | `shape.properties()`, `allProperties()`, `uniqueProperties()`, `findProperty("name")`, `findOwnProperty("name")` | `ShapeLayerCases` |
+| `registry.packages` | done | `registry.packages()`, `registry.inPackage("@acme/crm")` | `ShapeLayerCases` |
+| `turtle.shapes` | done | `new ShapeTurtle().write(Person_.SHAPE)` | `ShapeLayerCases` |
+| `turtle.options` | done | `new ShapeTurtle().prefix("ex", "https://acme.example/").ownNamespace("…")` | `ShapeLayerCases` |
+| `turtle.single-owner` | done | `.writeSingleOwnerConstraints(Person_.SHAPE)` | `ShapeLayerCases` |
+| `turtle.packages` | done | `.writePackage("@acme/crm")` | `ShapeLayerCases` |
+| `shape-hash.values` | done | used by `ShapeHash.of` | `ShapeLayerCases` |
+| `shape-hash.shapes` | done | `ShapeHash.of(Person_.SHAPE)` | `ShapeLayerCases` |
+| `shape-sync.data` | done | what `ShapeSync` writes | `ShapeLayerCases` |
+| `shape-sync.one` | done | `ShapeSync.to(dataset).one(Person_.SHAPE).run()` | `ShapeLayerCases` |
+| `shape-sync.all` | done | `ShapeSync.to(dataset).all().forEach(Runnable::run)`; `.forced()` | `ShapeLayerCases` |
+| `shape-sync.orphans` | done | `.orphans(Orphans.DELETE_IN_OWN_NAMESPACES)` | `ShapeLayerCases` |
+| `shape-sync.failures` | done | exceptions of the dataset are passed on as they are | `ShapeLayerCases` |

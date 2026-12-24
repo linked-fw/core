@@ -9,6 +9,10 @@ import cm.linked.processor.ValueType.Many;
 import cm.linked.shape.NodeKind;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.PropertyDefinition.Builder;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -146,7 +150,7 @@ final class PropertyOptions {
         count("maxCount", given, Builder::maxCount);
         text("valueClass", given, Builder::valueClass);
         flag("owned", given, Builder::owned);
-        String pattern = given.text("pattern");
+        String pattern = (String) given.given().get("pattern");
         String flags = given.text("patternFlags") == null ? "" : given.text("patternFlags");
         if (pattern != null) {
             add(
@@ -163,7 +167,7 @@ final class PropertyOptions {
             number(limit.name, given, limit.set);
         }
         List<String> in = given.texts("in");
-        if (!in.isEmpty()) {
+        if (given.given().containsKey("in")) {
             List<Object> values = new ArrayList<>();
             for (String value : in) {
                 values.add(value("in", value));
@@ -181,18 +185,14 @@ final class PropertyOptions {
         text("disjoint", given, Builder::disjoint);
         text("lessThan", given, Builder::lessThan);
         text("lessThanOrEquals", given, Builder::lessThanOrEquals);
-        flag("uniqueLang", given, Builder::uniqueLang);
         text("sortBy", given, Builder::sortBy);
         text("name", given, Builder::name);
         text("description", given, Builder::description);
         number("order", given, Builder::order);
         text("group", given, Builder::group);
         number("displayRank", given, Builder::displayRank);
-        flag("displayHidden", given, Builder::displayHidden);
-        flag("deactivated", given, Builder::deactivated);
-        if (inherited != null && given.denies("deactivated")) {
-            add("active()", Builder::active);
-        }
+        stated("displayHidden", given, Builder::displayHidden);
+        stated("deactivated", given, Builder::deactivated);
     }
 
     private record Limit(String name, BiConsumer<Builder, Double> set) {}
@@ -214,14 +214,36 @@ final class PropertyOptions {
                     throw new DeclarationException(method, option + " of a boolean is \"true\" or \"false\".");
                 }
                 return Boolean.valueOf(text);
+            case DATE:
+                return date(option, text);
             default:
                 return text;
+        }
+    }
+
+    private Object date(String option, String text) throws DeclarationException {
+        try {
+            if (type.javaType().equals("java.time.LocalDate")) {
+                return LocalDate.parse(text);
+            }
+            return OffsetDateTime.parse(text).toInstant();
+        } catch (DateTimeParseException e) {
+            throw new DeclarationException(
+                    method,
+                    option
+                            + " of a date is written as 2024-02-29, or with a time and offset as 2024-02-29T10:00:00Z; got \""
+                            + text + "\".");
         }
     }
 
     private static String code(Object value) {
         if (value instanceof Ref ref) {
             return "Ref.of(" + Source.string(ref.id()) + ")";
+        }
+        if (value instanceof LocalDate date) {
+            return "LocalDate.parse(" + Source.string(date.toString()) + ")";
+        } else if (value instanceof Instant instant) {
+            return "Instant.parse(" + Source.string(instant.toString()) + ")";
         }
         return value instanceof String text ? Source.string(text) : value.toString();
     }
@@ -260,6 +282,13 @@ final class PropertyOptions {
                 throw new DeclarationException(method, name + " must be a finite number.");
             }
             add(name + "(" + value + ")", b -> set.accept(b, value));
+        }
+    }
+
+    /** A flag that is kept when it is given as false, too. */
+    private void stated(String name, Annotations.Values given, BiConsumer<Builder, Boolean> set) {
+        if (given.flag(name) || given.denies(name)) {
+            add(name + "(" + given.flag(name) + ")", b -> set.accept(b, given.flag(name)));
         }
     }
 

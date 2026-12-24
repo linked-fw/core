@@ -48,6 +48,7 @@ public final class ComponentsGraph_ {
                 .parent(cm.linked.graph.NamedGraph_.SHAPE.definition())
                 .targetClass("https://linked.cm/ont/core/ComponentsGraph")
                 .description("The registry record of a package's component index graph. (graph registry, components graph)")
+                .declaredBy("cm.linked.graph.ComponentsGraph")
                 .property(PropertyDefinition.literal("package")
                         .path("https://linked.cm/ont/core/package")
                         .single()

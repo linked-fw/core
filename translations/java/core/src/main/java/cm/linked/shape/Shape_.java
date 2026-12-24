@@ -27,6 +27,7 @@ public final class Shape_ {
 
     private static ShapeDefinition define() {
         return ShapeDefinition.builder(new PackageInfo("@_linked/core"), "Shape")
+                .declaredBy("cm.linked.shape.Shape")
                 .property(PropertyDefinition.literal("label")
                         .path("http://www.w3.org/2000/01/rdf-schema#label")
                         .single())

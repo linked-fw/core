@@ -1,0 +1,97 @@
+package cm.linked.shape;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import cm.linked.query.Dataset;
+import cm.linked.shape.ShapeSync.Orphans;
+import cm.linked.shape.ShapeSync.Task;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Test;
+
+/** What the cases of the contract do not say about storing and printing shapes. */
+class ShapeSyncTest {
+
+    private static ShapeDefinition shape(PackageInfo pack, String name, String description, String type) {
+        return ShapeDefinition.builder(pack, name)
+                .parent(Shape_.SHAPE.definition())
+                .description(description)
+                .declaredBy(type)
+                .build();
+    }
+
+    private static final PackageInfo ACME = new PackageInfo("@acme/sync");
+    private static final ShapeDefinition BOX = shape(ACME, "Box", "A box", "com.acme.Box");
+    private static final ShapeDefinition OTHER_BOX = shape(ACME, "Box", "Boxing", "com.acme.sport.Box");
+
+    /** Answers every read with the same rows. */
+    private static final class Store implements Dataset {
+        final List<String> sent = new ArrayList<>();
+        final String rows;
+
+        Store(String rows) {
+            this.rows = rows;
+        }
+
+        @Override
+        public synchronized String send(String json) {
+            sent.add(json);
+            return json.contains("\"op\"") ? "{}" : rows;
+        }
+    }
+
+    private static void namesBoth(Runnable action) {
+        String message = assertThrows(IllegalStateException.class, action::run).getMessage();
+        assertTrue(message.contains("com.acme.Box") && message.contains("com.acme.sport.Box"), message);
+    }
+
+    @Test
+    void refusesTwoShapesWithOneIri() {
+        ShapeRegistry registry = new ShapeRegistry().register(BOX, BOX);
+        assertEquals(1, registry.inPackage("@acme/sync").size());
+        namesBoth(() -> registry.register(OTHER_BOX));
+        namesBoth(() -> ShapeSync.to(json -> null, registry).one(OTHER_BOX));
+        namesBoth(() -> new ShapeTurtle().write(BOX, OTHER_BOX));
+        namesBoth(() -> new ShapeTurtle().writeSingleOwnerConstraints(OTHER_BOX, BOX));
+    }
+
+    @Test
+    void refusesToSyncNothing() {
+        Store store = new Store("[]");
+        ShapeSync sync = ShapeSync.to(store, new ShapeRegistry());
+        String message = assertThrows(IllegalStateException.class, sync::all).getMessage();
+        assertTrue(message.contains("annotation processor"), message);
+        assertThrows(
+                IllegalStateException.class,
+                () -> sync.forced().orphans(Orphans.DELETE_ALL).all());
+        assertEquals(List.of(), store.sent);
+    }
+
+    @Test
+    void runsTasksSideBySide() {
+        Store store = new Store("");
+        List<Task> tasks =
+                ShapeSync.to(store, new ShapeRegistry().register(BOX)).all();
+        CompletableFuture.allOf(tasks.stream().map(CompletableFuture::runAsync).toArray(CompletableFuture[]::new))
+                .join();
+        assertEquals(14, tasks.size());
+        assertEquals(BOX.id(), tasks.get(13).shape());
+        assertEquals(1 + 2 * 14, store.sent.size());
+    }
+
+    @Test
+    void saysSoWhenTheAnswerIsNoJson() {
+        ShapeSync sync = ShapeSync.to(json -> "<html>", new ShapeRegistry().register(BOX));
+        String message = assertThrows(IllegalArgumentException.class, sync::all).getMessage();
+        assertTrue(message.contains("no JSON"), message);
+    }
+
+    @Test
+    void changesTheHashWithTheShape() {
+        assertNotEquals(ShapeHash.of(BOX), ShapeHash.of(OTHER_BOX));
+    }
+}

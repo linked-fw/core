@@ -5,7 +5,12 @@ import java.util.regex.Pattern;
 /** Checks on IRIs. */
 public final class Iri {
 
-    private static final Pattern ABSOLUTE = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>\"{}|^`\\\\]*");
+    /** What {@code \\s} is in JavaScript, and what else would end an IRI early. */
+    private static final String UNSAFE =
+            "\\t-\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff<>\"{}|^`\\\\";
+
+    private static final Pattern ABSOLUTE = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*:[^" + UNSAFE + "]*");
+    private static final Pattern SAFE = Pattern.compile("[^" + UNSAFE + "]*");
 
     private static final Pattern KNOWN_SCHEME =
             Pattern.compile("(https?|urn|mailto|did|file|data):.*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
@@ -18,6 +23,11 @@ public final class Iri {
      */
     public static boolean isAbsolute(String text) {
         return ABSOLUTE.matcher(text).matches();
+    }
+
+    /** Whether the text has no white space or other character that would end an IRI early. */
+    public static boolean isSafe(String text) {
+        return SAFE.matcher(text).matches();
     }
 
     /**

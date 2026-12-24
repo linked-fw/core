@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import cm.linked.Ref;
 import cm.linked.fixtures.notes.Article_;
+import cm.linked.fixtures.notes.Clash_;
+import cm.linked.fixtures.notes.HandBuilt;
+import cm.linked.fixtures.people.PathNode_;
 import cm.linked.shape.PackageInfo;
 import cm.linked.shape.PathExpression;
 import cm.linked.shape.PropertyDefinition;
@@ -13,10 +16,13 @@ import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeRegistry;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -28,23 +34,51 @@ import org.junit.jupiter.api.TestFactory;
 class ShapesTest {
 
     private static final JsonNode CONTRACT = Contract.read("shapes.json");
+    private static final JsonNode LAYER = Contract.read("shapes-layer.json");
+
+    /** The shapes that the global registry does not have. */
+    private static final Map<String, ShapeDefinition> APART = Stream.of(
+                    PathNode_.SHAPE.definition(), Clash_.SHAPE.definition(), HandBuilt.SPECIMEN)
+            .collect(Collectors.toMap(ShapeDefinition::id, shape -> shape));
 
     @TestFactory
     Stream<DynamicTest> hasTheMetadataOfTheContract() {
-        return StreamSupport.stream(CONTRACT.get("shapes").spliterator(), false)
-                .map(shape -> dynamicTest(shape.get("id").textValue(), () -> {
-                    ShapeDefinition found =
-                            ShapeRegistry.find(shape.get("id").textValue()).orElseThrow();
-                    assertEquals(expected(shape), describe(found));
-                    assertEquals(texts(shape.get("labels")), found.labels(), "The labels, in the order of selectAll");
-                }));
+        return Stream.concat(
+                StreamSupport.stream(CONTRACT.get("shapes").spliterator(), false)
+                        .map(shape -> check(shape, id -> Optional.ofNullable(APART.get(id))
+                                .or(() -> ShapeRegistry.global().find(id)))),
+                StreamSupport.stream(LAYER.get("shapes").spliterator(), false)
+                        .map(shape -> check(
+                                shape,
+                                id -> ShapeRegistry.global().find(id).or(() -> Optional.ofNullable(APART.get(id))))));
+    }
+
+    private static DynamicTest check(JsonNode shape, Function<String, Optional<ShapeDefinition>> find) {
+        String id = shape.get("id").textValue();
+        return dynamicTest(id, () -> {
+            ShapeDefinition found = find.apply(id).orElseThrow();
+            assertEquals(expected(shape), describe(found));
+            assertEquals(texts(shape.get("labels")), found.labels(), "The labels, in the order of selectAll");
+        });
+    }
+
+    /** The metadata that no annotation sets. */
+    @Test
+    void hasTheMetadataOfShapesGivenAsData() {
+        JsonNode shape = LAYER.get("data").get(0);
+        Map<String, String> expected = expected(shape);
+        expected.put("name", expected.remove("label"));
+        expected.put("displayName", shape.get("name").textValue());
+        expected.put("package", "@example/Field_Notes");
+        assertEquals(expected, describe(HandBuilt.EXTENDED));
+        assertEquals(1, LAYER.get("data").size());
     }
 
     @Test
     void registersEveryShape() {
         TreeSet<String> ids = new TreeSet<>();
         CONTRACT.get("shapes").forEach(shape -> ids.add(shape.get("id").textValue()));
-        assertTrue(ShapeRegistry.all().stream()
+        assertTrue(ShapeRegistry.global().all().stream()
                 .map(ShapeDefinition::id)
                 .collect(Collectors.toSet())
                 .containsAll(ids));
@@ -70,8 +104,9 @@ class ShapesTest {
     void findsShapesByClass() {
         assertEquals(
                 Article_.SHAPE.definition(),
-                ShapeRegistry.findByTargetClass("https://example.org/field/Article")
-                        .orElseThrow());
+                ShapeRegistry.global()
+                        .shapesForClass("https://example.org/field/Article")
+                        .get(0));
     }
 
     /** What the contract says, in the form that {@link #describe} gives. */
@@ -80,19 +115,34 @@ class ShapesTest {
         for (Map.Entry<String, JsonNode> entry : shape.properties()) {
             switch (entry.getKey()) {
                 case "propertyShapes", "labels", "ts", "builtIn" -> {}
-                default -> facts.put(entry.getKey(), text(entry.getValue()));
+                default -> state(facts, entry.getKey(), entry.getValue());
             }
         }
         int position = 0;
         for (JsonNode property : shape.get("propertyShapes")) {
             facts.put("property " + position++, property.get("label").textValue());
             for (Map.Entry<String, JsonNode> entry : property.properties()) {
-                facts.put(
-                        property.get("label").textValue() + "." + entry.getKey(),
-                        entry.getKey().equals("path") ? path(entry.getValue()) : text(entry.getValue()));
+                String key = property.get("label").textValue() + "." + entry.getKey();
+                if (entry.getKey().equals("path")) {
+                    facts.put(key, path(entry.getValue()));
+                } else {
+                    state(facts, key, entry.getValue());
+                }
             }
         }
         return facts;
+    }
+
+    /**
+     * Notes a fact. That a flag is off, or that nothing is allowed, reads like not saying it; the difference shows in the
+     * hash of the shape, and the tests of that hold it.
+     */
+    private static void state(Map<String, String> facts, String key, JsonNode value) {
+        boolean off = key.matches("(.*\\.)?(closed|deactivated|displayHidden)") && !value.booleanValue();
+        boolean none = key.endsWith(".in") && value.isEmpty();
+        if (!off && !none) {
+            facts.put(key, text(value));
+        }
     }
 
     private static Map<String, String> describe(ShapeDefinition shape) {
@@ -106,12 +156,15 @@ class ShapesTest {
         put(facts, "sharedTargetClass", flag(shape.sharedTargetClass()));
         put(facts, "dependent", flag(shape.dependent()));
         put(facts, "closed", flag(shape.closed()));
-        if (!shape.ignoredProperties().isEmpty()) {
-            put(
-                    facts,
-                    "ignoredProperties",
-                    shape.ignoredProperties().stream().map(ShapesTest::iri).toList());
-        }
+        put(facts, "displayName", shape.displayName());
+        put(facts, "targetSubjectsOf", iris(shape.targetSubjectsOf()));
+        put(facts, "deactivated", flag(shape.deactivated()));
+        put(facts, "message", shape.message().isEmpty() ? null : shape.message());
+        put(facts, "severity", iri(shape.severity()));
+        put(facts, "andShapes", iris(shape.andShapes()));
+        put(facts, "xoneShapes", iris(shape.xoneShapes()));
+        put(facts, "notShape", iri(shape.notShape()));
+        put(facts, "ignoredProperties", iris(shape.ignoredProperties()));
         int position = 0;
         for (PropertyDefinition property : shape.properties()) {
             put(facts, "property " + position++, property.label());
@@ -174,6 +227,12 @@ class ShapesTest {
         add(facts, "displayRank", property.displayRank());
         add(facts, "displayHidden", flag(property.displayHidden()));
         add(facts, "deactivated", flag(property.deactivated()));
+        add(facts, "languageIn", property.languageIn());
+        add(facts, "flags", property.flags());
+        add(facts, "message", property.message().isEmpty() ? null : property.message());
+        add(facts, "severity", iri(property.severity()));
+        add(facts, "qualifiedMinCount", property.qualifiedMinCount());
+        add(facts, "properties", iris(property.valueProperties()));
         return facts;
     }
 
@@ -193,6 +252,10 @@ class ShapesTest {
         return iri == null ? null : Ref.of(iri);
     }
 
+    private static List<Ref> iris(List<String> iris) {
+        return iris.isEmpty() ? null : iris.stream().map(Ref::of).toList();
+    }
+
     private static Boolean flag(boolean value) {
         return value ? Boolean.TRUE : null;
     }
@@ -203,17 +266,21 @@ class ShapesTest {
             return "<" + ref.id() + ">";
         } else if (value instanceof Number number) {
             return JsonNodeFactory.instance.numberNode(number.doubleValue()).toString();
+        } else if (value instanceof LocalDate date) {
+            return date + "T00:00:00.000Z";
         } else if (value instanceof List<?> items) {
             return items.stream().map(ShapesTest::text).toList().toString();
         } else if (value instanceof JsonNode node) {
-            return node.isObject()
-                    ? "<" + node.get("id").textValue() + ">"
-                    : node.isArray()
-                            ? StreamSupport.stream(node.spliterator(), false)
-                                    .map(ShapesTest::text)
-                                    .toList()
-                                    .toString()
-                            : node.isNumber() ? text(node.numberValue()) : text(plain(node));
+            return node.has("@date")
+                    ? node.get("@date").textValue()
+                    : node.isObject()
+                            ? "<" + node.get("id").textValue() + ">"
+                            : node.isArray()
+                                    ? StreamSupport.stream(node.spliterator(), false)
+                                            .map(ShapesTest::text)
+                                            .toList()
+                                            .toString()
+                                    : node.isNumber() ? text(node.numberValue()) : text(plain(node));
         }
         return value.toString();
     }
@@ -257,6 +324,10 @@ class ShapesTest {
             return path.get("id").textValue();
         }
         Map.Entry<String, JsonNode> operator = path.properties().iterator().next();
+        if (operator.getValue().isArray() && operator.getValue().size() == 1) {
+            // A sequence of one step is that step. Paths written as text have no other form for it.
+            return path(operator.getValue().get(0));
+        }
         return operator.getKey()
                 + (operator.getValue().isArray()
                         ? StreamSupport.stream(operator.getValue().spliterator(), false)

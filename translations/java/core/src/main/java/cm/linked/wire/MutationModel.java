@@ -13,6 +13,7 @@ import java.util.Map;
  * @param data what is written; {@code null} for a delete
  * @param targetId the node to change, for the mode {@code for}
  * @param ids the nodes to delete, for the modes {@code ids} and {@code shapeless}
+ * @param keepIncoming whether a delete keeps the links of other nodes to these; only a sync of shapes asks for it
  * @param where the condition, for the mode {@code where}
  * @param transactionId the transaction, or {@code null}
  */
@@ -23,17 +24,18 @@ public record MutationModel(
         Data.Description data,
         SelectModel.NodeId targetId,
         List<SelectModel.NodeId> ids,
+        boolean keepIncoming,
         Term where,
         String transactionId) {
 
     /** The same mutation for the nodes that meet this condition. */
     public MutationModel withWhere(Term condition) {
-        return new MutationModel(operation, shape, mode, data, targetId, ids, condition, transactionId);
+        return new MutationModel(operation, shape, mode, data, targetId, ids, keepIncoming, condition, transactionId);
     }
 
     /** The same mutation in a transaction. */
     public MutationModel withTransactionId(String id) {
-        return new MutationModel(operation, shape, mode, data, targetId, ids, where, id);
+        return new MutationModel(operation, shape, mode, data, targetId, ids, keepIncoming, where, id);
     }
 
     /** What a property is set to. */

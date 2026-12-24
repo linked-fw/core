@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.shape.ShapeDefinition;
+import cm.linked.shape.ShapeSource;
 import java.util.Collection;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -13,7 +14,8 @@ import java.util.function.Function;
  * @param <S> the generated model of a set of nodes
  * @param <D> the generated description of a node to write
  */
-public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>, D extends NodeData<D>> {
+public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>, D extends NodeData<D>>
+        implements ShapeSource {
 
     private static final String NAMED_GRAPH = "https://linked.cm/shape/core/NamedGraph";
 
@@ -34,7 +36,7 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
         this.data = data;
     }
 
-    /** The metadata of the shape. */
+    @Override
     public ShapeDefinition definition() {
         return definition;
     }

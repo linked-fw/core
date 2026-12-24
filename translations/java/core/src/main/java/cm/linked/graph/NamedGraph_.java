@@ -48,6 +48,7 @@ public final class NamedGraph_ {
                 .parent(cm.linked.shape.Shape_.SHAPE.definition())
                 .targetClass("http://www.w3.org/ns/sparql-service-description#NamedGraph")
                 .description("A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)")
+                .declaredBy("cm.linked.graph.NamedGraph")
                 .property(PropertyDefinition.relation("name")
                         .path("http://www.w3.org/ns/sparql-service-description#name")
                         .single())
