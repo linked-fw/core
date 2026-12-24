@@ -138,7 +138,9 @@ export function encodeValueExpr(
       if (ir.contextName !== undefined) return {'@ctx': ir.contextName};
       return {'@id': ir.value as string};
     case 'context_property_expr':
-      return {'@ctx': ir.contextName as string, '@path': propertyLabelOf(ir.property)};
+      // The reader resolves the path on the shape it reads the expression on. A property that is
+      // not that shape's own by this label names its shape, as any cast: `as(Person).name`.
+      return {'@ctx': ir.contextName as string, '@path': pathOfSegments([ir.property], shape)};
     case 'property_expr': {
       const segs = refs.get(ir.sourceAlias);
       return {'@path': segs ? pathOfSegments(segs, shape) : propertyLabelOf(ir.property)};
