@@ -18,7 +18,7 @@ import {type DeleteMutationJSON, type InboundMutationOptions, readKeepIncoming} 
 import {serializeWherePath, deserializeWherePath} from './QueryBuilderSerialization.js';
 import type {DeleteLowerSpec} from './mutationLowerSpec.js';
 import {PendingQueryContext, asContextRef} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON} from './ContextRef.js';
+import {encodeContextRef, isContextRefJSON, targetRef} from './ContextRef.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
 import {targetWithFilterError} from './targetWithFilter.js';
@@ -29,7 +29,7 @@ type DeleteMode = 'ids' | 'all' | 'where' | 'shapeless';
 export type DeleteId = NodeId | PendingQueryContext;
 
 /** A prefixed-name id is expanded against the app's prefix map (an unknown prefix throws). */
-const expandId = (id: DeleteId): DeleteId => (typeof id === 'string' ? resolveNodeId(id) : id);
+const expandId = (id: DeleteId): DeleteId => (typeof id === 'string' ? resolveNodeId(id) : targetRef(id));
 
 /**
  * Internal state bag for DeleteBuilder.

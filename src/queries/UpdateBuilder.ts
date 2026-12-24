@@ -11,7 +11,7 @@ import type {IDataset} from '../interfaces/IDataset.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {PendingQueryContext, getQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON} from './ContextRef.js';
+import {encodeContextRef, isContextRefJSON, targetRef} from './ContextRef.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
@@ -180,7 +180,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     if (isLinkedInstance(id, PendingQueryContext)) {
       return this.clone({targetContextName: id.contextName, targetId: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
     }
-    const resolvedId = typeof id === 'string' ? resolveNodeId(id) : id.id;
+    const resolvedId = typeof id === 'string' ? resolveNodeId(id) : targetRef(id).id;
     return this.clone({targetId: resolvedId, targetContextName: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
   }
 

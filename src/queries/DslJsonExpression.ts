@@ -212,7 +212,10 @@ function decodeValueExprInner(
     }
     if ('@ctx' in o) {
       if (typeof o['@path'] === 'string') {
-        const property = pathToSegmentIds(shape, o['@path']).pop() as string;
+        const [property, ...rest] = pathToSegmentIds(shape, o['@path']);
+        if (property === undefined || rest.length > 0) {
+          throw new Error(`Invalid "@path" ${JSON.stringify(o['@path'])} beside "@ctx": it names one property of the context.`);
+        }
         return {
           ir: {kind: 'context_property_expr', contextName: o['@ctx'] as string, property},
           refs: new Map(),

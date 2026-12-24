@@ -36,7 +36,7 @@ import type {NodeReferenceValue} from './QueryFactory.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {FieldSet, type FieldSetFieldJSON, type FieldSetEntry} from './FieldSet.js';
 import {PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON, resolvedId, type ContextRefJSON} from './ContextRef.js';
+import {encodeContextRef, isContextRefJSON, resolvedId, targetRef, type ContextRefJSON} from './ContextRef.js';
 import {checkPageCount} from './pageCount.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {
@@ -364,7 +364,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       // This commonly happens when getQueryContext() returns null before the user is authenticated.
       return this.clone({subject: undefined, subjects: undefined, singleResult: true, _nullSubject: true, _pendingContextName: undefined}) as any;
     }
-    const subject: NodeReferenceValue = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : id;
+    const subject: NodeReferenceValue = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id);
     return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: undefined}) as any;
   }
 
@@ -381,7 +381,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (!ids) {
       return this.clone({subject: undefined, subjects: undefined, singleResult: false, _nullSubject: false, _pendingContextName: undefined});
     }
-    const subjects = ids.map((id) => typeof id === 'string' ? {id: resolveUriOrThrow(id)} : id);
+    const subjects = ids.map((id) => typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id));
     return this.clone({subject: undefined, subjects, singleResult: false, _nullSubject: false, _pendingContextName: undefined});
   }
 

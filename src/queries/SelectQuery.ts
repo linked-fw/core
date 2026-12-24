@@ -15,7 +15,7 @@ import {xsd} from '../ontologies/xsd.js';
 import type {IRSelectQuery} from './IntermediateRepresentation.js';
 import type {QueryFeature} from './queryFeatures.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
-import {FieldSet} from './FieldSet.js';
+import {contextNameOf, FieldSet} from './FieldSet.js';
 import {PropertyPath} from './PropertyPath.js';
 import type {QueryBuilder, QueryBuilderJSON} from './QueryBuilder.js';
 import {AggregateExpression, ExpressionNode, ExistsCondition, isExpressionNode, isExistsCondition, tracedPropertyExpression, tracedAliasExpression} from '../expressions/ExpressionNode.js';
@@ -862,7 +862,7 @@ const bothHold = (a: ExpressionNode | ExistsCondition, b: ExpressionNode | Exist
 export function refuseInlineFilter(path: QueryBuilderObject, use: string): void {
   const filter = FieldSet.inlineFilterOf(path);
   if (!filter) return;
-  const label = FieldSet.collectPropertySegments(path)[filter.index]?.label;
+  const label = FieldSet.segmentsFromStart(path)[filter.index]?.label;
   throw new Error(
     `The inline filter on "${label}" cannot be used in ${use}: it filters selected fields only. ` +
       `State the filter as a condition, such as \`p.${label}.some((m) => …)\` on a relation.`,
@@ -905,7 +905,7 @@ function pathsIn(item: unknown): {start: object | undefined; label: string}[] {
   if (isLinkedInstance(item, SetSize)) return pathsIn(item.subject);
   if (isLinkedInstance(item, BoundComponent)) return pathsIn(item.source);
   if (isLinkedInstance(item, QueryBuilderObject)) {
-    return findContextName(item) ? [] : [{start: startOf(item), label: item.property?.label ?? 'the node itself'}];
+    return contextNameOf(item) !== undefined ? [] : [{start: startOf(item), label: item.property?.label ?? 'the node itself'}];
   }
   if (isExpressionNode(item)) return [...item._refs.values()].map(written);
   if (isExistsCondition(item)) return [written(item.pathSegmentIds), ...item.chain.flatMap((c) => pathsIn(c.condition))];
@@ -964,19 +964,25 @@ const EXPRESSION_METHODS = new Set([
  * property path segments and creating a property expression reference.
  * This is the bridge between the query proxy world and the expression IR world.
  */
-function toExpressionNode(qbo: QueryBuilderObject): ExpressionNode {
+export function toExpressionNode(qbo: QueryBuilderObject): ExpressionNode {
   // `.size()` is the count of its path, never the path itself.
   if (isLinkedInstance(qbo, SetSize)) return qbo.countExpression();
   refuseInlineFilter(qbo, 'a condition or a computed value');
   // Check if this is a query context reference. We carry the context *name*
   // (not the resolved id): it serializes as `{@ctx}` and is resolved by `lower()`.
-  const contextName = findContextName(qbo);
-  if (contextName) {
-    const segments = FieldSet.collectPropertySegments(qbo);
+  const contextName = contextNameOf(qbo);
+  if (contextName !== undefined) {
+    const segments = FieldSet.segmentsFromStart(qbo);
+    if (segments.length > 1) {
+      const path = segments.map((s) => s.label).join('.');
+      throw new Error(
+        `\`getQueryContext('${contextName}').${path}\` is a path of ${segments.length} steps, and a query can read ` +
+          "a query context's own properties only. Set a context of its own for the node in between.",
+      );
+    }
     if (segments.length > 0) {
       // Context property access (e.g. getQueryContext('user').name) → context_property_expr
-      const lastSegment = segments[segments.length - 1].id;
-      const ir = {kind: 'context_property_expr' as const, contextName, property: lastSegment};
+      const ir = {kind: 'context_property_expr' as const, contextName, property: segments[0].id};
       return new ExpressionNode(ir);
     }
     // Context root reference (e.g. getQueryContext('user')) → reference_expr
@@ -1015,18 +1021,6 @@ function nodeEquals(
   return self.eq(operand(otherValue));
 }
 
-/** Walk up the QueryBuilderObject chain to find a query context *name* (for `{@ctx}`). */
-function findContextName(qbo: QueryBuilderObject): string | undefined {
-  let current: QueryBuilderObject | undefined = qbo;
-  while (current) {
-    if (isLinkedInstance(current, QueryShape) && (current.originalValue as any)?.__queryContextName) {
-      return (current.originalValue as any).__queryContextName;
-    }
-    current = current.subject as QueryBuilderObject | undefined;
-  }
-  return undefined;
-}
-
 /**
  * A wrapper for inline `.where()` on primitives that produces alias-based expressions.
  * When `p.hobby.where(h => h.equals('Jogging'))` is called, `h` should reference
@@ -1054,7 +1048,7 @@ function wrapWithExpressionProxy<T>(qp: QueryPrimitive<T>): QueryPrimitive<T> {
   return new Proxy(qp, {
     get(target, key, receiver) {
       if (typeof key === 'string' && EXPRESSION_METHODS.has(key)) {
-        const segments = FieldSet.collectPropertySegments(target);
+        const segments = FieldSet.segmentsFromStart(target);
         // Only intercept if we have valid property segments to trace
         if (segments.length > 0) {
           // Use toExpressionNode so a context property as the *self* of an
@@ -1554,6 +1548,9 @@ export class QueryShape<
     if (!nodeShapeEquals(shape.shape, this.originalValue.nodeShape)) {
       const newOriginal = createShapeTarget(shape as any, this.originalValue.id);
       castFrom.set(newOriginal, castFrom.get(this.originalValue) ?? this.originalValue);
+      // A cast query context is still that context.
+      const {__queryContextName, __queryContextId} = this.originalValue as any;
+      if (__queryContextName !== undefined) Object.assign(newOriginal, {__queryContextName, __queryContextId});
       const cast = QueryShape.create(newOriginal, this.property, this.subject as any);
       // An inline filter before the cast (`p.bestFriend.where(…).as(Employee)`) stays on the segment.
       cast.wherePath = this.wherePath;

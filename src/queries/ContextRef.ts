@@ -86,3 +86,15 @@ export function resolvedId(ref: NodeReferenceValue): string {
   if (!ref.id && isLinkedInstance(ref, PendingQueryContext)) throw new UnresolvedContextError(ref.contextName);
   return ref.id;
 }
+
+/**
+ * `ref`, unless it is a path (`getQueryContext('user').bestFriend`): that has no id, and a query
+ * whose target is lost reads or writes other nodes. A context itself has its id and passes.
+ */
+export function targetRef<T extends NodeReferenceValue>(ref: T): T {
+  const {property} = ref as {property?: {label: string}};
+  if (property?.label !== undefined) {
+    throw new Error(`"${property.label}" of a query context is no target: a query's target is an id or a query context itself.`);
+  }
+  return ref;
+}
