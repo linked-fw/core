@@ -210,7 +210,7 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (2659 tests, 8935 assertions)`, with `1066 cases produce the same JSON, 199 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
+- PHPUnit: `OK (2670 tests, 8979 assertions)`, with `1066 cases produce the same JSON, 199 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
 
 Against the contract's reference server, which runs core's SPARQL store:
 
@@ -435,6 +435,8 @@ Core writes something for each of these, but not what was asked, or something th
 | 117 | Syncs | The trial of what a store infers from | Always done, once for each dataset object | An option to leave it out | The contract does not want it left out by default, and it takes six small queries |
 | 118 | Syncs | `dropOrphans` without an ontology of one's own | Refused, as for shapes | Drop them all | Nearly always the registration was forgotten |
 | 119 | Syncs | The class hierarchy in memory | None | Fill one, as core does | Nothing here would read it |
+| 120 | Data | When wrong data is refused | When the query is sent or written, with the line where it was given | At `create()` | As in core; a transaction can only end by a query that reaches it |
+| 121 | Data server | How to tell that a write may have been carried out | `$outcomeUnknown` on `QueryException`, the base of what a store, a commit and a transaction throw | A type of its own | It goes along when one exception wraps another, and the type can still say what went wrong |
 
 ### Limits
 

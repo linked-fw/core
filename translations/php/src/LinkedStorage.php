@@ -137,7 +137,13 @@ final class LinkedStorage
             if ($transaction->state() === TransactionState::Open) {
                 $transaction->commit();
             } elseif ($transaction->failure() !== null) {
-                throw new TransactionEndedException(\sprintf('A query of the transaction failed, and the function returned as if it had not. The transaction %s.', $transaction->outcome()), previous: $transaction->failure());
+                $failure = $transaction->failure();
+
+                throw new TransactionEndedException(
+                    \sprintf('A query of the transaction failed, and the function returned as if it had not. The transaction %s.', $transaction->outcome()),
+                    previous: $failure,
+                    outcomeUnknown: $failure instanceof QueryException && $failure->outcomeUnknown && $transaction->state() !== TransactionState::RolledBack,
+                );
             }
 
             return $result;

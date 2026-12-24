@@ -20,8 +20,8 @@ class RemoteDatasetException extends QueryException
         public readonly int $status,
         public readonly ?string $errorCode = null,
         public readonly ?string $detail = null,
-        public readonly bool $outcomeUnknown = false,
+        bool $outcomeUnknown = false,
     ) {
-        parent::__construct($message);
+        parent::__construct($message, outcomeUnknown: $outcomeUnknown);
     }
 }

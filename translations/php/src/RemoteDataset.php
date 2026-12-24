@@ -48,6 +48,8 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     /** Statuses with which something between says that it got no answer from the server. */
     private const BETWEEN = [408, 502, 504, 524];
 
+    private const MAYBE_DONE = 'It may have been carried out all the same.';
+
     private const OF_THE_CONNECTION = ['host', 'content-length', 'transfer-encoding', 'connection', 'expect', 'te', 'trailer', 'upgrade'];
 
     /** Something shorter guards nothing, and is part of many words. */
@@ -167,6 +169,9 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
         } catch (RemoteDatasetUnauthorizedException|RemoteDatasetUnreachableException $error) {
             throw $error;
         } catch (RemoteDatasetException $error) {
+            if ($error->outcomeUnknown) {
+                throw $error;
+            }
             $code = $error->errorCode ?? (\in_array($error->status, [404, 501], true) ? 'unsupported-query-kind' : '');
             if (!\in_array($code, self::GRAPH_REFUSALS, true)) {
                 throw $error;
@@ -237,21 +242,27 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
                 $this->url,
                 $method,
                 self::hiding($secrets, $error->getMessage()),
-                $isUnknown ? '. It may have been carried out all the same.' : '',
+                $isUnknown ? '. ' . self::MAYBE_DONE : '',
             ), $this->url, 0, outcomeUnknown: $isUnknown);
         }
         [$answer, $problem] = self::decode($response->body);
         $code = \is_array($answer) && \is_string($answer['code'] ?? null) ? self::hiding($secrets, $answer['code']) : null;
         $detail = \is_array($answer) && \is_string($answer['error'] ?? null) ? self::hiding($secrets, $answer['error']) : null;
-        // A failure without a word of the data server is that of something between, which may have passed the query on.
-        $isUnknown = $isWrite && (\in_array($response->status, self::BETWEEN, true) || $response->status < 300 || $response->status >= 500 && $code === null && $detail === null);
+        // A failure without the words of the data server is that of something between, which may have passed the query on.
+        // 501 for a query on a whole graph says that there is no such method.
+        $isUnknown = $isWrite && match (true) {
+            \in_array($response->status, self::BETWEEN, true), $response->status < 300 => true,
+            $response->status === 501 && $code === null => $method !== 'graphQuery',
+            default => $response->status >= 500 && $detail === null,
+        };
+        $maybeDone = $isUnknown ? '. ' . self::MAYBE_DONE : '';
         if ($response->status >= 200 && $response->status < 300) {
             if ($problem === null) {
                 return $answer;
             }
             // Core says so of a ping.
             $problem = $method === 'ping' && $problem === self::NOTHING ? 'a body that is not JSON' : $problem;
-            $message = \sprintf('RemoteDataset: the data server at %s answered %s with %s', $this->url, $method, $problem);
+            $message = \sprintf('RemoteDataset: the data server at %s answered %s with %s%s', $this->url, $method, $problem, $maybeDone);
 
             throw $method === 'ping'
                 ? new RemoteDatasetUnreachableException($message, $this->url, $response->status)
@@ -259,12 +270,13 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
         }
         $words = $detail ?? self::hiding($secrets, \is_string($answer) && $answer !== '' ? $answer : $response->reason);
         $message = \sprintf(
-            'RemoteDataset: the data server at %s answered %s with %d%s%s',
+            'RemoteDataset: the data server at %s answered %s with %d%s%s%s',
             $this->url,
             $method,
             $response->status,
             $code === null ? '' : " ($code)",
-            $words === '' ? '' : ': ' . $words,
+            $words === '' ? '' : ': ' . ($isUnknown ? rtrim($words, '.') : $words),
+            $maybeDone,
         );
         $class = match (true) {
             $response->status === 401 || $response->status === 403 => RemoteDatasetUnauthorizedException::class,

@@ -96,7 +96,7 @@ final class StoringTest extends TestCase
             ['integer' => Expr::firstDefined(1, 2)],
         ] as $data) {
             try {
-                DeclaredClosed::update($data)->for('urn:a');
+                DeclaredClosed::update($data)->for('urn:a')->toJson();
                 self::fail('It was made.');
             } catch (ValidationException $error) {
                 self::assertStringContainsString('takes no value on this shape', $error->getMessage());

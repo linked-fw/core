@@ -539,14 +539,14 @@ Book::create([
 ])->withId($book)->exec();
 ```
 
-Data is checked against the shape before anything is sent. A `ValidationException` has everything that is wrong with it in
+Data is checked against the shape when the query is sent, or written with `toJson()`, and what is wrong is never sent. A `ValidationException` has everything that is wrong with it in
 `$violations`:
 
 ```php
 use Linked\Exception\ValidationException;
 
 try {
-    Book::create(['title' => '', 'isbn' => '12-34', 'author' => ['name' => 'Moa Berg']]);
+    Book::create(['title' => '', 'isbn' => '12-34', 'author' => ['name' => 'Moa Berg']])->exec();
 } catch (ValidationException $error) {
     echo $error->getMessage();
 }
@@ -619,6 +619,9 @@ It is committed when the function returns and rolled back when it throws. `Linke
 
 - **Only a query that is given the transaction is in it.** One that is not, `->exec()`, goes to the store at once and stays there.
   Inside the function of `transaction()` that is a warning, once; after `begin()` nothing can tell.
+- **A query that fails ends it**, also when you catch the exception: everything is rolled back, and `commit()` is refused. So does
+  one with data that is not valid, though it is never sent. Only a context without a value leaves it open. A mistake in the
+  closure of a `where()` or `select()` is thrown before there is a query to send, so do not catch that one and go on.
 - Over several stores each has its own, and one may fail to commit after another has: the exception says so.
 - A store that has no transactions carries out each query at once, and nothing can be rolled back there. That is a warning
   (`E_USER_WARNING`), and `$transaction->warnings()` has it too. When it is rolled back after a write there, its state is
@@ -656,8 +659,10 @@ number, no list where there has to be one, or another node than the one asked fo
   when it matters.
 - **An update or delete of many nodes** does not say which they were. `$count` of `deleteWhere()` and `deleteAll()` is 0 when the
   server does not say how many.
-- **A write without an answer may have been carried out.** When the connection breaks after the query was sent, or a gateway
-  gives up waiting (408, 502, 504, 524), the exception has `$outcomeUnknown` set to true and says so. Look before you send it again.
+- **A write without an answer may have been carried out.** When the connection breaks after the query was sent, a gateway
+  gives up waiting (408, 502, 504, 524), or something before the server answers in its place with another 5xx, the exception has
+  `$outcomeUnknown` set to true and says so. A write that fails with a `RemoteDatasetException` without it was not carried out. `commit()` and
+  `LinkedStorage::transaction()` give it too: catch a `QueryException`, which always has it. Look before you send it again.
 
 ## Stores
 

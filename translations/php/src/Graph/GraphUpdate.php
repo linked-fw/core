@@ -83,6 +83,8 @@ final class GraphUpdate extends Update
     /** @internal */
     protected function encode(): JsonObject
     {
+        $this->refuseMistake();
+
         return GraphEnvelope::write(
             isset($this->change['content']) ? 'graph_replace' : 'graph_patch',
             $this->target,

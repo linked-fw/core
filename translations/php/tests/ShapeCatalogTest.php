@@ -85,7 +85,7 @@ final class ShapeCatalogTest extends TestCase
         self::assertStringEndsWith('"fields":["team"]}', Select::of($task)->select(FieldSet::for($task, ['team']))->toJson());
         $this->expectException(LinkedException::class);
         $this->expectExceptionMessage('The catalog "draft" has no shape https://acme.example/shape/Unknown.');
-        Create::of($task)->set(['title' => 'a', 'team' => ['name' => 'x']]);
+        Create::of($task)->set(['title' => 'a', 'team' => ['name' => 'x']])->toJson();
     }
 
     #[Test]

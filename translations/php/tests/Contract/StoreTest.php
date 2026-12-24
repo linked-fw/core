@@ -140,7 +140,9 @@ final class StoreTest extends TestCase
             if ($error instanceof UnresolvedContextException) {
                 self::assertStringContainsString('"' . $error->contextName . '"', $step['error']['message'] ?? '');
             } elseif (isset($step['error']['message'])) {
-                self::assertSame($step['error']['message'], $error->getMessage());
+                // Core does not say it of a write whose outcome is unknown.
+                $maybeDone = $error instanceof RemoteDatasetException && $error->outcomeUnknown ? '. It may have been carried out all the same.' : '';
+                self::assertSame($step['error']['message'] . $maybeDone, $error->getMessage());
             } else {
                 self::assertStringStartsWith(($step['error']['messageStart'] ?? '?') . ': ', $error->getMessage());
             }

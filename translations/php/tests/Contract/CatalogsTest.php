@@ -108,6 +108,7 @@ final class CatalogsTest extends TestCase
         $what = json_encode($step, \JSON_THROW_ON_ERROR);
         try {
             $result = $this->perform($step, $stores);
+            $result = $result instanceof Query ? $result->toJson() : $result;
         } catch (LinkedException $error) {
             self::assertArrayHasKey('error', $step, $what . $error);
 
@@ -122,7 +123,7 @@ final class CatalogsTest extends TestCase
             }
         }
         $expected = $step['wire'] ?? $step['value'] ?? null;
-        self::assertSame($expected, $result instanceof Query ? $result->toJson() : $result, $what);
+        self::assertSame($expected, $result, $what);
     }
 
     /**

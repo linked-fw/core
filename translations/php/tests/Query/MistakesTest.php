@@ -77,7 +77,7 @@ final class MistakesTest extends TestCase
         yield 'some fields named and some not' => [static fn() => Person::select(static fn($p) => [$p->name, 'n' => $p->friends->size()]), 'Name them all, or none'];
         yield 'a field called id' => [static fn() => Person::select(static fn($p) => ['id' => $p->name]), 'cannot be called "id"'];
         yield 'a field called id, of related nodes' => [static fn() => Person::select(static fn($p) => $p->friends->select(fn($f) => ['id' => $f->name])), 'cannot be called "id"'];
-        yield 'a text for a number, in data' => [static fn() => Weighed::create(['weight' => 'heavy']), 'Weighed.weight takes a number, not "heavy"'];
+        yield 'a text for a number, in data' => [static fn() => Weighed::create(['weight' => 'heavy'])->toJson(), 'Weighed.weight takes a number, not "heavy"'];
         yield 'a text for a number' => [static fn() => Metric::select()->where(static fn($m) => $m->count->equals('7')), 'Metric.count', 'takes a number, not "7"']; // @phpstan-ignore argument.type
         yield 'a text for a number, in a list' => [static fn() => Metric::select()->where(static fn($m) => $m->count->oneOf([7, '8'])), 'takes a number, not "8"']; // @phpstan-ignore argument.type
         yield 'a number for a text' => [static fn() => Person::select()->where(static fn($p) => $p->name->gt(7)), 'takes a string, not int'];
@@ -123,7 +123,7 @@ final class MistakesTest extends TestCase
         yield 'a negative limit' => [static fn() => Person::select(fn($p) => $p->name)->limit(-1), 'limit() takes a number of 0 or more'];
         yield 'a negative offset' => [static fn() => Person::select(static fn($p) => $p->friends->select(fn($p) => $p->name)->offset(-1)), 'offset() takes a number of 0 or more'];
         yield 'an unknown direction' => [static fn() => Person::select(fn($p) => $p->name)->orderBy(fn($p) => $p->name, 'down'), 'ASC or DESC, not "down"'];
-        yield 'data without names' => [static fn() => self::call(Person::class, 'create', ['Moa']), "['name' => …]"];
+        yield 'data without names' => [static fn() => Person::create(['Moa'])->toJson(), "['name' => …]"]; // @phpstan-ignore argument.type
         yield 'NAN' => [static fn() => Metric::select(fn($p) => $p->count)->where(fn($p) => $p->count->equals(\NAN)), 'Metric.count (a number)'];
         yield 'a boolean property after a condition' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->name->equals('Moa')->and($p->isRealPerson)), '"isRealPerson" alone is no condition', '->equals(true)'];
         yield 'a boolean property after "or"' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->isRealPerson->not()->or($p->isRealPerson)), '->equals(true)'];
@@ -141,13 +141,13 @@ final class MistakesTest extends TestCase
         yield 'nodes to delete, then others' => [static fn() => Person::delete('urn:a')->nodes('urn:b'), 'already says which nodes to delete'];
         yield 'nodes to delete, then all' => [static fn() => Person::delete('urn:a')->all(), 'already says which nodes to delete'];
         yield 'all nodes to delete, then some' => [static fn() => Person::deleteAll()->nodes('urn:a'), 'already says which nodes to delete'];
-        yield 'a number for a string without a datatype' => [static fn() => PlainString::create(['text' => 5]), 'PlainString.text takes a string, not 5'];
+        yield 'a number for a string without a datatype' => [static fn() => PlainString::create(['text' => 5])->toJson(), 'PlainString.text takes a string, not 5'];
         yield 'the number of values of a context' => [static fn() => self::call(QueryContext::get('user', Person::class)->friends, 'count'), 'the context "user" has no method count()'];
         yield 'the number of values of a context as a field' => [static fn() => Person::select(static fn($p) => ['n' => QueryContext::get('user', Person::class)->friends->size()]), 'cannot be selected or sorted by'];
         yield 'content of another type' => [static fn() => self::call(Content::class, 'of', ['text' => '', 'mediaType' => 'text/plain']), 'text/turtle or application/n-triples'];
         yield 'an empty patch' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', []), 'needs what to insert'];
         yield 'a patch of something else' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', ['add' => Content::turtle('')]), "['insert' =>"];
-        yield 'a loop as a set of nodes' => [static fn() => Person::create(['friends' => (static fn() => yield new Node('urn:a'))()]), 'Person.friends does not take Generator'];
+        yield 'a loop as a set of nodes' => [static fn() => Person::create(['friends' => (static fn() => yield new Node('urn:a'))()])->toJson(), 'Person.friends does not take Generator'];
         yield 'an answer that is no number' => [static fn() => Person::count(new RecordingDataset('"many"')), 'A count is a number of 0 or more'];
         yield 'no dataset' => [static fn() => Person::count(), 'LinkedStorage::setDefaultDataset($dataset)'];
     }
@@ -156,7 +156,7 @@ final class MistakesTest extends TestCase
     public function a_validation_error_tells_everything_at_once(): void
     {
         try {
-            Declared::create(['integer' => 'x', 'colour' => 'green']);
+            Declared::create(['integer' => 'x', 'colour' => 'green'])->toJson();
             self::fail('Nothing was thrown.');
         } catch (ValidationException $error) {
             self::assertSame([
@@ -166,6 +166,28 @@ final class MistakesTest extends TestCase
                 'Declared.tags is required, and not given.',
             ], $error->violations);
         }
+    }
+
+    /** So that a transaction it is sent in hears of it. */
+    #[Test]
+    public function wrong_data_is_refused_when_the_query_is_sent(): void
+    {
+        $wrong = Declared::create(['colour' => 'green'])->withId('urn:a');
+        $line = __LINE__ - 1;
+        $dataset = new RecordingDataset();
+        foreach ([static fn() => $wrong->exec($dataset), static fn() => $wrong->toJson()] as $send) {
+            try {
+                $send();
+                self::fail('Nothing was thrown.');
+            } catch (ValidationException $error) {
+                self::assertContains([__FILE__, $line], array_map(static fn(array $frame) => [$frame['file'] ?? '', $frame['line'] ?? 0], $error->getTrace()));
+            }
+        }
+        self::assertSame([], $dataset->sent);
+        self::assertStringContainsString('"Moa"', Person::update(['nmae' => 'Moa'])->set(['name' => 'Moa'])->for('urn:a')->toJson());
+
+        $this->expectExceptionMessage('has no property "nmae"');
+        DraftGraph::update(['nmae' => 'x'])->for('urn:g')->replaceContent(Content::turtle(''))->toJson();
     }
 
     #[Test]

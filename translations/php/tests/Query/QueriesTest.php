@@ -345,7 +345,7 @@ final class QueriesTest extends TestCase
             static fn() => Person::update(static fn($p) => ['bestFriend' => ['id' => $p->name]]),
         ] as $write) {
             try {
-                $write();
+                $write()->toJson();
                 self::fail('Nothing was thrown.');
             } catch (\Error|QueryException $error) {
                 self::assertMatchesRegularExpression('/could not be converted to string|An id is an IRI/', $error->getMessage());

@@ -6,7 +6,6 @@ namespace Linked\Query;
 
 use Linked\Dataset;
 use Linked\Encoding\MutationEncoder;
-use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\NodeData;
@@ -28,14 +27,8 @@ use Linked\Transaction;
  */
 class Create extends Query
 {
-    protected ?NodeData $data = null;
-
-    /**
-     * @internal
-     *
-     * @param NodeShape<TShape> $shape
-     */
-    final public function __construct(protected readonly NodeShape $shape) {}
+    /** @use GivenData<TShape> */
+    use GivenData;
 
     /**
      * @template T of Shape
@@ -60,17 +53,15 @@ class Create extends Query
      */
     public function set(array|\Closure $data): static
     {
-        $read = MutationData::read($data, $this->shape);
-        $this->check($read);
-        $next = clone $this;
-        $next->data = $read;
-
-        return $next;
+        return $this->given($data);
     }
 
     /** The IRI of the new node, exactly as given: for a prefixed name, `Node::of('ex:moa')`. Without it, the store makes one. */
     public function withId(NodeReference|string $id): static
     {
+        if ($this->mistake !== null) {
+            return $this;
+        }
         $next = clone $this;
         $next->data = $this->requireData()->withId($id instanceof NodeReference ? $id->iri() : $id);
 
@@ -109,11 +100,5 @@ class Create extends Query
     protected function check(NodeData $data): void
     {
         Validator::check($data, isComplete: true);
-    }
-
-    /** @internal */
-    final protected function requireData(): NodeData
-    {
-        return $this->data ?? throw new QueryException('This create has no data yet. Give it with set([…]).');
     }
 }

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Linked\Tests;
 
+use Linked\Exception\LinkedException;
 use Linked\Exception\QueryException;
 use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\RemoteDatasetUnreachableException;
 use Linked\Exception\TransactionEndedException;
+use Linked\Graph\DraftGraph;
 use Linked\Http\Psr18Transport;
 use Linked\LinkedStorage;
+use Linked\Query\Query;
 use Linked\RemoteDataset;
 use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\People\Metric;
@@ -127,6 +130,7 @@ final class TransactionTest extends TestCase
             self::fail('It was committed.');
         } catch (QueryException $error) {
             self::assertStringContainsString("it is not known whether it was in RemoteDataset {$server->url()}", $error->getMessage());
+            self::assertTrue($error->outcomeUnknown);
         }
         self::assertSame(TransactionState::Failed, $transaction->state());
     }
@@ -215,6 +219,94 @@ final class TransactionTest extends TestCase
         $this->expectException(TransactionEndedException::class);
         $this->expectExceptionMessage('ended without a commit, and what it wrote to');
         $transaction->commit();
+    }
+
+    /** @return iterable<string, array{\Closure(): Query, \Closure(): Query}> */
+    public static function invalid(): iterable
+    {
+        $good = static fn() => Person::create(['name' => 'Moa']);
+        yield 'a value of another type' => [$good, static fn() => Person::create(['name' => 7])];
+        yield 'a property that is not there' => [$good, static fn() => Person::update(['nmae' => 'Moa'])->for('urn:a')];
+        yield 'an upsert without a node' => [$good, static fn() => Person::upsert(['name' => 'Moa'])];
+        yield 'a delete without a node' => [$good, static fn() => Person::delete([])];
+    }
+
+    /**
+     * @param \Closure(): Query $good
+     * @param \Closure(): Query $bad
+     */
+    #[Test]
+    #[DataProvider('invalid')]
+    public function a_query_that_is_not_valid_ends_it(\Closure $good, \Closure $bad): void
+    {
+        LinkedStorage::setDefaultDataset($dataset = new RecordingDataset('{"id":"urn:a"}'));
+        $transaction = LinkedStorage::begin();
+        $good()->exec($transaction);
+        try {
+            $bad()->exec($transaction);
+            self::fail('It was sent.');
+        } catch (LinkedException) {
+        }
+        self::assertSame(TransactionState::RolledBack, $transaction->state());
+        self::assertCount(1, $dataset->sent);
+        self::assertSame(['begin t1', 'rollback t1'], $dataset->transactions);
+        try {
+            LinkedStorage::transaction(static function (Transaction $transaction) use ($good, $bad): void {
+                $good()->exec($transaction);
+                try {
+                    $bad()->exec($transaction);
+                } catch (LinkedException) {
+                }
+            });
+            self::fail('It was committed.');
+        } catch (TransactionEndedException $error) {
+            self::assertFalse($error->outcomeUnknown);
+        }
+        $this->expectException(TransactionEndedException::class);
+        $transaction->commit();
+    }
+
+    /** @return iterable<string, array{array{status: int, body: string}, bool}> */
+    public static function failedWrites(): iterable
+    {
+        yield 'the server is busy' => [['status' => 503, 'body' => '{"error":"busy"}'], false];
+        yield 'something before it is' => [['status' => 503, 'body' => 'busy'], true];
+        yield 'JSON of something else' => [['status' => 503, 'body' => '{"message":"busy"}'], true];
+        yield 'a code and no words' => [['status' => 500, 'body' => '{"code":"x"}'], true];
+        yield 'a gateway, in the words of the server' => [['status' => 504, 'body' => '{"error":"late"}'], true];
+        yield 'a refusal' => [['status' => 409, 'body' => 'no'], false];
+    }
+
+    /** @param array{status: int, body: string} $answer */
+    #[Test]
+    #[DataProvider('failedWrites')]
+    public function a_write_that_failed_says_whether_it_may_be_done(array $answer, bool $isUnknown): void
+    {
+        $server = new Server();
+        $dataset = new RemoteDataset($server->url());
+        $server->answer($answer, $answer, ['status' => 200, 'body' => '{"ok":true}'], $answer);
+        foreach ([Person::create(['name' => 'Moa']), DraftGraph::delete('urn:g')] as $write) {
+            try {
+                $write->exec($dataset);
+                self::fail('It was done.');
+            } catch (RemoteDatasetException $error) {
+                self::assertSame([$isUnknown, $isUnknown], [$error->outcomeUnknown, str_contains($error->getMessage(), 'may have been carried out')], $error->getMessage());
+            }
+        }
+
+        // The same from a function that keeps the error to itself, in a store without transactions.
+        LinkedStorage::setDefaultDataset($dataset);
+        try {
+            @LinkedStorage::transaction(static function (Transaction $transaction): void {
+                try {
+                    Person::create(['name' => 'Moa'])->exec($transaction);
+                } catch (RemoteDatasetException) {
+                }
+            });
+            self::fail('It was committed.');
+        } catch (TransactionEndedException $error) {
+            self::assertSame($isUnknown, $error->outcomeUnknown);
+        }
     }
 
     #[Test]

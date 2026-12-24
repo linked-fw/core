@@ -110,12 +110,12 @@ final class AnswersTest extends TestCase
 
         foreach ([
             fn() => Person::create(['bestFriend' => $dog]),
-            fn() => Person::update(['friends' => ['add' => $dog]]),
+            fn() => Person::update(['friends' => ['add' => $dog]])->for('urn:a'),
             fn() => Person::create(['friends' => [$person, $dog]]),
             fn() => Person::create(['bestFriend' => QueryContext::get('pet', Dog::class)]),
         ] as $number => $write) {
             try {
-                $write();
+                $write()->toJson();
                 self::fail("Number $number was made.");
             } catch (QueryException $error) {
                 self::assertStringContainsString('are of shape Person, and this node is a Dog', $error->getMessage());

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Linked;
 
 use Linked\Exception\QueryException;
-use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\TransactionEndedException;
 use Linked\Exception\UnresolvedContextException;
 use Linked\Query\Create;
@@ -23,8 +22,8 @@ use Linked\Text\Printable;
  * Each dataset it reaches has a transaction of its own. One that has none runs the queries directly, and with
  * two datasets the whole is not atomic; of both PHP gives a warning.
  *
- * A query that fails rolls everything back. One with a context that has no value yet was not sent, and leaves the
- * transaction open.
+ * A query that fails rolls everything back, also one with data that is not valid, which is never sent. Only one with a
+ * context that has no value yet leaves the transaction open.
  */
 final class Transaction
 {
@@ -94,7 +93,7 @@ final class Transaction
                 $dataset->commit($id);
             } catch (\Throwable $error) {
                 $this->failure = $error;
-                $isUnknown = $error instanceof RemoteDatasetException && $error->outcomeUnknown;
+                $isUnknown = $error instanceof QueryException && $error->outcomeUnknown;
                 $this->state = match (true) {
                     $committed !== [] || $this->kept !== [] => TransactionState::Failed,
                     $isUnknown => TransactionState::Unknown,
@@ -110,7 +109,7 @@ final class Transaction
                     implode(', ', $committed),
                     Dispatch::nameOf($dataset),
                     rtrim($error->getMessage(), '.'),
-                ), previous: $error);
+                ), previous: $error, outcomeUnknown: $isUnknown);
             }
             $committed[] = Dispatch::nameOf($dataset);
         }
@@ -179,7 +178,7 @@ final class Transaction
         try {
             return Dispatch::to($dataset, $query);
         } catch (\Throwable $error) {
-            if (!$error instanceof RemoteDatasetException || !$error->outcomeUnknown) {
+            if (!$error instanceof QueryException || !$error->outcomeUnknown) {
                 $this->kept = $before;
             }
 

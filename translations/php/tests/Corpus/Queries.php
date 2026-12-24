@@ -36,7 +36,7 @@ final class Queries
     public static function run(string $id, Dataset|Transaction|null $to, ?\Closure $between = null): mixed
     {
         static $cases = null;
-        $cases ??= self::written('cases');
+        $cases ??= [...self::written('cases'), ...self::written('refused')];
         \assert(\is_array($cases) && ($cases[$id] ?? null) instanceof \Closure);
         $query = $cases[$id]();
         if ($between !== null) {

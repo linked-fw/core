@@ -7,6 +7,7 @@ namespace Linked\Ontology;
 use Linked\Dataset;
 use Linked\DatasetWithRoot;
 use Linked\Dispatch;
+use Linked\Exception\QueryException;
 use Linked\Graph\ClassAxioms;
 use Linked\Graph\Content;
 use Linked\Graph\NamedGraph;
@@ -101,7 +102,14 @@ final class InferenceProbe
                 return null;
             }
             $hasAxiom = true;
-            $this->axiom('add');
+            try {
+                $this->axiom('add');
+            } catch (QueryException $error) {
+                // Refused, there is nothing to take back.
+                $hasAxiom = $error->outcomeUnknown;
+
+                throw $error;
+            }
 
             return $this->finds('default') ? ', but from the default graph' : '';
         } finally {
