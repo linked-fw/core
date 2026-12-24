@@ -1,8 +1,8 @@
 ---
 summary: >
-  `translations/python/`: a typed Python library that declares shapes as classes, writes the queries
-  of core as identical wire JSON, and lists, prints, hashes and syncs shapes as core does. Every case
-  of contract 1.10.4 passes, apart from 13 refusals that cannot be written in Python.
+  `translations/python/`: a typed Python library that reads like core: shapes with restrictions,
+  ontology modules, queries as functions with core's JSON, routing over datasets, the store of a data
+  server, typed results, datasets from a file, and shape catalogs. Ontology sync is not in it.
 packages: [core]
 ---
 
@@ -12,36 +12,129 @@ packages: [core]
 
 ### Summary
 
-Python developers can declare SHACL shapes as classes, write every query of core's DSL with the same JSON on the wire, and sync the shapes to a store. Class attributes are the query language, as in SQLAlchemy:
+`@_linked/core` for Python: the same shapes, the same queries, the same JSON on the wire, and any data server of `@_linked/server` answers it. An app looks like this. It is `examples/office`, which the tests run against two servers.
+
+The terms of an ontology are in a file of their own:
 
 ```python
-Person.select(Person.name, Person.friends.name).where(
-    (Person.name == "Semmy") & (Person.hobby == "Go")
-)
+# examples/office/ontologies/billing.py
+NAMESPACE = "https://acme.example.org/ont/billing/"
+ns = create_name_space(NAMESPACE)
 
-sync_shapes(store)  # or: await aio.sync_shapes(store)
+Invoice = ns("Invoice")
+InvoiceLine = ns("InvoiceLine")
+
+number = ns("number")
+status = ns("status")
 ```
 
-Python 3.11 to 3.14, no dependencies, typed. Nothing is published, and this adds nothing outside `translations/python/` but its workflow. It builds on the contract in `translations/contract/`.
+Shapes are classes, with what their data must be like:
+
+```python
+# examples/office/shapes.py
+class Person(Shape, target_class=schema.Person):
+    """Someone the office knows."""
+
+    name: One[str] = literal_property(path=schema.name, required=True, max_length=80)
+    email: One[str] = literal_property(path=schema.email, pattern=r"^[^@\s]+@[^@\s]+$")
+    birth_date: One[date] = literal_property(path=schema.birthDate)
+    homepage: One[Node] = object_property(path=schema.url, node_kind=shacl.IRI)
+    nationality: One[Node] = object_property(path=schema.nationality, class_=schema.Country)
+    knows: Many[Person] = object_property(path=schema.knows)
+
+
+class InvoiceLine(Shape, target_class=billing.InvoiceLine, dependent=True):
+    """What an invoice asks money for. It is deleted with its invoice."""
+
+    description: One[str] = literal_property(path=billing.description, min_length=3, max_length=200)
+    quantity: One[int] = literal_property(path=billing.quantity, min_inclusive=1, max_inclusive=999)
+    price: One[Decimal] = literal_property(path=billing.price, required=True, min_exclusive=0)
+
+
+class Invoice(Shape, target_class=billing.Invoice):
+    """An invoice to one person."""
+
+    number: One[str] = literal_property(path=billing.number, required=True, pattern=r"^INV-\d{4}$")
+    status: One[Literal["draft", "sent", "paid"]] = literal_property(path=billing.status)
+    customer: One[Person] = object_property(path=billing.customer, required=True)
+    lines: Many[InvoiceLine] = object_property(path=billing.line, contains=True, min_count=1)
+```
+
+People are in one store, invoices in another. Where those are is in `linked.datasets.json`:
+
+```python
+# examples/office/stores.py
+def connect() -> None:
+    stores = load_stores(CONFIG)
+    LinkedStorage.set_default_dataset(stores["people"])
+    LinkedStorage.set_dataset_for_shapes(stores["billing"], Invoice, InvoiceLine)
+```
+
+A query goes to the store of its shape, and gives instances of it. Editors, mypy and pyright know `p`:
+
+```python
+# examples/office/__main__.py
+    people = (
+        Person.select(lambda p: [p.name, p.birth_date, p.knows.name])
+        .where(lambda p: p.knows.some(lambda k: k.name.equals("Semmy")))
+        .order_by(lambda p: p.name)
+        .exec()  # goes to the store of people
+    )
+    for person in people:
+        # A `Person`: `birth_date` is a date or None, `knows` a list of `Person`.
+        names = [friend.name for friend in person.knows]
+        print(person.name, person.birth_date, names)
+```
+
+What it sends is what core sends:
+
+```python
+from office.shapes import Person
+
+(
+    Person.select(lambda p: [p.name, p.birth_date, p.knows.name])
+    .where(lambda p: p.knows.some(lambda k: k.name.equals("Semmy")))
+    .order_by(lambda p: p.name)
+    .to_json()
+)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://acme.example.org/shape/acme-office/Person",
+  "fields": ["name", "birthDate", "knows.name"],
+  "where": {"knows.some": {"name": "Semmy"}},
+  "sortBy": [{"name": "ASC"}]
+}
+```
+
+Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothing outside `translations/python/` but its workflow. It builds on the contract in `translations/contract/`.
 
 ### Changes
 
-- `src/linked/`: shapes and metadata, the DSL, one immutable query model, one encoder with its own JSON writer.
-- `src/linked/` for shapes themselves: the registry, the shapes that shapes are stored with (`linked.metamodel`), Turtle, the hash, and syncing for datasets that answer at once and for asynchronous ones (`linked.aio`).
-- `tests/corpus/` and `tests/shapes_corpus/`: every case of the contract, written in this library. The suite fails when a case is missing.
-- `tests/test_silent_mistakes.py`: what would otherwise give another query than the one written.
-- `tests/`: metadata of all shapes, the contract lock, declarations, ergonomics, error messages, types, 102 combinations of features with core's own JSON, and 20 queries that only core's reader takes.
-- `README.md` (its examples run as a test) and `FEATURES.md` (checked against `features.json`).
-- `.github/workflows/translations-python.yml`: tests, mypy, pyright and ruff on Python 3.11 to 3.14.
+- **Queries are functions of the node**: `where(lambda p: p.name.equals("Semmy"))`, with core's names in `snake_case`. The operators `==`, `<`, `&`, `|` and `~` work too.
+- **Ontologies**: `linked.ontologies` has the terms core has, `create_name_space()` makes those of an app, and a package registers its ontologies with their data. Prefixes are the program's own.
+- **Running**: `query.exec()`, or `await query`. `LinkedStorage` sends a query to the dataset of its shape, and has transactions.
+- **`RemoteDataset`**: the store of a data server, on the standard library.
+- **Typed results**: a `Person`, a `date`, a `Decimal`. An answer that does not fit is an error that names the field.
+- **`load_stores()`** reads core's `linked.datasets.json`. **`ShapeCatalog`** holds other shapes under the same IRIs, for a server of several projects.
+- **Shapes** can be listed, hashed, written as Turtle and synced, as before.
 
 ### For reviewers
 
-- A second `.where()` adds to the first, on reads, updates and deletes, as SQLAlchemy does. In core it replaces the first. The JSON is that of one `.where()` with both conditions.
-- `disallowed()` does nothing for a property whose last declaration gives no `max_count`, because core does that and the hash depends on it. This library gives a warning.
+- A second `.where()` adds to the first, on updates and deletes too. In core it replaces the first.
+- `sync_shapes()` does not work through a data server, which refuses to replace a shape while keeping the references to it. The error and the README say so.
+- Not here: writing ontologies to a store, and reading a query back from its JSON.
 
 ### Verification
 
-`pytest`: 1806 passed. `mypy` (strict) and `pyright`: no errors. `ruff check` and `ruff format --check`: clean. The workflow runs the same on four Python versions.
+`pytest`, `mypy` (strict), `pyright`, `ruff check` and `ruff format --check` are clean on Python 3.11, and `pytest` passes on 3.12 to 3.14. The workflow runs all of them on the four versions.
+
+| Run | Tests |
+| --- | --- |
+| Pinned contract 1.10.4, as in the workflow | 1942 passed; the cases of the new layers are skipped |
+| The newer contract, with the cases of the new layers | 2321 passed |
 
 | Cases of contract 1.10.4 | Count |
 | --- | --- |
@@ -51,94 +144,79 @@ Python 3.11 to 3.14, no dependencies, typed. Nothing is published, and this adds
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
 | Shapes: registry, Turtle, hashes, syncing | 175 of 175 |
 
-The 46 sync cases run twice, with a dataset that answers at once and with an asynchronous one.
+`RemoteDataset` and the example run against local HTTP servers that check every request.
 
 ## Details
 
 ### Design
 
-- **One class per shape, three uses.** `Person` is the shape and the start of queries, `Person.name` a typed expression, `Person(name="Moa")` the description of a node to write. Type checkers see a relation as `type[Person]`, so completion works through any number of steps, without a plugin.
-- **Layers.** Metadata (`metadata.py`, `registry.py`) → DSL (`shape.py`, `expressions.py`, `relations.py`, `select.py`, …) → model (`_model.py`, frozen dataclasses) → encoder (`_encode.py`, `_json.py`). The DSL builds no JSON, and the encoder knows no DSL.
-- **A shape is stored as any other data.** `_shape_data.py` describes a shape as a `NodeShape(...)`, the way a user would describe a person. The data goes through the same checks and encoder as every create. `_turtle.py` and `_hash.py` read the same data, so the three cannot differ.
-- **Syncing is written once.** `sync.py` has the steps as generators that yield a query and get its answer. `linked` and `linked.aio` only differ in how they send it.
-- **Paths are rooted late.** `Person.name` inside `Employee.friends.any(...)` is followed again from the shape it is used on. That makes inherited attributes work, and an attribute of another shape an error.
-- **Datatypes from annotations.** `One[int]`, `One[date]` and the like give the XSD datatype. `str` gives none, as the shapes of core that have plain text state none; `datatype=xsd.string` adds it.
+- **The parameter of a function is a class.** `p` is typed `type[Person]`, whose attributes are descriptors: `p.name` is a text expression, `p.knows` a relation, on an instance they are the values. So a checker knows a path of any length without a plugin. `Person.name` outside a function is an error that names the right form.
+- **Layers.** Metadata (`metadata.py`, `registry.py`) → DSL (`shape.py`, `expressions.py`, `relations.py`, `select.py`, …) → model (`_model.py`, frozen dataclasses) → encoder (`_encode.py`, `_json.py`) → `LinkedStorage` (`storage.py`) → a `Dataset` → `_answers.py`. The DSL builds no JSON, the encoder knows no DSL, and an answer is read by the model of its query.
+- **A shape is stored as any other data.** `_shape_data.py` describes a shape as a `NodeShape(...)`, and it goes through the same checks and encoder as every create. `_turtle.py` and `_hash.py` read the same data, so the three cannot differ.
+- **An answer is not trusted.** Only what the query asked for is read, to the depth of the query. JSON that is nested too deep, values of another kind and numbers that do not fit are an `AnswerError`.
 
-### Decisions
+### Differences from core
 
-- **Conditions add up.** `.where(a).where(b)` is `.where(a & b)`. The case `select.builder/where-replaced` is written as the query that core ends up with. A target and a condition on one update or delete are refused in either order: core keeps the last and drops the other, which would write to other nodes. Two targets on one update or upsert are refused for the same reason. `update.bulk/one-after-where`, `one-after-one` and `all-after-one` are written as the query that core ends up with.
-- **The dataset interface stays one method.** `send(envelope)` answers a select with its rows. A sync needs no more.
-- **Graph content is `turtle(...)` or `ntriples(...)`**, which write the media type first. Content can also be a dictionary with the keys of the JSON, and keeps their order. Its keys and media type are checked at once; in core only the reader checks them.
-- **Three functions sync.** `sync_shapes()` does everything and gathers failures in an `ExceptionGroup`, so one bad shape does not stop the others. `plan_sync()` gives the tasks, to look first or show progress. `sync_shape()` writes one shape. Core gives functions to run in every case.
-- **A dataset that answers with a coroutine is refused** by the functions of `linked`, with the name of the right ones.
-- **`orphans="owned_namespaces"`** is core's `ownedNamespaces`.
-- **Patterns have the meaning they have in JavaScript**, down to UTF-16 units. `_patterns.py` translates them, with its own comparison of upper and lower case for the flag `i`, since `re.IGNORECASE` takes the Kelvin sign for a `k`. 150,000 random patterns, tried on 888,000 texts, gave the answers of Node wherever Python can run them, but for one text: Node finds `\B` inside a character of two UTF-16 units, also with the flag `u`. The few it cannot (`\p{L}`, a lookbehind of varying length, a reference to a group that does not exist) accept every value, with a warning. A reference to a group inside a repeated group can find another text than in Node; the README says so. The metadata, Turtle and hash have a pattern as JavaScript writes it.
-- **A group is tested by the value of a key** with `.having(lambda group: group.friend == node)`. A condition on a relation with several values would otherwise mean its members.
-- **Inside a condition on members a class attribute means the member.** Python cannot tell `Person.name` of the member from that of the outer node, and the README says what it means. In a `lambda` the two can be told apart. A path that is not of its parameter is written as core writes it in a select, refused in the condition of an update or delete, and refused everywhere when it would be compared with a node, where core fails. `Person.friends == Person.best_friend` is refused too: it read as a relation of the friend.
-- **A name in the result is there once.** Two fields that would have it, one of them named by hand, are refused.
-- **Properties that would be ignored are errors**: those of a base class that is no shape, those set after the class is made, and annotations without `prop(...)`.
-- **A property of a context needs the context to be set** when the query is written, as in core.
-- **Contexts are read when core reads them**: in `for_id()` and `for_ids()` at the call, in `change(remove=...)` when the JSON is written, elsewhere by the store. They belong to a thread or task, and `use_context()` sets them for a block.
-- **What is easily mistaken fails loudly**: a query, relation, condition or context used as a truth value, a loop over one, a mapping or bytes as data.
-- **A name in an annotation means the shape of its own module**, also when that is declared later and another module, or the library, has a shape of the same name. Two candidates in other modules are an error that asks for an import.
-- **Conditions on members combine in either order** (rule K-g). `(Person.name == "x") & Person.friends.any(...)` writes what `quantifier & condition` writes.
-- **A boolean property by itself is a condition only where core takes it**: first, negated, or after another one. Elsewhere it is refused, and the error names `== True` and `.is_(True)`. Core cannot read the bare form back in a condition.
-- **A computed value loses the casts of its paths only in expressions core's builder writes**; no reader finds such a property. Others with a cast are refused.
-- **A filter before a count** is left out where core has a case for it, `friends.where(...).size()`. With a step between, on a literal, or in a condition or computation, it is refused.
+| Decision | Why |
+| --- | --- |
+| An annotated class with class keywords, no `@linked_shape` decorator | A class cannot be forgotten to register, checkers know `p` from the annotation without a plugin, and a `target_class` in the body would be in the way of the property of that name. It reads as core's: `literal_property(path=..., required=True)`. |
+| The operators beside the methods | Python users expect them. The methods are the documented form, as `==` between texts is not checked by type checkers. |
+| Conditions add up; two targets on one write are refused | Core keeps the last and drops the other, which would write to other nodes. |
+| A function reads its own parameter only | The wire has no way to compare a member with the outer node. Core writes another query than the one meant. |
+| `exec()` and `await`, no promise | One library for both kinds of program. `await` runs the query in a thread, with the context variables of the task. |
+| `set_default_dataset()` sends nothing | `LinkedStorage.init()` asks the servers, when the program chooses. A transaction prepares its own store. |
+| Queries of one transaction run one after another | Threads can share one. |
+| Contexts belong to a thread or task | A server answers several users at once. `use_query_context()` sets them for a block. |
+| Results are instances; a dict of fields gives `Row` dicts | Named fields are of no shape. A property that was not asked for is an error, not `None`. |
+| A computed value in the echo of a write is `None` | The store does not say what it became. |
+| `204` or `null` for a list is an error | An empty list would pass for data. |
+| `RemoteDataset(headers=...)` | Core has one function for the whole program; here each store has its own. |
+| The name of a store in the config file is looked up, never imported | A file with settings should not choose code. A program gives its own kinds with `stores={...}`. |
+| `"config": null` is refused | It looks like a mistake; leaving it out is allowed. |
+| `ShapeCatalog` is a value: `draft[iri]` is a shape class | A query keeps its catalog by itself, also in another thread. The block `shape_catalog(draft)` is for code that looks shapes up. |
+| A catalog refuses shape data that is wrong | Dropping it would give a shape that accepts more. There is no `registerRuntimeShape`: a catalog does that. |
+| `limit(-1)`, `limit(1.5)`, NaN, a number a double cannot hold, a datetime without a zone and a `set` as a value are refused | Core writes, rounds or orders them; the reader would get something else than was meant. |
+| Never other bytes than core | Where core loses part of a query and no case shows it, the query is refused with the way to write it. |
+
+### Smaller decisions
+
+- **Graph content is `turtle(...)` or `ntriples(...)`**, or a dictionary with the keys of the JSON, which keeps their order.
+- **Three functions sync shapes.** `sync_shapes()` does everything and gathers failures in an `ExceptionGroup`. `plan_sync()` gives the tasks, to look first. `sync_shape()` writes one shape. With only the built-in shapes declared, `orphans="all"` is refused, as it would delete every stored shape.
+- **Patterns have the meaning they have in JavaScript**, down to UTF-16 units. `_patterns.py` translates them. The few that Python cannot run accept every value, with a warning. The README names them.
+- **A name in the result is there once.** Two fields that would have it, one of them named by hand, are refused. Names that are whole numbers come first, as JavaScript orders them.
+- **What is easily mistaken fails loudly**: a query, relation or condition used as a truth value, a loop over one, an f-string with an expression, a base class that is no shape, an annotation without a property.
+- **A name in an annotation means the shape of its own module**, also when that is declared later. Two candidates in other modules are an error that asks for an import.
+- **A computed value or count that would lose a cast or a filter** is refused, unless core has a case for it.
 - **`in_transaction()` comes last.** Core loses the transaction when another step follows it.
-- **The package of a shape** is that of `__linked_package__`, or the top-level Python package. A script started by its file name has neither and is refused.
-- **Two shapes cannot share an IRI**, and two attributes no label. A module may be reloaded, which declares its shapes again. With only the built-in shapes declared, a sync with `orphans="all"` is refused, as it would delete every stored shape; core does not refuse it. Any other sync writes the built-in ones, as in core.
-- **Sets are refused as values**: their order differs from run to run, and the JSON with it. Iterators are read once, when given.
-- **An expression has no `str()`**, so an f-string cannot turn it into a literal. `repr()` works, and that of a query shows its JSON.
-- **A pattern is text.** Compiled Python patterns are refused.
-- **Nesting has a limit.** About 900 conditions joined one by one fit; more are refused with an error that proposes `.in_()`. Core stops between 1,000 and 3,000. Lists can have any length.
-- **Text of a `Literal[...]` property is not checked in comparisons.** Type checkers accept `==` between any text, through `str.__eq__`, whatever this library declares.
-- **Never other bytes than core** (rule K-g). Where core loses part of a query without a case that shows it, this library refuses and names the fix.
-- **Names that are whole numbers come first**, by number, in named fields and in JSON objects, as JavaScript orders them.
-- **Reversed operands.** Python lets the right side of a comparison answer first when its class extends the left one's. No expression class extends another, so `count > size` stays as written.
-- **`None` in a comparison is refused**; `.is_missing()` says it. In data `None` and `UNSET` both clear.
-- **Numbers a double cannot hold are refused**, as are NaN, infinity and datetimes without a time zone. Core rounds or writes `null`. A `date` is midnight UTC, and a `datetime` keeps its time, also for an `xsd:date`; microseconds are cut to milliseconds.
-- **`limit(-1)` and `limit(1.5)` are refused**; core writes them.
-- **A shape's own names are reserved** (`select`, `where`, `any`, …). The error proposes `select_`, whose label stays `select`.
-- **Named graphs are not on mutations.** Core refuses to encode `.into()`, so there is no such method. These are most of the 13 that cannot be written.
+- **Two shapes cannot share an IRI**, and two attributes no label. A module may be reloaded.
+- **Nesting has a limit** of about 900 conditions joined one by one; the error proposes `.one_of()`.
+- **`disallowed()` does nothing for a property whose last declaration gives no `max_count`**, because core does that and the hash depends on it. This library gives a warning.
 
 ### Not expressible
 
-`create` no-data, into, into-empty; `create.nested` unshaped; `update` no-data, into; `update.set-change` other-key; `upsert` for-all, where; `delete` no-mode, into; `delete.shapeless` all, into. The reasons are beside them in `tests/corpus/mutations.py`; `tests/typing_cases/refused.py` shows that a type checker refuses the ones that are a wrong call.
+`create` no-data, into, into-empty; `create.nested` unshaped; `update` no-data, into; `update.set-change` other-key; `upsert` for-all, where; `delete` no-mode, into; `delete.shapeless` all, into. All are refusals. The reasons are beside them in `tests/corpus/mutations.py`, and `tests/typing_cases/refused.py` shows that a type checker refuses the ones that are a wrong call.
 
 ### Checks against core
 
-Written for these checks only, and compared with what core itself gives:
+Made for the queries, hashes, Turtle and shape syncs of the first round, and not repeated since: 150 queries beyond the corpus, 16,600 pairs of random shapes and 1,600 random syncs gave the same bytes as core. 102 of the queries stay as `tests/test_combinations.py`.
 
-- **Queries.** 150 queries that combine features beyond the corpus. None gives other bytes. 102 of them stay as `tests/test_combinations.py`.
-- **Shapes.** 16,600 pairs of random shapes with every kind of constraint, path and awkward text. The Turtle with two sets of prefixes, the single-owner constraints, the hash and the JSON of the create are the same for all of them.
-- **Syncing.** 1,600 random registries, stores and options. The queries sent, their order and the refusals are the same for `sync_shapes()` and `sync_shape()`.
-
-An independent review compared 376 more queries, hashes, Turtle texts and syncs. None gives other bytes. This library refuses 3 that core writes (a step after a transaction, a sort by nothing, removing a context without a node); the 29 that only this library writes are of the kinds under "Beyond core".
-
-They, and the contract's newer cases, found these mistakes, all fixed: comparisons that Python turned around, a filter written before a cast that was read as the cast shape, `x ** 1` as a sort key, `.max()` of a context's values that was read of the context and is read of the queried node by core, a `Decimal` refused at a bound it is equal to, `min` in a preloaded component that was written in `requires`, named fields such as `"10"` and `"2"` in the order written, patterns with `/` or line ends that were not escaped as in JavaScript, a filter lost before a `.size()` in a condition, values that a pattern with the flag `i` accepted and core does not, a context in `change(remove=...)` that was read too early, and properties of literals or blank nodes that were read as relations.
+The 42 results cases that the contract marks for it were also read from the contract's own test server. 41 fit; the other is `results.writes/delete-shapeless`, which is refused before it is sent, as a data server does not list `shapelessDelete`.
 
 ### Beyond core
 
 Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON of each and writes the same bytes again; 20 examples are in `tests/test_beyond_core.py`.
 
-- Arithmetic and other number methods on `.size()`, and `.size()` as an operand of another computed value or size.
-- A property or relation as an argument of `fn.concat`, `fn.coalesce` and `fn.if_else`, and on the right of `==` for a relation to one node.
+- Arithmetic and other number methods on `.size()`, and `.size()` in another computed value.
+- A property or relation as an argument of `Expr.concat`, `Expr.first_defined` and `Expr.if_then`, and in `equals()` of a relation to one node.
 - A comparison compared with a boolean property; `.is_defined()` on an aggregate in `having()`.
-- A cast after a relation with several values: `Person.friends.first_pet.as_(Dog)`.
-- Labels nested deeper than one level in a `FieldSet` mapping.
-- A filter on a literal property with several values: `Person.nick_names.where(...)`. Properties among the values of `.in_()` on a literal.
+- A cast after a relation with several values: `p.friends.first_pet.as_(Dog)`.
+- A filter on a literal property with several values: `p.nick_names.where(...)`.
 - `.size()` as the new value of a property in an update.
-- A `Node` in `from_graphs()`, written as its IRI.
-- A literal compared with a property whose values can be nodes and literals: `Article.sources == "x"`.
 
-### Findings about core
+### Open points
 
-What core writes but loses part of is in section 19 of the specification now; this library refuses all of it, except names that are whole numbers, which it orders as core does. Two more:
-
-- With an unanswered (`null`) read of orphans core crashes. Here it counts as no rows.
-- A property that owns its values gets no single-owner constraint when its shape has no target class. Core gives a warning in the console; here the docstring of `single_owner_turtle()` says it.
-
-### Gaps in the specification
-
-None left that a case or core's source did not answer.
+- Ontology sync is not started: writing ontologies and shapes as whole graphs, with the settings `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`. `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
+- The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it, as in the workflow, they are skipped until the pin moves.
+- The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
+- In the contract, `catalogs.contents/built-in-given` gives the property `type` of `NodeShape` the IRI of `Shape.type`, while `shapes.json` has `NodeShape.type`.
+- `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes.

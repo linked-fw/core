@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
-import pkgutil
 import warnings
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -27,8 +25,7 @@ from linked.query import Query
 from linked.storage import execute
 from stores import routing
 
-for module in pkgutil.iter_modules(corpus.__path__, "corpus."):
-    importlib.import_module(module.name)
+corpus.load()
 
 CASES = contract.layer("routing")
 SHAPES = {**vars(people), "NamedGraph": NamedGraph, "OntologyGraph": OntologyGraph}

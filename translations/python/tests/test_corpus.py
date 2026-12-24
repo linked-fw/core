@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
-import pkgutil
 from collections.abc import Iterator
 from typing import Any
 
@@ -15,8 +13,7 @@ from fixtures.path_node import path_node_registered
 from linked import FieldSet, LinkedError, set_query_context
 from linked.query import Query
 
-for module in pkgutil.iter_modules(corpus.__path__, "corpus."):
-    importlib.import_module(module.name)
+corpus.load()
 
 EXPECTED: dict[str, dict[str, Any]] = {
     case["id"]: case

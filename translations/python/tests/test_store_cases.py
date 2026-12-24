@@ -21,6 +21,7 @@ from linked import (
     RemoteDatasetUnreachableError,
 )
 
+corpus.load()
 CASES = contract.layer("store")
 HEADERS = contract.layer_file("store.json").get("headers", [])
 ERRORS = {

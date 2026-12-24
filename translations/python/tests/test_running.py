@@ -67,6 +67,13 @@ def test_a_cast_gives_the_other_shape() -> None:
     assert dog.guard_dog_level == 3
 
 
+def test_groups_of_the_node_itself() -> None:
+    query = Person.select(lambda p: {"person": p.id, "n": p.friends.size()}).group_by("person")
+    (row,) = read(query, [{"person": {"id": "ex:moa"}, "n": 2}])
+    assert isinstance(row["person"], Person)
+    assert (row["person"].id, row["n"]) == ("ex:moa", 2)
+
+
 def test_named_fields_are_a_dict() -> None:
     query = Person.select(lambda p: {"title": p.name, "friend": p.best_friend})
     answer = {"id": "ex:moa", "title": "Moa", "friend": {"id": "ex:jinx"}}

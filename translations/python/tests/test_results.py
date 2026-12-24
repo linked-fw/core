@@ -16,6 +16,7 @@ from linked import AnswerError, DeleteResult, Node, Shape
 from linked._answers import loads
 from stores import Stub
 
+corpus.load()
 CASES = contract.layer("results")
 #: What the contract writes for a Python value that JSON does not have.
 _NUMBERS = {

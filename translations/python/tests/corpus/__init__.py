@@ -7,6 +7,8 @@ give comes from the contract, and only `test_corpus.py` reads it.
 
 from __future__ import annotations
 
+import importlib
+import pkgutil
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -50,3 +52,9 @@ def _add(known: dict[str, Any], feature: str, more: Mapping[str, Any]) -> None:
         assert case not in ALL, case
         ALL.add(case)
         known[case] = value
+
+
+def load() -> None:
+    """Runs the modules, which adds their cases."""
+    for module in pkgutil.iter_modules(__path__, f"{__name__}."):
+        importlib.import_module(module.name)

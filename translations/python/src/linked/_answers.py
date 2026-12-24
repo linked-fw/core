@@ -162,7 +162,7 @@ def rows_of(query: m.SelectQuery) -> _Row:
         else:
             # The keys of a group are not of a node, so they are all beside each other.
             assert field.name is not None
-            row.keys[field.name] = _value_of(field)
+            row.keys[field.name] = _value_of(field, query.shape)
     return row
 
 
@@ -242,12 +242,13 @@ def _node_reader(shape: str | None) -> _Reader:
     return read
 
 
-def _value_of(field: m.Field) -> _Reader:
+def _value_of(field: m.Field, shape: str) -> _Reader:
     if isinstance(field, m.ComputedField):
         return _computed(field.value)
     if field.count:
         return _whole_number
-    assert field.path.last is not None
+    if field.path.last is None:
+        return _node_reader(shape)
     # A group has one value of its key, also when a node has several.
     return _one(field.path.last, field.path.cast)
 
