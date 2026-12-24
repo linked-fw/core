@@ -256,7 +256,7 @@ match Person::create(|p| p.name().set("Moa")).await {
 }
 ```
 
-`with_user_token` lets the server act for the user that a query is for.
+`with_user_token` lets the server act for the user that a query is for. Its function runs in the future of that query, so a `task_local!` holds the right user there, also when several tasks share a transaction. Do not keep the user in a `thread_local!`: a future moves between threads.
 
 ### A dataset of your own
 
@@ -306,9 +306,11 @@ LinkedStorage::transaction(|tx| async move {
 .await?;
 ```
 
-A query that fails ends the transaction, and all of it is taken back. One that is not valid is not sent, and changes nothing. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and a warning says so once.
+A query that fails ends the transaction, and all of it is taken back. One that is not valid is not sent, and changes nothing. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and a warning says so once. When such a transaction is taken back, its state is `Failed` and not `RolledBack`.
 
 **A query without `exec_on(&tx)` is not in the transaction**, also inside the function: it counts at once and stays when the transaction fails. A warning tells of a write that does this. `sync_shape_graphs()` and other queries on whole graphs do not run in a transaction.
+
+Transactions do not nest. One that is begun inside the function of another is independent, and what it commits stays when the other fails. The log warns of it.
 
 When no answer of the store itself comes to the commit, nobody knows whether it committed. The state is then `TransactionState::Unknown` and the error `TransactionError::Unknown`, not a rollback: read what is there. When another store had committed before, the state is `Failed`, and the error names both.
 
@@ -316,7 +318,7 @@ When no answer of the store itself comes to the commit, nobody knows whether it 
 
 - A query of a transaction that is dropped before its answer makes the transaction fail. A commit is then refused, also when the function gives `Ok`.
 - A commit that is dropped is `Unknown`. A rollback that is dropped can be called again, and the state says `Ending` until one was sent.
-- A function given to `transaction` that is dropped or panics is taken back, and so is a transaction that nobody holds any more. A task of Tokio sends that rollback after the fact. Without a running Tokio the transaction expires in the store.
+- A function given to `transaction` that is dropped or panics is taken back, and so is a transaction that nobody holds any more. A task of Tokio sends that rollback after the fact, without the token of a user. Without a running Tokio the transaction expires in the store.
 - A write outside a transaction may be carried out all the same.
 
 ## Rows

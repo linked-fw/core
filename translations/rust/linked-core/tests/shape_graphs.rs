@@ -173,3 +173,20 @@ fn a_text_takes_no_number_by_name() {
     let error = set(|n| n.property("text").set(5)).expect_err("a number").to_string();
     assert!(error.contains("a string"), "{error}");
 }
+
+#[test]
+fn a_transaction_begun_in_the_function_of_another_is_warned_of() {
+    start_log();
+    let there = linked_core::Storage::default();
+    let own = there.clone();
+    logged();
+    block_on(there.transaction(|_| async move {
+        let _inner = own.begin();
+        Ok::<_, ExecError>(())
+    }))
+    .expect("nothing done");
+    let log = logged();
+    assert!(log.len() == 1 && log[0].contains("inside the function of another one"), "{log:?}");
+    drop(there.begin());
+    assert!(logged().is_empty());
+}

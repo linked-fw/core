@@ -43,6 +43,7 @@ extern crate self as linked_core;
 mod answer;
 mod ast;
 mod builtin;
+mod caller;
 mod canonical;
 mod catalog;
 mod config;

@@ -192,7 +192,9 @@ impl RemoteDataset {
 
     /// Lets the server act for the user that a query is for.
     ///
-    /// The function is asked before every request and gives the token of the user with a proof for
+    /// The function is asked before every request, in the future of the query that the request is
+    /// for: what a `task_local!` holds there is that of the caller, also in a transaction that several
+    /// tasks use. The rollback after a dropped future is for no user. The function gives the token of the user with a proof for
     /// that request, or nothing when the program acts for itself. When it fails, the query goes
     /// without them, and the log warns once. The time it takes counts for the
     /// [timeout](Self::with_timeout), and nothing is sent when that is over.
@@ -364,8 +366,12 @@ impl RemoteDataset {
     ) -> BoxFuture<'a, Result<(), DatasetError>> {
         Box::pin(async move {
             let answer = self.0.call(method, &Value::from(transaction).to_string()).await?;
-            if method == "commit" && answer.is_none() {
-                let mut error = self.0.error(Kind::Other, 200, None, "answered commit with nothing");
+            if method == "commit" && answer != Some(Value::Null) {
+                let what = match answer {
+                    None => "answered commit with nothing",
+                    Some(_) => "answered commit with something else than null",
+                };
+                let mut error = self.0.error(Kind::Other, 200, None, what);
                 error.unknown = true;
                 return Err(error.into());
             }
@@ -431,7 +437,7 @@ impl Remote {
         client.as_ref().map_err(Clone::clone)
     }
 
-    async fn headers(&self, url: &str) -> Result<HeaderMap, String> {
+    async fn headers(&self, method: &str, url: &str) -> Result<HeaderMap, String> {
         let mut headers = HeaderMap::new();
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
@@ -447,7 +453,15 @@ impl Remote {
                     ));
                 }
             };
-            match hook(UserTokenRequest { method: "POST", url: url.to_owned() }).await {
+            let (hook, request) = (hook.clone(), UserTokenRequest { method: "POST", url: url.to_owned() });
+            let asked = crate::caller::ask(async move { hook(request).await }).await;
+            // Without the user it would be a request of the program itself, with all its rights. A
+            // rollback only takes back.
+            let gone = || match method {
+                "rollback" => Ok(Ok(None)),
+                _ => Err("the future that sent it was dropped, and with it the user it was for"),
+            };
+            match asked.map_or_else(gone, Ok)? {
                 Ok(None) => {}
                 Ok(Some(user)) => match (secret(&user.token), secret(&user.proof)) {
                     (Some(token), Some(proof)) => {
@@ -482,7 +496,7 @@ impl Remote {
         }
         let started = Instant::now();
         let url = format!("{}/call/@_linked/server/{method}", self.url);
-        let headers = tokio::time::timeout(self.timeout, self.headers(&url)).await;
+        let headers = tokio::time::timeout(self.timeout, self.headers(method, &url)).await;
         let headers = headers.unwrap_or_else(|_| Err("the user token function took too long".to_owned()));
         let headers = headers.map_err(unreachable)?;
         let secrets: Vec<String> = ["x-linked-user-token", "dpop"]
@@ -611,9 +625,11 @@ fn unreadable(error: &serde_json::Error, body: &[u8]) -> String {
     }
 }
 
-/// A header value that no debug output shows.
+/// A header value that no debug output shows. What would arrive as something else is refused: letters
+/// outside ASCII, and white space around it.
 fn secret(text: &str) -> Option<HeaderValue> {
-    let mut value = HeaderValue::from_str(text).ok().filter(|value| !value.is_empty())?;
+    let as_it_is = !text.is_empty() && text.trim() == text && text.chars().all(|c| matches!(c, ' '..='~'));
+    let mut value = HeaderValue::from_str(text).ok().filter(|_| as_it_is)?;
     value.set_sensitive(true);
     Some(value)
 }

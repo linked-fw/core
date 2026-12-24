@@ -331,3 +331,34 @@ async fn an_unknown_commit_after_another_is_failed() {
     assert!(matches!(error, ExecError::Transaction(TransactionError::Partial { .. })), "{message}");
     assert!(message.contains("committed in Slow and may have committed or not in Lost"), "{message}");
 }
+
+/// What a store without transactions wrote cannot be taken back, and the state says so.
+#[tokio::test]
+async fn a_write_that_stays_makes_the_state_failed() {
+    for fails in ["", "update"] {
+        let store = Slow { fails, direct: true, ..Slow::default() };
+        let tx = storage(&store).begin();
+        create().exec_on(&tx).await.expect("created");
+        if fails.is_empty() {
+            tx.rollback().await.expect("as far as it goes");
+        } else {
+            assert!(update().exec_on(&tx).await.is_err());
+        }
+        assert_eq!(tx.state(), TransactionState::Failed);
+        tx.rollback().await.expect("nothing more to do");
+        let error = tx.commit().await.expect_err("over").to_string();
+        assert!(error.contains("was rolled back") && error.contains("wrote to Slow stays"), "{error}");
+    }
+    // Nothing stays of a write that was refused, or of a read.
+    for fails in ["", "update"] {
+        let store = Slow { fails, direct: true, ..Slow::default() };
+        let tx = storage(&store).begin();
+        if fails.is_empty() {
+            let _ = Note::query().for_("https://example.org/a").exec_on(&tx).await;
+            tx.rollback().await.expect("nothing to do");
+        } else {
+            assert!(update().exec_on(&tx).await.is_err());
+        }
+        assert_eq!(tx.state(), TransactionState::RolledBack);
+    }
+}

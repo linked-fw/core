@@ -46,6 +46,7 @@ impl Reply {
 pub struct Server {
     pub url: String,
     received: Arc<Mutex<Vec<Received>>>,
+    answer: Arc<dyn Fn(&Received) -> Reply + Send + Sync>,
 }
 
 impl Server {
@@ -54,14 +55,20 @@ impl Server {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
         let url = format!("http://{}", listener.local_addr().expect("an address"));
         let received = Arc::new(Mutex::new(Vec::new()));
-        let (log, answer) = (received.clone(), Arc::new(answer));
+        let answer: Arc<dyn Fn(&Received) -> Reply + Send + Sync> = Arc::new(answer);
+        let (log, own) = (received.clone(), answer.clone());
         std::thread::spawn(move || {
             for stream in listener.incoming() {
-                let (log, answer) = (log.clone(), answer.clone());
+                let (log, answer) = (log.clone(), own.clone());
                 std::thread::spawn(move || serve(stream.expect("a connection"), &log, &*answer));
             }
         });
-        Server { url, received }
+        Server { url, received, answer }
+    }
+
+    /// What it answers to a request, for a server that does more before that.
+    pub fn reply(&self, request: &Received) -> Reply {
+        (self.answer)(request)
     }
 
     /// The requests since the last call.

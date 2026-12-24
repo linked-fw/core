@@ -158,7 +158,15 @@ both! {
     /// tx.commit().await?;
     /// # Ok(()) }
     /// ```
+    ///
+    /// One that is begun in the function of another is a transaction of its own, and the log warns.
     pub fn begin(&self) -> Transaction {
+        if INSIDE.get() == Arc::as_ptr(&self.0) {
+            warn_loudly(format_args!(
+                "A transaction was begun inside the function of another one. The two are independent: what the inner \
+                 one commits stays when the outer one fails. Run the queries in the outer one, with exec_on(&tx)."
+            ));
+        }
         Transaction::new(self.clone())
     }
 }

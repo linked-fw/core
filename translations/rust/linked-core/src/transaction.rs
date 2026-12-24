@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use futures_util::future::{FutureExt, Shared as SharedFuture};
 use serde_json::Value;
 
+use crate::caller::Desk;
 use crate::dataset::{
     resolve, BoxFuture, Dataset, DatasetError, Filled, QueryFeature, QueryKind, Request, Target,
 };
@@ -29,7 +30,8 @@ use crate::warning::warn_loudly;
 /// query makes the transaction fail, [`commit`](Self::commit) leaves its outcome
 /// [unknown](TransactionState::Unknown), and [`rollback`](Self::rollback) can be called again. A
 /// transaction that nobody holds any more is rolled back. That and the rollback after a dropped
-/// future are sent by a task of Tokio; without its runtime the transaction expires in the store.
+/// future are sent by a task of Tokio, for no user; without its runtime the transaction expires in the
+/// store.
 #[derive(Clone)]
 #[must_use = "nothing is stored until the transaction is committed"]
 pub struct Transaction(Arc<Inner>);
@@ -49,6 +51,10 @@ struct State {
     ending: bool,
     /// `rollback` was called.
     rolling_back: bool,
+    /// Everything that could be taken back was.
+    taken_back: bool,
+    /// A store without transactions carried out a write, which stays.
+    kept: bool,
     /// Why nothing of it may be committed.
     failure: Option<String>,
     stores: Vec<Reached>,
@@ -109,7 +115,7 @@ impl Reached {
     async fn roll_back(&self) {
         let work = || {
             let (dataset, opening) = (self.dataset.clone(), self.opening.clone());
-            let work = async move {
+            async move {
                 let Ok(Place::Transaction(id)) = opening.await else { return };
                 if let Err(error) = dataset.rollback(&id).await {
                     log::error!(
@@ -117,10 +123,22 @@ impl Reached {
                         dataset.name()
                     );
                 }
-            };
-            work.boxed().shared()
+            }
         };
-        self.rollback.get_or_init(work).clone().await;
+        // Within a query it is for the user of that query, and otherwise for whoever waits here.
+        let mut caller = None;
+        let work = self.rollback.get_or_init(|| {
+            let desk = Desk::current().unwrap_or_else(|| {
+                let (desk, own) = Desk::new();
+                caller = Some(own);
+                desk
+            });
+            desk.ask_from(work()).boxed().shared()
+        });
+        match caller {
+            Some(caller) => caller.wait_for(work.clone()).await,
+            None => work.clone().await,
+        }
     }
 }
 
@@ -133,7 +151,7 @@ async fn roll_back(stores: Vec<Reached>) {
 /// Goes on with work that a dropped future left behind.
 fn spawn(work: impl std::future::Future<Output = ()> + Send + 'static) {
     match tokio::runtime::Handle::try_current() {
-        Ok(runtime) => drop(runtime.spawn(work)),
+        Ok(runtime) => drop(runtime.spawn(Desk::of_nobody().ask_from(work))),
         Err(_) => log::debug!(
             "A transaction was left without a rollback, and there is no Tokio runtime to send one: it expires in \
              the store."
@@ -151,9 +169,10 @@ pub enum TransactionState {
     Ending,
     /// It was committed in every store.
     Committed,
-    /// Everything was taken back.
+    /// Everything was taken back, and nothing it wrote is there.
     RolledBack,
-    /// It was committed in some of its stores and not in others.
+    /// It counts in part: it was committed in some of its stores and not in others, or it was taken
+    /// back and a store without transactions keeps what it wrote there.
     Failed,
     /// A store gave no answer of its own to a commit, or to a write outside a transaction, or the
     /// future of either was dropped. Whether it was carried out is not known: read what is there.
@@ -220,6 +239,11 @@ impl State {
         }
     }
 
+    fn set_taken_back(&mut self) {
+        self.taken_back = true;
+        self.phase = if self.kept { TransactionState::Failed } else { TransactionState::RolledBack };
+    }
+
     fn ended(&self, action: &str) -> ExecError {
         let how = match (self.phase, &self.failure) {
             (TransactionState::Open | TransactionState::Ending, None) => {
@@ -229,22 +253,21 @@ impl State {
                 format!("failed ({failure})")
             }
             (TransactionState::Committed, _) => "was committed".to_owned(),
-            (TransactionState::Failed, _) => "failed to commit in every store".to_owned(),
+            (TransactionState::Failed, _) if !self.taken_back => "failed to commit in every store".to_owned(),
             (TransactionState::Unknown, Some(failure)) => {
                 format!("ended without an answer ({failure}), so its outcome is not known")
             }
             (TransactionState::Unknown, None) => "ended without an answer".to_owned(),
-            (TransactionState::RolledBack, Some(failure)) => {
+            (TransactionState::RolledBack | TransactionState::Failed, Some(failure)) => {
                 format!("was rolled back after a failed query ({failure})")
             }
-            (TransactionState::RolledBack, None) => "was rolled back".to_owned(),
+            (TransactionState::RolledBack | TransactionState::Failed, None) => "was rolled back".to_owned(),
         };
-        let direct = self.direct();
-        let stays = match self.phase {
-            TransactionState::RolledBack if !direct.is_empty() => {
-                format!(" What it wrote to {} stays, as that has no transactions.", direct.join(", "))
+        let stays = match self.taken_back && self.kept {
+            true => {
+                format!(" What it wrote to {} stays, as that has no transactions.", self.direct().join(", "))
             }
-            _ => String::new(),
+            false => String::new(),
         };
         ExecError::Transaction(TransactionError::Ended(format!(
             "This transaction {how}; you cannot {action} it.{stays}"
@@ -291,6 +314,8 @@ impl Transaction {
             phase: TransactionState::Open,
             ending: false,
             rolling_back: false,
+            taken_back: false,
+            kept: false,
             failure: None,
             stores: Vec::new(),
             running: Vec::new(),
@@ -363,11 +388,11 @@ impl Transaction {
             {
                 let mut state = self.lock();
                 state.fail(cause.to_string());
-                state.phase = match (index, unknown) {
-                    (0, true) => TransactionState::Unknown,
-                    (0, false) => TransactionState::RolledBack,
-                    _ => TransactionState::Failed,
-                };
+                match (index, unknown) {
+                    (0, true) => state.phase = TransactionState::Unknown,
+                    (0, false) => state.set_taken_back(),
+                    _ => state.phase = TransactionState::Failed,
+                }
             }
             // The store that refused is rolled back too, in case it did not do so itself.
             roll_back(self.stores()).await;
@@ -405,7 +430,7 @@ impl Transaction {
     pub async fn rollback(&self) -> Result<(), ExecError> {
         {
             let mut state = self.lock();
-            if state.phase == TransactionState::RolledBack {
+            if state.taken_back {
                 return Ok(());
             }
             let commits = state.ending && !state.owes_rollback();
@@ -478,7 +503,7 @@ impl Transaction {
     fn set_taken_back(&self) {
         let mut state = self.lock();
         if state.phase == TransactionState::Open {
-            state.phase = TransactionState::RolledBack;
+            state.set_taken_back();
         }
     }
 
@@ -496,7 +521,7 @@ impl Transaction {
             }
             state.fail("its function was dropped or panicked before its end");
             if state.stores.is_empty() {
-                state.phase = TransactionState::RolledBack;
+                state.set_taken_back();
                 return;
             }
         }
@@ -529,10 +554,9 @@ impl Transaction {
         if let TransactionState::Unknown | TransactionState::Open = state.phase {
             return Err(state.ended("commit").into());
         } else if let Some(failure) = &state.failure {
-            let direct = state.direct();
-            let left = match direct.is_empty() {
-                true => "nothing it wrote is there".to_owned(),
-                false => format!("what it wrote to {} before stays", direct.join(", ")),
+            let left = match state.kept {
+                true => format!("what it wrote to {} before stays", state.direct().join(", ")),
+                false => "nothing it wrote is there".to_owned(),
             };
             let message = format!(
                 "The transaction was rolled back after a failed query ({failure}), and the function gave Ok all \
@@ -556,6 +580,9 @@ impl Transaction {
             Place::Direct => {
                 direct.store(request.kind().is_write(), Ordering::Relaxed);
                 let result = resolve(&*dataset, &request).await;
+                if result.is_ok() && request.kind().is_write() {
+                    self.lock().kept = true;
+                }
                 if let Err(ExecError::Dataset(error)) = &result {
                     if request.kind().is_write() && dataset.may_have_happened(error) {
                         self.lose(error.to_string());
@@ -583,7 +610,12 @@ impl Transaction {
                 Some(reached) => reached.opening.clone(),
                 None => {
                     let others = state.stores.iter().map(|reached| reached.dataset.name()).collect();
-                    let opening = open(dataset.clone(), others).boxed().shared();
+                    let opening = open(dataset.clone(), others);
+                    let opening = match Desk::current() {
+                        Some(desk) => desk.ask_from(opening).boxed(),
+                        None => opening.boxed(),
+                    };
+                    let opening = opening.shared();
                     state.stores.push(Reached {
                         dataset: dataset.clone(),
                         opening: opening.clone(),
@@ -612,7 +644,8 @@ impl Transaction {
                 *lock(&result) = Some(answer);
             }
         };
-        let work = work.boxed().shared();
+        let (desk, caller) = Desk::new();
+        let work = desk.ask_from(work).boxed().shared();
         let number = {
             let mut state = self.lock();
             if !state.is_open() {
@@ -634,7 +667,7 @@ impl Transaction {
                 self.take_back_later();
             }
         }));
-        work.await;
+        caller.wait_for(work).await;
         guard.done();
         self.lock().running.retain(|(other, _)| *other != number);
         let answer = lock(&result).take();

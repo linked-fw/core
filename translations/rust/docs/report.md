@@ -223,6 +223,12 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 83 | shapes | `min_length` or `pattern` on a number, `min_inclusive` on a text | an error of the shape | ignored, as core | it was never checked |
 | 84 | delete | an answer without any of the nodes to delete | an error. Others next to them are fine: they belonged to them | accept it | it answers another query |
 | 85 | remote | a server on this machine | no proxy | what the environment says | a proxy cannot reach it |
+| 86 | remote | the user of a request in a transaction, where one future goes on with the query of another | the function for the user token is asked in the future of the query itself. When that was dropped, the query is not sent | ask where the request is made | the token of one user went out with the query of another. Without a token the program would act with its own rights |
+| 87 | transactions | the rollback after a dropped future | for no user | keep the token | a proof is good for one request, and nobody is there to make one. A server that refuses it lets the transaction expire |
+| 88 | transactions | taken back, and a store without transactions keeps a write | `Failed`; `rollback()` is still `Ok` | `RolledBack`, as core | the rule for libraries of contract 1.10.6 |
+| 89 | transactions | one inside the function of another | independent, with a warning | refuse it | `begin()` gives no error, and a second storage may be meant. A `Transaction` itself has no `begin` |
+| 90 | remote | a user token or proof with letters outside ASCII or white space around it | not sent, as when there is none, with a warning | send it as it is | it would arrive as another. White space around the token of the program is dropped, as the contract says |
+| 91 | writes | a create with an id of its own, answered with another | an error, as for an update | accept it | it is about another node |
 
 ### Beyond core
 

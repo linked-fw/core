@@ -350,8 +350,7 @@ impl Request {
         }
     }
 
-    /// Refuses an answer about another node than the one node that the query names. A create is
-    /// left out: the contract has stores that answer it with an id of their own.
+    /// Refuses an answer about another node than the one node that the query names.
     pub(crate) fn check_node(&self, answer: &Value) -> Result<(), Misfit> {
         if self.kind == QueryKind::Delete {
             return self.check_deleted(answer);
@@ -359,6 +358,7 @@ impl Request {
         let asked = match self.kind {
             QueryKind::Select => self.text_of("subject"),
             QueryKind::Update | QueryKind::Upsert => self.text_of("targetId"),
+            QueryKind::Create => self.own_id(),
             _ => None,
         };
         let answered = answer.get("id").and_then(Value::as_str);
@@ -367,6 +367,15 @@ impl Request {
                 Err(Misfit::new(format!("is <{answered}>, and the query is about <{asked}>")).inside("id"))
             }
             _ => Ok(()),
+        }
+    }
+
+    /// The id that a create gives its node.
+    fn own_id(&self) -> Option<&str> {
+        let Some(Json::Object(data)) = self.entry("data") else { return None };
+        match &data.iter().find(|(key, _)| key == "__id")?.1 {
+            Json::String(id) => Some(id),
+            _ => None,
         }
     }
 

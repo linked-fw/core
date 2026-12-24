@@ -386,6 +386,7 @@ async fn only_the_data_server_itself_can_say_that_a_commit_failed() {
         (Reply::json(204, ""), TransactionState::Unknown),
         (Reply::json(500, "<h1>Oops</h1>"), TransactionState::Unknown),
         (Reply::json(200, "<h1>Welcome</h1>"), TransactionState::Unknown),
+        (Reply::json(200, "{}"), TransactionState::Unknown),
         (Reply::json(500, &refused), TransactionState::RolledBack),
         (Reply::json(409, &refused), TransactionState::RolledBack),
     ] {
@@ -589,4 +590,130 @@ async fn a_name_with_a_loaded_prefix_is_the_node_it_stands_for() {
     assert_eq!(by_name, by_iri.expect("a query"));
     let error = Person::create(|p| p.name().set("Moa")).with_id("lbi:moa").to_json().expect_err("unknown");
     assert!(error.to_string().contains("Unknown prefix \"lbi\""), "{error}");
+}
+
+tokio::task_local! { static WHO: &'static str; }
+
+/// A server that takes its time, and a dataset that is asked for the user of the task.
+fn for_users() -> (Server, RemoteDataset) {
+    let answers = backend("data");
+    let server = Server::start(move |request| {
+        std::thread::sleep(Duration::from_millis(30));
+        answers.reply(request)
+    });
+    let store = RemoteDataset::new(&server.url).with_user_token(|_| async {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        Ok(WHO.try_with(|who| UserToken::new(*who, "proof")).ok())
+    });
+    (server, store)
+}
+
+/// Whose requests came in: each has the name of its user in the query.
+fn users(server: &Server) -> Vec<(String, Option<String>, String)> {
+    let of = |request: http::Received| {
+        let method = request.path.rsplit('/').next().expect("a method").to_owned();
+        (method, request.headers.get("x-linked-user-token").cloned(), request.body)
+    };
+    server.received().into_iter().map(of).collect()
+}
+
+#[tokio::test]
+async fn the_token_is_that_of_the_caller_of_each_query() {
+    let (server, store) = for_users();
+    let storage = Storage::default();
+    storage.set_default_dataset(store.clone());
+    let write = |who: &'static str| Person::create(move |p| p.name().set(who));
+    let read = |who: &'static str| Person::select(|p| p.name()).where_(move |p| p.name().equals(who));
+
+    // To the dataset, to the storage, and in a transaction of each.
+    let run = |who: &'static str| {
+        let (store, storage) = (&store, &storage);
+        WHO.scope(who, async move {
+            read(who).exec_on(store).await?;
+            write(who).exec_on(storage).await?;
+            storage
+                .transaction(|tx| async move {
+                    read(who).exec_on(&tx).await?;
+                    write(who).exec_on(&tx).await.map(drop)
+                })
+                .await
+        })
+    };
+    let (moa, jinx) = tokio::join!(run("moa"), run("jinx"));
+    moa.and(jinx).expect("done");
+    // In one transaction of both, whose first query opens it for the other.
+    let tx = storage.begin();
+    let one = |who: &'static str| WHO.scope(who, write(who).exec_on(&tx));
+    let (moa, jinx) = tokio::join!(one("moa"), one("jinx"));
+    moa.and(jinx).expect("done");
+    // The commit of one goes on with the query of the other.
+    let own = one("moa");
+    let commit = WHO.scope("jinx", async {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        tx.commit().await
+    });
+    let (own, commit) = tokio::join!(own, commit);
+    own.expect("a node");
+    commit.expect("committed");
+
+    let sent = users(&server);
+    let mut queries = 0;
+    for (method, who, body) in &sent {
+        let who = who.as_deref().unwrap_or_else(|| panic!("{method} for nobody"));
+        if method.ends_with("Query") {
+            queries += 1;
+            assert!(body.contains(&format!("\"{who}\"")), "{method} of {who}: {body}");
+        }
+    }
+    assert_eq!(queries, 11, "{sent:?}");
+    let last = sent.last().expect("requests");
+    assert_eq!((last.0.as_str(), last.1.as_deref()), ("commit", Some("jinx")));
+}
+
+/// Another future that goes on with a query has no right to say for whom it is.
+#[tokio::test]
+async fn a_query_whose_caller_is_gone_is_not_sent_for_another() {
+    let (server, store) = for_users();
+    let storage = Storage::default();
+    storage.set_default_dataset(store);
+    let tx = storage.begin();
+    let own = WHO.scope("moa", async {
+        let query = Person::create(|p| p.name().set("moa"));
+        let _ = tokio::time::timeout(Duration::from_millis(60), query.exec_on(&tx)).await;
+    });
+    let commit = WHO.scope("jinx", async {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        tx.commit().await
+    });
+    let ((), commit) = tokio::join!(own, commit);
+    commit.expect_err("a query was dropped");
+    for (method, who, _) in users(&server) {
+        assert!(who.as_deref() == Some("moa") || method == "rollback", "{method} of {who:?}");
+        assert_ne!(method, "createQuery");
+    }
+    assert_eq!(tx.state(), TransactionState::RolledBack);
+}
+
+#[tokio::test]
+async fn a_token_that_would_arrive_as_another_is_not_sent() {
+    let server = backend("data");
+    for token in ["söt", " moa", "moa\n", "a\tb", ""] {
+        let store = RemoteDataset::new(&server.url)
+            .with_user_token(move |_| async move { Ok(Some(UserToken::new(token, "proof"))) });
+        Person::count().exec_on(&store).await.expect("a count");
+        assert!(!server.received()[0].headers.contains_key("x-linked-user-token"), "{token:?}");
+    }
+    let store = RemoteDataset::new(&server.url).with_token("tök");
+    Person::count().exec_on(&store).await.expect_err("no header");
+    assert!(server.received().is_empty());
+}
+
+#[tokio::test]
+async fn a_create_with_an_id_is_answered_with_that_id() {
+    let server = backend("data");
+    let store = RemoteDataset::new(&server.url);
+    let create = |id: &'static str| Person::create(|p| p.name().set("Moa")).with_id(id);
+    create("https://example.org/data").exec_on(&store).await.expect("a node");
+    let error = create("https://example.org/moa").exec_on(&store).await.expect_err("another node");
+    assert!(matches!(error, ExecError::Answer(_)), "{error}");
 }
