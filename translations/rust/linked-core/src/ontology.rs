@@ -17,7 +17,7 @@ pub struct Ontology {
     namespace: Text,
     suggested_prefix: Option<Text>,
     terms: Cow<'static, [Iri]>,
-    data: Cow<'static, [DataFile]>,
+    data: Option<Cow<'static, [DataFile]>>,
 }
 
 /// A file with the data of an ontology in Turtle.
@@ -56,7 +56,7 @@ impl Ontology {
                 None => None,
             },
             terms: Cow::Borrowed(terms),
-            data: Cow::Borrowed(data),
+            data: if data.is_empty() { None } else { Some(Cow::Borrowed(data)) },
         }
     }
 
@@ -69,7 +69,7 @@ impl Ontology {
             namespace: Cow::Owned(namespace.into()),
             suggested_prefix: None,
             terms: Cow::Borrowed(&[]),
-            data: Cow::Borrowed(&[]),
+            data: None,
         }
     }
 
@@ -83,6 +83,16 @@ impl Ontology {
     pub fn with_terms<T: AsRef<str>>(mut self, terms: impl IntoIterator<Item = T>) -> Self {
         let ns = create_name_space(self.namespace.clone());
         self.terms = terms.into_iter().map(|term| ns(term.as_ref())).collect();
+        self
+    }
+
+    /// The same ontology with these files of Turtle: the path and the text of each.
+    pub fn with_data<P: Into<String>, T: Into<String>>(
+        mut self,
+        files: impl IntoIterator<Item = (P, T)>,
+    ) -> Self {
+        let file = |(path, text): (P, T)| DataFile { path: path.into().into(), text: text.into().into() };
+        self.data = Some(files.into_iter().map(file).collect());
         self
     }
 
@@ -113,7 +123,7 @@ impl Ontology {
 
     /// Its data in Turtle.
     pub fn data(&self) -> &[DataFile] {
-        &self.data
+        self.data.as_deref().unwrap_or_default()
     }
 
     fn check(&self) -> Result<()> {
@@ -128,6 +138,9 @@ impl Ontology {
         }
         if self.namespace.is_empty() {
             return refused(format!("the ontology \"{}\" has no namespace.", self.name));
+        }
+        if self.data.as_ref().is_some_and(|files| files.is_empty()) {
+            return refused(format!("the data of \"{}\" names no file.", self.name));
         }
         match self.suggested_prefix() {
             Some(prefix) if !is_prefix(prefix) => refused(format!(

@@ -24,33 +24,33 @@ help: `&str` implements trait `Operand<K>`
 ...  |
    | | }
    | |_- in this macro invocation
-note: required by a bound in `linked_core::Node::<S>::equals`
+note: required by a bound in `linked_core::Node::<S, C>::equals`
   --> src/handle.rs
    |
    |     pub fn equals(&self, node: impl Operand<crate::expr::kind::Ref>) -> Expr<Bool> {
-   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Node::<S>::equals`
+   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Node::<S, C>::equals`
    = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `Prop<linked_core::expr::kind::Text>` is not a condition
+error[E0277]: `Prop<linked_core::expr::kind::Text, Optional, std::string::String>` is not a condition
   --> tests/refused/conditions.rs:13:44
    |
 13 |     let _ = Person::select(|p| p.friends().where_(|f| f.name()));
    |                                            ^^^^^^ expected a condition, such as `p.name().equals("Moa")`
    |
-   = help: the trait `Condition` is not implemented for `Prop<linked_core::expr::kind::Text>`
+   = help: the trait `Condition` is not implemented for `Prop<linked_core::expr::kind::Text, Optional, std::string::String>`
    = note: `where_` takes a comparison, or `some`, `every` or `none` of a relation
    = note: a boolean property by itself is no condition: compare it, `p.published().equals(true)`
 help: the following other types implement trait `Condition`
   --> src/expr.rs
    |
-   |         impl Condition for $type {
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^
+   |         impl<V> Condition for Expr<$kind, V> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |         |
-   |         `Expr<linked_core::expr::kind::Any>`
-   |         `Expr<linked_core::expr::kind::Bool>`
+   |         `Expr<linked_core::expr::kind::Any, V>`
+   |         `Expr<linked_core::expr::kind::Bool, V>`
 ...
-   | conditions!(Expr<Bool> Expr<Any>);
-   | --------------------------------- in this macro invocation
+   | conditions!(Bool Any);
+   | --------------------- in this macro invocation
 ...
    | impl Condition for Exists {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^ `Exists`
@@ -61,26 +61,26 @@ note: required by a bound in `linked_core::Node::<S, Many>::where_`
    |                      ^^^^^^^^^ required by this bound in `Node::<S, Many>::where_`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `Prop<linked_core::expr::kind::Text>` is not a condition
+error[E0277]: `Prop<linked_core::expr::kind::Text, Optional, std::string::String>` is not a condition
   --> tests/refused/conditions.rs:15:52
    |
 15 |     let _ = Person::query().where_(|p| p.friends().some(|f| f.name()));
    |                                                    ^^^^ expected a condition, such as `p.name().equals("Moa")`
    |
-   = help: the trait `Condition` is not implemented for `Prop<linked_core::expr::kind::Text>`
+   = help: the trait `Condition` is not implemented for `Prop<linked_core::expr::kind::Text, Optional, std::string::String>`
    = note: `where_` takes a comparison, or `some`, `every` or `none` of a relation
    = note: a boolean property by itself is no condition: compare it, `p.published().equals(true)`
 help: the following other types implement trait `Condition`
   --> src/expr.rs
    |
-   |         impl Condition for $type {
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^
+   |         impl<V> Condition for Expr<$kind, V> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |         |
-   |         `Expr<linked_core::expr::kind::Any>`
-   |         `Expr<linked_core::expr::kind::Bool>`
+   |         `Expr<linked_core::expr::kind::Any, V>`
+   |         `Expr<linked_core::expr::kind::Bool, V>`
 ...
-   | conditions!(Expr<Bool> Expr<Any>);
-   | --------------------------------- in this macro invocation
+   | conditions!(Bool Any);
+   | --------------------- in this macro invocation
 ...
    | impl Condition for Exists {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^ `Exists`
@@ -103,22 +103,22 @@ error[E0277]: `bool` is not a condition
 help: the following other types implement trait `Condition`
   --> src/expr.rs
    |
-   |         impl Condition for $type {
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^
+   |         impl<V> Condition for Expr<$kind, V> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |         |
-   |         `Expr<linked_core::expr::kind::Any>`
-   |         `Expr<linked_core::expr::kind::Bool>`
+   |         `Expr<linked_core::expr::kind::Any, V>`
+   |         `Expr<linked_core::expr::kind::Bool, V>`
 ...
-   | conditions!(Expr<Bool> Expr<Any>);
-   | --------------------------------- in this macro invocation
+   | conditions!(Bool Any);
+   | --------------------- in this macro invocation
 ...
    | impl Condition for Exists {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^ `Exists`
-note: required by a bound in `GroupedSelect::having`
+note: required by a bound in `GroupedSelect::<R>::having`
   --> src/group.rs
    |
    |     pub fn having<T: Condition>(mut self, field: &str, condition: impl FnOnce(Expr<Any>) -> T) -> Self {
-   |                      ^^^^^^^^^ required by this bound in `GroupedSelect::having`
+   |                      ^^^^^^^^^ required by this bound in `GroupedSelect::<R>::having`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `Exists` is no condition on single values
@@ -135,14 +135,14 @@ error[E0277]: `Exists` is no condition on single values
 help: the following other types implement trait `SingleCondition`
   --> src/expr.rs
    |
-   |         impl SingleCondition for $type {}
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         impl<V> SingleCondition for Expr<$kind, V> {}
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |         |
-   |         `Expr<linked_core::expr::kind::Any>`
-   |         `Expr<linked_core::expr::kind::Bool>`
+   |         `Expr<linked_core::expr::kind::Any, V>`
+   |         `Expr<linked_core::expr::kind::Bool, V>`
 ...
-   | conditions!(Expr<Bool> Expr<Any>);
-   | --------------------------------- in this macro invocation
+   | conditions!(Bool Any);
+   | --------------------- in this macro invocation
 note: required by a bound in `if_then`
   --> src/expr.rs
    |
@@ -150,57 +150,57 @@ note: required by a bound in `if_then`
    |                                   ^^^^^^^^^^^^^^^ required by this bound in `if_then`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `Prop<linked_core::expr::kind::Bool>` is not a condition
+error[E0277]: `Prop<linked_core::expr::kind::Bool, Optional, bool>` is not a condition
   --> tests/refused/conditions.rs:23:29
    |
 23 |     let _ = Person::query().where_(|p| p.is_real_person());
    |                             ^^^^^^ expected a condition, such as `p.name().equals("Moa")`
    |
-   = help: the trait `Condition` is not implemented for `Prop<linked_core::expr::kind::Bool>`
+   = help: the trait `Condition` is not implemented for `Prop<linked_core::expr::kind::Bool, Optional, bool>`
    = note: `where_` takes a comparison, or `some`, `every` or `none` of a relation
    = note: a boolean property by itself is no condition: compare it, `p.published().equals(true)`
 help: the following other types implement trait `Condition`
   --> src/expr.rs
    |
-   |         impl Condition for $type {
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^
+   |         impl<V> Condition for Expr<$kind, V> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |         |
-   |         `Expr<linked_core::expr::kind::Any>`
-   |         `Expr<linked_core::expr::kind::Bool>`
+   |         `Expr<linked_core::expr::kind::Any, V>`
+   |         `Expr<linked_core::expr::kind::Bool, V>`
 ...
-   | conditions!(Expr<Bool> Expr<Any>);
-   | --------------------------------- in this macro invocation
+   | conditions!(Bool Any);
+   | --------------------- in this macro invocation
 ...
    | impl Condition for Exists {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^ `Exists`
-note: required by a bound in `linked_core::Select::<S>::where_`
+note: required by a bound in `linked_core::Select::<S, R, C>::where_`
   --> src/select.rs
    |
    |     pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-   |                      ^^^^^^^^^ required by this bound in `Select::<S>::where_`
+   |                      ^^^^^^^^^ required by this bound in `Select::<S, R, C>::where_`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `Prop<linked_core::expr::kind::Bool>` is no condition on single values
+error[E0277]: `Prop<linked_core::expr::kind::Bool, Optional, bool>` is no condition on single values
   --> tests/refused/conditions.rs:24:63
    |
 24 |     let _ = Person::query().where_(|p| p.name().equals("Moa") & p.is_real_person());
    |                                                               ^ expected a comparison
    |
-   = help: the trait `SingleCondition` is not implemented for `Prop<linked_core::expr::kind::Bool>`
+   = help: the trait `SingleCondition` is not implemented for `Prop<linked_core::expr::kind::Bool, Optional, bool>`
    = note: `some`, `every` and `none` ask about the members of a relation; only `where_` can do that
    = note: a boolean property by itself is no condition: compare it, `p.published().equals(true)`
 help: the following other types implement trait `SingleCondition`
   --> src/expr.rs
    |
-   |         impl SingleCondition for $type {}
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         impl<V> SingleCondition for Expr<$kind, V> {}
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |         |
-   |         `Expr<linked_core::expr::kind::Any>`
-   |         `Expr<linked_core::expr::kind::Bool>`
+   |         `Expr<linked_core::expr::kind::Any, V>`
+   |         `Expr<linked_core::expr::kind::Bool, V>`
 ...
-   | conditions!(Expr<Bool> Expr<Any>);
-   | --------------------------------- in this macro invocation
-   = note: required for `Expr<linked_core::expr::kind::Bool>` to implement `BitAnd<Prop<linked_core::expr::kind::Bool>>`
+   | conditions!(Bool Any);
+   | --------------------- in this macro invocation
+   = note: required for `Expr<linked_core::expr::kind::Bool, bool>` to implement `BitAnd<Prop<linked_core::expr::kind::Bool, Optional, bool>>`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `Exists` is no condition on single values
@@ -215,31 +215,31 @@ error[E0277]: `Exists` is no condition on single values
 help: the following other types implement trait `SingleCondition`
   --> src/expr.rs
    |
-   |         impl SingleCondition for $type {}
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         impl<V> SingleCondition for Expr<$kind, V> {}
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |         |
-   |         `Expr<linked_core::expr::kind::Any>`
-   |         `Expr<linked_core::expr::kind::Bool>`
+   |         `Expr<linked_core::expr::kind::Any, V>`
+   |         `Expr<linked_core::expr::kind::Bool, V>`
 ...
-   | conditions!(Expr<Bool> Expr<Any>);
-   | --------------------------------- in this macro invocation
-   = note: required for `Prop<linked_core::expr::kind::Bool>` to implement `BitAnd<Exists>`
+   | conditions!(Bool Any);
+   | --------------------- in this macro invocation
+   = note: required for `Prop<linked_core::expr::kind::Bool, Optional, bool>` to implement `BitAnd<Exists>`
    = note: this error originates in the macro `conditions` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `Prop<linked_core::expr::kind::Text, Many>` can have several values, and this method takes one
+error[E0277]: `Prop<linked_core::expr::kind::Text, Many, std::string::String>` can have several values, and this method takes one
   --> tests/refused/conditions.rs:27:59
    |
 27 |     let _ = Person::query().where_(|p| p.friends().name().contains("x"));
    |                                                           ^^^^^^^^ the path reaches several values
    |
-   = help: the trait `linked_core::handle::SingleValue` is not implemented for `Prop<linked_core::expr::kind::Text, Many>`
+   = help: the trait `linked_core::handle::SingleValue` is not implemented for `Prop<linked_core::expr::kind::Text, Many, std::string::String>`
    = note: behind a relation, ask its nodes: `p.friends().some(|f| f.name().contains("x"))`
    = note: several values of one property can be compared with `equals`, which holds when one of them is equal
-note: required by a bound in `Prop::<K, Many>::contains`
+note: required by a bound in `Prop::<K, Many, V>::contains`
   --> src/handle.rs
    |
    |                       Self: SingleValue,
-   |                             ^^^^^^^^^^^ required by this bound in `Prop::<K, Many>::contains`
+   |                             ^^^^^^^^^^^ required by this bound in `Prop::<K, Many, V>::contains`
 ...
    | / needs_one_value! {
    | |     not_equals(T) -> Bool; gt(T) -> Bool; gte(T) -> Bool; lt(T) -> Bool; lte(T) -> Bool;
@@ -272,18 +272,18 @@ error[E0277]: `{integer}` is not a `linked_core::expr::kind::Text` value
              `i32` implements `Operand<linked_core::expr::kind::Any>`
              `i32` implements `Operand<linked_core::expr::kind::Number>`
            and $N others
-note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Text>>::equals`
+note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Text, C, V>>::equals`
   --> src/expr.rs
    |
    |               equals(value: impl Operand<$kind>) -> Bool = |x| beside("=", x, value);
-   |                                  ^^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<Text>>::equals`
+   |                                  ^^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<Text, C, V>>::equals`
 ...
    | /     all_methods! {
-   | |         Expr<Text> => Text { ordered text }
-   | |         Prop<Text, One> => Text { ordered text }
-   | |         Expr<Number> => Number { ordered number }
+   | |         [V] Expr<Text, V> => Text { ordered text }
+   | |         [C: Single, V] Prop<Text, C, V> => Text { ordered text }
+   | |         [V] Expr<Number, V> => Number { ordered number }
 ...  |
-   | |         Prop<Any, One> => Any { ordered text number moment logic }
+   | |         [C: Single, V] Prop<Any, C, V> => Any { ordered text number moment logic }
    | |     }
    | |_____- in this macro invocation
    = note: this error originates in the macro `literal_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
@@ -314,18 +314,18 @@ help: `&str` implements trait `Operand<K>`
 ...  |
    | | }
    | |_- in this macro invocation
-note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Number>>::gt`
+note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Number, C, V>>::gt`
   --> src/expr.rs
    |
    |               gt(value: impl Operand<$kind>) -> Bool = |x| beside(">", x, value);
-   |                              ^^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<Number>>::gt`
+   |                              ^^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<Number, C, V>>::gt`
 ...
    | /     all_methods! {
-   | |         Expr<Text> => Text { ordered text }
-   | |         Prop<Text, One> => Text { ordered text }
-   | |         Expr<Number> => Number { ordered number }
+   | |         [V] Expr<Text, V> => Text { ordered text }
+   | |         [C: Single, V] Prop<Text, C, V> => Text { ordered text }
+   | |         [V] Expr<Number, V> => Number { ordered number }
 ...  |
-   | |         Prop<Any, One> => Any { ordered text number moment logic }
+   | |         [C: Single, V] Prop<Any, C, V> => Any { ordered text number moment logic }
    | |     }
    | |_____- in this macro invocation
    = note: this error originates in the macro `values` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)

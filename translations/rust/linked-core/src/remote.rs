@@ -1,0 +1,533 @@
+//! The dataset of a data server.
+
+use std::fmt;
+use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
+use reqwest::StatusCode;
+use serde_json::{Map, Value};
+use tokio::sync::OnceCell;
+
+use crate::dataset::{
+    Answer, BoxFuture, Dataset, DatasetError, GraphQueryCode, GraphQueryError, QueryFeature, QueryKind,
+    Request,
+};
+
+/// How much of an answer that is no JSON goes into a message.
+const MAX_DETAIL: usize = 500;
+
+type UserTokenHook =
+    dyn Fn(UserTokenRequest) -> BoxFuture<'static, Result<Option<UserToken>, DatasetError>> + Send + Sync;
+
+/// A data server: the backend of an app of `@_linked/server`, anywhere on the network.
+///
+/// ```
+/// use linked_core::RemoteDataset;
+///
+/// let data = RemoteDataset::new("https://data.example.org").with_token("…");
+/// ```
+///
+/// Copies are the same dataset. Nothing is sent twice: a write that got no answer may have been
+/// carried out, and only a read tells. A redirect is an error, as the token is for this server
+/// alone. Queries must be sent inside a Tokio runtime.
+///
+/// The server supports transactions when its answer to [`init`](Dataset::init) says so; a
+/// [`Transaction`](crate::Transaction) asks it by itself. Reads of triples are not part of the
+/// protocol and are refused before anything is sent.
+///
+/// It is behind the feature `remote`, which is on by default.
+#[derive(Clone)]
+pub struct RemoteDataset(Arc<Remote>);
+
+#[derive(Clone)]
+struct Remote {
+    url: String,
+    /// The url came with a user name or a password, which every message would show.
+    credentials: bool,
+    token: Option<String>,
+    user_token: Option<Arc<UserTokenHook>>,
+    warned: Arc<AtomicBool>,
+    connect_timeout: Duration,
+    timeout: Duration,
+    client: OnceLock<Result<reqwest::Client, String>>,
+    info: OnceCell<Map<String, Value>>,
+}
+
+/// The request that a [user token](RemoteDataset::with_user_token) is asked for. A proof is good for
+/// one method and one url.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct UserTokenRequest {
+    /// The HTTP method.
+    pub method: &'static str,
+    /// The whole url.
+    pub url: String,
+}
+
+/// The token of the user that a query is for, and the DPoP proof that the sender may use it.
+#[derive(Clone)]
+pub struct UserToken {
+    token: String,
+    proof: String,
+}
+
+impl UserToken {
+    /// A token with its proof for one request.
+    pub fn new(token: impl Into<String>, proof: impl Into<String>) -> Self {
+        UserToken { token: token.into(), proof: proof.into() }
+    }
+}
+
+impl fmt::Debug for UserToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("UserToken(…)")
+    }
+}
+
+impl fmt::Debug for RemoteDataset {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RemoteDataset")
+            .field("url", &self.0.url)
+            .field("token", &self.0.token.as_ref().map(|_| "…"))
+            .finish_non_exhaustive()
+    }
+}
+
+impl RemoteDataset {
+    /// The data server at a url. White space around it and slashes at its end do not count. An empty
+    /// url is an error of every query, and not of this call: it is often a setting that is missing.
+    pub fn new(url: impl AsRef<str>) -> Self {
+        let mut url = url.as_ref().trim().trim_end_matches('/').trim().to_owned();
+        let mut credentials = false;
+        if let Ok(mut parsed) = reqwest::Url::parse(&url) {
+            if !parsed.username().is_empty() || parsed.password().is_some() {
+                credentials = true;
+                let _ = parsed.set_username("").and_then(|()| parsed.set_password(None));
+                url = parsed.to_string();
+            }
+        }
+        RemoteDataset(Arc::new(Remote {
+            url,
+            credentials,
+            token: None,
+            user_token: None,
+            warned: Arc::default(),
+            connect_timeout: Duration::from_secs(10),
+            timeout: Duration::from_secs(60),
+            client: OnceLock::new(),
+            info: OnceCell::new(),
+        }))
+    }
+
+    /// The token this program shows to the server. An empty one is none. No message and no debug
+    /// output holds it.
+    pub fn with_token(self, token: impl AsRef<str>) -> Self {
+        let token = Some(token.as_ref().trim().to_owned()).filter(|token| !token.is_empty());
+        self.with(|remote| remote.token = token)
+    }
+
+    /// How long a query may take, from the connection to the last byte of the answer: a minute,
+    /// unless you say otherwise. A write that took longer may still be carried out.
+    pub fn with_timeout(self, timeout: Duration) -> Self {
+        self.with(|remote| remote.timeout = timeout)
+    }
+
+    /// How long connecting may take: ten seconds, unless you say otherwise.
+    pub fn with_connect_timeout(self, timeout: Duration) -> Self {
+        self.with(|remote| remote.connect_timeout = timeout)
+    }
+
+    /// Lets the server act for the user that a query is for.
+    ///
+    /// The function is asked before every request and gives the token of the user with a proof for
+    /// that request, or nothing when the program acts for itself. When it fails, the query goes
+    /// without them, and the log warns once.
+    ///
+    /// ```
+    /// # use linked_core::{RemoteDataset, UserToken};
+    /// # async fn proof(_: &str, _: &str) -> Result<String, std::io::Error> { Ok(String::new()) }
+    /// tokio::task_local! { static USER: Option<String>; }
+    ///
+    /// let data = RemoteDataset::new("https://data.example.org").with_user_token(|request| async move {
+    ///     let Some(token) = USER.try_with(Clone::clone).ok().flatten() else { return Ok(None) };
+    ///     let proof = proof(request.method, &request.url).await?;
+    ///     Ok(Some(UserToken::new(token, proof)))
+    /// });
+    /// ```
+    pub fn with_user_token<F, Fut>(self, hook: F) -> Self
+    where
+        F: Fn(UserTokenRequest) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<Option<UserToken>, DatasetError>> + Send + 'static,
+    {
+        self.with(|remote| remote.user_token = Some(Arc::new(move |request| Box::pin(hook(request)))))
+    }
+
+    /// The same settings with one changed, as a dataset of its own.
+    fn with(self, change: impl FnOnce(&mut Remote)) -> Self {
+        let mut remote = Arc::unwrap_or_clone(self.0);
+        remote.client = OnceLock::new();
+        remote.info = OnceCell::new();
+        change(&mut remote);
+        RemoteDataset(Arc::new(remote))
+    }
+
+    /// The url of the server.
+    pub fn url(&self) -> &str {
+        &self.0.url
+    }
+
+    /// What the server said of itself, once [`init`](Dataset::init) has asked it.
+    pub fn info(&self) -> Option<&Map<String, Value>> {
+        self.0.info.get()
+    }
+}
+
+impl Dataset for RemoteDataset {
+    fn name(&self) -> String {
+        format!("RemoteDataset {}", self.0.url).trim_end().to_owned()
+    }
+
+    fn supports(&self) -> &[QueryFeature] {
+        // The server refuses what its own store cannot do. Only a transaction must be known of
+        // before: a server without them would run the queries at once.
+        const ALWAYS: &[QueryFeature] =
+            &[QueryFeature::Ask, QueryFeature::GroupBy, QueryFeature::Min, QueryFeature::Max];
+        const WITH_TRANSACTIONS: &[QueryFeature] = &[
+            QueryFeature::Ask,
+            QueryFeature::GroupBy,
+            QueryFeature::Min,
+            QueryFeature::Max,
+            QueryFeature::Transactions,
+        ];
+        let listed = self.info().and_then(|info| info.get("supports")).and_then(Value::as_array);
+        match listed.is_some_and(|listed| listed.iter().any(|feature| feature == "transactions")) {
+            true => WITH_TRANSACTIONS,
+            false => ALWAYS,
+        }
+    }
+
+    /// Asks the server for its `ping`. A success is remembered; after a failure the next call asks
+    /// again.
+    fn init(&self) -> BoxFuture<'_, Result<(), DatasetError>> {
+        Box::pin(async move {
+            let ping = || async {
+                match self.0.call("ping", "").await {
+                    Ok(Some(Value::Object(info))) => Ok(info),
+                    Ok(_) => Ok(Map::new()),
+                    Err(error) => Err(error),
+                }
+            };
+            self.0.info.get_or_try_init(ping).await?;
+            Ok(())
+        })
+    }
+
+    fn read_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        let what = match query.kind() {
+            QueryKind::Triples => "a triples",
+            QueryKind::TriplesTerms => "a terms",
+            _ => return self.send("readQuery", query),
+        };
+        let refused =
+            format!("RemoteDataset does not answer {what} read: the data server's readQuery has none.");
+        Box::pin(async move { Err(refused.into()) })
+    }
+
+    fn create_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        self.send("createQuery", query)
+    }
+
+    fn update_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        self.send("updateQuery", query)
+    }
+
+    fn delete_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        self.send("deleteQuery", query)
+    }
+
+    fn graph_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        Box::pin(async move {
+            match self.0.call("graphQuery", query.json()).await {
+                Ok(answer) => Ok(answer.unwrap_or(Value::Null)),
+                Err(error) => Err(refusal(error, query)),
+            }
+        })
+    }
+
+    fn begin_transaction(&self) -> BoxFuture<'_, Result<String, DatasetError>> {
+        Box::pin(async move {
+            match self.0.call("beginTransaction", "").await? {
+                Some(Value::String(id)) if !id.is_empty() => Ok(id),
+                _ => {
+                    let what = "answered beginTransaction without a transaction id";
+                    Err(self.0.error(Kind::Other, 200, None, what).into())
+                }
+            }
+        })
+    }
+
+    fn commit<'a>(&'a self, transaction: &'a str) -> BoxFuture<'a, Result<(), DatasetError>> {
+        self.end("commit", transaction)
+    }
+
+    fn rollback<'a>(&'a self, transaction: &'a str) -> BoxFuture<'a, Result<(), DatasetError>> {
+        self.end("rollback", transaction)
+    }
+}
+
+impl RemoteDataset {
+    fn send<'a>(&'a self, method: &'static str, query: &'a Request) -> Answer<'a> {
+        Box::pin(async move { Ok(self.0.call(method, query.json()).await?.unwrap_or(Value::Null)) })
+    }
+
+    fn end<'a>(
+        &'a self,
+        method: &'static str,
+        transaction: &'a str,
+    ) -> BoxFuture<'a, Result<(), DatasetError>> {
+        Box::pin(async move {
+            self.0.call(method, &Value::from(transaction).to_string()).await?;
+            Ok(())
+        })
+    }
+}
+
+/// A failed graph query, with its code when the server refused it.
+fn refusal(error: RemoteDatasetError, query: &Request) -> DatasetError {
+    let message = error.to_string();
+    let refused = match (&error.code, error.status) {
+        (Some(code), _) => GraphQueryCode::ALL
+            .into_iter()
+            .find(|known| known.as_str() == code)
+            .map(|code| GraphQueryError::new(code, query, message)),
+        // A server that does not know the method.
+        (None, 404 | 501) => Some(GraphQueryError::unsupported(query, &message)),
+        (None, _) => None,
+    };
+    match refused {
+        Some(refused) => refused.caused_by(error).into(),
+        None => error.into(),
+    }
+}
+
+impl Remote {
+    fn error(&self, kind: Kind, status: u16, code: Option<String>, what: &str) -> RemoteDatasetError {
+        let message = format!("RemoteDataset: the data server at {} {what}", self.url);
+        self.error_with(kind, status, code, message)
+    }
+
+    fn error_with(
+        &self,
+        kind: Kind,
+        status: u16,
+        code: Option<String>,
+        mut message: String,
+    ) -> RemoteDatasetError {
+        // A server may repeat what it was sent.
+        if let Some(token) = &self.token {
+            message = message.replace(token.as_str(), "…");
+        }
+        RemoteDatasetError { kind, url: self.url.clone(), status, code, message }
+    }
+
+    fn unreachable(&self, method: &str, cause: &str) -> RemoteDatasetError {
+        let message =
+            format!("RemoteDataset: cannot reach the data server at {} ({method}): {cause}", self.url);
+        self.error_with(Kind::Unreachable, 0, None, message)
+    }
+
+    fn client(&self) -> Result<&reqwest::Client, String> {
+        let client = self.client.get_or_init(|| {
+            reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .retry(reqwest::retry::never())
+                .connect_timeout(self.connect_timeout)
+                .timeout(self.timeout)
+                .build()
+                .map_err(cause)
+        });
+        client.as_ref().map_err(Clone::clone)
+    }
+
+    async fn headers(&self, url: &str) -> Result<HeaderMap, String> {
+        let mut headers = HeaderMap::new();
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
+        if let Some(token) = &self.token {
+            let value = secret(&format!("Bearer {token}"));
+            headers.insert(AUTHORIZATION, value.ok_or("the token holds what no header can hold")?);
+        }
+        if let Some(hook) = &self.user_token {
+            let warn = |problem: &str| {
+                if !self.warned.swap(true, Ordering::Relaxed) {
+                    log::warn!(
+                        "RemoteDataset: the user token function {problem}; queries go without the token of the user."
+                    );
+                }
+            };
+            match hook(UserTokenRequest { method: "POST", url: url.to_owned() }).await {
+                Ok(None) => {}
+                Ok(Some(user)) => match (secret(&user.token), secret(&user.proof)) {
+                    (Some(token), Some(proof)) => {
+                        headers.insert("x-linked-user-token", token);
+                        headers.insert("dpop", proof);
+                    }
+                    _ => warn("gave no token with a proof"),
+                },
+                Err(_) => warn("failed"),
+            }
+        }
+        Ok(headers)
+    }
+
+    /// Sends one request, and gives the JSON of its answer or nothing for an empty one. `argument`
+    /// is the JSON of the one argument, or empty.
+    async fn call(&self, method: &str, argument: &str) -> Result<Option<Value>, RemoteDatasetError> {
+        if self.url.is_empty() {
+            let message = format!(
+                "RemoteDataset: no data server url is set (the configured url is empty); cannot {method}"
+            );
+            return Err(self.error_with(Kind::Unreachable, 0, None, message));
+        }
+        let unreachable = |cause: String| self.unreachable(method, &cause);
+        if self.credentials {
+            let cause = "its url holds a user name or a password, and a data server takes a token instead";
+            return Err(unreachable(cause.to_owned()));
+        }
+        let url = format!("{}/call/@_linked/server/{method}", self.url);
+        let headers = self.headers(&url).await.map_err(unreachable)?;
+        let request = self.client().map_err(unreachable)?.post(&url).headers(headers);
+        let request = request.body(format!("{{\"args\":[{argument}]}}"));
+        let answer = request.send().await.map_err(|error| unreachable(cause(error)))?;
+        let status = answer.status();
+        let body = answer.bytes().await.map_err(|error| unreachable(cause(error)))?;
+        self.read(method, status, &body)
+    }
+
+    fn read(
+        &self,
+        method: &str,
+        status: StatusCode,
+        body: &[u8],
+    ) -> Result<Option<Value>, RemoteDatasetError> {
+        let is_ping = method == "ping";
+        let json = serde_json::from_slice::<Value>(body).ok();
+        if status.is_success() {
+            return match json {
+                Some(value) => Ok(Some(value)),
+                None if body.is_empty() && !is_ping => Ok(None),
+                None => {
+                    let kind = if is_ping { Kind::Unreachable } else { Kind::Other };
+                    let what = format!("answered {method} with a body that is not JSON");
+                    Err(self.error(kind, status.as_u16(), None, &what))
+                }
+            };
+        }
+        let text = |key: &str| {
+            json.as_ref().and_then(|json| json.get(key)).and_then(Value::as_str).map(str::to_owned)
+        };
+        let code = text("code");
+        let detail = match &json {
+            Some(Value::String(text)) => Some(text.clone()),
+            Some(_) => text("error"),
+            None => Some(String::from_utf8_lossy(body).trim().to_owned()),
+        };
+        let detail = detail
+            .filter(|detail| !detail.is_empty())
+            .unwrap_or_else(|| status.canonical_reason().unwrap_or("no reason given").to_owned());
+        let detail: String = detail.chars().take(MAX_DETAIL).collect();
+        let kind = match status.as_u16() {
+            401 | 403 => Kind::Unauthorized,
+            404 | 501..=504 if is_ping => Kind::Unreachable,
+            _ if is_ping && json.is_none() => Kind::Unreachable,
+            _ => Kind::Other,
+        };
+        let shown = code.as_ref().map(|code| format!(" ({code})")).unwrap_or_default();
+        let what = format!("answered {method} with {}{shown}: {detail}", status.as_u16());
+        Err(self.error(kind, status.as_u16(), code, &what))
+    }
+}
+
+/// A header value that no debug output shows.
+fn secret(text: &str) -> Option<HeaderValue> {
+    let mut value = HeaderValue::from_str(text).ok().filter(|value| !value.is_empty())?;
+    value.set_sensitive(true);
+    Some(value)
+}
+
+/// What is behind an error of the client. Its own text only says that sending failed.
+fn cause(error: reqwest::Error) -> String {
+    if error.is_timeout() {
+        return "it took too long".to_owned();
+    }
+    let error = error.without_url();
+    let mut cause: &dyn std::error::Error = &error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    cause.to_string()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Unreachable,
+    Unauthorized,
+    Other,
+}
+
+/// A [`RemoteDataset`] did not get what it asked its server for.
+///
+/// It is the cause of an [`ExecError`](crate::ExecError):
+///
+/// ```
+/// # use linked_core::{ExecError, RemoteDatasetError};
+/// fn try_later(error: &ExecError) -> bool {
+///     error.dataset_error::<RemoteDatasetError>().is_some_and(|error| error.is_unreachable())
+/// }
+/// ```
+#[derive(Clone, Debug)]
+pub struct RemoteDatasetError {
+    kind: Kind,
+    url: String,
+    status: u16,
+    code: Option<String>,
+    message: String,
+}
+
+impl RemoteDatasetError {
+    /// Nothing answered, or nothing that is a data server. A write may still have been carried out.
+    pub fn is_unreachable(&self) -> bool {
+        self.kind == Kind::Unreachable
+    }
+
+    /// The server did not accept the token.
+    pub fn is_unauthorized(&self) -> bool {
+        self.kind == Kind::Unauthorized
+    }
+
+    /// The url of the server.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// The HTTP status; 0 when no answer came.
+    pub fn status(&self) -> u16 {
+        self.status
+    }
+
+    /// What the server calls the reason, as `transaction-unknown`.
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
+    }
+}
+
+impl fmt::Display for RemoteDatasetError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for RemoteDatasetError {}

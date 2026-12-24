@@ -9,7 +9,8 @@ use crate::handle::{context_problem, member_shape, PathFilter, Trail};
 use crate::json::{Json, Object};
 use crate::meta::{name_problem, PropertyMeta, ShapeMeta};
 use crate::registry;
-use crate::select::{Field, Item, Minus, Order, SelectData, Sub, Subject};
+use crate::select::{Minus, Order, SelectData, Subject};
+use crate::selection::{Item, RawField, Sub};
 use crate::WIRE_VERSION;
 
 /// Writes the parts of a query and keeps what is wrong with them.
@@ -233,15 +234,15 @@ impl Encoder {
 
     // Fields ----------------------------------------------------------------------------------
 
-    pub fn fields(&mut self, fields: &[Field], shape: &'static ShapeMeta) -> Json {
+    pub fn fields(&mut self, fields: &[RawField], shape: &'static ShapeMeta) -> Json {
         self.different_names(fields);
         fields.iter().map(|field| self.field(field, shape)).collect()
     }
 
     /// Refuses a name given to a field that another one has in the result: one of the two values
     /// would be lost.
-    fn different_names(&mut self, fields: &[Field]) {
-        let mut seen: BTreeMap<&str, &Field> = BTreeMap::new();
+    fn different_names(&mut self, fields: &[RawField]) {
+        let mut seen: BTreeMap<&str, &RawField> = BTreeMap::new();
         for field in fields {
             let first = field.segments().first().map(|property| property.label());
             let Some(name) = field.name.as_deref().or(first) else { continue };
@@ -257,7 +258,7 @@ impl Encoder {
         }
     }
 
-    fn field(&mut self, field: &Field, shape: &'static ShapeMeta) -> Json {
+    fn field(&mut self, field: &RawField, shape: &'static ShapeMeta) -> Json {
         let name = field.name.as_ref().map(Json::string);
         if let Some(problem) = field.name.as_deref().and_then(name_problem) {
             self.problem(problem);

@@ -105,6 +105,13 @@ impl Date {
     }
 }
 
+/// The day it is in UTC.
+impl From<DateTime> for Date {
+    fn from(time: DateTime) -> Self {
+        Date(time.0.div_euclid(DAY))
+    }
+}
+
 impl From<Date> for DateTime {
     fn from(date: Date) -> Self {
         DateTime(date.0 * DAY)

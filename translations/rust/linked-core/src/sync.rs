@@ -5,27 +5,29 @@
 //! far it is or go on after a failure.
 //!
 //! ```
-//! use linked_core::{registry, Dataset};
+//! use linked_core::{registry, ExecError};
 //!
-//! async fn sync<D: Dataset>(store: &D) -> Result<(), linked_core::SendError<D::Error>> {
-//!     for task in registry::current().sync_shapes().tasks(store).await? {
+//! async fn sync() -> Result<(), ExecError> {
+//!     for task in registry::current().sync_shapes().tasks().await? {
 //!         println!("{}", task.shape());
-//!         task.run(store).await?;
+//!         task.run().await?;
 //!     }
 //!     Ok(())
 //! }
 //! ```
 //!
-//! Without `async`, take the queries and send them yourself. This is all that the methods above do:
+//! The queries go to the dataset that [`LinkedStorage`] has for [`NodeShape`]; `tasks_on` and
+//! `run_on` send them to another one. Without `async`, take the queries and send them yourself. This
+//! is all that the methods above do:
 //!
 //! ```
-//! use linked_core::{registry, Request};
+//! use linked_core::{registry, Request, Value};
 //!
-//! fn sync(send: impl Fn(&Request) -> String) -> Result<(), linked_core::Error> {
+//! fn sync(send: impl Fn(&Request) -> Value) -> Result<(), linked_core::Error> {
 //!     let mut plan = registry::current().sync_shapes().plan()?;
 //!     while let Some(read) = plan.request() {
 //!         let answer = send(read);
-//!         plan.answer(&answer)?;
+//!         plan.answer(answer)?;
 //!     }
 //!     for task in plan.into_tasks() {
 //!         for write in task.requests()? {
@@ -37,19 +39,19 @@
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::future::Future;
 
-use crate::dataset::{Dataset, Request};
+use crate::dataset::{BoxFuture, Request, Target};
 use crate::error::{Error, Result};
-use crate::json::Json;
 use crate::meta::ShapeMeta;
 use crate::mutation::{Create, Delete, Mutations};
 use crate::ontologies::graphs;
-use crate::query::SendError;
+use crate::query::{ExecError, Query};
 use crate::registry::Registry;
 use crate::shape::Queries;
 use crate::shape_data::{Generated, ShapeData};
 use crate::shapes::NodeShape;
+use crate::storage::LinkedStorage;
+use crate::Value;
 
 /// What happens to shapes that the store has and the registry has not.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -101,19 +103,23 @@ impl ShapeSync {
     }
 
     /// Reads what the store has and gives what there is to do.
-    pub fn tasks<'d, D: Dataset>(
+    pub fn tasks(&self) -> BoxFuture<'static, Result<Vec<SyncTask>, ExecError>> {
+        self.tasks_on(LinkedStorage::global())
+    }
+
+    /// The same for the store that this dataset, storage or transaction leads to.
+    pub fn tasks_on<'t, T: Target + ?Sized>(
         &self,
-        dataset: &'d D,
-    ) -> impl Future<Output = Result<Vec<SyncTask>, SendError<D::Error>>> + Send + use<'d, D> {
+        target: &'t T,
+    ) -> BoxFuture<'t, Result<Vec<SyncTask>, ExecError>> {
         let plan = self.plan();
-        async move {
-            let mut plan = plan.map_err(SendError::Query)?;
+        Box::pin(async move {
+            let mut plan = plan?;
             while let Some(request) = plan.request().cloned() {
-                let answer = dataset.send(request).await.map_err(SendError::Dataset)?;
-                plan.answer(&answer).map_err(SendError::Query)?;
+                plan.answer(target.run(request).await?)?;
             }
             Ok(plan.into_tasks())
-        }
+        })
     }
 
     /// The same without sending anything: the plan says what to read, takes the answers and then
@@ -148,7 +154,7 @@ impl ShapeSync {
             let hashes = NodeShape::select(|shape| shape.shape_hash())
                 .for_all(shapes.iter().map(|shape| shape.id()).collect::<Vec<_>>())
                 .from(graphs::default);
-            plan.request = Some(Pending { request: Request::of(&hashes)?, about: About::Hashes });
+            plan.request = Some(Pending { request: hashes.request()?, about: About::Hashes });
             plan.shapes = shapes;
         }
         Ok(plan)
@@ -214,11 +220,11 @@ impl SyncPlan {
         self.request.as_ref().map(|pending| &pending.request)
     }
 
-    /// Takes the answer to [`request`](Self::request): a list of rows as JSON, or `null`.
+    /// Takes the answer to [`request`](Self::request): a list of rows, or `null`.
     ///
     /// After an error there is no next request, and no task: nothing may be written.
-    pub fn answer(&mut self, json: &str) -> Result<(), Error> {
-        let result = self.take(json);
+    pub fn answer(&mut self, answer: Value) -> Result<(), Error> {
+        let result = self.take(answer);
         if result.is_err() {
             self.request = None;
             self.tasks.clear();
@@ -235,11 +241,11 @@ impl SyncPlan {
         }
     }
 
-    fn take(&mut self, json: &str) -> Result<()> {
+    fn take(&mut self, answer: Value) -> Result<()> {
         let Some(Pending { about, .. }) = self.request.take() else {
             return Err(Error::answer("The sync has asked nothing, so there is nothing to answer."));
         };
-        let rows = rows(json)?;
+        let rows = rows(answer)?;
         match about {
             About::Hashes => {
                 let stored: BTreeMap<_, _> =
@@ -271,7 +277,7 @@ impl SyncPlan {
 
     fn read_orphans(&mut self) -> Result<()> {
         if self.orphans != Orphans::Keep {
-            let request = Request::of(&NodeShape::query().from(graphs::default))?;
+            let request = NodeShape::query().from(graphs::default).request()?;
             self.request = Some(Pending { request, about: About::Orphans });
         }
         Ok(())
@@ -284,24 +290,16 @@ fn namespace(iri: &str) -> &str {
 }
 
 /// The id and the hash of each row.
-fn rows(json: &str) -> Result<Vec<(String, Option<String>)>> {
+fn rows(answer: Value) -> Result<Vec<(String, Option<String>)>> {
     let refused = |why: &str| Error::answer(format!("The store did not answer with a list of rows: {why}."));
-    let rows = match crate::json::parse(json).map_err(|problem| refused(&problem))? {
-        Json::Null => Vec::new(),
-        Json::Array(rows) => rows,
+    let rows = match answer {
+        Value::Null => Vec::new(),
+        Value::Array(rows) => rows,
         _ => return Err(refused("it is another kind of value")),
     };
     rows.into_iter()
         .map(|row| {
-            let Json::Object(entries) = row else {
-                return Err(refused("a row is no object"));
-            };
-            let text = |key: &str| {
-                entries.iter().find(|(known, _)| known == key).and_then(|(_, value)| match value {
-                    Json::String(text) => Some(text.clone()),
-                    _ => None,
-                })
-            };
+            let text = |key: &str| row.get(key).and_then(Value::as_str).map(str::to_owned);
             let id = text("id").ok_or_else(|| refused("a row has no id"))?;
             Ok((id, text("shapeHash")))
         })
@@ -334,29 +332,30 @@ impl SyncTask {
 
     /// Sends the queries of the task, one after the other. A failure ends it; when the second
     /// query fails, the shape is gone from the store until the next sync writes it.
-    pub fn run<'d, D: Dataset>(
-        &self,
-        dataset: &'d D,
-    ) -> impl Future<Output = Result<(), SendError<D::Error>>> + Send + use<'d, D> {
+    pub fn run(&self) -> BoxFuture<'static, Result<(), ExecError>> {
+        self.run_on(LinkedStorage::global())
+    }
+
+    /// The same for the store that this dataset, storage or transaction leads to.
+    pub fn run_on<'t, T: Target + ?Sized>(&self, target: &'t T) -> BoxFuture<'t, Result<(), ExecError>> {
         let requests = self.requests();
-        async move {
-            let requests = requests.map_err(SendError::Query)?;
-            for request in requests {
-                dataset.send(request).await.map_err(SendError::Dataset)?;
+        Box::pin(async move {
+            for request in requests? {
+                target.run(request).await?;
             }
             Ok(())
-        }
+        })
     }
 
     /// The queries of the task, to send in this order, each after the one before succeeded.
     pub fn requests(&self) -> Result<Vec<Request>, Error> {
         let Some(shape) = self.declared else {
-            return Ok(vec![Request::of(&NodeShape::delete(&self.shape))?]);
+            return Ok(vec![NodeShape::delete(&self.shape).request()?]);
         };
         let shape = ShapeData::from(shape);
         let hash = shape.hash()?;
         let create = Create::<NodeShape>::of_node(shape.to_node(Generated::Included)?)
             .and_set(|stored| stored.shape_hash().set(hash));
-        Ok(vec![Request::of(&Delete::<NodeShape>::to_replace(&self.shape))?, Request::of(&create)?])
+        Ok(vec![Delete::<NodeShape>::to_replace(&self.shape).request()?, create.request()?])
     }
 }

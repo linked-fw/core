@@ -17,9 +17,11 @@
 
 use std::marker::PhantomData;
 
+use crate::answer::{AnswerReader, Written};
 use crate::ast::Ast;
 use crate::builtin::{NamedGraph, OntologyGraph, ShapesGraph};
-use crate::dataset::QueryKind;
+use crate::dataset::{QueryKind, Request};
+use crate::date::DateTime;
 use crate::encode;
 use crate::error::{Error, ErrorKind, Result};
 use crate::handle::{Node, One, Trail};
@@ -29,11 +31,12 @@ use crate::meta::ShapeMeta;
 use crate::mutation::{changed_property, Action, Change, Changes, Data};
 use crate::ontologies::graphs;
 use crate::package::Package;
-use crate::query::Query;
+use crate::query::impl_query;
 use crate::seal::Seal;
 use crate::select::read_data_id;
 use crate::shape::{Handle, Queries, Shape};
 use crate::triples::Triples;
+use crate::{Misfit, Value};
 
 /// The triples of a graph as text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,6 +169,19 @@ impl ShapesGraph {
     }
 }
 
+/// What a query on a whole graph answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GraphResult {
+    /// The graph.
+    pub graph: Iri,
+    /// Whether anything is different now.
+    pub changed: bool,
+    /// The hash of what the graph holds.
+    pub content_hash: Option<String>,
+    /// When it was last changed.
+    pub modified: Option<DateTime>,
+}
+
 #[derive(Clone)]
 struct Draft {
     kind: &'static str,
@@ -213,15 +229,18 @@ macro_rules! graph_queries {
             }
         }
 
-        impl<S> Query for $name<S> {
-            fn to_json(&self) -> Result<String, Error> {
-                self.draft.write().map(|json| json.to_text())
+        impl<S> $name<S> {
+            fn to_request(&self) -> Result<Request> {
+                Ok(Request::new(QueryKind::Graph, self.draft.write()?))
             }
-            fn kind(&self) -> QueryKind {
-                QueryKind::Graph
+            fn checked(&self, answer: Value) -> Result<Value, Misfit> {
+                GraphResult::check(answer)
             }
-            fn sealed(_: Seal) {}
+            fn answer_reader(&self) -> AnswerReader<GraphResult> {
+                GraphResult::reader()
+            }
         }
+        impl_query!([S] $name<S>, QueryKind::Graph, GraphResult);
     )*};
 }
 graph_queries! {

@@ -26,6 +26,7 @@ pub enum AnyNode {}
 impl ValueType for AnyNode {
     type Handle<C: Cardinality> = Node<Resource, C>;
     type Slot = Nodes<Resource>;
+    type Value = crate::Iri;
     fn value() -> ValueSpec {
         ValueSpec::shape(crate::builtin::root)
     }
@@ -42,6 +43,7 @@ pub enum AnyLiteral {}
 impl ValueType for AnyLiteral {
     type Handle<C: Cardinality> = Prop<kind::Any, C>;
     type Slot = Literals<kind::Any>;
+    type Value = crate::Value;
     fn value() -> ValueSpec {
         ValueSpec::literal(None)
     }

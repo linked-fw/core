@@ -5,7 +5,7 @@ use crate::shapes::*;
 use crate::suite::Feature;
 
 /// How many people there are per hobby, before it is grouped.
-fn hobbies() -> Select<Person> {
+fn hobbies() -> Select<Person, impl Send + 'static> {
     Person::select(|p| fields! { hobby: p.hobby(), n: expr::count() })
 }
 

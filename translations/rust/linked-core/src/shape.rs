@@ -1,7 +1,9 @@
+use crate::answer::FromAnswer;
 use crate::handle::{Cardinality, Context, Node, One};
 use crate::iri::NodeId;
 use crate::meta::ShapeMeta;
-use crate::select::{AskQuery, CountQuery, Select, Selection};
+use crate::select::{AskQuery, CountQuery, Select};
+use crate::selection::{Selection, ShapeRow};
 use crate::FieldSet;
 
 /// A struct that describes nodes. `#[derive(Shape)]` implements it.
@@ -15,6 +17,14 @@ pub trait Shape: Sized + 'static {
     /// itself or one that extends it.
     type Fields<S: Shape, C: Cardinality>: Handle<S, C>;
 
+    /// What [`select_all`](Queries::select_all) answers for one node: a struct with every property.
+    /// The derive makes `PersonRow` for `Person`.
+    type Row: ShapeRow;
+
+    /// What a node is where nothing of it is selected: an [`Iri`](crate::Iri).
+    #[doc(hidden)]
+    type Id: FromAnswer;
+
     /// The shape as data.
     fn shape() -> &'static ShapeMeta;
 }
@@ -25,12 +35,12 @@ pub trait Shape: Sized + 'static {
 pub trait Queries: Shape {
     /// A query for these fields:
     /// `Person::select(|p| (p.name(), p.friends().select(|f| f.name())))`.
-    fn select<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> Select<Self> {
+    fn select<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> Select<Self, T::Row> {
         Select::on(Self::shape()).select(fields)
     }
 
     /// A query for every property of the shape.
-    fn select_all() -> Select<Self> {
+    fn select_all() -> Select<Self, Self::Row> {
         Select::on(Self::shape()).select_all()
     }
 
@@ -40,7 +50,7 @@ pub trait Queries: Shape {
     }
 
     /// A set of fields to use in several queries.
-    fn fields<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> FieldSet {
+    fn fields<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> FieldSet<T::Row> {
         FieldSet::of::<Self, T>(fields)
     }
 

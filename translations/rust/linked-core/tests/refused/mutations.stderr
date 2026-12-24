@@ -21,20 +21,20 @@ error[E0277]: `(&str, &str)` cannot be stored in a relation
    = help: the trait `NodeValue<Resource>` is not implemented for `(&str, &str)`
    = note: name a node with `iri("https://…")`, or describe a new one with `Person::node(|p| …)`
    = help: the following other types implement trait `NodeValue<S>`:
-             `&String` implements `NodeValue<Anything>`
              `&linked_core::Context<T>` implements `NodeValue<S>`
              `&linked_core::Iri` implements `NodeValue<S>`
+             `&std::string::String` implements `NodeValue<Anything>`
              `&str` implements `NodeValue<Anything>`
              `DateTime` implements `NodeValue<Anything>`
-             `Expr<K>` implements `NodeValue<Anything>`
+             `Expr<K, V>` implements `NodeValue<Anything>`
              `NodeData` implements `NodeValue<S>`
-             `String` implements `NodeValue<Anything>`
+             `bool` implements `NodeValue<Anything>`
            and $N others
-note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S>>::set`
+note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S, C>>::set`
   --> src/mutation.rs
    |
    |     pub fn set(&self, node: impl NodeValue<S>) -> Change {
-   |                                  ^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Node<S>>::set`
+   |                                  ^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Node<S, C>>::set`
 
 error[E0277]: `[linked_core::Iri; 1]` cannot be stored in a relation
   --> tests/refused/mutations.rs:18:48
@@ -47,14 +47,14 @@ error[E0277]: `[linked_core::Iri; 1]` cannot be stored in a relation
    = help: the trait `NodeValue<shapes::Person>` is not implemented for `[linked_core::Iri; 1]`
    = note: name a node with `iri("https://…")`, or describe a new one with `Person::node(|p| …)`
    = help: the following other types implement trait `NodeValue<S>`:
-             `&String` implements `NodeValue<Anything>`
              `&linked_core::Context<T>` implements `NodeValue<S>`
              `&linked_core::Iri` implements `NodeValue<S>`
+             `&std::string::String` implements `NodeValue<Anything>`
              `&str` implements `NodeValue<Anything>`
              `DateTime` implements `NodeValue<Anything>`
-             `Expr<K>` implements `NodeValue<Anything>`
+             `Expr<K, V>` implements `NodeValue<Anything>`
              `NodeData` implements `NodeValue<S>`
-             `String` implements `NodeValue<Anything>`
+             `bool` implements `NodeValue<Anything>`
            and $N others
    = note: required for `[linked_core::Iri; 1]` to implement `Storable<Nodes<shapes::Person>>`
    = note: required for `[[linked_core::Iri; 1]; 1]` to implement `linked_core::Values<Nodes<shapes::Person>>`
@@ -65,13 +65,13 @@ note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S, 
    |     pub fn set(&self, nodes: impl OneOrMore<Nodes<S>>) -> Change {
    |                                   ^^^^^^^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Node<S, Many>>::set`
 
-error[E0599]: no method named `into_graph` found for struct `linked_core::Update<S>` in the current scope
+error[E0599]: no method named `into_graph` found for struct `linked_core::Update<S, A>` in the current scope
   --> tests/refused/mutations.rs:20:66
    |
 20 |     let _ = Person::update(|p| p.hobby().set("Chess")).for_(one).into_graph(graph);
    |                                                                  ^^^^^^^^^^ method not found in `linked_core::Update<shapes::Person>`
 
-error[E0599]: no method named `with_id` found for struct `linked_core::Update<S>` in the current scope
+error[E0599]: no method named `with_id` found for struct `linked_core::Update<S, A>` in the current scope
   --> tests/refused/mutations.rs:22:56
    |
 22 |     let _ = Person::update(|p| p.hobby().set("Chess")).with_id(one);
@@ -110,17 +110,17 @@ error[E0599]: no method named `where_` found for struct `linked_core::Upsert<S>`
 28 |     let _ = Person::upsert(|p| p.name().set("Moa")).where_(|p| p.name().equals("Moa"));
    |                                                     ^^^^^^ method not found in `linked_core::Upsert<shapes::Person>`
 
-error[E0599]: no associated function or constant named `shape` found for struct `String` in the current scope
+error[E0599]: no associated function or constant named `shape` found for struct `std::string::String` in the current scope
   --> tests/refused/mutations.rs:30:65
    |
 30 |     let _ = linked_core::registry::current().sync_shape(String::shape().id());
-   |                                                                 ^^^^^ associated function or constant not found in `String`
+   |                                                                 ^^^^^ associated function or constant not found in `std::string::String`
    |
-note: if you're trying to build a new `String` consider using one of the following associated functions:
-      String::new
-      String::with_capacity
-      String::try_with_capacity
-      String::from_utf8
+note: if you're trying to build a new `std::string::String` consider using one of the following associated functions:
+      std::string::String::new
+      std::string::String::with_capacity
+      std::string::String::try_with_capacity
+      std::string::String::from_utf8
       and $N others
   --> $RUST/alloc/src/string.rs
 
@@ -157,19 +157,19 @@ help: provide the arguments
 34 |     let _ = Delete::<Person>::new(/* Option<&'static ShapeMeta> */, /* linked_core::mutation::Which */);
    |                                   ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S>` in the current scope
+error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S, A>` in the current scope
   --> tests/refused/mutations.rs:36:33
    |
 36 |     let _ = Person::delete(one).into_graph(graph);
    |                                 ^^^^^^^^^^ method not found in `linked_core::Delete<shapes::Person>`
 
-error[E0599]: no method named `for_all` found for struct `linked_core::Delete<S>` in the current scope
+error[E0599]: no method named `for_all` found for struct `linked_core::Delete<S, A>` in the current scope
   --> tests/refused/mutations.rs:38:35
    |
 38 |     let _ = Resource::delete(one).for_all();
    |                                   ^^^^^^^ method not found in `linked_core::Delete<Resource>`
 
-error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S>` in the current scope
+error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S, A>` in the current scope
   --> tests/refused/mutations.rs:40:35
    |
 40 |     let _ = Resource::delete(one).into_graph(graph);
@@ -205,10 +205,38 @@ help: there is an associated function `delete` with a similar name
 46 +     let _ = DraftGraph::delete(|g| g.is_iri());
    |
 
-error[E0277]: `{integer}` cannot be stored in a property that holds `linked_core::expr::kind::Text`
-  --> tests/refused/mutations.rs:48:45
+error[E0599]: no method named `for_` found for struct `linked_core::Update<shapes::Person, ()>` in the current scope
+  --> tests/refused/mutations.rs:48:87
    |
-48 |     let _ = Person::update(|p| p.name().set(1));
+48 |     let _ = Person::update(|p| p.name().set("Mo")).where_(|p| p.name().equals("Moa")).for_(one);
+   |             --------------------------------------                                    ^^^^
+   |             |
+   |             method `for_` is available on `linked_core::Update<shapes::Person>`
+   |
+help: there is a method `for_all` with a similar name, but with different arguments
+  --> src/mutation.rs
+   |
+   |     pub fn for_all(mut self) -> Update<S, ()> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `for_` found for struct `linked_core::Update<shapes::Person, ()>` in the current scope
+  --> tests/refused/mutations.rs:49:62
+   |
+49 |     let _ = Person::update(|p| p.name().set("Mo")).for_all().for_(one);
+   |             --------------------------------------           ^^^^
+   |             |
+   |             method `for_` is available on `linked_core::Update<shapes::Person>`
+   |
+help: there is a method `for_all` with a similar name, but with different arguments
+  --> src/mutation.rs
+   |
+   |     pub fn for_all(mut self) -> Update<S, ()> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0277]: `{integer}` cannot be stored in a property that holds `linked_core::expr::kind::Text`
+  --> tests/refused/mutations.rs:51:45
+   |
+51 |     let _ = Person::update(|p| p.name().set(1));
    |                                         --- ^ expected a `linked_core::expr::kind::Text` value here
    |                                         |
    |                                         required by a bound introduced by this call
@@ -225,16 +253,16 @@ error[E0277]: `{integer}` cannot be stored in a property that holds `linked_core
              `i32` implements `Assignable<linked_core::expr::kind::Any>`
              `i32` implements `Assignable<linked_core::expr::kind::Number>`
            and $N others
-note: required by a bound in `linked_core::mutation::<impl Prop<K>>::set`
+note: required by a bound in `linked_core::mutation::<impl Prop<K, C, V>>::set`
   --> src/mutation.rs
    |
    |     pub fn set(&self, value: impl Assignable<K>) -> Change {
-   |                                   ^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Prop<K>>::set`
+   |                                   ^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Prop<K, C, V>>::set`
 
 error[E0277]: `&str` cannot be stored in a relation
-  --> tests/refused/mutations.rs:49:52
+  --> tests/refused/mutations.rs:52:52
    |
-49 |     let _ = Person::update(|p| p.best_friend().set("Moa"));
+52 |     let _ = Person::update(|p| p.best_friend().set("Moa"));
    |                                                --- ^^^^^ expected a node
    |                                                |
    |                                                required by a bound introduced by this call
@@ -250,39 +278,39 @@ help: the trait `NodeValue<shapes::Person>` is not implemented for `&str`
    | anything!(&str String &String i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool DateTime Date);
    | --------------------------------------------------------------------------------------------------- in this macro invocation
    = help: for that trait implementation, expected `Anything`, found `shapes::Person`
-note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S>>::set`
+note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S, C>>::set`
   --> src/mutation.rs
    |
    |     pub fn set(&self, node: impl NodeValue<S>) -> Change {
-   |                                  ^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Node<S>>::set`
+   |                                  ^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Node<S, C>>::set`
    = note: this error originates in the macro `anything` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0599]: no method named `add` found for struct `Prop<K, C>` in the current scope
-  --> tests/refused/mutations.rs:50:47
+error[E0599]: no method named `add` found for struct `Prop<K, C, V>` in the current scope
+  --> tests/refused/mutations.rs:53:47
    |
-50 |     let _ = Person::update(|p| p.nick_names().add("Mo"));
-   |                                -              ^^^ method not found in `Prop<linked_core::expr::kind::Text, Many>`
+53 |     let _ = Person::update(|p| p.nick_names().add("Mo"));
+   |                                -              ^^^ method not found in `Prop<linked_core::expr::kind::Text, Many, std::string::String>`
    |                                |
    |                                method `add` is available on `&PersonFields`
 
-error[E0277]: `Prop<linked_core::expr::kind::Text>` cannot be stored in a property that holds `linked_core::expr::kind::Text`
-  --> tests/refused/mutations.rs:51:45
+error[E0277]: `Prop<linked_core::expr::kind::Text, Optional, std::string::String>` cannot be stored in a property that holds `linked_core::expr::kind::Text`
+  --> tests/refused/mutations.rs:54:45
    |
-51 |     let _ = Person::update(|p| p.name().set(p.hobby()));
+54 |     let _ = Person::update(|p| p.name().set(p.hobby()));
    |                                         --- ^^^^^^^^^ expected a `linked_core::expr::kind::Text` value here
    |                                         |
    |                                         required by a bound introduced by this call
    |
-   = help: the trait `Assignable<linked_core::expr::kind::Text>` is not implemented for `Prop<linked_core::expr::kind::Text>`
+   = help: the trait `Assignable<linked_core::expr::kind::Text>` is not implemented for `Prop<linked_core::expr::kind::Text, Optional, std::string::String>`
    = note: to copy another property, make an expression of it, for example with `.str()`
    = help: the following other types implement trait `Assignable<K>`:
-             &String
+             &std::string::String
              &str
-             Expr<linked_core::expr::kind::Any>
-             Expr<linked_core::expr::kind::Text>
-             String
-note: required by a bound in `linked_core::mutation::<impl Prop<K>>::set`
+             Expr<linked_core::expr::kind::Any, V>
+             Expr<linked_core::expr::kind::Text, V>
+             std::string::String
+note: required by a bound in `linked_core::mutation::<impl Prop<K, C, V>>::set`
   --> src/mutation.rs
    |
    |     pub fn set(&self, value: impl Assignable<K>) -> Change {
-   |                                   ^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Prop<K>>::set`
+   |                                   ^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Prop<K, C, V>>::set`

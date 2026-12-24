@@ -1,3 +1,4 @@
+use crate::answer::{at_most_one, exactly_one, FromAnswer, Misfit, Outcome};
 use crate::builtin::{self, Anything, Resource};
 use crate::date::{Date, DateTime};
 use crate::expr::kind::{Bool, Moment, Number, Text};
@@ -28,6 +29,8 @@ pub trait ValueType {
     type Handle<C: Cardinality>;
     /// What a mutation can store in it.
     type Slot;
+    /// What a query answers for one value: the type itself for a literal, an [`Iri`] for a node.
+    type Value: FromAnswer + Outcome;
     #[doc(hidden)]
     fn value() -> ValueSpec;
     #[doc(hidden)]
@@ -49,8 +52,14 @@ pub trait ValueType {
 pub trait FieldType {
     /// How a query reads the property of a node that is there `C` times.
     type Handle<C: Cardinality>;
+    /// What a query answers for the property: `T`, `Option<T>` or `Vec<T>`.
+    type Answer: Send + 'static;
     #[doc(hidden)]
     const LIST: bool = false;
+    #[doc(hidden)]
+    fn read(values: Vec<Self::Value>) -> Result<Self::Answer, Misfit>;
+    #[doc(hidden)]
+    type Value: FromAnswer;
     #[doc(hidden)]
     fn spec() -> FieldSpec;
     #[doc(hidden)]
@@ -73,6 +82,11 @@ fn spec(value: ValueSpec, min_count: Option<u32>, max_count: Option<u32>) -> Fie
 
 impl<T: ValueType> FieldType for T {
     type Handle<C: Cardinality> = T::Handle<C>;
+    type Answer = T::Value;
+    type Value = T::Value;
+    fn read(values: Vec<T::Value>) -> Result<T::Value, Misfit> {
+        exactly_one(values)
+    }
     fn spec() -> FieldSpec {
         spec(T::value(), Some(1), Some(1))
     }
@@ -85,7 +99,12 @@ impl<T: ValueType> FieldType for T {
 }
 
 impl<T: ValueType> FieldType for Option<T> {
-    type Handle<C: Cardinality> = T::Handle<C>;
+    type Handle<C: Cardinality> = T::Handle<C::OrNone>;
+    type Answer = Option<T::Value>;
+    type Value = T::Value;
+    fn read(values: Vec<T::Value>) -> Result<Option<T::Value>, Misfit> {
+        at_most_one(values)
+    }
     fn spec() -> FieldSpec {
         spec(T::value(), None, Some(1))
     }
@@ -99,6 +118,11 @@ impl<T: ValueType> FieldType for Option<T> {
 
 impl<T: ValueType> FieldType for Vec<T> {
     type Handle<C: Cardinality> = T::Handle<Many>;
+    type Answer = Vec<T::Value>;
+    type Value = T::Value;
+    fn read(values: Vec<T::Value>) -> Result<Vec<T::Value>, Misfit> {
+        Ok(values)
+    }
     fn spec() -> FieldSpec {
         spec(T::value(), None, None)
     }
@@ -112,6 +136,11 @@ impl<T: ValueType> FieldType for Vec<T> {
 
 impl<T: ListMember> FieldType for List<T> {
     type Handle<C: Cardinality> = ListProp<T>;
+    type Answer = Vec<T::Value>;
+    type Value = T::Value;
+    fn read(values: Vec<T::Value>) -> Result<Vec<T::Value>, Misfit> {
+        Ok(values)
+    }
     const LIST: bool = true;
     fn spec() -> FieldSpec {
         FieldSpec { list: true, ..spec(T::value(), None, Some(1)) }
@@ -140,8 +169,9 @@ macro_rules! literals {
     ($($type:ty => $kind:ty, $datatype:expr;)*) => {$(
         impl ListMember for $type {}
         impl ValueType for $type {
-            type Handle<C: Cardinality> = Prop<$kind, C>;
+            type Handle<C: Cardinality> = Prop<$kind, C, $type>;
             type Slot = Literals<$kind>;
+            type Value = $type;
             fn value() -> ValueSpec {
                 ValueSpec::literal($datatype)
             }
@@ -165,10 +195,11 @@ literals! {
 }
 
 macro_rules! nodes {
-    ($($type:ty => $shape:ty, $value:expr;)*) => {$(
+    ($($type:ty => $shape:ty, $answer:ty, $value:expr;)*) => {$(
         impl ValueType for $type {
             type Handle<C: Cardinality> = Node<$shape, C>;
             type Slot = Nodes<$shape>;
+            type Value = $answer;
             fn value() -> ValueSpec {
                 $value
             }
@@ -179,9 +210,9 @@ macro_rules! nodes {
     )*};
 }
 nodes! {
-    Resource => Resource, ValueSpec::node();
-    Iri => Resource, ValueSpec::node();
-    Anything => Anything, ValueSpec::anything();
+    Resource => Resource, Iri, ValueSpec::node();
+    Iri => Resource, Iri, ValueSpec::node();
+    Anything => Anything, crate::Value, ValueSpec::anything();
 }
 
 /// A box changes nothing: `Option<Box<Person>>` is `Option<Person>`, for a struct that is used as
@@ -189,6 +220,7 @@ nodes! {
 impl<T: ValueType> ValueType for Box<T> {
     type Handle<C: Cardinality> = T::Handle<C>;
     type Slot = T::Slot;
+    type Value = T::Value;
     fn value() -> ValueSpec {
         T::value()
     }

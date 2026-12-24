@@ -79,12 +79,12 @@ pub fn select_object(t: &mut Feature) {
     t.case(
         "unusual-keys",
         Person::select(|p| {
-            fields! {
-                "first name": p.name(),
-                "größe": p.hobby(),
-                "a.b": p.birth_date(),
-                "\"q\"": p.is_real_person(),
-            }
+            (
+                p.name().named("first name"),
+                p.hobby().named("größe"),
+                p.birth_date().named("a.b"),
+                p.is_real_person().named("\"q\""),
+            )
         }),
     );
 }
@@ -121,7 +121,7 @@ pub fn select_subselect(t: &mut Feature) {
     t.case("empty", Person::select(|p| p.friends().select(|_| ())));
     t.case(
         "absent-items",
-        Person::select(|p| p.friends().select(|f| (f.name(), None::<Field>, (), f.hobby()))),
+        Person::select(|p| p.friends().select(|f| (f.name(), None::<Field<()>>, (), f.hobby()))),
     );
     t.case(
         "member-itself",
@@ -344,7 +344,7 @@ pub fn select_type(t: &mut Feature) {
 }
 
 /// What a component that shows a person needs.
-fn person_card() -> Select<Person> {
+fn person_card() -> Select<Person, impl Send + 'static> {
     Person::select(|p| fields! { name: p.name(), hobby: p.hobby() })
 }
 
@@ -581,7 +581,7 @@ pub fn select_combinations(t: &mut Feature) {
     t.case("report", report());
 }
 
-fn report() -> Select<Article> {
+fn report() -> Select<Article, impl Send + 'static> {
     Article::select(|a| {
         fields! {
             title: a.title(),

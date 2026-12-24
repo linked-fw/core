@@ -1,16 +1,17 @@
 //! What the contract does not cover: what the library adds around it, and what it says when
 //! something is wrong.
 
-use std::future::Future;
-use std::pin::pin;
 use std::sync::Mutex;
-use std::task::{Context as TaskContext, Poll, Waker};
 
 use linked_core::{expr, ontologies::shacl, prelude::*, registry};
 use linked_core::{
-    fields, nested, Anything, Context, Dataset, Date, DateTime, Delete, FieldSet, One, QueryKind, Request,
-    Resource, Select,
+    fields, nested, Anything, Context, Date, DateTime, Delete, ExecError, FieldSet, One, Resource, Select,
 };
+use serde_json::json;
+
+use support::{block_on, Fake};
+
+mod support;
 
 #[derive(Shape)]
 #[shape(target_class = "https://example.org/Person")]
@@ -51,46 +52,32 @@ fn refusal(query: impl Query) -> String {
     query.to_json().expect_err("a refusal").to_string()
 }
 
-fn block_on<F: Future>(future: F) -> F::Output {
-    match pin!(future).poll(&mut TaskContext::from_waker(Waker::noop())) {
-        Poll::Ready(output) => output,
-        Poll::Pending => panic!("the datasets of these tests answer at once"),
-    }
-}
-
-#[derive(Default)]
-struct Recorder(Mutex<Vec<Request>>);
-
-impl Dataset for Recorder {
-    type Error = std::io::Error;
-
-    async fn send(&self, request: Request) -> Result<String, Self::Error> {
-        self.0.lock().expect("the requests").push(request);
-        Ok("[]".to_owned())
-    }
-}
-
 #[test]
 fn a_dataset_gets_the_query_and_its_kind() {
-    let dataset = Recorder::default();
-    let answer = block_on(Person::select(|p| p.name()).send(&dataset)).expect("an answer");
-    assert_eq!(answer, "[]");
-    block_on(Person::delete("urn:moa").send(&dataset)).expect("an answer");
+    let sent = Mutex::new(Vec::new());
+    let dataset = Fake::new(|method, json| {
+        sent.lock().expect("the queries").push((method.to_owned(), json.to_owned()));
+        Ok(match method {
+            "readQuery" => json!([{"id": "urn:moa", "name": "Moa"}]),
+            _ => json!({"deleted": [{"id": "urn:moa"}], "count": 1}),
+        })
+    });
+    let people = block_on(Person::select(|p| p.name()).exec_on(&dataset)).expect("an answer");
+    assert_eq!((people[0].id.as_str(), people[0].fields.as_str()), ("urn:moa", "Moa"));
+    let gone = block_on(Person::delete("urn:moa").exec_on(&dataset)).expect("an answer");
+    assert_eq!((gone.deleted, gone.count), (vec![iri("urn:moa")], 1));
 
-    let requests = dataset.0.into_inner().expect("the requests");
-    assert_eq!(requests[0].kind, QueryKind::Select);
-    assert!(!requests[0].kind.is_write());
-    assert_eq!(requests[0].json, json(Person::select(|p| p.name())));
-    assert_eq!(requests[1].kind, QueryKind::Delete);
-    assert!(requests[1].kind.is_write());
+    let sent = sent.lock().expect("the queries");
+    assert_eq!(sent[0], ("readQuery".to_owned(), json(Person::select(|p| p.name()))));
+    assert_eq!(sent[1].0, "deleteQuery");
+    assert!(!Person::query().kind().is_write() && Person::delete_all().kind().is_write());
 }
 
 #[test]
 fn an_invalid_query_is_not_sent() {
-    let dataset = Recorder::default();
-    let sent = block_on(Person::create(|p| p.name().set("")).send(&dataset));
-    assert!(sent.is_err());
-    assert!(dataset.0.into_inner().expect("the requests").is_empty());
+    let dataset = Fake::new(|_, json| panic!("sent {json}"));
+    let sent = block_on(Person::create(|p| p.name().set("")).exec_on(&dataset));
+    assert!(matches!(sent, Err(ExecError::Query(_))));
 }
 
 #[test]
@@ -165,13 +152,12 @@ fn paths_stand_where_values_do() {
 #[test]
 fn a_filter_that_would_be_lost_is_refused() {
     let moas = |p: &PersonFields| p.friends().where_(|f| f.name().equals("Moa"));
-    for query in [
-        Person::query().where_(|p| moas(&p).some(|f| f.height().gt(1))),
-        Person::query().where_(|p| moas(&p).name().equals("Kim")),
-        Person::query().where_(|p| moas(&p).size().gt(1)),
-        Person::select(|p| moas(&p).height().max()),
+    for text in [
+        refusal(Person::query().where_(|p| moas(&p).some(|f| f.height().gt(1)))),
+        refusal(Person::query().where_(|p| moas(&p).name().equals("Kim"))),
+        refusal(Person::query().where_(|p| moas(&p).size().gt(1))),
+        refusal(Person::select(|p| moas(&p).height().max())),
     ] {
-        let text = refusal(query);
         assert!(text.contains("friends") && text.contains("where_"), "{text}");
     }
 }
@@ -182,17 +168,16 @@ fn a_filter_before_a_count_is_refused_where_core_has_no_case() {
     // The one form of the contract: core counts all friends.
     let counted = json(Employee::select(|e| ada(&e).size()));
     assert!(counted.contains(r#""fields":[{"friends":{"aggregation":"count"}}]"#), "{counted}");
-    for query in [
-        Employee::select(|e| e.bonuses().where_(|b| b.gt(10)).size()),
-        Employee::select(|e| fields! { n: e.bonuses().where_(|b| b.gt(10)).size() }),
-        Employee::select(|e| ada(&e).friends().size()),
-        Employee::select(|e| ada(&e).partner().friends().size()),
-        Employee::select(|e| {
+    for text in [
+        refusal(Employee::select(|e| e.bonuses().where_(|b| b.gt(10)).size())),
+        refusal(Employee::select(|e| fields! { n: e.bonuses().where_(|b| b.gt(10)).size() })),
+        refusal(Employee::select(|e| ada(&e).friends().size())),
+        refusal(Employee::select(|e| ada(&e).partner().friends().size())),
+        refusal(Employee::select(|e| {
             e.friends().select(|f| f.friends().where_(|g| g.height().gt(1)).friends().size())
-        }),
-        Employee::query().where_(|e| ada(&e).size().gt(1)),
+        })),
+        refusal(Employee::query().where_(|e| ada(&e).size().gt(1))),
     ] {
-        let text = refusal(query);
         assert!(text.contains("where_()") && text.contains("would be lost"), "{text}");
     }
 }
@@ -202,12 +187,11 @@ fn a_filter_before_a_preload_or_an_inner_sort_is_refused() {
     let card = Person::fields(|p| p.name());
     let moas = |p: &PersonFields| p.friends().where_(|f| f.name().equals("Moa"));
     let sorted = Person::select(|p| p.friends().select(|f| f.name()).order_by(|f| moas(&f).name()));
-    for query in [
-        Person::select(|p| moas(&p).preload_for(&card)),
-        Person::query().preload(|p| moas(&p), &card),
-        sorted,
+    for text in [
+        refusal(Person::select(|p| moas(&p).preload_for(&card))),
+        refusal(Person::query().preload(|p| moas(&p), &card)),
+        refusal(sorted),
     ] {
-        let text = refusal(query);
         assert!(text.contains("where_()") && text.contains("would be lost"), "{text}");
     }
     // The wire has one label for the order of a sub-select.
@@ -221,14 +205,14 @@ fn a_count_behind_a_property_is_refused() {
     let query = Employee::select(|e| (e.height() * e.friends().size(), e.salary() - e.bonuses().size()));
     let text = refusal(query);
     assert!(text.contains("'height'") && text.contains("'salary'"), "{text}");
-    for query in [
-        of().where_(|e| e.salary().gt(e.friends().size())),
-        of().where_(|e| e.salary().not_equals(e.friends().size())),
-        of().where_(|e| e.bonuses().equals(e.friends().size())),
-        Employee::select(|e| e.salary().default_to(e.friends().size())),
-        of().order_by(|e| e.salary() / e.friends().size()),
+    for text in [
+        refusal(of().where_(|e| e.salary().gt(e.friends().size()))),
+        refusal(of().where_(|e| e.salary().not_equals(e.friends().size()))),
+        refusal(of().where_(|e| e.bonuses().equals(e.friends().size()))),
+        refusal(Employee::select(|e| e.salary().default_to(e.friends().size()))),
+        refusal(of().order_by(|e| e.salary() / e.friends().size())),
     ] {
-        assert!(refusal(query).contains("Put the count first"));
+        assert!(text.contains("Put the count first"));
     }
 
     let sum = json(Employee::select(|e| e.friends().size() + e.salary()));
@@ -246,24 +230,23 @@ fn a_cast_below_several_nodes_is_not_computed_with() {
     assert!(json(best).contains(r#"["+",{"@path":"partner.salary"},1]"#));
     let direct = Person::select(|p| p.friends().as_::<Employee>().salary().max());
     assert!(json(direct).contains(r#"["max",{"@path":"friends.salary"}]"#));
-    for query in [
-        Person::select(|p| p.friends().friends().as_::<Employee>().salary().max()),
-        Person::select(|p| p.friends().partner().as_::<Employee>().bonuses().max()),
-        Person::query().order_by(|p| p.friends().partner().as_::<Employee>().salary().max() + 1),
+    for text in [
+        refusal(Person::select(|p| p.friends().friends().as_::<Employee>().salary().max())),
+        refusal(Person::select(|p| p.friends().partner().as_::<Employee>().bonuses().max())),
+        refusal(Person::query().order_by(|p| p.friends().partner().as_::<Employee>().salary().max() + 1)),
     ] {
-        let text = refusal(query);
         assert!(text.contains("through a cast to Employee"), "{text}");
     }
 }
 
 #[test]
 fn a_result_has_a_name() {
-    for query in [
-        Person::select(|p| p.name().named("")),
-        Person::select(|p| fields! { "": p.friends().size() }),
-        Person::select(|p| p.friends().select(|f| f.name().named(""))),
+    for text in [
+        refusal(Person::select(|p| p.name().named(""))),
+        refusal(Person::select(|p| p.friends().size().named(""))),
+        refusal(Person::select(|p| p.friends().select(|f| f.name().named("")))),
     ] {
-        assert!(refusal(query).contains("cannot be empty"));
+        assert!(text.contains("cannot be empty"));
     }
 }
 
@@ -286,15 +269,17 @@ fn a_patch_keeps_its_order() {
 #[test]
 fn what_a_nested_field_set_would_lose_is_refused() {
     let under = |set: FieldSet| FieldSet::labels::<Person>([nested("friends", set)]).to_json();
-    assert!(under(Person::fields(|p| (p.name(), p.friends().where_(|f| f.retired().equals(true)))))
-        .expect("paths")
-        .contains(r#""whereIndex":1"#));
+    assert!(under(
+        Person::fields(|p| (p.name(), p.friends().where_(|f| f.retired().equals(true)))).untyped()
+    )
+    .expect("paths")
+    .contains(r#""whereIndex":1"#));
     for set in [
-        Person::fields(|p| p.name().strlen()),
-        Person::fields(|p| p.friends().size()),
-        Person::fields(|p| p.friends().select(|f| f.name())),
-        Person::fields(|p| p.name().named("who")),
-        Person::fields(|p| p.friends().where_(|f| f.retired().equals(true)).name()),
+        Person::fields(|p| p.name().strlen()).untyped(),
+        Person::fields(|p| p.friends().size()).untyped(),
+        Person::fields(|p| p.friends().select(|f| f.name())).untyped(),
+        Person::fields(|p| p.name().named("who")).untyped(),
+        Person::fields(|p| p.friends().where_(|f| f.retired().equals(true)).name()).untyped(),
     ] {
         assert!(under(set).expect_err("a refusal").to_string().contains("would lose"));
     }
@@ -302,11 +287,11 @@ fn what_a_nested_field_set_would_lose_is_refused() {
 
 #[test]
 fn what_a_merge_would_lose_is_refused() {
-    let length = || Person::fields(|p| p.name().strlen());
-    let upper = || Person::fields(|p| p.name().ucase());
+    let length = || Person::fields(|p| p.name().strlen()).untyped();
+    let upper = || Person::fields(|p| p.name().ucase()).untyped();
     let friends = |name: bool| match name {
-        true => Person::fields(|p| p.friends().select(|f| f.name())),
-        false => Person::fields(|p| p.friends().select(|f| f.height())),
+        true => Person::fields(|p| p.friends().select(|f| f.name())).untyped(),
+        false => Person::fields(|p| p.friends().select(|f| f.height())).untyped(),
     };
     assert!(FieldSet::merge(&[length(), length()]).to_json().is_ok());
     assert!(friends(true).add(friends(true)).to_json().is_ok());
@@ -462,16 +447,14 @@ fn a_change_has_one_target() {
     let update = || Person::update(|p| p.name().set("Mo"));
     for query in [
         update().for_("urn:moa").where_(|p| p.height().gt(1)),
-        update().where_(|p| p.height().gt(1)).for_("urn:moa"),
         update().for_all().where_(|p| p.height().gt(1)),
         update().where_(|p| p.height().gt(1)).for_all(),
         update().for_("urn:moa").for_all(),
-        update().for_all().for_("urn:moa"),
-        update().for_("urn:moa").for_("urn:mia"),
         update().for_all().for_all(),
     ] {
         assert!(refusal(query).contains("has one target"));
     }
+    assert!(refusal(update().for_("urn:moa").for_("urn:mia")).contains("has one target"));
     let twice = Person::upsert(|p| p.name().set("Mo")).for_("urn:moa").for_("urn:mia");
     assert!(refusal(twice).contains("has one target"));
     assert!(refusal(Person::delete("urn:moa").where_(|p| p.height().gt(1))).contains("delete_where()"));
@@ -726,9 +709,11 @@ fn a_condition_on_the_members_alone_chooses_what_is_changed() {
 fn two_fields_do_not_share_a_name() {
     let twice = "Two fields have the name \"x\" in the result: 'name' and 'height'";
     assert!(refusal(Person::select(|p| (p.name().named("x"), p.height().named("x")))).contains(twice));
-    assert!(refusal(Person::select(|p| fields! { x: p.name(), x: p.height() })).contains(twice));
-    assert!(refusal(Person::select(|p| p.friends().select(|f| fields! { x: f.name(), x: f.height() })))
-        .contains(twice));
+    assert!(refusal(Person::select(|p| (p.name().named("x"), p.height().named("x")))).contains(twice));
+    assert!(refusal(Person::select(|p| p
+        .friends()
+        .select(|f| (f.name().named("x"), f.height().named("x")))))
+    .contains(twice));
     assert!(
         refusal(Person::select(|p| (p.height(), p.name().named("height")))).contains("the name \"height\"")
     );
@@ -787,21 +772,22 @@ fn an_empty_text_in_a_shape_given_as_data_is_not_hashed() {
 
 #[test]
 fn a_name_and_its_operator_write_the_same() {
-    let where_ =
-        |by_name: Select<Employee>, by_sign: Select<Employee>| assert_eq!(json(by_name), json(by_sign));
-    where_(
+    fn same(by_name: impl Query, by_sign: impl Query) {
+        assert_eq!(json(by_name), json(by_sign));
+    }
+    same(
         Employee::query().where_(|e| e.name().equals("Ada").and(e.salary().gt(1)).or(e.salary().lt(0).not())),
         Employee::query().where_(|e| e.name().equals("Ada") & e.salary().gt(1) | !e.salary().lt(0)),
     );
-    where_(
+    same(
         Employee::query().where_(|e| e.friends().some(|f| f.height().gt(1)).and(e.salary().gt(1)).not()),
         Employee::query().where_(|e| !(e.friends().some(|f| f.height().gt(1)) & e.salary().gt(1))),
     );
-    where_(
+    same(
         Employee::select(|e| e.salary().plus(1).times(2).minus(e.salary()).divide(4).named("n")),
         Employee::select(|e| (((e.salary() + 1) * 2 - e.salary()) / 4).named("n")),
     );
-    where_(
+    same(
         Employee::select(|e| e.friends().size().plus(1).named("n")),
         Employee::select(|e| (e.friends().size() + 1).named("n")),
     );

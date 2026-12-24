@@ -6,12 +6,14 @@ use std::sync::OnceLock;
 use crate::dynamic::Dynamic;
 use crate::expr::kind;
 use crate::handle::{Cardinality, Node, Prop};
+use crate::iri::Iri;
 use crate::iri::{NodeId, NodeIds};
 use crate::meta::{FieldSpec, PropertyDef, PropertyMeta, ShapeDef, ShapeMeta, ValueSpec};
 use crate::mutation::Delete;
 use crate::ontologies::{linked_core, prov, rdf, rdfs, sd, xsd};
 use crate::package::Package;
 use crate::select::{AskQuery, Select};
+use crate::selection::NodeRow;
 use crate::shape::Shape;
 use crate::shapes::{NodeShape, PathList, PathNode, PropertyGroup, PropertyShape};
 
@@ -59,8 +61,10 @@ impl Resource {
 }
 
 macro_rules! root_shapes {
-    ($($type:ty)*) => {$(
+    ($($type:ty, $row:ty, $id:ty;)*) => {$(
         impl Shape for $type {
+            type Row = $row;
+            type Id = $id;
             type Fields<S: Shape, C: Cardinality> = Node<S, C>;
             fn shape() -> &'static ShapeMeta {
                 root()
@@ -68,7 +72,11 @@ macro_rules! root_shapes {
         }
     )*};
 }
-root_shapes!(Resource Anything Dynamic);
+root_shapes! {
+    Resource, NodeRow, Iri;
+    Anything, NodeRow, crate::Value;
+    Dynamic, crate::Value, Iri;
+}
 
 fn many_nodes() -> FieldSpec {
     FieldSpec { value: ValueSpec::shape(root), min_count: None, max_count: None, list: false }

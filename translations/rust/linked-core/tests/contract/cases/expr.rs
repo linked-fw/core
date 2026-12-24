@@ -1,15 +1,15 @@
-use linked_core::{expr, fields, prelude::*, Field, Select};
+use linked_core::{expr, fields, prelude::*, Select, Selection};
 
 use super::entity;
 use crate::shapes::*;
 use crate::suite::Feature;
 
-fn names() -> Select<Person> {
+fn names() -> Select<Person, Option<String>> {
     Person::select(|p| p.name())
 }
 
 /// One computed field of a person, under the name `x`.
-fn person(field: impl FnOnce(PersonFields<Person>) -> Field) -> Select<Person> {
+fn person<T: Selection>(field: impl FnOnce(PersonFields<Person>) -> T) -> Select<Person, T::Row> {
     Person::select(field)
 }
 

@@ -1,22 +1,25 @@
 use std::marker::PhantomData;
+use std::sync::Arc;
 
+use crate::answer::{AnswerReader, Checked, FromAnswer, Layout, Misfit, Read, Reader, Row};
 use crate::ast::{Ast, Logic};
-use crate::dataset::QueryKind;
-use crate::depth::{too_deep, MAX_DEPTH};
+use crate::dataset::{QueryKind, Request};
 use crate::encode::{self, Encoder};
 use crate::error::Result;
-use crate::expr::kind::{Any, Bool};
+use crate::expr::kind::{Any, Bool, Kind};
 use crate::expr::{Condition, Expr};
-use crate::fieldset::{FieldItems, FieldSet};
+use crate::fieldset::FieldItems;
 use crate::group::GroupedSelect;
-use crate::handle::{context_problem, labels as labels_of, Count, Exists, ListProp, Node, One, Prop, Trail};
+use crate::handle::{context_problem, Cardinality, Exists, ListProp, Many, Node, One, Optional, Prop, Trail};
 use crate::iri::{read_graphs, GraphNames, IdSource, NodeId, NodeIds};
 use crate::json::Json;
-use crate::meta::{PropertyMeta, ShapeMeta};
-use crate::query::{impl_query, Transaction};
+use crate::meta::ShapeMeta;
+use crate::query::{impl_query, TransactionId};
 use crate::registry;
 use crate::seal::Seal;
+use crate::selection::{every_property, Card, Fields, Item, RawField, Selection, SubSelect};
 use crate::shape::{AsNode, Handle, Queries, Shape};
+use serde_json::Value;
 
 /// The direction of a sort.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,338 +33,6 @@ impl Order {
         match self {
             Order::Ascending => "ASC",
             Order::Descending => "DESC",
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Fields
-// ---------------------------------------------------------------------------------------------
-
-/// One selected field, with the name it has in the result when it was given one.
-#[derive(Clone, Debug)]
-pub struct Field {
-    pub(crate) item: Item,
-    pub(crate) name: Option<String>,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) enum Item {
-    Path(Trail),
-    Count(Trail),
-    Computed(Ast),
-    Sub(Trail, Sub),
-}
-
-/// What is read of the nodes of a relation.
-#[derive(Clone, Debug)]
-pub(crate) struct Sub {
-    pub shape: &'static ShapeMeta,
-    pub fields: Option<Vec<Field>>,
-    pub limit: Option<u64>,
-    pub offset: Option<u64>,
-    pub order: Vec<(String, Order)>,
-    /// Whether the fields come from a card, whose aggregates the envelope does not tell.
-    pub card: bool,
-    /// How many levels the fields have.
-    depth: usize,
-}
-
-pub(crate) fn sub_select_too_deep() -> String {
-    too_deep("A sub-select", "read the inner nodes with a query of their own.")
-}
-
-impl Sub {
-    fn new(shape: &'static ShapeMeta, fields: Option<Vec<Field>>) -> Self {
-        let depth = 1 + fields.iter().flatten().map(Field::depth).max().unwrap_or(0);
-        Sub { shape, fields, limit: None, offset: None, order: Vec::new(), card: false, depth }
-    }
-}
-
-impl Field {
-    pub(crate) fn new(item: Item) -> Self {
-        Field { item, name: None }
-    }
-
-    pub(crate) fn path(path: Vec<&'static PropertyMeta>) -> Self {
-        // Which shape the end is read as shows only in a sub-select, and this is a plain path.
-        Field::new(Item::Path(Trail { path, ..Trail::subject(crate::builtin::root()) }))
-    }
-
-    pub(crate) fn property(property: &'static PropertyMeta) -> Self {
-        Field::path(vec![property])
-    }
-
-    pub(crate) fn sub(path: &'static PropertyMeta, shape: &'static ShapeMeta, fields: Vec<Field>) -> Self {
-        let trail = Trail { path: vec![path], ..Trail::subject(shape) };
-        Field::new(Item::Sub(trail, Sub::new(shape, Some(fields))))
-    }
-
-    fn depth(&self) -> usize {
-        let filter = |trail: &Trail| trail.filter.as_ref().map_or(0, |filter| filter.condition.depth());
-        match &self.item {
-            Item::Path(trail) | Item::Count(trail) => filter(trail),
-            Item::Computed(ast) => ast.depth(),
-            Item::Sub(trail, sub) => sub.depth.max(filter(trail) + 1),
-        }
-    }
-
-    /// What it reads, for a message.
-    pub(crate) fn described(&self) -> String {
-        match self.segments() {
-            [] => "a computed value".to_owned(),
-            path => format!("'{}'", crate::handle::labels(path)),
-        }
-    }
-
-    /// The path of the field; empty for a computed one.
-    pub(crate) fn segments(&self) -> &[&'static PropertyMeta] {
-        match &self.item {
-            Item::Path(trail) | Item::Count(trail) | Item::Sub(trail, _) => &trail.path,
-            Item::Computed(_) => &[],
-        }
-    }
-}
-
-/// Something a select can read: a property, a node, a count, a computed value, a sub-select.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot be selected",
-    label = "expected a property, a node, a count, a computed value or a sub-select",
-    note = "several fields go in a tuple: `|p| (p.name(), p.friends().name())`"
-)]
-pub trait Selectable: Sized {
-    #[doc(hidden)]
-    fn into_field(self, _: Seal) -> Field;
-
-    /// Gives the field a name in the result: `p.name().named("title")`.
-    fn named(self, name: impl Into<String>) -> Field {
-        Field { name: Some(name.into()), ..self.into_field(Seal) }
-    }
-}
-
-impl Selectable for Field {
-    fn into_field(self, _: Seal) -> Field {
-        self
-    }
-}
-
-impl<K, C> Selectable for Prop<K, C> {
-    fn into_field(self, _: Seal) -> Field {
-        Field::new(Item::Path(self.trail))
-    }
-}
-
-impl<T> Selectable for ListProp<T> {
-    fn into_field(self, _: Seal) -> Field {
-        Field::new(Item::Path(self.trail))
-    }
-}
-
-impl<T: AsNode> Selectable for T {
-    fn into_field(self, _: Seal) -> Field {
-        Field::new(Item::Path(self.as_node().trail.clone()))
-    }
-}
-
-impl Selectable for Count {
-    fn into_field(self, _: Seal) -> Field {
-        Field::new(Item::Count(self.trail))
-    }
-}
-
-impl<K> Selectable for Expr<K> {
-    fn into_field(self, _: Seal) -> Field {
-        Field::new(Item::Computed(self.ast))
-    }
-}
-
-impl<S> Selectable for SubSelect<S> {
-    fn into_field(self, _: Seal) -> Field {
-        Field::new(Item::Sub(self.trail, self.sub))
-    }
-}
-
-/// What the closure of a select returns: one field, a tuple, an array or a `Vec` of them. `None`
-/// and `()` select nothing.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot be selected",
-    label = "expected a property, a node, a count, a computed value, a sub-select, or a tuple of those",
-    note = "several fields go in a tuple: `|p| (p.name(), p.friends().name())`"
-)]
-pub trait Selection {
-    #[doc(hidden)]
-    fn into_fields(self, _: Seal) -> Vec<Field>;
-}
-
-impl<T: Selectable> Selection for T {
-    fn into_fields(self, _: Seal) -> Vec<Field> {
-        vec![self.into_field(Seal)]
-    }
-}
-
-impl<T: Selectable> Selection for Option<T> {
-    fn into_fields(self, _: Seal) -> Vec<Field> {
-        self.map(|item| item.into_field(Seal)).into_iter().collect()
-    }
-}
-
-impl<T: Selection> Selection for Vec<T> {
-    fn into_fields(self, _: Seal) -> Vec<Field> {
-        self.into_iter().flat_map(|item| item.into_fields(Seal)).collect()
-    }
-}
-
-impl<T: Selection, const N: usize> Selection for [T; N] {
-    fn into_fields(self, _: Seal) -> Vec<Field> {
-        self.into_iter().flat_map(|item| item.into_fields(Seal)).collect()
-    }
-}
-
-macro_rules! tuples {
-    ($trait:ident $method:ident $item:ty; $(($($name:ident)*))*) => {$(
-        impl<$($name: $trait),*> $trait for ($($name,)*) {
-            #[allow(unused_mut, unused_variables)]
-            fn $method(self, seal: $crate::seal::Seal) -> Vec<$item> {
-                #[allow(non_snake_case)]
-                let ($($name,)*) = self;
-                let mut items = Vec::new();
-                $(items.extend($name.$method(seal));)*
-                items
-            }
-        }
-    )*};
-}
-pub(crate) use tuples;
-
-tuples!(Selection into_fields Field; ()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G)
-    (A B C D E F G H)(A B C D E F G H I)(A B C D E F G H I J)(A B C D E F G H I J K)(A B C D E F G H I J K L)
-    (A B C D E F G H I J K L M)(A B C D E F G H I J K L M N)(A B C D E F G H I J K L M N O)
-    (A B C D E F G H I J K L M N O P));
-
-/// Named fields without the repetition: `fields! { title: p.name(), friends: p.friends().size() }`
-/// is a list of `p.name().named("title")` and so on. A name that is no identifier is written as a
-/// string: `"first name": p.name()`.
-#[macro_export]
-macro_rules! fields {
-    (@name $name:ident) => { ::core::stringify!($name) };
-    (@name $name:literal) => { $name };
-    ($($name:tt : $field:expr),* $(,)?) => {
-        ::std::vec::Vec::<$crate::Field>::from([
-            $($crate::Selectable::named($field, $crate::fields!(@name $name))),*
-        ])
-    };
-}
-
-/// The fields read of the nodes of a relation, with an order and a page of their own.
-#[must_use = "a sub-select does nothing until a query selects it"]
-pub struct SubSelect<S> {
-    trail: Trail,
-    sub: Sub,
-    shape: PhantomData<fn() -> S>,
-}
-
-impl<S> Clone for SubSelect<S> {
-    fn clone(&self) -> Self {
-        SubSelect { trail: self.trail.clone(), sub: self.sub.clone(), shape: PhantomData }
-    }
-}
-
-impl<S> std::fmt::Debug for SubSelect<S> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "SubSelect({})", self.trail.labels())
-    }
-}
-
-impl<S> SubSelect<S> {
-    pub(crate) fn new(trail: Trail, fields: Option<Vec<Field>>) -> Self {
-        let sub = Sub::new(trail.shape, fields.filter(|fields| !fields.is_empty()));
-        SubSelect::of(trail, sub)
-    }
-
-    pub(crate) fn too_deep(trail: Trail) -> Self {
-        SubSelect::new(trail.fail(sub_select_too_deep()), None)
-    }
-
-    fn of(trail: Trail, sub: Sub) -> Self {
-        if sub.depth > MAX_DEPTH {
-            return SubSelect::too_deep(trail);
-        }
-        SubSelect { trail, sub, shape: PhantomData }
-    }
-
-    pub(crate) fn card(trail: Trail, card: &impl Card) -> Self {
-        match card.card(Seal) {
-            Ok((shape, fields)) => SubSelect::of(trail, Sub { card: true, ..Sub::new(shape, Some(fields)) }),
-            Err(problem) => SubSelect::new(trail.fail(problem), None),
-        }
-    }
-
-    /// At most this many nodes per relation.
-    pub fn limit(mut self, count: u64) -> Self {
-        self.sub.limit = Some(count);
-        self
-    }
-
-    /// Skips this many nodes.
-    pub fn offset(mut self, count: u64) -> Self {
-        self.sub.offset = Some(count);
-        self
-    }
-}
-
-impl<S: Shape> SubSelect<S> {
-    /// Sorts the nodes, lowest first, by one property or by several in a tuple.
-    pub fn order_by<T: Paths>(self, keys: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        self.sorted(keys, Order::Ascending)
-    }
-
-    /// Sorts the nodes, highest first.
-    pub fn order_by_desc<T: Paths>(self, keys: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        self.sorted(keys, Order::Descending)
-    }
-
-    fn sorted<T: Paths>(mut self, keys: impl FnOnce(S::Fields<S, One>) -> T, order: Order) -> Self {
-        let member = Handle::wrap(Node::new(Trail::subject(self.sub.shape)));
-        let mut labels = Vec::new();
-        for trail in keys(member).into_trails(Seal) {
-            let trail = trail.unfiltered("a sort key of a sub-select");
-            match (trail.problem, &trail.path[..]) {
-                (Some(problem), _) => self.trail = self.trail.fail(problem),
-                (None, [property]) => labels.push((property.label.clone(), order)),
-                (None, path) => {
-                    self.trail = self.trail.fail(format!(
-                        "A sub-select is sorted by properties of its nodes themselves, not by {}.",
-                        if path.is_empty() {
-                            "the node".to_owned()
-                        } else {
-                            format!("'{}'", labels_of(path))
-                        }
-                    ));
-                }
-            }
-        }
-        self.sub.order = labels;
-        self
-    }
-}
-
-/// Something whose fields another query can preload: a [`FieldSet`] or a [`Select`].
-pub trait Card {
-    #[doc(hidden)]
-    fn card(&self, _: Seal) -> Result<(&'static ShapeMeta, Vec<Field>), String>;
-}
-
-impl Card for FieldSet {
-    fn card(&self, _: Seal) -> Result<(&'static ShapeMeta, Vec<Field>), String> {
-        Ok((self.shape(), self.checked()?.to_vec()))
-    }
-}
-
-impl<S> Card for Select<S> {
-    fn card(&self, _: Seal) -> Result<(&'static ShapeMeta, Vec<Field>), String> {
-        match self.data.problems.first() {
-            Some(problem) => Err(problem.clone()),
-            None => Ok((self.data.shape, self.data.fields.clone().unwrap_or_default())),
         }
     }
 }
@@ -440,27 +111,43 @@ macro_rules! path_like {
     )*};
 }
 path_like! {
-    [K, C] Prop<K, C> => |property| property.trail;
+    [K: Kind, C, V] Prop<K, C, V> => |property| property.trail;
     [T] ListProp<T> => |property| property.trail;
     [T: AsNode] T => |node| node.as_node().trail.clone();
 }
 
-impl<K> SortKeys for Expr<K> {
+impl<K: Kind, V> SortKeys for Expr<K, V> {
     fn into_keys(self, _: Seal) -> Vec<SortKey> {
         vec![SortKey::Computed(self.ast)]
     }
 }
 
 macro_rules! exclusions {
-    ($($type:ty),*) => {$(
-        impl Exclusion for $type {
+    ($([$($generics:tt)*] $type:ty),*) => {$(
+        impl<$($generics)*> Exclusion for $type {
             fn into_minus(self, _: Seal) -> Minus {
                 Minus::Condition(self.into_condition())
             }
         }
     )*};
 }
-exclusions!(Expr<Bool>, Expr<Any>, Exists);
+exclusions!([V] Expr<Bool, V>, [V] Expr<Any, V>, [] Exists);
+
+macro_rules! tuples {
+    ($trait:ident $method:ident $item:ty; $(($($name:ident)*))*) => {$(
+        impl<$($name: $trait),*> $trait for ($($name,)*) {
+            #[allow(unused_mut, unused_variables)]
+            fn $method(self, seal: $crate::seal::Seal) -> Vec<$item> {
+                #[allow(non_snake_case)]
+                let ($($name,)*) = self;
+                let mut items = Vec::new();
+                $(items.extend($name.$method(seal));)*
+                items
+            }
+        }
+    )*};
+}
+pub(crate) use tuples;
 
 macro_rules! lists {
     ($trait:ident $method:ident $item:ty) => {
@@ -514,8 +201,8 @@ pub(crate) enum Subject {
 #[derive(Clone, Debug)]
 pub(crate) struct SelectData {
     pub shape: &'static ShapeMeta,
-    pub fields: Option<Vec<Field>>,
-    pub preloads: Vec<Field>,
+    pub fields: Option<Vec<RawField>>,
+    pub preloads: Vec<RawField>,
     pub filter: Option<Ast>,
     pub order: Vec<(SortKey, Order)>,
     pub limit: Option<u64>,
@@ -526,7 +213,7 @@ pub(crate) struct SelectData {
     pub nobody: bool,
     pub minus: Vec<Minus>,
     pub graphs: Vec<String>,
-    pub transaction: Transaction,
+    pub transaction: TransactionId,
     pub problems: Vec<String>,
 }
 
@@ -534,20 +221,25 @@ pub(crate) struct SelectData {
 ///
 /// It starts with [`Person::select`](crate::Queries::select), `Person::query()` or
 /// `Person::select_all()`. Every method gives a new query and none of them fails: a mistake comes
-/// out of `to_json()`. Most methods replace what an earlier call set; `minus` and `preload` add.
+/// out of `to_json()` or of sending it. Most methods replace what an earlier call set; `minus`,
+/// `where_` and `preload` add.
+///
+/// It answers a [`Row`] of `R` for each node: a `Vec` of them, or an `Option` after
+/// [`one`](Self::one) and [`for_`](Self::for_).
 #[must_use = "a query does nothing until it is sent"]
-pub struct Select<S> {
+pub struct Select<S, R = (), C = Many> {
     pub(crate) data: SelectData,
-    kind: PhantomData<fn() -> S>,
+    pub(crate) read: Reader<R>,
+    kind: PhantomData<fn() -> (S, C)>,
 }
 
-impl<S> Clone for Select<S> {
+impl<S, R, C> Clone for Select<S, R, C> {
     fn clone(&self) -> Self {
-        Select { data: self.data.clone(), kind: PhantomData }
+        Select { data: self.data.clone(), read: self.read.clone(), kind: PhantomData }
     }
 }
 
-impl<S> std::fmt::Debug for Select<S> {
+impl<S, R, C> std::fmt::Debug for Select<S, R, C> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         encode::debug(f, "Select", self.write())
     }
@@ -569,14 +261,22 @@ impl<S> Select<S> {
             nobody: false,
             minus: Vec::new(),
             graphs: Vec::new(),
-            transaction: Transaction::default(),
+            transaction: TransactionId::default(),
             problems: Vec::new(),
         };
-        Select::of(data)
+        Select { data, read: Fields::none().read, kind: PhantomData }
+    }
+}
+
+impl<S, R, C> Select<S, R, C> {
+    /// The same query, answered in another way.
+    fn answering<T, D>(self, read: Reader<T>) -> Select<S, T, D> {
+        Select { data: self.data, read, kind: PhantomData }
     }
 
-    pub(crate) fn of(data: SelectData) -> Self {
-        Select { data, kind: PhantomData }
+    fn selecting<T>(mut self, fields: Fields<T>) -> Select<S, T, C> {
+        self.data.fields = Some(fields.list);
+        self.answering(fields.read)
     }
 
     fn write(&self) -> Result<Json> {
@@ -587,20 +287,19 @@ impl<S> Select<S> {
         result.map_err(|problem| self.data.problems.push(problem)).ok()
     }
 
-    /// Selects by name what a [`FieldSet`] holds, or properties given as strings, dots between the
+    /// Selects by name what a [`FieldSet`](crate::FieldSet) holds, or properties given as strings, dots between the
     /// steps: `.select_fields(["name", "friends.name"])`.
-    pub fn select_fields(mut self, items: impl FieldItems) -> Self {
-        let fields = items.resolve(Seal, self.data.shape);
-        if let Some(fields) = self.check(fields) {
-            self.data.fields = Some(fields);
+    ///
+    /// For names, a row is an object with the answers as JSON.
+    pub fn select_fields<T: FieldItems>(mut self, items: T) -> Select<S, T::Row, C> {
+        match items.resolve(Seal, self.data.shape) {
+            Ok(fields) => self.selecting(fields),
+            Err(problem) => {
+                self.data.problems.push(problem);
+                let unread = |_: Checked| Err(Misfit::new("belongs to a query that is not valid"));
+                self.answering(Arc::new(unread))
+            }
         }
-        self
-    }
-
-    /// Selects every property of the shape.
-    pub fn select_all(mut self) -> Self {
-        self.data.fields = Some(self.data.shape.all_properties().into_iter().map(Field::property).collect());
-        self
     }
 
     /// At most this many nodes.
@@ -616,15 +315,16 @@ impl<S> Select<S> {
     }
 
     /// The first node, as one result instead of a list.
-    pub fn one(mut self) -> Self {
+    pub fn one(mut self) -> Select<S, R, Optional> {
         self.data.one = true;
         self.data.limit = Some(1);
-        self
+        let read = self.read.clone();
+        self.answering(read)
     }
 
     /// Reads this node. `None` reads nobody: the query answers nothing, which is what a caller
     /// without a node wants.
-    pub fn for_(mut self, node: impl Into<NodeId>) -> Self {
+    pub fn for_(mut self, node: impl Into<NodeId>) -> Select<S, R, Optional> {
         self.data.subjects.clear();
         self.data.subject = None;
         self.data.one = true;
@@ -640,12 +340,13 @@ impl<S> Select<S> {
                 self.data.subject = self.check(id).map(Subject::Id);
             }
         }
-        self
+        let read = self.read.clone();
+        self.answering(read)
     }
 
     /// Reads these nodes: an array, a `Vec` or a tuple. An empty list, `()`, reads every node
     /// of the shape again, as `forAll()` does in core.
-    pub fn for_all(mut self, nodes: impl NodeIds) -> Self {
+    pub fn for_all(mut self, nodes: impl NodeIds) -> Select<S, R, Many> {
         self.data.subjects.clear();
         self.data.subject = None;
         self.data.one = false;
@@ -653,13 +354,13 @@ impl<S> Select<S> {
             let id = self.check(read_id(node.0));
             self.data.subjects.extend(id);
         }
-        self
+        let read = self.read.clone();
+        self.answering(read)
     }
 
     /// Reads from this graph, or from these graphs, instead of the shape's own.
     pub fn from(mut self, graphs: impl GraphNames) -> Self {
-        let graphs = read_graphs(graphs);
-        self.data.graphs = self.check(graphs).unwrap_or_default();
+        self.data.read_from(graphs);
         self
     }
 
@@ -692,8 +393,8 @@ impl<S> Select<S> {
     ///     .order_by_desc(["people"]);
     /// # query.to_json().unwrap();
     /// ```
-    pub fn group_by<'a>(self, keys: impl IntoIterator<Item = &'a str>) -> GroupedSelect {
-        GroupedSelect::new(self.data, keys.into_iter().map(str::to_owned).collect())
+    pub fn group_by<'a>(self, keys: impl IntoIterator<Item = &'a str>) -> GroupedSelect<R> {
+        GroupedSelect::new(self.data, self.read, keys.into_iter().map(str::to_owned).collect())
     }
 }
 
@@ -727,15 +428,22 @@ pub(crate) fn read_data_id(source: IdSource) -> Result<String, String> {
     }
 }
 
-impl<S: Shape> Select<S> {
+impl<S: Shape, R, C> Select<S, R, C> {
     fn node(&self) -> S::Fields<S, One> {
         Handle::wrap(Node::new(Trail::subject(self.data.shape)))
     }
 
     /// Selects these fields instead of any selected before.
-    pub fn select<T: Selection>(mut self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        self.data.fields = Some(fields(self.node()).into_fields(Seal));
-        self
+    pub fn select<T: Selection>(self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> Select<S, T::Row, C> {
+        let fields = fields(self.node()).into_fields(Seal);
+        self.selecting(fields)
+    }
+
+    /// Selects every property of the shape. A row is the struct that the derive makes for it:
+    /// `PersonRow` for `Person`.
+    pub fn select_all(self) -> Select<S, S::Row, C> {
+        let shape = self.data.shape;
+        self.selecting(every_property::<S>(shape))
     }
 
     /// Reads only the nodes that meet a condition. Each `where_` adds one: the nodes meet them all,
@@ -748,7 +456,7 @@ impl<S: Shape> Select<S> {
     /// #     #[property(path = "https://example.org/name")] name: Option<String>,
     /// #     #[property(path = "https://example.org/hobby")] hobby: Option<String>,
     /// # }
-    /// fn search(name: Option<&str>) -> linked_core::Select<Person> {
+    /// fn search(name: Option<&str>) -> linked_core::Select<Person, PersonRow> {
     ///     let query = Person::select_all().where_(|p| p.hobby().is_defined());
     ///     match name {
     ///         Some(name) => query.where_(|p| p.name().contains(name)),
@@ -785,15 +493,22 @@ impl<S: Shape> Select<S> {
         self
     }
 
-    /// Reads along what a component needs of a related node, after the selected fields.
-    pub fn preload<T: AsNode>(
+    /// Reads along what a component needs of a related node, after the selected fields. Call it
+    /// last: a row is then the pair of what was selected before and the answer for the component.
+    pub fn preload<T: AsNode, K: Card>(
         mut self,
         relation: impl FnOnce(S::Fields<S, One>) -> T,
-        card: &impl Card,
-    ) -> Self {
+        card: &K,
+    ) -> Select<S, (R, <T::Cardinality as Cardinality>::Of<Row<K::Row>>), C>
+    where
+        R: 'static,
+        T::Cardinality: Cardinality,
+    {
         let trail = relation(self.node()).as_node().trail.clone().unfiltered("preload()");
-        self.data.preloads.push(SubSelect::<S>::card(trail, card).into_field(Seal));
-        self
+        let card = SubSelect::<S, K::Row, T::Cardinality>::card(trail, card).into_fields(Seal);
+        self.data.preloads.extend(card.list);
+        let read = self.read.clone();
+        self.answering(Arc::new(move |row: Checked| Ok((read(row)?, (card.read)(row)?))))
     }
 }
 
@@ -824,12 +539,66 @@ impl Select<crate::Dynamic> {
     }
 }
 
-impl_query!([S] Select<S>, QueryKind::Select);
+impl<S, R: Send + 'static, C: Cardinality> Select<S, R, C> {
+    fn to_request(&self) -> Result<Request> {
+        let nothing = if self.data.one { Value::Null } else { Value::Array(Vec::new()) };
+        Ok(Request::new(QueryKind::Select, self.write()?)
+            .about(self.data.shape)
+            .answered_if(self.data.has_nobody(), nothing))
+    }
+
+    fn checked(&self, answer: Value) -> Result<Value, Misfit> {
+        self.data.layout().check(answer, C::LIST)
+    }
+
+    fn answer_reader(&self) -> AnswerReader<C::Of<Row<R>>> {
+        let layout = self.data.layout();
+        let read = self.read.clone();
+        Arc::new(move |answer| {
+            let rows = match C::LIST {
+                true => layout.check_all(answer)?,
+                false => layout.check_one(answer)?.into_iter().collect(),
+            };
+            let rows: Read<Vec<_>> = rows
+                .iter()
+                .enumerate()
+                .map(|(index, row)| {
+                    Row::read(row, &read).map_err(|misfit| match C::LIST {
+                        true => misfit.inside(&format!("[{index}]")),
+                        false => misfit,
+                    })
+                })
+                .collect();
+            C::gather(rows?, Seal)
+        })
+    }
+}
+impl_query!([S, R: Send + 'static, C: Cardinality] Select<S, R, C>, QueryKind::Select, C::Of<Row<R>>, in transactions);
 
 impl SelectData {
+    pub fn read_from(&mut self, graphs: impl GraphNames) {
+        match read_graphs(graphs) {
+            Ok(graphs) => self.graphs = graphs,
+            Err(problem) => {
+                self.graphs.clear();
+                self.problems.push(problem);
+            }
+        }
+    }
+
+    pub fn layout(&self) -> Layout {
+        Layout::rows(self.fields.iter().flatten().chain(&self.preloads))
+    }
+
+    /// Whether the query is about nobody, or about a context that has no node yet: core answers
+    /// those itself.
+    pub fn has_nobody(&self) -> bool {
+        self.nobody || matches!(self.subject, Some(Subject::Context(_)))
+    }
+
     /// Whether the wire must say that `min` or `max` is used, and which.
     pub fn aggregates(&self) -> Vec<&'static str> {
-        fn uses(fields: &[Field], name: &str) -> bool {
+        fn uses(fields: &[RawField], name: &str) -> bool {
             fields.iter().any(|field| match &field.item {
                 Item::Computed(ast) => ast.calls(&[name]),
                 Item::Sub(_, sub) if !sub.card => {
@@ -868,7 +637,7 @@ macro_rules! answers {
         impl $type {
             /// Reads from this graph, or from these graphs, instead of the shape's own.
             pub fn from(mut self, graphs: impl GraphNames) -> Self {
-                self.data = Select::<()>::of(self.data).from(graphs).data;
+                self.data.read_from(graphs);
                 self
             }
         }
@@ -881,8 +650,53 @@ macro_rules! answers {
     )*};
 }
 answers!(CountQuery AskQuery);
-impl_query!([] CountQuery, QueryKind::Count);
-impl_query!([] AskQuery, QueryKind::Ask);
+
+impl CountQuery {
+    fn to_request(&self) -> Result<Request> {
+        Ok(Request::new(QueryKind::Count, self.write()?)
+            .about(self.data.shape)
+            .answered_if(self.data.has_nobody(), 0))
+    }
+
+    fn checked(&self, answer: Value) -> Result<Value, Misfit> {
+        u64::from_answer(&answer).map(Value::from)
+    }
+
+    fn answer_reader(&self) -> AnswerReader<u64> {
+        Arc::new(|answer| u64::from_answer(&answer))
+    }
+}
+impl_query!([] CountQuery, QueryKind::Count, u64, in transactions);
+
+impl AskQuery {
+    fn to_request(&self) -> Result<Request> {
+        let request = Request::new(QueryKind::Ask, self.write()?).answered_if(self.data.has_nobody(), false);
+        if self.any_shape {
+            return Ok(request);
+        }
+        let shape = self.data.shape;
+        let first = SelectData {
+            fields: None,
+            preloads: Vec::new(),
+            order: Vec::new(),
+            limit: Some(1),
+            offset: None,
+            one: self.data.subject.is_some(),
+            ..self.data.clone()
+        };
+        let existence = Request::new(QueryKind::Select, encode::select(&first, None)?).about(shape);
+        Ok(request.about(shape).or_by(existence))
+    }
+
+    fn checked(&self, answer: Value) -> Result<Value, Misfit> {
+        bool::from_answer(&answer).map(Value::from)
+    }
+
+    fn answer_reader(&self) -> AnswerReader<bool> {
+        Arc::new(|answer| bool::from_answer(&answer))
+    }
+}
+impl_query!([] AskQuery, QueryKind::Ask, bool, in transactions);
 
 impl CountQuery {
     fn write(&self) -> Result<Json> {

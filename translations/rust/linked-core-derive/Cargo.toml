@@ -15,6 +15,10 @@ proc-macro = true
 proc-macro2 = "1"
 quote = "1"
 syn = { version = "2", features = ["full"] }
+unicode-ident = "1"
+
+[dev-dependencies]
+serde_json = "1"
 
 [lints]
 workspace = true

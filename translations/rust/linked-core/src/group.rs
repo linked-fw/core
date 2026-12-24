@@ -1,22 +1,34 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
+use crate::answer::{AnswerReader, Checked, Layout, Misfit, Read, Reader};
 use crate::ast::Ast;
-use crate::dataset::QueryKind;
+use crate::dataset::{QueryKind, Request};
 use crate::encode;
 use crate::error::{Error, ErrorKind, Result};
 use crate::expr::kind::Any;
 use crate::expr::{Condition, Expr};
 use crate::iri::GraphNames;
 use crate::json::Json;
-use crate::query::{impl_query, Transaction};
-use crate::select::{Field, Item, Order, Select, SelectData};
+use crate::query::{impl_query, TransactionId};
+use crate::select::{Order, SelectData};
+use crate::selection::{Item, RawField};
+use crate::Value;
 
-/// A select whose nodes are put together in groups. Made by [`Select::group_by`].
-#[derive(Clone)]
+/// A select whose nodes are put together in groups. Made by
+/// [`Select::group_by`](crate::Select::group_by). It answers the selected fields of each group, as
+/// `R`; a group is no node and has no id.
 #[must_use = "a query does nothing until it is sent"]
-pub struct GroupedSelect {
+pub struct GroupedSelect<R> {
     select: SelectData,
+    read: Reader<R>,
     data: Grouping,
+}
+
+impl<R> Clone for GroupedSelect<R> {
+    fn clone(&self) -> Self {
+        GroupedSelect { select: self.select.clone(), read: self.read.clone(), data: self.data.clone() }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -24,24 +36,24 @@ pub(crate) struct Grouping {
     pub keys: Vec<String>,
     pub having: Option<Ast>,
     pub order: Vec<(String, Order)>,
-    pub transaction: Transaction,
+    pub transaction: TransactionId,
     pub problems: Vec<String>,
 }
 
-impl std::fmt::Debug for GroupedSelect {
+impl<R> std::fmt::Debug for GroupedSelect<R> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         encode::debug(f, "GroupedSelect", self.write())
     }
 }
 
-impl GroupedSelect {
-    pub(crate) fn new(select: SelectData, keys: Vec<String>) -> Self {
+impl<R> GroupedSelect<R> {
+    pub(crate) fn new(select: SelectData, read: Reader<R>, keys: Vec<String>) -> Self {
         let problems = refusal(&select, &keys).into_iter().collect();
         let data = Grouping { keys, problems, ..Grouping::default() };
-        GroupedSelect { select, data }
+        GroupedSelect { select, read, data }
     }
 
-    fn field(&mut self, name: &str, method: &str) -> Option<&Field> {
+    fn field(&mut self, name: &str, method: &str) -> Option<&RawField> {
         let field = fields(&self.select).iter().find(|field| field.name.as_deref() == Some(name));
         if field.is_none() {
             self.data.problems.push(format!("{method}: \"{name}\" is not a field of the select."));
@@ -100,9 +112,7 @@ impl GroupedSelect {
 
     /// Reads from this graph, or from these graphs, instead of the shape's own.
     pub fn from(mut self, graphs: impl GraphNames) -> Self {
-        let shape = self.select.shape;
-        let select = std::mem::replace(&mut self.select, Select::<()>::on(shape).data);
-        self.select = Select::<()>::of(select).from(graphs).data;
+        self.select.read_from(graphs);
         self
     }
 
@@ -112,9 +122,30 @@ impl GroupedSelect {
     }
 }
 
-impl_query!([] GroupedSelect, QueryKind::Select);
+impl<R: Send + 'static> GroupedSelect<R> {
+    fn to_request(&self) -> Result<Request> {
+        Ok(Request::new(QueryKind::Select, self.write()?).about(self.select.shape))
+    }
 
-fn fields(select: &SelectData) -> &[Field] {
+    fn checked(&self, answer: Value) -> Result<Value, Misfit> {
+        Layout::groups(fields(&self.select)).check(answer, true)
+    }
+
+    fn answer_reader(&self) -> AnswerReader<Vec<R>> {
+        let layout = Layout::groups(fields(&self.select));
+        let read = self.read.clone();
+        Arc::new(move |answer| {
+            let rows = layout.check_all(answer)?;
+            let row = |(index, row)| {
+                read(Checked { row, grouped: true }).map_err(|misfit| misfit.inside(&format!("[{index}]")))
+            };
+            rows.iter().enumerate().map(row).collect::<Read<_>>()
+        })
+    }
+}
+impl_query!([R: Send + 'static] GroupedSelect<R>, QueryKind::Select, Vec<R>, in transactions);
+
+fn fields(select: &SelectData) -> &[RawField] {
     select.fields.as_deref().unwrap_or_default()
 }
 
@@ -164,7 +195,7 @@ fn refusal(select: &SelectData, keys: &[String]) -> Option<String> {
     })
 }
 
-fn field_refusal(field: &Field, is_key: bool) -> Option<&'static str> {
+fn field_refusal(field: &RawField, is_key: bool) -> Option<&'static str> {
     let aggregate = match &field.item {
         Item::Sub(..) => return Some("is a nested select; a grouped row holds keys and aggregates only."),
         Item::Path(trail) | Item::Count(trail) if trail.filter.is_some() => {

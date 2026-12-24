@@ -4,8 +4,8 @@
 use linked_core::path::{inv, seq};
 use linked_core::prelude::*;
 use linked_core::{
-    rdf_list, Anything, Error, Exists, FieldSet, List, Many, Node, NodeData, Path, PropertyData, Select,
-    ShapeData, SubSelect, Turtle, MAX_DEPTH,
+    rdf_list, Anything, Error, Exists, Field, FieldSet, List, Many, Node, NodeData, Path, PropertyData,
+    Select, ShapeData, Single, Turtle, Value, MAX_DEPTH,
 };
 
 #[derive(Shape)]
@@ -42,11 +42,12 @@ fn nodes(count: usize) -> NodeData {
     (1..count).fold(Item::node(|i| i.weight().set(1)), |inner, _| Item::node(|i| i.next().set(inner)))
 }
 
-fn selects(node: Node<Item>, left: usize) -> SubSelect<Item> {
-    node.select(move |i| match left {
-        1 => i.weight().not_equals(1).named("size"),
-        left => selects(i.next().this(), left - 1).named("next"),
-    })
+fn selects<C: Single>(node: Node<Item, C>, left: usize) -> Field<Value> {
+    let fields = node.select(move |i| match left {
+        1 => i.weight().not_equals(1).named("size").untyped(),
+        left => selects(i.next().this(), left - 1),
+    });
+    fields.untyped()
 }
 
 #[test]
@@ -104,8 +105,9 @@ fn nodes_and_lists_too_deep_are_refused() {
         too_deep(Item::create(|i| i.next().set(nodes(MANY as usize))).to_json());
         too_deep(Item::create(|i| i.cells().set(rdf_list((0..MANY).collect::<Vec<_>>()))).to_json());
         too_deep(Item::select(|i| selects(i.this(), MAX_DEPTH + 1)).to_json());
-        let sets = (0..MANY)
-            .fold(Item::fields(|i| i.weight()), |set, _| Item::fields(|i| i.next().preload_for(&set)));
+        let sets = (0..MANY).fold(Item::fields(|i| i.weight()).untyped(), |set, _| {
+            Item::fields(|i| i.next().preload_for(&set)).untyped()
+        });
         too_deep(FieldSet::to_json(&sets));
 
         let path = (0..MANY).fold(Path::from("urn:a"), |path, _| inv(path));
@@ -150,10 +152,11 @@ fn node_in_node(left: usize) -> NodeData {
 }
 
 fn set_in_set(left: usize) -> FieldSet {
-    Item::fields(|i| match left {
-        1 => i.next().select_all(),
-        left => i.next().preload_for(&set_in_set(left - 1)),
-    })
+    let fields = Item::fields(|i| match left {
+        1 => i.next().select_all().untyped(),
+        left => i.next().preload_for(&set_in_set(left - 1)).untyped(),
+    });
+    fields.untyped()
 }
 
 /// A function that calls itself inside of the closures would fill the stack before anything is

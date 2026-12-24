@@ -379,8 +379,28 @@ fn write(
         quote!(impl #krate::Mutations for #shape {})
     };
     let title = format!("The properties of [`{}`] on a node of a query.", shape.unraw());
+    let row = format_ident!("{}Row", shape.unraw());
+    let row_title = format!("What `{}::select_all()` answers for one node.", shape.unraw());
+    let row_labels = properties.iter().map(|property| &property.label);
+    let row_docs = fields.iter().zip(properties).map(|(field, property)| {
+        let docs: Vec<_> = docs(&field.attrs).collect();
+        if docs.is_empty() {
+            let text = format!("The property `{}`.", property.label);
+            quote!(#[doc = #text])
+        } else {
+            quote!(#(#docs)*)
+        }
+    });
 
     quote! {
+        #[doc = #row_title]
+        #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::cmp::PartialEq)]
+        #[allow(dead_code)]
+        #vis struct #row {
+            #(#row_docs pub #idents: <#types as #krate::FieldType>::Answer,)*
+            __base: <#parent as #krate::Shape>::Row,
+        }
+
         #[doc = #title]
         #vis struct #handle<__S: #krate::Shape = #shape, __C: #krate::Cardinality = #krate::One>(<#parent as #krate::Shape>::Fields<__S, __C>);
 
@@ -431,7 +451,25 @@ fn write(
                 }
             }
 
+            impl ::core::ops::Deref for #row {
+                type Target = <#parent as #krate::Shape>::Row;
+                fn deref(&self) -> &Self::Target {
+                    &self.__base
+                }
+            }
+
+            impl #krate::ShapeRow for #row {
+                fn read(row: &#krate::Value) -> ::core::result::Result<Self, #krate::Misfit> {
+                    ::core::result::Result::Ok(#row {
+                        #(#idents: #krate::__private::property::<#types>(row, #row_labels)?,)*
+                        __base: #krate::ShapeRow::read(row)?,
+                    })
+                }
+            }
+
             impl #krate::Shape for #shape {
+                type Row = #row;
+                type Id = #krate::Iri;
                 type Fields<__S: #krate::Shape, __C: #krate::Cardinality> = #handle<__S, __C>;
 
                 fn shape() -> &'static #krate::ShapeMeta {
@@ -452,6 +490,7 @@ fn write(
             impl #krate::ValueType for #shape {
                 type Handle<__C: #krate::Cardinality> = #handle<#shape, __C>;
                 type Slot = #krate::Nodes<#shape>;
+                type Value = #krate::Iri;
 
                 fn value() -> #krate::__private::ValueSpec {
                     #krate::__private::ValueSpec::shape(<#shape as #krate::Shape>::shape)

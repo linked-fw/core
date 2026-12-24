@@ -1,15 +1,13 @@
 //! The cases of the layer `shapes`: one test per feature, as in [`suite`](crate::suite).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::future::Future;
-use std::pin::pin;
 use std::sync::Mutex;
-use std::task::{Context, Poll, Waker};
 
 use linked_core::__private::Canonical;
-use linked_core::{Dataset, Error, QueryKind, Registry, Request, SendError, ShapeData, ShapeMeta, ShapeSync};
+use linked_core::{Dataset, Error, ExecError, Registry, ShapeData, ShapeMeta, ShapeSync};
 use serde_json::Value;
 
+use crate::support::{block_on, Fake};
 use crate::{contract, layer_shapes, shapes, suite};
 
 pub struct Feature {
@@ -174,8 +172,8 @@ impl Feature {
             }
         }
 
-        let store = Store::new(plan);
-        let own = block_on(sync.tasks(&store));
+        let store = Expected::new(plan);
+        let own = block_on(sync.tasks_on(&store.store()));
         store.finish().unwrap_or_else(|problem| self.fail(case, format!("plan: {problem}")));
         let own = match own {
             Ok(own) if !refused => own,
@@ -188,8 +186,8 @@ impl Feature {
             return self.fail(case, format!("{} tasks, not {}: {own:?}", own.len(), tasks.len()));
         }
         for (own, wanted) in own.iter().zip(&tasks) {
-            let store = Store::new(list(&wanted["exchanges"]));
-            let ran = block_on(own.run(&store));
+            let store = Expected::new(list(&wanted["exchanges"]));
+            let ran = block_on(own.run_on(&store.store()));
             let place = own.shape();
             store.finish().unwrap_or_else(|problem| self.fail(case, format!("{place}: {problem}")));
             if ran.is_err() != wanted.get("rejects").is_some() {
@@ -202,9 +200,9 @@ impl Feature {
     pub fn refused(&mut self, case: &str, sync: impl FnOnce(&Registry) -> ShapeSync) {
         let wanted = self.take(case);
         assert!(wanted.get("error").is_some() && wanted["plan"].as_array().is_none_or(Vec::is_empty));
-        let store = Store::new(Vec::new());
-        match block_on(sync(&registry_of(&wanted)).tasks(&store)) {
-            Err(SendError::Query(_)) => {}
+        let store = Expected::new(Vec::new());
+        match block_on(sync(&registry_of(&wanted)).tasks_on(&store.store())) {
+            Err(ExecError::Query(_)) => {}
             other => self.fail(case, format!("must be refused, gave {other:?}")),
         }
         store.finish().unwrap_or_else(|problem| self.fail(case, problem));
@@ -252,14 +250,34 @@ fn registry_of(case: &Value) -> Registry {
 }
 
 /// A store that expects these queries in this order.
-struct Store {
+struct Expected {
     exchanges: Mutex<VecDeque<Value>>,
     problems: Mutex<Vec<String>>,
 }
 
-impl Store {
+impl Expected {
     fn new(exchanges: Vec<Value>) -> Self {
-        Store { exchanges: Mutex::new(exchanges.into()), problems: Mutex::default() }
+        Expected { exchanges: Mutex::new(exchanges.into()), problems: Mutex::default() }
+    }
+
+    fn store(&self) -> impl Dataset + use<'_> {
+        Fake::new(|method, json| {
+            let exchange = self.exchanges.lock().expect("exchanges").pop_front().unwrap_or_default();
+            let wire = exchange["wire"].as_str().unwrap_or("nothing");
+            let kind = match method {
+                "deleteQuery" => "\"op\":\"delete\"",
+                "createQuery" => "\"op\":\"create\"",
+                _ => "",
+            };
+            if wire != json || !wire.contains(kind) {
+                let problem = format!("sent the wrong query\n  contract {wire}\n  own      {json}");
+                self.problems.lock().expect("problems").push(problem);
+            }
+            match exchange["fails"].as_str() {
+                Some(problem) => Err(problem.into()),
+                None => Ok(exchange["answer"].clone()),
+            }
+        })
     }
 
     fn finish(self) -> Result<(), String> {
@@ -271,35 +289,6 @@ impl Store {
         } else {
             Err(problems.join("\n"))
         }
-    }
-}
-
-impl Dataset for Store {
-    type Error = String;
-
-    async fn send(&self, request: Request) -> Result<String, String> {
-        let exchange = self.exchanges.lock().expect("exchanges").pop_front().unwrap_or_default();
-        let wire = exchange["wire"].as_str().unwrap_or("nothing");
-        let kind = match request.kind {
-            QueryKind::Delete => "\"op\":\"delete\"",
-            QueryKind::Create => "\"op\":\"create\"",
-            _ => "",
-        };
-        if wire != request.json || !wire.contains(kind) {
-            let problem = format!("sent the wrong query\n  contract {wire}\n  own      {}", request.json);
-            self.problems.lock().expect("problems").push(problem);
-        }
-        match exchange["fails"].as_str() {
-            Some(problem) => Err(problem.to_owned()),
-            None => Ok(exchange["answer"].to_string()),
-        }
-    }
-}
-
-fn block_on<F: Future>(future: F) -> F::Output {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(output) => output,
-        Poll::Pending => panic!("the store answers at once"),
     }
 }
 

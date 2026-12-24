@@ -5,7 +5,7 @@ use crate::shapes::*;
 use crate::suite::Feature;
 
 pub fn context(t: &mut Feature) {
-    let names: fn() -> Select<Person> = || Person::select(|p| p.name());
+    let names: fn() -> Select<Person, Option<String>> = || Person::select(|p| p.name());
     let user: Context<Person> = Person::context("user");
     let known = user.clone().with_value(entity("p3"));
     t.case("subject", names().for_(&user));

@@ -2,26 +2,29 @@
 
 use std::marker::PhantomData;
 
+use crate::answer::{AnswerReader, Written};
 use crate::ast::Ast;
 use crate::builtin::{self, Anything, Resource};
-use crate::dataset::QueryKind;
+use crate::dataset::{QueryKind, Request};
 use crate::date::{Date, DateTime};
 use crate::depth::{one_deeper, too_deep, MAX_DEPTH};
 use crate::dynamic::Dynamic;
 use crate::encode::{self, Encoder};
 use crate::error::{Error, ErrorKind, Result};
+use crate::expr::kind::Kind;
 use crate::expr::{Assignable, Condition, Expr, Operand};
 use crate::field_type::ValueType;
-use crate::handle::{Cardinality, Context, ListProp, Many, Node, One, Prop, Trail};
+use crate::handle::{Cardinality, Context, ListProp, Many, Node, One, Prop, Single, Trail};
 use crate::iri::{iri, IdSource, Iri, NodeId, NodeIds};
 use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
-use crate::query::{impl_query, Transaction};
+use crate::query::{impl_query, TransactionId};
 use crate::registry;
 use crate::seal::Seal;
 use crate::select::{narrow, read_data_id, read_id};
 use crate::shape::{Handle, Queries, Shape};
 use crate::validate::{self, Mode};
+use crate::{Misfit, Row, Value};
 
 // ---------------------------------------------------------------------------------------------
 // Values
@@ -221,7 +224,7 @@ one_or_more! { one
     [] NodeData;
     [T: Shape] Context<T>;
     [T: Shape] & Context<T>;
-    [K] Expr<K>;
+    [K: Kind, V] Expr<K, V>;
 }
 
 macro_rules! anything {
@@ -235,7 +238,7 @@ macro_rules! anything {
 }
 anything!(&str String &String i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool DateTime Date);
 
-impl<K> NodeValue<Anything> for Expr<K> {
+impl<K: Kind, V> NodeValue<Anything> for Expr<K, V> {
     fn into_data(self) -> Data {
         Data::Value(self.ast)
     }
@@ -329,7 +332,7 @@ macro_rules! unset {
     };
 }
 
-impl<K, C: Cardinality> Prop<K, C> {
+impl<K: Kind, C: Cardinality, V> Prop<K, C, V> {
     unset!();
 }
 impl<S: Shape, C: Cardinality> Node<S, C> {
@@ -339,7 +342,7 @@ impl<T> ListProp<T> {
     unset!();
 }
 
-impl<K> Prop<K, One> {
+impl<K: Kind, C: Single, V> Prop<K, C, V> {
     /// Stores a value: `p.name().set("Moa")`, or in an update one computed from what is stored:
     /// `p.score().set(p.score() + 1)`.
     pub fn set(&self, value: impl Assignable<K>) -> Change {
@@ -347,14 +350,14 @@ impl<K> Prop<K, One> {
     }
 }
 
-impl<K> Prop<K, Many> {
+impl<K: Kind, V> Prop<K, Many, V> {
     /// Replaces the values by these: `p.nick_names().set(["Mo", "M"])`.
     pub fn set(&self, values: impl OneOrMore<Literals<K>>) -> Change {
         Change::new(&self.trail, Action::Set(values.into_whole()))
     }
 }
 
-impl<S: Shape> Node<S, One> {
+impl<S: Shape, C: Single> Node<S, C> {
     /// Points the relation to a node, or to a new one: `p.best_friend().set(iri("…"))`,
     /// `p.best_friend().set(Person::node(|f| f.name().set("Jinx")))`.
     pub fn set(&self, node: impl NodeValue<S>) -> Change {
@@ -762,12 +765,12 @@ pub trait Mutations: Queries {
     }
 
     /// Deletes every node of the shape.
-    fn delete_all() -> Delete<Self> {
+    fn delete_all() -> Delete<Self, ()> {
         Delete::new(Some(Self::shape()), Which::All)
     }
 
     /// Deletes the nodes that meet a condition. [`where_`](Delete::where_) adds another.
-    fn delete_where<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Delete<Self> {
+    fn delete_where<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Delete<Self, ()> {
         let node = Handle::wrap(Node::new(Trail::subject(Self::shape())));
         Delete::new(Some(Self::shape()), Which::Where(condition(node).into_condition()))
     }
@@ -778,7 +781,7 @@ struct Draft {
     changes: Option<Vec<Change>>,
     id: Option<NodeId>,
     target: Option<Target>,
-    transaction: Transaction,
+    transaction: TransactionId,
     problems: Vec<String>,
 }
 
@@ -803,21 +806,21 @@ impl Clone for Draft {
 }
 
 macro_rules! drafts {
-    ($($(#[$doc:meta])* $name:ident;)*) => {$(
+    ($($(#[$doc:meta])* $name:ident $(<$a:ident = $row:ty>)? -> $answer:ty;)*) => {$(
         $(#[$doc])*
         #[must_use = "a query does nothing until it is sent"]
-        pub struct $name<S> {
+        pub struct $name<S $(, $a = $row)?> {
             data: Draft,
-            kind: PhantomData<fn() -> S>,
+            kind: PhantomData<fn() -> (S, $($a)?)>,
         }
 
-        impl<S> Clone for $name<S> {
+        impl<S $(, $a)?> Clone for $name<S $(, $a)?> {
             fn clone(&self) -> Self {
                 $name { data: self.data.clone(), kind: PhantomData }
             }
         }
 
-        impl<S> std::fmt::Debug for $name<S> {
+        impl<S $(, $a)?> std::fmt::Debug for $name<S $(, $a)?> {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 encode::debug(f, stringify!($name), self.write())
             }
@@ -830,14 +833,14 @@ macro_rules! drafts {
                     changes: None,
                     id: None,
                     target: None,
-                    transaction: Transaction::default(),
+                    transaction: TransactionId::default(),
                     problems: Vec::new(),
                 };
                 $name { data, kind: PhantomData }
             }
         }
 
-        impl<S: Shape> $name<S> {
+        impl<S: Shape $(, $a)?> $name<S $(, $a)?> {
             /// The data. A second call replaces what the first gave.
             pub fn set<T: Changes>(mut self, data: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
                 self.data.changes = Some(changes_of::<S, T>(self.data.shape, data));
@@ -868,18 +871,32 @@ macro_rules! drafts {
             }
         }
 
-        impl_query!([S] $name<S>, QueryKind::$name);
+        impl<S $(, $a: Written)?> $name<S $(, $a)?> {
+            fn to_request(&self) -> Result<Request> {
+                Ok(Request::new(QueryKind::$name, self.write()?).about(self.data.shape))
+            }
+            fn checked(&self, answer: Value) -> Result<Value, Misfit> {
+                <$answer as Written>::check(answer)
+            }
+            fn answer_reader(&self) -> AnswerReader<$answer> {
+                <$answer as Written>::reader()
+            }
+        }
+        impl_query!([S $(, $a: Written)?] $name<S $(, $a)?>, QueryKind::$name, $answer, in transactions);
     )*};
 }
 drafts! {
-    /// A query that creates a node. Made by [`Person::create`](Mutations::create).
-    Create;
+    /// A query that creates a node. Made by [`Person::create`](Mutations::create). It answers the
+    /// new node with what was stored.
+    Create -> Row<Value>;
     /// A query that changes nodes. Made by [`Person::update`](Mutations::update); say which with
-    /// `for_`, `where_` or `for_all`.
-    Update;
+    /// `for_`, `where_` or `for_all`. For one node it answers what was stored, and for more it
+    /// answers nothing.
+    Update<A = Row<Value>> -> A;
     /// A query that changes the node with a known id, or creates it. Made by
-    /// [`Person::upsert`](Mutations::upsert); say which node with `for_`.
-    Upsert;
+    /// [`Person::upsert`](Mutations::upsert); say which node with `for_`. It
+    /// answers the node with what was stored.
+    Upsert -> Row<Value>;
 }
 
 impl<S: Shape> Create<S> {
@@ -935,11 +952,11 @@ macro_rules! for_one {
 }
 for_one!(Update Upsert);
 
-impl<S> Update<S> {
+impl<S, A> Update<S, A> {
     /// Changes every node of the shape.
-    pub fn for_all(mut self) -> Self {
+    pub fn for_all(mut self) -> Update<S, ()> {
         self.data.aim(Target::All);
-        self
+        Update { data: self.data, kind: PhantomData }
     }
 
     fn write(&self) -> Result<Json> {
@@ -947,13 +964,13 @@ impl<S> Update<S> {
     }
 }
 
-impl<S: Shape> Update<S> {
+impl<S: Shape, A> Update<S, A> {
     /// Changes the nodes that meet a condition. Each `where_` adds one: the nodes meet them all.
     /// It stands in place of `for_` or `for_all`; the two together are refused.
-    pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+    pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Update<S, ()> {
         let node = Handle::wrap(Node::new(Trail::subject(self.data.shape)));
         self.data.aim(Target::Where(condition(node).into_condition()));
-        self
+        Update { data: self.data, kind: PhantomData }
     }
 }
 
@@ -1015,20 +1032,31 @@ impl Draft {
     }
 }
 
+/// What a delete by id answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeleteResponse {
+    /// The nodes that were there and are gone, with those that belonged to them.
+    pub deleted: Vec<Iri>,
+    /// How many.
+    pub count: u64,
+}
+
 /// A query that deletes nodes. Made by [`Person::delete`](Mutations::delete),
 /// [`delete_all`](Mutations::delete_all), [`delete_where`](Mutations::delete_where), and for
 /// nodes of any shape by [`Resource::delete`](crate::Resource::delete).
+///
+/// A delete by id answers a [`DeleteResponse`]; the others answer nothing.
 #[must_use = "a query does nothing until it is sent"]
-pub struct Delete<S> {
+pub struct Delete<S, A = DeleteResponse> {
     data: DeleteData,
-    kind: PhantomData<fn() -> S>,
+    kind: PhantomData<fn() -> (S, A)>,
 }
 
 #[derive(Clone)]
 struct DeleteData {
     shape: Option<&'static ShapeMeta>,
     mode: Which,
-    transaction: Transaction,
+    transaction: TransactionId,
     problems: Vec<String>,
 }
 
@@ -1045,13 +1073,13 @@ impl Which {
     }
 }
 
-impl<S> Clone for Delete<S> {
+impl<S, A> Clone for Delete<S, A> {
     fn clone(&self) -> Self {
         Delete { data: self.data.clone(), kind: PhantomData }
     }
 }
 
-impl<S> std::fmt::Debug for Delete<S> {
+impl<S, A> std::fmt::Debug for Delete<S, A> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         encode::debug(f, "Delete", self.write())
     }
@@ -1063,22 +1091,24 @@ impl Delete<Resource> {
     }
 }
 
-/// For [registered](crate::registry) shapes that are only known by their IRI.
-impl Delete<Dynamic> {
+impl<A> Delete<Dynamic, A> {
     fn on(shape: &str, mode: impl FnOnce(&'static ShapeMeta) -> Which) -> Self {
         let (shape, problem) = shape_or_problem(shape);
         let mut delete = Delete::new(Some(shape), mode(shape));
         delete.data.problems.extend(problem);
         delete
     }
+}
 
+/// For [registered](crate::registry) shapes that are only known by their IRI.
+impl Delete<Dynamic> {
     /// Deletes one node or several, by id.
     pub fn from_iri(shape: &str, nodes: impl NodeIds) -> Self {
         Delete::on(shape, |_| Which::ids(nodes))
     }
 
     /// Deletes every node of the shape.
-    pub fn all_from_iri(shape: &str) -> Self {
+    pub fn all_from_iri(shape: &str) -> Delete<Dynamic, ()> {
         Delete::on(shape, |_| Which::All)
     }
 
@@ -1087,7 +1117,7 @@ impl Delete<Dynamic> {
     pub fn where_from_iri<T: Condition>(
         shape: &str,
         condition: impl FnOnce(Node<Dynamic, One>) -> T,
-    ) -> Self {
+    ) -> Delete<Dynamic, ()> {
         Delete::on(shape, |shape| Which::Where(condition(Node::new(Trail::subject(shape))).into_condition()))
     }
 }
@@ -1097,7 +1127,9 @@ impl<S: Shape> Delete<S> {
     pub(crate) fn to_replace(node: &str) -> Self {
         Delete::new(Some(S::shape()), Which::Ids { ids: iri(node).into_ids(Seal), keep_incoming: true })
     }
+}
 
+impl<S: Shape, A> Delete<S, A> {
     /// Deletes only the nodes that also meet this condition, besides that of
     /// [`delete_where`](Mutations::delete_where).
     pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
@@ -1115,9 +1147,9 @@ impl<S: Shape> Delete<S> {
     }
 }
 
-impl<S> Delete<S> {
+impl<S, A> Delete<S, A> {
     fn new(shape: Option<&'static ShapeMeta>, mode: Which) -> Self {
-        let data = DeleteData { shape, mode, transaction: Transaction::default(), problems: Vec::new() };
+        let data = DeleteData { shape, mode, transaction: TransactionId::default(), problems: Vec::new() };
         Delete { data, kind: PhantomData }
     }
 
@@ -1156,7 +1188,24 @@ impl<S> Delete<S> {
     }
 }
 
-impl_query!([S] Delete<S>, QueryKind::Delete);
+impl<S, A: Written> Delete<S, A> {
+    fn to_request(&self) -> Result<Request> {
+        let request = Request::new(QueryKind::Delete, self.write()?);
+        Ok(match self.data.shape {
+            Some(shape) => request.about(shape),
+            None => request,
+        })
+    }
+
+    fn checked(&self, answer: Value) -> Result<Value, Misfit> {
+        A::check(answer)
+    }
+
+    fn answer_reader(&self) -> AnswerReader<A> {
+        A::reader()
+    }
+}
+impl_query!([S, A: Written] Delete<S, A>, QueryKind::Delete, A, in transactions);
 
 impl FromIterator<Json> for Json {
     fn from_iter<T: IntoIterator<Item = Json>>(items: T) -> Self {

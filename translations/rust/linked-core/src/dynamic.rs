@@ -27,7 +27,7 @@
 use crate::builtin::{self, Anything};
 use crate::expr::kind::Any;
 use crate::fieldset::walk;
-use crate::handle::{Cardinality, Many, Node, One, Prop, Trail};
+use crate::handle::{Cardinality, Many, Node, Optional, Prop, Trail};
 use crate::iri::{NodeId, NodeIds};
 use crate::meta::PropertyMeta;
 use crate::mutation::{Action, Change, Data, Nodes, OneOrMore};
@@ -59,7 +59,7 @@ impl<C: Cardinality> Node<Dynamic, C> {
 
     /// The literals of a property, dots between the steps. A property with several values is
     /// compared with `eq` only, which holds when one of them is equal.
-    pub fn value(&self, path: &str) -> Prop<Any, One> {
+    pub fn value(&self, path: &str) -> Prop<Any, Optional> {
         Prop::new(self.walk(path, |property| {
             property.is_list().then_some("is a list: it can only be selected and set.").or_else(|| {
                 property.value_shape().is_some().then_some("points to nodes: read it with node() or nodes().")
@@ -73,7 +73,7 @@ impl<C: Cardinality> Node<Dynamic, C> {
     }
 
     /// The node that a relation with at most one value points to.
-    pub fn node(&self, path: &str) -> Node<Dynamic, One> {
+    pub fn node(&self, path: &str) -> Node<Dynamic, Optional> {
         Node::new(self.walk(path, |property| match property {
             property if property.is_list() => Some("is a list: it can only be selected and set."),
             property if property.datatype().is_some() => Some("holds literals: read it with value()."),

@@ -38,6 +38,7 @@
 // The derive writes `::linked_core::…`, inside this crate as well.
 extern crate self as linked_core;
 
+mod answer;
 mod ast;
 mod builtin;
 mod canonical;
@@ -66,22 +67,31 @@ pub mod path;
 mod prefix;
 mod query;
 pub mod registry;
+#[cfg(feature = "remote")]
+mod remote;
 mod seal;
 mod select;
+mod selection;
 mod sha256;
 mod shape;
 mod shape_data;
 pub mod shapes;
+mod storage;
 pub mod sync;
+mod transaction;
 mod triples;
 mod turtle;
 mod validate;
 
+pub use answer::{Misfit, Row, Written};
 pub use builtin::{
     Anything, ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, OntologySync, RdfList, Resource,
     ShapesGraph,
 };
-pub use dataset::{Dataset, QueryKind, Request};
+pub use dataset::{
+    Answer, BoxFuture, Dataset, DatasetError, GraphQueryCode, GraphQueryError, QueryFeature, QueryKind,
+    Request, Target,
+};
 pub use date::{Date, DateTime, InvalidDate};
 pub use depth::MAX_DEPTH;
 pub use dynamic::Dynamic;
@@ -89,15 +99,15 @@ pub use error::{Error, ErrorKind};
 pub use expr::Expr;
 pub use field_type::{FieldType, List, ListMember, ValueType};
 pub use fieldset::{nested, FieldItem, FieldItems, FieldSet, Nested};
-pub use graph::GraphShape;
+pub use graph::{GraphResult, GraphShape};
 pub use group::GroupedSelect;
-pub use handle::{Cardinality, Context, Count, Exists, ListProp, Many, Node, One, Prop};
+pub use handle::{Cardinality, Context, Count, Exists, ListProp, Many, Node, One, Optional, Prop, Single};
 pub use iri::{iri, GraphNames, Iri, NodeId, NodeIds};
 pub use linked_core_derive::{ontology, Shape};
 pub use meta::{Constant, NodeKind, Pattern, PropertyMeta, ShapeMeta};
 pub use mutation::{
-    rdf_list, rdf_list_at, Change, Changes, Create, Delete, Literals, Mutations, NodeData, NodeValue, Nodes,
-    OneOrMore, Storable, Update, Upsert, Values,
+    rdf_list, rdf_list_at, Change, Changes, Create, Delete, DeleteResponse, Literals, Mutations, NodeData,
+    NodeValue, Nodes, OneOrMore, Storable, Update, Upsert, Values,
 };
 pub use ontology::{
     create_name_space, get_registered_ontologies, register_ontologies, suggested_prefixes, DataFile,
@@ -106,15 +116,20 @@ pub use ontology::{
 pub use package::Package;
 pub use path::Path;
 pub use prefix::{Prefix, PrefixMap};
-pub use query::{InTransaction, Query, SendError, ShapeQuery};
+pub use query::{ExecError, InTransaction, Query, ShapeQuery};
 pub use registry::{Registry, Shapes};
-pub use select::{
-    AskQuery, Card, CountQuery, Exclusion, Field, Paths, Select, Selectable, Selection, SortKeys, SubSelect,
-};
+#[cfg(feature = "remote")]
+pub use remote::{RemoteDataset, RemoteDatasetError, UserToken, UserTokenRequest};
+pub use select::{AskQuery, CountQuery, Exclusion, Paths, Select, SortKeys};
+pub use selection::{Card, Field, NodeRow, Selectable, Selection, ShapeRow, SubSelect};
+/// The JSON of an answer.
+pub use serde_json::Value;
 pub use shape::{AsNode, Handle, Queries, Shape};
 pub use shape_data::{PropertyData, ShapeData};
+pub use storage::{LinkedStorage, Storage};
 pub use sync::{Orphans, ShapeSync, SyncTask};
-pub use triples::{Triples, TriplesTerms};
+pub use transaction::{Transaction, TransactionError, TransactionState};
+pub use triples::{Term, Triple, Triples, TriplesTerms};
 pub use turtle::Turtle;
 
 /// The version of the wire that [`Query::to_json`] writes.
@@ -126,7 +141,7 @@ pub mod prelude {
     pub use crate::iri::iri;
     pub use crate::mutation::Mutations;
     pub use crate::query::{Query, ShapeQuery};
-    pub use crate::select::Selectable;
+    pub use crate::selection::Selectable;
     pub use crate::shape::Queries;
     pub use crate::{fields, Shape};
 }
@@ -140,10 +155,23 @@ pub mod __private {
     pub use crate::handle::Trail;
     pub use crate::meta::{FieldSpec, PropertyDef, ShapeDef, ShapeMeta, ValueSpec};
     pub use crate::package::Package;
+    pub use crate::selection::structured;
     pub use std::sync::OnceLock;
 
+    use crate::answer::FromAnswer;
     use crate::handle::{Cardinality, Node};
     use crate::shape::Handle;
+
+    /// The name of a field without the `r#` of a word that is a keyword.
+    pub fn label(name: &'static str) -> &'static str {
+        name.strip_prefix("r#").unwrap_or(name)
+    }
+
+    /// The value of a property in a row that was checked.
+    pub fn property<F: FieldType>(row: &crate::Value, label: &str) -> Result<F::Answer, crate::Misfit> {
+        let values = crate::answer::inside(row, label).into_iter().map(F::Value::from_answer);
+        values.collect::<Result<_, _>>().and_then(F::read).map_err(|misfit| misfit.inside(label))
+    }
 
     /// Whatever stands for a path, as one.
     pub fn to_path(path: impl Into<crate::Path>) -> crate::Path {

@@ -86,8 +86,12 @@ const RESERVED: [&str; 3] = ["ns", "NAMESPACE", "ONTOLOGY"];
 /// The term as a Rust name: what cannot be in a name is `_`, a digit in front gets one before it, and
 /// a word that means something else gets one after it.
 fn rust_name(term: &str, span: Span) -> Result<Ident> {
+    let fits = |(index, c): (usize, char)| {
+        let start = index == 0 && !c.is_numeric();
+        c == '_' || if start { unicode_ident::is_xid_start(c) } else { unicode_ident::is_xid_continue(c) }
+    };
     let mut name: String =
-        term.chars().map(|c| if c == '_' || c.is_alphanumeric() { c } else { '_' }).collect();
+        term.chars().enumerate().map(|(index, c)| if fits((index, c)) { c } else { '_' }).collect();
     if name.starts_with(|c: char| c.is_numeric()) {
         name.insert(0, '_');
     }
@@ -234,5 +238,41 @@ mod tests {
             assert_eq!(rust_name(term, Span::call_site()).expect(term), name);
         }
         assert!(rust_name("", Span::call_site()).is_err());
+    }
+
+    /// The names that the contract gives, but for its words that are free in Rust.
+    #[test]
+    fn the_names_are_those_of_the_contract() {
+        let contract = std::env::var("LINKED_CONTRACT_DIR")
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../contract").to_owned());
+        let Ok(file) = std::fs::read_to_string(format!("{contract}/cases/ontologies/ontologies.names.json"))
+        else {
+            return println!("this version of the contract has no names of ontologies");
+        };
+        let file: serde_json::Value = serde_json::from_str(&file).expect("JSON");
+        let texts = |value: &serde_json::Value| -> Vec<String> {
+            let texts = value.as_array().into_iter().flatten();
+            texts.map(|text| text.as_str().expect("a text").to_owned()).collect()
+        };
+        for case in file["cases"].as_array().expect("cases") {
+            let terms = texts(&case["names"]);
+            let names: Vec<_> = terms
+                .iter()
+                .map(|term| rust_name(term, Span::call_site()).expect(term).to_string())
+                .collect();
+            for (own, wanted) in names.iter().zip(texts(&case["named"])) {
+                let reserved = wanted.strip_suffix('_').is_some_and(|word| word == own);
+                assert!(*own == wanted || reserved, "{}: {own}, not {wanted}", case["id"]);
+            }
+            for clash in case["clashes"].as_array().into_iter().flatten() {
+                let same = texts(&clash["localNames"]);
+                let same: Vec<_> = same
+                    .iter()
+                    .map(|term| rust_name(term, Span::call_site()).expect(term).to_string())
+                    .collect();
+                let reserved = same[0] == "class";
+                assert!(reserved || same.iter().all(|name| *name == same[0]), "{}: {same:?}", case["id"]);
+            }
+        }
     }
 }

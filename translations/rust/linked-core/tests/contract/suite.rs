@@ -4,19 +4,51 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use linked_core::{Error, FieldSet, Query, Shape};
+use linked_core::{Error, ExecError, FieldSet, Query, QueryKind, Request, Shape, Target};
 use serde_json::Value;
 
-use crate::{contract, shapes};
+use crate::support::{block_on, Fake};
+use crate::{contract, results, shapes};
 
 /// Anything of the library that has JSON.
 pub trait ToJson {
     fn json(&self) -> Result<String, Error>;
+    /// What the library makes of an answer. For a query only.
+    fn read(&self, answer: Value) -> Option<Result<Value, ExecError>>;
+    /// What is sent.
+    fn request(&self) -> Result<Request, Error>;
+    /// Sends it, and checks the answer. For a query only.
+    fn send(&self, target: &dyn Target) -> Result<Value, ExecError>;
 }
 
 impl<T: Query> ToJson for T {
     fn json(&self) -> Result<String, Error> {
         self.to_json()
+    }
+
+    fn read(&self, answer: Value) -> Option<Result<Value, ExecError>> {
+        // Into Rust values first, which must agree with the check about what fits.
+        let store = Fake::new(|_, _| Ok(answer.clone()));
+        if let Err(error) = block_on(self.exec_on(&store)) {
+            return Some(Err(error));
+        }
+        Some(self.check_answer(answer.clone()).map_err(ExecError::Answer))
+    }
+
+    fn request(&self) -> Result<Request, Error> {
+        Query::request(self)
+    }
+
+    fn send(&self, target: &dyn Target) -> Result<Value, ExecError> {
+        let answer = block_on(target.run(Query::request(self)?))?;
+        if std::any::type_name::<T::Answer>() == "()" {
+            return Ok(Value::Null);
+        }
+        if self.kind() == QueryKind::Triples {
+            // The stores of these cases answer no real triples.
+            return Ok(answer);
+        }
+        self.check_answer(answer).map_err(ExecError::Answer)
     }
 }
 
@@ -26,6 +58,18 @@ pub struct Fields(pub FieldSet);
 impl ToJson for Fields {
     fn json(&self) -> Result<String, Error> {
         self.0.to_json()
+    }
+
+    fn read(&self, _: Value) -> Option<Result<Value, ExecError>> {
+        None
+    }
+
+    fn request(&self) -> Result<Request, Error> {
+        panic!("a field set is no query")
+    }
+
+    fn send(&self, _: &dyn Target) -> Result<Value, ExecError> {
+        panic!("a field set is no query")
     }
 }
 
@@ -37,6 +81,8 @@ pub struct Feature {
     refused_by_compiler: usize,
     impossible: Vec<(String, &'static str)>,
     failures: Vec<String>,
+    /// The queries, kept for the cases of other layers that send them.
+    kept: Option<BTreeMap<String, Box<dyn ToJson>>>,
 }
 
 impl Feature {
@@ -58,6 +104,7 @@ impl Feature {
             refused_by_compiler: 0,
             impossible: Vec::new(),
             failures: Vec::new(),
+            kept: None,
         }
     }
 
@@ -87,8 +134,16 @@ impl Feature {
     }
 
     /// The query of a case: it gives the JSON of the contract, or is refused where that is.
-    pub fn case(&mut self, case: &str, query: impl ToJson) {
+    pub fn case(&mut self, case: &str, query: impl ToJson + 'static) {
+        if let Some(kept) = &mut self.kept {
+            kept.insert(format!("{}/{case}", self.id), Box::new(query));
+            return;
+        }
         self.compare(case, query.json());
+        for wanted in results::of_query(&format!("{}/{case}", self.id)) {
+            let own = query.read(wanted.answer());
+            self.failures.extend(wanted.problem(own));
+        }
     }
 
     /// A shape whose declaration is refused.
@@ -115,6 +170,9 @@ impl Feature {
     /// A case that the contract refuses and the compiler too. `tests/refused` shows it, under
     /// its id.
     pub fn no_compile(&mut self, case: &str, reason: &'static str) {
+        if self.kept.is_some() {
+            return;
+        }
         let id = format!("{}/{case}", self.id);
         match self.expect(case) {
             Some(None) if shown_to_be_refused(&id) => {
@@ -190,8 +248,22 @@ pub fn run(id: &'static str, cases: fn(&mut Feature)) {
     feature.finish();
 }
 
+/// The queries of these features by the id of their case.
+pub fn queries(
+    features: &[(&'static str, fn(&mut Feature))],
+    wanted: &str,
+) -> BTreeMap<String, Box<dyn ToJson>> {
+    let (id, cases) = *features
+        .iter()
+        .find(|(id, _)| wanted.strip_prefix(id).is_some_and(|rest| rest.starts_with('/')))
+        .unwrap_or_else(|| panic!("no feature for {wanted}"));
+    let mut feature = Feature { kept: Some(BTreeMap::new()), ..Feature::read(id) };
+    cases(&mut feature);
+    feature.kept.expect("the queries")
+}
+
 macro_rules! features {
-    ($tests:ident, $covered:ident, $run:path; $($id:literal => $module:ident::$name:ident;)*) => {
+    ($tests:ident, $covered:ident, $run:path, $kind:ty; $($id:literal => $module:ident::$name:ident;)*) => {
         mod $tests {
             $(
                 #[test]
@@ -201,13 +273,13 @@ macro_rules! features {
             )*
         }
 
-        const $covered: &[&str] = &[$($id),*];
+        const $covered: &[(&str, $kind)] = &[$(($id, cases::$module::$name)),*];
     };
 }
 pub(crate) use features;
 
 /// Every feature of the layer that has cases has a test, and the other way around.
-pub fn check_features(layer: &str, covered: &[&str]) {
+pub fn check_features(layer: &str, covered: impl Iterator<Item = &'static str>) {
     let features = contract::json("features.json");
     let features = features["features"].as_array().expect("features");
     let of_layer = |feature: &&Value| feature["layer"] == layer;
@@ -217,5 +289,5 @@ pub fn check_features(layer: &str, covered: &[&str]) {
         .filter(|feature| feature["cases"].as_array().is_some_and(|cases| !cases.is_empty()))
         .map(|feature| feature["id"].as_str().expect("an id"))
         .collect();
-    assert_eq!(covered.iter().copied().collect::<BTreeSet<_>>(), with_cases);
+    assert_eq!(covered.collect::<BTreeSet<_>>(), with_cases);
 }

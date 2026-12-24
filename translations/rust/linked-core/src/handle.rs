@@ -4,36 +4,74 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 use std::sync::Arc;
 
+use crate::answer::{at_most_one, exactly_one, Counted, Read};
 use crate::ast::{inner_condition, Ast, Quantified, Scope, Segments};
 use crate::builtin::{self, Resource};
 use crate::depth::one_deeper;
-use crate::expr::kind::{Bool, Number, Text};
+use crate::expr::kind::{Bool, Kind, Number, Text};
 use crate::expr::{Condition, Expr, Operand, Operands};
 use crate::iri::{IdSource, NodeId, NodeIds};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::registry;
 use crate::seal::Seal;
-use crate::select::{Card, Field, Selection, SubSelect};
+use crate::selection::{every_property, sub_select_too_deep, Card, Selection, SubSelect};
 use crate::shape::{Handle, Shape};
 
-/// One value: at most one node or literal is at the end of the path.
+/// Exactly one value: the node itself, or a property that its shape requires.
 #[derive(Clone, Copy, Debug)]
 pub enum One {}
+
+/// One value or none.
+#[derive(Clone, Copy, Debug)]
+pub enum Optional {}
 
 /// Any number of values.
 #[derive(Clone, Copy, Debug)]
 pub enum Many {}
 
-/// [`One`] or [`Many`].
-pub trait Cardinality: 'static {
+/// How many values are at the end of a path: [`One`], [`Optional`] or [`Many`]. It decides what a
+/// query answers for the path: `T`, `Option<T>` or `Vec<T>`.
+pub trait Cardinality: Sized + 'static {
+    /// What a query answers.
+    type Of<T: Send + 'static>: Send + 'static;
+    /// The same when values may be missing: [`Optional`] for one, [`Many`] for several.
+    type OrNone: Cardinality;
     #[doc(hidden)]
-    fn sealed(_: Seal);
+    const LIST: bool;
+    #[doc(hidden)]
+    fn gather<T: Send + 'static>(values: Vec<T>, _: Seal) -> Read<Self::Of<T>>;
 }
+
+/// At most one value: [`One`] or [`Optional`].
+pub trait Single: Cardinality {}
+impl Single for One {}
+impl Single for Optional {}
+
 impl Cardinality for One {
-    fn sealed(_: Seal) {}
+    type Of<T: Send + 'static> = T;
+    type OrNone = Optional;
+    const LIST: bool = false;
+    fn gather<T: Send + 'static>(values: Vec<T>, _: Seal) -> Read<T> {
+        exactly_one(values)
+    }
 }
+
+impl Cardinality for Optional {
+    type Of<T: Send + 'static> = Option<T>;
+    type OrNone = Optional;
+    const LIST: bool = false;
+    fn gather<T: Send + 'static>(values: Vec<T>, _: Seal) -> Read<Option<T>> {
+        at_most_one(values)
+    }
+}
+
 impl Cardinality for Many {
-    fn sealed(_: Seal) {}
+    type Of<T: Send + 'static> = Vec<T>;
+    type OrNone = Many;
+    const LIST: bool = true;
+    fn gather<T: Send + 'static>(values: Vec<T>, _: Seal) -> Read<Vec<T>> {
+        Ok(values)
+    }
 }
 
 /// A filter on one segment of a path.
@@ -172,27 +210,28 @@ pub(crate) fn context_problem(what: &str) -> String {
 
 /// A literal property reached from the node of a query: text, a number, a boolean or a date.
 ///
-/// `K` is the [kind](crate::expr::kind) of its values and `C` says whether there is [`One`] or
-/// [`Many`]. With one value it has all methods of an [`Expr`].
+/// `K` is the [kind](crate::expr::kind) of its values, `C` says [how many](Cardinality) there are,
+/// and `V` is the Rust type a query answers for each. With one value it has all methods of an
+/// [`Expr`].
 #[must_use = "a property does nothing until a query uses it"]
-pub struct Prop<K, C = One> {
+pub struct Prop<K: Kind, C = One, V = <K as Kind>::Value> {
     pub(crate) trail: Trail,
-    kind: PhantomData<fn() -> (K, C)>,
+    kind: PhantomData<fn() -> (K, C, V)>,
 }
 
-impl<K, C> Clone for Prop<K, C> {
+impl<K: Kind, C, V> Clone for Prop<K, C, V> {
     fn clone(&self) -> Self {
         Prop::new(self.trail.clone())
     }
 }
 
-impl<K, C> std::fmt::Debug for Prop<K, C> {
+impl<K: Kind, C, V> std::fmt::Debug for Prop<K, C, V> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Prop({})", self.trail.labels())
     }
 }
 
-impl<K, C> Prop<K, C> {
+impl<K: Kind, C, V> Prop<K, C, V> {
     pub(crate) fn new(trail: Trail) -> Self {
         Prop { trail, kind: PhantomData }
     }
@@ -200,15 +239,20 @@ impl<K, C> Prop<K, C> {
     pub(crate) fn as_ast(&self) -> Ast {
         self.trail.to_ast()
     }
+}
 
+impl<K: Kind, C: Cardinality, V> Prop<K, C, V> {
     /// Reads only the values that meet a condition: `p.hobby().where_(|h| h.starts_with("C"))`.
-    pub fn where_<T: Condition>(&self, condition: impl FnOnce(Prop<K, One>) -> T) -> Prop<K, C> {
+    pub fn where_<T: Condition>(
+        &self,
+        condition: impl FnOnce(Prop<K, One, V>) -> T,
+    ) -> Prop<K, C::OrNone, V> {
         let member = Prop::new(Trail::subject(self.trail.shape));
         Prop::new(self.trail.clone().filtered(inner_condition(|| condition(member).into_condition())))
     }
 }
 
-impl<K> Prop<K, Many> {
+impl<K: Kind, V> Prop<K, Many, V> {
     /// Whether one of the values is this one.
     pub fn equals(&self, value: impl Operand<K>) -> Expr<Bool> {
         Expr::new(crate::expr::beside("=", self.as_ast(), value))
@@ -224,7 +268,7 @@ impl<K> Prop<K, Many> {
     }
 
     /// The lowest value.
-    pub fn min(&self) -> Expr<K> {
+    pub fn min(&self) -> Expr<K, V> {
         Expr::new(Ast::call(
             "min",
             [self.trail.clone().without_context("asked for its lowest value").to_ast()],
@@ -232,7 +276,7 @@ impl<K> Prop<K, Many> {
     }
 
     /// The highest value.
-    pub fn max(&self) -> Expr<K> {
+    pub fn max(&self) -> Expr<K, V> {
         Expr::new(Ast::call(
             "max",
             [self.trail.clone().without_context("asked for its highest value").to_ast()],
@@ -254,7 +298,7 @@ pub trait SingleValue {}
 macro_rules! needs_one_value {
     ($($name:ident($($arg:ident)?) -> $kind:ty;)*) => {
         #[doc(hidden)]
-        impl<K> Prop<K, Many> {
+        impl<K: Kind, V> Prop<K, Many, V> {
             $(
                 pub fn $name$(<$arg>)?(&self $(, _: $arg)?) -> Expr<$kind>
                 where
@@ -378,33 +422,39 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
     }
 
     /// Reads the node as another shape: `p.pets().as_::<Dog>().guard_dog_level()`.
-    pub fn as_<T: Shape>(&self) -> T::Fields<T, C> {
+    ///
+    /// Nothing says that the node has that shape, so what is read of it may be missing.
+    pub fn as_<T: Shape>(&self) -> T::Fields<T, C::OrNone> {
         let mut trail = self.trail.clone();
         trail.shape = T::shape();
         Handle::wrap(Node::new(trail))
     }
 
     /// Selects properties of the node: `p.friends().select(|f| (f.name(), f.hobby()))`.
-    pub fn select<T: Selection>(&self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> SubSelect<S> {
+    ///
+    /// The answer has a row per node, with its id and these fields.
+    pub fn select<T: Selection>(
+        &self,
+        fields: impl FnOnce(S::Fields<S, One>) -> T,
+    ) -> SubSelect<S, T::Row, C> {
         match one_deeper(|| fields(self.member()).into_fields(Seal)) {
-            Some(fields) => SubSelect::new(self.trail.clone(), Some(fields)),
-            None => SubSelect::too_deep(self.trail.clone()),
+            Some(fields) => SubSelect::new(self.trail.clone(), fields),
+            None => SubSelect::failed(self.trail.clone(), sub_select_too_deep()),
         }
     }
 
     /// Selects every property of the node.
-    pub fn select_all(&self) -> SubSelect<S> {
-        let fields = self.trail.shape.all_properties().into_iter().map(Field::property);
-        SubSelect::new(self.trail.clone(), Some(fields.collect()))
+    pub fn select_all(&self) -> SubSelect<S, S::Row, C> {
+        SubSelect::new(self.trail.clone(), every_property::<S>(self.trail.shape))
     }
 
     /// Selects what a component needs: the fields of a [`FieldSet`](crate::FieldSet) or of a select.
-    pub fn preload_for(&self, card: &impl Card) -> SubSelect<S> {
+    pub fn preload_for<K: Card>(&self, card: &K) -> SubSelect<S, K::Row, C> {
         SubSelect::card(self.trail.clone().unfiltered("preload_for()"), card)
     }
 }
 
-impl<S: Shape> Node<S, One> {
+impl<S: Shape, C: Single> Node<S, C> {
     /// Whether it is this node.
     pub fn equals(&self, node: impl Operand<crate::expr::kind::Ref>) -> Expr<Bool> {
         Expr::new(self.call("=", [node.into_ast()]))
@@ -446,7 +496,7 @@ impl<S: Shape> Node<S, One> {
     }
 
     /// How many different nodes there are.
-    pub fn count_distinct(&self) -> Expr<Number> {
+    pub fn count_distinct(&self) -> Expr<Number, Counted> {
         Expr::new(self.call("count", []))
     }
 }

@@ -4,11 +4,11 @@ use super::{day, entity, time};
 use crate::shapes::*;
 use crate::suite::Feature;
 
-fn names() -> Select<Person> {
+fn names() -> Select<Person, Option<String>> {
     Person::select(|p| p.name())
 }
 
-fn counts() -> Select<Metric> {
+fn counts() -> Select<Metric, Option<i32>> {
     Metric::select(|m| m.counted())
 }
 

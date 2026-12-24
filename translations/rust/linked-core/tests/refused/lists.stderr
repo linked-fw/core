@@ -2,7 +2,7 @@ error[E0599]: no method named `equals` found for struct `ListProp<T>` in the cur
   --> tests/refused/lists.rs:11:54
    |
 11 |     let _ = Article::query().where_(|a| a.keywords().equals("x"));
-   |                                         -            ^^^^^^ method not found in `ListProp<String>`
+   |                                         -            ^^^^^^ method not found in `ListProp<std::string::String>`
    |                                         |
    |                                         method `equals` is available on `&ArticleFields`
 
@@ -10,7 +10,7 @@ error[E0599]: no method named `one_of` found for struct `ListProp<T>` in the cur
   --> tests/refused/lists.rs:13:54
    |
 13 |     let _ = Article::query().where_(|a| a.keywords().one_of(["x"]));
-   |                                         -            ^^^^^^ method not found in `ListProp<String>`
+   |                                         -            ^^^^^^ method not found in `ListProp<std::string::String>`
    |                                         |
    |                                         method `one_of` is available on `&ArticleFields`
 
@@ -34,8 +34,8 @@ error[E0599]: no method named `select` found for struct `ListProp<T>` in the cur
 note: the candidate is defined in the trait `linked_core::Queries`
   --> src/shape.rs
    |
-   |     fn select<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> Select<Self> {
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     fn select<T: Selection>(fields: impl FnOnce(Self::Fields<Self, One>) -> T) -> Select<Self, T::Row> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 help: use associated function syntax instead
    |
 17 -     let _ = Article::select(|a| a.contributors().select(|c| c.label()));

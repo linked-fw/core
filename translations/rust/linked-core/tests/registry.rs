@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 
 use linked_core::prelude::*;
-use linked_core::{registry, Dynamic, Orphans, Registry, Resource, Select, ShapeData, Turtle};
+use linked_core::{registry, Orphans, Registry, Resource, Select, ShapeData, Turtle};
 
 mod harbour {
     use super::*;
@@ -84,7 +84,10 @@ fn the_registry_of_a_program() {
     assert!(sync().plan().is_ok());
     assert!(sync().orphans(Orphans::OwnedNamespaces).plan().is_ok());
     let mut plan = sync().orphans(Orphans::OwnedNamespaces).force().plan().expect("a plan");
-    plan.answer(r#"[{"id":"https://linked.cm/shape/core/Gone"},{"id":"https://example.org/Gone"}]"#).unwrap();
+    plan.answer(
+        serde_json::json!([{"id": "https://linked.cm/shape/core/Gone"}, {"id": "https://example.org/Gone"}]),
+    )
+    .unwrap();
     assert!(plan.into_tasks().iter().all(|task| !task.shape().ends_with("Gone")));
 
     // One of two shapes for a class: a cast to the forgotten one says so.
@@ -146,7 +149,9 @@ fn a_package_without_shapes_has_no_text() {
 fn deletes_by_name() {
     use linked_core::Delete;
     let port = Port::shape().id();
-    let json = |query: Delete<Dynamic>| query.to_json().expect("a query");
+    fn json(query: impl Query) -> String {
+        query.to_json().expect("a query")
+    }
     let typed = Port::delete_where(|p| p.name().equals("Oslo")).where_(|p| !p.name().contains("x"));
     let named = Delete::where_from_iri(port, |p| p.value("name").equals("Oslo"));
     assert_eq!(json(named.where_(|p| !p.value("name").contains("x"))), typed.to_json().expect("a query"));

@@ -2,16 +2,24 @@
 
 mod cases;
 mod contract;
+#[path = "../support/http.rs"]
+mod http;
 mod layer;
 mod layer_shapes;
 mod lock;
 mod matrix;
 mod metadata;
+mod ontologies;
+mod results;
+mod routing;
 mod shapes;
+mod store;
 mod suite;
+#[path = "../support/mod.rs"]
+mod support;
 
 suite::features! {
-    features, DSL, crate::suite::run;
+    features, DSL, crate::suite::run, fn(&mut suite::Feature);
     "shape.iri" => shape::shape_iri;
     "shape.lists" => shape::shape_lists;
     "shape.paths" => shape::shape_paths;
@@ -95,7 +103,7 @@ suite::features! {
 }
 
 suite::features! {
-    shape_features, SHAPES, crate::layer::run;
+    shape_features, SHAPES, crate::layer::run, fn(&mut layer::Feature);
     "registry.lookup" => registry::registry_lookup;
     "registry.inheritance" => registry::registry_inheritance;
     "registry.target-class" => registry::registry_target_class;
@@ -116,6 +124,6 @@ suite::features! {
 
 #[test]
 fn every_feature_has_a_test() {
-    suite::check_features("dsl", DSL);
-    suite::check_features("shapes", SHAPES);
+    suite::check_features("dsl", DSL.iter().map(|(id, _)| *id));
+    suite::check_features("shapes", SHAPES.iter().map(|(id, _)| *id));
 }

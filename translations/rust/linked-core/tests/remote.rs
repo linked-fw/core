@@ -1,0 +1,229 @@
+//! `RemoteDataset` against a real server on a local port: what the contract has no cases for.
+#![cfg(feature = "remote")]
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use http::{closed, Reply, Server};
+use linked_core::{fields, prelude::*, Dataset, ExecError, RemoteDataset, RemoteDatasetError};
+use linked_core::{Storage, TransactionState, UserToken};
+use serde_json::{json, Value};
+
+#[path = "support/http.rs"]
+mod http;
+
+const TOKEN: &str = "s3cret-token";
+
+#[derive(Shape)]
+struct Person {
+    #[property(path = "https://example.org/name", min_length = 1)]
+    name: String,
+    #[property(path = "https://example.org/friend")]
+    friends: Vec<Person>,
+}
+
+#[derive(Shape)]
+struct Invoice {
+    #[property(path = "https://example.org/total")]
+    total: f64,
+}
+
+#[derive(Shape)]
+#[shape(extends = Invoice)]
+struct CreditNote {}
+
+/// A server of one app, that knows a few answers.
+fn backend(name: &'static str) -> Server {
+    Server::start(move |request| {
+        let body: Value = serde_json::from_str(&request.body).expect("JSON");
+        let id = format!("https://example.org/{name}");
+        match request.path.rsplit('/').next().expect("a method") {
+            "ping" => Reply::json(200, json!({"ok": true, "supports": ["transactions"]})),
+            "readQuery" if body["args"][0]["op"] == "count" => Reply::json(200, 1),
+            "readQuery" => Reply::json(200, json!([{"id": id, "name": name, "total": 2.5}])),
+            "createQuery" | "updateQuery" => Reply::json(200, json!({"id": id})),
+            "deleteQuery" => Reply::json(200, json!({"deleted": [{"id": id}], "count": 1})),
+            "beginTransaction" => Reply::json(200, json!(format!("tx-{name}"))),
+            _ => Reply::json(200, "null"),
+        }
+    })
+}
+
+fn methods(server: &Server) -> Vec<String> {
+    let method = |request: http::Received| request.path.rsplit('/').next().expect("a method").to_owned();
+    server.received().into_iter().map(method).collect()
+}
+
+fn remote(error: &ExecError) -> &RemoteDatasetError {
+    error.dataset_error().unwrap_or_else(|| panic!("no error of the server: {error:?}"))
+}
+
+async fn failure(server: &Server) -> ExecError {
+    let store = RemoteDataset::new(&server.url).with_token(TOKEN).with_timeout(Duration::from_millis(300));
+    let error = Person::select(|p| p.name()).exec_on(&store).await.expect_err("an error");
+    for text in [error.to_string(), format!("{error:?}"), format!("{error:#?}"), format!("{store:?}")] {
+        assert!(!text.contains(TOKEN), "{text}");
+    }
+    error
+}
+
+#[tokio::test]
+async fn two_backends_get_the_queries_of_their_own_shapes() {
+    let (data, billing) = (backend("data"), backend("billing"));
+    let storage = Storage::default();
+    storage.set_default_dataset(RemoteDataset::new(&data.url).with_token(TOKEN));
+    storage.set_dataset_for_shapes::<Invoice>(RemoteDataset::new(&billing.url).with_token("other"));
+
+    let people = Person::select(|p| p.name()).exec_on(&storage).await.expect("rows");
+    assert_eq!((people[0].id.as_str(), people[0].fields.as_str()), ("https://example.org/data", "data"));
+    let invoices = Invoice::select(|i| fields! { total: i.total() }).exec_on(&storage).await.expect("rows");
+    assert_eq!(invoices[0].total, 2.5);
+    assert_eq!(CreditNote::count().exec_on(&storage).await.expect("a count"), 1);
+    Person::create(|p| p.name().set("Moa")).exec_on(&storage).await.expect("a node");
+
+    let received = data.received();
+    assert_eq!(received.len(), 2);
+    for request in &received {
+        assert_eq!(request.method, "POST");
+        assert_eq!(request.headers["authorization"], format!("Bearer {TOKEN}"));
+        assert!(request.body.contains("/Person\""), "{}", request.body);
+    }
+    let received = billing.received();
+    assert_eq!(received.len(), 2);
+    assert!(received.iter().all(|request| request.headers["authorization"] == "Bearer other"));
+    assert!(received.iter().all(|request| !request.body.contains("/Person\"")));
+}
+
+#[tokio::test]
+async fn a_transaction_over_the_wire() {
+    let server = backend("data");
+    let storage = Storage::default();
+    let store = Arc::new(RemoteDataset::new(&server.url));
+    storage.set_default_dataset(store.clone());
+    assert!(store.info().is_none());
+
+    let tx = storage.begin();
+    let create = Person::create(|p| p.name().set("Moa")).exec_on(&tx).await.expect("a node");
+    assert_eq!(create.id.as_str(), "https://example.org/data");
+    Person::delete("https://example.org/kim").exec_on(&tx).await.expect("deleted");
+    tx.commit().await.expect("committed");
+    assert_eq!(tx.state(), TransactionState::Committed);
+    assert_eq!(store.info().expect("asked")["ok"], true);
+
+    let received = server.received();
+    let bodies: Vec<&str> = received.iter().map(|request| request.body.as_str()).collect();
+    assert_eq!(
+        (bodies[0], bodies[1], bodies[4]),
+        (r#"{"args":[]}"#, r#"{"args":[]}"#, r#"{"args":["tx-data"]}"#)
+    );
+    assert!(bodies[2].ends_with(r#","txId":"tx-data"}]}"#) && bodies[3].ends_with(r#","txId":"tx-data"}]}"#));
+
+    let failed = storage
+        .transaction(|tx| async move {
+            Person::delete("https://example.org/kim").exec_on(&tx).await?;
+            Err::<(), ExecError>(ExecError::Dataset("changed my mind".into()))
+        })
+        .await;
+    assert_eq!(failed.expect_err("the error of the function").to_string(), "changed my mind");
+    assert_eq!(methods(&server), ["beginTransaction", "deleteQuery", "rollback"]);
+}
+
+#[tokio::test]
+async fn what_goes_wrong_is_said_once_and_without_the_token() {
+    let error = failure(&Server::start(|_| Reply::Silence)).await;
+    assert!(remote(&error).is_unreachable() && error.to_string().ends_with("(readQuery): it took too long"));
+
+    let cut = Server::start(|_| Reply::CutOff);
+    assert!(remote(&failure(&cut).await).is_unreachable());
+    let closes = Server::start(|_| Reply::Close);
+    assert!(remote(&failure(&closes).await).is_unreachable());
+    assert_eq!((cut.received().len(), closes.received().len()), (1, 1), "nothing is sent twice");
+
+    // A server that repeats what it was sent.
+    let repeats = Server::start(|request| Reply::json(401, &request.headers["authorization"]));
+    let error = failure(&repeats).await;
+    assert!(remote(&error).is_unauthorized() && error.to_string().ends_with("with 401: Bearer …"));
+
+    let elsewhere = backend("elsewhere");
+    let location = ("location".to_owned(), elsewhere.url.clone());
+    let redirects = Server::start(move |_| Reply::Answer {
+        status: 307,
+        headers: vec![location.clone()],
+        body: String::new(),
+    });
+    assert_eq!(remote(&failure(&redirects).await).status(), 307);
+    assert!(elsewhere.received().is_empty(), "the token stays with its server");
+
+    let page = Server::start(|_| Reply::json(502, "x".repeat(100_000)));
+    assert!(failure(&page).await.to_string().len() < 1000);
+    let deep = Server::start(|_| Reply::json(200, format!("{}{}", "[".repeat(200_000), "]".repeat(200_000))));
+    assert!(failure(&deep).await.to_string().contains("a body that is not JSON"));
+    let nothing = Server::start(|_| Reply::json(200, "null"));
+    assert!(matches!(failure(&nothing).await, ExecError::Answer(_)));
+
+    let store = RemoteDataset::new(closed()).with_token("a\nb");
+    let error = store.init().await.expect_err("an error").to_string();
+    assert!(error.ends_with("the token holds what no header can hold"), "{error}");
+}
+
+#[tokio::test]
+async fn a_password_in_the_url_is_refused_and_not_shown() {
+    let store = RemoteDataset::new("https://moa:hunter2@data.example.org/api/");
+    let error = store.init().await.expect_err("refused");
+    let shown = format!("{store:?} {error} {error:?} {} {}", store.url(), store.name());
+    assert!(shown.contains("takes a token instead") && !shown.contains("hunter2"), "{shown}");
+}
+
+#[tokio::test]
+async fn a_query_that_is_not_valid_is_not_sent() {
+    let server = backend("data");
+    let store = RemoteDataset::new(&server.url);
+    let refused = Person::create(|p| p.name().set("")).exec_on(&store).await.expect_err("refused");
+    assert!(matches!(refused, ExecError::Query(_)), "{refused:?}");
+    let refused = linked_core::Triples::for_node("urn:a").exec_on(&store).await.expect_err("refused");
+    assert!(matches!(refused, ExecError::Unsupported(_)), "{refused:?}");
+    assert!(server.received().is_empty());
+}
+
+#[tokio::test]
+async fn the_user_token_is_asked_for_every_request() {
+    tokio::task_local! { static USER: &'static str; }
+    let server = backend("data");
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = asked.clone();
+    let store = RemoteDataset::new(&server.url).with_user_token(move |request| {
+        let number = count.fetch_add(1, Ordering::Relaxed);
+        let user = USER.try_with(|user| *user).ok();
+        assert!(request.method == "POST" && request.url.ends_with("/call/@_linked/server/readQuery"));
+        async move { Ok(user.map(|user| UserToken::new(user, format!("proof-{number}")))) }
+    });
+    let query = || Person::count().exec_on(&store);
+    USER.scope("moa", async { query().await.and(query().await) }).await.expect("a count");
+    query().await.expect("a count");
+    let headers: Vec<_> = server
+        .received()
+        .into_iter()
+        .map(|mut request| (request.headers.remove("x-linked-user-token"), request.headers.remove("dpop")))
+        .collect();
+    let of = |proof: &str| (Some("moa".to_owned()), Some(proof.to_owned()));
+    assert_eq!(headers, [of("proof-0"), of("proof-1"), (None, None)]);
+}
+
+/// The server has no `keepIncoming`, which replacing a stored shape needs.
+#[tokio::test]
+async fn a_shape_sync_over_the_wire_says_what_the_server_refused() {
+    let server = Server::start(|request| {
+        let refused = request.body.contains("keepIncoming");
+        match refused {
+            true => Reply::json(400, json!({"error": "keepIncoming is not accepted over the wire"})),
+            false => Reply::json(200, json!([])),
+        }
+    });
+    let store = RemoteDataset::new(&server.url);
+    let registry = linked_core::Registry::new().with::<Person>();
+    let tasks = registry.sync_shape(Person::shape().id()).tasks_on(&store).await.expect("tasks");
+    let error = tasks[0].run_on(&store).await.expect_err("refused");
+    let error = error.to_string();
+    assert!(error.contains("answered deleteQuery with 400: keepIncoming is not accepted"), "{error}");
+}

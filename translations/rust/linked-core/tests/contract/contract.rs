@@ -28,3 +28,12 @@ pub fn json(name: &str) -> Value {
 pub fn parse(path: &Path) -> Value {
     serde_json::from_str(&read(path)).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
+
+/// The cases of a layer, from all its files; none for a layer that this version does not have.
+pub fn cases(layer: &str) -> Vec<Value> {
+    let Ok(files) = std::fs::read_dir(dir().join("cases").join(layer)) else { return Vec::new() };
+    let mut paths: Vec<_> = files.map(|file| file.expect("a file").path()).collect();
+    paths.sort();
+    let cases = |path: &PathBuf| parse(path)["cases"].as_array().expect("a list of cases").clone();
+    paths.iter().flat_map(cases).collect()
+}

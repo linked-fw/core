@@ -1,11 +1,14 @@
+use std::sync::Arc;
+
+use crate::answer::{checked_by, list_of, AnswerReader};
 use crate::ast::Ast;
-use crate::dataset::QueryKind;
+use crate::dataset::{QueryKind, Request};
 use crate::encode;
 use crate::error::{Error, ErrorKind, Result};
 use crate::iri::{is_absolute, read_graphs, GraphNames, Iri};
 use crate::json::{Json, Object};
-use crate::query::Query;
-use crate::seal::Seal;
+use crate::query::impl_query;
+use crate::{Misfit, Value};
 
 /// A read below shapes: the triples that have a given subject, predicate or object.
 ///
@@ -27,6 +30,35 @@ pub struct Triples(Pattern);
 #[derive(Clone)]
 #[must_use = "a query does nothing until it is sent"]
 pub struct TriplesTerms(Pattern);
+
+/// One triple.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Triple {
+    /// The node it is about.
+    pub subject: Iri,
+    /// The predicate.
+    pub predicate: Iri,
+    /// What it says.
+    pub object: Term,
+    /// The named graph it was read in; nothing for the default graph.
+    pub graph: Option<Iri>,
+}
+
+/// The object of a [`Triple`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Term {
+    /// A node. One without a name has an id that starts with `_:`.
+    Node(Iri),
+    /// A literal.
+    Literal {
+        /// Its text, as it is stored.
+        value: String,
+        /// Its datatype.
+        datatype: Iri,
+        /// Its language, when it has one.
+        language: Option<String>,
+    },
+}
 
 #[derive(Clone, Default)]
 struct Pattern {
@@ -206,16 +238,19 @@ impl TriplesTerms {
 }
 
 macro_rules! queries {
-    ($($type:ident $kind:literal;)*) => {$(
-        impl Query for $type {
-            fn to_json(&self) -> Result<String, Error> {
-                self.0.write($kind).map(|json| json.to_text())
+    ($($type:ident $kind:literal, $answer:ty, $read:expr;)*) => {$(
+        impl $type {
+            fn to_request(&self) -> Result<Request> {
+                Ok(Request::new(QueryKind::$type, self.0.write($kind)?))
             }
-            fn sealed(_: Seal) {}
-            fn kind(&self) -> QueryKind {
-                QueryKind::$type
+            fn checked(&self, answer: Value) -> Result<Value, Misfit> {
+                checked_by($read, answer)
+            }
+            fn answer_reader(&self) -> AnswerReader<$answer> {
+                Arc::new($read)
             }
         }
+        impl_query!([] $type, QueryKind::$type, $answer);
         impl std::fmt::Debug for $type {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 encode::debug(f, stringify!($type), self.0.write($kind))
@@ -224,6 +259,8 @@ macro_rules! queries {
     )*};
 }
 queries! {
-    Triples "triples";
-    TriplesTerms "triples_terms";
+    Triples "triples", Vec<Triple>, |answer: Value| list_of::<Triple>(&answer);
+    TriplesTerms "triples_terms", Vec<Iri>, |answer: Value| {
+        list_of::<String>(&answer).map(|terms| terms.into_iter().map(Iri::from).collect::<Vec<_>>())
+    };
 }

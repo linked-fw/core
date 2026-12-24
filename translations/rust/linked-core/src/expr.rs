@@ -18,9 +18,10 @@
 use std::marker::PhantomData;
 use std::ops;
 
+use crate::answer::Counted;
 use crate::ast::{Ast, Logic, Scope};
 use crate::date::{Date, DateTime};
-use crate::handle::{Context, Count, Exists, Node, One, Prop};
+use crate::handle::{Context, Count, Exists, Node, Prop, Single};
 use crate::iri::Iri;
 use crate::meta::Constant;
 use crate::seal::Seal;
@@ -29,6 +30,33 @@ use crate::shape::Shape;
 /// What kind of value a property or an expression holds. It decides which methods there are and
 /// what a value can be compared with.
 pub mod kind {
+    use crate::answer::Outcome;
+    use crate::date::DateTime;
+    use crate::iri::Iri;
+    use crate::Value;
+
+    /// The kinds of values.
+    pub trait Kind: 'static {
+        /// The Rust type a query answers for a computed value of this kind.
+        type Value: Outcome;
+    }
+
+    macro_rules! kinds {
+        ($($kind:ident $value:ty;)*) => {$(
+            impl Kind for $kind {
+                type Value = $value;
+            }
+        )*};
+    }
+    kinds! {
+        Text String;
+        Number f64;
+        Bool bool;
+        Moment DateTime;
+        Ref Iri;
+        Any Value;
+    }
+
     /// Text; also every literal without a Rust type of its own.
     #[derive(Clone, Copy, Debug)]
     pub enum Text {}
@@ -48,30 +76,32 @@ pub mod kind {
     #[derive(Clone, Copy, Debug)]
     pub enum Any {}
 }
-use kind::{Any, Bool, Moment, Number, Ref, Text};
+use kind::{Any, Bool, Kind, Moment, Number, Ref, Text};
 
 /// A value computed from properties: `p.name().strlen()`, `p.score() + 1`, `p.name().equals("Moa")`.
 ///
 /// Conditions are expressions too, of the kind [`Bool`]; combine them with `&`, `|` and `!`.
+/// `V` is the Rust type a query answers, inside an `Option`: a value computed from nothing is
+/// nothing.
 #[must_use = "an expression does nothing until a query uses it"]
-pub struct Expr<K> {
+pub struct Expr<K: Kind, V = <K as Kind>::Value> {
     pub(crate) ast: Ast,
-    kind: PhantomData<fn() -> K>,
+    kind: PhantomData<fn() -> (K, V)>,
 }
 
-impl<K> Clone for Expr<K> {
+impl<K: Kind, V> Clone for Expr<K, V> {
     fn clone(&self) -> Self {
         Expr::new(self.ast.clone())
     }
 }
 
-impl<K> std::fmt::Debug for Expr<K> {
+impl<K: Kind, V> std::fmt::Debug for Expr<K, V> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple("Expr").field(&self.ast).finish()
     }
 }
 
-impl<K> Expr<K> {
+impl<K: Kind, V> Expr<K, V> {
     pub(crate) fn new(ast: Ast) -> Self {
         Expr { ast, kind: PhantomData }
     }
@@ -175,7 +205,17 @@ macro_rules! one_text {
         }
     )*};
 }
-one_text!(&str String &String Expr<Text> Prop<Text, One>);
+one_text!(&str String &String);
+impl<V> TextParts for Expr<Text, V> {
+    fn into_parts(self) -> Vec<Ast> {
+        vec![self.ast]
+    }
+}
+impl<C: Single, V> TextParts for Prop<Text, C, V> {
+    fn into_parts(self) -> Vec<Ast> {
+        vec![self.trail.to_ast()]
+    }
+}
 
 impl<K, T: Member<K>, const N: usize> Operands<K> for [T; N] {
     fn into_asts(self) -> Vec<Ast> {
@@ -224,7 +264,7 @@ operand_tuples!(()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G
 /// give.
 pub trait Typed {
     /// The kind of the values.
-    type Kind;
+    type Kind: Kind;
     #[doc(hidden)]
     fn sealed(_: Seal);
 }
@@ -335,35 +375,35 @@ impl<S, C> Operands<Ref> for Node<S, C> {
 
 macro_rules! expression_operands {
     ($($kind:ty)*) => {$(
-        impl Operand<$kind> for Expr<$kind> {
+        impl<V> Operand<$kind> for Expr<$kind, V> {
             fn into_ast(self) -> Ast {
                 self.ast
             }
         }
-        impl Assignable<$kind> for Expr<$kind> {}
-        impl<C> Operand<$kind> for Prop<$kind, C> {
+        impl<V> Assignable<$kind> for Expr<$kind, V> {}
+        impl<C, V> Operand<$kind> for Prop<$kind, C, V> {
             fn into_ast(self) -> Ast {
                 self.trail.to_ast()
             }
         }
-        impl Operand<$kind> for Expr<Any> {
+        impl<V> Operand<$kind> for Expr<Any, V> {
             fn into_ast(self) -> Ast {
                 self.ast
             }
         }
-        impl Assignable<$kind> for Expr<Any> {}
-        impl<C> Operand<$kind> for Prop<Any, C> {
+        impl<V> Assignable<$kind> for Expr<Any, V> {}
+        impl<C, V> Operand<$kind> for Prop<Any, C, V> {
             fn into_ast(self) -> Ast {
                 self.trail.to_ast()
             }
         }
-        impl Operand<Any> for Expr<$kind> {
+        impl<V> Operand<Any> for Expr<$kind, V> {
             fn into_ast(self) -> Ast {
                 self.ast
             }
         }
-        impl Assignable<Any> for Expr<$kind> {}
-        impl<C> Operand<Any> for Prop<$kind, C> {
+        impl<V> Assignable<Any> for Expr<$kind, V> {}
+        impl<C, V> Operand<Any> for Prop<$kind, C, V> {
             fn into_ast(self) -> Ast {
                 self.trail.to_ast()
             }
@@ -372,17 +412,17 @@ macro_rules! expression_operands {
 }
 expression_operands!(Text Number Bool Moment);
 
-impl<C> Operand<Any> for Prop<Any, C> {
+impl<C, V> Operand<Any> for Prop<Any, C, V> {
     fn into_ast(self) -> Ast {
         self.trail.to_ast()
     }
 }
-impl Operand<Any> for Expr<Any> {
+impl<V> Operand<Any> for Expr<Any, V> {
     fn into_ast(self) -> Ast {
         self.ast
     }
 }
-impl Assignable<Any> for Expr<Any> {}
+impl<V> Assignable<Any> for Expr<Any, V> {}
 impl Operand<Number> for Count {
     fn into_ast(self) -> Ast {
         self.as_ast()
@@ -401,11 +441,11 @@ impl Operand<Any> for Count {
 }
 impl Assignable<Number> for Count {}
 
-impl<K> Typed for Expr<K> {
+impl<K: Kind, V> Typed for Expr<K, V> {
     type Kind = K;
     fn sealed(_: Seal) {}
 }
-impl<K, C> Typed for Prop<K, C> {
+impl<K: Kind, C, V> Typed for Prop<K, C, V> {
     type Kind = K;
     fn sealed(_: Seal) {}
 }
@@ -455,9 +495,9 @@ fn power(base: Ast, exponent: u32) -> Ast {
 
 /// The same methods on a property with one value and on an expression.
 macro_rules! methods {
-    ($(#[$doc:meta] $name:ident($($arg:ident: $type:ty),*) -> $kind:ty = |$x:ident| $ast:expr;)*) => {$(
+    ($(#[$doc:meta] $name:ident($($arg:ident: $type:ty),*) -> $kind:ty $([$value:ty])? = |$x:ident| $ast:expr;)*) => {$(
         #[$doc]
-        pub fn $name(&self $(, $arg: $type)*) -> Expr<$kind> {
+        pub fn $name(&self $(, $arg: $type)*) -> Expr<$kind $(, $value)?> {
             let $x = self.as_ast();
             Expr::new($ast)
         }
@@ -480,7 +520,7 @@ macro_rules! literal_methods {
             /// There is no value.
             is_not_defined() -> Bool = |x| Ast::call("BOUND", [x]).negated();
             /// The value, or this one where there is none.
-            default_to(value: impl Operand<$kind>) -> $kind = |x| beside("COALESCE", x, value);
+            default_to(value: impl Operand<$kind>) -> $kind [V] = |x| beside("COALESCE", x, value);
             /// The value as text.
             str() -> Text = |x| Ast::call("STR", [x]);
             /// The language tag of a text; empty when it has none.
@@ -504,11 +544,11 @@ macro_rules! literal_methods {
             /// The SHA-512 hash, in hexadecimal.
             sha512() -> Text = |x| Ast::call("SHA512", [x]);
             /// How many different values there are.
-            count_distinct() -> Number = |x| Ast::call("count", [x]);
+            count_distinct() -> Number [Counted] = |x| Ast::call("count", [x]);
             /// The lowest value.
-            min() -> $kind = |x| Ast::call("min", [x]);
+            min() -> $kind [V] = |x| Ast::call("min", [x]);
             /// The highest value.
-            max() -> $kind = |x| Ast::call("max", [x]);
+            max() -> $kind [V] = |x| Ast::call("max", [x]);
         }
     };
 }
@@ -570,7 +610,7 @@ macro_rules! text_methods {
             /// In small letters.
             lcase() -> Text = |x| Ast::call("LCASE", [x]);
             /// The number of characters.
-            strlen() -> Number = |x| Ast::call("STRLEN", [x]);
+            strlen() -> Number [i64] = |x| Ast::call("STRLEN", [x]);
             /// Escaped for use in an IRI.
             encode_for_uri() -> Text = |x| Ast::call("ENCODE_FOR_URI", [x]);
         }
@@ -598,15 +638,15 @@ macro_rules! moment_methods {
     () => {
         methods! {
             /// The year.
-            year() -> Number = |x| Ast::call("YEAR", [x]);
+            year() -> Number [i64] = |x| Ast::call("YEAR", [x]);
             /// The month, from 1.
-            month() -> Number = |x| Ast::call("MONTH", [x]);
+            month() -> Number [i64] = |x| Ast::call("MONTH", [x]);
             /// The day of the month.
-            day() -> Number = |x| Ast::call("DAY", [x]);
+            day() -> Number [i64] = |x| Ast::call("DAY", [x]);
             /// The hour of the day.
-            hours() -> Number = |x| Ast::call("HOURS", [x]);
+            hours() -> Number [i64] = |x| Ast::call("HOURS", [x]);
             /// The minutes of the hour.
-            minutes() -> Number = |x| Ast::call("MINUTES", [x]);
+            minutes() -> Number [i64] = |x| Ast::call("MINUTES", [x]);
             /// The seconds of the minute.
             seconds() -> Number = |x| Ast::call("SECONDS", [x]);
             /// The time zone as a duration.
@@ -667,8 +707,8 @@ macro_rules! calculation_methods {
 }
 
 macro_rules! all_methods {
-    ($($type:ty => $kind:ty { $($group:ident)* })*) => {$(
-        impl $type {
+    ($([$($generics:tt)*] $type:ty => $kind:ty { $($group:ident)* })*) => {$(
+        impl<$($generics)*> $type {
             literal_methods!($kind);
             $(all_methods!(@$group $kind);)*
         }
@@ -685,16 +725,16 @@ mod inherent {
     use super::*;
 
     all_methods! {
-        Expr<Text> => Text { ordered text }
-        Prop<Text, One> => Text { ordered text }
-        Expr<Number> => Number { ordered number }
-        Prop<Number, One> => Number { ordered number }
-        Expr<Bool> => Bool { logic }
-        Prop<Bool, One> => Bool { logic }
-        Expr<Moment> => Moment { ordered moment }
-        Prop<Moment, One> => Moment { ordered moment }
-        Expr<Any> => Any { ordered text number moment logic }
-        Prop<Any, One> => Any { ordered text number moment logic }
+        [V] Expr<Text, V> => Text { ordered text }
+        [C: Single, V] Prop<Text, C, V> => Text { ordered text }
+        [V] Expr<Number, V> => Number { ordered number }
+        [C: Single, V] Prop<Number, C, V> => Number { ordered number }
+        [V] Expr<Bool, V> => Bool { logic }
+        [C: Single, V] Prop<Bool, C, V> => Bool { logic }
+        [V] Expr<Moment, V> => Moment { ordered moment }
+        [C: Single, V] Prop<Moment, C, V> => Moment { ordered moment }
+        [V] Expr<Any, V> => Any { ordered text number moment logic }
+        [C: Single, V] Prop<Any, C, V> => Any { ordered text number moment logic }
     }
 
     impl Exists {
@@ -711,19 +751,28 @@ mod inherent {
 // ---------------------------------------------------------------------------------------------
 
 macro_rules! arithmetic {
-    ($($type:ty),*) => {$(
-        arithmetic!(@ $type, Add add "+", Sub sub "-", Mul mul "*", Div div "/");
+    ($([$($generics:tt)*] $type:ty;)*) => {$(
+        arithmetic!(@add [$($generics)*] $type, Add add "+");
+        arithmetic!(@add [$($generics)*] $type, Sub sub "-");
+        arithmetic!(@add [$($generics)*] $type, Mul mul "*");
+        arithmetic!(@add [$($generics)*] $type, Div div "/");
     )*};
-    (@ $type:ty, $($trait:ident $method:ident $sign:literal),*) => {$(
-        impl<T: Operand<Number>> ops::$trait<T> for $type {
+    (@add [$($generics:tt)*] $type:ty, $trait:ident $method:ident $sign:literal) => {
+        impl<T: Operand<Number>, $($generics)*> ops::$trait<T> for $type {
             type Output = Expr<Number>;
             fn $method(self, other: T) -> Expr<Number> {
                 Expr::new(beside($sign, self.as_ast(), other))
             }
         }
-    )*};
+    };
 }
-arithmetic!(Expr<Number>, Prop<Number, One>, Count, Expr<Any>, Prop<Any, One>);
+arithmetic! {
+    [V] Expr<Number, V>;
+    [C: Single, V] Prop<Number, C, V>;
+    [] Count;
+    [V] Expr<Any, V>;
+    [C: Single, V] Prop<Any, C, V>;
+}
 
 /// Something that holds or does not: a comparison, or a condition on the members of a relation. A
 /// boolean property is compared: `p.published().equals(true)`.
@@ -748,21 +797,21 @@ pub trait Condition {
 pub trait SingleCondition: Condition {}
 
 macro_rules! conditions {
-    ($($type:ty)*) => {$(
-        impl Condition for $type {
+    ($($kind:ty)*) => {$(
+        impl<V> Condition for Expr<$kind, V> {
             fn into_condition(self) -> Ast {
                 self.ast
             }
         }
-        impl SingleCondition for $type {}
-        combined!($type);
-        impl ops::BitAnd<Exists> for $type {
+        impl<V> SingleCondition for Expr<$kind, V> {}
+        combined!([V] Expr<$kind, V>);
+        impl<V> ops::BitAnd<Exists> for Expr<$kind, V> {
             type Output = Exists;
             fn bitand(self, other: Exists) -> Exists {
                 Exists { ast: other.ast.join(Logic::And, self.as_ast()) }
             }
         }
-        impl ops::BitOr<Exists> for $type {
+        impl<V> ops::BitOr<Exists> for Expr<$kind, V> {
             type Output = Exists;
             fn bitor(self, other: Exists) -> Exists {
                 Exists { ast: other.ast.join(Logic::Or, self.as_ast()) }
@@ -773,20 +822,20 @@ macro_rules! conditions {
 
 /// What stands on the left of `&` and `|`, or after `!`.
 macro_rules! combined {
-    ($($type:ty),*) => {$(
-        impl<T: SingleCondition> ops::BitAnd<T> for $type {
+    ($([$($generics:tt)*] $type:ty),*) => {$(
+        impl<T: SingleCondition, $($generics)*> ops::BitAnd<T> for $type {
             type Output = Expr<Bool>;
             fn bitand(self, other: T) -> Expr<Bool> {
                 Expr::new(self.as_ast().join(Logic::And, other.into_condition()))
             }
         }
-        impl<T: SingleCondition> ops::BitOr<T> for $type {
+        impl<T: SingleCondition, $($generics)*> ops::BitOr<T> for $type {
             type Output = Expr<Bool>;
             fn bitor(self, other: T) -> Expr<Bool> {
                 Expr::new(self.as_ast().join(Logic::Or, other.into_condition()))
             }
         }
-        impl ops::Not for $type {
+        impl<$($generics)*> ops::Not for $type {
             type Output = Expr<Bool>;
             fn not(self) -> Expr<Bool> {
                 Expr::new(self.as_ast().negated())
@@ -794,9 +843,9 @@ macro_rules! combined {
         }
     )*};
 }
-conditions!(Expr<Bool> Expr<Any>);
+conditions!(Bool Any);
 // Core writes a bare boolean property in these places only.
-combined!(Prop<Bool, One>, Prop<Any, One>);
+combined!([C: Single, V] Prop<Bool, C, V>, [C: Single, V] Prop<Any, C, V>);
 
 impl Condition for Exists {
     fn into_condition(self) -> Ast {
@@ -835,7 +884,7 @@ pub fn now() -> Expr<Moment> {
 }
 
 /// How many nodes there are; in a grouped select, how many each group has.
-pub fn count() -> Expr<Number> {
+pub fn count() -> Expr<Number, Counted> {
     Expr::call("count", [Ast::Path(Vec::new(), Scope::INNERMOST)])
 }
 
@@ -849,7 +898,7 @@ pub fn first_defined<L: MixedOperands>(values: L) -> Expr<L::Kind> {
     at_least_two("COALESCE", "first_defined", values.into_mixed())
 }
 
-fn at_least_two<K>(name: &'static str, function: &str, args: Vec<Ast>) -> Expr<K> {
+fn at_least_two<K: Kind>(name: &'static str, function: &str, args: Vec<Ast>) -> Expr<K> {
     if args.len() < 2 {
         return Expr::new(Ast::Invalid(format!("{function}() takes at least 2 values.")));
     }
@@ -871,7 +920,7 @@ where
 )]
 pub trait MixedOperands {
     /// The kind of the values.
-    type Kind;
+    type Kind: Kind;
     #[doc(hidden)]
     fn into_mixed(self) -> Vec<Ast>;
 }

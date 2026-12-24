@@ -12,19 +12,27 @@ readme = "../README.md"
 exclude = ["tests/contract", "tests/methods.rs", "tests/readme.rs", "tests/refused", "tests/refused.rs"]
 
 [features]
+default = ["remote"]
+# `RemoteDataset`, the dataset of a data server. Without it there is no HTTP in the library.
+remote = ["dep:reqwest"]
 # `From` conversions between `DateTime`/`Date` and the types of these crates.
 chrono = ["dep:chrono"]
 time = ["dep:time"]
 
 [dependencies]
 linked-core-derive = { path = "../linked-core-derive", version = "0.1.0" }
+log = "0.4"
 regress = { version = "0.10", default-features = false, features = ["std", "utf16"] }
+reqwest = { version = "0.12.23", optional = true, default-features = false, features = ["rustls-tls-native-roots"] }
+serde_json = "1"
 chrono = { version = "0.4", optional = true, default-features = false }
 time = { version = "0.3", optional = true, default-features = false }
+tokio = { version = "1", default-features = false, features = ["sync"] }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 trybuild = "1"
 
 [lints]

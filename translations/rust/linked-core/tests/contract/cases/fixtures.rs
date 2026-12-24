@@ -4,11 +4,11 @@ use super::{day, entity};
 use crate::shapes::*;
 use crate::suite::Feature;
 
-fn names() -> Select<Person> {
+fn names() -> Select<Person, Option<String>> {
     Person::select(|p| p.name())
 }
 
-fn named() -> Select<Person> {
+fn named() -> Select<Person, Option<String>> {
     Person::select(|p| p.name().named("name"))
 }
 
@@ -357,7 +357,9 @@ fn computed(t: &mut Feature) {
 }
 
 pub fn counts(t: &mut Feature) {
-    let semmy = |query: Select<Person>| query.where_(|p| p.name().equals("Semmy"));
+    fn semmy<R>(query: Select<Person, R>) -> Select<Person, R> {
+        query.where_(|p| p.name().equals("Semmy"))
+    }
     t.case("count-all", Person::count());
     t.case("count-where", semmy(Person::query()).count());
     t.case("count-by-id", Person::query().for_(entity("p1")).count());

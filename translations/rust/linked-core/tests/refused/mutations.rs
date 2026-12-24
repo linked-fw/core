@@ -44,6 +44,9 @@ fn main() {
     let _ = DraftGraph::delete_all();
     // graph-queries/delete-where
     let _ = DraftGraph::delete_where(|g| g.is_iri());
+    // A second target.
+    let _ = Person::update(|p| p.name().set("Mo")).where_(|p| p.name().equals("Moa")).for_(one);
+    let _ = Person::update(|p| p.name().set("Mo")).for_all().for_(one);
     // Values of another kind, and a copy of a property that is no expression.
     let _ = Person::update(|p| p.name().set(1));
     let _ = Person::update(|p| p.best_friend().set("Moa"));
