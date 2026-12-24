@@ -59,12 +59,18 @@ export function singleOwnerShapeIri(propertyShapeIri: string): string {
  * The shape's OWN `contains` properties that get a single-owner constraint: those with a simple
  * path (every decorated `contains` property has a value shape), in declaration order.
  *
- * Inherited properties are not included; their declaring shape writes their constraint.
- * Complex paths are skipped, as the owned walk skips them.
+ * Inherited properties are not included; their declaring shape writes their constraint. Neither
+ * is an override that inherited its `contains` (`inheritedFields`): the inherited property's
+ * constraint already counts the sub-shape's instances as owners. Complex paths are skipped, as
+ * the owned walk skips them.
  */
 export function singleOwnerProperties(nodeShape: NodeShapeData): PropertyShapeData[] {
   return getPropertyShapes(nodeShape, false).filter(
-    (ps) => ps.contains && !!ps.valueShape && !!getSimplePathId(ps.path),
+    (ps) =>
+      ps.contains &&
+      !ps.inheritedFields?.includes('contains') &&
+      !!ps.valueShape &&
+      !!getSimplePathId(ps.path),
   );
 }
 

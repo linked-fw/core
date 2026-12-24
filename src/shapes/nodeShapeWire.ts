@@ -24,10 +24,15 @@
  *
  * `fromWire` restores the back-reference and recompiles the pattern, so
  * `fromWire(toWire(shape))` is structurally equal to `shape`.
+ *
+ * A wire is the registry's view of a shape, not its stored form: an override carries the values
+ * it inherited, listed in `inheritedFields`. A writer leaves those out (`declaredPropertyShape`),
+ * and `registerRuntimeShape` takes them from the parent again.
  */
 
 import type {NodeShapeData, PropertyShapeData} from './nodeShapeData.js';
 import {assertSafeShapePaths} from '../paths/propertyPathSafety.js';
+import {shaclPatternFlags} from './patternFlags.js';
 
 /** `PropertyShapeData` minus the circular parent link, with `pattern` as a string. */
 export type PropertyShapeWire = Omit<
@@ -122,7 +127,8 @@ function propertyFromWire(
   const {pattern, patternFlags, ...rest} = wire;
   const prop = rest as PropertyShapeData;
   if (typeof pattern === 'string') {
-    prop.pattern = new RegExp(pattern, patternFlags ?? '');
+    // A shape read from a store states its flags as `sh:flags` (`flags`), without patternFlags.
+    prop.pattern = new RegExp(pattern, patternFlags ?? shaclPatternFlags(prop.flags));
   } else if ((pattern as unknown) instanceof RegExp) {
     // The cast is the point: `pattern` is declared `string` on the wire type, and
     // this branch exists precisely for the input that does not honour that.

@@ -803,6 +803,72 @@ Not supported yet, and refused with an error rather than written wrongly:
 
 A select returns a blank value as its store label (Fuseki: `b0`), valid only within that result.
 
+### Property groups (`sh:PropertyGroup`)
+
+A shape declares the sections of its form with `shapeGroups()`; a property names one of them.
+A misspelled key is a type error, and a group the property's shape does not declare (another
+shape's, or none) is refused when the shape registers.
+
+```typescript
+import {shapeGroups} from '@_linked/core';
+
+const groups = shapeGroups({
+  basics: {label: 'Basics', order: 1},
+  provenance: {label: 'Provenance', order: 2, description: 'Where it came from', displayHidden: true},
+});
+
+@linkedShape({groups})
+export class Article extends Shape {
+  static targetClass = ex.Article;
+
+  @literalProperty({path: ex.title, maxCount: 1, group: groups.basics, order: 1})
+  get title(): string {
+    return null;
+  }
+}
+```
+
+Each group is written at an IRI under its shape's IRI, owned by the shape (`core:propertyGroup`):
+
+```turtle
+<https://linked.cm/shape/my-package/Article>
+  core:propertyGroup <https://linked.cm/shape/my-package/Article.basics> , <https://linked.cm/shape/my-package/Article.provenance> .
+<https://linked.cm/shape/my-package/Article.basics>
+  a sh:PropertyGroup ; rdfs:label "Basics" ; sh:order "1"^^xsd:decimal .
+<https://linked.cm/shape/my-package/Article.provenance>
+  a sh:PropertyGroup ; rdfs:label "Provenance" ; rdfs:comment "Where it came from" ;
+  sh:order "2"^^xsd:decimal ; core:displayHidden true .
+<https://linked.cm/shape/my-package/Article.title>
+  sh:group <https://linked.cm/shape/my-package/Article.basics> ; sh:order "1"^^xsd:decimal .
+```
+
+`core:displayHidden true` on a group keeps its properties together but asks a renderer to show no
+section for it (no heading or frame). `Article.shape.groups` holds the groups; a select reads them
+as `NodeShape.groups` (`label`, `order`, `description`, `displayHidden`).
+
+### Text over several lines (`multiLine`)
+
+`multiLine: true` on a literal property says a text value may span several lines, so a form edits
+it in a text area rather than a one-line field. It describes how the value is edited, not what it
+may hold: a validator checks nothing for it.
+
+```typescript
+@literalProperty({path: ex.summary, datatype: xsd.string, maxCount: 1, multiLine: true})
+get summary(): string {
+  return null;
+}
+```
+
+It is written as DASH's `dash:singleLine`, stated the other way round (`multiLine: false` writes
+`dash:singleLine true`), and read back from it. The property shape holds it as `singleLine`
+(`PropertyShape.singleLine` in a select); the term is `dash.singleLine` from
+`@_linked/core/ontologies/dash`.
+
+```turtle
+<https://linked.cm/shape/my-package/Article.summary>
+  <http://datashapes.org/dash#singleLine> "false"^^xsd:boolean .
+```
+
 ## Queries: Create, Select, Update, Delete
 
 Queries are expressed with the same Shape classes and compile to a query object that a store executes.
@@ -1748,9 +1814,45 @@ Override behavior:
   as an `override-not-tightened` error.
 - A shape known only as data (registered from a store at runtime) is never refused: every case is
   a warning there, and an `override-not-tightened` warning in the shape check.
-- An override that omits `minCount`, `maxCount`, `nodeKind`, `datatype`, `class`, value `shape` or
-  `contains` keeps the inherited value.
-- `pattern` and the other value constraints are not compared.
+- An override inherits every constraint it does not restate: `minCount`, `maxCount`, `nodeKind`,
+  `datatype`, `class`, value `shape`, `contains`, `list`, `group`, `deactivated`, and the value
+  constraints (`pattern` with its flags, `minLength`, `maxLength`, `minInclusive`, `maxInclusive`,
+  `minExclusive`, `maxExclusive`, `in`, `languageIn`, `uniqueLang`, `hasValue`, `equals`, `disjoint`,
+  `lessThan`, `lessThanOrEquals`). `validate`, `getUniquePropertyShapes` and the form readers see
+  them on the override. A shape known only as data inherits what it omits too, when it is
+  registered (`registerRuntimeShape`) or read into a `ShapeCatalog`.
+- An override's Turtle (`shapesToTurtle`, a package's `shapes.ttl`, shape sync) holds only what it
+  declares; the rest applies through the parent shape. An override restating only `required: true`
+  on an inherited `email` writes `sh:minCount 1` with its path and label, not the parent's
+  `sh:pattern` or `sh:maxCount`, so a SHACL validator reports a parent's failure once. The registry
+  keeps the inherited values and lists them on the property shape as `inheritedFields`;
+  `declaredPropertyShape(ps)` (`@_linked/core/shapes/nodeShapeData`) gives the declared part.
+- A restated value constraint may only tighten: `minLength` up and `maxLength` down, a lower bound
+  (`minInclusive`, `minExclusive`) up and an upper bound (`maxInclusive`, `maxExclusive`) down,
+  `in` and `languageIn` a subset of the inherited values, `uniqueLang` from `false` to `true` only.
+  A `pattern` must be the same source with the same flags (whether another pattern admits less
+  cannot be decided), and `hasValue`, `equals`, `disjoint`, `lessThan` and `lessThanOrEquals` must
+  be the inherited value. Anything else is a widening.
+
+```typescript
+@linkedShape
+export class Employee extends Person {
+  // Person declares `@literalProperty({path: ex.email, pattern: /^[^@\s]+@[^@\s]+$/, maxLength: 80})`.
+  // The override keeps the pattern and maxLength and adds required.
+  @literalProperty({path: ex.email, required: true})
+  declare email: string;
+}
+
+validate(Employee, {email: 'not-an-email'}); // a sh:PatternConstraintComponent violation
+```
+
+What it means in SHACL: shapes are stored as declared, with their own property shapes plus
+`core:isExtending` to the shape they extend. `extends` requires the ontology to state
+`C rdfs:subClassOf D` for the two target classes (the shape check reports `extends-without-subclass`
+otherwise), so a SHACL validator applies both shapes to a node of the sub-class through
+`sh:targetClass`, and their constraints combine: an override can only add to the inherited ones. An
+outside validator needs the ontology loaded with the data to see the sub-class relation. Core writes
+no `sh:node` to the parent shape: it would check the parent twice and report each failure twice.
 
 ## Dynamic Query Building
 

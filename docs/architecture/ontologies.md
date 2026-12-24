@@ -603,6 +603,19 @@ needs a shape's full property set follows `core:isExtending` (the property reade
 the registry for a shape known only as data, and end its chain at the root `Shape`, whose `label`
 and `type` every shape inherits). SHACL applies a super-shape to a sub-shape's instances through its
 `sh:targetClass` and `rdfs:subClassOf`.
+No `sh:node` to the super-shape is written: through the target class SHACL already applies it, so
+it would be checked twice and each failure reported twice.
+An override (a property shape a sub-shape redeclares) is written as declared too: its Turtle holds
+only what its code states, and everything it inherits (cardinality, node kind, datatype, class,
+value shape, `contains`, `group`, the value constraints) applies through the parent's property
+shape. The registry keeps the inherited values, so `validate`, forms and the tighten-only checks see
+them, and marks them on the property shape (`inheritedFields`); every writer
+(`buildPropertyShapeData`, so `shapesToTurtle`, `packageShapesTurtle`, shape sync and its hash)
+leaves the marked fields out. A reader puts them back: `registerRuntimeShape` and
+`ShapeCatalog.from` give an override every field it omits from the parent's property shape, so data
+→ register → validate checks what the decorated shape checks. `deactivated` is still written with
+the override (without it the override's own constraints would apply where the parent's do not). A
+wire (`toWire`) is the registry's view: it carries the inherited values with their marker.
 
 **`shapes.ttl`** (`@_linked/core/shapes/shapesToTurtle`, server only):
 

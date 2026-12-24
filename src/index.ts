@@ -17,6 +17,9 @@ export {
   buildSingleOwnerConstraints,
 } from './shapes/singleOwnerConstraint.js';
 export {rdfList} from './shapes/List.js';
+// Property groups declared on a shape: `@linkedShape({groups})`, `group: groups.<key>`.
+export {shapeGroups, shapeGroupIri} from './shapes/shapeGroups.js';
+export type {ShapeGroup, ShapeGroups, ShapeGroupConfig} from './shapes/shapeGroups.js';
 export {serializePathToNodeData} from './shapes/serializePathToNodeData.js';
 // Core public API surface (documented as root imports in the README).
 export {Shape} from './shapes/Shape.js';

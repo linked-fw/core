@@ -102,3 +102,20 @@ describe('core: component index terms', () => {
     expect(rdf.JSON.id).toBe('http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON');
   });
 });
+
+describe('core: labels', () => {
+  const OWL = 'http://www.w3.org/2002/07/owl#';
+  const typed = (type: string) => quads.filter((q) => q.predicate.value === RDF_TYPE && q.object.value === type).map((q) => q.subject.value);
+
+  test('a class label starts with a capital ("Components graph")', () => {
+    const classes = typed(OWL_CLASS);
+    expect(classes.length).toBeGreaterThan(0);
+    for (const c of classes) for (const label of objects(c, LABEL)) expect(`${c} ${label}`).toBe(`${c} ${label.charAt(0).toUpperCase()}${label.slice(1)}`);
+  });
+
+  test('a property label stays lower case ("defines component")', () => {
+    const properties = [...typed(`${OWL}ObjectProperty`), ...typed(`${OWL}DatatypeProperty`)];
+    expect(properties.length).toBeGreaterThan(0);
+    for (const p of properties) for (const label of objects(p, LABEL)) expect(`${p} ${label}`).toBe(`${p} ${label.toLowerCase()}`);
+  });
+});

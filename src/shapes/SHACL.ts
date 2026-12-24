@@ -12,10 +12,12 @@ import {DSL_JSON_COMBINATOR_NAMES, warnOnReservedPropertyLabel} from '../queries
 import {getShapeClass, getSuperShapes} from '../utils/ShapeClass.js';
 import {sharedState} from '../utils/sharedState.js';
 import {childIri} from '../utils/childIri.js';
+import {shaclPatternFlags} from './patternFlags.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import type {ShapeSet} from '../collections/ShapeSet.js';
 import type {List} from './List.class.js';
 import type {PropertyGroup} from './PropertyGroup.class.js';
+import {assertNoGroupNamedAsProperty, resolvePropertyGroup, type ShapeGroup} from './shapeGroups.js';
 import {normalizePropertyPath, type PropertyPathDecoratorInput} from '../paths/normalizePropertyPath.js';
 import {
   createPropertyShapeData,
@@ -27,6 +29,7 @@ import {
 } from './nodeShapeData.js';
 import {
   inheritedSamePath,
+  inheritOmittedConstraints as inheritConstraints,
   overrideWidenings,
   samePathReason,
   valueShapeNarrows,
@@ -202,6 +205,17 @@ export interface LiteralPropertyShapeConfig extends PropertyShapeConfig {
    * Use {id: '...'} for IRI nodes, or plain strings/numbers/booleans for literal values.
    */
   in?: (NodeReferenceValue | string | number | boolean)[];
+  /**
+   * A text value may span several lines: a form edits it in a text area rather than a one-line
+   * field. Written to SHACL as `dash:singleLine false` (`multiLine: false` writes
+   * `dash:singleLine true`), and read back from it. It describes how the value is edited, not
+   * what it may hold: a validator checks nothing for it.
+   *
+   * @example
+   * \@literalProperty({path: ex.summary, datatype: xsd.string, maxCount: 1, multiLine: true})
+   * get summary(): string { return null; }
+   */
+  multiLine?: boolean;
 }
 
 export interface ObjectPropertyShapeConfig extends PropertyShapeConfig {
@@ -294,8 +308,12 @@ export interface PropertyShapeConfig {
   name?: string;
   description?: string;
   order?: number;
-  /** `sh:group` — the `PropertyGroup` node (or its IRI) the property is shown in. */
-  group?: NodeReferenceValue | string;
+  /**
+   * `sh:group` — the group the property is shown in: one of the groups its shape declares
+   * (`const groups = shapeGroups({...})`, `@linkedShape({groups})`, then `group: groups.basics`).
+   * A group the shape does not declare is refused when the shape registers.
+   */
+  group?: ShapeGroup;
   /**
    * Display importance, lower = more important (`core:displayRank`).
    * A renderer that can show only N properties shows the N lowest ranks.
@@ -507,7 +525,12 @@ export class NodeShape extends Shape {
     return null;
   }
 
-  /** `core:shapeHash` — the content hash shape sync stored. */
+  /** `core:propertyGroup` — the property groups this shape declares and owns. */
+  get groups(): ShapeSet<PropertyGroup> {
+    return null;
+  }
+
+    /** `core:shapeHash` — the content hash shape sync stored. */
   get shapeHash(): string {
     return null;
   }
@@ -652,8 +675,8 @@ export class PropertyShape extends Shape {
     return null;
   }
 
-  /** `sh:languageIn` — an `rdf:List` of language tags. */
-  get languageIn(): List {
+  /** `sh:languageIn` — an `rdf:List` of language tags, read and written as its members in order. */
+  get languageIn(): string[] {
     return null;
   }
 
@@ -719,6 +742,11 @@ export class PropertyShape extends Shape {
 
   /** `core:contains` — the subject owns the value. */
   get contains(): boolean {
+    return null;
+  }
+
+  /** `dash:singleLine` — `false` when a text value may span several lines. */
+  get singleLine(): boolean {
     return null;
   }
 }
@@ -798,16 +826,16 @@ export function registerPropertyShape(
     Object.assign(existing, propertyShape);
     return existing;
   }
+  assertNoGroupNamedAsProperty(shape, [propertyShape.label]);
   propertyShape.id = childIri(shape.id, propertyShape.label);
   addPropertyShapeData(shape, propertyShape);
   return propertyShape;
 }
 
 /**
- * An override inherits every constraint it does not restate: the cardinality and node kind, the
- * datatype, class, value shape and `contains`, and `deactivated`. An override that restates only
- * its cardinality must not widen the rest. A constraint of the other kind blocks the inheritance (an override
- * naming a `class` does not inherit a `datatype`), so the override's own declaration decides.
+ * An override inherits every constraint it does not restate (`inheritOmittedConstraints` in
+ * `tightenOnly.ts`, which marks each in `inheritedFields`), and its `deactivated`. An override of
+ * a list stays a list.
  */
 const inheritOmittedConstraints = (inherited: PropertyShapeData, override: PropertyShapeData) => {
   const flags = override as unknown as ExplicitFlags;
@@ -822,29 +850,15 @@ const inheritOmittedConstraints = (inherited: PropertyShapeData, override: Prope
       override.listMemberKind = inherited.listMemberKind;
     }
   }
-  if (!flags[EXPLICIT_MIN_COUNT_SYMBOL]) {
-    override.minCount = inherited.minCount;
-  }
-  if (!flags[EXPLICIT_MAX_COUNT_SYMBOL]) {
-    override.maxCount = inherited.maxCount;
-  }
-  if (!flags[EXPLICIT_NODE_KIND_SYMBOL]) {
-    override.nodeKind = inherited.nodeKind;
-  }
-  const namesValueShape = !!flags[EXPLICIT_VALUE_SHAPE_SYMBOL] || !!override.valueShape;
-  if (!override.datatype && !override.class && !namesValueShape && inherited.datatype) {
-    override.datatype = inherited.datatype;
-  }
-  if (!override.class && !override.datatype && inherited.class) {
-    override.class = inherited.class;
-  }
-  if (!namesValueShape && !override.datatype && inherited.valueShape) {
-    override.valueShape = inherited.valueShape;
-  }
-  if (!override.contains && !flags[EXPLICIT_NO_CONTAINS_SYMBOL] && inherited.contains) {
-    override.contains = true;
-  }
-  // A deactivated property stays deactivated unless the override says otherwise.
+  inheritConstraints(inherited, override, {
+    minCount: !!flags[EXPLICIT_MIN_COUNT_SYMBOL],
+    maxCount: !!flags[EXPLICIT_MAX_COUNT_SYMBOL],
+    nodeKind: !!flags[EXPLICIT_NODE_KIND_SYMBOL],
+    valueShape: !!flags[EXPLICIT_VALUE_SHAPE_SYMBOL],
+    noContains: !!flags[EXPLICIT_NO_CONTAINS_SYMBOL],
+  });
+  // A deactivated property stays deactivated unless the override says otherwise. Written with the
+  // override: without it, the override's own constraints would apply where the base's do not.
   if (override.deactivated === undefined && inherited.deactivated !== undefined) {
     override.deactivated = inherited.deactivated;
   }
@@ -1040,7 +1054,16 @@ export function createPropertyShape<
     if (lit.maxExclusive !== undefined) propertyShape.maxExclusive = lit.maxExclusive;
     if (lit.minLength !== undefined) propertyShape.minLength = lit.minLength;
     if (lit.maxLength !== undefined) propertyShape.maxLength = lit.maxLength;
-    if (lit.pattern !== undefined) propertyShape.pattern = lit.pattern;
+    if (lit.pattern !== undefined) {
+      propertyShape.pattern = lit.pattern;
+      // `sh:pattern` is the RegExp's source; its flags are `sh:flags`, those SHACL defines.
+      const flags = shaclPatternFlags(lit.pattern.flags);
+      if (flags) propertyShape.flags = flags;
+    }
+    if (lit.languageIn !== undefined) propertyShape.languageIn = [...lit.languageIn];
+    if (lit.uniqueLang !== undefined) propertyShape.uniqueLang = lit.uniqueLang;
+    // `multiLine` is `dash:singleLine`, stated the other way round.
+    if (lit.multiLine !== undefined) propertyShape.singleLine = !lit.multiLine;
   }
   if (config.hasValue !== undefined) {
     const v = config.hasValue;
@@ -1060,12 +1083,9 @@ export function createPropertyShape<
   if (config.list) {
     declareListProperty(config, propertyKey, propertyShape, defaultNodeKind);
   }
-  // Arrangement + display metadata. `order` and `group` were declared on the config
-  // but never copied onto the property shape, so a declared `sh:order` was silently
-  // dropped and every renderer fell back to array position. Carried now, alongside
-  // the two display terms.
+  // Arrangement + display metadata. `group` is resolved against the shape's declared groups
+  // when the shape registers (below).
   if (config.order !== undefined) propertyShape.order = config.order;
-  if (config.group !== undefined) propertyShape.group = toNodeReference(config.group);
   if (config.displayRank !== undefined) propertyShape.displayRank = config.displayRank;
   if (config.displayHidden !== undefined)
     propertyShape.displayHidden = config.displayHidden;
@@ -1076,8 +1096,19 @@ export function createPropertyShape<
   (propertyShape as unknown as ExplicitFlags)[EXPLICIT_NODE_KIND_SYMBOL] =
     config.nodeKind !== undefined;
 
+  if (config.group !== undefined && !shapeClass) {
+    throw new Error(
+      `The property "${propertyKey}" names a group, but has no shape to declare it: a group is ` +
+        `one of the groups its shape declares (@linkedShape({groups})).`,
+    );
+  }
+
   if (shapeClass) {
     onShapeSetup(shapeClass, (shape: NodeShapeData) => {
+      // The group is the shape's own: resolved (and checked) once the shape registered its groups.
+      if (config.group !== undefined) {
+        propertyShape.group = resolvePropertyGroup(shape, config.group, propertyKey, getSuperShapes(shape));
+      }
       connectValueShape(config, propertyKey, propertyShape);
       registerPropertyShape(shape, propertyShape);
     });

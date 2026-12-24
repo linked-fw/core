@@ -37,8 +37,8 @@
  * A deactivated property shape (`sh:deactivated true`) is checked for none of these: its values
  * are accepted as they are.
  *
- * Not covered: `sh:languageIn` / `sh:uniqueLang` (skipped at serialization time
- * too, so there is no metadata to check against) and `sh:hasValue`.
+ * Not covered: `sh:languageIn` / `sh:uniqueLang` (a value here is a plain JS value, without a
+ * language tag to check) and `sh:hasValue`.
  */
 import {getShapeRegistryInstanceCount, getQueryShapeClass} from '../utils/ShapeClass.js';
 import {shacl} from '../ontologies/shacl.js';
