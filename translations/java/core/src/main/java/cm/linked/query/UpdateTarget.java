@@ -3,8 +3,6 @@ package cm.linked.query;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.MutationModel;
 import cm.linked.wire.MutationModel.Data;
-import cm.linked.wire.SelectModel.NodeId;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -30,7 +28,18 @@ public final class UpdateTarget<T, N extends NodePath<N>> {
 
     /** Changes one node. */
     public Mutation<T> forId(NodeReference id) {
-        return update("for", Ids.target(Checks.given(id, "The id")), Mutation.written(rowType));
+        return new Mutation<>(
+                new MutationModel(
+                        "update",
+                        shape,
+                        "for",
+                        changes,
+                        Ids.target(Checks.given(id, "The id")),
+                        null,
+                        false,
+                        null,
+                        null),
+                Mutation.written(rowType));
     }
 
     /** Changes one node; the id is a full IRI or a prefixed name. */
@@ -40,15 +49,11 @@ public final class UpdateTarget<T, N extends NodePath<N>> {
 
     /** Changes every node that meets a condition. */
     public ConditionalMutation<N, Void> where(Function<? super N, ? extends Condition> condition) {
-        return ConditionalMutation.of("update", shape, changes, model, condition, answer -> null);
+        return forAll().where(condition);
     }
 
     /** Changes every node of the shape. */
-    public Mutation<Void> forAll() {
-        return update("forAll", null, (mutation, answer) -> null);
-    }
-
-    private <R> Mutation<R> update(String mode, NodeId id, BiFunction<MutationModel, Object, R> reader) {
-        return new Mutation<>(new MutationModel("update", shape, mode, changes, id, null, false, null, null), reader);
+    public ConditionalMutation<N, Void> forAll() {
+        return ConditionalMutation.ofAll("update", "forAll", shape, changes, model, answer -> null);
     }
 }

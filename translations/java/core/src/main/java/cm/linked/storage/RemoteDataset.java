@@ -55,9 +55,6 @@ import java.util.function.Function;
  */
 public final class RemoteDataset implements Dataset, AutoCloseable {
 
-    /** What an empty answer is an error for: only the text {@code null} says that there is nothing. */
-    private static final Set<String> NEEDS_BODY = Set.of("readQuery", "commit");
-
     private static final Set<String> HTTP_ITSELF =
             Set.of("host", "content-length", "transfer-encoding", "connection", "upgrade", "expect");
 
@@ -529,17 +526,13 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
             if (status < 200 || status >= 300) {
                 RemoteDatasetException refusal = refusal(status, text, body, noJson != null);
                 throw method.equals("graphQuery") ? ofGraph(refusal) : refusal;
-            } else if (text.isEmpty() && NEEDS_BODY.contains(method)) {
-                throw new RemoteDatasetException(
-                        "RemoteDataset: the data server at " + url + " answered " + method + " with an empty body",
-                        url,
-                        200,
-                        null);
-            } else if (noJson == null && !(ping && text.isEmpty())) {
+            } else if (noJson == null && !text.isEmpty()) {
                 return body;
             }
-            String message = "RemoteDataset: the data server at " + url + " answered " + method
-                    + " with a body that is not JSON" + beyond;
+            // Only the text null says that there is nothing.
+            String what = text.isEmpty() && !ping ? "an empty body" : "a body that is not JSON" + beyond;
+            String message =
+                    "RemoteDataset: the data server at " + url + " answered " + method + " with " + what + outcome();
             throw ping
                     ? new RemoteDatasetUnreachableException(message, url, status, null, null, true)
                     : new RemoteDatasetException(message, url, status, null);

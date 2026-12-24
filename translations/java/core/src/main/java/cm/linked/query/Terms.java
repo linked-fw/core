@@ -11,9 +11,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -43,6 +40,21 @@ final class Terms {
         return new Term.Value(instant(value));
     }
 
+    static Term of(SizeExpression count) {
+        return Checks.given(count, "The count").term();
+    }
+
+    /** The term of an argument of a property or a computed value. Only a property takes a count, as in the core. */
+    static Term argument(Expression of, Object value) {
+        if (value instanceof SizeExpression count && of.route != null) {
+            return of(count);
+        } else if (value instanceof SizeExpression) {
+            throw new IllegalArgumentException("A count is no argument of a computed value. Turn it round, "
+                    + "p.friends().size().lt(p.name.strlen()), or use it with a property.");
+        }
+        return of(value);
+    }
+
     static Term of(NodeOperand node) {
         return node instanceof NodePath<?> path ? path.route.term() : of((NodeReference) node);
     }
@@ -69,16 +81,9 @@ final class Terms {
         throw new IllegalArgumentException("A condition is needed, such as p.name.eq(\"Moa\"); got " + condition + ".");
     }
 
-    /**
-     * A condition that stands on its own. A boolean that is not compared is none: the core writes one inside {@code and},
-     * {@code or} and {@code not} only, and cannot read it back there either.
-     */
+    /** A condition that stands on its own. A boolean that is not compared is none, as in the core. */
     static Term whole(Condition condition) {
-        Term term = of(condition);
-        if (isBare(term)) {
-            throw bare();
-        }
-        return term;
+        return compared(of(condition));
     }
 
     /** What a callback gives as a condition on its own. */
@@ -86,32 +91,17 @@ final class Terms {
         return whole(Checks.<N, Condition>call(condition, subject, "The condition"));
     }
 
-    /** The term of a condition, refused when a boolean in it is not compared with anything. */
+    /** The term of a condition, refused when it is a boolean alone. */
     static Term compared(Term condition) {
-        Deque<Term> left = new ArrayDeque<>(List.of(condition));
-        while (!left.isEmpty()) {
-            Term term = left.pop();
-            if (isBare(term)) {
-                throw bare();
-            } else if (term instanceof Term.Not not) {
-                left.push(not.condition());
-            } else if (term instanceof Term.Binary binary
-                    && (binary.operator().equals("and") || binary.operator().equals("or"))) {
-                left.push(binary.right());
-                left.push(binary.left());
-            }
+        if (isBare(condition)) {
+            throw new IllegalArgumentException("A boolean on its own is no condition here, as the JSON has no form for "
+                    + "it. Compare it: p.isActive.eq(true).");
         }
         return condition;
     }
 
     private static boolean isBare(Term term) {
         return term instanceof Term.Path || term instanceof Term.Context || term instanceof Term.Value;
-    }
-
-    private static IllegalArgumentException bare() {
-        return new IllegalArgumentException(
-                "A boolean on its own is no condition here, as the JSON has no form for it. "
-                        + "Compare it: p.isActive.eq(true).");
     }
 
     /** The terms a term is made of. */
@@ -141,7 +131,7 @@ final class Terms {
         } else if (isOnSet(first)) {
             return new Term.Chain("and", first, second);
         } else if (isOnSet(second)) {
-            return new Term.Chain("and", second, compared(first));
+            return new Term.Chain("and", second, first);
         }
         return new Term.Binary("and", first, second);
     }

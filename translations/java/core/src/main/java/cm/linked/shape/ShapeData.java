@@ -10,6 +10,8 @@ import cm.linked.shacl.PathNode_;
 import cm.linked.shacl.PropertyShape_;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Describes a shape as a node of {@code NodeShape}, with a {@code PropertyShape} for each property. */
 final class ShapeData {
@@ -52,7 +54,7 @@ final class ShapeData {
     private static PropertyShape_.Data property(PropertyDefinition property) {
         PropertyDefinition.Builder stated = property.stated();
         PropertyShape_.Data data = PropertyShape_.data().withId(property.id());
-        data = put(data, "path", path(property.path()));
+        data = put(data, "path", path(property.path().expanded()));
         data = put(data, "label", property.label());
         data = put(
                 data,
@@ -90,7 +92,7 @@ final class ShapeData {
                 "valueShape",
                 property.valueShape() == null ? null : ref(property.valueShape().id()));
         data = put(data, "contains", property.contains() ? true : null);
-        data = put(data, "flags", property.flags());
+        data = put(data, "flags", flags(property));
         if (property.languageIn() != null) {
             data = data.set(
                     "languageIn",
@@ -103,6 +105,16 @@ final class ShapeData {
         data = put(data, "message", property.message());
         data = put(data, "severity", ref(property.severity()));
         return put(data, "properties", refs(property.valueProperties()));
+    }
+
+    /** The flags that SHACL has a meaning for: those that are stated, or else those of the pattern. */
+    private static String flags(PropertyDefinition property) {
+        if (property.flags() != null && !property.flags().isEmpty() || property.patternFlags() == null) {
+            return property.flags();
+        }
+        return Stream.of("i", "m", "s")
+                .filter(property.patternFlags()::contains)
+                .collect(Collectors.joining());
     }
 
     /** The IRIs of the constraints that a sync writes with a shape. */
@@ -125,7 +137,7 @@ final class ShapeData {
 
     /** Says that no two nodes of the shape own the same value. */
     private static NodeShape_.Data singleOwner(PropertyDefinition property) {
-        Ref predicate = Ref.of(((PathExpression.Step) property.path()).iri());
+        Ref predicate = Ref.of(((PathExpression.Step) property.path().expanded()).iri());
         String iri = singleOwnerIri(property);
         PropertyShape_.Data owners = PropertyShape_.data()
                 .withId(iri + ".owners")

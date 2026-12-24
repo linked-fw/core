@@ -168,7 +168,7 @@ java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
 
 What is in it:
 
-- **The whole DSL**, with the names of the core. Every case of contract 1.10.4 gives the same bytes, or is refused as the
+- **The whole DSL**, with the names of the core. Every case of contract 1.10.5 gives the same bytes, or is refused as the
   case says. The README has the query examples of the core in the same order.
 - **Ontologies** as classes of constants, registered with their Turtle files, and one prefix map for each application.
 - **Routing.** `LinkedStorage` sends a query to the dataset of its shape. `RemoteDataset` speaks with a data server, and
@@ -236,11 +236,15 @@ Start reading at `README.md`, then `FEATURES.md`.
 | Transactions | `transaction(tx -> …)`, or `begin()` in `try (…)`; `query.exec(tx)`. One inside another is a transaction of its own, and the log warns |
 | A rollback where a write stayed | state `FAILED`, as nothing is rolled back there |
 | A commit without an answer of the server itself | state `UNKNOWN`, never rolled back |
-| An empty body for a read or a commit | an error; only `null` is no match |
+| An empty body | an error, also for a write; only `null` is no match |
 | Grouping, `min` and `max` through `RemoteDataset` | always sent; the server refuses what its store cannot do |
 | Limits | 256 MiB for an answer, 250 levels, 1000 digits; each says that it is one |
 | Two datasets that are `equal` | are still two |
-| JSON of a catalog | an unknown key or a missing parent is an error; nothing is half read |
+| JSON of a catalog | an unknown key or a missing parent is an error; nothing is half read. The core takes the shape without what it inherits |
+| A shape of a catalog | goes to the dataset of the shape with its IRI, as in the core |
+| `forAll()` and `deleteAll()` | can be narrowed with `where(…)`; a target and a condition together do not compile |
+| Flags of a pattern | `d` and `g` are taken and make no difference, `v` and `y` are refused |
+| A prefixed name in a property path | kept in the definition, written out in Turtle, hash and stored shape; an unknown prefix is refused there |
 | A forgotten `exec()` | `@CheckReturnValue`, which Error Prone, SpotBugs and IntelliJ IDEA know |
 | Sets without an order (`HashSet`) | written in the order of their texts, so that the JSON is the same every time |
 | Patterns | those of JavaScript, rewritten for Java |
@@ -248,33 +252,27 @@ Start reading at `README.md`, then `FEATURES.md`.
 
 ### Refused, where the core loses something silently
 
-- A filter before `some`, `every`, `none`, `eq` of a set, a comparison, `min`, `max` or `preload`, before `size()` in a condition,
-  and in `minus`. Only a selected `friends.where(…).size()` drops the filter as the core does, because a case asks for
-  it.
-- The size, extremes or members of a set of a context, `user.friends().size()`: the core writes the path without the
-  context, so of the node that is asked for.
-- A path of the outer node inside `some`, `every` or `none` in the condition of an **update or delete**: the JSON reads it
-  from the member, and other nodes would change. A select writes the bytes of the core, and the README warns. The outer
-  node itself is refused everywhere, as in the core.
+- A filter where the JSON has no place for it: before a further step or `size()` in a condition or computation, before
+  `min` and `max`, and in `minus`. Selecting, sorting and preloading keep it, and so do `some`, `every`, `none` and `eq`
+  right after it.
+- The size, extremes or members of a set of a context, `user.friends().size()`, and a property more than one step from
+  the context.
+- A path of an outer node in any callback about a member. The JSON would read it from the member.
 - Two fields of a result with one name.
-- A property of a context without a value, as in the core. Its reader looks the property up on the shape of the query,
-  not of the context; the README warns.
 - A second, different computed field when field sets are merged or added: the core keeps the first only.
-- A computed field in a nested field set, and a sort key in a sub-select that is not a property
-  of its own: the core keeps the last label of `bestFriend.name`.
+- A computed field in a nested field set, and a sort key in a sub-select that is not a property of its own.
 - `null` as a value to compare with, or inside a collection.
 - A context without a value among the nodes to remove or to read.
-- `size()` as an argument, in arithmetic or in `oneOf`: the core writes the path without its `count`. It does not compile.
+- `size()` where the core takes none: as an argument of a computed value or a static function, and in arithmetic of its
+  own, `p.friends().size().plus(1)`. `m.count.plus(m.scores.size())` is written, and so is a comparison of two sizes.
 - `orderBy` with nothing to sort by, and one path filtered in two ways when field sets are put together.
-- A step after `inTransaction`, which loses the transaction in the core. It does not compile: a query in a transaction
-  is a `TransactionQuery`.
+- A step after `inTransaction`: put it before. The core takes it and writes the same.
 - A path, expression, context or shape joined into a text, `"Dr. " + p.name`: Java calls `toString()`, which marks what
   it gives. Values, names, ids, graphs and transaction ids with that mark are refused.
 - A date outside what JavaScript has (after +275760-09-13), and nesting so deep that the core runs out of stack.
 
-Also refused, as the core refuses it or cannot read it back: a boolean that stands alone where the JSON has no form for
-it, `p.active.and(p.friends().some(…))` or `where(p -> val(true))`. `p.active.and(p.name.eq("x"))`, which the core
-writes, stays.
+A boolean that is the whole condition is refused, as in the core: `where(p -> p.active)` does not compile, and
+`p.active.and(p.friends().some(…))` is refused. Beside another condition, or after `not`, it is written.
 
 ### Beyond core
 
@@ -287,8 +285,8 @@ The core cannot build these, but its `fromJSON` reads them and writes the same b
 - An IRI with `?` or parentheses between `<` and `>` in a property path, `<https://example.org/q?r=1>`. The core refuses
   the characters there; in the stored shape it is an IRI like any other.
 - A condition before a quantifier, written in the other order (above).
-- In `having`: `oneOf`, and arithmetic on the aggregate.
-- String functions in the filter of a literal: `p.nickNames.where(n -> n.ucase().eq("X"))`.
+- In `having`: `oneOf`, and arithmetic on the aggregate, `n.asNumber().plus(1)`.
+- String functions in the filter of a literal: `p.name.where(n -> n.ucase().eq("X"))`.
 - `countDistinct()` of a node, and `eq` of a set with a path or a function.
 - Two casts in one path, `p.contacts().as(Child_.SHAPE).guardians().as(Child_.SHAPE)`.
 - A bare property in `ifThen` and in `p.name.concat(…)`, and a property of a context in `concat`.
@@ -298,20 +296,9 @@ The core cannot build these, but its `fromJSON` reads them and writes the same b
 
 The cases record these, or they turned up on the way:
 
-- `where.logic/boolean-property`, `-not` and `-or` write `{"@path":"isRealPerson"}` as a condition. The core's own
-  `fromJSON` refuses it: "Property '@path' not found on shape".
 - `[p, p.name]` writes the node itself as `""`, which `fromJSON` refuses too.
-- `bestFriend.name` read off a context writes `name` only, and so does a sort key of a sub-select: another property than
-  was asked for. A case demands the first, so Java writes it too.
-- A path of the outer node inside a quantifier or filter reads as a path of the member (SPEC section 8 says so).
-- The options of the core's property decorators declare `uniqueLang`, but it never reaches the shape. `@Property`
-  therefore has no such option; `PropertyDefinition.uniqueLang` does.
-- `@disallowProperty` does nothing for a property that states no maximum.
 - Half a surrogate pair in a description goes into the Turtle as it is. Java does the same, so that the text and the hash
   stay equal; in JSON both escape it.
-- The sweep of stored shapes fails in the core when the dataset answers `null`; Java reads that as no shapes.
-- A computed field in the select of a relation, `p.friends.select((f) => ({n: f.name.strlen()}))`, comes back in the row
-  around it, with the value of one of the friends. Java refuses it when it reads.
 - The name given to a relation is lost when another path goes through the same relation, and for sub-selects and filtered
   relations always. Java reads those under the label.
 - Two sub-selects of one relation with names of their own make SPARQL that a store refuses ("Duplicated variable name").

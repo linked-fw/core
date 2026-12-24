@@ -179,6 +179,13 @@ final class ValueCases {
                         () -> Section_.create(s -> s.forceUnset("heading").position(1)))
                 .query("mixed-kind", article(a -> a.sources("x", entity("p1"))))
                 .query("equals-not-checked", article(a -> a.publishedOn(LocalDate.of(2024, 1, 2))
-                        .updatedAt(Instant.parse("2024-01-01T00:00:00Z"))));
+                        .updatedAt(Instant.parse("2024-01-01T00:00:00Z"))))
+                .refused("deep", () -> {
+                    Person_.Data person = Person_.data().set("isRealPerson", "true");
+                    for (int level = 0; level < 11; level++) {
+                        person = Person_.data().bestFriend(person);
+                    }
+                    return Person_.create(person);
+                });
     }
 }

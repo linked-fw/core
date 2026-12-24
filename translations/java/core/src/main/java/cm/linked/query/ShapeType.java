@@ -166,14 +166,14 @@ public final class ShapeType<T, N extends NodePath<N>, S extends NodeSetPath<N, 
     }
 
     /** Deletes every node of this shape. */
-    public Mutation<DeleteResult> deleteAll() {
-        return Mutation.deleteAll(checkMutable());
+    public ConditionalMutation<N, DeleteResult> deleteAll() {
+        return ConditionalMutation.ofAll(
+                "delete", "all", checkMutable(), null, this::node, answer -> DeleteResult.read(answer, null));
     }
 
     /** Deletes the nodes that meet a condition. */
     public ConditionalMutation<N, DeleteResult> deleteWhere(Function<? super N, ? extends Condition> condition) {
-        return ConditionalMutation.of(
-                "delete", checkMutable(), null, this::node, condition, answer -> DeleteResult.read(answer, null));
+        return deleteAll().where(condition);
     }
 
     /** Refuses the records of graphs, which change with the graph they are about. */

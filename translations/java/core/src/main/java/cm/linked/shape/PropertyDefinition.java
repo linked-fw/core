@@ -210,7 +210,7 @@ public final class PropertyDefinition {
         return data.languageIn;
     }
 
-    /** The regular expression flags to store. A pattern has its own, {@link #patternFlags()}, which are not stored. */
+    /** The regular expression flags to store, when they are other than those of the pattern. */
     public String flags() {
         return data.flags;
     }
@@ -279,12 +279,6 @@ public final class PropertyDefinition {
     Builder stated() {
         return data;
     }
-
-    /** Whether the declaration itself says how many values there can be, rather than the property it narrows. */
-    boolean statesMaxCount() {
-        return data.statesMaxCount;
-    }
-
     /** Whether the property reads one value at most; any other reads a set. */
     public boolean isSingle() {
         return data.maxCount != null && data.maxCount <= 1;
@@ -310,7 +304,6 @@ public final class PropertyDefinition {
         String datatype;
         Integer minCount;
         Integer maxCount;
-        boolean statesMaxCount;
         String inferredDatatype;
         boolean inferredSingle;
         boolean text;
@@ -363,7 +356,6 @@ public final class PropertyDefinition {
             this.datatype = other.datatype;
             this.minCount = other.minCount;
             this.maxCount = other.maxCount;
-            this.statesMaxCount = other.statesMaxCount;
             this.inferredDatatype = other.inferredDatatype;
             this.inferredSingle = other.inferredSingle;
             this.text = other.text;
@@ -472,7 +464,6 @@ public final class PropertyDefinition {
         /** The greatest number of values. */
         public Builder maxCount(int value) {
             this.maxCount = value;
-            this.statesMaxCount = true;
             return this;
         }
 
@@ -506,7 +497,7 @@ public final class PropertyDefinition {
          */
         public Builder pattern(String value, String flags) {
             this.pattern = JsPattern.normalized(value);
-            this.patternFlags = flags.isEmpty() ? null : flags;
+            this.patternFlags = JsPattern.normalizedFlags(flags);
             this.compiledPattern = JsPattern.compile(value, flags);
             return this;
         }

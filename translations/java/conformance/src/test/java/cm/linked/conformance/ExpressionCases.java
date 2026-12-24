@@ -167,7 +167,14 @@ final class ExpressionCases {
                         "cast",
                         person(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.plus(1)))
                 .query("sort-cast", () -> Person_.select(p -> p.name)
-                        .orderBy(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.plus(1)));
+                        .orderBy(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel.plus(1)))
+                .query(
+                        "size-argument",
+                        () -> Article_.select(
+                                a -> a.wordCount.plus(a.sections().size()).as("total")))
+                .query("update-cast", () -> Person_.update((p, old) -> p.hobby(
+                                old.firstPet().as(Dog_.SHAPE).guardDogLevel.str()))
+                        .forId(entity("p1")));
     }
 
     private static void functions(Cases cases) {

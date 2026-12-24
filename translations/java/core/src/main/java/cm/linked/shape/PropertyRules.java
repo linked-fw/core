@@ -35,7 +35,9 @@ final class PropertyRules {
                 property.listMemberKind = property.nodeKind;
             }
             property.nodeKind = null;
-            property.maxCount = 1;
+            if (!isDisallowed(inherited)) {
+                property.maxCount = 1;
+            }
             property.contains = true;
             property.valueShape = ShapeDefinition.listShape();
         }
@@ -49,7 +51,6 @@ final class PropertyRules {
         if (property.inferredSingle && property.maxCount == null) {
             property.maxCount = 1;
         }
-        property.statesMaxCount |= property.inferredSingle && !property.list;
         if (property.contains && property.valueShape == null) {
             throw new ShapeException(
                     label,
@@ -73,9 +74,12 @@ final class PropertyRules {
         if (inherited.minCount() != null && inherited.minCount() > 0) {
             throw invalidOverride(shapeName, label, "a required property cannot be disallowed");
         }
-        // Without a number of its own, the declaration is copied as it is. That does not disallow anything, but every
-        // implementation has to store the same shape.
-        return inherited.statesMaxCount() ? inherited.copy().maxCount(0) : inherited.copy();
+        return inherited.copy().maxCount(0);
+    }
+
+    /** Whether a property takes no value. One that is declared again keeps that, unless it says otherwise. */
+    private static boolean isDisallowed(PropertyDefinition inherited) {
+        return inherited != null && Integer.valueOf(0).equals(inherited.maxCount());
     }
 
     static ShapeException invalidOverride(String shapeName, String label, String reason) {

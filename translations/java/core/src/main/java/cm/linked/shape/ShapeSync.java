@@ -1,7 +1,9 @@
 package cm.linked.shape;
 
 import cm.linked.Ref;
+import cm.linked.UnknownPrefixException;
 import cm.linked.ontology.Graphs;
+import cm.linked.query.Mutation;
 import cm.linked.query.Query;
 import cm.linked.shacl.NodeShape;
 import cm.linked.shacl.NodeShape_;
@@ -112,9 +114,9 @@ public final class ShapeSync {
             shapes.forEach(shape -> tasks.add(new Task(shape.id(), () -> write(shape))));
         } else {
             Map<String, String> stored = storedHashes(dataset, shapes);
-            // Every hash is computed before anything is written: a shape that cannot be stored stops the sync here.
+            // Every hash is computed before anything is written: a path that cannot be stored stops the sync here.
             for (ShapeDefinition shape : shapes) {
-                if (!ShapeHash.of(shape).equals(stored.get(shape.id()))) {
+                if (!isStored(shape, stored.get(shape.id()))) {
                     tasks.add(new Task(shape.id(), () -> write(shape)));
                 }
             }
@@ -158,7 +160,7 @@ public final class ShapeSync {
         return new Task(shape.id(), () -> {
             String stored =
                     forced ? null : storedHashes(dataset, List.of(shape)).get(shape.id());
-            if (!ShapeHash.of(shape).equals(stored)) {
+            if (!isStored(shape, stored)) {
                 write(shape);
             }
         });
@@ -213,7 +215,6 @@ public final class ShapeSync {
         return found;
     }
 
-    /** The stored shapes. A dataset that has none may say so with no answer at all: then every shape is written. */
     /** Rows, where a dataset may answer null when there are none. */
     static <T> List<T> stored(Dataset dataset, Query<List<T>> query) {
         Object answer = dataset.readQuery(query);
@@ -226,10 +227,39 @@ public final class ShapeSync {
 
     /** Replaces the shape. Everything it owns goes with it, so a property that is gone from the code is gone here too. */
     private void write(ShapeDefinition shape) {
-        NodeShape_.Data data = ShapeData.complete(shape);
-        String hash = ShapeHash.of(shape);
+        Mutation<NodeShape> create = create(shape);
         dataset.deleteQuery(Internals.keepingIncoming(NodeShape_.delete(Ref.of(shape.id()))));
-        dataset.createQuery(NodeShape_.create(data.shapeHash(hash).withId(shape.id())));
+        dataset.createQuery(create);
+    }
+
+    /** The query that writes a shape, checked in full: what is stored may only be deleted when this can follow. */
+    private static Mutation<NodeShape> create(ShapeDefinition shape) {
+        try {
+            Mutation<NodeShape> create = NodeShape_.create(
+                    ShapeData.complete(shape).shapeHash(ShapeHash.of(shape)).withId(shape.id()));
+            create.toJson();
+            return create;
+        } catch (IllegalArgumentException | UnsupportedOperationException e) {
+            throw unstorable(shape, e);
+        }
+    }
+
+    /** Whether the stored hash is that of the shape. A value that cannot be stored is left for the task of the shape. */
+    private static boolean isStored(ShapeDefinition shape, String storedHash) {
+        try {
+            return ShapeHash.of(shape).equals(storedHash);
+        } catch (UnsupportedOperationException | UnknownPrefixException e) {
+            throw unstorable(shape, e);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static RuntimeException unstorable(ShapeDefinition shape, RuntimeException problem) {
+        String message = "The shape " + shape.id() + " cannot be stored: " + problem.getMessage();
+        return problem instanceof UnsupportedOperationException
+                ? new UnsupportedOperationException(message, problem)
+                : new IllegalArgumentException(message, problem);
     }
 
     /** Writes or deletes one shape. */

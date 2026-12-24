@@ -15,8 +15,9 @@ public sealed interface PathExpression {
      * One step along a property.
      *
      * @param iri a full IRI or a prefixed name
+     * @param full whether it is taken as an IRI, which one between {@code <} and {@code >} always is
      */
-    record Step(String iri) implements PathExpression {
+    record Step(String iri, boolean full) implements PathExpression {
         /** Refuses what is neither a full IRI nor a prefixed name. */
         public Step {
             Objects.requireNonNull(iri, "iri");
@@ -24,11 +25,17 @@ public sealed interface PathExpression {
                 throw new IllegalArgumentException("Invalid step \"" + iri
                         + "\" in a property path: it must be a full IRI or a prefixed name such as ex:name.");
             }
+            full = full || Iri.looksFull(iri);
+        }
+
+        /** A step written as a bare name: a full IRI when it looks like one, and otherwise a prefixed name. */
+        public Step(String iri) {
+            this(iri, false);
         }
 
         @Override
         public String toString() {
-            return Iri.looksFull(iri) ? "<" + iri + ">" : iri;
+            return full ? "<" + iri + ">" : iri;
         }
     }
 
@@ -116,13 +123,13 @@ public sealed interface PathExpression {
     }
 
     /**
-     * The path with every prefixed name written out, to compare paths by.
+     * The path with every prefixed name written out, as it is stored and compared.
      *
      * @throws UnknownPrefixException when a prefix is not registered
      */
     default PathExpression expanded() {
         if (this instanceof Step step) {
-            return new Step(Prefix.toFull(step.iri()));
+            return step.full() ? step : new Step(Prefix.toFull(step.iri()), true);
         } else if (this instanceof Sequence sequence) {
             return new Sequence(expandAll(sequence.steps()));
         } else if (this instanceof Alternative alternative) {
@@ -237,7 +244,7 @@ public sealed interface PathExpression {
                 String iri = input.substring(position, end);
                 position = end + 1;
                 skipSpace();
-                return newStep(iri, start);
+                return newStep(iri, true, start);
             }
             while (position < input.length()
                     && !Character.isWhitespace(input.charAt(position))
@@ -246,15 +253,15 @@ public sealed interface PathExpression {
             }
             String name = input.substring(start, position);
             skipSpace();
-            return newStep(name, start);
+            return newStep(name, false, start);
         }
 
-        private Step newStep(String iri, int start) {
+        private Step newStep(String iri, boolean full, int start) {
             if (iri.isEmpty()) {
                 position = start;
                 throw error("expected an IRI or a prefixed name");
             }
-            return new Step(iri);
+            return new Step(iri, full);
         }
 
         private boolean take(char expected) {

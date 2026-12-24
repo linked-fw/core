@@ -7,7 +7,7 @@ import cm.linked.shape.LinkedShape;
 import java.util.List;
 import java.util.Set;
 
-/** Disallows properties, of which only the first states how many values it takes. */
+/** Disallows properties, whatever they state about how many values they take. */
 @LinkedShape(targetClass = NS + "Sealed")
 public interface Sealed extends HalfSealed {
 
@@ -17,16 +17,13 @@ public interface Sealed extends HalfSealed {
 
     @Override
     @Disallowed
-    @SuppressWarnings("linked")
     Set<String> unlimited();
 
     @Override
     @Disallowed
-    @SuppressWarnings("linked")
     List<String> listed();
 
     @Override
     @Disallowed
-    @SuppressWarnings("linked")
     Set<String> narrowed();
 }

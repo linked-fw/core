@@ -190,7 +190,11 @@ final class ModelWriter {
                 delete,
                 "delete(" + use("java.util.Collection") + "<? extends NodeReference> ids)",
                 "delete(ids)");
-        operation("Deletes every node of this shape.", delete, "deleteAll()", "deleteAll()");
+        operation(
+                "Deletes every node of this shape, or with {@code where} those that meet a condition.",
+                query("ConditionalMutation") + "<Node, DeleteResult>",
+                "deleteAll()",
+                "deleteAll()");
         operation(
                 "Deletes the nodes that meet a condition.",
                 query("ConditionalMutation") + "<Node, DeleteResult>",

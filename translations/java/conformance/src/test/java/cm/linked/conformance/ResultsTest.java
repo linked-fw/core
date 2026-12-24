@@ -33,7 +33,7 @@ class ResultsTest {
 
     @TestFactory
     Stream<DynamicTest> readsAnswers() {
-        return Contract.nextCases("results").stream()
+        return Contract.casesOf("results").stream()
                 .map(one -> dynamicTest(
                         one.get("id").textValue() + ": " + one.get("title").textValue(),
                         () -> check(one, FakeDataset.answering(one.get("answer").textValue()))));
@@ -47,7 +47,7 @@ class ResultsTest {
     Stream<DynamicTest> readsTheAnswersOfAServer() {
         String url = System.getenv("LINKED_REFERENCE_SERVER");
         Assumptions.assumeTrue(url != null, "LINKED_REFERENCE_SERVER is not set");
-        return Contract.nextCases("results").stream()
+        return Contract.casesOf("results").stream()
                 .filter(one -> one.path("reference").booleanValue())
                 .map(one -> dynamicTest(one.get("id").textValue(), () -> {
                     TestServer.reset(url, "T");

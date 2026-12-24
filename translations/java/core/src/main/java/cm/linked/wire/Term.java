@@ -1,6 +1,7 @@
 package cm.linked.wire;
 
 import cm.linked.Ref;
+import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import java.util.List;
 import java.util.function.Supplier;
@@ -26,10 +27,10 @@ public sealed interface Term {
      * A node known by name where the query runs, or one of its properties.
      *
      * @param name the name of the context
-     * @param property the label of the property, or {@code null} for the node
+     * @param property the property, or {@code null} for the node
      * @param value looks up the node it stands for here, which may be {@code null}
      */
-    record Context(String name, String property, Supplier<Ref> value) implements Term {}
+    record Context(String name, PropertyDefinition property, Supplier<Ref> value) implements Term {}
 
     /**
      * The values at the end of a path.
@@ -95,17 +96,11 @@ public sealed interface Term {
      * @param path the path to the set
      * @param castTo the shape the members are read as, when it is not the one the path leads to
      * @param memberShape the shape the predicate is written for
-     * @param member the member, where the paths of the predicate start
      * @param predicate the condition on a member
      * @param negated whether no member may meet the predicate
      */
     record Quantifier(
-            PropertyPath path,
-            ShapeDefinition castTo,
-            ShapeDefinition memberShape,
-            PropertyPath member,
-            Term predicate,
-            boolean negated)
+            PropertyPath path, ShapeDefinition castTo, ShapeDefinition memberShape, Term predicate, boolean negated)
             implements Term {}
 
     /**

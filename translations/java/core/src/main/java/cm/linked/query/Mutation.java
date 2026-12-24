@@ -63,10 +63,6 @@ public final class Mutation<R> extends Query<R> {
         return delete(shape, "ids", ids);
     }
 
-    static Mutation<DeleteResult> deleteAll(ShapeDefinition shape) {
-        return delete(shape, "all", null);
-    }
-
     /** Deletes nodes whatever their shape. */
     public static Mutation<DeleteResult> deleteNodes(NodeReference first, NodeReference... more) {
         return deleteNodes(all(first, more));

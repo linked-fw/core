@@ -65,13 +65,19 @@ class ShapesTest {
     /** The metadata that no annotation sets. */
     @Test
     void hasTheMetadataOfShapesGivenAsData() {
-        JsonNode shape = LAYER.get("data").get(0);
-        Map<String, String> expected = expected(shape);
-        expected.put("name", expected.remove("label"));
-        expected.put("displayName", shape.get("name").textValue());
-        expected.put("package", "@example/Field_Notes");
-        assertEquals(expected, describe(HandBuilt.EXTENDED));
-        assertEquals(1, LAYER.get("data").size());
+        List<ShapeDefinition> shapes = List.of(HandBuilt.EXTENDED, HandBuilt.SPARSE);
+        assertEquals(shapes.size(), LAYER.get("data").size());
+        for (int i = 0; i < shapes.size(); i++) {
+            JsonNode shape = LAYER.get("data").get(i);
+            Map<String, String> expected = expected(shape);
+            expected.put("name", expected.remove("label"));
+            state(expected, "displayName", shape.get("name"));
+            expected.put("package", "@example/Field_Notes");
+            if (shapes.get(i) == HandBuilt.SPARSE) {
+                expected.put("texts.pattern", "(?:)");
+            }
+            assertEquals(expected, describe(shapes.get(i)));
+        }
     }
 
     @Test
@@ -134,15 +140,18 @@ class ShapesTest {
     }
 
     /**
-     * Notes a fact. That a flag is off, or that nothing is allowed, reads like not saying it; the difference shows in the
-     * hash of the shape, and the tests of that hold it.
+     * Notes a fact. That a flag is off, or that a text or list is empty, reads like not saying it; the difference shows
+     * in the hash of the shape, and the tests of that hold it.
      */
     private static void state(Map<String, String> facts, String key, JsonNode value) {
-        boolean off = key.matches("(.*\\.)?(closed|deactivated|displayHidden)") && !value.booleanValue();
-        boolean none = key.endsWith(".in") && value.isEmpty();
-        if (!off && !none) {
+        if (!isNothing(key, text(value))) {
             facts.put(key, text(value));
         }
+    }
+
+    private static boolean isNothing(String key, String value) {
+        boolean isValue = key.matches(".*\\.(defaultValue|hasValueConstraint)");
+        return !isValue && List.of("", "false", "[]").contains(value);
     }
 
     private static Map<String, String> describe(ShapeDefinition shape) {
@@ -243,7 +252,7 @@ class ShapesTest {
     }
 
     private static void put(Map<String, String> facts, String key, Object value) {
-        if (value != null) {
+        if (value != null && !isNothing(key, text(value))) {
             facts.put(key, text(value));
         }
     }

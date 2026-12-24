@@ -271,13 +271,26 @@ class RowsTest {
     }
 
     @Test
-    void refusesAComputedValueInsideASubSelect() {
-        FakeDataset dataset = FakeDataset.answering("[]");
-        Query<?> query = Person_.select(
+    void readsAComputedValueInsideASubSelect() {
+        FakeDataset dataset =
+                FakeDataset.answering("[{\"id\":\"urn:p1\",\"friends\":[{\"id\":\"urn:p2\",\"letters\":3}]}]");
+        List<Row> rows = Person_.select(
                         p -> p.friends().select(f -> f.name.strlen().as("letters")))
-                .as(Row.class);
-        assertThrows(UnsupportedOperationException.class, () -> query.exec(dataset));
-        assertEquals(List.of(), dataset.sent);
+                .as(Row.class)
+                .exec(dataset);
+        Row friend = (Row) ((java.util.Collection<?>) rows.get(0).get("friends"))
+                .iterator()
+                .next();
+        assertEquals(3, ((Number) friend.get("letters")).intValue());
+    }
+
+    @Test
+    void readsAPropertyOfAContext() {
+        FakeDataset dataset = FakeDataset.answering("[{\"id\":\"urn:p1\",\"theirs\":\"Moa\"}]");
+        Person_.Node user = Context.named("user").as(Person_.SHAPE);
+        List<Row> rows =
+                Person_.select(p -> user.name.as("theirs")).as(Row.class).exec(dataset);
+        assertEquals("Moa", rows.get(0).get("theirs"));
     }
 
     @Test

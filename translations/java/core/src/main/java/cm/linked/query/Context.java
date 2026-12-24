@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.shape.PropertyDefinition;
 import cm.linked.wire.ContextValues;
 import cm.linked.wire.DebugText;
 import cm.linked.wire.SelectModel.NodeId;
@@ -45,7 +46,7 @@ public final class Context implements NodeReference {
         return new Context(name, Checks.given(node, "The lookup of a context"));
     }
 
-    Term term(String property) {
+    Term term(PropertyDefinition property) {
         return new Term.Context(name, property, value);
     }
 
@@ -73,11 +74,9 @@ public final class Context implements NodeReference {
     }
 
     /**
-     * The node read as a shape, to compare with its properties: {@code p.hobby.eq(user.as(Person_.SHAPE).hobby)}. The
-     * JSON holds the last label only, so follow no relation unless the receiver knows about it. The receiver looks that
-     * label up on the shape of the query, not on this one: compare ids where you can, {@code p.author().eq(user)}.
-     *
-     * <p>To read a property, the context must have a value at that moment, as in the core; the value is not written.
+     * The node read as a shape, for one of its properties: {@code p.hobby.eq(user.as(Person_.SHAPE).hobby)}. The
+     * property can be compared with, be an argument, or be selected when it has one value. A path of two steps has no
+     * form, nor has a condition on a relation of the context.
      */
     public <N extends NodePath<N>> N as(ShapeType<?, N, ?, ?> shape) {
         return shape.node(Route.context(this, shape.definition()));

@@ -82,8 +82,8 @@ abstract class SelectQuery<Q extends SelectQuery<Q, T, N, R>, T, N extends NodeP
         for (Selection item : SortKeys.items((Selection) exclusion)) {
             Route route = SortKeys.route(item);
             if (route == null || route.filter != null) {
-                throw new IllegalArgumentException("minus takes a condition, or plain paths: a filter is "
-                        + "lost here and a computed value has no form. Write the filter as a condition, such as "
+                throw new IllegalArgumentException("minus takes a condition, or plain paths: a filter "
+                        + "has no place here, and a computed value has no form. Write the filter as a condition, such as "
                         + "p.friends().some(f -> …).");
             }
             paths.add(route.selectable());

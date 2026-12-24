@@ -9,9 +9,8 @@ import java.lang.annotation.Target;
 /**
  * Declares that nodes of this shape have no value for a property they would inherit: redeclare its method with this.
  *
- * <p>It only works for a property whose nearest declaration says how many values there can be: one value, or a {@code
- * Set} with a {@link ObjectProperty#maxCount()}. Otherwise the shape keeps accepting values, as in every other implementation,
- * and the compiler warns; {@code @SuppressWarnings("linked")} on the method silences that.
+ * <p>The shape then refuses a value for it, and so does a shape below it that declares the method again without a
+ * {@code maxCount}. A property that needs a value cannot be disallowed.
  */
 @Documented
 @Target(ElementType.METHOD)

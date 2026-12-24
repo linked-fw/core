@@ -157,6 +157,15 @@ final class PropertyOptions {
                     "pattern(" + Source.string(pattern) + ", " + Source.string(flags) + ")",
                     b -> b.pattern(pattern, flags));
         }
+        List<String> languages = given.texts("languageIn");
+        if (given.given().containsKey("languageIn")) {
+            add(
+                    "languageIn("
+                            + String.join(
+                                    ", ", languages.stream().map(Source::string).toList()) + ")",
+                    b -> b.languageIn(languages.toArray(String[]::new)));
+        }
+        stated("uniqueLang", given, Builder::uniqueLang);
         count("minLength", given, Builder::minLength);
         count("maxLength", given, Builder::maxLength);
         for (Limit limit : List.of(

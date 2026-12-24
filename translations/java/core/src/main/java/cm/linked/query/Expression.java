@@ -98,7 +98,7 @@ public abstract class Expression extends Selection.Item {
     @Override
     Field toField() {
         if (route != null) {
-            return new Field(route.selectable(), null, false, null, route.filter, null);
+            return route.field();
         }
         return new Field(null, term(), false, null, null, null);
     }

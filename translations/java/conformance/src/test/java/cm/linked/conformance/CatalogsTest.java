@@ -37,7 +37,7 @@ class CatalogsTest {
 
     @TestFactory
     Stream<DynamicTest> catalogs() {
-        return Contract.nextCases("catalogs").stream()
+        return Contract.casesOf("catalogs").stream()
                 .filter(one -> !one.get("id").textValue().startsWith("catalogs.decode/"))
                 .map(one -> dynamicTest(
                         one.get("id").textValue() + ": " + one.get("title").textValue(), () -> new Run(one).check()));

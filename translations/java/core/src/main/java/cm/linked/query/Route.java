@@ -6,6 +6,7 @@ import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeRegistry;
 import cm.linked.shape.Shape_;
 import cm.linked.wire.PropertyPath;
+import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.SelectModel.Filter;
 import cm.linked.wire.Term;
 import java.util.List;
@@ -63,7 +64,7 @@ public final class Route {
     Route filtered(Term condition, ShapeDefinition scope) {
         if (filter != null) {
             throw new IllegalArgumentException(
-                    "A path takes one filter. Use any, all or none inside it, or filter in a select on the relation.");
+                    "A path takes one filter. Use some, every or none inside it, or filter in a select on the relation.");
         }
         return new Route(path, shape, new Filter(condition, path.length() - 1, scope), context);
     }
@@ -72,7 +73,7 @@ public final class Route {
     <E> Route filteredValue(Function<Term, E> expression, Function<E, ? extends Condition> condition) {
         PropertyPath value = PropertyPath.start();
         Term term = Terms.condition(condition, expression.apply(new Term.Path(value)));
-        return filtered(Scopes.forMember(term, value, true), null);
+        return filtered(Scopes.forMember(term, value), null);
     }
 
     /** The shape a relation says its values have: the value shape, or that of its class; {@code null} without either. */
@@ -106,24 +107,46 @@ public final class Route {
         if (context == null) {
             return new Term.Path(path);
         }
-        if (path.last() == null) {
-            return context.term(null);
+        if (path.length() > 1) {
+            throw new IllegalArgumentException("'" + path.labels() + "' of the context \"" + context.name()
+                    + "\" is more than one step away, and a query can read a context's own properties only. Use a context "
+                    + "of its own for the node in between.");
         }
-        if (context.value().isEmpty()) {
-            throw new IllegalStateException(
-                    "'" + path.labels() + "' of the context \"" + context.name()
-                            + "\" can only be read when the context has a value here: use withValue(…), with a node or a lookup.");
-        }
-        return context.term(path.last().label());
+        return context.term(path.last());
     }
 
-    /** Only what is selected or sorted by keeps a filter in the JSON. */
+    /** The place as a field of a select. */
+    Field field() {
+        if (context == null || path.last() == null) {
+            return new Field(selectable(), null, false, null, filter, null);
+        }
+        return new Field(null, term(), false, null, null, null);
+    }
+
+    /** Refuses a filter where the JSON has no place for one. */
     void checkUnfiltered() {
         if (filter != null) {
-            throw new IllegalArgumentException(
-                    "The filter on '" + path.labels() + "' would be lost: only a path that is "
-                            + "selected or sorted by keeps one. Put it in the condition: some(x -> filter.and(condition)).");
+            throw unusable("here");
         }
+    }
+
+    /** Refuses a filter on an earlier step, where only one on the last has a place. */
+    void checkFilteredLast(String what) {
+        if (filter != null && filter.segment() < path.length() - 1) {
+            throw unusable("before " + what + " of a relation further on");
+        }
+    }
+
+    private IllegalArgumentException unusable(String where) {
+        return new IllegalArgumentException("The filter on '"
+                + String.join(
+                        ".",
+                        path.segments().subList(0, filter.segment() + 1).stream()
+                                .map(PropertyDefinition::label)
+                                .toList())
+                + "' has no place " + where
+                + ": what is selected or sorted by keeps one, and so do some, every, none, eq and size right after it. "
+                + "Put it in the condition: some(x -> filter.and(condition)).");
     }
 
     /** Refuses a set of a context: for its size, extremes and members the core writes the path without the context. */
@@ -139,7 +162,8 @@ public final class Route {
     PropertyPath selectable() {
         if (context != null) {
             throw new IllegalArgumentException("A property of the context \"" + context.name()
-                    + "\" is a value to compare with; it cannot be selected, sorted by or taken away.");
+                    + "\" is a value to compare with, or to select when it has one value at most. It cannot be sorted "
+                    + "by, counted, or lead to a select or to minus.");
         }
         return path;
     }

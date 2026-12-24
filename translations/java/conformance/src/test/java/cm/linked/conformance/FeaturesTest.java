@@ -53,6 +53,7 @@ class FeaturesTest {
             import cm.linked.fixtures.notes.*;
             import cm.linked.fixtures.people.*;
             import cm.linked.graph.*;
+            import cm.linked.ontology.*;
             import cm.linked.query.*;
             import cm.linked.shacl.*;
             import cm.linked.shape.*;
@@ -67,6 +68,10 @@ class FeaturesTest {
                 static final String iri = id;
                 static final String json = "[]";
                 static final String name = "main";
+                static final String url = "https://data.acme.example";
+                static final String token = "secret";
+                static final Map<String, String> map = Map.of();
+                static final Map<String, String> variables = map;
                 static final List<Ref> list = List.of(a, b);
                 static final Fragment card = Person_.select(p -> p.hobby);
                 static final FieldSet names = FieldSet.of(Person_.SHAPE, "name");
@@ -93,8 +98,9 @@ class FeaturesTest {
             }
             Matcher example = code.matcher(row.getValue().example);
             while (example.find()) {
-                String text = example.group(1).replace("(dataset)", "(dataset())");
-                boolean statement = text.endsWith("run()") || text.endsWith("Runnable::run)");
+                String text = example.group(1).replaceAll("\\bdataset\\b(?!\\()", "dataset()");
+                boolean statement =
+                        text.matches(".*(run\\(\\)|Runnable::run\\))|(Prefix\\.(load|add)|LinkedStorage\\.set).*");
                 if (text.startsWith("p.") && text.endsWith(")")) {
                     all.append("void e%d() { show(Person_.select(p -> { show(%s); return p.name; })); }\n"
                             .formatted(found++, text));
@@ -110,7 +116,10 @@ class FeaturesTest {
                 Compiler.compile(Map.of("examples.Examples", all + "}\n")).errors());
     }
 
-    /** The corpus test fails on a case without a query, so a feature with cases is done or that test is red. */
+    /**
+     * The corpus test fails on a case without a query, so a feature of queries or shapes with cases is done. The layers
+     * around them may lack one, and the table says so.
+     */
     @Test
     void hasAKnownStatusAndNamesItsTests() throws IOException {
         List<String> tests;
@@ -121,8 +130,14 @@ class FeaturesTest {
         Map<String, JsonNode> features = Contract.read("features.json").get("features").findParents("id").stream()
                 .collect(Collectors.toMap(one -> one.get("id").textValue(), one -> one));
         rows().forEach((id, row) -> {
-            assertTrue(List.of("done", "todo").contains(row.status), id);
-            assertTrue(features.get(id).get("cases").isEmpty() || row.status.equals("done"), id);
+            assertTrue(List.of("done", "todo", "no").contains(row.status), id);
+            boolean queries = List.of("dsl", "shapes")
+                    .contains(features.get(id).get("layer").textValue());
+            assertTrue(!queries || features.get(id).get("cases").isEmpty() || row.status.equals("done"), id);
+            if (row.tests.equals("—")) {
+                assertEquals("todo", row.status, id);
+                return;
+            }
             for (String test : row.tests.replace("`", "").split(", ")) {
                 assertTrue(tests.contains(test), () -> id + " names " + test);
             }

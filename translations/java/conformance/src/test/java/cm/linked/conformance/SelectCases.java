@@ -100,7 +100,8 @@ final class SelectCases {
                 .query("fieldset", () -> Person_.select(FieldSet.of(Person_.SHAPE, "name", "friends.name")))
                 .query("replaced", () -> names().select(p -> p.hobby))
                 // A second where adds to the first in Java, so this is the query that replacing results in.
-                .query("where-replaced", () -> names().where(p -> p.hobby.eq("Chess")))
+                .query("where-replaced", () -> names().where(p -> p.name.eq("Moa"))
+                        .where(p -> p.hobby.eq("Chess")))
                 .query("everything", () -> names().from("urn:graph:a")
                         .minus(Employee_.SHAPE)
                         .orderBy(p -> p.name)
@@ -120,7 +121,14 @@ final class SelectCases {
                         "unknown-nested",
                         "the model has a member for every property, and no other",
                         "Person_.select(p -> p.bestFriend().nope)",
-                        "cannot find symbol");
+                        "cannot find symbol")
+                .query("where-or", () -> names().where(p -> p.name.eq("Moa"))
+                        .where(p -> p.hobby.eq("Chess").or(p.hobby.eq("Go"))))
+                .query("where-quantifier", () -> names().where(p -> p.name.eq("Semmy"))
+                        .where(p -> p.friends().some(f -> f.name.eq("Jinx"))))
+                .query("where-three", () -> names().where(p -> p.name.eq("Moa"))
+                        .where(p -> p.hobby.eq("Chess"))
+                        .where(p -> p.birthDate.isDefined()));
     }
 
     private static void cast(Cases cases) {
@@ -369,7 +377,31 @@ final class SelectCases {
                         "not-a-condition",
                         "a property is not a condition",
                         "Person_.select(p -> p.friends().where(f -> f.name))",
-                        "StringPath cannot be converted to Condition");
+                        "StringPath cannot be converted to Condition")
+                .query(
+                        "boolean-property",
+                        people(p -> p.friends().where(f -> f.isRealPerson.and(f.name.eq("Moa"))).name))
+                .refused(
+                        "computed",
+                        people(p -> p.hobby.where(h -> h.eq("Go")).strlen().as("len")))
+                .query("count-first-segment", people(p -> p.friends()
+                        .where(f -> f.name.eq("Moa"))
+                        .friends()
+                        .size()))
+                .query(
+                        "count-named",
+                        people(p -> fields(
+                                p.friends().size().as("all"),
+                                p.friends().where(f -> f.name.eq("Moa")).size().as("moas"))))
+                .query("count-second-segment", people(p -> p.bestFriend()
+                        .friends()
+                        .where(f -> f.name.eq("Moa"))
+                        .size()))
+                .query("count-subselect", people(p -> p.friends()
+                        .select(f -> fields(
+                                f.name.as("name"),
+                                f.friends().where(g -> g.name.eq("Moa")).size().as("moas")))))
+                .refused("outer-path", people(p -> p.friends().where(f -> f.name.eq(p.name)).name));
     }
 
     private static void listRefusals(Cases cases) {
@@ -416,7 +448,9 @@ final class SelectCases {
                 .query("inherited", () -> Employee_.select(e -> e.name).minus(e -> fields(e.name, e.hobby)))
                 .query("several", () -> names().minus(Employee_.SHAPE)
                         .minus(p -> p.hobby.eq("Chess"))
-                        .minus(p -> p.friends()));
+                        .minus(p -> p.friends()))
+                .refused("filtered-path", () -> names().minus(p -> p.friends().where(f -> f.hobby.eq("Go"))))
+                .query("size", () -> names().minus(p -> p.friends().size().gt(1)));
     }
 
     private static void nestedPaging(Cases cases) {
@@ -455,7 +489,16 @@ final class SelectCases {
                                         .orderBy(q -> q.name)
                                         .limit(2)))
                         .limit(4)))
-                .query("zero", people(p -> p.friends().select(f -> f.name).limit(0)));
+                .query("zero", people(p -> p.friends().select(f -> f.name).limit(0)))
+                .refused(
+                        "limit-negative",
+                        people(p -> p.friends().select(f -> f.name).limit(-1)))
+                .refused(
+                        "order-outer",
+                        people(p -> p.friends().select(f -> f.name).orderBy(f -> p.name)))
+                .refused(
+                        "order-path",
+                        people(p -> p.friends().select(f -> f.name).orderBy(f -> f.bestFriend().name)));
     }
 
     private static void named(Cases cases) {
@@ -486,7 +529,14 @@ final class SelectCases {
                 .query("offset", () -> names().offset(20))
                 .query("both", () -> names().offset(20).limit(10))
                 .query("zero", () -> names().limit(0).offset(0))
-                .query("last-wins", () -> names().limit(10).limit(3));
+                .query("last-wins", () -> names().limit(10).limit(3))
+                .doesNotCompile(
+                        "limit-fraction",
+                        "a number of nodes is a whole number",
+                        "Person_.select().limit(1.5)",
+                        "possible lossy conversion")
+                .refused("limit-negative", () -> names().limit(-1))
+                .refused("offset-negative", () -> names().offset(-1));
     }
 
     private static void preload(Cases cases) {
@@ -501,7 +551,10 @@ final class SelectCases {
                         .preload("friends", PERSON_CARD)
                         .preload("bestFriend", PERSON_CARD)
                         .select(FieldSet.of(Person_.SHAPE, "name")))
-                .query("builder-alone", () -> Person_.select().preload("bestFriend", PERSON_CARD));
+                .query("builder-alone", () -> Person_.select().preload("bestFriend", PERSON_CARD))
+                .query(
+                        "filtered",
+                        people(p -> p.friends().where(f -> f.hobby.eq("Chess")).preloadFor(PERSON_CARD)));
     }
 
     private static void size(Cases cases) {
@@ -582,7 +635,10 @@ final class SelectCases {
                 .query(
                         "subclass",
                         () -> Employee_.select(
-                                e -> e.bestFriend().select(b -> fields(b.name.as("name"), b.department.as("dept")))));
+                                e -> e.bestFriend().select(b -> fields(b.name.as("name"), b.department.as("dept")))))
+                .refused("outer-computed", people(p -> p.friends()
+                        .select(f -> f.name.concat(p.name).as("both"))))
+                .refused("outer-path", people(p -> p.friends().select(f -> fields(f.name, p.name))));
     }
 
     private static void target(Cases cases) {

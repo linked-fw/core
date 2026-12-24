@@ -23,7 +23,8 @@ public class StringExpression extends ComparableExpression<String, StringExpress
 
     /** The string followed by these: strings, numbers, booleans, dates and expressions. */
     public final StringExpression concat(Object... more) {
-        return wrap(call("CONCAT", Stream.of(more).map(Terms::of).toList()));
+        return wrap(call(
+                "CONCAT", Stream.of(more).map(one -> Terms.argument(this, one)).toList()));
     }
 
     /** Whether this text occurs in the string. */

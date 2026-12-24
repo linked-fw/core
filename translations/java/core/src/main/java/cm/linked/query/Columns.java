@@ -91,22 +91,20 @@ final class Columns {
                 : new Values(((Values) key).property, false);
     }
 
-    /** A count is always there. The smallest and the largest value of a property have its datatype. */
+    /** A count is always there. The smallest and the largest value of a property, and one of a context, have its datatype. */
     private static Column computed(Term value) {
-        if (value instanceof Term.Aggregate count && count.name().equals("count")) {
-            return new Size();
+        PropertyDefinition property = null;
+        if (value instanceof Term.Context context) {
+            property = context.property();
+        } else if (value instanceof Term.Aggregate aggregate) {
+            if (aggregate.name().equals("count")) {
+                return new Size();
+            }
+            property = Set.of("min", "max").contains(aggregate.name()) && aggregate.argument() instanceof Term.Path path
+                    ? path.path().last()
+                    : null;
         }
-        boolean ofProperty = value instanceof Term.Aggregate aggregate
-                && Set.of("min", "max").contains(aggregate.name())
-                && aggregate.argument() instanceof Term.Path path
-                && path.path().last() != null;
-        return new Computed(
-                ofProperty
-                        ? ((Term.Path) ((Term.Aggregate) value).argument())
-                                .path()
-                                .last()
-                                .datatype()
-                        : null);
+        return new Computed(property == null ? null : property.datatype());
     }
 
     /** What comes back of a write: what was given. */
@@ -211,15 +209,7 @@ final class Columns {
         }
         if (field.selection() != null) {
             Columns nested = row.through(last, field.selection().shape());
-            for (Field one : field.selection().fields()) {
-                if (one.value() != null) {
-                    // The core puts it in the row around this one, where it holds the value of any one of the nodes.
-                    throw new UnsupportedOperationException("The computed value \""
-                            + (one.name() == null ? "expr" : one.name()) + "\" is inside the select of '" + last.label()
-                            + "', and answers do not say which node it is of. Select what it is computed from.");
-                }
-                nested.add(one);
-            }
+            field.selection().fields().forEach(nested::add);
             return;
         }
         Column column = column(last, row.shape);

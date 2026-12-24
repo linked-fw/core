@@ -145,7 +145,7 @@ public final class Encoder {
             json.put("mode", mutation.mode());
         }
         if (mutation.data() != null) {
-            json.put("data", description(mutation.data()));
+            json.put("data", description(mutation.data(), mutation.shape()));
         }
         if (mutation.targetId() != null) {
             json.put("targetId", nodeId(mutation.targetId(), false));
@@ -303,7 +303,7 @@ public final class Encoder {
 
     private static Object field(Field field, ShapeDefinition shape) {
         if (field.value() != null) {
-            Map<String, Object> json = object("value", value(field.value(), null));
+            Map<String, Object> json = object("value", value(field.value(), shape));
             putIfSet(json, "customKey", field.name());
             return json;
         }
@@ -356,7 +356,7 @@ public final class Encoder {
 
     private static Object sortKey(SortKey key, ShapeDefinition shape) {
         if (key.value() != null) {
-            return object("value", value(key.value(), null), "direction", key.direction());
+            return object("value", value(key.value(), shape), "direction", key.direction());
         }
         String path = key.path().labelsFrom(shape);
         if (key.filter() == null) {
@@ -370,7 +370,7 @@ public final class Encoder {
     /**
      * An expression as a value.
      *
-     * @param shape the shape that paths start from, or {@code null} to write them without casts
+     * @param shape the shape that paths start from
      */
     private static Object value(Term term, ShapeDefinition shape) {
         if (term instanceof Term.Value plain) {
@@ -380,18 +380,21 @@ public final class Encoder {
         } else if (term instanceof Term.Context context) {
             if (FILLING.get() != null) {
                 if (context.property() != null) {
-                    throw new UnsupportedOperationException("This query reads \"" + context.property()
-                            + "\" of the query context \"" + context.name()
-                            + "\", which a data server cannot do: its contexts are its own. Read the value first and "
-                            + "use it in the query.");
+                    throw new UnsupportedOperationException(
+                            "This query reads \"" + context.property().label()
+                                    + "\" of the query context \"" + context.name()
+                                    + "\", which a data server cannot do: its contexts are its own. Read the value first and "
+                                    + "use it in the query.");
                 }
                 return object("@id", filledIn(context.name(), context.value(), false));
             }
             Map<String, Object> json = object("@ctx", context.name());
-            putIfSet(json, "@path", context.property());
+            if (context.property() != null) {
+                json.put("@path", PropertyPath.SELF.then(context.property()).labelsFrom(shape));
+            }
             return json;
         } else if (term instanceof Term.Path path) {
-            return object("@path", path(path.path(), shape));
+            return object("@path", path.path().labelsFrom(shape));
         } else if (term instanceof Term.Binary binary) {
             return List.of(binary.operator(), value(binary.left(), shape), value(binary.right(), shape));
         } else if (term instanceof Term.In in) {
@@ -410,31 +413,37 @@ public final class Encoder {
         throw new IllegalArgumentException("A condition on the members of a set is no value: use it in where.");
     }
 
-    private static String path(PropertyPath path, ShapeDefinition shape) {
-        return shape == null ? path.labels() : path.labelsFrom(shape);
-    }
-
     /** An expression as a condition: an object where the format has one, otherwise the form of a value. */
     private static Object condition(Term term, ShapeDefinition shape) {
         if (term instanceof Term.Binary binary) {
             return binary(binary, shape);
         } else if (term instanceof Term.Not not) {
-            return object("not", condition(not.condition(), shape));
+            return isBare(not.condition()) ? value(not, shape) : object("not", condition(not.condition(), shape));
         } else if (term instanceof Term.In in && in.value() instanceof Term.Path path) {
             List<Object> members =
                     in.members().stream().map(member -> value(member, shape)).toList();
-            return object(path(path.path(), shape), object(in.negated() ? "notOneOf" : "oneOf", members));
+            return object(path.path().labelsFrom(shape), object(in.negated() ? "notOneOf" : "oneOf", members));
         } else if (term instanceof Term.Quantifier quantifier) {
             return quantifier(quantifier, shape);
+        } else if (isBare(term)) {
+            return List.of("and", value(term, shape));
         } else if (term instanceof Term.Chain chain) {
             return object(chain.operator(), List.of(condition(chain.left(), shape), condition(chain.right(), shape)));
         }
         return value(term, shape);
     }
 
+    /** Whether a term is a boolean alone. A condition with one takes the form of a value, as an object needs a comparison. */
+    private static boolean isBare(Term term) {
+        return term instanceof Term.Path || term instanceof Term.Context;
+    }
+
     private static Object binary(Term.Binary binary, ShapeDefinition shape) {
         String operator = binary.operator();
         if (operator.equals("and") || operator.equals("or")) {
+            if (isBare(binary.left()) || isBare(binary.right())) {
+                return value(binary, shape);
+            }
             Object left = condition(binary.left(), shape);
             Object right = condition(binary.right(), shape);
             Map<String, Object> merged = operator.equals("and") ? merge(left, right) : null;
@@ -442,7 +451,7 @@ public final class Encoder {
         }
         if (COMPARISONS.contains(operator) && binary.left() instanceof Term.Path path) {
             Object right = value(binary.right(), shape);
-            return object(path(path.path(), shape), operator.equals("=") ? right : object(operator, right));
+            return object(path.path().labelsFrom(shape), operator.equals("=") ? right : object(operator, right));
         }
         return value(binary, shape);
     }
@@ -478,17 +487,21 @@ public final class Encoder {
         return object(key, condition(predicate, quantifier.memberShape()));
     }
 
-    private static Object data(Data data) {
+    private static Object data(Data data, ShapeDefinition read) {
         if (data instanceof Data.Single single) {
-            return value(single.term(), null);
+            return value(single.term(), read);
         } else if (data instanceof Data.Description description) {
-            return description(description);
+            return description(description, read);
         } else if (data instanceof Data.Items items) {
-            return object("@list", items.items().stream().map(Encoder::data).toList());
+            return object(
+                    "@list",
+                    items.items().stream().map(item -> data(item, read)).toList());
         } else if (data instanceof Data.Change change) {
             Map<String, Object> json = new LinkedHashMap<>();
             if (change.added() != null) {
-                json.put("@add", change.added().stream().map(Encoder::data).toList());
+                json.put(
+                        "@add",
+                        change.added().stream().map(item -> data(item, read)).toList());
             }
             if (change.removed() != null) {
                 json.put("@remove", change.removed().stream().map(Supplier::get).toList());
@@ -501,8 +514,10 @@ public final class Encoder {
     /**
      * A described node. The last value is not nested in the program, only in the JSON, so that a list spelled out cell by
      * cell can have any length.
+     *
+     * @param read the shape that expressions read the present node as
      */
-    private static Map<String, Object> description(Data.Description described) {
+    private static Map<String, Object> description(Data.Description described, ShapeDefinition read) {
         Map<String, Object> first = new LinkedHashMap<>();
         Map<String, Object> json = first;
         Data.Description next = described;
@@ -522,7 +537,7 @@ public final class Encoder {
                     json.put(property.getKey(), last);
                     next = nested;
                 } else {
-                    json.put(property.getKey(), data(property.getValue()));
+                    json.put(property.getKey(), data(property.getValue(), read));
                 }
             }
             json = last;
@@ -530,8 +545,10 @@ public final class Encoder {
         return first;
     }
 
-    /** Which of min and max a select computes, in its fields or its condition. Sorting, filters and preloads do not count. */
-    /** Which of {@code min} and {@code max} a query uses. */
+    /**
+     * Which of {@code min} and {@code max} a query computes, in its fields or its condition. Sorting, filters and
+     * preloads do not count.
+     */
     public static List<String> extremes(SelectModel query, Term having) {
         Set<String> found = new HashSet<>();
         if (query.fields() != null) {

@@ -26,12 +26,12 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         this.route = route;
     }
 
-    /** Whether some member meets a condition. */
+    /** Whether some member meets a condition. A {@link #where} right before it holds for the member too. */
     public final SetCondition some(Function<? super N, ? extends Condition> condition) {
         return quantified(condition, UnaryOperator.identity(), false);
     }
 
-    /** Whether every member meets a condition. */
+    /** Whether every member meets a condition: after a {@link #where}, every one that it keeps. */
     public final SetCondition every(Function<? super N, ? extends Condition> condition) {
         return quantified(
                 condition,
@@ -41,7 +41,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
                 true);
     }
 
-    /** Whether no member meets a condition. */
+    /** Whether no member meets a condition: after a {@link #where}, none that it keeps. */
     public final SetCondition none(Function<? super N, ? extends Condition> condition) {
         return quantified(condition, UnaryOperator.identity(), true);
     }
@@ -49,12 +49,14 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     /** Whether this node is in the set. */
     public final SetCondition eq(NodeReference node) {
         Ids.checkShape(route.shape, node, "This comparison");
-        Term isNode = new Term.Binary("=", new Term.Path(PropertyPath.SELF), Terms.of(node));
-        return new SetCondition(quantifier(PropertyPath.SELF, isNode, false));
+        return new SetCondition(
+                quantifier(new Term.Binary("=", new Term.Path(PropertyPath.SELF), Terms.of(node)), false));
     }
 
-    /** The number of members. Selected, it counts all of them: the JSON has no place for a {@link #where}
-     * before it. In a condition or a computation such a filter is refused. */
+    /**
+     * The number of members. Selected, it counts those that a {@link #where} before it keeps. In a condition or a
+     * computation there is no place for such a filter, and it is refused.
+     */
     public final SizeExpression size() {
         return new SizeExpression(route);
     }
@@ -79,10 +81,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
 
     /** What to read of each member: {@code p.friends().select(f -> fields(f.name, f.hobby))}. */
     public final SubSelect<N> select(Function<? super N, ? extends Selection> selection) {
-        return new SubSelect<>(
-                route,
-                this::member,
-                Fields.nested(Checks.<N, Selection>call(selection, member(Route.start(route.shape)), "The selection")));
+        return new SubSelect<>(route, this::member, SubSelect.fields(route.shape, this::member, selection));
     }
 
     /** Every property of the members' shape. */
@@ -96,23 +95,25 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     }
 
     private Term predicate(Function<? super N, ? extends Condition> condition, Route member) {
-        return Depth.guard(() -> Scopes.forMember(Terms.condition(condition, member(member)), member.path, false));
+        return Depth.guard(() -> Scopes.forMember(Terms.condition(condition, member(member)), member.path));
     }
 
     private SetCondition quantified(
             Function<? super N, ? extends Condition> condition, UnaryOperator<Term> form, boolean negated) {
         return Depth.guard(() -> {
             Route member = Route.start(route.shape);
-            return new SetCondition(quantifier(member.path, form.apply(predicate(condition, member)), negated));
+            return new SetCondition(quantifier(form.apply(predicate(condition, member)), negated));
         });
     }
 
-    private Term quantifier(PropertyPath member, Term predicate, boolean negated) {
-        route.checkUnfiltered();
+    private Term quantifier(Term predicate, boolean negated) {
+        route.checkFilteredLast("a condition on the members");
         route.checkSubject();
+        // The filter is a part of the condition: every one that it keeps meets p when none is kept and does not meet p.
+        Term whole = route.filter == null ? predicate : Terms.both(route.filter.condition(), predicate);
         ShapeDefinition declared = Route.declaredShape(route.path.last());
         boolean cast = declared == null || !route.shape.id().equals(declared.id());
-        return new Term.Quantifier(route.path, cast ? route.shape : null, route.shape, member, predicate, negated);
+        return new Term.Quantifier(route.path, cast ? route.shape : null, route.shape, whole, negated);
     }
 
     @Override

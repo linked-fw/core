@@ -13,6 +13,7 @@ import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.AnyExpression;
 import cm.linked.query.BooleanExpression;
+import cm.linked.query.Context;
 import cm.linked.query.Expr;
 import cm.linked.query.Order;
 import cm.linked.query.Query;
@@ -153,7 +154,11 @@ final class GroupCases {
                         .groupBy("hobby")
                         .having("last", l -> l.lt(Instant.parse("2020-01-01T00:00:00Z")))
                         .orderBy("last")
-                        .limit(10));
+                        .limit(10))
+                .query("context", () -> Person_.select(
+                                p -> fields(p.hobby.as("hobby"), Expr.count().as("n")))
+                        .where(p -> p.bestFriend().eq(Context.named("user")))
+                        .groupBy("hobby"));
     }
 
     private static void refusals(Cases cases) {

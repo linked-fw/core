@@ -216,17 +216,7 @@ class QueryTest {
     void refusesWhatWouldBeLost() {
         assertTrue(message(IllegalArgumentException.class, () -> Person_.select()
                         .minus(p -> p.friends().where(f -> f.name.eq("Moa")).name))
-                .contains("some("));
-        for (Function<Person_.NodeSet, Condition> lost : List.<Function<Person_.NodeSet, Condition>>of(
-                moas -> moas.some(f -> f.hobby.eq("Go")),
-                moas -> moas.eq(Ref.of("urn:p1")),
-                moas -> moas.size().gt(1),
-                moas -> moas.hobby.eq("Go"),
-                moas -> moas.hobby.max().eq("Go"))) {
-            assertTrue(message(IllegalArgumentException.class, () -> Person_.select()
-                            .where(p -> lost.apply(p.friends().where(f -> f.name.eq("Moa")))))
-                    .contains("would be lost"));
-        }
+                .contains("has no place"));
         assertTrue(message(
                         IllegalArgumentException.class,
                         () -> Person_.select(
@@ -322,9 +312,10 @@ class QueryTest {
         Context nobody = Context.named("user");
         SelectOne<Person, Person_.Node> none = Person_.select().forId((String) null);
         assertFalse(none.forId(nobody).toJson().contains("nullSubject"));
-        assertTrue(none.forId(nobody.withValue(Ref.of("urn:a"))).toJson().contains("\"nullSubject\":true"));
-        assertTrue(none.forId("urn:a").toJson().contains("\"nullSubject\":true"));
-        assertTrue(none.forAll().toJson().contains("\"nullSubject\":true"));
+        assertFalse(none.forId(nobody.withValue(Ref.of("urn:a"))).toJson().contains("nullSubject"));
+        assertFalse(none.forId("urn:a").toJson().contains("nullSubject"));
+        assertFalse(none.forIds("urn:a").toJson().contains("nullSubject"));
+        assertFalse(none.forAll().toJson().contains("nullSubject"));
         assertFalse(none.forId(nobody).forId("urn:a").toJson().contains("nullSubject"));
         assertTrue(Person_.select().one().limit(5).toJson().endsWith("\"limit\":5,\"one\":true}"));
         String several = Person_.select().one().forIds("urn:a").toJson();

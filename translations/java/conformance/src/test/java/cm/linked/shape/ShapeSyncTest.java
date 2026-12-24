@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import cm.linked.Prefix;
+import cm.linked.UnknownPrefixException;
 import cm.linked.fixtures.FakeDataset;
 import cm.linked.shape.ShapeSync.OrphanScope;
 import cm.linked.shape.ShapeSync.Task;
@@ -59,6 +61,46 @@ class ShapeSyncTest {
         assertTrue(message.contains("annotation processor"), message);
         assertThrows(IllegalStateException.class, () -> sync.forced().all());
         assertEquals(List.of(), store.sent);
+    }
+
+    /** The delete goes first, so nothing may be sent when the create cannot follow. */
+    @Test
+    void keepsTheStoredShapeWhenTheNewOneCannotBeWritten() {
+        ShapeDefinition broken = ShapeDefinition.builder(ACME, "Broken")
+                .parent(Shape_.SHAPE.definition())
+                .property(PropertyDefinition.literal("a")
+                        .path("https://acme.example/a")
+                        .order(1.5))
+                .build();
+        FakeDataset store = store("[]");
+        ShapeSync sync = ShapeSync.to(store, new ShapeRegistry().register(broken));
+        List<Task> all = sync.all();
+        for (Task task : List.of(sync.one(broken.id()), sync.forced().one(broken.id()), all.get(all.size() - 1))) {
+            String message =
+                    assertThrows(IllegalArgumentException.class, task::run).getMessage();
+            assertTrue(message.contains(broken.id()) && message.contains("order"), message);
+        }
+        assertEquals(2, store.sent.size(), store.sent::toString);
+        assertTrue(store.sent.stream().noneMatch(query -> query.contains("\"op\"")), store.sent::toString);
+    }
+
+    /** What is between angle brackets is an IRI, even one that starts like a prefixed name. */
+    @Test
+    void writesOutThePrefixesOfPaths() {
+        Prefix.add("sync", "https://acme.example/");
+        String turtle = new ShapeTurtle().write(prefixed("sync:a/^(sync:b|<sync:c>)"));
+        assertTrue(turtle.contains("<https://acme.example/a>"), turtle);
+        assertTrue(turtle.contains("<https://acme.example/b>"), turtle);
+        assertTrue(turtle.contains("<sync:c>"), turtle);
+        assertThrows(UnknownPrefixException.class, () -> ShapeHash.of(prefixed("unknown:a")));
+        assertThrows(UnknownPrefixException.class, () -> new ShapeTurtle().write(prefixed("unknown:a")));
+    }
+
+    private static ShapeDefinition prefixed(String path) {
+        return ShapeDefinition.builder(ACME, "Prefixed")
+                .parent(Shape_.SHAPE.definition())
+                .property(PropertyDefinition.literal("a").path(path))
+                .build();
     }
 
     @Test

@@ -67,7 +67,7 @@ class RoutingTest {
 
     @TestFactory
     Stream<DynamicTest> sendsEachQueryToItsStore() {
-        return Contract.nextCases("routing").stream()
+        return Contract.casesOf("routing").stream()
                 .map(one -> dynamicTest(
                         one.get("id").textValue() + ": " + one.get("title").textValue(), () -> new Run(one).check()));
     }

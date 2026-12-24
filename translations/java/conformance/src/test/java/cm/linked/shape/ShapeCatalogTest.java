@@ -81,7 +81,7 @@ class ShapeCatalogTest {
     void readsEveryFormOfPath() {
         String[][] forms = {
             {"\"ex:a/ex:b\"", "ex:a/ex:b"},
-            {"{\"seq\":[\"ex:a\",{\"inv\":{\"id\":\"ex:b\"}}]}", "ex:a/^ex:b"},
+            {"{\"seq\":[\"ex:a\",{\"inv\":{\"id\":\"ex:b\"}}]}", "ex:a/^<ex:b>"},
             {
                 "{\"alt\":[{\"zeroOrMore\":\"ex:a\"},{\"oneOrMore\":\"ex:b\"},{\"zeroOrOne\":\"ex:c\"}]}",
                 "ex:a*|ex:b+|ex:c?"
@@ -131,15 +131,25 @@ class ShapeCatalogTest {
                 .toJson()));
     }
 
+    /** Its IRI says where its data is, whoever reads the shape from what. */
     @Test
-    void theRegistryAndTheRoutesTakeNoShapeOfACatalog() {
+    void theRoutesKnowAShapeByItsIri() {
+        FakeDataset tasks = FakeDataset.answering("[]");
+        LinkedStorage.setDatasetForShapes(tasks, MAIN.shape(TASK));
+        try {
+            assertSame(
+                    tasks, LinkedStorage.getDatasetForShapeClass(MAIN.find(TASK).orElseThrow()));
+        } finally {
+            LinkedStorage.unsetDatasetForShape(TASK);
+        }
+    }
+
+    @Test
+    void theRegistryTakesNoShapeOfACatalog() {
         ShapeDefinition task = MAIN.find(TASK).orElseThrow();
         assertSame(MAIN, task.catalog());
         assertNull(Person_.SHAPE.definition().catalog());
         assertThrows(IllegalArgumentException.class, () -> new ShapeRegistry().register(task));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> LinkedStorage.setDatasetForShapes(FakeDataset.answering("[]"), task));
         assertThrows(
                 IllegalStateException.class,
                 () -> ShapeCatalog.withShapeCatalog(MAIN, () -> ShapeSync.to(FakeDataset.answering("[]"))));

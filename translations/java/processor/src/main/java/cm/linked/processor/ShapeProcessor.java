@@ -99,7 +99,6 @@ public final class ShapeProcessor extends AbstractProcessor {
         try {
             ShapeModel shape = reader.read(type);
             reader.checkValueShapes(shape);
-            warnAboutValues(shape);
             ModelNames.check(shape);
             boolean discovered =
                     !Annotations.find(type, Annotations.LINKED_SHAPE).denies("discovered");
@@ -152,25 +151,6 @@ public final class ShapeProcessor extends AbstractProcessor {
                     shape.type(),
                     "The shape " + other.getQualifiedName() + " has the IRI " + iri + " too. Give one of them another "
                             + "name: @LinkedShape(name = \"…\").");
-        }
-    }
-
-    /** Warns about a property that is disallowed and still takes values, because nothing says how many it has. */
-    private void warnAboutValues(ShapeModel shape) {
-        for (PropertyModel property : shape.properties()) {
-            Integer most = shape.definition().property(property.label()).maxCount();
-            SuppressWarnings silenced = property.method().getAnnotation(SuppressWarnings.class);
-            if (property.disallowed()
-                    && !Integer.valueOf(0).equals(most)
-                    && (silenced == null || !List.of(silenced.value()).contains("linked"))) {
-                processingEnv
-                        .getMessager()
-                        .printMessage(
-                                Diagnostic.Kind.WARNING,
-                                "@Disallowed does nothing here: the declaration of '" + property.label()
-                                        + "' that this one inherits from states no maxCount. Give it one.",
-                                property.method());
-            }
         }
     }
 

@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
-import org.junit.jupiter.api.Assumptions;
 
 /** The files of the wire contract. Only assertions read them. */
 final class Contract {
@@ -62,23 +61,9 @@ final class Contract {
         return raw(FOLDER, "shapes");
     }
 
-    /**
-     * The cases of an area that the pinned contract does not have yet, from the copy that {@code
-     * LINKED_CONTRACT_NEXT_DIR} names. Without that variable the tests of these areas do not run.
-     */
-    static List<JsonNode> nextCases(String area) {
-        return raw(nextFolder(), area);
-    }
-
-    /** A file of the contract that the pinned one does not have yet. */
-    static JsonNode next(String file) {
-        return read(nextFolder().resolve(file));
-    }
-
-    private static Path nextFolder() {
-        String folder = System.getenv("LINKED_CONTRACT_NEXT_DIR");
-        Assumptions.assumeTrue(folder != null, "LINKED_CONTRACT_NEXT_DIR is not set");
-        return Path.of(folder);
+    /** Every case of another area, as it is in the files. */
+    static List<JsonNode> casesOf(String area) {
+        return raw(FOLDER, area);
     }
 
     static JsonNode parse(String json) {

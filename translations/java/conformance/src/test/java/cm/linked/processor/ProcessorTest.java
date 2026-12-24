@@ -1,7 +1,6 @@
 package cm.linked.processor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -199,10 +198,10 @@ class ProcessorTest {
         assertNotEquals(errors.get(0).message(), errors.get(1).message());
     }
 
-    /** As in every other implementation, disallowing only works where the inherited property says how many it takes. */
+    /** It does not matter what the inherited property says about how many values it takes. */
     @Test
-    void warnsWhenDisallowingDoesNothing() {
-        String shapes =
+    void disallowsAnyInheritedProperty() {
+        Compiler.Result result = compile(
                 """
                 @LinkedShape interface Old extends Shape {
                     @LiteralProperty(path = "https://acme.example/n") Set<String> notes();
@@ -210,18 +209,15 @@ class ProcessorTest {
                     @LiteralProperty(path = "https://acme.example/o") String one();
                 }
                 @LinkedShape interface New extends Old {
-                    @Override @Disallowed %s Set<String> notes();
+                    @Override @Disallowed Set<String> notes();
                     @Override @Disallowed Set<String> marks();
                     @Override @Disallowed String one();
                 }
-                """;
-        List<Problem> problems = compile(shapes.formatted("")).problems();
-        assertEquals(1, problems.size(), problems::toString);
-        assertTrue(problems.get(0).message().contains("'notes'"), problems::toString);
-        assertFalse(problems.get(0).error());
-        assertEquals(
-                List.of(),
-                compile(shapes.formatted("@SuppressWarnings(\"linked\")")).problems());
+                @LinkedShape interface Newer extends New {
+                    @Override @LiteralProperty(path = "https://acme.example/o", maxLength = 3) String one();
+                }
+                """);
+        assertEquals(List.of(), result.problems());
     }
 
     @ParameterizedTest

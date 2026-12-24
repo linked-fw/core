@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DynamicContainer.dynamicContainer;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
+import cm.linked.Prefix;
 import cm.linked.conformance.Cases.DoesNotCompile;
 import cm.linked.conformance.ShapeLayer.Hash;
 import cm.linked.conformance.ShapeLayer.Result;
@@ -41,6 +42,10 @@ class ShapeLayerTest {
 
     @TestFactory
     Stream<DynamicNode> doesTheSame() {
+        Contract.read("shapes.json")
+                .get("prefixes")
+                .properties()
+                .forEach(one -> Prefix.add(one.getKey(), one.getValue().textValue()));
         Map<String, List<JsonNode>> features = Contract.shapeCases().stream()
                 .collect(Collectors.groupingBy(
                         one -> one.get("id").textValue().split("/")[0], LinkedHashMap::new, Collectors.toList()));

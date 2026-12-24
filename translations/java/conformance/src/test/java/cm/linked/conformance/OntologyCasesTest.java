@@ -52,7 +52,7 @@ class OntologyCasesTest {
 
     @TestFactory
     Stream<DynamicTest> vocabularies() {
-        JsonNode file = Contract.next("ontologies.json");
+        JsonNode file = Contract.read("ontologies.json");
         return StreamSupport.stream(file.get("vocabularies").spliterator(), false)
                 .map(vocabulary -> dynamicTest(vocabulary.get("name").textValue(), () -> {
                     Map<String, String> expected = new TreeMap<>();
@@ -71,7 +71,7 @@ class OntologyCasesTest {
     @Test
     void graphs() {
         Map<String, String> expected = new TreeMap<>();
-        Contract.next("ontologies.json")
+        Contract.read("ontologies.json")
                 .get("graphs")
                 .forEach(graph -> expected.put(
                         javaName(graph.get("name").textValue()),
@@ -215,7 +215,7 @@ class OntologyCasesTest {
     }
 
     private static Stream<DynamicTest> cases(String start, Consumer<JsonNode> check) {
-        return Contract.nextCases("ontologies").stream()
+        return Contract.casesOf("ontologies").stream()
                 .filter(one -> one.get("id").textValue().startsWith(start))
                 .filter(one -> !one.path("untyped").booleanValue())
                 .map(one -> dynamicTest(

@@ -298,7 +298,8 @@ Person_.select(p -> p.name).forId("acme:moa");
 ```
 
 An id given as a text, `forId("acme:moa")`, may use a prefix. Ids inside data may not: `ref(…)` takes a full IRI, and
-`iri(…)` also a prefixed name.
+`iri(…)` also a prefixed name. A prefixed name in the `path` of a property is written out when the shape is stored or
+printed, so load the prefixes before that: one that is not known is refused.
 
 ## Shapes
 
@@ -603,9 +604,15 @@ Person_.select().where(p -> p.knows().every(f -> f.name.eq("Moa").or(f.name.eq("
 Person_.select().where(p -> p.knows().none(f -> f.hobby.eq("Chess")));
 ```
 
-**Inside `some`, `every`, `none` and `where`, every path starts at the member.** `p.knows().some(f -> f.name.eq(p.name))`
-compares the name of the friend with itself. A select sends it like that, as the TypeScript library does; an update or a
-delete refuses it.
+A `where` right before them counts too: the members it keeps are those that are looked at.
+
+```java
+Person_.select().where(p -> p.knows().where(f -> f.hobby.eq("Chess")).every(f -> f.name.eq("Moa")));
+Person_.select().where(p -> p.knows().size().gt(p.nickNames.size()));
+```
+
+**Inside `some`, `every`, `none`, `where` and `select`, every path starts at the member.** A path of the outer node,
+`p.knows().some(f -> f.name.eq(p.name))`, has no form in the JSON and is refused.
 
 #### Missing values in a condition
 
@@ -768,8 +775,9 @@ name. The lookup is done on the thread that calls `exec` or `execAsync`. **Witho
 not ready then: a select of a list gives `null`, not an empty list, one of a node gives an empty `Optional`, and a write fails with an
 `UnresolvedContextException`, as does a `count` or `exists` with the context in its condition.
 
-**A data server does not read a property of a context**, as in the last line above, so a `RemoteDataset` refuses that. Read the
-value first, and compare with it.
+A property of a context can be compared with, be an argument, or be selected when it has one value. It needs no value to be
+written, only the shape, and it is one step away: `user.as(Person_.SHAPE).bestFriend().name` is refused. **A data server does
+not read it**, so a `RemoteDataset` refuses such a query. Read the value first, and compare with that.
 
 #### Preload
 
@@ -830,9 +838,9 @@ Shape_.delete(ref("https://acme.example/moa"));                          // what
 | `p.knows.name`, `p.name()` | `p.knows().name`, `p.name` | A relation is a method, a literal or a list a field. |
 | `p.name == "Moa"`, `p.name.equals("Moa")` | `p.name.eq("Moa")` | Java compares the path itself; the first two give a `boolean`, which is no condition. |
 | `a && b`, `!a` | `a.and(b)`, `a.not()` or `not(a)` | The same. |
-| `.where(p -> p.isRealPerson)` | `p.isRealPerson.eq(true)` | A boolean alone has no form in the JSON everywhere. |
+| `.where(p -> p.isRealPerson)` | `p.isRealPerson.eq(true)` | A boolean is no condition by itself. `p.isRealPerson.not()` and `p.isRealPerson.and(…)` are. |
 | `p.name.eq("Dr. " + p.hobby)` | `p.name.eq(concat("Dr. ", p.hobby))` | A query cannot read a value while it is built. |
-| `p.knows().where(…).size().gt(2)` | `some`, `every` or `none` with the condition | Only what is selected or sorted by keeps a filter. |
+| `p.knows().where(…).size().gt(2)` | `p.knows().some(…)`, or select the size | A filtered size can be selected, and has no form in a condition. |
 | `Person_.select().where(p -> p.eq(ref))` | `Person_.select().forId(ref)` | `forId` gives one node, `forIds` several. |
 | `forId("moa")` | `forId("https://acme.example/moa")` | An id is an IRI, or a prefixed name of a loaded prefix. |
 

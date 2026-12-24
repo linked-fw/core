@@ -157,7 +157,11 @@ final class WhereCases {
                 .query("double-not", people(p -> p.name.eq("Moa").not().not()))
                 .query("boolean-property", people(p -> p.isRealPerson.and(p.name.eq("Moa"))))
                 .query("boolean-property-not", people(p -> p.isRealPerson.not()))
-                .query("boolean-property-or", people(p -> p.isRealPerson.or(p.name.eq("Moa"))));
+                .query("boolean-property-or", people(p -> p.isRealPerson.or(p.name.eq("Moa"))))
+                .query("boolean-property-nested", people(p -> p.isRealPerson
+                        .and(p.name.eq("Semmy"))
+                        .or(p.hobby.eq("Chess").and(p.name.eq("Jinx")))))
+                .query("boolean-property-not-and", people(p -> p.name.eq("Moa").and(p.isRealPerson.not())));
     }
 
     private static void oneOf(Cases cases) {
@@ -220,7 +224,24 @@ final class WhereCases {
                 .query("nested", people(p -> p.bestFriend().friends().size().gt(1)))
                 .query("in-quantifier", people(p -> p.friends()
                         .some(f -> f.friends().size().gt(1))))
-                .query("and", people(p -> p.friends().size().gt(1).and(p.name.eq("Moa"))));
+                .query("and", people(p -> p.friends().size().gt(1).and(p.name.eq("Moa"))))
+                .query("against-property", metrics(m -> m.scores.size().gt(m.count)))
+                .query("argument", metrics(m -> m.count.gt(m.scores.size())))
+                .query("argument-equals", metrics(m -> m.count.eq(m.scores.size())))
+                .refused(
+                        "filtered",
+                        people(p ->
+                                p.friends().where(f -> f.name.eq("Moa")).size().gt(1)))
+                .query(
+                        "in-filter",
+                        () -> Person_.select(
+                                p -> p.friends().where(f -> f.friends().size().gt(1)).name))
+                .query("not", people(p -> p.friends().size().gt(1).not()))
+                .query("not-one-of", people(p -> p.friends().size().notOneOf(1, 2)))
+                .query("one-of", people(p -> p.friends().size().oneOf(1, 2)))
+                .query("second", people(p -> p.name.eq("Semmy")
+                        .and(p.friends().size().gt(1))))
+                .query("two-sizes", people(p -> p.friends().size().gt(p.nickNames.size())));
     }
 
     private static void specialLabels(Cases cases) {
@@ -299,7 +320,7 @@ final class WhereCases {
                 .query("member-one-of", people(p -> p.friends().some(f -> f.oneOf(entity("p2"), entity("p3")))))
                 .query("member-defined", people(p -> p.friends().every(f -> f.hobby.isDefined())))
                 .query("comparison", people(p -> p.friends().some(f -> f.birthDate.lt(IN_2000))))
-                .query("outer-path", people(p -> p.friends().some(f -> f.name.eq(p.bestFriend().name))))
+                .refused("outer-path", people(p -> p.friends().some(f -> f.name.eq(p.bestFriend().name))))
                 .query("two-of-the-member", people(p -> p.friends()
                         .some(f -> f.name.eq("Moa").and(f.name.eq(f.hobby)))))
                 .query(
@@ -323,7 +344,27 @@ final class WhereCases {
                         "not-a-condition",
                         "a property is not a condition",
                         "Person_.select(p -> p.name).where(p -> p.friends().some(f -> f.name))",
-                        "StringPath cannot be converted to Condition");
+                        "StringPath cannot be converted to Condition")
+                .query("boolean-property", people(p -> p.friends().some(f -> f.isRealPerson.and(f.name.eq("Moa")))))
+                .query("boolean-property-every", people(p -> p.friends().none(f -> f.isRealPerson.not())))
+                .query("filtered-cast", people(p -> p.pets()
+                        .as(Dog_.SHAPE)
+                        .where(d -> d.guardDogLevel.gt(1))
+                        .some(d -> d.bestFriend().isDefined())))
+                .refused(
+                        "filtered-earlier",
+                        people(p -> chessFriends(p).friends().some(f -> f.name.eq("Moa"))))
+                .query("filtered-equals", people(p -> chessFriends(p).eq(entity("p2"))))
+                .query("filtered-every", people(p -> chessFriends(p).every(f -> f.name.eq("Moa"))))
+                .query(
+                        "filtered-every-not",
+                        people(p -> chessFriends(p).every(f -> f.name.eq("Moa")).not()))
+                .query("filtered-nested", people(p -> chessFriends(p)
+                        .every(f -> f.friends().some(g -> g.name.eq("Moa")))))
+                .query("filtered-none", people(p -> chessFriends(p).none(f -> f.name.eq("Moa"))))
+                .refused("filtered-path", people(p -> chessFriends(p).name.eq("Moa")))
+                .query("filtered-some", people(p -> chessFriends(p).some(f -> f.name.eq("Moa"))))
+                .refused("outer-alone", people(p -> p.friends().every(f -> p.name.eq("Moa"))));
     }
 
     private static void quantifierLogic(Cases cases) {
@@ -367,6 +408,10 @@ final class WhereCases {
                         .and(hasJinx(p))))
                 .queryLike("condition-first-or", "where.quantifier-logic/or-condition", people(p -> p.name.eq("Semmy")
                         .or(hasJinx(p))));
+    }
+
+    private static Person_.NodeSet chessFriends(Person_.Node p) {
+        return p.friends().where(f -> f.hobby.eq("Chess"));
     }
 
     private static SetCondition hasJinx(Person_.Node p) {

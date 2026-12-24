@@ -57,7 +57,7 @@ class StoreTest {
 
     @TestFactory
     Stream<DynamicTest> speaksWithADataServer() {
-        return Contract.nextCases("store").stream()
+        return Contract.casesOf("store").stream()
                 .filter(one ->
                         !DECIDED_BY_THE_APPLICATION.contains(one.get("id").textValue()))
                 .map(one -> dynamicTest(
@@ -168,13 +168,6 @@ class StoreTest {
             }
             return;
         }
-        if (step.has("library")) {
-            // A rule for libraries, which the core does not follow.
-            assertTrue(assertThrows(RemoteDatasetException.class, call::get)
-                    .getMessage()
-                    .contains("an empty body"));
-            return;
-        }
         Object value;
         if (step.path("together").asInt(1) > 1) {
             List<CompletableFuture<Object>> calls = Stream.generate(() -> CompletableFuture.supplyAsync(call))
@@ -255,6 +248,10 @@ class StoreTest {
         return json.contains("\"op\":\"delete\"") ? dataset.deleteQuery(query) : dataset.readQuery(query);
     }
 
+    /** What this library adds for a write whose outcome is not known. */
+    private static final String READ_BACK =
+            ". It may have been carried out all the same: read it back before you send it again.";
+
     private static void checkError(JsonNode expected, RuntimeException problem, String base, String closed) {
         Class<?> type =
                 switch (expected.get("name").textValue()) {
@@ -275,7 +272,10 @@ class StoreTest {
                 assertEquals(expected.get("detail").textValue(), remote.detail());
             }
             if (expected.has("message")) {
-                assertEquals(at(expected.get("message").textValue(), base, closed), remote.getMessage());
+                assertEquals(
+                        at(expected.get("message").textValue(), base, closed),
+                        remote.getMessage().replace(READ_BACK, ""));
+                assertTrue(remote.mayHaveBeenDone() || !remote.getMessage().contains(READ_BACK));
             } else {
                 String start = at(expected.get("messageStart").textValue(), base, closed);
                 assertTrue(remote.getMessage().startsWith(start), remote.getMessage());

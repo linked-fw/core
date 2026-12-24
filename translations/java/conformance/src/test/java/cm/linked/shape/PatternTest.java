@@ -155,7 +155,10 @@ class PatternTest {
     }
 
     @Test
-    void refusesAFlagWithoutMeaning() {
-        assertThrows(IllegalArgumentException.class, () -> matches("a", "g", "a"));
+    void refusesAFlagItCannotFollow() {
+        assertThrows(IllegalArgumentException.class, () -> matches("a", "y", "a"));
+        assertThrows(IllegalArgumentException.class, () -> matches("a", "v", "a"));
+        // These say how a search goes on, and a value is searched once.
+        assertTrue(matches("A", "dgi", "a"));
     }
 }

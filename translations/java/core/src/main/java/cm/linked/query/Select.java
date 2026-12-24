@@ -61,11 +61,8 @@ public final class Select<T, N extends NodePath<N>> extends SelectQuery<Select<T
             }
             subjects.add(subject.value());
         }
-        return with(query.withTarget(new Target(
-                null,
-                subjects.isEmpty() ? null : List.copyOf(subjects),
-                false,
-                query.target().nullSubject())));
+        return with(
+                query.withTarget(new Target(null, subjects.isEmpty() ? null : List.copyOf(subjects), false, false)));
     }
 
     /** Reads every node of the shape again, after {@code forId} or {@code forIds}. */

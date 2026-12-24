@@ -29,6 +29,8 @@ import java.util.function.Supplier;
 /** The features that change data. */
 final class MutationCases {
 
+    private static final String ONE_TARGET = "a write is for given nodes or for those that meet a condition";
+
     private static final String NO_INTO =
             "the graph a mutation writes to is never on the wire, so there is no method to name it";
 
@@ -227,7 +229,24 @@ final class MutationCases {
                 // No second target can follow in Java, so these are the queries that replacing results in.
                 .query("one-after-one", () -> chess().forId(entity("p2")))
                 .query("all-after-one", () -> chess().forAll())
-                .query("one-after-where", () -> chess().forId(entity("p1")));
+                .query("where-after-all", () -> chess().forAll().where(p -> p.name.eq("Moa")))
+                .query("where-node", () -> chess().where(p -> p.eq(entity("p1")).and(p.name.eq("Moa"))))
+                .query("where-twice", () -> chess().where(p -> p.name.eq("Moa")).where(p -> p.hobby.eq("Go")))
+                .doesNotCompile(
+                        "where-after-one",
+                        ONE_TARGET,
+                        "Person_.update(p -> p.hobby(\"Chess\")).forId(\"ex:p1\").where(p -> p.name.eq(\"Moa\"))",
+                        "cannot find symbol")
+                .doesNotCompile(
+                        "one-after-where",
+                        ONE_TARGET,
+                        "Person_.update(p -> p.hobby(\"Chess\")).where(p -> p.name.eq(\"Moa\")).forId(\"ex:p1\")",
+                        "cannot find symbol")
+                .doesNotCompile(
+                        "all-after-where",
+                        ONE_TARGET,
+                        "Person_.update(p -> p.hobby(\"Chess\")).where(p -> p.name.eq(\"Moa\")).forAll()",
+                        "cannot find symbol");
     }
 
     private static Supplier<? extends Query<?>> metric(BiFunction<Metric_.Data, Metric_.Node, Metric_.Data> changes) {
@@ -253,7 +272,8 @@ final class MutationCases {
                 .query("where", () -> Metric_.update((d, m) -> d.count(m.count.plus(1)))
                         .where(m -> m.count.lt(10)))
                 .query("dates", metric((d, m) -> d.count(m.joinedOn.year())))
-                .query("aggregate", metric((d, m) -> d.count(Expr.count())));
+                .query("aggregate", metric((d, m) -> d.count(Expr.count())))
+                .query("size", metric((m, old) -> m.count(old.count.plus(old.scores.size()))));
     }
 
     private static void setChanges(Cases cases) {
@@ -349,7 +369,20 @@ final class MutationCases {
                 .doesNotCompile(
                         "no-mode", "a delete takes what to delete", "Person_.delete()", "no suitable method found")
                 .doesNotCompile(
-                        "into", NO_INTO, "Person_.delete(\"ex:p1\").into(\"urn:graph:a\")", "cannot find symbol");
+                        "into", NO_INTO, "Person_.delete(\"ex:p1\").into(\"urn:graph:a\")", "cannot find symbol")
+                .query("where-after-all", () -> Person_.deleteAll().where(p -> p.name.eq("Moa")))
+                .query("where-twice", () -> Person_.deleteWhere(p -> p.name.eq("Moa"))
+                        .where(p -> p.hobby.eq("Go")))
+                .doesNotCompile(
+                        "all-after-where",
+                        ONE_TARGET,
+                        "Person_.deleteWhere(p -> p.name.eq(\"Moa\")).deleteAll()",
+                        "cannot find symbol")
+                .doesNotCompile(
+                        "where-after-ids",
+                        ONE_TARGET,
+                        "Person_.delete(\"ex:p1\").where(p -> p.name.eq(\"Moa\"))",
+                        "cannot find symbol");
     }
 
     private static void shapelessDeletes(Cases cases) {

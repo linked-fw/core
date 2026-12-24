@@ -4,6 +4,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 
 - `done`: every case of the feature gives exactly what the contract has, or is refused as the case says.
 - `todo`: not there yet.
+- `no`: does not apply to this library, with the reason.
 
 `FeaturesTest` compares this table with `features.json` of the contract. A refused case may be refused by the compiler: those are marked with `doesNotCompile` in the tests, each with its reason, and `NotExpressibleTest` checks that they really do not compile. In the examples `p` is a person and `Linked.*` is imported statically.
 
@@ -113,22 +114,63 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape-sync.all` | done | `ShapeSync.to(dataset).all().forEach(Runnable::run)`; `.forced()` | `ShapeLayerCases` |
 | `shape-sync.orphans` | done | `.orphans(OrphanScope.OWNED_NAMESPACES)` | `ShapeLayerCases`, `ShapeSyncTest` |
 | `shape-sync.failures` | done | exceptions of the dataset are passed on as they are | `ShapeLayerCases` |
-
-## Layers around the queries
-
-Version 1.11 of the contract adds these. The tests read its cases from `LINKED_CONTRACT_NEXT_DIR` until the library pins
-that version.
-
-| Layer | In Java | Tests |
-| --- | --- | --- |
-| ontologies | `@LinkedOntology`, `Ontologies.registered()`, `Schema.ns("name")`; the constants are written by hand, so the cases on generated names do not apply | `OntologyCasesTest`, `OntologiesTest` |
-| prefixes | `Prefix.load(map)`, `add`, `toFull`, `toPrefixed` | `OntologyCasesTest`, `OntologiesTest` |
-| results | `exec()` gives your interface, a record or a `Row`; `AnswerException.field()` | `ResultsTest`, `RowsTest` |
-| store | `new RemoteDataset(url, token)`, `RemoteDataset.builder(url).headers(…)` | `StoreTest`, `RemoteDatasetTest` |
-| routing | `LinkedStorage.setDefaultDataset`, `setDatasetForShapes`, `getDatasetForShapeClass`, `exec(dataset)` | `RoutingTest` |
-| transactions | `LinkedStorage.transaction(tx -> …)`, `begin()`, `query.exec(tx)` | `RoutingTest`, `RemoteDatasetTest` |
-| config | `DatasetsConfig.parse(json, variables).loadStores()` | `ConfigTest`, `DatasetsConfigTest` |
-| catalogs | `ShapeCatalog.fromJson(name, json).shape(iri)`, `ShapeCatalog.withShapeCatalog(…)`; JSON is never read back into queries, so the cases on that do not apply | `CatalogsTest`, `ShapeCatalogTest` |
-| shape graphs | `new ShapeGraphSync().runRouted()`, `.run(dataset)`, `GraphTargets.fromEnvironment(variables)` | `ShapeGraphSyncTest` |
-
-Not there yet: the sync of the graphs of ontologies.
+| `ontologies.names` | no | the constants of an ontology are written by hand, so no names are generated | `OntologyCasesTest` |
+| `ontologies.register` | done | `@LinkedOntology`, `Ontologies.registered()`, `Shacl.ns("path")` | `OntologyCasesTest`, `OntologiesTest` |
+| `prefixes.load` | done | `Prefix.load(map)`, `Prefix.add("ex", "https://acme.example/")` | `OntologyCasesTest` |
+| `prefixes.expand` | done | `Prefix.toFull("schema:name")` | `OntologyCasesTest` |
+| `prefixes.compact` | done | `Prefix.toPrefixed(iri)` | `OntologyCasesTest` |
+| `results.fields` | done | `Person_.select(p -> p.name).exec(dataset).get(0).name()` | `ResultsTest`, `RowsTest` |
+| `results.labels` | done | `p.name.strlen().as("length")` is read by `row.get("length")` | `ResultsTest` |
+| `results.nested` | done | rows in rows; an interface or a record of your own with `as(Card.class)` | `ResultsTest`, `RowsTest` |
+| `results.conditions` | done | a comparison with a missing value is false, and its `not()` true | `ResultsTest` |
+| `results.rows` | done | `Person_.select().forId(id).exec(dataset)` is an `Optional` | `ResultsTest` |
+| `results.grouped` | done | a `Row` for each group | `ResultsTest` |
+| `results.min-max` | done | `Metric_.select(m -> m.scores.max().as("best")).exec(dataset)` | `ResultsTest` |
+| `results.scalars` | done | `Person_.count().exec(dataset)`, `Person_.exists(id).exec(dataset)` | `ResultsTest` |
+| `results.writes` | done | the typed node of a create, `DeleteResult`, and `Changed` with what was added to a set and removed | `ResultsTest`, `RowsTest` |
+| `results.lenient` | done | read as well | `ResultsTest` |
+| `results.misfits` | done | `AnswerException`, with its `field()` | `ResultsTest` |
+| `store.methods` | done | `new RemoteDataset(url, token)` | `StoreTest`, `RemoteDatasetTest` |
+| `store.features` | done | `dataset().supports()` | `StoreTest` |
+| `store.graphs` | done | `OntologyGraph_.delete(iri).exec(dataset)` | `StoreTest` |
+| `store.contexts` | done | `RemoteDataset` sends the value of `Context.named("user")` | `StoreTest`, `RemoteDatasetTest` |
+| `store.config` | done | `RemoteDataset.builder(url).token("secret").build()` | `StoreTest` |
+| `store.ping` | done | `dataset().init()` | `StoreTest` |
+| `store.answers` | done | `RemoteDatasetException`, with its status | `StoreTest`, `RemoteDatasetTest` |
+| `store.transactions` | done | `LinkedStorage.begin()` | `StoreTest` |
+| `store.user-token` | done | `builder.headers(address -> …)`, for each request | `StoreTest`, `RemoteDatasetTest` |
+| `routing.shapes` | done | `LinkedStorage.setDatasetForShapes(dataset, Person_.SHAPE)` | `RoutingTest` |
+| `routing.shapeless` | done | `LinkedStorage.setDefaultDataset(dataset)` | `RoutingTest` |
+| `routing.features` | done | refused before anything is sent | `RoutingTest` |
+| `routing.ask` | done | `Person_.exists(id).exec()` | `RoutingTest` |
+| `routing.count` | done | `Person_.count().exec()` | `RoutingTest` |
+| `routing.triples` | done | `Triples.forNode(ref).exec()` | `RoutingTest` |
+| `routing.graphs` | done | `OntologyGraph_.delete(iri).exec()` | `RoutingTest` |
+| `routing.transactions` | done | `transaction(tx -> …)`, `LinkedStorage.begin()`, `query.exec(tx)` | `RoutingTest`, `RemoteDatasetTest` |
+| `config.file` | done | `DatasetsConfig.parse(json, variables).loadStores()` | `ConfigTest`, `DatasetsConfigTest` |
+| `config.variables` | done | `${NAME}` in the text of the file | `ConfigTest` |
+| `config.refused` | done | refused with the place in the file | `ConfigTest` |
+| `config.graph-targets` | done | `GraphTargets.fromEnvironment(variables)` | `ConfigTest` |
+| `turtle.data` | todo | comes with the sync of ontologies | — |
+| `turtle.blank-nodes` | todo | comes with the sync of ontologies | — |
+| `turtle.other` | todo | comes with the sync of ontologies | — |
+| `turtle.refused` | todo | comes with the sync of ontologies | — |
+| `ontology-sync.package` | todo | comes with the sync of ontologies | — |
+| `ontology-sync.orphans` | todo | comes with the sync of ontologies | — |
+| `ontology-sync.shared` | todo | comes with the sync of ontologies | — |
+| `ontology-sync.default` | todo | comes with the sync of ontologies | — |
+| `ontology-sync.other-modes` | todo | comes with the sync of ontologies | — |
+| `ontology-sync.probe` | todo | comes with the sync of ontologies | — |
+| `ontology-sync.failures` | todo | comes with the sync of ontologies | — |
+| `shape-graphs.package` | done | `new ShapeGraphSync().run(dataset)` | `ShapeGraphSyncTest` |
+| `shape-graphs.app` | done | the shapes that `contains` made, in the graph of your app | `ShapeGraphSyncTest` |
+| `shape-graphs.shared` | done | `LINKED_SHAPE_GRAPH` is an IRI | `ShapeGraphSyncTest` |
+| `shape-graphs.default` | done | `LINKED_SHAPE_GRAPH` is `default` | `ShapeGraphSyncTest` |
+| `shape-graphs.failures` | done | each package has its outcome in the report | `ShapeGraphSyncTest` |
+| `routed-sync.ontologies` | todo | comes with the sync of ontologies | — |
+| `routed-sync.shapes` | done | `new ShapeGraphSync().runRouted()` | `ShapeGraphSyncTest` |
+| `catalogs.contents` | done | `ShapeCatalog.fromJson(name, json).shape(iri)` | `CatalogsTest`, `ShapeCatalogTest` |
+| `catalogs.queries` | done | `withShapeCatalog(catalog, () -> …)` | `CatalogsTest` |
+| `catalogs.kept` | done | a query keeps the catalog it was made in | `CatalogsTest` |
+| `catalogs.decode` | no | JSON is never read back into queries | `CatalogsTest` |
+| `catalogs.routing` | done | the store of the shape with the same IRI, or of the nearest it extends | `CatalogsTest` |

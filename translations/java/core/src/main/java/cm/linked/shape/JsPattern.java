@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import java.util.stream.Collectors;
 
 /**
  * A regular expression of a property shape. It is a JavaScript one, as every other reader of the shape takes it to be,
@@ -53,6 +54,13 @@ final class JsPattern {
         this.ignoreCase = ignoreCase;
     }
 
+    /** The flags in the order JavaScript gives them, each once; {@code null} without any. */
+    static String normalizedFlags(String flags) {
+        String sorted =
+                flags.chars().sorted().distinct().mapToObj(Character::toString).collect(Collectors.joining());
+        return sorted.isEmpty() ? null : sorted;
+    }
+
     /**
      * Compiles an expression.
      *
@@ -60,9 +68,9 @@ final class JsPattern {
      */
     static JsPattern compile(String source, String flags) {
         for (char flag : flags.toCharArray()) {
-            if ("imsu".indexOf(flag) < 0) {
-                throw new IllegalArgumentException(
-                        "Unsupported pattern flag '" + flag + "'; use any of i, m, s and u.");
+            if ("dgimsu".indexOf(flag) < 0) {
+                throw new IllegalArgumentException("Unsupported pattern flag '" + flag
+                        + "'; use any of i, m, s and u. The flags d and g make no difference here.");
             }
         }
         if (source.length() > LONGEST) {

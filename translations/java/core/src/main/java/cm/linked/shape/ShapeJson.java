@@ -187,7 +187,7 @@ final class ShapeJson {
                     list -> list.stream().map(one -> path(fields, one)).toList();
             String kind = String.valueOf(map.keySet().iterator().next());
             if (kind.equals("id") && inner instanceof String iri) {
-                return new PathExpression.Step(iri);
+                return new PathExpression.Step(iri, true);
             } else if (inner instanceof List<?> list && !list.isEmpty()) {
                 switch (kind) {
                     case "seq":

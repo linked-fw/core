@@ -14,8 +14,11 @@ public final class Owl {
     /** {@code owl:ObjectProperty}. */
     public static final String ObjectProperty = NAMESPACE + "ObjectProperty";
 
-    /** {@code owl:DataProperty}. */
+    /** {@code owl:DataProperty}, which OWL does not have: the term is {@link #DatatypeProperty}. */
     public static final String DataProperty = NAMESPACE + "DataProperty";
+
+    /** {@code owl:DatatypeProperty}. */
+    public static final String DatatypeProperty = NAMESPACE + "DatatypeProperty";
 
     /** {@code owl:equivalentClass}. */
     public static final String equivalentClass = NAMESPACE + "equivalentClass";

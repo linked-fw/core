@@ -15,4 +15,9 @@ public final class NumberSetPath extends ValueSetPath<Number, NumberExpression, 
     NumberExpression wrap(Term computed) {
         return new NumberExpression(computed);
     }
+
+    /** Whether a count is in the set. */
+    public BooleanExpression eq(SizeExpression count) {
+        return new BooleanExpression(new Term.Binary("=", route.term(), Terms.of(count)));
+    }
 }

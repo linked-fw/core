@@ -173,8 +173,8 @@ public final class PathNode_ {
         return SHAPE.delete(ids);
     }
 
-    /** Deletes every node of this shape. */
-    public static Mutation<DeleteResult> deleteAll() {
+    /** Deletes every node of this shape, or with {@code where} those that meet a condition. */
+    public static ConditionalMutation<Node, DeleteResult> deleteAll() {
         return SHAPE.deleteAll();
     }
 

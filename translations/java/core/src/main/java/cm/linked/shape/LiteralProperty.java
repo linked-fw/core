@@ -44,7 +44,7 @@ public @interface LiteralProperty {
     /**
      * The path from the node to the values: an IRI, a prefixed name, or a SPARQL property path such as {@code
      * "^ex:knows/ex:name"} or {@code "<https://example.org/a>|<https://example.org/b>"}. A prefixed name is kept as it is
-     * written, and only means something where the prefix is known: full IRIs work everywhere.
+     * written, and expanded when the shape is stored, with the map of {@link cm.linked.Prefix}.
      */
     String path();
 
@@ -71,6 +71,12 @@ public @interface LiteralProperty {
 
     /** Flags of {@link #pattern()}: any of {@code i}, {@code m}, {@code s}, {@code u}. */
     String patternFlags() default "";
+
+    /** The languages that a text may be in, such as {@code "nl"} or {@code "en-GB"}. */
+    String[] languageIn() default {};
+
+    /** Whether there is at most one text for each language. */
+    boolean uniqueLang() default false;
 
     /** The least length of a string value. */
     int minLength() default -1;

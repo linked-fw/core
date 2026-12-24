@@ -1,7 +1,6 @@
 package cm.linked.query;
 
 import cm.linked.wire.SelectModel;
-import cm.linked.wire.SelectModel.NodeId;
 import cm.linked.wire.SelectModel.Target;
 import java.util.Collection;
 import java.util.Optional;
@@ -26,10 +25,7 @@ public final class SelectOne<T, N extends NodePath<N>> extends SelectQuery<Selec
         if (id == null) {
             return with(query.withTarget(new Target(null, null, true, true)));
         }
-        NodeId subject = Ids.target(id);
-        // A context without a value leaves no trace of an earlier null; the id of a node does.
-        boolean nullSubject = !subject.context() && query.target().nullSubject();
-        return with(query.withTarget(new Target(subject, null, true, nullSubject)));
+        return with(query.withTarget(new Target(Ids.target(id), null, true, false)));
     }
 
     /** Reads one node; the id is a full IRI or a prefixed name. */

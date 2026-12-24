@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import static cm.linked.query.Expr.concat;
+import static cm.linked.query.Linked.fields;
 import static cm.linked.query.Linked.iri;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -11,25 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import cm.linked.Ref;
 import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.people.Metric_;
-import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.fixtures.people.Pet_;
 import cm.linked.processor.Compiler;
-import cm.linked.shape.ShapeSource;
-import cm.linked.shape.ShapeSync;
-import cm.linked.shape.ShapeTurtle;
-import cm.linked.storage.Dataset;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.atomic.DoubleAdder;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -40,6 +30,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 /** What the JSON has no form for is refused, not written as something else. */
 class RefusalsTest {
 
+    private static final FieldSet CARD = FieldSet.of(Person_.SHAPE, "name");
+
     private static void refused(String part, Executable query) {
         String message = assertThrows(RuntimeException.class, query).getMessage();
         assertTrue(message.contains(part), message);
@@ -47,19 +39,24 @@ class RefusalsTest {
 
     @Test
     void keepsAFilterOrRefusesIt() {
-        refused("would be lost", () -> Person_.select(p -> p.name)
-                .where(p -> p.friends().where(f -> f.name.eq("Moa")).size().gt(1)));
-        refused("would be lost", () -> Person_.select(
-                        p -> p.friends().where(f -> f.name.eq("Moa")).friends().size())
-                .toJson());
-    }
-
-    @Test
-    void preloadsNoFilteredRelation() {
+        for (Function<Person_.NodeSet, Condition> lost : List.<Function<Person_.NodeSet, Condition>>of(
+                moas -> moas.size().gt(1),
+                moas -> moas.size().oneOf(1, 2),
+                moas -> moas.hobby.eq("Go"),
+                moas -> moas.hobby.max().eq("Go"),
+                moas -> moas.friends().some(f -> f.name.eq("Jinx")),
+                moas -> moas.friends().eq(iri("urn:p")))) {
+            refused("has no place", () -> Person_.select()
+                    .where(p -> lost.apply(p.friends().where(f -> f.name.eq("Moa")))));
+        }
         refused(
-                "would be lost",
+                "has no place",
                 () -> Person_.select(
-                        p -> p.friends().where(f -> f.name.eq("Moa")).preloadFor(FieldSet.of(Person_.SHAPE, "name"))));
+                        p -> p.friends().where(f -> f.name.eq("Moa")).friends().preloadFor(CARD)));
+        refused("has no place", () -> Person_.update((d, p) ->
+                        d.hobby(p.friends().where(f -> f.name.eq("Moa")).hobby.max()))
+                .forId("urn:p")
+                .toJson());
     }
 
     @Test
@@ -124,14 +121,12 @@ class RefusalsTest {
         refused("concat(", () -> Person_.create(d -> d.name("Dr. " + Person_.SHAPE)));
     }
 
-    /** The core refuses these, or writes what it cannot read. */
+    /** The core refuses a boolean that is a whole condition. */
     @Test
     void comparesABooleanThatWouldStandAlone() {
         for (Function<Person_.Node, Condition> condition : List.<Function<Person_.Node, Condition>>of(
                 p -> p.isRealPerson.and(p.friends().some(f -> f.name.eq("Moa"))),
                 p -> p.isRealPerson.or(p.friends().some(f -> f.name.eq("Moa"))),
-                p -> p.isRealPerson.not().and(p.friends().some(f -> f.name.eq("Moa"))),
-                p -> p.name.eq("x").or(p.isRealPerson.not()).and(p.friends().some(f -> f.name.eq("Moa"))),
                 p -> Expr.val(true),
                 p -> p.friends().some(f -> Expr.val(true)),
                 p -> p.friends().none(f -> Expr.val(false)))) {
@@ -139,42 +134,29 @@ class RefusalsTest {
             refused(".eq(true)", () -> Person_.deleteWhere(condition));
             refused(".eq(true)", () -> Person_.select().minus(condition));
         }
-        refused(".eq(true)", () -> Person_.select()
-                .where(p -> p.isRealPerson.not())
-                .where(p -> p.friends().some(f -> f.name.eq("Moa"))));
-        refused(".eq(true)", () -> Person_.select(p -> p.isRealPerson.where(x -> x)));
-        refused(".eq(true)", () -> Person_.select(p -> p.isRealPerson.where(x -> x.not())));
         refused(".eq(true)", () -> Person_.select(
                         p -> Linked.fields(p.hobby.as("hobby"), Expr.count().as("n")))
                 .groupBy("hobby")
                 .having("n", n -> Expr.val(true)));
     }
 
-    /** The core knows the shape of the context by its value, and cannot read a property without one. */
+    /** The shape is known by {@code as}, so no value is needed to write a property of a context. */
     @Test
-    void readsNoPropertyOfAContextWithoutAValue() {
-        AtomicReference<Ref> current = new AtomicReference<>();
-        for (Context user : List.of(
-                Context.named("user"),
-                Context.named("user").withValue((Ref) null),
-                Context.named("user").withValue(current::get))) {
-            Person_.Node node = user.as(Person_.SHAPE);
-            for (Executable query : List.<Executable>of(
-                    () -> Person_.select().where(p -> p.name.eq(node.name)),
-                    () -> Person_.select().where(p -> node.name.eq("Moa")),
-                    () -> Person_.select().where(p -> node.nickNames.eq("Mo")),
-                    () -> Person_.select(p -> concat(node.name, "x").as("x")),
-                    () -> Person_.select().minus(p -> p.name.eq(node.bestFriend().name)),
-                    () -> Person_.deleteWhere(p -> p.name.eq(node.name)),
-                    () -> Person_.update(d -> d.name(node.name.ucase())))) {
-                refused("withValue", query);
-            }
-            Person_.select().where(p -> p.eq(user)).toJson();
+    void readsAPropertyOfAContextWithoutAValue() {
+        Person_.Node user = Context.named("user").as(Person_.SHAPE);
+        for (Query<?> query : List.of(
+                Person_.select().where(p -> p.name.eq(user.name)),
+                Person_.select(p -> concat(user.name, "x").as("x")),
+                Person_.select(p -> user.name.as("x")),
+                Person_.deleteWhere(p -> p.name.eq(user.name)),
+                Person_.update(d -> d.name(user.name.ucase())).forId("urn:p"))) {
+            String json = query.toJson();
+            assertTrue(json.contains("{\"@ctx\":\"user\",\"@path\":\"name\"}"), json);
         }
-        Person_.Node later = Context.named("user").withValue(current::get).as(Person_.SHAPE);
-        current.set(Ref.of("urn:a"));
-        String json = Person_.select().where(p -> p.name.eq(later.name)).toJson();
-        assertTrue(json.contains("{\"@ctx\":\"user\",\"@path\":\"name\"}"), json);
+        refused("more than one step", () -> Person_.select().where(p -> p.name.eq(user.bestFriend().name)));
+        refused("one value at most", () -> Person_.select(p -> user.nickNames.as("x")));
+        refused("lead to a select or to minus", () -> Person_.select().orderBy(p -> user.name));
+        refused("lead to a select or to minus", () -> Person_.select().minus(p -> user.bestFriend()));
     }
 
     /** For these the core writes the path of the set without the context. */
@@ -195,193 +177,43 @@ class RefusalsTest {
 
     /** The JSON reads the path of an outer node from the member. */
     @Test
-    void changesNothingByAnOuterPath() {
+    void readsNoOuterPath() {
         List<Function<Person_.Node, Condition>> outer = List.of(
                 p -> p.friends().some(f -> f.name.eq(p.name)),
                 p -> p.friends().every(f -> p.hobby.eq("Chess")),
                 p -> p.friends().none(f -> f.friends().some(g -> g.name.eq(f.name))),
                 p -> p.friends().some(f -> p.friends().some(g -> g.name.eq("Moa"))),
                 p -> p.name.eq("x").and(p.friends().some(f -> p.friends().size().gt(1))),
+                p -> p.friends().some(f -> f.friends().size().gt(p.nickNames.size())),
                 p -> p.friends().some(f -> f.oneOf(p.bestFriend())),
-                p -> p.friends().some(f -> p.isDefined()));
+                p -> p.friends().some(f -> p.isDefined()),
+                p -> p.friends().where(f -> f.name.eq(p.name)).some(f -> f.name.eq("Moa")),
+                p -> p.friends().some(f -> f.asValue().eq(p.asValue())),
+                p -> p.friends().some(f -> f.asValue().neq(p.bestFriend().asValue())));
         for (Function<Person_.Node, Condition> condition : outer) {
-            refused("of an outer node", () -> Person_.deleteWhere(condition));
-            refused("of an outer node", () -> Person_.update(d -> d.unsetHobby())
+            refused("callback about a member", () -> Person_.select().where(condition));
+            refused("callback about a member", () -> Person_.deleteWhere(condition));
+            refused("callback about a member", () -> Person_.update(d -> d.unsetHobby())
                     .where(condition));
-            refused("of an outer node", () -> Person_.deleteWhere(p -> p.name.eq("x"))
-                    .where(condition));
-            Person_.select().where(condition).toJson();
+            refused("callback about a member", () -> Person_.deleteAll().where(condition));
         }
-        refused("of the outer node", () -> Person_.select()
-                .where(p -> p.friends().some(f -> f.asValue().eq(p.asValue()))));
-        refused("of the outer node", () -> Person_.select()
-                .where(p -> p.friends().some(f -> f.asValue().neq(p.bestFriend().asValue()))));
-        refused("of the outer node", () -> Person_.select(p -> p.name.where(n -> n.eq(p.hobby))));
+        for (Function<Person_.Node, Selection> fields : List.<Function<Person_.Node, Selection>>of(
+                p -> p.name.where(n -> n.eq(p.hobby)),
+                p -> p.friends().where(f -> f.name.eq(p.name)).name,
+                p -> p.bestFriend().select(f -> p.name),
+                p -> p.friends().select(f -> f.friends().select(g -> f.name)),
+                p -> p.friends().select(f -> p.friends().size()),
+                p -> p.friends().select(f -> f.name.concat(p.name).as("x")),
+                p -> p.friends().select(f -> f.name).orderBy(f -> p.name))) {
+            refused("callback about a member", () -> Person_.select(fields).toJson());
+        }
         Person_.deleteWhere(p ->
                         p.friends().some(f -> f.name.eq(f.hobby).and(f.friends().some(g -> g.name.eq(g.hobby)))))
                 .toJson();
-    }
-
-    @Test
-    void namesEachFieldOnce() {
-        refused("'name' and 'hobby'", () -> Person_.select(p -> Linked.fields(p.name.as("x"), p.hobby.as("x"))));
-        refused("'hobby' and 'name'", () -> Person_.select(p -> Linked.fields(p.name, p.hobby.as("name"))));
-        refused("\"friends\"", () -> Person_.select(p -> Linked.fields(p.friends().name, p.hobby.as("friends"))));
-        FieldSet name = FieldSet.of(Person_.SHAPE, p -> p.name.as("x"));
-        FieldSet hobby = FieldSet.of(Person_.SHAPE, p -> p.hobby.as("x"));
-        refused("\"x\"", () -> FieldSet.merge(name, hobby));
-        refused("\"x\"", () -> name.add(hobby));
-        Person_.select(p -> Linked.fields(p.friends().name, p.friends().hobby)).toJson();
-    }
-
-    @Test
-    void takesOnlyDatesThatJavaScriptHas() {
-        Instant last = Instant.parse("+275760-09-13T00:00:00Z");
-        refused("+275760-09-13", () -> Person_.select().where(p -> p.birthDate.gt(last.plusMillis(1))));
-        refused("+275760-09-13", () -> Person_.select().where(p -> p.birthDate.gt(Instant.MIN)));
-        refused("+275760-09-13", () -> Person_.create(d -> d.birthDate(Instant.MAX)));
-        refused("+275760-09-13", () -> Metric_.create(d -> d.joinedOn(LocalDate.MAX)));
-        String json = Person_.select().where(p -> p.birthDate.gt(last)).toJson();
-        assertTrue(json.contains("+275760-09-13T00:00:00.000Z"), json);
-    }
-
-    @Test
-    void readsAChangingNumberOnce() {
-        AtomicInteger age = new AtomicInteger(3);
-        Metric_.Data data = Metric_.data().score(age);
-        age.set(4);
-        assertTrue(Metric_.create(data).toJson().contains(":3}"), Metric_.create(data)::toJson);
-        AtomicLong large = new AtomicLong(9007199254740993L);
-        refused("more digits", () -> Metric_.select().where(p -> p.score.eq(large)));
-        refused("more digits", () -> Metric_.create(d -> d.score(large)));
-        DoubleAdder nothing = new DoubleAdder();
-        nothing.add(Double.NaN);
-        refused("DoubleAdder", () -> Metric_.create(d -> d.score(nothing)));
-    }
-
-    @Test
-    void saysWhatIsNull() {
-        String text = null;
-        String[] texts = null;
-        NodeReference node = null;
-        BooleanExpression condition = null;
-        for (Executable query : List.<Executable>of(
-                () -> Person_.select((Function<Person_.Node, Selection>) null),
-                () -> Person_.select().where(null),
-                () -> Person_.select().where(p -> p.name.eq("x").and(condition)),
-                () -> Person_.select().where(p -> p.name.eq("x").and((SetCondition) null)),
-                () -> Person_.select().where(p -> p.name.oneOf(texts)),
-                () -> Person_.select().where(p -> p.friends().some(null)),
-                () -> FieldSet.of(Person_.SHAPE, text),
-                () -> Person_.select().forIds(text),
-                () -> Person_.select().minus((ShapeType<?, ?, ?, ?>) null),
-                () -> Person_.select().groupBy(text),
-                () -> Person_.delete(Ref.of("urn:a"), node),
-                () -> Person_.update(d -> d.addFriends(Ref.of("urn:a"), null)),
-                () -> Person_.create(d -> d.friends(Ref.of("urn:a"), null)),
-                () -> Person_.create(d -> d.set(null, 1)),
-                () -> Person_.count().exec((Dataset) null),
-                () -> Person_.select(p -> Expr.firstDefined(p.name, null)),
-                () -> Person_.select(p -> Expr.ifThen(null, "a", "b")),
-                () -> Linked.ref(null),
-                () -> Ref.of(null),
-                () -> new ShapeTurtle().write((ShapeSource) null),
-                () -> ShapeSync.to(null))) {
-            String message = assertThrows(RuntimeException.class, query).getMessage();
-            assertTrue(
-                    message != null
-                            && message.matches("(?s).*(must not be null|hold null|null is no|got null|'null').*"),
-                    message);
-        }
-    }
-
-    @Test
-    void pagesAsFarAsJsonCan() {
-        assertTrue(Person_.select().offset(5_000_000_000L).toJson().contains("\"offset\":5000000000"));
-        refused("must not be above", () -> Person_.select().limit(Long.MAX_VALUE));
-        refused("must not be negative", () -> Person_.select().limit(-1));
-    }
-
-    @Test
-    void namesFieldsWithSomething() {
-        refused("must not be empty", () -> Person_.select(p -> p.name.as("")));
-    }
-
-    @Test
-    void endsWithTheTransaction() {
-        Query<List<Person>> query = Person_.select(p -> p.name).inTransaction("t-1");
-        assertEquals(query.toJson(), query.inTransaction("t-1").toJson());
-        refused("already runs", () -> query.inTransaction("t-2"));
-        refused("empty", () -> Person_.count().inTransaction(null));
-    }
-
-    /** The order of a hash set can differ between two runs of a program. */
-    @Test
-    void ordersSetsThatHaveNoOrder() {
-        List<Integer> ages = List.of(100, 33, 1, 64, 17);
-        assertEquals(
-                Person_.select(p -> p.name)
-                        .where(p -> p.name.oneOf("a", "b", "c"))
-                        .toJson(),
-                Person_.select(p -> p.name)
-                        .where(p -> p.name.oneOf(java.util.Set.of("c", "a", "b")))
-                        .toJson());
-        assertTrue(Person_.select(p -> p.name)
-                .forIds(new HashSet<>(
-                        ages.stream().map(age -> Ref.of("urn:" + age)).toList()))
-                .toJson()
-                .contains("[\"urn:1\",\"urn:100\",\"urn:17\",\"urn:33\",\"urn:64\"]"));
-    }
-
-    @Test
-    void takesLongListsAndRefusesDeepNesting() {
-        List<String> names = IntStream.range(0, 10_000).mapToObj(i -> "n" + i).toList();
-        assertTrue(Person_.select(p -> p.name)
-                .where(p -> p.name.oneOf(names))
-                .toJson()
-                .contains("\"n9999\""));
-        refused("nested too deeply", () -> Person_.select(p -> p.name)
-                .where(p -> names.stream()
-                        .map(p.name::eq)
-                        .reduce(BooleanExpression::or)
-                        .orElseThrow())
-                .toJson());
-    }
-
-    /** Wherever the depth is met, it is this error and not a StackOverflowError. */
-    @Test
-    void refusesDeepNestingEverywhere() {
-        Function<Person_.Node, BooleanExpression> deep = p -> IntStream.range(0, 20_000)
-                .mapToObj(i -> p.name.eq("n" + i))
-                .reduce(BooleanExpression::or)
-                .orElseThrow();
-        for (Executable query : List.<Executable>of(
-                () -> Person_.select().where(p -> deep.apply(p).not()).toJson(),
-                () -> Person_.select().where(deep::apply).toString(),
-                () -> Person_.select(
-                                p -> Linked.fields(p.hobby.as("h"), Expr.count().as("n")))
-                        .where(deep::apply)
-                        .groupBy("h")
-                        .toJson(),
-                () -> Person_.select().minus(deep::apply).toJson(),
-                () -> Person_.select()
-                        .where(p -> p.friends().some(deep::apply).and(deep.apply(p)))
-                        .toJson(),
-                () -> Person_.select().where(p -> some(p, 20_000)).toJson(),
-                () -> Person_.deleteWhere(deep::apply).toJson(),
-                () -> Person_.update(d -> d.name("x")).where(deep::apply).toJson(),
-                () -> Person_.create(described(20_000)).toJson(),
-                () -> Metric_.select(m -> IntStream.range(0, 20_000)
-                                .mapToObj(i -> 1)
-                                .reduce(m.score.plus(1), (sum, one) -> sum.plus(one), (a, b) -> a)
-                                .as("x"))
-                        .toJson())) {
-            refused("nested too deeply", query);
-        }
-    }
-
-    private static SetCondition some(Person_.Node person, int depth) {
-        return person.friends().some(f -> depth == 0 ? f.name.eq("Moa") : some(f, depth - 1));
+        Person_.select(p -> p.friends().select(f -> f.friends()
+                        .select(g -> fields(g.name, g.friends().size()))
+                        .orderBy(g -> g.name)))
+                .toJson();
     }
 
     private static Person_.Data described(int depth) {
@@ -417,7 +249,7 @@ class RefusalsTest {
             delimiter = '|',
             textBlock =
                     """
-                    Person_.select(p -> p.name).where(p -> p.friends().size().gt(p.pets().size()))     | SizeExpression cannot be converted to Number
+                    Person_.select(p -> p.name).where(p -> p.name.eq(p.friends().size()))              | SizeExpression cannot be converted
                     Person_.select(p -> p.friends().size().plus(1).as("x"))                            | cannot find symbol
                     Person_.select(p -> p.name).where(p -> p.name.strlen().gt(p.friends().size()))     | SizeExpression cannot be converted
                     Person_.select(p -> p.name).where(p -> p.name.eq("x").and(p.isRealPerson))         | BooleanPath cannot be converted

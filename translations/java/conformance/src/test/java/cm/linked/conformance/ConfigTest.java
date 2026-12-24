@@ -19,7 +19,7 @@ class ConfigTest {
 
     @TestFactory
     Stream<DynamicTest> readsTheFile() {
-        return Contract.nextCases("config").stream()
+        return Contract.casesOf("config").stream()
                 .filter(one -> one.has("file"))
                 .map(one -> dynamicTest(
                         one.get("id").textValue() + ": " + one.get("title").textValue(), () -> check(one)));

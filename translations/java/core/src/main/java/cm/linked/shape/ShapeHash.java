@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
  */
 public final class ShapeHash {
 
-    private static final String VERSION = "linked-shape-sync/5";
+    private static final String VERSION = "linked-shape-sync/6";
 
     /** The properties whose values have an order. */
     private static final Set<String> LISTS = Set.of("in", "ignoredProperties");

@@ -19,32 +19,32 @@ public class AnyExpression extends Expression {
 
     /** Whether the value is this one. */
     public final BooleanExpression eq(Object value) {
-        return new BooleanExpression(binary("=", Terms.of(value)));
+        return new BooleanExpression(binary("=", Terms.argument(this, value)));
     }
 
     /** Whether the value is another than this one. */
     public final BooleanExpression neq(Object value) {
-        return new BooleanExpression(binary("!=", Terms.of(value)));
+        return new BooleanExpression(binary("!=", Terms.argument(this, value)));
     }
 
     /** Whether the value is greater than this one. */
     public final BooleanExpression gt(Object value) {
-        return new BooleanExpression(binary(">", Terms.of(value)));
+        return new BooleanExpression(binary(">", Terms.argument(this, value)));
     }
 
     /** Whether the value is this one or greater. */
     public final BooleanExpression gte(Object value) {
-        return new BooleanExpression(binary(">=", Terms.of(value)));
+        return new BooleanExpression(binary(">=", Terms.argument(this, value)));
     }
 
     /** Whether the value is less than this one. */
     public final BooleanExpression lt(Object value) {
-        return new BooleanExpression(binary("<", Terms.of(value)));
+        return new BooleanExpression(binary("<", Terms.argument(this, value)));
     }
 
     /** Whether the value is this one or less. */
     public final BooleanExpression lte(Object value) {
-        return new BooleanExpression(binary("<=", Terms.of(value)));
+        return new BooleanExpression(binary("<=", Terms.argument(this, value)));
     }
 
     /** Whether the value is one of these. */

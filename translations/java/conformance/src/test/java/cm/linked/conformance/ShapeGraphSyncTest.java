@@ -74,7 +74,7 @@ class ShapeGraphSyncTest {
 
     @TestFactory
     Stream<DynamicTest> syncsShapes() {
-        return Contract.nextCases("sync").stream()
+        return Contract.casesOf("sync").stream()
                 .filter(one -> one.get("sync").textValue().equals("shapes"))
                 .map(one -> dynamicTest(
                         one.get("id").textValue() + ": " + one.get("title").textValue(), () -> check(one)));
@@ -315,7 +315,7 @@ class ShapeGraphSyncTest {
 
     @TestFactory
     Stream<DynamicTest> readsTheGraphTargets() {
-        return Contract.nextCases("config").stream()
+        return Contract.casesOf("config").stream()
                 .filter(one -> !one.has("file"))
                 .map(one -> dynamicTest(
                         one.get("id").textValue() + ": " + one.get("title").textValue(), () -> {

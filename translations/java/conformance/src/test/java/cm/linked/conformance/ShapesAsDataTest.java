@@ -23,7 +23,7 @@ class ShapesAsDataTest {
 
     @TestFactory
     Stream<DynamicTest> areTheSameShapes() {
-        ArrayNode data = Contract.next("shapes-layer.json").get("data").deepCopy();
+        ArrayNode data = Contract.read("shapes-layer.json").get("data").deepCopy();
         List<JsonNode> given = StreamSupport.stream(data.spliterator(), false).toList();
         // A catalog has every shape that another one names.
         for (String named : List.of("Entry", "Topic", "Section", "Route")) {
@@ -47,7 +47,7 @@ class ShapesAsDataTest {
     }
 
     private static JsonNode one(String feature, JsonNode shape) {
-        List<JsonNode> found = Contract.nextCases("shapes").stream()
+        List<JsonNode> found = Contract.casesOf("shapes").stream()
                 .filter(one -> one.get("id")
                         .textValue()
                         .equals(feature + shape.get("label").textValue()))

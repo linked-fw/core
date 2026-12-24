@@ -21,6 +21,7 @@ import cm.linked.fixtures.notes.Section_;
 import cm.linked.fixtures.notes.SubTopic_;
 import cm.linked.fixtures.notes.Topic_;
 import cm.linked.fixtures.notes.Trail_;
+import cm.linked.fixtures.notes.Translated_;
 import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Employee_;
 import cm.linked.fixtures.people.Metric_;
@@ -195,7 +196,9 @@ final class ShapeLayerCases {
                 .turtle("Sealed", () -> FIELD.write(Sealed_.SHAPE))
                 .turtle("Resealed", () -> FIELD.write(Resealed_.SHAPE))
                 .turtle("Reopened", () -> FIELD.write(Reopened_.SHAPE))
-                .turtle("Blank", () -> FIELD.write(Blank_.SHAPE));
+                .turtle("Blank", () -> FIELD.write(Blank_.SHAPE))
+                .turtle("Translated", () -> FIELD.write(Translated_.SHAPE))
+                .turtle("Sparse", () -> FIELD.write(HandBuilt.SPARSE));
         cases.feature("turtle.options")
                 .turtle("no-prefixes", () -> TURTLE.write(Topic_.SHAPE))
                 .turtle("several", () -> TURTLE.write(Topic_.SHAPE, Section_.SHAPE, Part_.SHAPE))
@@ -341,6 +344,8 @@ final class ShapeLayerCases {
                 .hash("Resealed", Resealed_.SHAPE)
                 .hash("Reopened", Reopened_.SHAPE)
                 .hash("Blank", Blank_.SHAPE)
+                .hash("Translated", Translated_.SHAPE)
+                .hash("Sparse", HandBuilt.SPARSE)
                 .hash("core-Shape", Shape_.SHAPE)
                 .hash("core-NodeShape", NodeShape_.SHAPE)
                 .hash("core-PropertyShape", PropertyShape_.SHAPE)

@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.SelectModel.SortKey;
@@ -28,12 +29,20 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
         this.selection = selection;
     }
 
+    /** What a callback selects of a member. */
+    static <N extends NodePath<N>> List<Field> fields(
+            ShapeDefinition shape, Function<Route, N> model, Function<? super N, ? extends Selection> selection) {
+        Route member = Route.start(shape);
+        return Scopes.forMember(
+                Fields.nested(Checks.<N, Selection>call(selection, model.apply(member), "The selection")), member.path);
+    }
+
     static Selection.Item preload(Route route, Fragment component) {
-        route.checkUnfiltered();
+        route.checkFilteredLast("a component");
         FieldSet fields = Checks.given(component, "The component to preload").toFieldSet();
         SelectModel.SubSelect selection =
                 new SelectModel.SubSelect(fields.shape(), fields.toFields(), null, null, List.of(), true);
-        return new Preload(new Field(route.selectable(), null, false, null, null, selection));
+        return new Preload(new Field(route.selectable(), null, false, null, route.filter, selection));
     }
 
     /** At most so many nodes for each subject. */
@@ -53,12 +62,12 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
 
     /** Sorts by a property, or several with {@link Linked#fields}. */
     public SubSelect<N> orderBy(Function<? super N, ? extends Selection> keys, Order order) {
-        return sorted(SortKeys.of(
-                Checks.<N, Selection>call(keys, model.apply(Route.start(route.shape)), "The order"), order));
-    }
-
-    private SubSelect<N> sorted(List<SortKey> sort) {
+        Route member = Route.start(route.shape);
+        List<SortKey> sort = SortKeys.of(Checks.<N, Selection>call(keys, model.apply(member), "The order"), order);
         for (SortKey key : sort) {
+            if (key.path() != null) {
+                Scopes.check(key.path(), member.path);
+            }
             if (key.path() == null || key.path().length() != 1 || key.filter() != null) {
                 throw new IllegalArgumentException("A select on a relation sorts by its own properties only: the JSON "
                         + "names each by its label. A longer path, a filter or a computed value works in the orderBy "

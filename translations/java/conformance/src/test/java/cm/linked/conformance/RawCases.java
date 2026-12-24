@@ -107,7 +107,10 @@ final class RawCases {
                         "root-shape",
                         "a count of any shape would count every node there is",
                         "Shape_.count()",
-                        "cannot find symbol");
+                        "cannot find symbol")
+                .query("context-where", () -> Person_.select()
+                        .where(p -> p.bestFriend().eq(USER))
+                        .count());
     }
 
     private static void asks(Cases cases) {
@@ -139,7 +142,10 @@ final class RawCases {
                 .query("shapeless", () -> Shape_.exists(entity("p1")))
                 .query("shapeless-builder", () -> Ask.forNode(entity("p1")))
                 .query("shapeless-graphs", () -> Ask.forNode(entity("p1")).from("urn:graph:a", "urn:graph:b"))
-                .refused("no-graphs", () -> Ask.forNode(entity("p1")).from());
+                .refused("no-graphs", () -> Ask.forNode(entity("p1")).from())
+                .query("context-where", () -> Person_.select()
+                        .where(p -> p.bestFriend().eq(USER))
+                        .exists());
     }
 
     private static void context(Cases cases) {
@@ -154,7 +160,8 @@ final class RawCases {
                 .query("path", names(p -> p.name.eq(P3.as(Person_.SHAPE).name)))
                 .query("path-other-shape", () -> Article_.select(a -> a.title)
                         .where(a -> a.author().name.eq(P3.as(Person_.SHAPE).name)))
-                .query("path-nested", names(p -> p.name.eq(P3.as(Person_.SHAPE).bestFriend().name)))
+                .refused(
+                        "path-nested", names(p -> p.name.eq(P3.as(Person_.SHAPE).bestFriend().name)))
                 .query("minus", () -> names().minus(p -> p.eq(USER)))
                 .query(
                         "inline-filter",
@@ -202,7 +209,22 @@ final class RawCases {
                         "remove-then-set",
                         () -> changing(null, user -> Person_.update(p -> p.removeFriends(user))
                                 .forId(entity("p1"))))
-                .query("add-set", () -> Person_.update(p -> p.addFriends(P3)).forId(entity("p1")));
+                .query("add-set", () -> Person_.update(p -> p.addFriends(P3)).forId(entity("p1")))
+                .query("path-argument", () -> Article_.select(a -> a.title)
+                        .where(a -> a.title.contains(P3.as(Person_.SHAPE).name)))
+                .query(
+                        "path-field",
+                        () -> Person_.select(p -> fields(
+                                p.name.as("mine"), P3.as(Person_.SHAPE).name.as("theirs"))))
+                .query(
+                        "path-field-other-shape",
+                        () -> Article_.select(a -> fields(
+                                a.title.as("title"), P3.as(Person_.SHAPE).name.as("theirs"))))
+                .query("path-override", names(p -> p.name.eq(P3.as(Employee_.SHAPE).name)))
+                .refused("quantifier", names(p -> P3.as(Person_.SHAPE).friends().some(f -> f.name.eq("Moa"))))
+                .refused("remove-unset", () -> Person_.update(p -> p.removeFriends(USER))
+                        .forId(entity("p1")))
+                .refused("subjects-unset", () -> names().forIds(USER, entity("p1")));
     }
 
     /** Builds a query for a user, who is another one by the time it is written. */
@@ -223,7 +245,12 @@ final class RawCases {
                 .query("count", () -> Person_.count().inTransaction("t-1"))
                 .query("same-again", () -> names().inTransaction("t-1").inTransaction("t-1"))
                 .refused("other-id", () -> names().inTransaction("t-1").inTransaction("t-2"))
-                .refused("empty-id", () -> names().inTransaction(""));
+                .refused("empty-id", () -> names().inTransaction(""))
+                // Nothing follows inTransaction in Java, so it stands at the end.
+                .query("step-after", () -> names().limit(3).inTransaction("t-1"))
+                .query("target-after", () -> Person_.update(p -> p.name("Moa"))
+                        .forId(entity("p1"))
+                        .inTransaction("t-1"));
     }
 
     private static void triples(Cases cases) {

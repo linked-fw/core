@@ -113,10 +113,7 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
 
     /** What to read of the node: {@code p.bestFriend().select(f -> fields(f.name, f.hobby))}. */
     public final SubSelect<N> select(Function<? super N, ? extends Selection> selection) {
-        return new SubSelect<>(
-                route,
-                this::self,
-                Fields.nested(Checks.<N, Selection>call(selection, self(Route.start(route.shape)), "The selection")));
+        return new SubSelect<>(route, this::self, SubSelect.fields(route.shape, this::self, selection));
     }
 
     /** Every property of the node's shape. */
@@ -131,7 +128,7 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
 
     @Override
     final Field toField() {
-        return new Field(route.selectable(), null, false, null, route.filter, null);
+        return route.field();
     }
 
     /** The same model at another place. */
