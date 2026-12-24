@@ -178,7 +178,7 @@ function lowerWhere(
   json: WherePathJSON,
 ): {where: IRExpression; wherePatterns: IRGraphPattern[]} {
   const wherePath = deserializeWherePath(shape, json);
-  return lowerWhereToIR(toWhere(wherePath));
+  return lowerWhereToIR(toWhere(wherePath), shape.id);
 }
 
 /**

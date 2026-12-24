@@ -154,6 +154,8 @@ export type MutationSubjectGraph =
 export type MutationGraphScope = {
   subjectGraph: MutationSubjectGraph;
   linked: ReadonlyMap<string, readonly string[]>;
+  /** The nodes of query contexts, by IRI, with the graphs to read them in. */
+  contexts?: ReadonlyMap<string, readonly string[]>;
   /** Variable names the plan uses outside the algebra (its own graph variable), never reused. */
   reserved?: readonly string[];
 };
@@ -171,7 +173,7 @@ export function scopeMutationWhere(
   scope: MutationGraphScope,
   options?: SparqlOptions,
 ): SparqlAlgebraNode {
-  for (const set of scope.linked.values()) {
+  for (const set of [...scope.linked.values(), ...(scope.contexts?.values() ?? [])]) {
     if (set.length === 0) throw new Error('A mutation reads a linked node in an empty set of graphs.');
     for (const name of set) {
       if (STORE_RESOLVED_NAMES.has(name)) {
@@ -243,8 +245,11 @@ class SubjectGraphScoper {
       }
       return name;
     };
-    for (const [variable, set] of scope.linked) {
-      const key = `?${variable}`;
+    const nodes = [
+      ...[...scope.linked].map(([variable, set]) => [`?${variable}`, set] as const),
+      ...[...(scope.contexts ?? [])].map(([iri, set]) => [`<${iri}>`, set] as const),
+    ];
+    for (const [key, set] of nodes) {
       const one = set.length === 1 ? set[0] : undefined;
       if (
         one !== undefined &&

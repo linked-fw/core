@@ -334,9 +334,49 @@ function propertyBlock(triple: SparqlTriple, registry: VariableRegistry): Sparql
  * any has no row in it.
  */
 function entityAggregateBlock(expr: IREntityAggregateExpression, registry: VariableRegistry): SparqlAlgebraNode {
-  const own = new VariableRegistry();
   const ids = registry.subjects?.alias === expr.entity ? registry.subjects.iris : undefined;
-  let inner: SparqlAlgebraNode | null = ids ? {type: 'values', variable: expr.entity, iris: ids} : null;
+  const {values, expression} = aggregatedValues(expr, registry, ids ? {type: 'values', variable: expr.entity, iris: ids} : null);
+  return {
+    type: 'subselect',
+    projection: [expr.entity],
+    expressions: [{alias: expr.alias, expression}],
+    inner: values,
+    groupBy: [expr.entity],
+  };
+}
+
+/**
+ * The aggregates an EXISTS reads of its member, in one sub-select that starts with `path`, the pattern
+ * that binds the member: `{ SELECT ?a0 ?a1 (COUNT(DISTINCT ?a2) AS ?v) WHERE { ?a0 <friends> ?a1 .
+ * OPTIONAL { ?a1 <friends> ?a2 } } GROUP BY ?a0 ?a1 }`. It stands first and projects the outer node, so
+ * a store computes that node's members for each row. Anywhere else (in an OPTIONAL, or joined with a
+ * triple) Jena computes it for the whole store, for every row. The rows of one aggregate repeat those of
+ * the next, so a `sum` or an `avg` (which an envelope can hold) has a sub-select of its own.
+ */
+function memberAggregateBlock(
+  aggregates: IREntityAggregateExpression[], path: SparqlAlgebraNode, keys: string[], registry: VariableRegistry,
+): SparqlAlgebraNode {
+  const block = (together: IREntityAggregateExpression[]): SparqlAlgebraNode => {
+    let inner = path;
+    const expressions = together.map((expr) => {
+      const {values, expression} = aggregatedValues(expr, registry, null);
+      inner = wrapOptional(inner, values);
+      return {alias: expr.alias, expression};
+    });
+    return {type: 'subselect', projection: keys, expressions, inner, groupBy: keys};
+  };
+  const repeats = ({aggregate}: IREntityAggregateExpression) => aggregate.name === 'sum' || aggregate.name === 'avg';
+  const together = aggregates.filter((expr) => !repeats(expr));
+  return [...(together.length > 0 ? [together] : []), ...aggregates.filter(repeats).map((expr) => [expr])]
+    .map(block).reduce((left, right) => joinNodes(left, right));
+}
+
+/** The pattern of the values an aggregate reads, joined to `start`, and the aggregate over them. */
+function aggregatedValues(
+  expr: IREntityAggregateExpression, registry: VariableRegistry, start: SparqlAlgebraNode | null,
+): {values: SparqlAlgebraNode; expression: SparqlExpression} {
+  const own = new VariableRegistry();
+  let inner = start;
   const filters: IRExpression[] = [];
   for (const pattern of expr.patterns) {
     own.set(pattern.from, pattern.property, pattern.to);
@@ -353,13 +393,7 @@ function entityAggregateBlock(expr: IREntityAggregateExpression, registry: Varia
     inner = {type: 'filter', expression: convertCondition(filter, own), inner: inner!};
   }
   registry.include(own);
-  return {
-    type: 'subselect',
-    projection: [expr.entity],
-    expressions: [{alias: expr.alias, expression: convertExpression(expr.aggregate, own, [])}],
-    inner: inner!,
-    groupBy: [expr.entity],
-  };
+  return {values: inner!, expression: convertExpression(expr.aggregate, own, [])};
 }
 
 function bindingKey(alias: string, property: string): string {
@@ -561,8 +595,16 @@ function markAliasAndAncestors(
 class VariableRegistry {
   private map = new Map<string, string>();
   private usedVarNames = new Set<string>();
-  private readonly entries: {alias: string; property: string; variable: string}[] = [];
+  private entries: {alias: string; property: string; variable: string}[] = [];
   private readonly lists = new Set<string>();
+
+  /** A registry for the inside of an EXISTS: it binds what it reads itself, under names free in the query. */
+  scope(): VariableRegistry {
+    const inner = new VariableRegistry();
+    inner.usedVarNames = this.usedVarNames;
+    inner.entries = this.entries;
+    return inner;
+  }
 
   /** Every (alias, property) → variable binding, in the order they were made. */
   bindings(): readonly {alias: string; property: string; variable: string}[] {
@@ -745,6 +787,16 @@ function routedPathsTheStoredWay(
     a.length === 1 && b.length === 1 && a[0] === b[0];
   const inverses = inverseTraversals(links, (t) => !oneSameGraph(setOf(t.from), setOf(t.to)), 'read');
   return inverses.length > 0 ? storedWayRound(algebra, inverses) : algebra;
+}
+
+/** The nodes of the query contexts whose properties `value` (part of an IR query) reads, at any depth. */
+function contextIrisIn(value: unknown, out: Set<string> = new Set()): string[] {
+  if (value && typeof value === 'object') {
+    const node = value as Partial<IRExpression>;
+    if (node.kind === 'context_property_expr') out.add(resolvedContextIri(node.contextIri, node.contextName));
+    for (const child of Object.values(value)) contextIrisIn(child, out);
+  }
+  return [...out];
 }
 
 /** Every `property_expr` in `value` (part of an IR query), at any depth. */
@@ -2072,7 +2124,12 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
     case 'function_expr': {
       // BOUND tests for a value and COALESCE has a fallback for it; the branches of an IF may
       // each read what the other does without.
-      return ['BOUND', 'COALESCE', 'IF'].includes(expr.name.toUpperCase())
+      const name = expr.name.toUpperCase();
+      // A value is only there with the node it is read from: `p.bestFriend.hobby.isDefined()`.
+      if (name === 'BOUND') {
+        return new Set([...mergeKeySets(...expr.args.map(requiredValues))].map((key) => bindingKey(key.slice(0, key.indexOf('::')), '')));
+      }
+      return ['COALESCE', 'IF'].includes(name)
         ? new Set<string>()
         : mergeKeySets(...expr.args.map(requiredValues));
     }
@@ -2147,9 +2204,9 @@ function filterOn(
   condition: IRExpression,
   traversals: readonly IRTraversePattern[],
   registry: VariableRegistry,
+  required = requiredBindings(condition),
 ): SparqlFilter {
   for (const t of traversals) registry.set(t.from, t.property, t.to);
-  const required = requiredBindings(condition);
   const joined = requiredTraversals(required, new Map(traversals.map((t) => [t.to, t])));
   const optional = traversals.filter((t) => !joined.has(t.to));
   const optionalTriples: SparqlTriple[] = [];
@@ -2170,7 +2227,7 @@ function filterOn(
   };
   const triples = [...traversals.filter((t) => joined.has(t.to)).map(buildTraverseTriple), ...requiredTriples];
   const inner = withOptionals(
-    triples.length > 0 ? joinNodes(node, {type: 'bgp', triples}) : node,
+    triples.length === 0 ? node : joinNodes(node.type === 'bgp' && node.triples.length === 0 ? null : node, {type: 'bgp', triples}),
     optionalTriples.filter((triple) => !optional.some((t) => isOf(triple, t.to))),
     optional.filter((t) => !optional.some((parent) => parent.to === t.from)),
   );
@@ -2334,21 +2391,27 @@ function convertExpression(
       // (not in the outer scope), so we collect them locally.
       if (!expr.filter) return {kind: 'exists_expr', pattern: convertExistsPattern(expr.pattern, registry), negated: false};
       // The path to the member is matched; what the filter reads from there on, as it needs it.
-      const traversals = expr.member === undefined ? [] : traversePatternsOf(expr.pattern);
-      const path = new Set<string>();
-      if (expr.member !== undefined) markAliasAndAncestors(expr.member, new Map(traversals.map((t) => [t.to, t])), path);
-      return {
-        kind: 'exists_expr',
-        pattern: filterOn(
-          expr.member === undefined
-            ? convertExistsPattern(expr.pattern, registry)
-            : {type: 'bgp', triples: traversals.filter((t) => path.has(t.to)).map(buildTraverseTriple)},
-          expr.filter,
-          traversals.filter((t) => !path.has(t.to)),
-          registry,
-        ),
-        negated: false,
-      };
+      const {member, filter} = expr;
+      if (member === undefined) {
+        return {kind: 'exists_expr', pattern: filterOn(convertExistsPattern(expr.pattern, registry), filter, [], registry), negated: false};
+      }
+      const traversals = traversePatternsOf(expr.pattern);
+      const onPath = new Set<string>();
+      markAliasAndAncestors(member, new Map(traversals.map((t) => [t.to, t])), onPath);
+      const path = traversals.filter((t) => onPath.has(t.to));
+      const others = traversals.filter((t) => !onPath.has(t.to));
+      const inner = registry.scope();
+      const aggregates = entityAggregatesIn(filter);
+      let node: SparqlAlgebraNode = path.length > 0 ? {type: 'bgp', triples: path.map(buildTraverseTriple)}
+        : aggregates.length === 0 && requiresTripleOf(member, filter, others) ? {type: 'bgp', triples: []}
+        : convertExistsPattern({kind: 'join', patterns: shapeScansOf(expr.pattern)}, registry);
+      if (aggregates.length > 0) {
+        node = memberAggregateBlock(aggregates, node, [...path.map((t) => t.from), member], inner);
+        for (const {alias} of aggregates) inner.setBlock(alias, node);
+      }
+      // Beside that sub-select nothing is joined: the filter alone asks for what it needs.
+      const pattern = filterOn(node, filter, others, inner, aggregates.length > 0 ? new Set() : undefined);
+      return {kind: 'exists_expr', pattern, negated: false};
     }
 
     default:
@@ -2359,6 +2422,38 @@ function convertExpression(
 /** The traversals a condition's pattern is made of. */
 const traversePatternsOf = (pattern: IRGraphPattern): IRTraversePattern[] =>
   pattern.kind === 'traverse' ? [pattern] : pattern.kind === 'join' ? pattern.patterns.flatMap(traversePatternsOf) : [];
+
+/** The aggregates a condition reads of its own entity, not those inside a quantifier. */
+function entityAggregatesIn(expr: IRExpression): IREntityAggregateExpression[] {
+  switch (expr.kind) {
+    case 'entity_aggregate_expr':
+      return [expr];
+    case 'binary_expr':
+      return [expr.left, expr.right].flatMap(entityAggregatesIn);
+    case 'logical_expr':
+      return expr.expressions.flatMap(entityAggregatesIn);
+    case 'not_expr':
+      return entityAggregatesIn(expr.expression);
+    case 'function_expr':
+      return expr.args.flatMap(entityAggregatesIn);
+    case 'in_expr':
+      return [expr.value, ...expr.source.list].flatMap(entityAggregatesIn);
+    default:
+      return [];
+  }
+}
+
+/** The type checks a condition's pattern holds. */
+const shapeScansOf = (pattern: IRGraphPattern): IRGraphPattern[] =>
+  pattern.kind === 'shape_scan' ? [pattern] : pattern.kind === 'join' ? pattern.patterns.flatMap(shapeScansOf) : [];
+
+/** Whether `condition` cannot hold without a triple of `alias` itself, so that its pattern binds it. */
+function requiresTripleOf(alias: string, condition: IRExpression, traversals: readonly IRTraversePattern[]): boolean {
+  const required = requiredBindings(condition);
+  const joined = requiredTraversals(required, new Map(traversals.map((t) => [t.to, t])));
+  return traversals.some((t) => t.from === alias && joined.has(t.to)) ||
+    [...required].some((key) => key.startsWith(bindingKey(alias, '')) && key !== bindingKey(alias, ''));
+}
 
 /**
  * Convert an exists pattern (from exists_expr) into an algebra node.
@@ -3151,23 +3246,28 @@ function readsWithSubject(subject: MutationSubjectGraph, set: readonly string[])
  * Under graph routing, a plan whose WHERE follows a link to a node that may live in another graph
  * than the subject (a where-clause traversal, a computed field's traversal) reads that node in
  * its own shape's graph set, in a block nested in the plan's graph (`scopeMutationWhere`); the
- * templates stay in the subject's graph. Otherwise (and always without routing) the plan is
- * returned unchanged.
+ * templates stay in the subject's graph. The node of a query context is read in every graph of the routing.
+ * Otherwise (and always without routing) the plan is returned unchanged.
  */
 function readLinkedNodesInTheirGraphs(
   plan: SparqlDeleteInsertPlan,
-  traversals: MutationTraversal[],
+  query: Parameters<typeof mutationTraversals>[0] & {id?: string},
   subjectAliases: readonly string[],
   options: SparqlCompileOptions | undefined,
 ): SparqlDeleteInsertPlan {
-  if (!options?.routing || traversals.length === 0) return plan;
+  if (!options?.routing) return plan;
+  const traversals = mutationTraversals(query);
   const linked = linkedGraphSets(traversals, subjectAliases, options.routing);
   const subjectGraph = planSubjectGraph(plan);
+  // A query context's node may be of any shape, so it is read wherever the routing writes, as in a select.
+  const everywhere = options.routing.allGraphs();
+  const contexts = readsWithSubject(subjectGraph, everywhere) ? []
+    : contextIrisIn(query).filter((iri) => iri !== query.id);
   const elsewhere = (variable: string): boolean => {
     const set = linked.get(variable);
     return set !== undefined && !readsWithSubject(subjectGraph, set);
   };
-  if (![...linked.keys()].some(elsewhere)) return plan;
+  if (contexts.length === 0 && ![...linked.keys()].some(elsewhere)) return plan;
   const inverses = inverseTraversals(traversals, (t) => elsewhere(t.to));
   let whereAlgebra = plan.whereAlgebra;
   if (inverses.length > 0) {
@@ -3182,7 +3282,7 @@ function readLinkedNodesInTheirGraphs(
     : [];
   return {
     ...plan,
-    whereAlgebra: scopeMutationWhere(whereAlgebra, {subjectGraph, linked, reserved}, options),
+    whereAlgebra: scopeMutationWhere(whereAlgebra, {subjectGraph, linked, contexts: new Map(contexts.map((iri) => [iri, everywhere])), reserved}, options),
   };
 }
 
@@ -3531,7 +3631,7 @@ export function updateToAlgebra(
   }
   return readLinkedNodesInTheirGraphs(
     inWriteGraph(buildDeleteInsertPlan(query, options), query, options, query.id),
-    mutationTraversals(query),
+    query,
     [COMPUTED_SUBJECT_ALIAS],
     options,
   );
@@ -3559,7 +3659,7 @@ export function upsertToAlgebra(
     // not the same thing, and a node typed with it would be invisible to queries.
     ensureType: resolveShapeScanIri(query.shape),
   }), query, options, query.id);
-  return readLinkedNodesInTheirGraphs(plan, mutationTraversals(query), [COMPUTED_SUBJECT_ALIAS], options);
+  return readLinkedNodesInTheirGraphs(plan, query, [COMPUTED_SUBJECT_ALIAS], options);
 }
 
 /**
@@ -4717,7 +4817,7 @@ export function deleteWhereToAlgebra(
     insertPatterns: [],
     whereAlgebra,
   }, query, _options);
-  return readLinkedNodesInTheirGraphs(plan, mutationTraversals(query), [subjectVar], _options);
+  return readLinkedNodesInTheirGraphs(plan, query, [subjectVar], _options);
 }
 
 /**
@@ -4765,7 +4865,7 @@ export function updateWhereToAlgebra(
   }, query, options);
   return readLinkedNodesInTheirGraphs(
     plan,
-    mutationTraversals(query),
+    query,
     [COMPUTED_SUBJECT_ALIAS, subjectTerm.kind === 'variable' ? subjectTerm.name : ''],
     options,
   );

@@ -78,8 +78,8 @@ export type LowerableQuery =
   | LowerableDelete;
 
 /** Lower a pre-evaluated where path to its canonical IR fragment. */
-function lowerWherePath(where: WherePath) {
-  return lowerWhereToIR(toWhere(where));
+function lowerWherePath(where: WherePath, shape: string) {
+  return lowerWhereToIR(toWhere(where), shape);
 }
 
 /**
@@ -145,7 +145,7 @@ function lowerUpdate(spec: UpdateLowerSpec): IRUpdateQuery {
       : buildCanonicalUpdateMutationIR({id: spec.targetId!, shape, updates});
   }
   // forAll / where
-  const lowered = spec.wherePath ? lowerWherePath(spec.wherePath) : undefined;
+  const lowered = spec.wherePath ? lowerWherePath(spec.wherePath, shape.id) : undefined;
   return buildCanonicalUpdateWhereMutationIR({
     shape,
     updates,
@@ -162,7 +162,7 @@ function lowerDelete(spec: DeleteLowerSpec): IRDeleteQuery {
     return buildCanonicalDeleteAllMutationIR({shape});
   }
   if (spec.mode === 'where') {
-    const {where, wherePatterns} = lowerWherePath(spec.wherePath!);
+    const {where, wherePatterns} = lowerWherePath(spec.wherePath!, shape.id);
     return buildCanonicalDeleteWhereMutationIR({shape, where, wherePatterns});
   }
   // Resolve any context-ref ids ({@ctx}) against the live map — a delete must hit

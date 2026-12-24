@@ -380,6 +380,10 @@ export class InMemoryDataset implements IDataset {
         return expr.operator === 'and'
           ? expr.expressions.every((e) => this.truthy(this.evaluate(data, subject, alias, e)))
           : expr.expressions.some((e) => this.truthy(this.evaluate(data, subject, alias, e)));
+      case 'exists_expr':
+        // The negation of a path with several values: a condition on this node itself.
+        if (expr.member !== alias || !expr.filter) throw new InMemoryQueryRefusal('a exists_expr condition');
+        return this.evaluate(data, subject, alias, expr.filter);
       case 'not_expr':
         return !this.truthy(this.evaluate(data, subject, alias, expr.expression));
       default:

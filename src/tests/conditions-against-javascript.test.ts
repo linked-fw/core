@@ -10,8 +10,9 @@ const P = Person as any;
 const PROP = 'https://example.org/props/';
 const NAMES = ['Moa', 'Jinx', 'Quinn'];
 const HOBBIES = ['Chess', 'Jogging'];
+const NICK_NAMES = ['n1', 'n2', 'n3'];
 
-interface Node {id: string; name?: string; hobby?: string; bestFriend?: Node; friends: Node[]}
+interface Node {id: string; name?: string; hobby?: string; bestFriend?: Node; friends: Node[]; nickNames: string[]}
 
 /** Mulberry32: a small seeded generator of numbers in [0, 1). */
 const random = (seed: number) => () => {
@@ -24,20 +25,21 @@ const next = random(126);
 const pick = <T>(from: readonly T[]): T => from[Math.floor(next() * from.length)];
 
 function people(): Node[] {
-  const nodes: Node[] = Array.from({length: 7}, (_, i) => ({id: `linked://tmp/entities/p${i}`, friends: []}));
+  const nodes: Node[] = Array.from({length: 7}, (_, i) => ({id: `linked://tmp/entities/p${i}`, friends: [], nickNames: []}));
   for (const node of nodes) {
     if (next() < 0.8) node.name = pick(NAMES);
     if (next() < 0.6) node.hobby = pick(HOBBIES);
     if (next() < 0.5) node.bestFriend = pick(nodes);
     node.friends = nodes.filter(() => next() < 0.3);
+    node.nickNames = NICK_NAMES.filter(() => next() < 0.4);
   }
   return nodes;
 }
 
 function storeOf(nodes: Node[]): OxigraphStore {
   const store = new OxigraphStore();
-  for (const {id, name, hobby, bestFriend, friends} of nodes) {
-    const values: Record<string, Value | undefined> = {name, hobby, bestFriend: bestFriend && {id: bestFriend.id}, hasFriend: friends.map((f) => ({id: f.id}))};
+  for (const {id, name, hobby, bestFriend, friends, nickNames} of nodes) {
+    const values: Record<string, Value | undefined> = {name, hobby, bestFriend: bestFriend && {id: bestFriend.id}, hasFriend: friends.map((f) => ({id: f.id})), nickName: nickNames};
     store.add(id, 'https://example.org/types/Person', Object.fromEntries(
       Object.entries(values).flatMap(([key, value]) => (value === undefined ? [] : [[PROP + key, value]])),
     ));
@@ -50,6 +52,8 @@ interface Condition {
   text: string;
   /** Holds a quantifier, which `and`/`or` take on their left only. */
   quantifies?: boolean;
+  /** Reads a path with several values, outside a quantifier. */
+  several?: boolean;
   dsl: (p: any) => any;
   holds: (node: Node) => boolean;
 }
@@ -75,6 +79,12 @@ function leaf(counts: boolean): Condition {
     }
     return {text: `${path}.size().${op}(${n})`, dsl: (p) => read(p)[op](n), holds: (x) => COMPARE[op](count(x), n)};
   }
+  if (next() < 0.2) {
+    // Of several values, one that fits is enough; negated, none may. Two of them on one path under an
+    // `and` ask for one value that fits both (see the README), so only one path of this kind is used at a time.
+    const value = pick(NICK_NAMES);
+    return {text: `nickNames.equals(${value})`, several: true, dsl: (p) => p.nickNames.equals(value), holds: (x) => x.nickNames.includes(value)};
+  }
   const [path, value, read] = pick([
     ['name', pick(NAMES), (x: Node) => x.name],
     ['hobby', pick(HOBBIES), (x: Node) => x.hobby],
@@ -93,13 +103,15 @@ function condition(depth: number, counts: boolean): Condition {
   if (kind === 'leaf') return leaf(counts);
   const a = condition(depth - 1, counts);
   if (kind === 'not') {
-    return {quantifies: a.quantifies, text: `not(${a.text})`, dsl: (p) => a.dsl(p).not(), holds: (x) => !a.holds(x)};
+    return {quantifies: a.quantifies, several: a.several, text: `not(${a.text})`, dsl: (p) => a.dsl(p).not(), holds: (x) => !a.holds(x)};
   }
   if (kind === 'and' || kind === 'or') {
-    const b = condition(depth - 1, counts);
+    let b = condition(depth - 1, counts);
+    while (a.several && b.several) b = condition(depth - 1, counts);
     const [left, right] = b.quantifies ? [b, a] : [a, b];
     return {
       quantifies: left.quantifies,
+      several: a.several || b.several,
       text: `(${left.text} ${kind} ${right.text})`,
       dsl: (p) => left.dsl(p)[kind](right.dsl(p)),
       holds: (x) => (kind === 'or' ? left.holds(x) || right.holds(x) : left.holds(x) && right.holds(x)),
