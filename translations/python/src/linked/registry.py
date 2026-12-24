@@ -291,7 +291,7 @@ def shapes_for_class(target_class: str | Node) -> tuple[type[Shape], ...]:
 
 
 def _targeting(target_class: str | Node, among: Iterable[type[Shape]]) -> tuple[type[Shape], ...]:
-    targeting = [shape for shape in among if _target_of(shape) == str(target_class)]
+    targeting = [shape for shape in among if target_of(shape) == str(target_class)]
     general = [
         shape
         for shape in targeting
@@ -307,7 +307,7 @@ def shape_for_class(relation: PropertyInfo) -> str | None:
     return found[0].__iri__ if found else None
 
 
-def _target_of(shape: type[Shape]) -> str | None:
+def target_of(shape: type[Shape]) -> str | None:
     # Read from the declarations, so a shape that is not complete yet does no harm here.
     for ancestor in shape.__mro__:
         options = ancestor.__dict__.get("__shape_options__")

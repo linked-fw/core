@@ -42,6 +42,18 @@ METHODS = {
 }
 
 
+def with_tagged_dates(answer: Any) -> Any:
+    """Dates as the contract writes them. The store leaves them as they came: the reader of a
+    result knows what each property holds."""
+    if isinstance(answer, list):
+        return [with_tagged_dates(item) for item in answer]
+    if not isinstance(answer, dict):
+        return answer
+    if answer.keys() == {"__dt"}:
+        return {"@type": "xsd:dateTime", "@value": answer["__dt"]}
+    return {key: with_tagged_dates(item) for key, item in answer.items()}
+
+
 class Play:
     def __init__(self, server: DataServer, case: dict[str, Any]) -> None:
         self.names = {"{base}": server.url, "{closed}": closed_url()}
@@ -90,7 +102,11 @@ class Play:
             self.wrong.append(f"{got} is not {want}")
         if answer == "closed":
             return None
-        return answer["status"], answer.get("headers", {}), answer.get("body", "").encode()
+        body = answer.get("body", "").encode()
+        headers = dict(answer.get("headers", {}))
+        if answer.get("cut"):  # more is promised than comes
+            headers["content-length"] = str(len(body) + 1)
+        return answer["status"], headers, body
 
     def call(self, step: dict[str, Any]) -> Any:
         store = self.store
@@ -120,7 +136,7 @@ class Play:
         if "error" in step:
             self.fails(self.filled(step["error"]), step)
         else:
-            assert self.call(step) == step.get("value")
+            assert with_tagged_dates(self.call(step)) == step.get("value")
         assert not self.wrong
         assert not self.expected
         assert list(self.store.supports) == step["supports"]
@@ -136,6 +152,8 @@ class Play:
                 assert getattr(found, name) == error[name]
         if error["name"] != "Error":
             assert getattr(found, "code", None) == error.get("code")
+        if "detail" in error:
+            assert getattr(found, "detail", None) == error["detail"]
         if "cause" in error:
             assert type(found.__cause__).__name__ == error["cause"]["name"]
             assert getattr(found.__cause__, "status", None) == error["cause"]["status"]

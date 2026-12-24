@@ -2,7 +2,7 @@
 summary: >
   `translations/python/`: a typed Python library that reads like core: shapes with restrictions,
   ontology modules, queries as functions with core's JSON, routing over datasets, the store of a data
-  server, typed results, datasets from a file, and shape catalogs. Ontology sync is not in it.
+  server, typed results, datasets from a file, shape catalogs, and shapes synced as graphs. Ontology sync is not in it.
 packages: [core]
 ---
 
@@ -119,12 +119,12 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 - **`RemoteDataset`**: the store of a data server, on the standard library.
 - **Typed results**: a `Person`, a `date`, a `Decimal`. An answer that does not fit is an error that names the field.
 - **`load_stores()`** reads core's `linked.datasets.json`. **`ShapeCatalog`** holds other shapes under the same IRIs, for a server of several projects.
-- **Shapes** can be listed, hashed, written as Turtle and synced, as before.
+- **Shapes** can be listed, hashed and written as Turtle, as before. `sync_shape_graphs_routed()` now writes them as whole graphs to every store that has them, which works through a data server.
 
 ### For reviewers
 
 - A second `.where()` adds to the first, on updates and deletes too. In core it replaces the first.
-- `sync_shapes()` does not work through a data server, which refuses to replace a shape while keeping the references to it. The error and the README say so.
+- `sync_shapes()`, which writes shape by shape, does not work through a data server: the server refuses its deletes and creates. The error and the README say so, and name `sync_shape_graphs()`.
 - Not here: writing ontologies to a store, and reading a query back from its JSON.
 
 ### Verification
@@ -133,8 +133,8 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 | Run | Tests |
 | --- | --- |
-| Pinned contract 1.10.4 | 1942 passed; the cases of the new layers are skipped |
-| The newer contract, with the cases of the new layers | 2321 passed |
+| Pinned contract 1.10.4 | 1952 passed; the cases of the new layers are skipped |
+| The newer contract, with the cases of the new layers | 2381 passed |
 
 | Cases of contract 1.10.4 | Count |
 | --- | --- |
@@ -175,6 +175,9 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 | `"config": null` is refused | It looks like a mistake; leaving it out is allowed. |
 | `ShapeCatalog` is a value: `draft[iri]` is a shape class | A query keeps its catalog by itself, also in another thread. The block `shape_catalog(draft)` is for code that looks shapes up. |
 | A catalog refuses shape data that is wrong | Dropping it would give a shape that accepts more. There is no `registerRuntimeShape`: a catalog does that. |
+| When a store fails, `sync_shape_graphs_routed()` raises after the others are done; the result is on the error | Core lists it in `failed`, which a program that does not look would miss. `sync_shapes()` raises as well. |
+| A sync of a package without declared shapes is refused, and `orphans="all"` with nothing declared | The first is a typing mistake or a missing import, the second deletes the shapes of every package. |
+| No `turtleFor` and no `graphContent` | There is no build that writes `shapes.ttl` files in Python. |
 | `limit(-1)`, `limit(1.5)`, NaN, a number a double cannot hold, a datetime without a zone and a `set` as a value are refused | Core writes, rounds or orders them; the reader would get something else than was meant. |
 | Never other bytes than core | Where core loses part of a query and no case shows it, the query is refused with the way to write it. |
 
@@ -200,7 +203,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 Made for the queries, hashes, Turtle and shape syncs of the first round, and not repeated since: 150 queries beyond the corpus, 16,600 pairs of random shapes and 1,600 random syncs gave the same bytes as core. 102 of the queries stay as `tests/test_combinations.py`.
 
-The 42 results cases that the contract marks for it were also read from the contract's own test server. 41 fit; the other is `results.writes/delete-shapeless`, which is refused before it is sent, as a data server does not list `shapelessDelete`.
+The 42 results cases that the contract marks for it were also read from the contract's own test server. 41 fit; the other is `results.writes/delete-shapeless`, which is refused before it is sent, as a data server does not list `shapelessDelete`. That server has no queries of whole graphs, so the sync of shape graphs ran only against the exchanges of the contract and a small server in the tests.
 
 ### Beyond core
 
@@ -215,8 +218,9 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 
 ### Open points
 
-- Ontology sync is not started: writing ontologies and shapes as whole graphs, with the settings `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`. `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
+- Ontology sync is not started. `LINKED_ONTOLOGY_GRAPH` is read and checked by `graph_targets_from_env()`, and has no use until then. `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
 - The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it they are skipped. The workflow of the pull request tests the merge with the newer contract, so six tests fail there until the pin moves: the lock, the list of features and the new shape `Sparse`.
+- After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
 - The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
 - In the contract, `catalogs.contents/built-in-given` gives the property `type` of `NodeShape` the IRI of `Shape.type`, while `shapes.json` has `NodeShape.type`.
 - `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes.

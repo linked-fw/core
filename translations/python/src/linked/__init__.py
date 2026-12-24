@@ -37,6 +37,12 @@ from .errors import (
 )
 from .fieldset import FieldSet
 from .functions import Expr
+from .graph_targets import (
+    GraphTargets,
+    get_graph_targets,
+    graph_targets_from_env,
+    set_graph_targets,
+)
 from .lists import rdf_list
 from .metadata import PropertyInfo, ShapeInfo
 from .metamodel import List
@@ -85,6 +91,15 @@ from .remote import (
 )
 from .results import DeleteResult, GraphResult, LiteralTerm, Row, Triple
 from .shape import Shape
+from .shape_graphs import (
+    AppShapes,
+    RoutedGraph,
+    RoutedSyncError,
+    RoutedSyncResult,
+    ShapeGraphsResult,
+    sync_shape_graphs,
+    sync_shape_graphs_routed,
+)
 from .storage import LinkedStorage
 from .sync import SyncTask, plan_sync, sync_shape, sync_shapes
 from .transaction import Transaction
@@ -96,6 +111,7 @@ __all__ = [
     "UNSET",
     "WIRE_VERSION",
     "AnswerError",
+    "AppShapes",
     "ComponentsGraph",
     "Content",
     "Context",
@@ -108,6 +124,7 @@ __all__ = [
     "FieldSet",
     "GraphQueryError",
     "GraphResult",
+    "GraphTargets",
     "LinkedError",
     "LinkedStorage",
     "List",
@@ -128,10 +145,14 @@ __all__ = [
     "RemoteDatasetError",
     "RemoteDatasetUnauthorizedError",
     "RemoteDatasetUnreachableError",
+    "RoutedGraph",
+    "RoutedSyncError",
+    "RoutedSyncResult",
     "Row",
     "Shape",
     "ShapeCatalog",
     "ShapeError",
+    "ShapeGraphsResult",
     "ShapeInfo",
     "ShapesGraph",
     "SyncTask",
@@ -147,8 +168,10 @@ __all__ = [
     "create_name_space",
     "disallowed",
     "find_shape",
+    "get_graph_targets",
     "get_query_context",
     "get_registered_ontologies",
+    "graph_targets_from_env",
     "linked_property",
     "literal_property",
     "load_stores",
@@ -162,6 +185,7 @@ __all__ = [
     "paths",
     "plan_sync",
     "rdf_list",
+    "set_graph_targets",
     "set_query_context",
     "shape_by_iri",
     "shape_catalog",
@@ -175,6 +199,8 @@ __all__ = [
     "suggested_prefixes",
     "super_shapes",
     "sync_shape",
+    "sync_shape_graphs",
+    "sync_shape_graphs_routed",
     "sync_shapes",
     "turtle",
     "use_query_context",

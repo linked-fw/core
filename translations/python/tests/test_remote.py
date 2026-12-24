@@ -187,9 +187,19 @@ def test_a_grouped_query_is_for_the_server_to_judge(server: DataServer) -> None:
     ]
     assert json.loads(server.requests[0].body)["args"][0]["requires"] == ["groupBy", "max"]
 
-    server.answer = lambda _: json_answer(400, '{"error":"the store cannot do: groupBy"}')
-    with pytest.raises(RemoteDatasetError, match="the store cannot do: groupBy"):
+    refusal = '{"error":"This store cannot do: groupBy","code":"unsupported-query-feature"}'
+    server.answer = lambda _: json_answer(501, refusal)
+    with pytest.raises(RemoteDatasetError, match="This store cannot do: groupBy") as raised:
         query.exec(RemoteDataset(server.url))
+    assert raised.value.code == "unsupported-query-feature"
+    assert raised.value.detail == "This store cannot do: groupBy"
+
+
+def test_an_answer_that_breaks_off(server: DataServer) -> None:
+    server.answer = lambda _: (200, {"content-length": "9"}, b"[]")
+    with pytest.raises(RemoteDatasetUnreachableError, match="a write may have been") as raised:
+        names.exec(RemoteDataset(server.url))
+    assert raised.value.status == 0
 
 
 def test_headers_add_and_do_not_replace(server: DataServer) -> None:

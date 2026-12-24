@@ -335,14 +335,16 @@ program does when it starts.
 A query goes to one store. The invoices here have a `customer`, whose name is in the other store:
 `i.customer.name` is not found there, so read the person by itself.
 
-**`RemoteDataset`** speaks to a data server of `@_linked/server`. Nothing is sent twice, and a redirect
-is not followed, as the token is for that server only. Failures are a `RemoteDatasetError` with `url`,
-`status` and `code`, or one of its kinds, `RemoteDatasetUnreachableError` and
+**`RemoteDataset`** speaks to a data server of `@_linked/server`. Nothing is sent twice: after a write
+that ends as unreachable with status 0, only a read tells whether it was carried out. A redirect is
+not followed, as the token is for that server only. Failures are a `RemoteDatasetError` with `url`,
+`status`, `code` and `detail`, or one of its kinds, `RemoteDatasetUnreachableError` and
 `RemoteDatasetUnauthorizedError`. The token is in no message. `headers=` is a function that gives more
 headers for each request, such as those of the signed-in user.
 
 A grouped query is sent too, and names what it needs. When the store behind the server cannot group,
-the server refuses it, and the error has its reason.
+the server refuses it, and the error has its reason. A server also refuses a create that chooses the
+IRI of the new node (403).
 
 **`linked.datasets.json`** has what differs each time the program is deployed. It is core's file, so one
 serves an app in several languages:
@@ -439,29 +441,58 @@ A data server does not answer reads of triples yet: a `RemoteDataset` refuses th
 
 ## Shapes in a store
 
-A store can hold the shapes themselves, as SHACL. `sync_shapes()` writes the declared shapes that the
-store does not have, or has differently. Import every module with shapes first: only what is imported
-is declared.
+A store can hold the shapes themselves, as SHACL: those of each package in a named graph of their own.
+Import every module with shapes first: only what is imported is declared.
 
 ```python
-from linked import SyncTask, plan_sync, sync_shape, sync_shapes
+from linked import AppShapes, sync_shape_graphs_routed
 
 
-def write_shapes(store: Dataset) -> None:
-    sync_shapes(store)  # gives the IRIs of what it wrote
-    sync_shape(Person, store)  # one shape; True when it was written
+def write_shapes() -> None:
+    app = AppShapes("https://acme.example.org/graph/shapes", package="acme.office")
+    done = sync_shape_graphs_routed(app_shapes=app)
+    for dataset, result in done.targets:
+        print(dataset, "wrote", result.written, "had", result.skipped)
+```
+
+Each store gets the packages of the shapes that `LinkedStorage` sends to it, and the store of
+`NodeShape` gets all. A graph is replaced as a whole, and only when its shapes changed. `AppShapes`
+names the graph for the shapes that say that an owned node (`contains`) has one owner. When a store
+fails the others are still done, and a `RoutedSyncError` has the errors and, in `result`, what was
+done. `sync_shape_graphs(dataset)` does it for one store.
+
+**Other graphs.** `LINKED_SHAPE_GRAPH` can be `package`, `default`, or the IRI of one graph for all
+packages. Nothing reads it by itself, so a program sets it when it starts, as every program that uses
+the store must:
+
+```python
+from linked import graph_targets_from_env, set_graph_targets
+
+set_graph_targets(graph_targets_from_env())
+```
+
+A sync warns about shapes that another target left in the store, and does not move them.
+
+**`orphans=` deletes data.** `orphans="all"` removes the graphs of packages that this program has not
+declared, and a package that was not imported counts as one of them.
+
+**One by one, in the default graph.** `sync_shapes(store)` writes each shape by itself, `sync_shape()`
+only one, and `plan_sync()` says what would be done. A data server of `@_linked/server` refuses these
+writes, and the error says so: they are for a dataset that reaches the store itself. For the same
+reason a data server cannot remove the shapes that such a sync once left in the default graph:
+`sync_shape_graphs()` writes the graphs, then says which shape it could not delete there.
+
+```python
+from linked import SyncTask, plan_sync, sync_shapes
 
 
 def look_first(store: Dataset) -> list[SyncTask]:
     return plan_sync(store, orphans="owned_namespaces")  # reads only; task.run() writes
+
+
+def write_each(store: Dataset) -> list[str]:
+    return sync_shapes(store)  # gives the IRIs of what it wrote
 ```
-
-**Not through a `RemoteDataset`.** A sync replaces a shape and keeps the references to it, which a data
-server of `@_linked/server` refuses. The error says so. Use a dataset that reaches the store itself.
-
-**`orphans=` deletes data.** It removes the stored shapes that this program has not declared, and a
-shape in a module that was not imported counts as one of them. `"owned_namespaces"` looks only at the
-packages this program has shapes of; `"all"` at every stored shape. Look at `plan_sync()` first.
 
 **As Turtle**, the same text every time for the same shapes:
 
@@ -528,7 +559,7 @@ and the like look in the catalog, in that block of that thread or task only.
 ## What there is
 
 [`FEATURES.md`](FEATURES.md) lists every feature with how it reads here. Not here: ontologies are
-registered but not written to a store, and queries are not read back from JSON.
+registered but not written to a store (so `LINKED_ONTOLOGY_GRAPH` has no use yet), and queries are not read back from JSON.
 
 ## Types
 

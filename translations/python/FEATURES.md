@@ -139,10 +139,11 @@ here.
 | Transactions | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()` | `test_routing.py` |
 | Data servers | `RemoteDataset(url, token, headers=..., timeout=...)`, `RemoteDatasetError` | `test_store_cases.py`, `test_remote.py` |
 | Typed results | instances of the shape, `Row`, `DeleteResult`, `GraphResult`, `Triple`; `AnswerError` | `test_results.py` |
+| Shapes as whole graphs | `sync_shape_graphs(dataset)`, `sync_shape_graphs_routed()`, `AppShapes`, `set_graph_targets(graph_targets_from_env())` | `test_shape_graphs.py` |
 | Datasets from a file | `load_stores("linked.datasets.json")`, `parse_datasets_config()` | `test_config.py` |
 | Shape catalogs | `ShapeCatalog.from_(shapes, name=...)`, `shape_catalog()` | `test_catalogs.py` |
 | All of it in one app | `examples/office` | `test_example.py` |
 
-Not there yet: writing ontologies to a store, with the settings `LINKED_ONTOLOGY_GRAPH` and
-`LINKED_SHAPE_GRAPH`, and syncing shapes as whole graphs. Not planned: reading a query from its JSON,
+Not there yet: writing ontologies to a store. `LINKED_ONTOLOGY_GRAPH` is checked, and has no use
+until then. Not planned: reading a query from its JSON,
 SPARQL, live queries, stores other than the data server.

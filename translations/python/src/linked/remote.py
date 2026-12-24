@@ -30,7 +30,13 @@ _USER_HEADERS = frozenset({"x-linked-user-token", "dpop"})
 #: What a `ping` answers when there is something else, or nothing, at the URL.
 _NOT_THERE = frozenset({404, 501, 502, 503, 504})
 _GRAPH_REFUSALS = frozenset(
-    {"unsupported-query-kind", "graph-not-registered", "graph-name-read-only", "graph-exists"}
+    {
+        "unsupported-query-kind",
+        "graph-not-registered",
+        "graph-not-routed",
+        "graph-name-read-only",
+        "graph-exists",
+    }
 )
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _HEADER_VALUE = re.compile(r"[\t -~\x80-\xff]+")
@@ -38,12 +44,20 @@ _HEADER_VALUE = re.compile(r"[\t -~\x80-\xff]+")
 
 class RemoteDatasetError(DatasetError):
     """A data server refused or failed. `status` is that of HTTP, 0 without an answer; `code` is
-    what the server calls the problem, when it says."""
+    what the server calls the problem, and `detail` what it says about it, when it does."""
 
-    def __init__(self, message: str, url: str, status: int, code: str | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        url: str,
+        status: int,
+        code: str | None = None,
+        detail: str | None = None,
+    ) -> None:
         self.url = url
         self.status = status
         self.code = code
+        self.detail = detail
         super().__init__(message)
 
 
@@ -215,6 +229,13 @@ class RemoteDataset(Dataset):
             status, reason, text = _request(
                 target, f'{{"args":[{argument}]}}'.encode(), headers, self.timeout
             )
+        except _BrokenOffError as error:
+            raise RemoteDatasetUnreachableError(
+                f"the answer of the data server at {self.url} broke off ({method}); a write may "
+                "have been carried out",
+                self.url,
+                0,
+            ) from error
         except (OSError, http.client.HTTPException, ValueError) as error:
             raise RemoteDatasetUnreachableError(
                 f"cannot reach the data server at {self.url} ({method}): "
@@ -236,9 +257,9 @@ class RemoteDataset(Dataset):
             return None
         record = body if isinstance(body, dict) else {}
         code = record.get("code") if isinstance(record.get("code"), str) else None
-        detail = record.get("error")
-        if not isinstance(detail, str):
-            detail = body if isinstance(body, str) and body else reason
+        words = record.get("error")
+        words = _without_secrets(words, headers) if isinstance(words, str) else None
+        detail = words if words is not None else body if isinstance(body, str) and body else reason
         said = f"{answered} with {status}{f' ({code[:80]})' if code else ''}"
         message = _without_secrets(f"{said}: {detail[:1000]}" if detail else said, headers)
         kind = RemoteDatasetError
@@ -246,7 +267,7 @@ class RemoteDataset(Dataset):
             kind = RemoteDatasetUnauthorizedError
         elif method == "ping" and (status in _NOT_THERE or not is_json):
             kind = RemoteDatasetUnreachableError
-        raise kind(message, self.url, status, code and _without_secrets(code, headers))
+        raise kind(message, self.url, status, code and _without_secrets(code, headers), words)
 
     def _headers(self, target: str) -> dict[str, str]:
         own = dict(_OWN_HEADERS)
@@ -274,6 +295,10 @@ class RemoteDataset(Dataset):
         return own | {name: value for name, value in more.items() if name.lower() not in refused}
 
 
+class _BrokenOffError(Exception):
+    """The answer began and did not end."""
+
+
 def _request(
     target: str, body: bytes, headers: Mapping[str, str], timeout: float
 ) -> tuple[int, str, str]:
@@ -291,7 +316,10 @@ def _request(
     try:
         connection.request("POST", quote(parts.path, safe="/%:@!$&'()*+,;=~"), body, headers)
         answer = connection.getresponse()
-        text = answer.read().decode("utf-8-sig", errors="replace")
+        try:
+            text = answer.read().decode("utf-8-sig", errors="replace")
+        except (OSError, http.client.HTTPException) as error:
+            raise _BrokenOffError from error
         return answer.status, answer.reason, text
     finally:
         connection.close()

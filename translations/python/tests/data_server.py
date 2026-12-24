@@ -54,7 +54,7 @@ def data_server(answer: Any = None) -> Iterator[DataServer]:
             self.send_response(status)
             for name, value in more.items():
                 self.send_header(name, value)
-            if status != 204:
+            if status != 204 and "content-length" not in more:
                 self.send_header("content-length", str(len(text)))
             self.end_headers()
             self.wfile.write(text)

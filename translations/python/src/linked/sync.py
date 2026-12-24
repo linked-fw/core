@@ -44,7 +44,9 @@ class SyncTask:
 def sync_shapes(
     dataset: Dataset | None = None, *, force: bool = False, orphans: Orphans = "none"
 ) -> list[str]:
-    """Writes every declared shape that the store does not have, or has differently.
+    """Writes every declared shape that the default graph of a store does not have, or has
+    differently. This is for a dataset that reaches the store itself: `sync_shape_graphs()` works
+    through a data server too.
 
     Gives the IRIs of what was written and deleted. When some shapes fail the others are still
     done, and an `ExceptionGroup` says which failed. Import the modules with your shapes first.
@@ -68,7 +70,7 @@ def plan_sync(
 ) -> list[SyncTask]:
     """What `sync_shapes()` would do, as tasks to run one by one: to show progress, or to look
     first. It reads from the store and writes nothing."""
-    _refuse_catalog()
+    refuse_catalog()
     if orphans not in ("none", "owned_namespaces", "all"):
         raise QueryError(f"orphans is 'none', 'owned_namespaces' or 'all', got {orphans!r}")
     classes = [shape for shape in registry.shapes() if registry.is_in_package(shape)]
@@ -82,7 +84,7 @@ def plan_sync(
     for info in declared:
         _refuse_taken(info, known.__contains__)
 
-    stored = {} if force else _stored_hashes(declared, dataset)
+    stored = {} if force else stored_hashes(declared, dataset)
     plan = [
         SyncTask(info.id, "write", partial(_write, info, dataset))
         for info in declared
@@ -104,7 +106,7 @@ def sync_shape(
 ) -> bool:
     """Writes one shape, given as its class or IRI, unless the store has it as it is. Says
     whether it was written."""
-    _refuse_catalog()
+    refuse_catalog()
     if isinstance(shape, (str, Node)):
         shape = registry.shape_by_iri(shape)
     info = info_of(shape)
@@ -113,13 +115,13 @@ def sync_shape(
     if info.package == registry.CORE_PACKAGE:
         raise ShapeError(f"{info.name} is a shape of core, which only sync_shapes() writes")
     _refuse_taken(info, lambda iri: registry.find_shape(iri) is not None)
-    if not force and _stored_hashes([info], dataset).get(info.id) == _hash(info):
+    if not force and stored_hashes([info], dataset).get(info.id) == _hash(info):
         return False
     _write(info, dataset)
     return True
 
 
-def _refuse_catalog() -> None:
+def refuse_catalog() -> None:
     if registry.active_shape_catalog() is not None:
         raise ShapeError("a sync writes the declared shapes; run it outside shape_catalog()")
 
@@ -173,7 +175,7 @@ def _hash(info: ShapeInfo) -> str:
     return hash_of(info.id, shape_data(info))
 
 
-def _stored_hashes(shapes: list[ShapeInfo], dataset: Dataset | None) -> dict[str, str]:
+def stored_hashes(shapes: list[ShapeInfo], dataset: Dataset | None) -> dict[str, str]:
     if not shapes:
         return {}
     stored = NodeShape.select(lambda shape: shape.shape_hash).for_all(Node(s.id) for s in shapes)
@@ -191,17 +193,23 @@ def _write(info: ShapeInfo, dataset: Dataset | None) -> None:
     hash_property = NodeShape.__shape__.find("shapeHash")
     assert hash_property is not None
     hashed = (*data.values, (hash_property, m.Constant(hash_of(info.id, data))))
+    delete_from_default_graph(info.id, dataset)
+    execute(Create(m.CreateQuery(NodeShape.__iri__, m.NodeData(None, info.id, hashed))), dataset)
+
+
+def delete_from_default_graph(iri: str, dataset: Dataset | None) -> None:
+    """Deletes a stored shape and keeps what refers to it."""
     try:
-        execute(_deleting(info.id, keep_incoming=True), dataset)
+        execute(_deleting(iri, keep_incoming=True), dataset)
     except RemoteDatasetError as error:
         if error.status != 400:
             raise
         raise DatasetError(
-            f"{error.url} did not take the delete that a sync starts with: a data server of "
-            "@_linked/server refuses `keepIncoming`, so shapes cannot be synced through it; sync "
-            "with a dataset that reaches the store itself"
+            f"{error.url} did not delete the shape <{iri}> from the default graph: a data server "
+            "of @_linked/server refuses `keepIncoming`. Through a server shapes can only be "
+            "written as whole graphs, with sync_shape_graphs(); those in the default graph can "
+            "only be changed with a dataset that reaches the store itself"
         ) from error
-    execute(Create(m.CreateQuery(NodeShape.__iri__, m.NodeData(None, info.id, hashed))), dataset)
 
 
 def _delete(iri: str, dataset: Dataset | None) -> None:
