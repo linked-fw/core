@@ -27,6 +27,7 @@ import cm.linked.query.TripleTerms;
 import cm.linked.query.Triples;
 import cm.linked.shape.PackageInfo;
 import cm.linked.shape.Shape_;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -147,6 +148,8 @@ final class RawCases {
                 .query("where-some", names(p -> p.friends().any(f -> f.eq(USER))))
                 .query("one-of", names(p -> p.bestFriend().in(USER, entity("p2"))))
                 .query("path", names(p -> p.name.eq(P3.as(Person_.SHAPE).name)))
+                .query("path-other-shape", () -> Article_.select(a -> a.title)
+                        .where(a -> a.author().name.eq(P3.as(Person_.SHAPE).name)))
                 .query("path-nested", names(p -> p.name.eq(P3.as(Person_.SHAPE).bestFriend().name)))
                 .query("minus", () -> names().minus(p -> p.eq(USER)))
                 .query(
@@ -169,6 +172,9 @@ final class RawCases {
                 .query("remove-set", () -> Person_.update(p -> p.removeFriends(P3))
                         .forId(entity("p1")))
                 .query("delete", () -> Person_.delete(USER))
+                .query("subject-after-null", () -> names().forId((String) null).forId(USER))
+                .query("subject-set-after-null", () -> names().forId((String) null)
+                        .forId(P3))
                 .query("subject-then-changed", () -> changing("p3", user -> names().forId(user)))
                 .query("subject-then-set", () -> changing(null, user -> names().forId(user)))
                 .query("subjects-then-changed", () -> changing("p3", user -> names().forIds(user, entity("p1"))))
@@ -252,6 +258,15 @@ final class RawCases {
                         .from("urn:graph:a"))
                 .query("predicates", () -> TripleTerms.predicates(field("a"), field("b"))
                         .from("urn:graph:a"))
+                .query("objects-alone", () -> TripleTerms.objects(field("A"), field("B")))
+                .query("objects-predicate-alone", () -> TripleTerms.objects(field("A"))
+                        .withPredicate(field("topic")))
+                .query("objects-none", () -> TripleTerms.objects(List.of()).from("urn:graph:a"))
+                .query("predicates-none", () -> TripleTerms.predicates(List.of())
+                        .from("urn:graph:a"))
+                .query("predicates-to-node", () -> TripleTerms.predicates(field("a"), field("b"))
+                        .toNode(entity("p1")))
+                .refused("predicates-alone", () -> TripleTerms.predicates(field("a")))
                 .query("predicates-node", () -> TripleTerms.predicates(field("a"), field("b"))
                         .forNode(entity("p1")))
                 // There is no limit to drop: the answer has no more terms than the question.
@@ -307,6 +322,11 @@ final class RawCases {
                         .withContentHash("h"))
                 .query("update-unset", () -> ComponentsGraph_.update("urn:graph:c", g -> g.attributedTo(null)))
                 .query("replace", () -> DraftGraph_.replaceContent("urn:graph:d", one))
+                .query("replace-text-first", () -> DraftGraph_.replaceContent("urn:graph:d", one.withTextFirst()))
+                .sent("replace-text-first-sent", () -> DraftGraph_.replaceContent("urn:graph:d", one.withTextFirst()))
+                .query(
+                        "patch-text-first",
+                        () -> DraftGraph_.patchContent("urn:graph:d", GraphPatch.insert(one.withTextFirst())))
                 .query("replace-hash", () -> DraftGraph_.replaceContent("urn:graph:d", one)
                         .withContentHash("h"))
                 .query("patch", () -> DraftGraph_.patchContent("urn:graph:d", GraphPatch.insert(one)))

@@ -60,7 +60,7 @@ record GraphModel(
                     .forEach(part -> parts.put(part.action().name().toLowerCase(Locale.ROOT), json(part.content())));
             json.put("patch", parts);
         }
-        if (contentHash != null) {
+        if (contentHash != null && !contentHash.isEmpty()) {
             json.put("contentHash", contentHash);
         }
         return Json.write(json);
@@ -68,6 +68,9 @@ record GraphModel(
 
     private static Map<String, Object> json(GraphContent content) {
         Map<String, Object> json = new LinkedHashMap<>();
+        if (content.textFirst()) {
+            json.put("text", content.text());
+        }
         json.put("mediaType", content.mediaType());
         json.put("text", content.text());
         return json;

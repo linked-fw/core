@@ -26,16 +26,16 @@ new ShapeTurtle().write(Person_.SHAPE, Pet_.SHAPE);        // SHACL
 ShapeSync.to(dataset).all().forEach(Runnable::run);        // store what changed
 ```
 
-- **Complete.** All 1323 cases of contract 1.10.3 are written by hand. Of the 1151 about queries, 987 give the expected
-  bytes, 98 are refused when the query is built, 64 do not compile, and 2 that the core refuses are accepted in another
-  order. Of the 172 about shapes, 170 give the expected Turtle, hash, answer or queries, or are refused as they should
+- **Complete.** All 1349 cases of contract 1.10.4 are written by hand. Of the 1174 about queries, 1007 give the expected
+  bytes, 101 are refused when the query is built, 64 do not compile, and 2 that the core refuses are accepted in another
+  order. Of the 175 about shapes, 173 give the expected Turtle, hash, answer or queries, or are refused as they should
   be, and 2 do not compile. A case without a test fails the suite, and so does a test without a case.
 - **Types do the checking.** A string path has no `plus`, a list no `any`, a create no `forId`. The 66 cases that do not
   compile are proven by compiling them.
 - **Early, useful errors.** A wrong declaration is a compile error on its line. Wrong data is refused when the mutation
   is built, with every problem in one message. What the core loses without a word is refused, with what to write instead.
 - **A sync cannot surprise.** It writes only shapes whose hash changed, never deletes unless asked, and refuses to run
-  when only the built-in shapes are found or when two shapes share an IRI.
+  when two shapes share an IRI, or when it would delete all stored shapes because it found none but the built-in ones.
 - **No dependencies** at run time. Java 17 bytecode; tested on JDK 17 and 21 with `-Xlint:all -Werror`.
 - **CI** in one workflow with read rights only, run for changes to this folder or the contract.
 
@@ -106,6 +106,10 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
 - **The processor** refuses `@Property` on a method with a body, two shapes with one IRI in one compilation, and
   properties whose names meet in the model (`tags` and `addTags`). It drops an interface that is no shape any more from
   the services file. An interface inside a method is not shown to processors, so it cannot be refused.
+- **A sync that finds only the built-in shapes** is refused with `ALL` alone. Otherwise it does what the core does, and
+  deletes nothing.
+- **Graph content** is written with its media type first. `withTextFirst()` gives the other order, which the core keeps
+  when a caller writes the keys so.
 - **The module** `cm.linked.core` does not export `cm.linked.wire`. `Route` stays public, as generated models use it.
 - **No `friends("https://…")` for one node**: such a text could be a full IRI or a prefixed name, which data does not
   expand. `ref(…)` and `iri(…)` say which.

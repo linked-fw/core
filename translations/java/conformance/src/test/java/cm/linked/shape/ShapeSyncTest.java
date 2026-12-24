@@ -60,14 +60,16 @@ class ShapeSyncTest {
     }
 
     @Test
-    void refusesToSyncNothing() {
-        Store store = new Store("[]");
-        ShapeSync sync = ShapeSync.to(store, new ShapeRegistry());
+    void refusesToDeleteAllShapesWhenItKnowsNone() {
+        Store store = new Store("[{\"id\":\"https://acme.example/shape/x/Gone\"}]");
+        ShapeSync nothing = ShapeSync.to(store, new ShapeRegistry());
+        assertEquals(13, nothing.all().size());
+        assertEquals(13, nothing.orphans(OrphanScope.OWNED_NAMESPACES).all().size());
+        store.sent.clear();
+        ShapeSync sync = nothing.orphans(OrphanScope.ALL);
         String message = assertThrows(IllegalStateException.class, sync::all).getMessage();
         assertTrue(message.contains("annotation processor"), message);
-        assertThrows(
-                IllegalStateException.class,
-                () -> sync.forced().orphans(OrphanScope.ALL).all());
+        assertThrows(IllegalStateException.class, () -> sync.forced().all());
         assertEquals(List.of(), store.sent);
     }
 

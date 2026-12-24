@@ -2,6 +2,7 @@ package cm.linked.query;
 
 import cm.linked.Ref;
 import cm.linked.wire.TriplesModel;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -85,5 +86,9 @@ public final class Triples implements Query {
                 .map(Triples::term)
                 .distinct()
                 .toList();
+    }
+
+    static List<String> terms(Collection<Ref> nodes) {
+        return Checks.<Ref>ordered(nodes).stream().map(Triples::term).distinct().toList();
     }
 }

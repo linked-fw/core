@@ -2,6 +2,7 @@ package cm.linked.query;
 
 import cm.linked.Ref;
 import cm.linked.wire.TriplesModel;
+import java.util.Collection;
 
 /** Asks which of several nodes or predicates occur in triples at all. */
 public final class TripleTerms implements Query {
@@ -17,9 +18,19 @@ public final class TripleTerms implements Query {
         return new TripleTerms(TriplesModel.EMPTY.withObjects(Triples.terms(first, more)));
     }
 
+    /** Which of these nodes triples point at; of none, none. */
+    public static TripleTerms objects(Collection<Ref> nodes) {
+        return new TripleTerms(TriplesModel.EMPTY.withObjects(Triples.terms(nodes)));
+    }
+
     /** Which of these predicates triples have. */
     public static TripleTerms predicates(Ref first, Ref... more) {
         return new TripleTerms(TriplesModel.EMPTY.withPredicates(Triples.terms(first, more)));
+    }
+
+    /** Which of these predicates triples have; of none, none. */
+    public static TripleTerms predicates(Collection<Ref> predicates) {
+        return new TripleTerms(TriplesModel.EMPTY.withPredicates(Triples.terms(predicates)));
     }
 
     /** Only in the triples about a node. */

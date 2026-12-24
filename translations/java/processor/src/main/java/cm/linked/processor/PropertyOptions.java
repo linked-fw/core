@@ -250,8 +250,9 @@ final class PropertyOptions {
 
     private void value(String name, Annotations.Values given, BiConsumer<Builder, Object> set)
             throws DeclarationException {
-        if (given.text(name) != null) {
-            Object value = value(name, given.text(name));
+        // An empty text is a value too, when it is given.
+        if (given.given().get(name) instanceof String text) {
+            Object value = value(name, text);
             add(name + "(" + code(value) + ")", b -> set.accept(b, value));
         }
     }

@@ -106,10 +106,10 @@ public @interface Property {
     /** The values that are allowed: IRIs for a relation, otherwise literals. */
     String[] in() default {};
 
-    /** A value that must be among the values: an IRI for a relation, otherwise a literal. */
+    /** A value that must be among the values: an IRI for a relation, otherwise a literal, which may be empty. */
     String hasValue() default "";
 
-    /** The value to assume when there is none. */
+    /** The value to assume when there is none; an empty text is one, when it is given. */
     String defaultValue() default "";
 
     /** The IRI of a property with the same values. */

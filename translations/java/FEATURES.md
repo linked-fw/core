@@ -89,8 +89,8 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `group-by` | done | `.groupBy("hobby").having("n", n -> n.gt(1)).orderBy("n", DESC)` | `GroupCases` |
 | `group-by.refusals` | done | refused by `groupBy` and by what follows it | `GroupCases` |
 | `triples` | done | `Triples.forNode(ref).withPredicate(ref).limit(10)` | `RawCases` |
-| `triples.terms` | done | `TripleTerms.objects(a, b).from("urn:graph:a")` | `RawCases` |
-| `graph-queries` | done | `OntologyGraph_.update(iri, g -> g.version("1.1.0")).replaceContent(turtle)` | `RawCases` |
+| `triples.terms` | done | `TripleTerms.objects(a, b).from("urn:graph:a")`, `TripleTerms.predicates(list)` | `RawCases`, `QueryTest` |
+| `graph-queries` | done | `OntologyGraph_.update(iri, g -> g.version("1.1.0")).replaceContent(turtle)`; `content.withTextFirst()` for that order of keys | `RawCases`, `QueryTest` |
 | `fieldset` | done | `FieldSet.of(Person_.SHAPE, "name", "friends.name")` | `FieldSetCases` |
 | `fieldset.all` | done | `FieldSet.all(Person_.SHAPE, 2)` | `FieldSetCases` |
 | `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet.merge(…)` | `FieldSetCases` |
@@ -111,5 +111,5 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape-sync.data` | done | what `ShapeSync` writes | `ShapeLayerCases` |
 | `shape-sync.one` | done | `ShapeSync.to(dataset).one(Person_.SHAPE).run()` | `ShapeLayerCases` |
 | `shape-sync.all` | done | `ShapeSync.to(dataset).all().forEach(Runnable::run)`; `.forced()` | `ShapeLayerCases` |
-| `shape-sync.orphans` | done | `.orphans(OrphanScope.OWNED_NAMESPACES)` | `ShapeLayerCases` |
+| `shape-sync.orphans` | done | `.orphans(OrphanScope.OWNED_NAMESPACES)` | `ShapeLayerCases`, `ShapeSyncTest` |
 | `shape-sync.failures` | done | exceptions of the dataset are passed on as they are | `ShapeLayerCases` |

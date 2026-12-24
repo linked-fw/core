@@ -107,7 +107,11 @@ final class WhereCases {
                 .query("lte", metrics(m -> m.count.le(1)))
                 .query("less-than-or-equal", metrics(m -> m.count.le(1)))
                 .query("date", people(p -> p.birthDate.gt(IN_2000)))
+                .query("date-gte", people(p -> p.birthDate.ge(IN_2000)))
                 .query("string", people(p -> p.name.lt("M")))
+                .query("string-gt", people(p -> p.name.gt("M")))
+                .query("string-gte", people(p -> p.name.ge("M")))
+                .query("string-lte", people(p -> p.name.le("M")))
                 .query("path", metrics(m -> m.score.gt(m.rating)))
                 .query("nested", people(p -> p.bestFriend().birthDate.le(IN_2000)))
                 .query("range", metrics(m -> m.count.ge(1).and(m.count.lt(10))));

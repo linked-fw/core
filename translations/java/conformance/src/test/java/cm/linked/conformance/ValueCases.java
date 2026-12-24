@@ -121,6 +121,11 @@ final class ValueCases {
                 .query("letter", notice(n -> n.letter("S")))
                 .refused("letter-kelvin", notice(n -> n.letter("\u212a")))
                 .refused("letter-long-s", notice(n -> n.letter("\u017f")))
+                .query("folded-long-s", notice(n -> n.folded("\u017f")))
+                .query("folded-kelvin", notice(n -> n.folded("\u212a")))
+                .refused("folded-other", notice(n -> n.folded("\u00e9")))
+                .refused("edge-long-s", notice(n -> n.edge("\u017fx")))
+                .query("edge-other", notice(n -> n.edge("\u00e9x")))
                 .query("line", notice(n -> n.line("no\u2028ok")))
                 .refused("line-other", notice(n -> n.line("nok")));
     }

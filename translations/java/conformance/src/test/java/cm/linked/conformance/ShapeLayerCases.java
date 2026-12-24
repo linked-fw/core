@@ -6,6 +6,7 @@ import cm.linked.Ref;
 import cm.linked.fixtures.inventory.Crate_;
 import cm.linked.fixtures.inventory.Part_;
 import cm.linked.fixtures.notes.Article_;
+import cm.linked.fixtures.notes.Blank_;
 import cm.linked.fixtures.notes.Clash_;
 import cm.linked.fixtures.notes.Entry_;
 import cm.linked.fixtures.notes.HandBuilt;
@@ -193,7 +194,8 @@ final class ShapeLayerCases {
                 .turtle("Patterns", () -> FIELD.write(Patterns_.SHAPE))
                 .turtle("Sealed", () -> FIELD.write(Sealed_.SHAPE))
                 .turtle("Resealed", () -> FIELD.write(Resealed_.SHAPE))
-                .turtle("Reopened", () -> FIELD.write(Reopened_.SHAPE));
+                .turtle("Reopened", () -> FIELD.write(Reopened_.SHAPE))
+                .turtle("Blank", () -> FIELD.write(Blank_.SHAPE));
         cases.feature("turtle.options")
                 .turtle("no-prefixes", () -> TURTLE.write(Topic_.SHAPE))
                 .turtle("several", () -> TURTLE.write(Topic_.SHAPE, Section_.SHAPE, Part_.SHAPE))
@@ -338,6 +340,7 @@ final class ShapeLayerCases {
                 .hash("Sealed", Sealed_.SHAPE)
                 .hash("Resealed", Resealed_.SHAPE)
                 .hash("Reopened", Reopened_.SHAPE)
+                .hash("Blank", Blank_.SHAPE)
                 .hash("core-Shape", Shape_.SHAPE)
                 .hash("core-NodeShape", NodeShape_.SHAPE)
                 .hash("core-PropertyShape", PropertyShape_.SHAPE)
@@ -420,6 +423,8 @@ final class ShapeLayerCases {
         cases.feature("shape-sync.orphans")
                 .sync("all", two, sync -> sync.orphans(OrphanScope.ALL).all())
                 .sync("owned", List.of(Topic_.SHAPE, Part_.SHAPE), sync -> sync.orphans(OrphanScope.OWNED_NAMESPACES)
+                        .all())
+                .sync("owned-built-in-only", List.of(), sync -> sync.orphans(OrphanScope.OWNED_NAMESPACES)
                         .all())
                 .sync("none", topic, sync -> sync.orphans(OrphanScope.NONE).all())
                 .sync("after-writes", topic, sync -> sync.orphans(OrphanScope.ALL)

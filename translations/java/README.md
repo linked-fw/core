@@ -250,7 +250,17 @@ CompletableFuture.allOf(sync.all().stream().map(CompletableFuture::runAsync).toA
 Stored shapes that are not registered stay. `sync.orphans(ShapeSync.OrphanScope.OWNED_NAMESPACES)` deletes those in
 the namespaces of your packages, and `ALL` every one. **Both delete data**: "not registered" only means that this
 application did not load the shape. Use the first when every shape of your packages is on the class path, the second
-only for the one application that writes to the dataset, with all shapes loaded.
+only for the one application that writes to the dataset, with all shapes loaded. `ALL` is refused when no shapes but
+those of the library are registered, as it would delete every other one.
+
+To see what a sync covers before it runs, look at the shapes and at the tasks. `all()` only reads; a task writes when it
+runs.
+
+```java
+ShapeRegistry.global().all().forEach(shape -> System.out.println(shape.id()));
+ShapeSync owned = ShapeSync.to(dataset).orphans(ShapeSync.OrphanScope.OWNED_NAMESPACES);
+owned.all().forEach(task -> System.out.println(task.shape()));
+```
 
 A sync reads rows from the dataset, so its answer to a select must be
 JSON: `[{"id": "…", "shapeHash": "…"}]`.

@@ -616,6 +616,8 @@ final class SelectCases {
                 .query("one-filtered", () -> names().where(p -> p.eq(entity("p1")))
                         .one())
                 .query("one-after-limit", () -> names().limit(5).one())
+                .query("limit-after-one", () -> names().one().limit(5))
+                .query("all-after-first", () -> names().limit(5).one().forAll())
                 .refused("unknown-prefix", () -> names().forId("nope:p1"))
                 .refused("no-iri", () -> names().forId("p1"));
     }

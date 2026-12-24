@@ -3,6 +3,7 @@ package cm.linked.query;
 import static cm.linked.query.Linked.fields;
 import static cm.linked.query.Linked.ref;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,6 +14,9 @@ import cm.linked.UnknownPrefixException;
 import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.notes.Notice_;
 import cm.linked.fixtures.people.Person_;
+import cm.linked.graph.DraftGraph_;
+import cm.linked.graph.GraphContent;
+import cm.linked.graph.GraphPatch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -284,5 +288,47 @@ class QueryTest {
         assertEquals(1, looks.get());
         Person_.select(p -> p.name).where(p -> p.eq(user)).toJson();
         assertEquals(1, looks.get());
+    }
+
+    @Test
+    void readsTermsOfAnEmptyList() {
+        assertEquals(
+                "{\"kind\":\"triples_terms\",\"objects\":[]}",
+                TripleTerms.objects(List.of()).toJson());
+        assertEquals(
+                "{\"kind\":\"triples_terms\",\"predicate\":\"urn:p\",\"objects\":[]}",
+                TripleTerms.objects(List.of()).withPredicate(Ref.of("urn:p")).toJson());
+        assertThrows(IllegalStateException.class, () -> TripleTerms.predicates(List.of())
+                .toJson());
+        assertThrows(IllegalStateException.class, () -> TripleTerms.objects(List.of())
+                .withPredicate(Ref.of("urn:p"))
+                .forNode(Ref.of("urn:s"))
+                .toJson());
+    }
+
+    @Test
+    void keepsTheOrderOfContentAndLeavesOutAnEmptyHash() {
+        GraphContent content = GraphContent.turtle("");
+        GraphPatch patch = GraphPatch.delete(content.withTextFirst()).andInsert(content);
+        String json =
+                DraftGraph_.patchContent("urn:g", patch).withContentHash("").toJson();
+        assertTrue(
+                json.endsWith("\"patch\":{\"delete\":{\"text\":\"\",\"mediaType\":\"text/turtle\"},"
+                        + "\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"\"}}}"),
+                json);
+    }
+
+    @Test
+    void keepsWhatEarlierTargetsLeave() {
+        Context nobody = Context.named("user");
+        Select<Person_.Node> none = Person_.select().forId((String) null);
+        assertFalse(none.forId(nobody).toJson().contains("nullSubject"));
+        assertTrue(none.forId(nobody.withValue(Ref.of("urn:a"))).toJson().contains("\"nullSubject\":true"));
+        assertTrue(none.forId("urn:a").toJson().contains("\"nullSubject\":true"));
+        assertTrue(none.forAll().toJson().contains("\"nullSubject\":true"));
+        assertFalse(none.forId(nobody).forId("urn:a").toJson().contains("nullSubject"));
+        assertTrue(Person_.select().one().limit(5).toJson().endsWith("\"limit\":5,\"one\":true}"));
+        String several = Person_.select().one().forIds("urn:a").toJson();
+        assertTrue(several.contains("\"limit\":1") && !several.contains("\"one\""), several);
     }
 }

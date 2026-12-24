@@ -90,7 +90,8 @@ public final class ShapeSync {
      * Reads what is stored and gives a task for each shape to write, and for each to delete. The shapes that describe
      * shapes are among them.
      *
-     * @throws IllegalStateException when the registry has no shapes of its own, or a shape has the IRI of a constraint
+     * @throws IllegalStateException when the registry has no shapes of its own and all others would be deleted, or a
+     *     shape has the IRI of a constraint
      *     that is generated for another one
      * @throws UnsupportedOperationException when a shape has a path that cannot be stored, unless {@link #forced()}
      */
@@ -98,9 +99,10 @@ public final class ShapeSync {
         List<ShapeDefinition> shapes = registry.all().stream()
                 .filter(shape -> ShapeRegistry.isBuiltIn(shape) || !isOfTheLibrary(shape))
                 .toList();
-        if (shapes.stream().allMatch(ShapeRegistry::isBuiltIn)) {
-            throw new IllegalStateException("There are no shapes to sync but those of the library. Is the annotation "
-                    + "processor running, and are the shapes on the class path?");
+        if (orphans == OrphanScope.ALL && shapes.stream().allMatch(ShapeRegistry::isBuiltIn)) {
+            throw new IllegalStateException("There are no shapes to sync but those of the library, so ALL would delete "
+                    + "every other stored shape. Is the annotation processor running, and are the shapes on the class "
+                    + "path?");
         }
         if (registry == ShapeRegistry.global()) {
             shapes.forEach(this::checkRelated);

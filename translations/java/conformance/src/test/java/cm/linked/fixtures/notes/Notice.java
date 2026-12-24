@@ -33,6 +33,12 @@ public interface Notice extends Shape {
     @Property(path = NS + "letter", pattern = "^[ks]$", patternFlags = "i")
     String letter();
 
+    @Property(path = NS + "folded", pattern = "^\\w$", patternFlags = "iu")
+    String folded();
+
+    @Property(path = NS + "edge", pattern = "\\bx", patternFlags = "iu")
+    String edge();
+
     @Property(path = NS + "line", pattern = "^ok$", patternFlags = "m")
     String line();
 
