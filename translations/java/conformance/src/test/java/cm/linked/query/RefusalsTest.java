@@ -159,19 +159,45 @@ class RefusalsTest {
         refused("lead to a select or to minus", () -> Person_.select().minus(p -> user.bestFriend()));
     }
 
-    /** For these the core writes the path of the set without the context. */
+    @Test
+    void countsTheValuesOfAContext() {
+        Person_.Node user = Context.named("user").as(Person_.SHAPE);
+        String friends = "[\"count\",{\"@ctx\":\"user\",\"@path\":\"friends\"}]";
+        Map.of(
+                        Person_.select()
+                                .where(p -> p.friends().size().gt(user.friends().size())),
+                        "[\">\",[\"count\",{\"@path\":\"friends\"}]," + friends + "]",
+                        Person_.select().where(p -> user.nickNames.size().oneOf(1, 2)),
+                        "[\"in\",[\"count\",{\"@ctx\":\"user\",\"@path\":\"nickNames\"}],1,2]",
+                        Person_.select(p -> user.nickNames.max().as("n")),
+                        "[\"max\",{\"@ctx\":\"user\",\"@path\":\"nickNames\"}]",
+                        Person_.select(p -> user.friends().size().eq(1).as("n")),
+                        "[\"=\"," + friends + ",1]")
+                .forEach((query, part) -> assertTrue(query.toJson().contains(part), query.toJson()));
+        refused("counted", () -> Person_.select(p -> user.friends().size().as("n")));
+    }
+
+    /** A list of numbers takes what one number takes in its place. */
+    @Test
+    void mixesCountsAndPathsInAList() {
+        Map.of(
+                        Metric_.select(m -> m.count).where(m -> m.count.notOneOf(m.scores.size(), Expr.val(7))),
+                        "{\"count\":{\"notOneOf\":[[\"count\",{\"@path\":\"scores\"}],7]}}",
+                        Metric_.select(m -> m.count).where(m -> m.count.oneOf(m.count, m.count.plus(1), Expr.val(7))),
+                        "{\"count\":{\"oneOf\":[{\"@path\":\"count\"},[\"+\",{\"@path\":\"count\"},1],7]}}",
+                        Metric_.select(m -> m.count).where(m -> m.scores.size().oneOf(m.scores.size(), m.count)),
+                        "[\"in\",[\"count\",{\"@path\":\"scores\"}],[\"count\",{\"@path\":\"scores\"}],{\"@path\":\"count\"}]")
+                .forEach((query, part) -> assertTrue(query.toJson().contains(part), query.toJson()));
+    }
+
     @Test
     void keepsAContextOrRefusesIt() {
         Person_.Node user = Context.named("user").as(Person_.SHAPE);
         for (Executable query : List.<Executable>of(
-                () -> user.friends().size(),
-                () -> user.nickNames.size(),
-                () -> user.nickNames.max(),
-                () -> user.friends().name.min(),
                 () -> user.friends().some(f -> f.name.eq("Moa")),
                 () -> user.friends().every(f -> f.name.eq("Moa")),
                 () -> user.friends().eq(Ref.of("urn:a")))) {
-            refused("the context would be lost", query);
+            refused("no form for a condition on its members", query);
         }
     }
 

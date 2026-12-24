@@ -10,12 +10,11 @@ import java.util.List;
  * give to a method of a property: {@code m.count.plus(m.scores.size())}. It cannot be computed with itself, and is no
  * argument of a computed value, because the JSON has no form for that.
  */
-public final class SizeExpression extends Selection.Item {
+public final class SizeExpression extends Selection.Item implements NumberOperand {
 
     private final Route set;
 
     SizeExpression(Route set) {
-        set.checkSubject();
         this.set = set;
     }
 
@@ -115,7 +114,7 @@ public final class SizeExpression extends Selection.Item {
     }
 
     /** Whether the number is one of what these give. */
-    public BooleanExpression oneOf(NumberExpression... counts) {
+    public BooleanExpression oneOf(NumberOperand... counts) {
         return among(false, Checks.each("The numbers", counts));
     }
 
@@ -130,7 +129,7 @@ public final class SizeExpression extends Selection.Item {
     }
 
     /** Whether the number is none of what these give. */
-    public BooleanExpression notOneOf(NumberExpression... counts) {
+    public BooleanExpression notOneOf(NumberOperand... counts) {
         return among(true, Checks.each("The numbers", counts));
     }
 
@@ -149,8 +148,12 @@ public final class SizeExpression extends Selection.Item {
     }
 
     private BooleanExpression among(boolean negated, List<?> counts) {
-        return new BooleanExpression(
-                new Term.In(negated, term(), counts.stream().map(Terms::of).toList()));
+        return new BooleanExpression(new Term.In(
+                negated,
+                term(),
+                counts.stream()
+                        .map(one -> one instanceof SizeExpression size ? size.term() : Terms.of(one))
+                        .toList()));
     }
 
     @Override

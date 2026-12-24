@@ -3,7 +3,8 @@ package cm.linked.query;
 import cm.linked.wire.Term;
 
 /** An expression whose value is a number. */
-public class NumberExpression extends ComparableExpression<Number, NumberExpression, NumberExpression> {
+public non-sealed class NumberExpression extends ComparableExpression<Number, NumberExpression, NumberExpression>
+        implements NumberOperand {
 
     private static final int GREATEST_POWER = 20;
 

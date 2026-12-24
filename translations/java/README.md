@@ -614,6 +614,14 @@ Person_.select().where(p -> p.knows().size().gt(p.nickNames.size()));
 **Inside `some`, `every`, `none`, `where` and `select`, every path starts at the member.** A path of the outer node,
 `p.knows().some(f -> f.name.eq(p.name))`, has no form in the JSON and is refused.
 
+**A comparison of a path with several values holds when one of them fits, and its negation when none does.** That some
+value is another is a question for `some`.
+
+```java
+Person_.select().where(p -> p.knows().name.eq("Moa").not());                     // knows nobody called Moa, or nobody at all
+Person_.select().where(p -> p.knows().some(f -> f.name.neq("Moa")));             // knows somebody with another name
+```
+
 #### Missing values in a condition
 
 A comparison with a value that the node does not have is false, and its negation is true. So `not` keeps the nodes
@@ -643,6 +651,7 @@ long total = Person_.count().exec();                                       // ho
 Person_.select().where(p -> p.name.eq("Semmy")).count();
 boolean known = Person_.exists("https://acme.example/moa").exec();         // is it a person?
 boolean any = Ask.forNode(ref("https://acme.example/moa")).exec();         // is there anything about it?
+Person_.select().where(p -> p.age.oneOf(p.knows().size(), val(7)));        // a list can hold a count or a path
 Person_.select(p -> fields(p.name, p.knows().size().as("friends")));       // how many each of them knows
 ```
 
@@ -776,7 +785,8 @@ not ready then: a select of a list gives `null`, not an empty list, one of a nod
 `UnresolvedContextException`, as does a `count` or `exists` with the context in its condition.
 
 A property of a context can be compared with, be an argument, or be selected when it has one value. It needs no value to be
-written, only the shape, and it is one step away: `user.as(Person_.SHAPE).bestFriend().name` is refused. **A data server does
+written, only the shape. Its values can be counted, `user.as(Person_.SHAPE).knows().size()`, in a condition. It is no sort key, and
+it is one step away: `user.as(Person_.SHAPE).bestFriend().name` is refused. **A data server does
 not read it**, so a `RemoteDataset` refuses such a query. Read the value first, and compare with that.
 
 #### Preload

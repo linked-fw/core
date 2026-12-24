@@ -13,6 +13,7 @@ import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.PathNode_;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.fixtures.people.Pet_;
+import cm.linked.query.BooleanExpression;
 import cm.linked.query.Condition;
 import cm.linked.query.Expr;
 import cm.linked.query.Query;
@@ -25,6 +26,8 @@ import java.util.function.Supplier;
 
 /** The {@code where.*} features: conditions. */
 final class WhereCases {
+
+    private static final String BARE = "a boolean property is no condition by itself";
 
     private static final Instant IN_2000 = Instant.parse("2000-01-01T00:00:00Z");
 
@@ -161,7 +164,33 @@ final class WhereCases {
                 .query("boolean-property-nested", people(p -> p.isRealPerson
                         .and(p.name.eq("Semmy"))
                         .or(p.hobby.eq("Chess").and(p.name.eq("Jinx")))))
-                .query("boolean-property-not-and", people(p -> p.name.eq("Moa").and(p.isRealPerson.not())));
+                .query("boolean-property-not-and", people(p -> p.name.eq("Moa").and(p.isRealPerson.not())))
+                .query("several-not", people(p -> p.friends().name.eq("Moa").not()))
+                .query("several-some-neq", people(p -> p.friends().some(f -> f.name.neq("Moa"))))
+                .query("several-literals-not", people(p -> p.nickNames.eq("S").not()))
+                .query(
+                        "several-double-not",
+                        people(p -> p.nickNames.eq("S").not().not()))
+                .query(
+                        "several-not-or",
+                        people(p -> p.nickNames.eq("S").or(p.name.eq("Moa")).not()))
+                .query("several-not-field", () -> Person_.select(p -> p.nickNames)
+                        .where(p -> p.nickNames.eq("X").not()))
+                .doesNotCompile(
+                        "boolean-property-alone",
+                        BARE,
+                        "Person_.select().where(p -> p.isRealPerson)",
+                        "bad return type")
+                .doesNotCompile(
+                        "boolean-property-last",
+                        BARE,
+                        "Person_.select().where(p -> p.name.eq(\"Moa\").and(p.isRealPerson))",
+                        "BooleanPath cannot be converted")
+                .doesNotCompile(
+                        "boolean-property-last-or",
+                        BARE,
+                        "Person_.select().where(p -> p.name.eq(\"Moa\").or(p.isRealPerson))",
+                        "BooleanPath cannot be converted");
     }
 
     private static void oneOf(Cases cases) {
@@ -241,7 +270,8 @@ final class WhereCases {
                 .query("one-of", people(p -> p.friends().size().oneOf(1, 2)))
                 .query("second", people(p -> p.name.eq("Semmy")
                         .and(p.friends().size().gt(1))))
-                .query("two-sizes", people(p -> p.friends().size().gt(p.nickNames.size())));
+                .query("two-sizes", people(p -> p.friends().size().gt(p.nickNames.size())))
+                .query("one-of-member", metrics(m -> m.count.oneOf(m.scores.size(), Expr.val(7))));
     }
 
     private static void specialLabels(Cases cases) {
@@ -364,7 +394,12 @@ final class WhereCases {
                 .query("filtered-none", people(p -> chessFriends(p).none(f -> f.name.eq("Moa"))))
                 .refused("filtered-path", people(p -> chessFriends(p).name.eq("Moa")))
                 .query("filtered-some", people(p -> chessFriends(p).some(f -> f.name.eq("Moa"))))
-                .refused("outer-alone", people(p -> p.friends().every(f -> p.name.eq("Moa"))));
+                .refused("outer-alone", people(p -> p.friends().every(f -> p.name.eq("Moa"))))
+                .refused("outer-prebuilt", people(p -> {
+                    BooleanExpression moa = p.name.eq("Moa");
+                    return p.friends()
+                            .some(f -> f.friends().some(g -> g.hobby.eq("Chess").and(moa)));
+                }));
     }
 
     private static void quantifierLogic(Cases cases) {

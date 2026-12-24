@@ -124,6 +124,12 @@ final class DataRules {
                     "'" + property.label() + "' cannot be set to a path. Set it to something computed from the path, "
                             + "such as old.count.plus(1).");
         } else if (property.deactivated() || deferred(value)) {
+            // How many values it gives is not known, but none fits a property that takes none.
+            if (value != NodeData.Unset.INSTANCE
+                    && !property.deactivated()
+                    && Integer.valueOf(0).equals(property.maxCount())) {
+                checkCount(property, 1, at);
+            }
             checkNested(property, List.of(), at);
         } else if (value == null) {
             if (required(property)) {

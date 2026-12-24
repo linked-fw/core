@@ -498,7 +498,10 @@ final class SelectCases {
                         people(p -> p.friends().select(f -> f.name).orderBy(f -> p.name)))
                 .refused(
                         "order-path",
-                        people(p -> p.friends().select(f -> f.name).orderBy(f -> f.bestFriend().name)));
+                        people(p -> p.friends().select(f -> f.name).orderBy(f -> f.bestFriend().name)))
+                .refused("order-filtered", people(p -> p.friends()
+                        .select(f -> f.name)
+                        .orderBy(f -> f.friends().where(g -> g.name.eq("Moa")))));
     }
 
     private static void named(Cases cases) {

@@ -168,7 +168,7 @@ java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
 
 What is in it:
 
-- **The whole DSL**, with the names of the core. Every case of contract 1.10.5 gives the same bytes, or is refused as the
+- **The whole DSL**, with the names of the core. Every case of contract 1.10.6 gives the same bytes, or is refused as the
   case says. The README has the query examples of the core in the same order.
 - **Ontologies** as classes of constants, registered with their Turtle files, and one prefix map for each application.
 - **Routing.** `LinkedStorage` sends a query to the dataset of its shape. `RemoteDataset` speaks with a data server, and
@@ -255,8 +255,8 @@ Start reading at `README.md`, then `FEATURES.md`.
 - A filter where the JSON has no place for it: before a further step or `size()` in a condition or computation, before
   `min` and `max`, and in `minus`. Selecting, sorting and preloading keep it, and so do `some`, `every`, `none` and `eq`
   right after it.
-- The size, extremes or members of a set of a context, `user.friends().size()`, and a property more than one step from
-  the context.
+- A condition on the members of a set of a context, `user.friends().some(…)`, and a property more than one step from the
+  context.
 - A path of an outer node in any callback about a member. The JSON would read it from the member.
 - Two fields of a result with one name.
 - A second, different computed field when field sets are merged or added: the core keeps the first only.

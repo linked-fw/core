@@ -10,6 +10,8 @@ import cm.linked.fixtures.notes.PressReleaseShape_;
 import cm.linked.fixtures.notes.Section_;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person_;
+import cm.linked.query.Context;
+import cm.linked.query.Expr;
 import cm.linked.query.Query;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -186,6 +188,11 @@ final class ValueCases {
                         person = Person_.data().bestFriend(person);
                     }
                     return Person_.create(person);
-                });
+                })
+                .refused("disallowed-computed", () -> PressReleaseShape_.update(r -> r.set("legacyId", Expr.now()))
+                        .forId(entity("r1")))
+                .refused("disallowed-context", () -> PressReleaseShape_.update(
+                                r -> r.set("legacyId", Context.named("user")))
+                        .forId(entity("r1")));
     }
 }

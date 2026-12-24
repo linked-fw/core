@@ -110,6 +110,10 @@ final class RawCases {
                         "cannot find symbol")
                 .query("context-where", () -> Person_.select()
                         .where(p -> p.bestFriend().eq(USER))
+                        .count())
+                .query("nobody-where", () -> Person_.select()
+                        .where(p -> p.name.eq("Semmy"))
+                        .forId((String) null)
                         .count());
     }
 
@@ -145,7 +149,9 @@ final class RawCases {
                 .refused("no-graphs", () -> Ask.forNode(entity("p1")).from())
                 .query("context-where", () -> Person_.select()
                         .where(p -> p.bestFriend().eq(USER))
-                        .exists());
+                        .exists())
+                .query("nobody", () -> Person_.select().forId((String) null).exists())
+                .query("nobody-shapeless", () -> Ask.forNode(null));
     }
 
     private static void context(Cases cases) {
@@ -224,7 +230,18 @@ final class RawCases {
                 .refused("quantifier", names(p -> P3.as(Person_.SHAPE).friends().some(f -> f.name.eq("Moa"))))
                 .refused("remove-unset", () -> Person_.update(p -> p.removeFriends(USER))
                         .forId(entity("p1")))
-                .refused("subjects-unset", () -> names().forIds(USER, entity("p1")));
+                .refused("subjects-unset", () -> names().forIds(USER, entity("p1")))
+                .query("path-size", names(p -> p.friends()
+                        .size()
+                        .gt(P3.as(Person_.SHAPE).friends().size())))
+                .query(
+                        "path-size-first",
+                        names(p -> P3.as(Person_.SHAPE).friends().size().gt(1)))
+                .query("path-size-other-shape", () -> Article_.select(a -> a.title)
+                        .where(a ->
+                                a.wordCount.gt(P3.as(Person_.SHAPE).friends().size())))
+                .refused("sort", () -> names().orderBy(p -> P3.as(Person_.SHAPE).name))
+                .query("sort-computed", () -> names().orderBy(p -> p.name.eq(P3.as(Person_.SHAPE).name)));
     }
 
     /** Builds a query for a user, who is another one by the time it is written. */
@@ -250,7 +267,9 @@ final class RawCases {
                 .query("step-after", () -> names().limit(3).inTransaction("t-1"))
                 .query("target-after", () -> Person_.update(p -> p.name("Moa"))
                         .forId(entity("p1"))
-                        .inTransaction("t-1"));
+                        .inTransaction("t-1"))
+                .query("count-after", () -> names().count().inTransaction("t-1"))
+                .query("exists-after", () -> names().exists().inTransaction("t-1"));
     }
 
     private static void triples(Cases cases) {

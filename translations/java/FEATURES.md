@@ -57,7 +57,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `where.terms` | done | `p.isIri()`, `p.isBlank()`, `p.str()` | `WhereCases` |
 | `where.size` | done | `p.friends().size().gt(2)` | `WhereCases` |
 | `where.special-labels` | done | properties called `label`, `type` or `count` | `WhereCases` |
-| `context` | done | `Context.named("user")`, `.withValue(ref)`, `user.as(Person_.SHAPE).name` when it has a value | `RawCases` |
+| `context` | done | `Context.named("user")`, `.withValue(ref)`, `user.as(Person_.SHAPE).name` | `RawCases` |
 | `expr.arithmetic` | done | `plus`, `minus`, `times`, `divide`, `abs`, `round`, `ceil`, `floor`, `power` | `ExpressionCases` |
 | `expr.compare` | done | `p.name.eq("Moa").as("isMoa")` | `ExpressionCases` |
 | `expr.string` | done | `concat`, `contains`, `substr`, `replace`, `matches`, `ucase`, `lcase`, `strlen`, … | `ExpressionCases` |

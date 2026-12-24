@@ -52,7 +52,9 @@ public class AnyExpression extends Expression {
         return new BooleanExpression(new Term.In(
                 false,
                 term(),
-                Stream.of(Checks.given(values, "The values")).map(Terms::of).toList()));
+                Stream.of(Checks.given(values, "The values"))
+                        .map(value -> Terms.argument(this, value))
+                        .toList()));
     }
 
     /** Whether the value is none of these. */
@@ -60,7 +62,9 @@ public class AnyExpression extends Expression {
         return new BooleanExpression(new Term.In(
                 true,
                 term(),
-                Stream.of(Checks.given(values, "The values")).map(Terms::of).toList()));
+                Stream.of(Checks.given(values, "The values"))
+                        .map(value -> Terms.argument(this, value))
+                        .toList()));
     }
 
     /** The same expression, known to be a string. */

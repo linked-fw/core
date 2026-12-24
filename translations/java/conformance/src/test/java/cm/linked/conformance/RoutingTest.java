@@ -35,7 +35,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -89,8 +88,6 @@ class RoutingTest {
         private final Deque<JsonNode> expected = new ArrayDeque<>();
 
         /** The transactions with a write in a store that has none. */
-        private final Set<String> kept = new HashSet<>();
-
         private final List<String> warnings = new ArrayList<>();
 
         private Run(JsonNode one) {
@@ -137,15 +134,6 @@ class RoutingTest {
             if (steps.isMissingNode()) {
                 step.get("sent").forEach(expected::add);
             }
-            step.path("sent").forEach(sent -> {
-                if (step.has("in")
-                        && !sent.path("wire").asText().contains("\"txId\"")
-                        && !sent.has("fails")
-                        && Set.of("createQuery", "updateQuery", "deleteQuery")
-                                .contains(sent.get("method").textValue())) {
-                    kept.add(step.get("in").textValue());
-                }
-            });
             warnings.clear();
             Transaction transaction = transactions.get(step.path("tx").asText());
             switch (step.get("do").textValue()) {
@@ -195,10 +183,10 @@ class RoutingTest {
             assertTrue(!step.has("warnings") || !warnings.isEmpty(), "No warning");
             if (step.has("state")) {
                 String tx = step.path("tx").asText(step.path("in").asText());
-                String state = step.get("state").textValue().toUpperCase(java.util.Locale.ROOT);
+                // Where the core says rolledBack of a write that stayed, the case has another state for libraries.
+                String state = step.path("library").asText(step.get("state").textValue());
                 assertEquals(
-                        // The case follows the core here. No library says of a write that stays that it was taken back.
-                        state.equals("ROLLEDBACK") && kept.contains(tx) ? "FAILED" : state,
+                        state.toUpperCase(java.util.Locale.ROOT),
                         transactions.get(tx).state().name().replace("_", ""));
             }
         }

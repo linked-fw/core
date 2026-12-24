@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.wire.Term;
 import java.util.function.Function;
 
 /**
@@ -69,5 +70,22 @@ public final class NumberPath extends NumberExpression {
     /** The value, or a count when there is none. */
     public NumberExpression defaultTo(SizeExpression count) {
         return wrap(call("COALESCE", Terms.of(count)));
+    }
+
+    /** Whether the value is one of these. */
+    public BooleanExpression oneOf(NumberOperand... numbers) {
+        return among(false, numbers);
+    }
+
+    /** Whether the value is none of these. */
+    public BooleanExpression notOneOf(NumberOperand... numbers) {
+        return among(true, numbers);
+    }
+
+    private BooleanExpression among(boolean negated, NumberOperand... numbers) {
+        return new BooleanExpression(new Term.In(
+                negated,
+                term(),
+                Checks.each("The numbers", numbers).stream().map(Terms::of).toList()));
     }
 }

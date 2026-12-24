@@ -149,12 +149,12 @@ public final class Route {
                 + "Put it in the condition: some(x -> filter.and(condition)).");
     }
 
-    /** Refuses a set of a context: for its size, extremes and members the core writes the path without the context. */
+    /** Refuses a condition on the members of a set of a context, which has no form. */
     void checkSubject() {
         if (context != null) {
             throw new IllegalArgumentException("'" + path.labels() + "' of the context \"" + context.name()
-                    + "\" is a set, and the JSON has no form for its size, its min or max, or a condition on its "
-                    + "members: the context would be lost. Read it in a query for that node.");
+                    + "\" is a set, and the JSON has no form for a condition on its members. Ask that in a query for "
+                    + "that node.");
         }
     }
 

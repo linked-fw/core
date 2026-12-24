@@ -40,6 +40,10 @@ final class Terms {
         return new Term.Value(instant(value));
     }
 
+    static Term of(NumberOperand number) {
+        return number instanceof SizeExpression count ? of(count) : of((Expression) number);
+    }
+
     static Term of(SizeExpression count) {
         return Checks.given(count, "The count").term();
     }
