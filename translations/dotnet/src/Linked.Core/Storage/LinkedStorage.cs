@@ -86,6 +86,26 @@ public static class LinkedStorage
     }
 
     /// <summary>
+    /// Stores the shapes of the program as graphs, in every dataset that should have them: those of a package where its shapes belong,
+    /// and in the dataset of <see cref="NodeShape"/>. Say first what goes where; without a default dataset nothing is synced. For one
+    /// dataset, see <see cref="ShapeGraphSync.SyncShapeGraphsAsync"/>.
+    /// </summary>
+    /// <returns>
+    /// What was done in each. A dataset that fails does not stop the others, so end with
+    /// <see cref="RoutedShapeGraphSyncResult.ThrowIfFailed"/> or read <see cref="RoutedShapeGraphSyncResult.Failed"/>.
+    /// </returns>
+    /// <exception cref="ShapeException">A catalog is active, or all graphs of others are to be dropped and no shape is registered.</exception>
+    /// <exception cref="DatasetException">A name of a graph cannot be used.</exception>
+    public static async Task<RoutedShapeGraphSyncResult> SyncShapeGraphsAsync(
+        ShapeGraphSyncOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        options = ShapeGraphSync.Checked(options);
+        return ShapeGraphRouting.Of(options.Registry!) is { } routing
+            ? await routing.SyncAsync(options, cancellationToken).ConfigureAwait(false)
+            : new();
+    }
+
+    /// <summary>
     /// Begins a transaction. Run queries in it with <see cref="LinkedQuery.ExecAsync(LinkedTransaction, CancellationToken)"/>. Nothing
     /// is sent before the first one. Leaving <c>await using</c> without a commit rolls back.
     /// </summary>
@@ -131,6 +151,8 @@ public static class LinkedStorage
             },
             cancellationToken);
     }
+
+    internal static IDataset? DefaultDataset => _routes.Default;
 
     /// <summary>The dataset of a shape, or the default one without a shape, or for one of a catalog, which has no class to route.</summary>
     internal static IDataset RequireDataset(ShapeMetadata? shape) =>

@@ -227,12 +227,38 @@ public sealed class RemoteDatasetTests : IDisposable
     [Fact]
     public async Task Numbers_and_dates_that_do_not_fit_are_refused()
     {
-        foreach (var (field, value) in new[] { ("count", "2147483648"), ("count", "1e400"), ("joinedOn", "\"2024-02-30\""), ("views", "1e30"), ("score", "\"4.5\"") })
+        foreach (var (field, value) in new[]
+        {
+            ("count", "2147483648"), ("count", "1e400"), ("joinedOn", "\"2024-02-30\""), ("views", "1e30"), ("score", "\"4.5\""),
+            ("score", "1e-40"), ("joinedOn", "\"5/6\""), ("joinedOn", "\"12:30\""), ("joinedOn", "\"1.5\""), ("joinedOn", "\"2024-02-29T10:00:00 PM\""),
+        })
         {
             await using var server = new TestServer($$"""[{"id":"urn:m","{{field}}":{{value}}}]""");
             var query = Metric.Select(m => new { m.Count, m.JoinedOn, m.Views, m.Score });
             Assert.Equal(field, (await Assert.ThrowsAsync<AnswerException>(() => query.ExecAsync(new RemoteDataset(server.Url)))).Field);
         }
+    }
+
+    [Fact]
+    public async Task A_node_is_no_text()
+    {
+        const string friend = """[{"id":"urn:a","name":{"id":"urn:zz"},"bestFriend":{"id":"urn:b"}}]""";
+        await using var server = new TestServer(friend, friend);
+        var dataset = new RemoteDataset(server.Url);
+        Assert.Equal("urn:b", Assert.Single(await Person.Select(p => p.BestFriend!.Id).ExecAsync(dataset)));
+        Assert.Equal("name", (await Assert.ThrowsAsync<AnswerException>(() => Person.Select(p => p.Name).ExecAsync(dataset))).Field);
+    }
+
+    [Theory]
+    [InlineData("2024-02-29", 0)]
+    [InlineData("2024-02-29T00:00Z", 0)]
+    [InlineData("2024-02-29T12:00:00.123456789+02:00", 10)]
+    [InlineData("2024-02-29T23:59:59", 23)]
+    public async Task A_date_is_read_as_XSD_writes_it(string text, int hour)
+    {
+        await using var server = new TestServer($$"""[{"id":"urn:a","birthDate":"{{text}}"}]""");
+        var date = Assert.Single(await Person.Select(p => p.BirthDate).ExecAsync(new RemoteDataset(server.Url)));
+        Assert.Equal((new DateTime(2024, 2, 29), hour), (date!.Value.Date, date.Value.Hour));
     }
 
     [Fact]

@@ -65,7 +65,8 @@ public sealed class ShapeSyncTask
 /// it has changed since the last sync, in whichever language that was.
 /// </summary>
 /// <remarks>
-/// Not over a <see cref="RemoteDataset"/>: a data server refuses to replace a stored shape for a client. Nothing changes then, and the
+/// To store the shapes as graphs, which works through a <see cref="RemoteDataset"/> as well, use <see cref="ShapeGraphSync"/>. This one
+/// is for a dataset that talks to the store itself: a data server lets no client replace a stored shape. Nothing changes then, and the
 /// error says so.
 /// </remarks>
 public static class ShapeSync
@@ -101,10 +102,9 @@ public static class ShapeSync
         RefuseInCatalog();
         options ??= new ShapeSyncOptions();
         var registry = options.Registry ?? Shapes.Registry;
-        if (options.Orphans == OrphanScope.All && registry.All.All(s => ShapeRegistry.IsBuiltIn(s.Id)))
+        if (options.Orphans == OrphanScope.All)
         {
-            throw new ShapeException(
-                "No shapes are registered but those of the library, so this sync would remove every other shape from the store. Register yours first: Shapes.Register(typeof(MyShape).Assembly).");
+            RequireOwnShapes(registry);
         }
 
         var shapes = registry.All.Where(s => ShapeRegistry.IsBuiltIn(s.Id) || s.Package != ShapeRegistry.CorePackage).ToList();
@@ -158,13 +158,27 @@ public static class ShapeSync
         return await SyncAsync(dataset, shape, options, cancellationToken).ConfigureAwait(false);
     }
 
-    private static void RefuseInCatalog()
+    internal static void RefuseInCatalog()
     {
         if (ShapeCatalog.Current is { } catalog)
         {
             throw new ShapeException($"A sync stores the registered shapes, and cannot run while {catalog} is active.");
         }
     }
+
+    /// <summary>Refuses to remove whatever is not known when nothing is.</summary>
+    internal static void RequireOwnShapes(ShapeRegistry registry)
+    {
+        if (registry.All.All(s => ShapeRegistry.IsBuiltIn(s.Id)))
+        {
+            throw new ShapeException(
+                "No shapes are registered but those of the library, so this sync would remove every other shape from the store. Register yours first: Shapes.Register(typeof(MyShape).Assembly).");
+        }
+    }
+
+    /// <summary>A data server deletes nothing for a client that asks for the links to stay.</summary>
+    internal static bool IsKeepIncomingRefused(RemoteDatasetException error) =>
+        error.Status == 400 && error.Message.Contains("keepIncoming", StringComparison.Ordinal);
 
     internal static async Task WriteAsync(IDataset dataset, NodeData shape, CancellationToken cancellationToken)
     {
@@ -178,11 +192,11 @@ public static class ShapeSync
         {
             await NodeShape.Delete(Node.Ref(shape.Id!)).KeepingIncoming().ExecAsync(dataset, cancellationToken).ConfigureAwait(false);
         }
-        catch (RemoteDatasetException error) when (error.Status == 400 && error.Message.Contains("keepIncoming", StringComparison.Ordinal))
+        catch (RemoteDatasetException error) when (IsKeepIncomingRefused(error))
         {
             throw new DatasetException(
                 $"The data server at {error.Url} does not let a client replace a stored shape: the links to it would have to stay. Nothing has changed. " +
-                "Sync shapes with a dataset that talks to the store itself.", error);
+                "Store the shapes as graphs with SyncShapeGraphsAsync or, when the store has none, use a dataset that talks to the store itself.", error);
         }
 
         await create.ExecAsync(dataset, CancellationToken.None).ConfigureAwait(false);
@@ -213,7 +227,7 @@ public static class ShapeSync
         return true;
     }
 
-    private static async Task<Dictionary<string, string?>> ReadHashesAsync(
+    internal static async Task<Dictionary<string, string?>> ReadHashesAsync(
         IDataset dataset, IReadOnlyList<ShapeMetadata> shapes, CancellationToken cancellationToken)
     {
         var rows = await NodeShape.Select(["shapeHash"])
@@ -245,7 +259,7 @@ public static class ShapeSync
     private static string NamespaceOf(string iri) => iri[..(Math.Max(iri.LastIndexOf('/'), iri.LastIndexOf('#')) + 1)] is { Length: > 0 } ns ? ns : iri;
 
     /// <summary>A store that answers nothing has no shapes yet.</summary>
-    private sealed class Empty(IDataset dataset) : IDataset
+    internal sealed class Empty(IDataset dataset) : IDataset
     {
         public IReadOnlyCollection<string> Supports => dataset.Supports;
 

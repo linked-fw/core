@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Linked.Tests.Fixtures;
 
@@ -39,12 +38,10 @@ public class RoutingTests
             {
                 Supports = [.. s.Value.GetProperty("supports").EnumerateArray().Select(f => f.GetString()!)],
             });
-            Trace.Listeners.Add(_warnings);
         }
 
         public void Dispose()
         {
-            Trace.Listeners.Remove(_warnings);
             LinkedStorage.SetDefaultDataset(null);
             foreach (var shape in new[] { "Person", "Metric", "Employee", "Pet", "NamedGraph", "OntologyGraph" })
             {
@@ -219,21 +216,6 @@ public class RoutingTests
             public Task<JsonElement> UpdateQueryAsync(string query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
             public Task<JsonElement> DeleteQueryAsync(string query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        }
-
-        private sealed class Warnings : TraceListener
-        {
-            public List<string> Texts { get; } = [];
-
-            public override void TraceEvent(TraceEventCache? eventCache, string source, TraceEventType eventType, int id, string? message) => Texts.Add(message!);
-
-            public override void Write(string? message)
-            {
-            }
-
-            public override void WriteLine(string? message)
-            {
-            }
         }
     }
 }

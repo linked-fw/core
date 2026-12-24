@@ -142,7 +142,7 @@ public sealed partial class DatasetsConfig
             .Concat(config.EnumerateObject().Select(p => p.Name).Where(key => key is "ontologyGraph" or "shapeGraph")).ToArray();
         if (unread.Length > 0)
         {
-            Warning.Write($"The dataset \"{name}\" sets {string.Join(" and ", unread)}, which this file does not hold: say it in code.");
+            Warning.Write($"The dataset \"{name}\" sets {string.Join(" and ", unread)}, which nothing reads here. Where a sync puts its graphs is set for the whole program, see {nameof(GraphTargets)}.");
         }
 
         return new(store, config);

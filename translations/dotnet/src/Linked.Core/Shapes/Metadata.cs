@@ -273,6 +273,9 @@ public sealed record PropertyMetadata
     /// <summary>Whether the declaration itself says how many values there may be, as a single-valued C# type does.</summary>
     internal bool StatesMaxCount { get; init; }
 
+    /// <summary>Whether the C# type promises a value, as <c>string</c> does and <c>string?</c> does not.</summary>
+    internal bool MustHaveValue { get; init; }
+
     /// <summary>Whether a node may have several values.</summary>
     internal bool IsMany => MaxCount is not 1;
 

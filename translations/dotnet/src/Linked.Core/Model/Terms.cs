@@ -180,6 +180,11 @@ internal static class Terms
     /// <summary>Refuses what core cannot write, or writes as something else, whichever way the call was written in C#.</summary>
     public static void Check(CallTerm call)
     {
+        if (call.Arguments.Any(a => a is NothingTerm))
+        {
+            throw new QueryException("one of its values is null, and a query cannot compute with that. Leave the condition or the field out when you have no value.");
+        }
+
         var first = call.Arguments.IsEmpty ? null : call.Arguments[0];
         foreach (var argument in call.Arguments.Skip(1))
         {

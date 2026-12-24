@@ -68,6 +68,11 @@ internal sealed class NodePlan(ShapeMetadata shape, Type type, bool isWhole) : R
             {
                 var at = place.Field(property.Label);
                 var value = AnswerReader.Field(row, property.Label, place);
+                if (mustHaveAll)
+                {
+                    AnswerReader.RequireValue(value, property, at);
+                }
+
                 Set(node, member, AnswerReader.Read(value, member.PropertyType, at, mustHaveAll ? null : Written), at);
             }
         }
@@ -210,6 +215,10 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
             case PathTerm { Segments.IsEmpty: true }:
                 // The node itself. Its name in the answer differs from place to place, and it is the row anyway.
                 return AnswerReader.Reference(AnswerReader.Id(row, place), type == typeof(object) ? typeof(Shape) : type);
+            case PathTerm { Segments: [var property], Filter: null } when property.MustHaveValue:
+                var label = NameInAnswer(selected.Name) ?? property.Label;
+                AnswerReader.RequireValue(AnswerReader.Field(row, label, place), property, place.Field(label));
+                return Value(label);
             case PathTerm path:
                 // A filter turns the relation into a step core goes through, and the name of the field is lost.
                 var isStep = path.Filter is { } filter && filter.Segment == path.Segments.Length - 1;
@@ -231,7 +240,10 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
     /// <summary>Core reads a dot in a name as a step, and keeps what is after the last.</summary>
     private static string? NameInAnswer(string? name) => name?[(name.LastIndexOf('.') + 1)..];
 
-    private object? One(JsonElement value, Place place) => AnswerReader.Read(value, type, place);
+    private object? One(JsonElement value, Place place) => One(value, type, place);
+
+    private object? One(JsonElement value, Type type, Place place) =>
+        AnswerReader.Read(type == typeof(string) && selected.Value is PathTerm { IsNode: true } ? AnswerReader.IdOf(value, place) : value, type, place);
 
     /// <summary>
     /// The values at the end of a path. Core nests what is read through relations: <c>p.Friends.BestFriend.Name</c> is
@@ -274,7 +286,7 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
         {
             // The lists of several nodes become one, as the type says.
             var values = selected.Value is PathTerm { Last.List: true } ? found.Values.SelectMany(v => AnswerReader.Items(v.Value, v.Place)) : found.Values;
-            var item = selected.Value is SubSelectTerm ? read : (value, at) => AnswerReader.Read(value, element, at);
+            var item = selected.Value is SubSelectTerm ? read : (value, at) => One(value, element, at);
             return AnswerReader.Collect(
                 values.Where(v => v.Value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)).Select(v => item(v.Value, v.Place)), type, element, Place.Answer);
         }

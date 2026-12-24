@@ -175,6 +175,7 @@ internal sealed class PropertyReader(
             SortBy = option.SortBy is null ? null : PropertyPath.Parse(option.SortBy),
             MinCount = option.GivenMinCount ?? (option.GivenRequired ?? type is { IsMany: false, IsNullable: false } ? 1 : null),
             Deactivated = option.GivenDeactivated ?? inherited?.Deactivated,
+            MustHaveValue = type is { IsMany: false, IsNullable: false } && option.GivenRequired is not false && option.GivenMinCount is not 0,
         };
         property = option.List || inherited?.List == true
             ? ReadList(property, type)

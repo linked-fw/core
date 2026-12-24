@@ -48,6 +48,11 @@ public sealed class Row
         ArgumentNullException.ThrowIfNull(name);
         var (value, place) = (Find(name), _place.Field(name));
         var element = ValueType.SetElement(typeof(T));
+        if (typeof(T) == typeof(string) && _shape?.Find(name) is { IsRelation: true })
+        {
+            value = AnswerReader.IdOf(value, place);
+        }
+
         return (T)((element ?? typeof(T)) != typeof(Row) ? AnswerReader.Read(value, typeof(T), place)
             : Nodes(value, place, isMany: element is not null) switch
             {

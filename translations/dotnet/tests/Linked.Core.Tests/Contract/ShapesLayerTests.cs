@@ -7,7 +7,7 @@ namespace Linked.Tests.Contract;
 /// <summary>Every case of the shapes layer: what a registry answers, the exact Turtle, the hash, and what a sync sends.</summary>
 public class ShapesLayerTests
 {
-    private static readonly Dictionary<string, Type> FixturesByName = typeof(Topic).Assembly.GetTypes()
+    internal static readonly Dictionary<string, Type> FixturesByName = typeof(Topic).Assembly.GetTypes()
         .Where(t => t.Namespace == typeof(Topic).Namespace && t.IsSubclassOf(typeof(Shape)))
         .ToDictionary(t => Shapes.IriOf(t)[(Shapes.IriOf(t).LastIndexOf('/') + 1)..]);
 

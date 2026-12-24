@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Linked;
 
@@ -11,7 +12,7 @@ namespace Linked;
 /// Turns the JSON values of an answer into C# values. An answer comes from another machine: whatever does not fit is an
 /// <see cref="AnswerException"/> that names the field, never another value and never another kind of exception.
 /// </summary>
-internal static class AnswerReader
+internal static partial class AnswerReader
 {
     /// <summary>Queries nest a few levels; what is deeper is no answer to one.</summary>
     private const int MaxDepth = 256;
@@ -79,6 +80,18 @@ internal static class AnswerReader
         : row.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? Text(id, place.Field("id"))
         : throw place.Field("id").Wrong("is missing, and every node has one.");
 
+    /// <summary>The id of a node as a value: what <c>p.BestFriend.Id</c> is, where the answer has the node.</summary>
+    public static JsonElement IdOf(JsonElement value, Place place)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            return value;
+        }
+
+        Id(value, place);
+        return value.GetProperty("id");
+    }
+
     /// <summary>A field of a row. One that is not there has no value.</summary>
     public static JsonElement Field(JsonElement row, string name, Place place) =>
         row.ValueKind != JsonValueKind.Object ? throw place.Wrong($"is {Kind(row)}, not a row.")
@@ -100,6 +113,15 @@ internal static class AnswerReader
         }
 
         return Single(value, type, place, node);
+    }
+
+    /// <summary>Refuses a null for a property that promises a value. The compiler believes the promise, so nothing later would say it.</summary>
+    public static void RequireValue(JsonElement value, PropertyMetadata property, Place place)
+    {
+        if (property is { MustHaveValue: true, Member: { } member } && value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            throw place.Wrong($"has no value, and {member.DeclaringType!.Name}.{member.Name} is required. Declare it as {NameOf(member.PropertyType)}? when it can be missing.");
+        }
     }
 
     /// <summary>Makes a list of the type the row wants.</summary>
@@ -160,6 +182,18 @@ internal static class AnswerReader
         _ => "null",
     };
 
+    /// <summary>A type as it is written in C#.</summary>
+    public static string NameOf(Type type) => type.IsEnum ? type.Name : Type.GetTypeCode(type) switch
+    {
+        TypeCode.Boolean => "bool",
+        TypeCode.Int32 => "int",
+        TypeCode.Int64 => "long",
+        TypeCode.Int16 => "short",
+        TypeCode.Single => "float",
+        TypeCode.Double or TypeCode.Decimal or TypeCode.String or TypeCode.Char or TypeCode.Byte => type.Name.ToLowerInvariant(),
+        _ => type.Name,
+    };
+
     private static object? Single(JsonElement value, Type type, Place place, Func<JsonElement, Type, Place, Shape>? node = null)
     {
         var target = Nullable.GetUnderlyingType(type) ?? type;
@@ -167,7 +201,7 @@ internal static class AnswerReader
         {
             return !type.IsValueType || target != type
                 ? null
-                : throw place.Wrong($"has no value, and {type.Name} has no room for that. Read it as {type.Name}?, or give it a value: x ?? 0.");
+                : throw place.Wrong($"has no value, and {NameOf(type)} has no room for that. Select ({NameOf(type)}?)x, or give it a value: (int?)x ?? 0.");
         }
 
         if (target == typeof(Row))
@@ -185,11 +219,6 @@ internal static class AnswerReader
         if (Moment(value) is { } moment)
         {
             value = moment;
-        }
-        else if (target == typeof(string) && value.ValueKind == JsonValueKind.Object)
-        {
-            // p.BestFriend.Id
-            return Id(value, place);
         }
 
         if (target == typeof(object))
@@ -233,9 +262,9 @@ internal static class AnswerReader
             case TypeCode.Double:
                 return value.TryGetDouble(out var number) && double.IsFinite(number) ? number : null;
             case TypeCode.Single:
-                return value.TryGetSingle(out var small) && float.IsFinite(small) ? small : null;
+                return value.TryGetSingle(out var small) && float.IsFinite(small) && (small != 0 || IsZero(value)) ? small : null;
             case TypeCode.Decimal:
-                return value.TryGetDecimal(out var exact) ? exact : null;
+                return value.TryGetDecimal(out var exact) && (exact != 0 || IsZero(value)) ? exact : null;
             case >= TypeCode.SByte and <= TypeCode.UInt64 when !target.IsEnum && value.TryGetDecimal(out var whole) && decimal.IsInteger(whole):
                 try
                 {
@@ -249,22 +278,35 @@ internal static class AnswerReader
             default:
                 return null;
         }
+
+        // A number too small for the type becomes 0 without a word.
+        static bool IsZero(JsonElement value) => value.TryGetDouble(out var number) && number == 0;
     }
 
     private static object? FromText(string text, Type target)
     {
-        const DateTimeStyles utc = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
         return target == typeof(string) ? text
             : target.IsEnum ? EnumMembers.GetOrAdd(target, MembersOf).GetValueOrDefault(text)
             : target == typeof(char) ? text.Length == 1 ? text[0] : null
-            : target == typeof(DateTimeOffset) ? DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, utc, out var moment) ? moment : null
-            : target == typeof(DateTime) ? DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, utc, out var date) ? date.UtcDateTime : null
-            : target == typeof(DateOnly) ? DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day
-                // Core gives an xsd:date as the moment the day starts, in UTC.
-                : DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, utc, out var start) ? DateOnly.FromDateTime(start.UtcDateTime) : null
-            : target == typeof(TimeOnly) ? TimeOnly.TryParse(text, CultureInfo.InvariantCulture, out var time) ? time : null
+            : target == typeof(DateTimeOffset) ? MomentOf(text)
+            : target == typeof(DateTime) ? MomentOf(text)?.UtcDateTime
+            // Core gives an xsd:date as the moment the day starts, in UTC.
+            : target == typeof(DateOnly) ? MomentOf(text) is { } start ? DateOnly.FromDateTime(start.UtcDateTime) : null
+            : target == typeof(TimeOnly) ? IsoTime().IsMatch(text) && TimeOnly.TryParse(text, CultureInfo.InvariantCulture, out var time) ? time : null
             : null;
     }
+
+    /// <summary>A date as XSD and JavaScript write it. The parser of .NET alone would also take "12:30" and "5/6", as a day of this year.</summary>
+    private static DateTimeOffset? MomentOf(string text) =>
+        IsoMoment().IsMatch(text)
+            && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var moment)
+            ? moment : null;
+
+    [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,30})?)?(Z|[+-][0-9]{2}:[0-9]{2})?)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex IsoMoment();
+
+    [GeneratedRegex(@"^[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,30})?)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex IsoTime();
 
     private static Dictionary<string, object> MembersOf(Type type) =>
         Enum.GetNames(type).DistinctBy(name => ShapeReader.EnumText(type, name))

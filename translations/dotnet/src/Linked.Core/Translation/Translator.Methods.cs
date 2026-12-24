@@ -476,7 +476,7 @@ internal sealed partial class Translator
                 return new CallTerm(
                     name == nameof(string.Contains) ? "CONTAINS" : name == nameof(string.StartsWith) ? "STRSTARTS" : "STRENDS",
                     text,
-                    TextOf(call.Arguments[0]));
+                    Searched(call.Arguments[0]));
             case nameof(string.Substring):
                 // C# counts from 0, SPARQL from 1.
                 var start = Whole(call.Arguments[0]) + 1;
@@ -492,6 +492,11 @@ internal sealed partial class Translator
             default:
                 throw Unsupported(call, "of a string, a query has Length, ToUpper, ToLower, Contains, StartsWith, EndsWith, Substring, Replace and Regex.");
         }
+
+        // Every text holds the empty one, so a null taken for that would match every node.
+        Term Searched(Expression part) => Local.IsLocal(part, _scope) && Local.Evaluate(part) is null
+            ? throw Unsupported(call, $"{Local.Show(part)} is null. Leave the condition out when there is nothing to search for.")
+            : TextOf(part);
 
         double Whole(Expression argument) => Local.IsLocal(argument, _scope)
             ? (int)Local.Evaluate(argument)! is >= 0 and var number ? number : throw Unsupported(call, "a position cannot be negative.")
@@ -643,7 +648,7 @@ internal sealed partial class Translator
     private string LocalText(Expression argument) =>
         Local.IsLocal(argument, _scope) && Local.Evaluate(argument) is { } value
             ? value.ToString()!
-            : throw Unsupported(argument, "the wire takes only plain text here, not a value of the node.");
+            : throw Unsupported(argument, "the wire takes only a plain text here: no null, and no value of the node.");
 
     private static string EscapePattern(string text) => Special().Replace(text, @"\$0");
 

@@ -22,8 +22,21 @@ public static class ShapeHash
 
     /// <summary>The hash of a shape given as data, as <see cref="ShapeMetadata.ToNodeData"/> gives it.</summary>
     /// <exception cref="ShapeException">The data has no id, or holds what no shape can.</exception>
-    public static string Of(NodeData shape) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(shape)))).ToLowerInvariant();
+    public static string Of(NodeData shape) => Sha256(Canonical(shape));
+
+    /// <summary>The hash the record of a graph of shapes has, which <see cref="ShapeGraphSync"/> compares.</summary>
+    /// <param name="turtle">The content of the graph, as <see cref="ShapeTurtle"/> writes it.</param>
+    public static string OfGraph(string turtle)
+    {
+        ArgumentNullException.ThrowIfNull(turtle);
+        return Sha256("linked-shape-graph/1\n" + turtle);
+    }
+
+    /// <summary>The same for a graph of several packages.</summary>
+    /// <param name="packages">The name and the hash of each.</param>
+    /// <param name="app">The hash of the shapes that belong to none.</param>
+    internal static string OfParts(IEnumerable<string> packages, string app) =>
+        Sha256($"linked-shape-graph-shared/1\n{string.Join('\n', packages)}\n\n{app}");
 
     /// <summary>The text that is hashed.</summary>
     internal static string Canonical(NodeData shape)
@@ -66,6 +79,8 @@ public static class ShapeHash
             yield return (label, Text(value, isOrdered: label is "in" or "ignoredProperties"));
         }
     }
+
+    private static string Sha256(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 
     private static string Quoted(string text) => new JsonWriter().String(text).ToString();
 }

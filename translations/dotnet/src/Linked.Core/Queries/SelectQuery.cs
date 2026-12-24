@@ -294,7 +294,9 @@ public sealed class OneQuery<T, TRow> : ShapeQuery<T, TRow, TRow?, OneQuery<T, T
     {
         if (IsAnswered || answer.ValueKind == JsonValueKind.Null)
         {
-            return default(TRow);
+            // A 0 or a false would be a value nobody stored.
+            return default(TRow) is null ? null : throw Place.Answer.Wrong(
+                $"is no node, and {AnswerReader.NameOf(typeof(TRow))} has no room for that. Select ({AnswerReader.NameOf(typeof(TRow))}?)… to get null.");
         }
 
         AnswerReader.RequireNode(answer, Model.Subject);
