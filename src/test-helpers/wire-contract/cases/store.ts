@@ -151,7 +151,9 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('failed', 'another status with JSON is an error of a server that is there', [init(json({error: 'internal server error'}, 500))]),
     store('failed-text', 'and without JSON it is no data server', [init(text(500, 'Oops'))]),
     store('no-json', 'a page instead of an answer', [init(text(200, '<html></html>', {'content-type': 'text/html'}))]),
-    store('empty', 'an empty answer', [init({status: 200, body: ''})]),
+    store('empty', 'an empty answer', [init({status: 200, body: ''})], {
+      note: 'The message is that of any answer to `ping` without JSON; the other calls say "an empty body" (`store.answers/empty`). The kind of error counts, not the text.',
+    }),
     store('no-server', 'nothing listens', [init(), query(SELECT)], {config: {url: '{closed}'}}),
     store('closed', 'the connection is cut', [init('closed')]),
   ]),

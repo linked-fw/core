@@ -650,6 +650,21 @@ export const whereFeatures = [
       const user = getQueryContext<Person>('user');
       return Article.select((a) => ({title: a.title, theirs: user.name}));
     }),
+    wire('path-size', 'the number of values of a property of the context', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where((p) => p.friends.size().gt(user.friends.size() as any));
+    }),
+    wire('path-size-first', 'compared with a number', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where(() => user.friends.size().gt(1));
+    }),
+    wire('path-size-other-shape', 'on another shape: with the cast', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Article.select((a) => a.title).where((a) => a.wordCount.gt(user.friends.size() as any));
+    }),
     refused('quantifier', 'a condition on a relation of the context', () => {
       setQueryContext('user', entity('p3'), Person);
       const user = getQueryContext<Person>('user');

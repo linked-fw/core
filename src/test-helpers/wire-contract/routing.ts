@@ -71,11 +71,12 @@ export interface RoutingCaseResult extends Omit<RoutingCaseDefinition, 'steps'> 
 const usual = (store: string, method: string, wire: string | undefined): unknown => {
   if (method === 'beginTransaction') return `tx-${store}`;
   if (method === 'commit' || method === 'rollback') return undefined;
-  const {op, kind, graph} = JSON.parse(wire);
+  const {op, kind, graph, data, targetId} = JSON.parse(wire);
   if (op === 'count') return 0;
   if (op === 'ask') return false;
   if (op === 'delete') return {deleted: [], count: 0};
-  if (op === 'create' || op === 'update' || op === 'upsert') return {id: 'linked://tmp/entities/p1'};
+  // The node the query names, which a library may check.
+  if (op === 'create' || op === 'update' || op === 'upsert') return {id: data.__id ?? targetId ?? 'linked://tmp/entities/p1'};
   return isGraphQueryKind(kind) ? {graph, changed: true} : [];
 };
 

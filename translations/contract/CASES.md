@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1253 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1256 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -49,7 +49,7 @@ Generated from core by `npm run contract:update`; do not edit. 1253 cases. The J
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
 - [`where.size`](#wheresize) Conditions on the number of values (26)
 - [`where.special-labels`](#wherespecial-labels) Labels that read like something else (3)
-- [`context`](#context) Values that are known only when the query runs (41)
+- [`context`](#context) Values that are known only when the query runs (44)
 - [`expr.arithmetic`](#exprarithmetic) Arithmetic (18)
 - [`expr.compare`](#exprcompare) Comparisons as values (11)
 - [`expr.string`](#exprstring) Text (21)
@@ -14235,6 +14235,104 @@ return Article.select((a) => ({title: a.title, theirs: user.name}));
       "customKey": "theirs"
     }
   ]
+}
+```
+
+#### `context/path-size`
+
+The number of values of a property of the context.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Person.select((p) => p.name).where((p) => p.friends.size().gt(user.friends.size() as any));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    ">",
+    [
+      "count",
+      {
+        "@path": "friends"
+      }
+    ],
+    [
+      "count",
+      {
+        "@ctx": "user",
+        "@path": "friends"
+      }
+    ]
+  ]
+}
+```
+
+#### `context/path-size-first`
+
+Compared with a number.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Person.select((p) => p.name).where(() => user.friends.size().gt(1));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    ">",
+    [
+      "count",
+      {
+        "@ctx": "user",
+        "@path": "friends"
+      }
+    ],
+    1
+  ]
+}
+```
+
+#### `context/path-size-other-shape`
+
+On another shape: with the cast.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Article.select((a) => a.title).where((a) => a.wordCount.gt(user.friends.size() as any));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": {
+    "wordCount": {
+      ">": [
+        "count",
+        {
+          "@ctx": "user",
+          "@path": "as(Person).friends"
+        }
+      ]
+    }
+  }
 }
 ```
 

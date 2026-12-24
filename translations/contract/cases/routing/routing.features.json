@@ -270,12 +270,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           }
         },
         {

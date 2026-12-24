@@ -854,7 +854,8 @@
             "status": 200
           }
         }
-      ]
+      ],
+      "note": "The message is that of any answer to `ping` without JSON; the other calls say \"an empty body\" (`store.answers/empty`). The kind of error counts, not the text."
     },
     {
       "id": "store.ping/no-server",

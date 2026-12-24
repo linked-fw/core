@@ -272,6 +272,27 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"title\":{\"customKey\":\"title\"}},{\"value\":{\"@ctx\":\"user\",\"@path\":\"as(Person).name\"},\"customKey\":\"theirs\"}]}"
     },
     {
+      "id": "context/path-size",
+      "title": "the number of values of a property of the context",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where((p) => p.friends.size().gt(user.friends.size() as any));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\">\",[\"count\",{\"@path\":\"friends\"}],[\"count\",{\"@ctx\":\"user\",\"@path\":\"friends\"}]]}"
+    },
+    {
+      "id": "context/path-size-first",
+      "title": "compared with a number",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where(() => user.friends.size().gt(1));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\">\",[\"count\",{\"@ctx\":\"user\",\"@path\":\"friends\"}],1]}"
+    },
+    {
+      "id": "context/path-size-other-shape",
+      "title": "on another shape: with the cast",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Article.select((a) => a.title).where((a) => a.wordCount.gt(user.friends.size() as any));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"wordCount\":{\">\":[\"count\",{\"@ctx\":\"user\",\"@path\":\"as(Person).friends\"}]}}}"
+    },
+    {
       "id": "context/quantifier",
       "title": "a condition on a relation of the context",
       "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where(() => user.friends.some((f) => f.name.equals('Moa')));",

@@ -977,6 +977,9 @@
         "context/path-argument",
         "context/path-field",
         "context/path-field-other-shape",
+        "context/path-size",
+        "context/path-size-first",
+        "context/path-size-other-shape",
         "context/quantifier",
         "context/subjects-unset",
         "context/remove-unset"

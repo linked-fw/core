@@ -62,10 +62,10 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 ## What changes for a library since 1.10.5
 
-One case changed, `routing.transactions/unsupported`; 28 are new. No JSON of an existing case, no hash, no shape and no request changed.
+22 cases of `routing` changed: the made-up answer to a create now has the id the query asked for, and `routing.transactions/unsupported` has a new mark. `store.ping/empty` got a note. 31 cases are new. No JSON of an existing case, no hash, no shape and no request changed.
 
 - [ ] **To write**: a transaction that rolls back after a store without transactions kept a write is `failed`, not `rolledBack` (27, point 7). `library` states it: `routing.transactions/unsupported`, `/unsupported-fails`, `/unsupported-block`, `/mixed-rollback`, `/mixed-commit-fails`. Four more cases show where the state stays as in core.
-- [ ] **To add to the tests**: nine `dsl` queries, `where.logic/several-*`, `count/nobody-where`, `ask/nobody` and `ask/nobody-shapeless`, and eleven answers, `results.conditions/several-*` and `results.scalars/*nobody*`. They need no new code when your library already writes `not`, and answers a read of nobody without sending it (26).
+- [ ] **To add to the tests**: twelve `dsl` queries, `where.logic/several-*`, `context/path-size*`, `count/nobody-where`, `ask/nobody` and `ask/nobody-shapeless`, and eleven answers, `results.conditions/several-*` and `results.scalars/*nobody*`. They need no new code when your library already writes `not` and the number of values of a context's property (15), and answers a read of nobody without sending it (26).
 - [ ] **To document**: the negation of a comparison over several values holds when none fits (6).
 - [ ] **Allowed**: a list read whose context has no value may be an empty list instead of `null` (15). `store.contexts/unset-where` and `/unset-grouped` still show core's `null`.
 
@@ -223,3 +223,4 @@ The files are generated from core, in core's repository:
 - Cases are in `src/test-helpers/wire-contract/cases/`, shapes in `src/test-helpers/wire-contract/shapes.ts`, `moreShapes.ts` (layer `shapes`) and `src/test-helpers/query-fixtures.ts`.
 - When a released contract changes and the wire version does not, raise `CONTRACT_REVISION` in `src/test-helpers/wire-contract/generate.ts`. A new wire version sets it back to 0.
 - Change `SPEC.md` with it. Then, in each language: implement, update `contract.lock.json`.
+- A branch that is stacked on the contract and finds it rewritten (rebased) moves only its own commits. The upstream of its rebase is the last commit of the old contract that it contains, which need not be the last one the old branch had: `git rebase --onto <new contract> <that commit>`. `git merge-base HEAD <old head of the contract>` names it.

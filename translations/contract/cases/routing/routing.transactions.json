@@ -47,12 +47,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -166,12 +166,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -283,12 +283,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         }
@@ -380,12 +380,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "warnings": [
             "[linked] This transaction now reaches a as well as b: each store has a transaction of its own, and the stores together are not atomic."
@@ -458,12 +458,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "warnings": [
             "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
@@ -531,12 +531,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "warnings": [
             "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
@@ -631,12 +631,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "warnings": [
             "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
@@ -739,12 +739,12 @@
                   "method": "createQuery",
                   "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
                   "answer": {
-                    "id": "linked://tmp/entities/p1"
+                    "id": "https://data.example.org/moa"
                   }
                 }
               ],
               "value": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               },
               "warnings": [
                 "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
@@ -816,12 +816,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "warnings": [
             "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
@@ -924,12 +924,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -1019,12 +1019,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "warnings": [
             "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
@@ -1137,12 +1137,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -1245,12 +1245,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -1357,12 +1357,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -1559,12 +1559,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -1692,12 +1692,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -1831,12 +1831,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -1931,12 +1931,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -2030,12 +2030,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -2190,12 +2190,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         }
@@ -2352,12 +2352,12 @@
               "method": "createQuery",
               "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               }
             }
           ],
           "value": {
-            "id": "linked://tmp/entities/p1"
+            "id": "https://data.example.org/moa"
           },
           "state": "open"
         },
@@ -2423,12 +2423,12 @@
                   "method": "createQuery",
                   "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
                   "answer": {
-                    "id": "linked://tmp/entities/p1"
+                    "id": "https://data.example.org/moa"
                   }
                 }
               ],
               "value": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               },
               "state": "open"
             },
@@ -2507,12 +2507,12 @@
                   "method": "createQuery",
                   "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
                   "answer": {
-                    "id": "linked://tmp/entities/p1"
+                    "id": "https://data.example.org/moa"
                   }
                 }
               ],
               "value": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               },
               "state": "open"
             }
@@ -2643,12 +2643,12 @@
                   "method": "createQuery",
                   "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
                   "answer": {
-                    "id": "linked://tmp/entities/p1"
+                    "id": "https://data.example.org/moa"
                   }
                 }
               ],
               "value": {
-                "id": "linked://tmp/entities/p1"
+                "id": "https://data.example.org/moa"
               },
               "state": "open"
             },
