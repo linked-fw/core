@@ -15,14 +15,14 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape.literal` | done | from the Java type; `datatype = Xsd.time` for another one | `ShapesTest`, `ProcessorTest` |
 | `shape.relation` | done | `Person author()`, `Set<Shape> topics()` with `valueClass = "…"`, `Shape license()` | `ShapesTest` |
 | `shape.node-kind` | done | `nodeKind = {NodeKind.IRI, NodeKind.LITERAL}`; `Object` or `Set<Object>` without a datatype | `ShapesTest` |
-| `shape.owned` | done | `owned = true` | `ShapesTest` |
+| `shape.owned` | done | `contains = true` | `ShapesTest` |
 | `shape.constraints` | done | `minLength`, `maxInclusive`, `pattern`, `in`, `hasValue`, `lessThan`, … | `ShapesTest`, `ValueCases` |
 | `shape.display` | done | `name`, `description`, `order`, `group`, `displayRank`, `displayHidden` | `ShapesTest` |
 | `shape.lists` | done | `List<String> keywords()`, `List<Shape>`, `List<Object>` | `ShapeCases`, `ShapesTest` |
 | `shape.paths` | done | `path = "^ex:knows/ex:name"` | `ShapeCases`, `ShapesTest`, `PathExpressionTest` |
 | `shape.inheritance` | done | `interface Employee extends Person`, `@Override`, `@Disallowed` | `ShapeCases`, `ShapesTest`, `ProcessorTest` |
 | `shape.labels` | done | the processor refuses `$…`, `and`, `or` and `not` | `ShapeCases` |
-| `shape.owned-refusals` | done | the processor refuses `owned` without a value shape | `ShapeCases` |
+| `shape.owned-refusals` | done | the processor refuses `contains` without a value shape | `ShapeCases` |
 | `select.fields` | done | `Person_.select(p -> fields(p.name, p.friends().name))`, or `select(p -> p.name, p -> p.friends().name)` | `SelectCases`, `RefusalsTest` |
 | `select.object` | done | `p.name.as("title")` | `SelectCases` |
 | `select.subselect` | done | `p.friends().select(f -> fields(f.name, f.hobby))` | `SelectCases` |
@@ -45,10 +45,10 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `transactions` | done | `.inTransaction("t-1")` | `RawCases` |
 | `where.equals` | done | `p.name.eq("Semmy")`, `p.bestFriend().eq(ref)` | `WhereCases` |
 | `where.implicit-some` | done | `p.friends().name.eq("Moa")` | `WhereCases` |
-| `where.compare` | done | `eq`, `ne`, `lt`, `le`, `gt`, `ge` | `WhereCases` |
-| `where.one-of` | done | `p.hobby.oneOf("Chess", "Go")`, `notIn` | `WhereCases` |
+| `where.compare` | done | `eq`, `neq`, `lt`, `lte`, `gt`, `gte` | `WhereCases` |
+| `where.one-of` | done | `p.hobby.oneOf("Chess", "Go")`, `notOneOf` | `WhereCases` |
 | `where.logic` | done | `a.and(b).or(c)`, `a.not()`, `not(a)` | `WhereCases` |
-| `where.quantifiers` | done | `p.friends().some(f -> …)`, `all`, `none` | `WhereCases` |
+| `where.quantifiers` | done | `p.friends().some(f -> …)`, `every`, `none` | `WhereCases` |
 | `where.quantifier-nesting` | done | `p.friends().some(f -> f.friends().every(g -> …))` | `WhereCases` |
 | `where.quantifier-logic` | done | `p.friends().some(…).and(p.name.eq("Semmy"))`, in either order | `WhereCases` |
 | `where.cast` | done | `p.pets().as(Dog_.SHAPE).some(d -> d.guardDogLevel.gt(2))` | `WhereCases` |
@@ -59,8 +59,8 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `context` | done | `Context.named("user")`, `.withValue(ref)`, `user.as(Person_.SHAPE).name` when it has a value | `RawCases` |
 | `expr.arithmetic` | done | `plus`, `minus`, `times`, `divide`, `abs`, `round`, `ceil`, `floor`, `power` | `ExpressionCases` |
 | `expr.compare` | done | `p.name.eq("Moa").as("isMoa")` | `ExpressionCases` |
-| `expr.string` | done | `concat`, `contains`, `substr`, `replaceAll`, `likeRegex`, `upper`, `lower`, `length`, … | `ExpressionCases` |
-| `expr.date` | done | `year()`, `month()`, `day()`, `hour()`, `minute()`, `second()`, `timezone()`, `tz()` | `ExpressionCases` |
+| `expr.string` | done | `concat`, `contains`, `substr`, `replace`, `matches`, `ucase`, `lcase`, `strlen`, … | `ExpressionCases` |
+| `expr.date` | done | `year()`, `month()`, `day()`, `hours()`, `minutes()`, `seconds()`, `timezone()`, `tz()` | `ExpressionCases` |
 | `expr.null` | done | `p.hobby.defaultTo("none")` | `ExpressionCases` |
 | `expr.type` | done | `str`, `iri`, `isLiteral`, `isNumeric`, `lang`, `datatype` | `ExpressionCases` |
 | `expr.hash` | done | `md5`, `sha256`, `sha512` | `ExpressionCases` |
@@ -113,3 +113,22 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape-sync.all` | done | `ShapeSync.to(dataset).all().forEach(Runnable::run)`; `.forced()` | `ShapeLayerCases` |
 | `shape-sync.orphans` | done | `.orphans(OrphanScope.OWNED_NAMESPACES)` | `ShapeLayerCases`, `ShapeSyncTest` |
 | `shape-sync.failures` | done | exceptions of the dataset are passed on as they are | `ShapeLayerCases` |
+
+## Layers around the queries
+
+Version 1.11 of the contract adds these. The tests read its cases from `LINKED_CONTRACT_NEXT_DIR` until the library pins
+that version.
+
+| Layer | In Java | Tests |
+| --- | --- | --- |
+| ontologies | `@LinkedOntology`, `Ontologies.registered()`, `Schema.ns("name")`; the constants are written by hand, so the cases on generated names do not apply | `OntologyCasesTest`, `OntologiesTest` |
+| prefixes | `Prefix.load(map)`, `add`, `toFull`, `toPrefixed` | `OntologyCasesTest`, `OntologiesTest` |
+| results | `exec()` gives your interface, a record or a `Row`; `AnswerException.field()` | `ResultsTest`, `RowsTest` |
+| store | `new RemoteDataset(url, token)`, `RemoteDataset.builder(url).headers(…)` | `StoreTest`, `RemoteDatasetTest` |
+| routing | `LinkedStorage.setDefaultDataset`, `setDatasetForShapes`, `getDatasetForShapeClass`, `exec(dataset)` | `RoutingTest` |
+| transactions | `LinkedStorage.transaction(tx -> …)`, `begin()`, `query.exec(tx)` | `RoutingTest`, `RemoteDatasetTest` |
+| config | `DatasetsConfig.parse(json, variables).loadStores()` | `ConfigTest`, `DatasetsConfigTest` |
+| catalogs | `ShapeCatalog.fromJson(name, json).shape(iri)`, `ShapeCatalog.withShapeCatalog(…)`; JSON is never read back into queries, so the cases on that do not apply | `CatalogsTest`, `ShapeCatalogTest` |
+
+Not there yet: the settings `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`, and the syncs of whole graphs of shapes and
+ontologies that use them.
