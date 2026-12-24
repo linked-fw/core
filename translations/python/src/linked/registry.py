@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from . import ontology
 from ._json import utf16
 from .errors import QueryError, ShapeError
 from .metadata import ROOT_SHAPE, ShapeInfo
 from .nodes import Node
+from .ontology import OntologyDeclaration
 
 if TYPE_CHECKING:
     from .shape import Shape
@@ -40,6 +42,14 @@ class Package:
                 f"package {self.name!r} already has the base URI {known.base_uri}, "
                 f"not {self.base_uri}"
             )
+
+    def register_ontologies(
+        self, ontologies: Iterable[OntologyDeclaration], module_file: str | None = None
+    ) -> None:
+        """Registers the ontologies of the package. `module_file` is `__file__` of the module that
+        calls this, needed for ontologies with data. It loads nothing and adds no prefixes; the
+        same name again replaces what was registered."""
+        ontology.register(self.name, ontologies, module_file)
 
     @property
     def slug(self) -> str:

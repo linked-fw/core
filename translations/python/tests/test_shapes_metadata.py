@@ -10,8 +10,9 @@ import contract
 import linked
 from fixtures import field_notes, path_node, shapes_layer
 from fixtures.field_notes import Topic
-from linked import Node, PropertyInfo, Shape, ShapeInfo, sh, shape_hash
+from linked import Node, PropertyInfo, Shape, ShapeInfo, shape_hash
 from linked._json import dumps
+from linked.ontologies import shacl
 from linked.registry import is_built_in, package_named
 
 OF_QUERIES: list[dict[str, Any]] = contract.read("shapes.json")["shapes"]
@@ -65,7 +66,7 @@ def test_an_empty_text_in_a_shape_given_as_data_is_left_out() -> None:
             id=f"{RAW}.a",
             label="a",
             path=Node("https://ex.org/a"),
-            node_kind=sh.Literal,
+            node_kind=shacl.Literal,
             **prop,
         )
         whole = {"description": None, "properties": (info,), **shape}
@@ -79,5 +80,5 @@ def test_an_empty_text_in_a_shape_given_as_data_is_left_out() -> None:
     ):
         assert shape_hash(empty) == shape_hash(plain)
         assert empty.to_data() == plain.to_data()
-    for prop in ({"default": ""}, {"has_value": ""}):
+    for prop in ({"default_value": ""}, {"has_value": ""}):
         assert shape_hash(raw({}, prop)) != shape_hash(plain)

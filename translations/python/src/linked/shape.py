@@ -12,7 +12,6 @@ from typing import (
     ForwardRef,
     NoReturn,
     ParamSpec,
-    TypeAlias,
     TypeVar,
     dataclass_transform,
     get_args,
@@ -23,25 +22,44 @@ from typing import (
 from . import _model as m
 from . import registry
 from ._values import listed
-from .errors import QueryError, ShapeError
-from .expressions import Expr, NodeExpr
+from .errors import QueryError, ShapeError, UnknownPropertyError
+from .expressions import ExpressionNode, NodeExpr
 from .metadata import ROOT_SHAPE, PropertyInfo, ShapeInfo
-from .nodes import Node, rdf, rdfs
-from .properties import Declared, Many, One, Property, check_new_label, prop, property_info
+from .nodes import Node
+from .ontologies import rdf, rdfs
+from .properties import (
+    Declared,
+    Many,
+    One,
+    Property,
+    check_new_label,
+    literal_property,
+    object_property,
+    property_info,
+)
 from .query_context import Context
 from .registry import CORE_PACKAGE, Package
 from .relations import RESERVED, Relation, unknown_property
 
 if TYPE_CHECKING:
     from .expressions import Condition, NodeLike, NumExpr, Predicate, Quantifier
+    from .fieldset import FieldSet
     from .mutations import Create, Delete, Update, Upsert
-    from .select import Preloadable, Select, Tally, Target
+    from .results import Row
+    from .select import (
+        AskQuery,
+        Fields,
+        Labels,
+        NamedFields,
+        Preloadable,
+        Select,
+        Target,
+    )
 
-    ShapeT = TypeVar("ShapeT", bound="Shape")
     OtherT = TypeVar("OtherT", bound="Shape")
     Params = ParamSpec("Params")
-    #: A condition, or a function that gets the member and returns one.
-    MemberCondition: TypeAlias = "Predicate | Callable[[type[ShapeT]], Predicate]"
+
+ShapeT = TypeVar("ShapeT", bound="Shape")
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,8 +80,9 @@ class _Options:
 class ShapeMeta(type):
     """The class of shape classes: queries start here, as `Person.select(...)`.
 
-    A relation (`Person.friends`) has the type `type[Person]` for type checkers, so its methods
-    are declared here too. On a shape class itself they explain what to write instead.
+    For type checkers the parameter of `lambda p: ...` and a relation (`p.friends`) are the class
+    itself, `type[Person]`, so their methods are declared here too. On a shape class itself they
+    explain what to write instead.
     """
 
     # --- the shape
@@ -85,7 +104,13 @@ class ShapeMeta(type):
         def __getattr__(cls, name: str) -> NoReturn:
             if name.startswith("_"):
                 raise AttributeError(name)
-            raise unknown_property(cls.__shape__, name)
+            shape = cls.__shape__
+            if name != "id" and name not in shape.by_attribute:
+                raise unknown_property(shape, name)
+            raise UnknownPropertyError(
+                f"{cls.__name__}.{name} is read in a function, from its parameter: "
+                f"{cls.__name__}.select(lambda p: p.{name})"
+            )
 
         def __setattr__(cls, name: str, value: object) -> None:
             if isinstance(value, Property):
@@ -97,91 +122,120 @@ class ShapeMeta(type):
 
     # --- queries
 
-    def select(cls, /, *fields: Any, **named: Any) -> Select:
-        """Reads these fields of every node of the shape.
+    @overload
+    def select(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        fields: NamedFields[ShapeT],
+        /,
+    ) -> Select[ShapeT, Row]: ...
+    @overload
+    def select(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        fields: Fields[ShapeT] | FieldSet | Labels | None = None,
+        /,
+    ) -> Select[ShapeT, ShapeT]: ...
+    def select(cls, fields: Any = None, /) -> Any:
+        """Reads fields of every node of the shape: `Person.select(lambda p: [p.name, p.age])`.
 
-        A field is a property, an expression, a nested select, a label, a `FieldSet` or a list
-        of these. Keywords name the fields of the result. Without any argument the store reads
-        what it reads by default, `select([])` reads no fields.
+        The function gives a property, an expression, a nested select, a list of these, or a dict
+        that names them. A `FieldSet` or a list of labels works too. Without an argument the store
+        reads what it reads by default, `lambda p: []` reads no fields.
         """
         from .select import Select
 
-        return Select._of_shape(cls.__iri__, fields, named, bare=not (fields or named))
+        return Select._of_shape(cls.__iri__, fields)
 
-    def select_all(cls) -> Select:
+    def select_all(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+    ) -> Select[ShapeT, ShapeT]:
         """Reads every property."""
-        return cls.select(*cls.__shape__.labels)
+        return cls.select(cls.__shape__.labels)
 
-    def exists(cls, node: Target) -> Tally:
+    def exists(cls, node: Target) -> AskQuery:
         """Asks whether a node exists and has this shape; on `Shape`, whether it exists."""
-        from .select import Select, Tally, subject
+        from .select import AskQuery, Select, subject
 
         if node is None:
             raise QueryError("exists() needs a node")
         if cls.__iri__ == ROOT_SHAPE:
-            return Tally(m.TallyQuery("ask", m.SelectQuery(None, subject=subject(node))))
-        return Select._of_shape(cls.__iri__, (), {}, bare=True).for_id(node).exists()
+            return AskQuery(m.TallyQuery("ask", m.SelectQuery(None, subject=subject(node))))
+        return Select._of_shape(cls.__iri__).for_(node).exists()
 
     def create(
         cls: Callable[Params, ShapeT],
         /,
         *args: Params.args,
         **values: Params.kwargs,
-    ) -> Create:
+    ) -> Create[ShapeT]:
         """Creates a node with these values, by attribute name; `id` is its IRI."""
         from .mutations import Create
 
         return Create._of(cls(*args, **values))
 
+    @overload
+    def update(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        values: Callable[[type[ShapeT]], Mapping[str, Any]],
+        /,
+    ) -> Update[ShapeT]: ...
+    @overload
     def update(
         cls: Callable[Params, ShapeT],
         /,
         *args: Params.args,
         **values: Params.kwargs,
-    ) -> Update:
-        """Changes these values. Say of which nodes: `Person.update(hobby="Go").for_id(...)`."""
-        from .mutations import Update
+    ) -> Update[ShapeT]: ...
+    def update(cls: Any, /, *computed: Any, **values: Any) -> Any:
+        """Changes these values. Say of which nodes: `Person.update(hobby="Go").for_(node)`.
 
-        return Update._of(cls(*args, **values))
+        Values that are computed from the node are written as a function:
+        `Person.update(lambda p: {"age": p.age.plus(1)})`.
+        """
+        from .mutations import Update, values_of
+
+        if not computed:
+            return Update._of(cls(**values))
+        function, *more = computed
+        if values or more:
+            raise QueryError(
+                "update() takes values by name, or one function that gives all of them"
+            )
+        return Update._of(values_of(cls, function))
 
     def upsert(
         cls: Callable[Params, ShapeT],
         /,
         *args: Params.args,
         **values: Params.kwargs,
-    ) -> Upsert:
-        """Changes the node given with `.for_id(...)`, or creates it."""
+    ) -> Upsert[ShapeT]:
+        """Changes the node given with `.for_(...)`, or creates it."""
         from .mutations import Upsert
 
         return Upsert._of(cls(*args, **values))
 
-    def delete(cls, *nodes: Target) -> Delete:
-        """Deletes nodes of this shape; on `Shape`, nodes of any shape."""
+    def delete(cls, nodes: Target | Iterable[Target]) -> Delete[Any]:
+        """Deletes a node of this shape, or several; on `Shape`, nodes of any shape."""
         from .mutations import Delete
 
         iri = cls.__iri__
         return Delete._nodes(None if iri == ROOT_SHAPE else iri, nodes)
 
-    def delete_where(cls, condition: Predicate) -> Delete:
+    def delete_where(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        condition: Callable[[type[ShapeT]], Predicate],
+    ) -> Delete[ShapeT]:
         """Deletes the nodes that meet a condition. `.where()` adds one."""
         from .mutations import Delete
 
         return Delete._where(cls.__iri__, condition)
 
-    def delete_all(cls) -> Delete:
+    def delete_all(cls) -> Delete[Any]:
         """Deletes every node of the shape."""
         from .mutations import Delete
 
         return Delete._all(cls.__iri__)
 
-    # --- the subject
-
-    def types(cls) -> type[Shape]:
-        """The RDF types of the node."""
-        return cls._subject().types()  # type: ignore[return-value]
-
-    def _subject(cls) -> Relation:
-        return Relation(m.Path(cls.__iri__))
+    # --- the node that is read, and relations
 
     @overload
     def __eq__(cls, other: NodeLike) -> Predicate: ...  # type: ignore[overload-overlap]
@@ -200,77 +254,93 @@ class ShapeMeta(type):
         return type.__ne__(cls, other)
 
     def _refuse_comparison(cls, other: object) -> None:
-        if isinstance(other, (Node, Context, Expr, Relation)):
-            raise QueryError(f"compare the node itself: {cls.__name__}.id == ...")
+        if isinstance(other, (Node, Context, ExpressionNode, Relation)):
+            raise QueryError(
+                f"{cls.__name__} is a class; compare the node that is read, in a function: "
+                "lambda p: p.equals(...)"
+            )
 
     __hash__ = type.__hash__
 
-    # --- relations
+    def equals(cls, other: NodeLike) -> Predicate:
+        """Whether it is this node; of several nodes, whether one of them is."""
+        raise _for_nodes(cls, "equals")
 
-    def where(  # type: ignore[misc]
-        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        condition: MemberCondition[ShapeT],
-    ) -> type[ShapeT]:
-        """Reads only the members that meet the condition. For selected and sorted fields."""
-        raise _for_relations(cls, "where", "to filter the nodes, .select(...).where(...)")
+    def not_equals(cls, other: NodeLike) -> Predicate:
+        """Whether it is another node; of several nodes, whether none of them is this one."""
+        raise _for_nodes(cls, "not_equals")
 
-    def any(  # type: ignore[misc]
-        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        condition: MemberCondition[ShapeT],
-    ) -> Quantifier:
-        """Whether at least one member meets the condition."""
-        raise _for_relations(cls, "any")
-
-    def all(  # type: ignore[misc]
-        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        condition: MemberCondition[ShapeT],
-    ) -> Quantifier:
-        """Whether every member meets the condition. It holds when there are no members."""
-        raise _for_relations(cls, "all")
-
-    def none(  # type: ignore[misc]
-        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        condition: MemberCondition[ShapeT],
-    ) -> Quantifier:
-        """Whether no member meets the condition."""
-        raise _for_relations(cls, "none")
-
-    def size(cls) -> NumExpr:
-        """How many members there are. A filter before it is left out: all members count."""
-        raise _for_relations(cls, "size", "to count the nodes, .select().count()")
-
-    def as_(cls, shape: type[OtherT]) -> type[OtherT]:
-        """Reads the nodes as another shape: `Person.pets.as_(Dog).guard_dog_level`."""
-        raise _for_relations(cls, "as_")
-
-    def preload(cls, component: Preloadable) -> Select:
-        """Reads what a component needs of the members."""
-        raise _for_relations(cls, "preload")
-
-    def in_(cls, nodes: Iterable[NodeLike | type[Shape]]) -> Condition:
+    def one_of(cls, nodes: Iterable[NodeLike]) -> Condition:
         """Whether the node is one of these."""
-        raise _for_relations(cls, "in_", f"for the node itself, {cls.__name__}.id.in_(...)")
+        raise _for_nodes(cls, "one_of")
 
-    def not_in(cls, nodes: Iterable[NodeLike | type[Shape]]) -> Condition:
+    def not_one_of(cls, nodes: Iterable[NodeLike]) -> Condition:
         """Whether the node is none of these."""
-        raise _for_relations(cls, "not_in", f"for the node itself, {cls.__name__}.id.not_in(...)")
+        raise _for_nodes(cls, "not_one_of")
 
     def is_defined(cls) -> Condition:
         """Whether there is a node."""
-        raise _for_relations(cls, "is_defined")
+        raise _for_nodes(cls, "is_defined")
 
-    def is_missing(cls) -> Condition:
+    def is_not_defined(cls) -> Condition:
         """Whether there is no node."""
-        raise _for_relations(cls, "is_missing")
+        raise _for_nodes(cls, "is_not_defined")
+
+    def types(cls) -> type[Shape]:
+        """The RDF types of the node."""
+        raise _for_nodes(cls, "types")
+
+    def where(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        condition: Callable[[type[ShapeT]], Predicate],
+    ) -> type[ShapeT]:
+        """Reads only the members that meet the condition. For selected and sorted fields."""
+        raise _for_nodes(cls, "where", "to filter the nodes, .select(...).where(...)")
+
+    def some(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        condition: Callable[[type[ShapeT]], Predicate],
+    ) -> Quantifier:
+        """Whether at least one member meets the condition."""
+        raise _for_nodes(cls, "some")
+
+    def every(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        condition: Callable[[type[ShapeT]], Predicate],
+    ) -> Quantifier:
+        """Whether every member meets the condition. It holds when there are no members."""
+        raise _for_nodes(cls, "every")
+
+    def none(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        condition: Callable[[type[ShapeT]], Predicate],
+    ) -> Quantifier:
+        """Whether no member meets the condition."""
+        raise _for_nodes(cls, "none")
+
+    def size(cls) -> NumExpr:
+        """How many members there are. A filter before it is left out: all members count."""
+        raise _for_nodes(cls, "size", "to count the nodes, .select().count()")
+
+    def as_(cls, shape: type[OtherT]) -> type[OtherT]:
+        """Reads the nodes as another shape: `p.pets.as_(Dog).guard_dog_level`."""
+        raise _for_nodes(cls, "as_")
+
+    def preload_for(cls, component: Preloadable) -> Select[Any, Any]:
+        """Reads what a component needs of the members."""
+        raise _for_nodes(cls, "preload_for")
 
 
-def _for_relations(cls: type, method: str, instead: str = "") -> QueryError:
+def _for_nodes(cls: type, method: str, instead: str = "") -> QueryError:
     hint = f"; {instead}" if instead else ""
-    return QueryError(f"{cls.__name__} is a shape, .{method}() is for its relations{hint}")
+    return QueryError(
+        f"{cls.__name__} is a shape; .{method}() is for the parameter of a function and its "
+        f"relations: lambda p: p.{method}(...){hint}"
+    )
 
 
 class _Id:
-    """The `id` of a shape: the subject on the class, the IRI on an instance."""
+    """The `id` of a shape: the node itself in a query, the IRI on an instance."""
 
     if TYPE_CHECKING:
 
@@ -280,7 +350,9 @@ class _Id:
         def __get__(self, instance: object, owner: type) -> str | None: ...
 
     def __get__(self, instance: Any, owner: Any) -> Any:
-        return owner._subject().id if instance is None else instance._id
+        if instance is None:
+            raise AttributeError("id")  # the class explains
+        return instance._id
 
     def __set__(self, instance: Any, value: str | Node | None) -> None:
         if value is not None and not isinstance(value, (str, Node)):
@@ -299,18 +371,20 @@ class Shape(_Description, metaclass=ShapeMeta):
     """The base of every shape.
 
     ```python
-    class Person(Shape, target_class=ex.Person):
-        name: One[str] = prop(ex.name)
-        friends: Many[Person] = prop(ex.knows)
+    class Person(Shape, target_class=schema.Person):
+        name: One[str] = literal_property(path=schema.name, required=True, max_length=80)
+        knows: Many[Person] = object_property(path=schema.knows)
     ```
 
-    On the class the attributes are for queries, on an instance they are values. An instance
-    describes a node to write: `Person.create(name="Moa", friends=[Person(name="Jinx")])`.
+    A query reads the properties from the parameter of a function,
+    `Person.select(lambda p: [p.name, p.knows.name])`. On an instance they are values: it describes
+    a node to write, `Person.create(name="Moa", knows=[Person(name="Jinx")])`, or is one that was
+    read.
     """
 
     id: _Id = _Id()
-    label: One[str] = prop(rdfs.label)
-    type: Many[Shape] = prop(rdf.type)
+    label: One[str] = literal_property(rdfs.label)
+    type: Many[Shape] = object_property(rdf.type)
 
     if not TYPE_CHECKING:
         # Type checkers make this from the properties.
@@ -453,7 +527,10 @@ def _read_properties(
     for name in annotations:
         given = isinstance(vars(cls).get(name), Property)
         if not given and _is_property_annotation(annotations[name]):
-            raise ShapeError(f"{cls.__name__}.{name} needs a declaration: = prop(...)")
+            raise ShapeError(
+                f"{cls.__name__}.{name} needs a declaration: "
+                "= literal_property(path=...) or = object_property(path=...)"
+            )
     attributes: dict[str, str] = {}
     for name, declaration in vars(cls).items():
         if not isinstance(declaration, Property):

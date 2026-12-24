@@ -65,4 +65,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# Functions made in a loop are called there.
+"tests/*.py" = ["B023"]
 "tests/typing_cases/refused.py" = ["B018"]
+# Terms have the names of their vocabulary.
+"**/ontologies/*.py" = ["N816"]

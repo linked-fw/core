@@ -2,36 +2,25 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import Self
 
 from . import _model as m
+from ._values import listed
 from .errors import QueryError, refuses_deep
-from .expressions import Condition, TermExpr, condition_model
+from .expressions import Predicate, TermExpr, condition_model, condition_on
 from .nodes import Node, graph_iris
 from .query import Transactional
-from .select import whole_number
+from .results import Row
+from .select import Direction, descending, whole_number
 
 
-class Group:
-    """The fields of one group by name, for `having()`. A key is one of the values of its path."""
-
-    def __init__(self, fields: Mapping[str, m.Expression]) -> None:
-        self._fields = fields
-
-    def __getattr__(self, name: str) -> TermExpr:
-        if name not in self._fields:
-            raise QueryError(f"having(): {name!r} is not a field of this select")
-        return TermExpr(self._fields[name])
-
-    __getitem__ = __getattr__
-
-
-class GroupedSelect(Transactional):
+class GroupedSelect(Transactional[list[Row]]):
     """A select grouped by some of its fields:
 
-    `Person.select(hobby=Person.hobby, n=fn.count()).group_by("hobby").having(fn.count() > 1)`
+    `Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()}).group_by("hobby")`. The result
+    has a `Row` per group, without an `id`.
     """
 
     __slots__ = ()
@@ -47,36 +36,35 @@ class GroupedSelect(Transactional):
         return self._with(grouping=replace(self._model.grouping, **changes))  # type: ignore[arg-type]
 
     @refuses_deep
-    def having(self, condition: Condition | Callable[[Group], Condition]) -> Self:
-        """Only groups that meet the condition, which uses the fields as they were selected, or by
-        name: `.having(lambda group: group.n > 1)`.
+    def having(self, field: str, condition: Callable[[TermExpr], Predicate]) -> Self:
+        """Only groups whose field meets a condition: `.having("n", lambda n: n.gt(1))`.
 
+        The field is a key or an aggregate, given by name; a key is one of the values of its path.
         Conditions add up.
         """
-        query, grouping = self._model, self._model.grouping
-        assert query.shape is not None
+        grouping = self._model.grouping
         assert grouping is not None
-        fields = {field.name or "": _value_of(field) for field in query.fields or ()}
-        if not isinstance(condition, Condition) and callable(condition):
-            condition = condition(Group(fields))
-        model = m.rooted_at(condition_model(condition), query.shape)
-        if isinstance(model, m.Quantifier):
-            raise QueryError(
-                "having() tests the fields of a group, not the members of a relation; "
-                "for one value of a key write .having(lambda group: group.key == ...)"
-            )
-        _check_uses_fields(model, list(fields.values()))
+        model = condition_model(condition_on(TermExpr(self._field(field)), condition))
+        assert not isinstance(model, m.Quantifier)
         if grouping.having is not None:
             model = m.Logic("and", grouping.having, model)
         return self._grouped(having=model)
 
-    def order_by(self, *names: str, descending: bool = False) -> Self:
-        """Sorts the groups by fields, given by name, all in the same direction."""
+    def _field(self, name: str) -> m.Expression:
+        for field in self._model.fields or ():
+            if field.name == name:
+                return _value_of(field)
+        raise QueryError(f"having(): {name!r} is not a field of this select")
+
+    def order_by(self, names: str | Iterable[str], direction: Direction = "ASC") -> Self:
+        """Sorts the groups by a field or by several, given by name, all in the same direction."""
+        names = (names,) if isinstance(names, str) else listed(names)
         known = {field.name for field in self._model.fields or ()}
         for name in names:
             if name not in known:
                 raise QueryError(f"order_by(): {name!r} is not a field of this select")
-        return self._grouped(order=tuple((name, descending) for name in names))
+        down = descending(direction)
+        return self._grouped(order=tuple((name, down) for name in names))
 
     def limit(self, count: int) -> Self:
         return self._with(limit=whole_number(count, "limit"))
@@ -84,8 +72,8 @@ class GroupedSelect(Transactional):
     def offset(self, count: int) -> Self:
         return self._with(offset=whole_number(count, "offset"))
 
-    def from_graphs(self, *graphs: Node | str) -> Self:
-        """Reads from these named graphs only."""
+    def from_(self, graphs: Node | str | Iterable[Node | str]) -> Self:
+        """Reads from this named graph only, or from these."""
         return self._with(graphs=graph_iris(graphs))
 
 
@@ -97,25 +85,13 @@ def _value_of(field: m.Field) -> m.Expression:
     return m.Call("count", (path,)) if field.count else path
 
 
-def _check_uses_fields(condition: m.Expression, fields: list[m.Expression]) -> None:
-    if condition in fields:
-        return
-    reads = isinstance(condition, m.PathValue) or (
-        isinstance(condition, m.Call) and condition.name in m.AGGREGATES
-    )
-    if reads:
-        raise QueryError("having() uses something that is not a field of this select; select it")
-    for part in m.parts_of(condition):
-        _check_uses_fields(part, fields)
-
-
 @refuses_deep
 def _check_groupable(query: m.SelectQuery, keys: tuple[str, ...]) -> None:
     def refuse(problem: str) -> QueryError:
         return QueryError(f"group_by(): {problem}")
 
     if query.one or query.subject:
-        raise refuse("it groups many nodes, so it cannot follow for_id() or one()")
+        raise refuse("it groups many nodes, so it cannot follow for_() or one()")
     if query.order:
         raise refuse("sort the groups instead of the nodes: put order_by() after group_by()")
     if query.preloads:
@@ -126,7 +102,9 @@ def _check_groupable(query: m.SelectQuery, keys: tuple[str, ...]) -> None:
         raise refuse("where() filters nodes and cannot use an aggregate; use having()")
     fields = query.fields or ()
     if not fields or any(field.name is None for field in fields):
-        raise refuse("every field needs a name: select(hobby=Person.hobby, n=fn.count())")
+        raise refuse(
+            'every field needs a name: select(lambda p: {"hobby": p.hobby, "n": Expr.count()})'
+        )
     if not keys:
         raise refuse("name at least one field")
     unknown = set(keys) - {field.name for field in fields}

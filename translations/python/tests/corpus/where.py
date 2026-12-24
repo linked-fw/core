@@ -1,302 +1,376 @@
 """Conditions."""
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 
 from fixtures import entity
 from fixtures.field_notes import Article, Notice, PressReleaseShape, Topic, field
 from fixtures.path_node import PathNode
 from fixtures.people import Dog, Employee, Metric, Person, Pet
-from linked import Shape
 from linked.expressions import Predicate
 from linked.select import Select
 
 from . import cases, refused, turned_around
 
 
-def people(condition: Predicate) -> Select:
-    return Person.select(Person.name).where(condition)
+def people(condition: Callable[[type[Person]], Predicate]) -> Select[Person, Person]:
+    return Person.select(lambda p: p.name).where(condition)
 
 
-def metrics(condition: Predicate) -> Select:
-    return Metric.select(Metric.count).where(condition)
+def metrics(condition: Callable[[type[Metric]], Predicate]) -> Select[Metric, Metric]:
+    return Metric.select(lambda p: p.count).where(condition)
 
 
-def notices(condition: Predicate) -> Select:
-    return Notice.select(Notice.digits).where(condition)
+def notices(condition: Callable[[type[Notice]], Predicate]) -> Select[Notice, Notice]:
+    return Notice.select(lambda p: p.digits).where(condition)
 
 
 cases(
     "where.compare",
     {
-        "neq": lambda: metrics(Metric.count != 1),
-        "not-equals": lambda: metrics(Metric.count != 1),
-        "neq-string": lambda: people(Person.name != "Alice"),
-        "neq-boolean": lambda: people(Person.is_real_person != True),  # noqa: E712
-        "gt": lambda: metrics(Metric.count > 1),
-        "greater-than": lambda: metrics(Metric.count > 1),
-        "gte": lambda: metrics(Metric.count >= 1),
-        "greater-than-or-equal": lambda: metrics(Metric.count >= 1),
-        "lt": lambda: metrics(Metric.count < 1),
-        "less-than": lambda: metrics(Metric.count < 1),
-        "lte": lambda: metrics(Metric.count <= 1),
-        "less-than-or-equal": lambda: metrics(Metric.count <= 1),
-        "date": lambda: people(Person.birth_date > date(2000, 1, 1)),
-        "date-gte": lambda: people(Person.birth_date >= date(2000, 1, 1)),
-        "string": lambda: people(Person.name < "M"),
-        "string-lte": lambda: people(Person.name <= "M"),
-        "string-gt": lambda: people(Person.name > "M"),
-        "string-gte": lambda: people(Person.name >= "M"),
-        "path": lambda: metrics(Metric.score > Metric.rating),
-        "nested": lambda: people(Person.best_friend.birth_date <= date(2000, 1, 1)),
-        "range": lambda: metrics((Metric.count >= 1) & (Metric.count < 10)),
+        "neq": lambda: metrics(lambda p: p.count.not_equals(1)),
+        "not-equals": lambda: metrics(lambda p: p.count.not_equals(1)),
+        "neq-string": lambda: people(lambda p: p.name.not_equals("Alice")),
+        "neq-boolean": lambda: people(lambda p: p.is_real_person.not_equals(True)),
+        "gt": lambda: metrics(lambda p: p.count.gt(1)),
+        "greater-than": lambda: metrics(lambda p: p.count.gt(1)),
+        "gte": lambda: metrics(lambda p: p.count.gte(1)),
+        "greater-than-or-equal": lambda: metrics(lambda p: p.count.gte(1)),
+        "lt": lambda: metrics(lambda p: p.count.lt(1)),
+        "less-than": lambda: metrics(lambda p: p.count.lt(1)),
+        "lte": lambda: metrics(lambda p: p.count.lte(1)),
+        "less-than-or-equal": lambda: metrics(lambda p: p.count.lte(1)),
+        "date": lambda: people(lambda p: p.birth_date.gt(date(2000, 1, 1))),
+        "date-gte": lambda: people(lambda p: p.birth_date.gte(date(2000, 1, 1))),
+        "string": lambda: people(lambda p: p.name.lt("M")),
+        "string-lte": lambda: people(lambda p: p.name.lte("M")),
+        "string-gt": lambda: people(lambda p: p.name.gt("M")),
+        "string-gte": lambda: people(lambda p: p.name.gte("M")),
+        "path": lambda: metrics(lambda p: p.score.gt(p.rating)),
+        "nested": lambda: people(lambda p: p.best_friend.birth_date.lte(date(2000, 1, 1))),
+        "range": lambda: metrics(lambda p: p.count.gte(1).and_(p.count.lt(10))),
     },
 )
 
 cases(
     "where.equals",
     {
-        "string": lambda: people(Person.name == "Semmy"),
-        "integer": lambda: metrics(Metric.count == 42),
-        "decimal": lambda: Metric.select(Metric.score).where(Metric.score == 1.5),
-        "boolean": lambda: people(Person.is_real_person.is_(True)),
-        "boolean-false": lambda: people(Person.is_real_person.is_(False)),
+        "string": lambda: people(lambda p: p.name.equals("Semmy")),
+        "integer": lambda: metrics(lambda p: p.count.equals(42)),
+        "decimal": lambda: Metric.select(lambda p: p.score).where(lambda p: p.score.equals(1.5)),
+        "boolean": lambda: people(lambda p: p.is_real_person.equals(True)),
+        "boolean-false": lambda: people(lambda p: p.is_real_person.equals(False)),
         "date-time": lambda: people(
-            Person.birth_date == datetime(1990, 5, 17, 8, 30, 15, 250_000, tzinfo=UTC)
+            lambda p: p.birth_date.equals(datetime(1990, 5, 17, 8, 30, 15, 250000, tzinfo=UTC))
         ),
-        "date": lambda: metrics(Metric.joined_on == date(2020, 6, 15)),
-        "node": lambda: people(Person.best_friend == entity.p3),
-        "subject": lambda: people(Person.id == entity.p1),
-        "nested": lambda: people(Person.best_friend.name == "Moa"),
-        "nested-node": lambda: people(Person.best_friend.best_friend == entity.p3),
-        "empty-string": lambda: people(Person.name == ""),
-        "path": lambda: people(Person.name == Person.hobby),
-        "path-nested": lambda: people(Person.name == Person.best_friend.name),
-        "eq": lambda: metrics(Metric.count == 42),
-        "complex-path": lambda: PathNode.select(PathNode.friend_name).where(
-            PathNode.friend_name == "Bea"
+        "date": lambda: metrics(lambda p: p.joined_on.equals(date(2020, 6, 15))),
+        "node": lambda: people(lambda p: p.best_friend.equals(entity.p3)),
+        "subject": lambda: people(lambda p: p.id.equals(entity.p1)),
+        "nested": lambda: people(lambda p: p.best_friend.name.equals("Moa")),
+        "nested-node": lambda: people(lambda p: p.best_friend.best_friend.equals(entity.p3)),
+        "empty-string": lambda: people(lambda p: p.name.equals("")),
+        "path": lambda: people(lambda p: p.name.equals(p.hobby)),
+        "path-nested": lambda: people(lambda p: p.name.equals(p.best_friend.name)),
+        "eq": lambda: metrics(lambda p: p.count.equals(42)),
+        "complex-path": lambda: PathNode.select(lambda p: p.friend_name).where(
+            lambda p: p.friend_name.equals("Bea")
         ),
-        "cast": lambda: people(Person.first_pet.as_(Dog).guard_dog_level == 3),
-        "literal-by-node-kind": lambda: notices(Notice.subtitle == "x"),
-        "literal-by-node-kind-number": lambda: notices(Notice.subtitle == 3),
-        "literal-by-node-kind-set": lambda: notices(Notice.remarks == "x"),
+        "cast": lambda: people(lambda p: p.first_pet.as_(Dog).guard_dog_level.equals(3)),
+        "literal-by-node-kind": lambda: notices(lambda p: p.subtitle.equals("x")),
+        "literal-by-node-kind-number": lambda: notices(lambda p: p.subtitle.equals(3)),
+        "literal-by-node-kind-set": lambda: notices(lambda p: p.remarks.equals("x")),
         "date-with-time": lambda: metrics(
-            Metric.joined_on == datetime(2024, 12, 31, 14, 30, tzinfo=UTC)
+            lambda p: p.joined_on.equals(datetime(2024, 12, 31, 14, 30, tzinfo=UTC))
         ),
     },
 )
 refused(
     "where.equals",
-    {"node-invalid": lambda: people(Person.best_friend == "p3")},  # type: ignore[arg-type]
+    {"node-invalid": lambda: people(lambda p: p.best_friend.equals("p3"))},  # type: ignore[arg-type]
 )
 
 cases(
     "where.logic",
     {
-        "and": lambda: people((Person.name == "Moa") & (Person.hobby == "Jogging")),
-        "and-operators": lambda: metrics((Metric.count > 1) & (Metric.rating <= 4.5)),
-        "and-same-key": lambda: people((Person.name == "Moa") & (Person.name != "Jinx")),
+        "and": lambda: people(lambda p: p.name.equals("Moa").and_(p.hobby.equals("Jogging"))),
+        "and-operators": lambda: metrics(lambda p: p.count.gt(1).and_(p.rating.lte(4.5))),
+        "and-same-key": lambda: people(
+            lambda p: p.name.equals("Moa").and_(p.name.not_equals("Jinx"))
+        ),
         "and-three": lambda: people(
-            (Person.name == "Moa") & (Person.hobby == "Go") & Person.is_real_person.is_(True)
+            lambda p: (
+                p.name.equals("Moa").and_(p.hobby.equals("Go")).and_(p.is_real_person.equals(True))
+            )
         ),
         "and-four": lambda: people(
-            (Person.name == "Moa")
-            & (Person.hobby == "Go")
-            & Person.is_real_person.is_(True)
-            & (Person.best_friend == entity.p1)
+            lambda p: (
+                p.name.equals("Moa")
+                .and_(p.hobby.equals("Go"))
+                .and_(p.is_real_person.equals(True))
+                .and_(p.best_friend.equals(entity.p1))
+            )
         ),
         "and-right-nested": lambda: people(
-            (Person.name == "Moa") & ((Person.hobby == "Go") & Person.is_real_person.is_(True))
+            lambda p: p.name.equals("Moa").and_(
+                p.hobby.equals("Go").and_(p.is_real_person.equals(True))
+            )
         ),
         "and-pairs": lambda: people(
-            ((Person.name == "Moa") & (Person.hobby == "Go"))
-            & ((Person.best_friend.name == "Jinx") & Person.is_real_person.is_(True))
+            lambda p: (
+                p.name.equals("Moa")
+                .and_(p.hobby.equals("Go"))
+                .and_(p.best_friend.name.equals("Jinx").and_(p.is_real_person.equals(True)))
+            )
         ),
-        "or": lambda: people((Person.name == "Moa") | (Person.hobby == "Jogging")),
+        "or": lambda: people(lambda p: p.name.equals("Moa").or_(p.hobby.equals("Jogging"))),
         "or-three": lambda: people(
-            (Person.name == "Moa") | (Person.name == "Jinx") | (Person.name == "Quinn")
+            lambda p: p.name.equals("Moa").or_(p.name.equals("Jinx")).or_(p.name.equals("Quinn"))
         ),
         "or-then-and": lambda: people(
-            ((Person.name == "Jinx") | (Person.hobby == "Go")) & Person.is_real_person.is_(True)
+            lambda p: (
+                p.name.equals("Jinx").or_(p.hobby.equals("Go")).and_(p.is_real_person.equals(True))
+            )
         ),
         "or-of-ands": lambda: people(
-            (Person.name == "Jinx") & (Person.hobby == "Go")
-            | (Person.name == "Moa") & (Person.hobby == "Chess")
+            lambda p: (
+                p.name.equals("Jinx")
+                .and_(p.hobby.equals("Go"))
+                .or_(p.name.equals("Moa").and_(p.hobby.equals("Chess")))
+            )
         ),
-        "not": lambda: people(~(Person.name == "Moa")),
-        "not-function": lambda: people(~(Person.name == "Moa")),
-        "not-and": lambda: people(~((Person.name == "Moa") & (Person.hobby == "Go"))),
-        "not-or": lambda: people(~((Person.name == "Moa") | (Person.hobby == "Go"))),
-        "not-inside-and": lambda: people((Person.name == "Moa") & ~(Person.hobby == "Go")),
+        "not": lambda: people(lambda p: p.name.equals("Moa").not_()),
+        "not-function": lambda: people(lambda p: p.name.equals("Moa").not_()),
+        "not-and": lambda: people(lambda p: p.name.equals("Moa").and_(p.hobby.equals("Go")).not_()),
+        "not-or": lambda: people(lambda p: p.name.equals("Moa").or_(p.hobby.equals("Go")).not_()),
+        "not-inside-and": lambda: people(
+            lambda p: p.name.equals("Moa").and_(p.hobby.equals("Go").not_())
+        ),
         "or-inside-and": lambda: people(
-            (Person.name == "Moa") & ((Person.hobby == "Go") | (Person.hobby == "Chess"))
+            lambda p: p.name.equals("Moa").and_(p.hobby.equals("Go").or_(p.hobby.equals("Chess")))
         ),
-        "double-not": lambda: people(~~(Person.name == "Moa")),
-        "boolean-property": lambda: people(Person.is_real_person & (Person.name == "Moa")),
-        "boolean-property-not": lambda: people(~Person.is_real_person),
-        "boolean-property-or": lambda: people(Person.is_real_person | (Person.name == "Moa")),
+        "double-not": lambda: people(lambda p: p.name.equals("Moa").not_().not_()),
+        "boolean-property": lambda: people(lambda p: p.is_real_person.and_(p.name.equals("Moa"))),
+        "boolean-property-not": lambda: people(lambda p: p.is_real_person.not_()),
+        "boolean-property-or": lambda: people(lambda p: p.is_real_person.or_(p.name.equals("Moa"))),
     },
 )
 
 cases(
     "where.one-of",
     {
-        "strings": lambda: people(Person.hobby.in_(["Chess", "Go"])),
-        "node-paths": lambda: people(Person.best_friend.in_([Person.first_pet, Person.id])),
-        "not-strings": lambda: people(Person.hobby.not_in(["Golf"])),
-        "numbers": lambda: metrics(Metric.count.in_([1, 2, 3.5])),
-        "dates": lambda: people(Person.birth_date.in_([date(2000, 1, 1), date(2001, 1, 1)])),
-        "nodes": lambda: people(Person.best_friend.in_([entity.p1, entity.p2])),
-        "not-nodes": lambda: people(Person.best_friend.not_in([entity.p1])),
-        "subject": lambda: people(Person.id.in_([entity.p1, entity.p2])),
-        "subject-not": lambda: people(Person.id.not_in([entity.p1])),
-        "computed-members": lambda: people(Person.name.in_([Person.hobby.to_str(), "Moa"])),
-        "empty": lambda: people(Person.hobby.in_([])),
-        "computed": lambda: people(Person.name.lower().in_(["moa", "jinx"])),
-        "computed-not": lambda: people(Person.name.lower().not_in(["moa"])),
-        "negated": lambda: people(~Person.hobby.in_(["Chess"])),
-        "nodes-and-literals": lambda: notices(Notice.about.in_(["x", field.About])),
+        "strings": lambda: people(lambda p: p.hobby.one_of(["Chess", "Go"])),
+        "node-paths": lambda: people(lambda p: p.best_friend.one_of([p.first_pet, p.id])),
+        "not-strings": lambda: people(lambda p: p.hobby.not_one_of(["Golf"])),
+        "numbers": lambda: metrics(lambda p: p.count.one_of([1, 2, 3.5])),
+        "dates": lambda: people(
+            lambda p: p.birth_date.one_of([date(2000, 1, 1), date(2001, 1, 1)])
+        ),
+        "nodes": lambda: people(lambda p: p.best_friend.one_of([entity.p1, entity.p2])),
+        "not-nodes": lambda: people(lambda p: p.best_friend.not_one_of([entity.p1])),
+        "subject": lambda: people(lambda p: p.id.one_of([entity.p1, entity.p2])),
+        "subject-not": lambda: people(lambda p: p.id.not_one_of([entity.p1])),
+        "computed-members": lambda: people(lambda p: p.name.one_of([p.hobby.str(), "Moa"])),
+        "empty": lambda: people(lambda p: p.hobby.one_of([])),
+        "computed": lambda: people(lambda p: p.name.lcase().one_of(["moa", "jinx"])),
+        "computed-not": lambda: people(lambda p: p.name.lcase().not_one_of(["moa"])),
+        "negated": lambda: people(lambda p: p.hobby.one_of(["Chess"]).not_()),
+        "nodes-and-literals": lambda: notices(lambda p: p.about.one_of(["x", field.About])),
     },
 )
 
 cases(
     "where.existence",
     {
-        "defined": lambda: people(Person.hobby.is_defined()),
-        "not-defined": lambda: people(Person.hobby.is_missing()),
-        "relation": lambda: people(Person.best_friend.is_defined()),
-        "relation-not": lambda: people(Person.best_friend.is_missing()),
-        "nested": lambda: people(Person.best_friend.hobby.is_defined()),
-        "and": lambda: people(Person.hobby.is_defined() & (Person.name == "Moa")),
-        "or": lambda: people(Person.hobby.is_missing() | (Person.hobby == "Chess")),
+        "defined": lambda: people(lambda p: p.hobby.is_defined()),
+        "not-defined": lambda: people(lambda p: p.hobby.is_not_defined()),
+        "relation": lambda: people(lambda p: p.best_friend.is_defined()),
+        "relation-not": lambda: people(lambda p: p.best_friend.is_not_defined()),
+        "nested": lambda: people(lambda p: p.best_friend.hobby.is_defined()),
+        "and": lambda: people(lambda p: p.hobby.is_defined().and_(p.name.equals("Moa"))),
+        "or": lambda: people(lambda p: p.hobby.is_not_defined().or_(p.hobby.equals("Chess"))),
     },
 )
 
 cases(
     "where.size",
     {
-        "equals": lambda: people(Person.friends.size() == 2),
-        "eq": lambda: people(Person.friends.size() == 2),
-        "neq": lambda: people(Person.friends.size() != 2),
-        "not-equals": lambda: people(Person.friends.size() != 2),
-        "gt": lambda: people(Person.friends.size() > 2),
-        "greater-than": lambda: people(Person.friends.size() > 2),
-        "gte": lambda: people(Person.friends.size() >= 2),
-        "greater-than-or-equal": lambda: people(Person.friends.size() >= 2),
-        "lt": lambda: people(Person.friends.size() < 2),
-        "less-than": lambda: people(Person.friends.size() < 2),
-        "lte": lambda: people(Person.friends.size() <= 2),
-        "less-than-or-equal": lambda: people(Person.friends.size() <= 2),
-        "literal": lambda: people(Person.nick_names.size() > 0),
-        "nested": lambda: people(Person.best_friend.friends.size() > 1),
-        "in-quantifier": lambda: people(Person.friends.any(Person.friends.size() > 1)),
-        "and": lambda: people((Person.friends.size() > 1) & (Person.name == "Moa")),
+        "equals": lambda: people(lambda p: p.friends.size().equals(2)),
+        "eq": lambda: people(lambda p: p.friends.size().equals(2)),
+        "neq": lambda: people(lambda p: p.friends.size().not_equals(2)),
+        "not-equals": lambda: people(lambda p: p.friends.size().not_equals(2)),
+        "gt": lambda: people(lambda p: p.friends.size().gt(2)),
+        "greater-than": lambda: people(lambda p: p.friends.size().gt(2)),
+        "gte": lambda: people(lambda p: p.friends.size().gte(2)),
+        "greater-than-or-equal": lambda: people(lambda p: p.friends.size().gte(2)),
+        "lt": lambda: people(lambda p: p.friends.size().lt(2)),
+        "less-than": lambda: people(lambda p: p.friends.size().lt(2)),
+        "lte": lambda: people(lambda p: p.friends.size().lte(2)),
+        "less-than-or-equal": lambda: people(lambda p: p.friends.size().lte(2)),
+        "literal": lambda: people(lambda p: p.nick_names.size().gt(0)),
+        "nested": lambda: people(lambda p: p.best_friend.friends.size().gt(1)),
+        "in-quantifier": lambda: people(lambda p: p.friends.some(lambda f: f.friends.size().gt(1))),
+        "and": lambda: people(lambda p: p.friends.size().gt(1).and_(p.name.equals("Moa"))),
     },
 )
 
 cases(
     "where.quantifiers",
     {
-        "some": lambda: people(Person.friends.any(Person.name == "Moa")),
-        "untyped-relation": lambda: Article.select(Article.title).where(
-            Article.sources.any(Shape.label == "Archive")  # type: ignore[attr-defined]
+        "some": lambda: people(lambda p: p.friends.some(lambda f: f.name.equals("Moa"))),
+        "untyped-relation": lambda: Article.select(lambda p: p.title).where(
+            lambda p: p.sources.some(lambda s: s.label.equals("Archive"))  # type: ignore[attr-defined]
         ),
-        "untyped-relation-none": lambda: Article.select(Article.title).where(
-            Article.sources.none(Shape.label == "Archive")  # type: ignore[attr-defined]
+        "untyped-relation-none": lambda: Article.select(lambda p: p.title).where(
+            lambda p: p.sources.none(lambda s: s.label.equals("Archive"))  # type: ignore[attr-defined]
         ),
-        "every": lambda: people(Person.friends.all(Person.name == "Moa")),
-        "none": lambda: people(Person.friends.none(Person.hobby == "Chess")),
+        "every": lambda: people(lambda p: p.friends.every(lambda f: f.name.equals("Moa"))),
+        "none": lambda: people(lambda p: p.friends.none(lambda f: f.hobby.equals("Chess"))),
         "some-and": lambda: people(
-            Person.friends.any((Person.name == "Moa") & (Person.hobby == "Go"))
+            lambda p: p.friends.some(lambda f: f.name.equals("Moa").and_(f.hobby.equals("Go")))
         ),
         "every-or": lambda: people(
-            Person.friends.all((Person.name == "Moa") | (Person.name == "Jinx"))
+            lambda p: p.friends.every(lambda f: f.name.equals("Moa").or_(f.name.equals("Jinx")))
         ),
-        "nested-path": lambda: people(Person.best_friend.friends.any(Person.name == "Moa")),
-        "set-of-set": lambda: people(Person.friends.friends.any(Person.name == "Moa")),
-        "member-path": lambda: people(Person.friends.any(Person.best_friend.name == "Moa")),
-        "member-itself": lambda: people(Person.friends.any(Person.id == entity.p2)),
-        "member-one-of": lambda: people(Person.friends.any(Person.id.in_([entity.p2, entity.p3]))),
-        "member-defined": lambda: people(Person.friends.all(Person.hobby.is_defined())),
-        "comparison": lambda: people(Person.friends.any(Person.birth_date < date(2000, 1, 1))),
-        "outer-path": lambda: people(Person.friends.any(Person.name == Person.best_friend.name)),
+        "nested-path": lambda: people(
+            lambda p: p.best_friend.friends.some(lambda f: f.name.equals("Moa"))
+        ),
+        "set-of-set": lambda: people(
+            lambda p: p.friends.friends.some(lambda f: f.name.equals("Moa"))
+        ),
+        "member-path": lambda: people(
+            lambda p: p.friends.some(lambda f: f.best_friend.name.equals("Moa"))
+        ),
+        "member-itself": lambda: people(lambda p: p.friends.some(lambda f: f.id.equals(entity.p2))),
+        "member-one-of": lambda: people(
+            lambda p: p.friends.some(lambda f: f.id.one_of([entity.p2, entity.p3]))
+        ),
+        "member-defined": lambda: people(lambda p: p.friends.every(lambda f: f.hobby.is_defined())),
+        "comparison": lambda: people(
+            lambda p: p.friends.some(lambda f: f.birth_date.lt(date(2000, 1, 1)))
+        ),
+        "outer-path": lambda: people(
+            lambda p: p.friends.some(lambda f: f.name.equals(p.best_friend.name))
+        ),
         "two-of-the-member": lambda: people(
-            Person.friends.any((Person.name == "Moa") & (Person.name == Person.hobby))
+            lambda p: p.friends.some(lambda f: f.name.equals("Moa").and_(f.name.equals(f.hobby)))
         ),
-        "some-not": lambda: people(~Person.friends.any(Person.hobby == "Chess")),
-        "none-not": lambda: people(~Person.friends.none(Person.hobby == "Chess")),
-        "every-not": lambda: people(~Person.friends.all(Person.hobby == "Chess")),
-        "some-of-not": lambda: people(Person.friends.any(~(Person.hobby == "Chess"))),
-        "none-of-not": lambda: people(Person.friends.none(~(Person.hobby == "Chess"))),
-        "every-of-not": lambda: people(Person.friends.all(~(Person.hobby == "Chess"))),
-        "in-expression": lambda: people(Person.friends.any(Person.name.length() > 3)),
+        "some-not": lambda: people(
+            lambda p: p.friends.some(lambda f: f.hobby.equals("Chess")).not_()
+        ),
+        "none-not": lambda: people(
+            lambda p: p.friends.none(lambda f: f.hobby.equals("Chess")).not_()
+        ),
+        "every-not": lambda: people(
+            lambda p: p.friends.every(lambda f: f.hobby.equals("Chess")).not_()
+        ),
+        "some-of-not": lambda: people(
+            lambda p: p.friends.some(lambda f: f.hobby.equals("Chess").not_())
+        ),
+        "none-of-not": lambda: people(
+            lambda p: p.friends.none(lambda f: f.hobby.equals("Chess").not_())
+        ),
+        "every-of-not": lambda: people(
+            lambda p: p.friends.every(lambda f: f.hobby.equals("Chess").not_())
+        ),
+        "in-expression": lambda: people(lambda p: p.friends.some(lambda f: f.name.strlen().gt(3))),
     },
 )
 refused(
     "where.quantifiers",
-    {"not-a-condition": lambda: people(Person.friends.any(Person.name))},  # type: ignore[arg-type]
+    {"not-a-condition": lambda: people(lambda p: p.friends.some(lambda f: f.name))},  # type: ignore[arg-type, return-value]
 )
 
 cases(
     "where.quantifier-logic",
     {
         "and-condition": lambda: people(
-            Person.friends.any(Person.name == "Jinx") & (Person.name == "Semmy")
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(p.name.equals("Semmy"))
         ),
         "or-condition": lambda: people(
-            Person.friends.any(Person.name == "Jinx") | (Person.name == "Semmy")
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).or_(p.name.equals("Semmy"))
         ),
         "and-quantifier": lambda: people(
-            Person.friends.any(Person.name == "Jinx") & Person.pets.none(Pet.id.is_blank())
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(
+                p.pets.none(lambda pet: pet.id.is_blank())
+            )
         ),
         "and-same-relation": lambda: people(
-            Person.friends.any(Person.name == "Jinx") & Person.friends.any(Person.name == "Moa")
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(
+                p.friends.some(lambda f: f.name.equals("Moa"))
+            )
         ),
         "or-quantifier": lambda: people(
-            Person.friends.any(Person.name == "Jinx") | Person.friends.all(Person.name == "Moa")
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).or_(
+                p.friends.every(lambda f: f.name.equals("Moa"))
+            )
         ),
         "chain-and": lambda: people(
-            Person.friends.any(Person.name == "Jinx")
-            & (Person.name == "Semmy")
-            & (Person.hobby == "Go")
+            lambda p: (
+                p.friends.some(lambda f: f.name.equals("Jinx"))
+                .and_(p.name.equals("Semmy"))
+                .and_(p.hobby.equals("Go"))
+            )
         ),
         "chain-mixed": lambda: people(
-            (
-                Person.friends.any(Person.name == "Jinx") & (Person.name == "Semmy")
-                | (Person.hobby == "Go")
+            lambda p: (
+                p.friends.some(lambda f: f.name.equals("Jinx"))
+                .and_(p.name.equals("Semmy"))
+                .or_(p.hobby.equals("Go"))
+                .and_(p.pets.some(lambda pet: pet.id.is_iri()))
             )
-            & Person.pets.any(Pet.id.is_iri())
         ),
         "and-pair": lambda: people(
-            Person.friends.any(Person.name == "Jinx")
-            & ((Person.name == "Semmy") & (Person.hobby == "Go"))
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(
+                p.name.equals("Semmy").and_(p.hobby.equals("Go"))
+            )
         ),
         "and-chain": lambda: people(
-            Person.friends.any(Person.name == "Jinx")
-            & (Person.pets.any(Pet.id.is_iri()) | (Person.name == "Semmy"))
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(
+                p.pets.some(lambda pet: pet.id.is_iri()).or_(p.name.equals("Semmy"))
+            )
         ),
         "and-computed": lambda: people(
-            Person.friends.any(Person.name == "Jinx") & (Person.name.length() > 3)
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(p.name.strlen().gt(3))
         ),
         "not-and": lambda: people(
-            ~(Person.friends.any(Person.name == "Jinx") & (Person.name == "Semmy"))
+            lambda p: (
+                p.friends.some(lambda f: f.name.equals("Jinx")).and_(p.name.equals("Semmy")).not_()
+            )
         ),
         "not-or": lambda: people(
-            ~(Person.friends.none(Person.name == "Jinx") | (Person.name == "Semmy"))
+            lambda p: (
+                p.friends.none(lambda f: f.name.equals("Jinx")).or_(p.name.equals("Semmy")).not_()
+            )
         ),
         "not-chain-quantifiers": lambda: people(
-            ~(Person.friends.any(Person.name == "Jinx") & Person.pets.all(Pet.id.is_iri()))
+            lambda p: (
+                p.friends.some(lambda f: f.name.equals("Jinx"))
+                .and_(p.pets.every(lambda pet: pet.id.is_iri()))
+                .not_()
+            )
         ),
         "not-unwraps": lambda: people(
-            ~(Person.friends.any(Person.name == "Jinx") & ~(Person.name == "Semmy"))
+            lambda p: (
+                p.friends.some(lambda f: f.name.equals("Jinx"))
+                .and_(p.name.equals("Semmy").not_())
+                .not_()
+            )
         ),
         "not-chain-three": lambda: people(
-            ~(
-                Person.friends.any(Person.name == "Jinx") & (Person.name == "Semmy")
-                | (Person.hobby == "Go")
+            lambda p: (
+                p.friends.some(lambda f: f.name.equals("Jinx"))
+                .and_(p.name.equals("Semmy"))
+                .or_(p.hobby.equals("Go"))
+                .not_()
             )
         ),
         "not-twice": lambda: people(
-            ~~(Person.friends.any(Person.name == "Jinx") & (Person.name == "Semmy"))
+            lambda p: (
+                p.friends.some(lambda f: f.name.equals("Jinx"))
+                .and_(p.name.equals("Semmy"))
+                .not_()
+                .not_()
+            )
         ),
     },
 )
@@ -305,11 +379,19 @@ turned_around(
     {
         "condition-first": (
             "and-condition",
-            lambda: people((Person.name == "Semmy") & Person.friends.any(Person.name == "Jinx")),
+            lambda: people(
+                lambda p: p.name.equals("Semmy").and_(
+                    p.friends.some(lambda f: f.name.equals("Jinx"))
+                )
+            ),
         ),
         "condition-first-or": (
             "or-condition",
-            lambda: people((Person.name == "Semmy") | Person.friends.any(Person.name == "Jinx")),
+            lambda: people(
+                lambda p: p.name.equals("Semmy").or_(
+                    p.friends.some(lambda f: f.name.equals("Jinx"))
+                )
+            ),
         ),
     },
 )
@@ -317,26 +399,58 @@ turned_around(
 cases(
     "where.quantifier-nesting",
     {
-        "some-some": lambda: people(Person.friends.any(Person.friends.any(Person.name == "Moa"))),
-        "some-none": lambda: people(Person.friends.any(Person.friends.none(Person.name == "Moa"))),
-        "some-every": lambda: people(Person.friends.any(Person.friends.all(Person.name == "Moa"))),
-        "every-some": lambda: people(Person.friends.all(Person.friends.any(Person.name == "Moa"))),
-        "every-none": lambda: people(Person.friends.all(Person.friends.none(Person.name == "Moa"))),
-        "every-every": lambda: people(Person.friends.all(Person.friends.all(Person.name == "Moa"))),
-        "none-some": lambda: people(Person.friends.none(Person.friends.any(Person.name == "Moa"))),
-        "none-none": lambda: people(Person.friends.none(Person.friends.none(Person.name == "Moa"))),
-        "none-every": lambda: people(Person.friends.none(Person.friends.all(Person.name == "Moa"))),
+        "some-some": lambda: people(
+            lambda p: p.friends.some(lambda f: f.friends.some(lambda ff: ff.name.equals("Moa")))
+        ),
+        "some-none": lambda: people(
+            lambda p: p.friends.some(lambda f: f.friends.none(lambda ff: ff.name.equals("Moa")))
+        ),
+        "some-every": lambda: people(
+            lambda p: p.friends.some(lambda f: f.friends.every(lambda ff: ff.name.equals("Moa")))
+        ),
+        "every-some": lambda: people(
+            lambda p: p.friends.every(lambda f: f.friends.some(lambda ff: ff.name.equals("Moa")))
+        ),
+        "every-none": lambda: people(
+            lambda p: p.friends.every(lambda f: f.friends.none(lambda ff: ff.name.equals("Moa")))
+        ),
+        "every-every": lambda: people(
+            lambda p: p.friends.every(lambda f: f.friends.every(lambda ff: ff.name.equals("Moa")))
+        ),
+        "none-some": lambda: people(
+            lambda p: p.friends.none(lambda f: f.friends.some(lambda ff: ff.name.equals("Moa")))
+        ),
+        "none-none": lambda: people(
+            lambda p: p.friends.none(lambda f: f.friends.none(lambda ff: ff.name.equals("Moa")))
+        ),
+        "none-every": lambda: people(
+            lambda p: p.friends.none(lambda f: f.friends.every(lambda ff: ff.name.equals("Moa")))
+        ),
         "three": lambda: people(
-            Person.friends.any(Person.friends.any(Person.pets.any(Pet.id.is_iri())))
+            lambda p: p.friends.some(
+                lambda f: f.friends.some(lambda ff: ff.pets.some(lambda pet: pet.id.is_iri()))
+            )
         ),
         "chain-inside": lambda: people(
-            Person.friends.any(Person.friends.any(Person.name == "Moa") & (Person.name == "Jinx"))
+            lambda p: p.friends.some(
+                lambda f: f.friends.some(lambda ff: ff.name.equals("Moa")).and_(
+                    f.name.equals("Jinx")
+                )
+            )
         ),
         "chain-inside-every": lambda: people(
-            Person.friends.all(Person.friends.any(Person.name == "Moa") | (Person.name == "Jinx"))
+            lambda p: p.friends.every(
+                lambda f: f.friends.some(lambda ff: ff.name.equals("Moa")).or_(
+                    f.name.equals("Jinx")
+                )
+            )
         ),
         "chain-inside-none": lambda: people(
-            Person.friends.none(Person.friends.any(Person.name == "Moa") & (Person.name == "Jinx"))
+            lambda p: p.friends.none(
+                lambda f: f.friends.some(lambda ff: ff.name.equals("Moa")).and_(
+                    f.name.equals("Jinx")
+                )
+            )
         ),
     },
 )
@@ -344,70 +458,80 @@ cases(
 cases(
     "where.implicit-some",
     {
-        "untyped-relation": lambda: Article.select(Article.title).where(
-            Article.sources == field.Archive
+        "untyped-relation": lambda: Article.select(lambda p: p.title).where(
+            lambda p: p.sources.equals(field.Archive)
         ),
-        "literal-set": lambda: people(Person.nick_names == "Sem"),
-        "through-relation": lambda: people(Person.friends.name == "Moa"),
-        "through-two": lambda: people(Person.friends.friends.name == "Moa"),
-        "relation-set": lambda: people(Person.friends == entity.p2),
-        "relation-set-not": lambda: people(Person.friends != entity.p2),
-        "nested-relation-set": lambda: people(Person.best_friend.friends == entity.p2),
+        "literal-set": lambda: people(lambda p: p.nick_names.equals("Sem")),
+        "through-relation": lambda: people(lambda p: p.friends.name.equals("Moa")),
+        "through-two": lambda: people(lambda p: p.friends.friends.name.equals("Moa")),
+        "relation-set": lambda: people(lambda p: p.friends.equals(entity.p2)),
+        "relation-set-not": lambda: people(lambda p: p.friends.not_equals(entity.p2)),
+        "nested-relation-set": lambda: people(lambda p: p.best_friend.friends.equals(entity.p2)),
     },
 )
 
 cases(
     "where.special-labels",
     {
-        "type": lambda: people(Person.label == "Moa"),
-        "type-property": lambda: people(Person.type == field.Topic),
-        "count-property": lambda: metrics((Metric.count > 1) & (Metric.score > 1)),
+        "type": lambda: people(lambda p: p.label.equals("Moa")),
+        "type-property": lambda: people(lambda p: p.type.equals(field.Topic)),
+        "count-property": lambda: metrics(lambda p: p.count.gt(1).and_(p.score.gt(1))),
     },
 )
 
 cases(
     "where.terms",
     {
-        "subject-iri": lambda: people(Person.id.is_iri()),
-        "subject-blank": lambda: people(Person.id.is_blank()),
-        "relation-iri": lambda: people(Person.best_friend.id.is_iri()),
-        "relation-blank": lambda: people(Person.best_friend.id.is_blank()),
-        "not": lambda: people(~Person.id.is_iri()),
-        "string-of-node": lambda: people(Person.id.to_str().startswith("https://")),
-        "string-of-relation": lambda: people(Person.best_friend.id.to_str().contains("p2")),
+        "subject-iri": lambda: people(lambda p: p.id.is_iri()),
+        "subject-blank": lambda: people(lambda p: p.id.is_blank()),
+        "relation-iri": lambda: people(lambda p: p.best_friend.id.is_iri()),
+        "relation-blank": lambda: people(lambda p: p.best_friend.id.is_blank()),
+        "not": lambda: people(lambda p: p.id.is_iri().not_()),
+        "string-of-node": lambda: people(lambda p: p.id.str().starts_with("https://")),
+        "string-of-relation": lambda: people(lambda p: p.best_friend.id.str().contains("p2")),
     },
 )
 
 cases(
     "where.cast",
     {
-        "path": lambda: people(Person.pets.as_(Dog).guard_dog_level == 2),
-        "quantifier": lambda: people(Person.pets.as_(Dog).any(Dog.guard_dog_level > 2)),
-        "quantifier-every": lambda: people(Person.pets.as_(Dog).all(Dog.guard_dog_level == 2)),
-        "quantifier-none": lambda: people(Person.pets.as_(Dog).none(Dog.guard_dog_level == 2)),
-        "same-shape": lambda: people(Person.pets.as_(Pet).any(Pet.id.is_iri())),
+        "path": lambda: people(lambda p: p.pets.as_(Dog).guard_dog_level.equals(2)),
+        "quantifier": lambda: people(
+            lambda p: p.pets.as_(Dog).some(lambda pet: pet.guard_dog_level.gt(2))
+        ),
+        "quantifier-every": lambda: people(
+            lambda p: p.pets.as_(Dog).every(lambda pet: pet.guard_dog_level.equals(2))
+        ),
+        "quantifier-none": lambda: people(
+            lambda p: p.pets.as_(Dog).none(lambda pet: pet.guard_dog_level.equals(2))
+        ),
+        "same-shape": lambda: people(lambda p: p.pets.as_(Pet).some(lambda pet: pet.id.is_iri())),
         "nested-quantifier": lambda: people(
-            Person.friends.any(Person.pets.as_(Dog).any(Dog.guard_dog_level > 2))
+            lambda p: p.friends.some(
+                lambda f: f.pets.as_(Dog).some(lambda pet: pet.guard_dog_level.gt(2))
+            )
         ),
         "inside-quantifier": lambda: people(
-            Person.friends.any(Person.first_pet.as_(Dog).guard_dog_level > 2)
+            lambda p: p.friends.some(lambda f: f.first_pet.as_(Dog).guard_dog_level.gt(2))
         ),
         "employee": lambda: Person.select(
-            Person.friends.as_(Employee).where(Employee.department == "Sales").name
+            lambda p: p.friends.as_(Employee).where(lambda f: f.department.equals("Sales")).name
         ),
         "merged": lambda: people(
-            (Person.first_pet.as_(Dog).guard_dog_level > 2) & (Person.name == "Moa")
+            lambda p: p.first_pet.as_(Dog).guard_dog_level.gt(2).and_(p.name.equals("Moa"))
         ),
         "two-segments": lambda: people(
-            Person.best_friend.as_(Employee).first_pet.as_(Dog).guard_dog_level > 2
+            lambda p: p.best_friend.as_(Employee).first_pet.as_(Dog).guard_dog_level.gt(2)
         ),
-        "unshaped-relation": lambda: Article.select(Article.title).where(
-            Article.license.as_(Topic).name == "CC0"
+        "unshaped-relation": lambda: Article.select(lambda p: p.title).where(
+            lambda p: p.license.as_(Topic).name.equals("CC0")
         ),
-        "computed": lambda: people(Person.first_pet.as_(Dog).guard_dog_level + 1 > 2),
-        "declaring-shape": lambda: notices(Notice.entries.as_(PressReleaseShape).status == "draft"),
+        "computed": lambda: people(lambda p: (p.first_pet.as_(Dog).guard_dog_level + 1).gt(2)),
+        "declaring-shape": lambda: notices(
+            lambda p: p.entries.as_(PressReleaseShape).status.equals("draft")
+        ),
         "quantifier-target": lambda: notices(
-            Notice.entries.as_(PressReleaseShape).any(PressReleaseShape.status == "draft")
+            lambda p: p.entries.as_(PressReleaseShape).some(lambda e: e.status.equals("draft"))
         ),
     },
 )

@@ -8,7 +8,7 @@ from typing import Any
 
 import contract
 from fixtures.shapes_layer import registered
-from linked import set_context
+from linked import set_query_context
 
 BLOCK = re.compile(r"^```(python|json)\n(.*?)^```", re.MULTILINE | re.DOTALL)
 QUOTE = re.compile("^> ?", re.MULTILINE)
@@ -38,6 +38,6 @@ def test_examples() -> None:
                             compile(ast.Module([statement], []), "README.md", "exec"), vars(module)
                         )
     finally:
-        set_context("user", None)
+        set_query_context("user", None)
         del sys.modules[module.__name__]
     assert shown == 1

@@ -12,7 +12,8 @@ from functools import cached_property
 from typing import TypeAlias
 
 from ._json import Json, date_text
-from .nodes import Node, rdf, sh
+from .nodes import Node
+from .ontologies import rdf, shacl
 from .paths import Path, path_data
 
 ROOT_SHAPE = "https://linked.cm/shape/core/Shape"
@@ -21,7 +22,7 @@ LIST_SHAPE = "https://linked.cm/shape/core/List"
 #: A value a shape can name: a literal, or a node.
 Term: TypeAlias = "str | bool | int | float | Node"
 
-NODE_KINDS = frozenset({sh.IRI, sh.BlankNode, sh.BlankNodeOrIRI})
+NODE_KINDS = frozenset({shacl.IRI, shacl.BlankNode, shacl.BlankNodeOrIRI})
 
 
 _LINE_ENDS = {"\n": "n", "\r": "r", "\u2028": "u2028", "\u2029": "u2029"}
@@ -59,14 +60,14 @@ class PropertyInfo:
     max_length: int | None = None
     pattern: str | None = None
     pattern_flags: str = ""
-    default: Term | date | datetime | None = None
+    default_value: Term | date | datetime | None = None
     sort_by: Path | None = None
     order: float | None = None
     group: Node | None = None
     display_rank: float | None = None
     display_hidden: bool | None = None
     deactivated: bool | None = None
-    # No option of `prop()`; for metadata that is made as data.
+    # No option of a declaration; for metadata that is made as data.
     message: tuple[str, ...] = ()
     severity: Node | None = None
     flags: str | None = None
@@ -108,13 +109,13 @@ class PropertyInfo:
     @property
     def is_literal(self) -> bool:
         if self.node_kind is not None:
-            return self.node_kind == sh.Literal
+            return self.node_kind == shacl.Literal
         return self.datatype is not None and self.value_shape is None and self.class_ is None
 
     @property
     def is_relation(self) -> bool:
         """Whether its values are read as nodes. One of unknown kind is so when it is a set."""
-        if self.datatype is not None or self.node_kind in (sh.Literal, sh.BlankNodeOrLiteral):
+        if self.datatype is not None or self.node_kind in (shacl.Literal, shacl.BlankNodeOrLiteral):
             return bool(self.datatype is None and (self.value_shape or self.class_))
         if self.node_kind in NODE_KINDS or self.value_shape or self.class_:
             return True
@@ -125,7 +126,7 @@ class PropertyInfo:
         """Whether its values can be nodes and literals."""
         if self.node_kind is None:
             return not (self.value_shape or self.class_ or self.datatype)
-        return self.node_kind in (sh.IRIOrLiteral, sh.BlankNodeOrLiteral)
+        return self.node_kind in (shacl.IRIOrLiteral, shacl.BlankNodeOrLiteral)
 
     def to_data(self) -> dict[str, Json]:
         data: dict[str, Json] = {
@@ -157,7 +158,7 @@ class PropertyInfo:
             "maxLength": self.max_length,
             "pattern": self.pattern_source,
             "patternFlags": self.pattern_flags or None,
-            "defaultValue": _term(self.default),
+            "defaultValue": _term(self.default_value),
             "sortBy": None if self.sort_by is None else path_data(self.sort_by),
             "order": self.order,
             "group": _ref(self.group),

@@ -1,11 +1,12 @@
 """Field sets and groups."""
 
 from datetime import date
+from typing import Any
 
 from fixtures import entity
 from fixtures.field_notes import Article, Notice, Topic, field
 from fixtures.people import Dog, Employee, Metric, Person, Pet
-from linked import FieldSet, fn, shape_by_iri
+from linked import Expr, FieldSet, shape_by_iri
 from linked.grouping import GroupedSelect
 from linked.select import Select
 
@@ -17,32 +18,39 @@ PERSON = "https://linked.cm/shape/core/Person"
 cases(
     "fieldset",
     {
-        "labels": lambda: FieldSet(Person, "name", "friends"),
-        "callback": lambda: FieldSet(Person, Person.name, Person.friends.name),
-        "shape-iri": lambda: FieldSet(shape_by_iri(PERSON), "name"),
-        "dotted": lambda: FieldSet(Person, "name", "friends.name", "bestFriend.friends.hobby"),
-        "nested-object": lambda: FieldSet(Person, {"friends": ["name", "hobby"]}),
-        "nested-fieldset": lambda: FieldSet(
-            Person, {"bestFriend": FieldSet(Person, Person.name, Person.hobby)}
+        "labels": lambda: FieldSet.for_(Person, ["name", "friends"]),
+        "callback": lambda: FieldSet.for_(Person, lambda p: [p.name, p.friends.name]),
+        "shape-iri": lambda: FieldSet.for_(shape_by_iri(PERSON), ["name"]),
+        "dotted": lambda: FieldSet.for_(
+            Person, ["name", "friends.name", "bestFriend.friends.hobby"]
         ),
-        "fieldset-in-list": lambda: FieldSet(Person, FieldSet(Person, Person.name), Person.hobby),
-        "path-object": lambda: FieldSet(
-            Person, FieldSet(Person, Person.best_friend.name).paths[0], Person.hobby
+        "nested-object": lambda: FieldSet.for_(Person, [{"friends": ["name", "hobby"]}]),
+        "nested-fieldset": lambda: FieldSet.for_(
+            Person, [{"bestFriend": FieldSet.for_(Person, lambda p: [p.name, p.hobby])}]
         ),
-        "type": lambda: FieldSet(Person, Person.name, Person.types(), Person.best_friend.types()),
-        "subselect": lambda: FieldSet(Person, friends=Person.friends.select(Person.name)),
-        "computed": lambda: FieldSet(Person, len=Person.name.length()),
-        "cast": lambda: FieldSet(Person, Person.pets.as_(Dog).guard_dog_level),
+        "fieldset-in-list": lambda: FieldSet.for_(
+            Person, lambda p: [FieldSet.for_(Person, lambda p: p.name), p.hobby]
+        ),
+        "path-object": lambda: FieldSet.for_(
+            Person,
+            [FieldSet.for_(Person, lambda p: p.best_friend.name).paths()[0], "hobby"],
+        ),
+        "type": lambda: FieldSet.for_(Person, lambda p: [p.name, p.types(), p.best_friend.types()]),
+        "subselect": lambda: FieldSet.for_(
+            Person, lambda p: {"friends": p.friends.select(lambda f: f.name)}
+        ),
+        "computed": lambda: FieldSet.for_(Person, lambda p: {"len": p.name.strlen()}),
+        "cast": lambda: FieldSet.for_(Person, lambda p: p.pets.as_(Dog).guard_dog_level),
     },
 )
 refused(
     "fieldset",
     {
-        "unknown-label": lambda: FieldSet(Person, "nope"),
-        "unknown-nested": lambda: FieldSet(Person, "friends.nope"),
-        "through-literal": lambda: FieldSet(Person, "name.length"),
-        "unknown-shape": lambda: FieldSet(
-            shape_by_iri("https://example.org/shape/Unknown"), "name"
+        "unknown-label": lambda: FieldSet.for_(Person, ["nope"]),
+        "unknown-nested": lambda: FieldSet.for_(Person, ["friends.nope"]),
+        "through-literal": lambda: FieldSet.for_(Person, ["name.length"]),
+        "unknown-shape": lambda: FieldSet.for_(
+            shape_by_iri("https://example.org/shape/Unknown"), ["name"]
         ),
     },
 )
@@ -62,34 +70,39 @@ refused("fieldset.all", {"depth-zero": lambda: FieldSet.all(Person, depth=0)})
 cases(
     "fieldset.compose",
     {
-        "add": lambda: FieldSet(Person, Person.name).add(
-            Person.hobby, Person.name, Person.friends.name
+        "add": lambda: FieldSet.for_(Person, lambda p: p.name).add(
+            lambda p: [p.hobby, p.name, p.friends.name]
         ),
-        "remove": lambda: FieldSet(Person, Person.name, Person.hobby, Person.friends).remove(
-            "hobby"
+        "remove": lambda: FieldSet.for_(Person, lambda p: [p.name, p.hobby, p.friends]).remove(
+            ["hobby"]
         ),
-        "remove-nested": lambda: FieldSet(
-            Person, Person.name, Person.friends.name, Person.hobby
-        ).remove("name"),
-        "pick": lambda: FieldSet(Person, Person.name, Person.hobby, Person.friends).pick(
-            "friends", "name"
+        "remove-nested": lambda: FieldSet.for_(
+            Person, lambda p: [p.name, p.friends.name, p.hobby]
+        ).remove(["name"]),
+        "pick": lambda: FieldSet.for_(Person, lambda p: [p.name, p.hobby, p.friends]).pick(
+            ["friends", "name"]
         ),
-        "set": lambda: FieldSet(Person, Person.name, Person.hobby).set(Person.friends),
-        "select": lambda: FieldSet(Person, Person.name, Person.hobby).set(Person.birth_date),
+        "set": lambda: FieldSet.for_(Person, lambda p: [p.name, p.hobby]).set(lambda p: p.friends),
+        "select": lambda: FieldSet.for_(Person, lambda p: [p.name, p.hobby]).set(
+            lambda p: p.birth_date
+        ),
         "merge": lambda: FieldSet.merge(
             [
-                FieldSet(Person, Person.name, Person.hobby),
-                FieldSet(Person, Person.hobby, Person.friends.name),
-                FieldSet(Person, Person.name),
+                FieldSet.for_(Person, lambda p: [p.name, p.hobby]),
+                FieldSet.for_(Person, lambda p: [p.hobby, p.friends.name]),
+                FieldSet.for_(Person, lambda p: p.name),
             ]
         ),
         "merge-aggregate": lambda: FieldSet.merge(
-            [FieldSet(Person, Person.friends), FieldSet(Person, Person.friends.size())]
+            [
+                FieldSet.for_(Person, lambda p: p.friends),
+                FieldSet.for_(Person, lambda p: p.friends.size()),
+            ]
         ),
-        "in-select": lambda: Person.select(FieldSet(Person, Person.name).add(Person.hobby)).limit(
-            3
-        ),
-        "empty": lambda: FieldSet(Person, Person.name).remove("name"),
+        "in-select": lambda: Person.select(
+            FieldSet.for_(Person, lambda p: p.name).add(lambda p: p.hobby)
+        ).limit(3),
+        "empty": lambda: FieldSet.for_(Person, lambda p: p.name).remove(["name"]),
     },
 )
 refused(
@@ -97,18 +110,18 @@ refused(
     {
         "merge-none": lambda: FieldSet.merge([]),
         "merge-shapes": lambda: FieldSet.merge(
-            [FieldSet(Person, Person.name), FieldSet(Topic, Topic.name)]
+            [FieldSet.for_(Person, lambda p: p.name), FieldSet.for_(Topic, lambda p: p.name)]
         ),
     },
 )
 
 
-def by_hobby() -> Select:
-    return Person.select(hobby=Person.hobby, n=fn.count())
+def by_hobby() -> Select[Any, Any]:
+    return Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()})
 
 
-def last_birth() -> Select:
-    return Person.select(hobby=Person.hobby, last=Person.birth_date.max())
+def last_birth() -> Select[Any, Any]:
+    return Person.select(lambda p: {"hobby": p.hobby, "last": p.birth_date.max()})
 
 
 def hobby_groups() -> GroupedSelect:
@@ -118,126 +131,141 @@ def hobby_groups() -> GroupedSelect:
 cases(
     "group-by",
     {
-        "count": lambda: Person.select(hobby=Person.hobby, n=fn.count()).group_by("hobby"),
-        "two-keys": lambda: Person.select(
-            hobby=Person.hobby, real=Person.is_real_person, n=fn.count()
-        ).group_by("real", "hobby"),
-        "key-only": lambda: Person.select(hobby=Person.hobby).group_by("hobby"),
-        "relation-key": lambda: Person.select(friend=Person.best_friend, n=fn.count()).group_by(
-            "friend"
-        ),
-        "nested-key": lambda: Person.select(hobby=Person.best_friend.hobby, n=fn.count()).group_by(
+        "count": lambda: Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()}).group_by(
             "hobby"
         ),
-        "set-key": lambda: Person.select(nick=Person.nick_names, n=fn.count()).group_by("nick"),
-        "subject-key": lambda: Person.select(person=Person.id, n=Person.friends.size()).group_by(
-            "person"
-        ),
-        "type-key": lambda: Person.select(kind=Person.types(), n=fn.count()).group_by("kind"),
+        "two-keys": lambda: Person.select(
+            lambda p: {"hobby": p.hobby, "real": p.is_real_person, "n": Expr.count()}
+        ).group_by("real", "hobby"),
+        "key-only": lambda: Person.select(lambda p: {"hobby": p.hobby}).group_by("hobby"),
+        "relation-key": lambda: Person.select(
+            lambda p: {"friend": p.best_friend, "n": Expr.count()}
+        ).group_by("friend"),
+        "nested-key": lambda: Person.select(
+            lambda p: {"hobby": p.best_friend.hobby, "n": Expr.count()}
+        ).group_by("hobby"),
+        "set-key": lambda: Person.select(
+            lambda p: {"nick": p.nick_names, "n": Expr.count()}
+        ).group_by("nick"),
+        "subject-key": lambda: Person.select(
+            lambda p: {"person": p.id, "n": p.friends.size()}
+        ).group_by("person"),
+        "type-key": lambda: Person.select(
+            lambda p: {"kind": p.types(), "n": Expr.count()}
+        ).group_by("kind"),
         "cast-key": lambda: Person.select(
-            level=Person.first_pet.as_(Dog).guard_dog_level, n=fn.count()
+            lambda p: {"level": p.first_pet.as_(Dog).guard_dog_level, "n": Expr.count()}
         ).group_by("level"),
         "count-distinct": lambda: Person.select(
-            hobby=Person.hobby, names=Person.name.count_distinct()
+            lambda p: {"hobby": p.hobby, "names": p.name.count_distinct()}
         ).group_by("hobby"),
-        "size": lambda: Person.select(hobby=Person.hobby, friends=Person.friends.size()).group_by(
-            "hobby"
-        ),
+        "size": lambda: Person.select(
+            lambda p: {"hobby": p.hobby, "friends": p.friends.size()}
+        ).group_by("hobby"),
         "min-max": lambda: Person.select(
-            hobby=Person.hobby, first=Person.birth_date.min(), last=Person.birth_date.max()
+            lambda p: {"hobby": p.hobby, "first": p.birth_date.min(), "last": p.birth_date.max()}
         ).group_by("hobby"),
         "max": lambda: last_birth().group_by("hobby"),
-        "arithmetic": lambda: Person.select(hobby=Person.hobby, n=(fn.count() + 1) * 2).group_by(
-            "hobby"
-        ),
-        "having": lambda: hobby_groups().having(fn.count() > 1),
-        "having-key": lambda: hobby_groups().having(Person.hobby != "Chess"),
+        "arithmetic": lambda: Person.select(
+            lambda p: {"hobby": p.hobby, "n": (Expr.count() + 1) * 2}
+        ).group_by("hobby"),
+        "having": lambda: hobby_groups().having("n", lambda n: n.gt(1)),
+        "having-key": lambda: hobby_groups().having("hobby", lambda h: h.not_equals("Chess")),
         "having-size": lambda: (
-            Person.select(hobby=Person.hobby, f=Person.friends.size())
+            Person.select(lambda p: {"hobby": p.hobby, "f": p.friends.size()})
             .group_by("hobby")
-            .having(Person.friends.size() >= 2)
+            .having("f", lambda f: f.gte(2))
         ),
-        "having-two": lambda: hobby_groups().having(fn.count() > 1).having(Person.hobby == "Chess"),
-        "having-or": lambda: hobby_groups().having((fn.count() > 10) | (fn.count() == 1)),
+        "having-two": lambda: (
+            hobby_groups()
+            .having("n", lambda n: n.gt(1))
+            .having("hobby", lambda h: h.equals("Chess"))
+        ),
+        "having-or": lambda: hobby_groups().having("n", lambda n: n.gt(10).or_(n.equals(1))),
         "having-names": lambda: hobby_groups().having(
-            (fn.count() > 1)
-            & (fn.count() >= 2)
-            & (fn.count() < 9)
-            & (fn.count() <= 8)
-            & (fn.count() != 5)
-            & (fn.count() == 6)
-            & (fn.count() < 7)
-            & (fn.count() <= 7)
+            "n",
+            lambda n: (
+                n.gt(1)
+                .and_(n.gte(2))
+                .and_(n.lt(9))
+                .and_(n.lte(8))
+                .and_(n.not_equals(5))
+                .and_(n.equals(6))
+                .and_(n.lt(7))
+                .and_(n.lte(7))
+            ),
         ),
         "having-date": lambda: (
-            Person.select(friend=Person.best_friend, last=Person.birth_date.max())
+            Person.select(lambda p: {"friend": p.best_friend, "last": p.birth_date.max()})
             .group_by("friend")
-            .having(Person.birth_date.max() > date(2000, 1, 1))
+            .having("last", lambda last: last.gt(date(2000, 1, 1)))
         ),
-        "order": lambda: hobby_groups().order_by("n", descending=True),
-        "order-list": lambda: hobby_groups().order_by("n", "hobby"),
+        "order": lambda: hobby_groups().order_by("n", "DESC"),
+        "order-list": lambda: hobby_groups().order_by(["n", "hobby"]),
         "paging": lambda: hobby_groups().limit(10).offset(20),
-        "where": lambda: by_hobby().where(Person.name.is_defined()).group_by("hobby"),
-        "graphs": lambda: hobby_groups().from_graphs("urn:graph:a"),
-        "subjects": lambda: by_hobby().for_ids([entity.p1, entity.p2]).group_by("hobby"),
+        "where": lambda: by_hobby().where(lambda p: p.name.is_defined()).group_by("hobby"),
+        "graphs": lambda: hobby_groups().from_("urn:graph:a"),
+        "subjects": lambda: by_hobby().for_all([entity.p1, entity.p2]).group_by("hobby"),
         "everything": lambda: (
             by_hobby()
-            .where(Person.name.is_defined())
-            .exclude(Employee)
-            .from_graphs("urn:graph:a")
+            .where(lambda p: p.name.is_defined())
+            .minus(Employee)
+            .from_("urn:graph:a")
             .group_by("hobby")
-            .having(fn.count() > 1)
-            .order_by("n", descending=True)
+            .having("n", lambda n: n.gt(1))
+            .order_by("n", "DESC")
             .limit(10)
             .offset(5)
         ),
         "everything-max": lambda: (
             last_birth()
-            .where(Person.name.is_defined())
+            .where(lambda p: p.name.is_defined())
             .group_by("hobby")
-            .having(Person.birth_date.max() < date(2020, 1, 1))
+            .having("last", lambda last: last.lt(date(2020, 1, 1)))
             .order_by("last")
             .limit(10)
         ),
         "having-relation": lambda: (
-            Person.select(friend=Person.best_friend, n=fn.count())
+            Person.select(lambda p: {"friend": p.best_friend, "n": Expr.count()})
             .group_by("friend")
-            .having(lambda group: group.friend == entity.p2)
+            .having("friend", lambda friend: friend.equals(entity.p2))
         ),
         "having-set": lambda: (
-            Person.select(friend=Person.friends, n=fn.count())
+            Person.select(lambda p: {"friend": p.friends, "n": Expr.count()})
             .group_by("friend")
-            .having(lambda group: group.friend == entity.p2)
+            .having("friend", lambda friend: friend.equals(entity.p2))
         ),
         "having-literals": lambda: (
-            Person.select(nick=Person.nick_names, n=fn.count())
+            Person.select(lambda p: {"nick": p.nick_names, "n": Expr.count()})
             .group_by("nick")
-            .having(lambda group: group.nick != "Sem")
+            .having("nick", lambda nick: nick.not_equals("Sem"))
         ),
         "having-type": lambda: (
-            Person.select(kind=Person.types(), n=fn.count())
+            Person.select(lambda p: {"kind": p.types(), "n": Expr.count()})
             .group_by("kind")
-            .having(lambda group: group.kind == field.Person)
+            .having("kind", lambda kind: kind.equals(field.Person))
         ),
         "having-class-relation": lambda: (
-            Article.select(topic=Article.topics, n=fn.count())
+            Article.select(lambda p: {"topic": p.topics, "n": Expr.count()})
             .group_by("topic")
-            .having(lambda group: group.topic == field.Birds)
+            .having("topic", lambda topic: topic.equals(field.Birds))
         ),
         "having-subject": lambda: (
-            Person.select(person=Person.id, n=Person.friends.size())
+            Person.select(lambda p: {"person": p.id, "n": p.friends.size()})
             .group_by("person")
-            .having(lambda group: group.person == entity.p1)
+            .having("person", lambda person: person.equals(entity.p1))
         ),
         "having-cast": lambda: (
-            Person.select(level=Person.first_pet.as_(Dog).guard_dog_level, n=fn.count())
+            Person.select(
+                lambda p: {"level": p.first_pet.as_(Dog).guard_dog_level, "n": Expr.count()}
+            )
             .group_by("level")
-            .having(lambda group: group.level > 1)
+            .having("level", lambda level: level.gt(1))
         ),
         "having-literal-or-node": lambda: (
-            Notice.select(about=Notice.about, n=fn.count())
+            Notice.select(lambda p: {"about": p.about, "n": Expr.count()})
             .group_by("about")
-            .having(lambda group: group.about == "x")
+            .having("about", lambda about: about.equals("x"))
         ),
     },
 )
@@ -247,32 +275,34 @@ refused(
     {
         "no-keys": lambda: by_hobby().group_by(),
         "unknown-key": lambda: by_hobby().group_by("nope"),
-        "list-form": lambda: Person.select(Person.hobby).group_by("hobby"),
+        "list-form": lambda: Person.select(lambda p: p.hobby).group_by("hobby"),
         "field-not-key": lambda: Person.select(
-            hobby=Person.hobby, name=Person.name, n=fn.count()
+            lambda p: {"hobby": p.hobby, "name": p.name, "n": Expr.count()}
         ).group_by("hobby"),
         "aggregate-key": lambda: by_hobby().group_by("hobby", "n"),
-        "computed-key": lambda: Person.select(len=Person.name.length(), n=fn.count()).group_by(
-            "len"
-        ),
+        "computed-key": lambda: Person.select(
+            lambda p: {"len": p.name.strlen(), "n": Expr.count()}
+        ).group_by("len"),
         "subselect-field": lambda: Person.select(
-            hobby=Person.hobby, f=Person.friends.select(name=Person.name)
+            lambda p: {"hobby": p.hobby, "f": p.friends.select(lambda f: {"name": f.name})}
         ).group_by("hobby"),
         "filtered-field": lambda: Person.select(
-            x=Person.friends.where(Person.name == "Moa").name, n=fn.count()
+            lambda p: {"x": p.friends.where(lambda f: f.name.equals("Moa")).name, "n": Expr.count()}
         ).group_by("x"),
         "mixed-aggregate": lambda: Metric.select(
-            c=Metric.count, x=Metric.score.max() + Metric.rating.abs()
+            lambda p: {"c": p.count, "x": p.score.max() + p.rating.abs()}
         ).group_by("c"),
-        "after-for": lambda: by_hobby().for_id(entity.p1).group_by("hobby"),
+        "after-for": lambda: by_hobby().for_(entity.p1).group_by("hobby"),
         "after-one": lambda: by_hobby().one().group_by("hobby"),
-        "after-order": lambda: by_hobby().order_by(Person.name).group_by("hobby"),
+        "after-order": lambda: by_hobby().order_by(lambda p: p.name).group_by("hobby"),
         "after-preload": lambda: (
-            by_hobby().preload(Person.best_friend, PersonCard).group_by("hobby")
+            by_hobby().preload(lambda p: p.best_friend, PersonCard).group_by("hobby")
         ),
-        "aggregate-where": lambda: by_hobby().where(Person.friends.size() > 1).group_by("hobby"),
+        "aggregate-where": lambda: (
+            by_hobby().where(lambda p: p.friends.size().gt(1)).group_by("hobby")
+        ),
         "order-unknown": lambda: hobby_groups().order_by("nope"),
-        "having-unknown": lambda: hobby_groups().having(Person.friends.size() > 1),
-        "having-not-a-condition": lambda: hobby_groups().having(True),  # type: ignore[arg-type]
+        "having-unknown": lambda: hobby_groups().having("f", lambda f: f.gt(1)),
+        "having-not-a-condition": lambda: hobby_groups().having("n", True),  # type: ignore[arg-type]
     },
 )

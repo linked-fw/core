@@ -5,7 +5,21 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal, assert_type
 
-from linked import Many, Namespace, Node, One, Ordered, Shape, aio, change, fn, prop, sync_shapes
+from linked import (
+    Expr,
+    FieldSet,
+    Many,
+    Node,
+    One,
+    Ordered,
+    Shape,
+    aio,
+    change,
+    create_name_space,
+    literal_property,
+    object_property,
+    sync_shapes,
+)
 from linked.expressions import (
     BoolExpr,
     Condition,
@@ -16,61 +30,87 @@ from linked.expressions import (
     Quantifier,
     StrExpr,
 )
+from linked.grouping import GroupedSelect
 from linked.mutations import Create, Update
-from linked.select import Select, Tally
+from linked.results import Row
+from linked.select import AskQuery, CountQuery, Select, SelectOne
 
-ex = Namespace("https://example.org/")
-
-
-class Person(Shape, target_class=ex.Person):
-    name: One[str] = prop(ex.name, required=True)
-    age: One[int] = prop(ex.age)
-    born: One[datetime] = prop(ex.born)
-    member: One[bool] = prop(ex.member)
-    best_friend: One[Person] = prop(ex.bestFriend)
-    friends: Many[Person] = prop(ex.friend)
-    pets: Many[Pet] = prop(ex.pet)
-    status: One[Literal["draft", "done"]] = prop(ex.status)
-    homepage: One[Node] = prop(ex.homepage)
-    keywords: Ordered[str] = prop(ex.keyword)
+EX = create_name_space("https://example.org/")
 
 
-class Pet(Shape, target_class=ex.Pet):
-    owner: One[Person] = prop(ex.owner)
+class Person(Shape, target_class=EX("Person")):
+    name: One[str] = literal_property(path=EX("name"), required=True)
+    age: One[int] = literal_property(path=EX("age"))
+    born: One[datetime] = literal_property(path=EX("born"))
+    member: One[bool] = literal_property(path=EX("member"))
+    best_friend: One[Person] = object_property(path=EX("bestFriend"))
+    friends: Many[Person] = object_property(path=EX("friend"))
+    pets: Many[Pet] = object_property(path=EX("pet"))
+    status: One[Literal["draft", "done"]] = literal_property(path=EX("status"))
+    homepage: One[Node] = object_property(path=EX("homepage"))
+    keywords: Ordered[str] = literal_property(path=EX("keyword"))
 
 
-class Dog(Pet, target_class=ex.Dog):
-    level: One[int] = prop(ex.level)
+class Pet(Shape, target_class=EX("Pet")):
+    owner: One[Person] = object_property(path=EX("owner"))
 
 
-# Properties on the class are expressions of their type, relations read as the class they lead to.
-assert_type(Person.name, StrExpr)
-assert_type(Person.age, NumExpr)
-assert_type(Person.status, StrExpr)
-assert_type(Person.born, DateExpr)
-assert_type(Person.member, BoolExpr)
-assert_type(Person.id, NodeExpr)
-assert_type(Person.best_friend, type[Person])
-assert_type(Person.friends, type[Person])
-assert_type(Person.best_friend.name, StrExpr)
-assert_type(Person.friends.best_friend.age, NumExpr)
-assert_type(Person.pets.as_(Dog).level, NumExpr)
-assert_type(Person.friends.where(Person.name == "Moa"), type[Person])
+class Dog(Pet, target_class=EX("Dog")):
+    level: One[int] = literal_property(path=EX("level"))
 
-# Expressions keep their type.
-assert_type(Person.name.length() + 1, NumExpr)
-assert_type(Person.name.upper(), StrExpr)
-assert_type(Person.born.year, NumExpr)
-assert_type(Person.friends.size(), NumExpr)
-assert_type(fn.count(), NumExpr)
-assert_type(Person.name == "Moa", Condition)
-assert_type(Person.friends.any(lambda friend: friend.name == "Moa"), Quantifier)
-condition: Predicate = Person.best_friend == Node("https://example.org/moa")
 
-# Queries.
-assert_type(Person.select(Person.name, title=Person.name), Select)
-assert_type(Person.select().where(condition).count(), Tally)
-assert_type(Person.friends.select(Person.name).order_by(Person.age).limit(3), Select)
+def of_a_node(p: type[Person]) -> None:
+    """The node in a function: properties are expressions of their type, and a relation has the
+    properties of the shape it leads to."""
+    assert_type(p.name, StrExpr)
+    assert_type(p.age, NumExpr)
+    assert_type(p.status, StrExpr)
+    assert_type(p.born, DateExpr)
+    assert_type(p.member, BoolExpr)
+    assert_type(p.id, NodeExpr)
+    assert_type(p.best_friend, type[Person])
+    assert_type(p.friends, type[Person])
+    assert_type(p.best_friend.name, StrExpr)
+    assert_type(p.friends.best_friend.age, NumExpr)
+    assert_type(p.pets.as_(Dog).level, NumExpr)
+    assert_type(p.friends.where(lambda f: f.name.equals("Moa")), type[Person])
+
+    # Expressions keep their type.
+    assert_type((p.name.strlen() + 1), NumExpr)
+    assert_type(p.name.ucase(), StrExpr)
+    assert_type(p.born.year(), NumExpr)
+    assert_type(p.friends.size(), NumExpr)
+    assert_type(Expr.count(), NumExpr)
+    assert_type((p.name.equals("Moa")), Condition)
+    assert_type(p.friends.some(lambda friend: friend.name.equals("Moa")), Quantifier)
+    assert_type(p.best_friend.equals(Node("https://example.org/moa")), Predicate)
+
+
+# The parameter of a function is the node, wherever a function goes.
+Person.select().where(lambda p: assert_type(p, type[Person]).name.equals("Moa"))
+Person.select().minus(lambda p: assert_type(p, type[Person]).name)
+Person.select().order_by(lambda p: assert_type(p, type[Person]).name, "DESC")
+Person.select().preload(lambda p: assert_type(p, type[Person]).friends, Person.select())
+Person.delete_where(lambda p: assert_type(p, type[Person]).name.equals("Moa"))
+Person.select().where(
+    lambda p: p.pets.some(lambda pet: assert_type(pet, type[Pet]).owner.is_defined())
+)
+Person.select().where(lambda p: p.pets.as_(Dog).every(lambda dog: dog.level.gt(1)))
+FieldSet.for_(Person, lambda p: [p.name, p.friends.age])
+
+# A query knows what it gives: the shape, or a row with the chosen names.
+people = Person.select(lambda p: [p.name, p.friends.name])
+assert_type(people, Select[Person, Person])
+assert_type(people.for_(EX("moa")), SelectOne[Person, Person])
+assert_type(people.one(), SelectOne[Person, Person])
+assert_type(people.count(), CountQuery)
+assert_type(people.exists(), AskQuery)
+assert_type(Person.select(lambda p: {"name": p.name, "n": p.friends.size()}), Select[Person, Row])
+assert_type(people.where(lambda p: p.age.gt(1)).limit(3), Select[Person, Person])
+assert_type(
+    Person.select(lambda p: {"status": p.status, "n": Expr.count()}).group_by("status"),
+    GroupedSelect,
+)
 
 # On an instance the attributes are values, and the constructor knows them.
 moa = Person(name="Moa", age=8, friends=[Person(name="Jinx"), Node("https://example.org/p2")])
@@ -79,14 +119,13 @@ assert_type(moa.id, str | None)
 moa.age = 9
 moa.age = None
 
-assert_type(Person.create(name="Moa", best_friend=moa), Create)
-assert_type(Person.update(friends=change(add=[moa]), age=Person.age + 1), Update)
-Person.update(name=None).for_id("https://example.org/moa")
+assert_type(Person.create(name="Moa", best_friend=moa), Create[Person])
+assert_type(Person.update(friends=change(add=[moa])), Update[Person])
+assert_type(
+    Person.update(lambda p: {"age": p.age + 1}).where(lambda p: p.age.lt(9)), Update[Person]
+)
+Person.update(name=None).for_("https://example.org/moa")
 Person.create(keywords=["a", "b"], homepage=Node("https://example.org/"))
-
-# A second `where` keeps the kind of query.
-assert_type(Person.select(Person.name).where(Person.age > 1).where(Person.age < 9), Select)
-assert_type(Person.update(age=1).where(Person.age > 1).where(Person.age < 9), Update)
 
 
 # A dataset that answers at once, and one that is awaited.

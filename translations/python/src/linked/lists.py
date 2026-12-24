@@ -7,7 +7,8 @@ from typing import Any
 
 from ._values import listed
 from .metamodel import List
-from .nodes import Node, rdf
+from .nodes import Node
+from .ontologies import rdf
 
 
 def rdf_list(items: Iterable[Any], *, base: str | None = None) -> List | Node:

@@ -1,7 +1,8 @@
 """Declaring the properties of a shape.
 
-A property is an annotated class attribute: the annotation says how many values there are and
-of which type, `prop()` says which path holds them and what else is known.
+A property is an annotated class attribute: the annotation says how many values there are and of
+which type; `literal_property()`, `object_property()` or `linked_property()` says which path holds
+them and what else is known.
 """
 
 from __future__ import annotations
@@ -17,8 +18,10 @@ from typing import (
     Any,
     Generic,
     Literal,
+    TypedDict,
     TypeVar,
     Union,
+    Unpack,
     get_args,
     get_origin,
     overload,
@@ -28,14 +31,15 @@ from . import registry
 from ._values import listed
 from .errors import ShapeError
 from .metadata import LIST_SHAPE, PropertyInfo, ShapeInfo, Term
-from .nodes import Node, sh, xsd
+from .nodes import Node
+from .ontologies import shacl, xsd
 from .paths import PathInput, path_key, to_path
 
 if TYPE_CHECKING:
     from .expressions import (
         BoolExpr,
         DateExpr,
-        Expr,
+        ExpressionNode,
         ListExpr,
         LiteralSet,
         NumExpr,
@@ -52,10 +56,10 @@ T_co = TypeVar("T_co", covariant=True)
 
 
 class One(Generic[T_co]):
-    """Annotates a property with at most one value: `name: One[str] = prop("ex:name")`."""
+    """Annotates a property with at most one value: `name: One[str] = literal_property(...)`."""
 
-    # On the class a property is an expression, on an instance it is a value. These overloads
-    # exist for type checkers only; at run time `prop()` makes the descriptor.
+    # In a query, `lambda p: p.name`, a property is an expression and type checkers see `p` as the
+    # class; on an instance it is a value. These overloads exist for type checkers only.
     if TYPE_CHECKING:
 
         @overload
@@ -79,12 +83,13 @@ class One(Generic[T_co]):
         def __set__(
             self,
             instance: Any,
-            value: T_co | Node | Context | Expr | Unset | None,
+            value: T_co | Node | Context | ExpressionNode | Unset | None,
         ) -> None: ...
 
 
 class Many(Generic[T_co]):
-    """Annotates a property with any number of values: `friends: Many[Person] = prop(...)`."""
+    """Annotates a property with any number of values:
+    `knows: Many[Person] = object_property(...)`."""
 
     if TYPE_CHECKING:
 
@@ -111,11 +116,11 @@ class Many(Generic[T_co]):
         def __set__(
             self,
             instance: Any,
-            value: Iterable[T_co | Node | Context | Expr | None]
+            value: Iterable[T_co | Node | Context | ExpressionNode | None]
             | T_co
             | Node
             | Context
-            | Expr
+            | ExpressionNode
             | Change
             | Unset
             | None,
@@ -136,22 +141,24 @@ class Ordered(Generic[T_co]):
         def __set__(
             self,
             instance: Any,
-            value: Iterable[T_co | Node | Context | Expr] | Unset | None,
+            value: Iterable[T_co | Node | Context | ExpressionNode] | Unset | None,
         ) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
 class Options:
-    """What was given to `prop()`. `None` is "not given"."""
+    """What was given to `literal_property()` and the like. `None` is "not given"."""
 
     path: PathInput | None = None
     label: str | None = None
+    #: The kind of node a value is, by the function that declares the property.
+    kind: Node | None = None
     disallowed: bool = False
     given: Mapping[str, Any] = field(default_factory=dict)
 
 
 class Property:
-    """The descriptor behind a property: a query expression on the class, a value on instances."""
+    """The descriptor behind a property: an instance has its value, the class nothing to read."""
 
     def __init__(self, options: Options) -> None:
         self.options = options
@@ -164,16 +171,10 @@ class Property:
     def label(self) -> str:
         return self.options.label or label_of(self.attribute)
 
-    @overload
-    def __get__(self, instance: None, owner: type[Shape]) -> Expr: ...
-    @overload
-    def __get__(self, instance: Shape, owner: type[Shape]) -> Any: ...
     def __get__(self, instance: Shape | None, owner: type[Shape]) -> Any:
-        if instance is not None:
-            return instance._values.get(self.label)
-        from .relations import property_expression
-
-        return property_expression(owner.__shape__, self.label)
+        if instance is None:
+            raise AttributeError(self.attribute)  # the class explains
+        return instance._values.get(self.label)
 
     def __set__(self, instance: Shape, value: Any) -> None:
         # An iterator can be read once, and a description can be used in several queries.
@@ -183,88 +184,114 @@ class Property:
         instance._values[self.label] = value.copy() if isinstance(value, list) else value
 
 
-def prop(
-    path: PathInput | None = None,
-    *,
-    label: str | None = None,
-    name: str | None = None,
-    description: str | None = None,
-    required: bool | None = None,
-    min_count: int | None = None,
-    max_count: int | None = None,
-    datatype: Node | None = None,
-    node_kind: Node | Sequence[Node] | None = None,
-    class_: Node | None = None,
-    shape: type[Shape] | None = None,
-    owned: bool | None = None,
-    in_: Iterable[Term] | None = None,
-    equals: Node | None = None,
-    disjoint: Node | None = None,
-    less_than: Node | None = None,
-    less_than_or_equals: Node | None = None,
-    has_value: Term | None = None,
-    min_inclusive: float | None = None,
-    max_inclusive: float | None = None,
-    min_exclusive: float | None = None,
-    max_exclusive: float | None = None,
-    min_length: int | None = None,
-    max_length: int | None = None,
-    pattern: str | None = None,
-    pattern_flags: str | None = None,
-    default: Term | date | datetime | None = None,
-    sort_by: PathInput | None = None,
-    order: float | None = None,
-    group: Node | None = None,
-    display_rank: float | None = None,
-    display_hidden: bool | None = None,
-    deactivated: bool | None = None,
-) -> Any:
-    """Declares a property.
+class PropertyOptions(TypedDict, total=False):
+    """What can be said of any property."""
 
-    `path` is a node (`ex.name`), an IRI, a prefixed name, a SPARQL property path or a list of
-    steps. Leave it out only when redeclaring an inherited property. The other options are the
-    SHACL constraints of the same name, with these differences:
+    #: The name on the wire; it is the attribute's name in camelCase unless given.
+    label: str
+    name: str
+    description: str
+    #: `min_count=1`.
+    required: bool
+    min_count: int
+    max_count: int
+    node_kind: Node | Sequence[Node]
+    #: The only values that are allowed.
+    in_: Iterable[Term]
+    equals: Node
+    disjoint: Node
+    has_value: Term
+    default_value: Term | date | datetime
+    #: The path of the values to sort them by.
+    sort_by: PathInput
+    order: float
+    group: Node
+    display_rank: float
+    display_hidden: bool
+    deactivated: bool
 
-    - `label` is the name on the wire; it is the attribute's name in camelCase unless given.
-    - `required` is `min_count=1`.
-    - `class_` is the RDF class of the values, `shape` their shape when the annotation does not
-      say it.
-    - `owned` values belong to their subject: they are deleted with it.
-    - `pattern` is the text of a JavaScript regular expression, `pattern_flags` its flags.
+
+class LiteralOptions(PropertyOptions, total=False):
+    """What can be said of a property with literal values."""
+
+    datatype: Node
+    min_length: int
+    max_length: int
+    #: The text of a JavaScript regular expression, and its flags.
+    pattern: str
+    pattern_flags: str
+    min_inclusive: float
+    max_inclusive: float
+    min_exclusive: float
+    max_exclusive: float
+    less_than: Node
+    less_than_or_equals: Node
+
+
+class ObjectOptions(PropertyOptions, total=False):
+    """What can be said of a property that leads to other nodes."""
+
+    #: The RDF class of the values.
+    class_: Node
+    #: The shape of the values, when the annotation does not say it.
+    shape: type[Shape]
+    #: The values belong to their subject: they are deleted with it.
+    contains: bool
+
+
+class LinkedOptions(LiteralOptions, ObjectOptions, total=False):
+    """What can be said of a property whose values may be literals and nodes."""
+
+
+def literal_property(path: PathInput | None = None, **options: Unpack[LiteralOptions]) -> Any:
+    """Declares a property with literal values: `name: One[str] = literal_property(path=...)`.
+
+    `path` is a term (`schema.name`), an IRI, a prefixed name, a SPARQL property path or a list of
+    steps. Leave it out only when redeclaring an inherited property. The options are the SHACL
+    constraints of the same name, see `LiteralOptions`.
     """
-    given = {
-        "name": name,
-        "description": description,
-        "min_count": 1 if required else min_count,
-        "max_count": max_count,
-        "datatype": datatype,
-        "node_kind": _node_kind(node_kind),
-        "class_": class_,
-        "shape": shape,
-        "owned": owned,
-        "in_": None if in_ is None else listed(in_),
-        "equals": equals,
-        "disjoint": disjoint,
-        "less_than": less_than,
-        "less_than_or_equals": less_than_or_equals,
-        "has_value": has_value,
-        "min_inclusive": min_inclusive,
-        "max_inclusive": max_inclusive,
-        "min_exclusive": min_exclusive,
-        "max_exclusive": max_exclusive,
-        "min_length": min_length,
-        "max_length": max_length,
-        **_pattern(pattern, pattern_flags),
-        "default": default,
-        "sort_by": None if sort_by is None else to_path(sort_by),
-        "order": order,
-        "group": group,
-        "display_rank": display_rank,
-        "display_hidden": display_hidden,
-        "deactivated": deactivated,
-    }
-    stated = {key: value for key, value in given.items() if value is not None}
-    return Property(Options(path=path, label=label, given=stated))
+    return _declared(path, options, LiteralOptions, shacl.Literal)
+
+
+def object_property(path: PathInput | None = None, **options: Unpack[ObjectOptions]) -> Any:
+    """Declares a property that leads to other nodes:
+    `knows: Many[Person] = object_property(path=...)`.
+
+    The annotation names the shape of the nodes, or is `Node`. For `path` see `literal_property`,
+    for the options `ObjectOptions`.
+    """
+    return _declared(path, options, ObjectOptions, shacl.IRI)
+
+
+def linked_property(path: PathInput | None = None, **options: Unpack[LinkedOptions]) -> Any:
+    """Declares a property whose values may be literals and nodes, or are of an unknown kind:
+    `about: One[Node | str] = linked_property(...)`. It takes the options of both others."""
+    return _declared(path, options, LinkedOptions, None)
+
+
+def _declared(
+    path: PathInput | None, options: Mapping[str, Any], known: Any, kind: Node | None
+) -> Property:
+    unknown = options.keys() - known.__optional_keys__
+    if unknown:
+        what = {shacl.Literal: "literal_property", shacl.IRI: "object_property"}
+        raise ShapeError(
+            f"{what.get(kind or shacl.Shape, 'linked_property')}() has no option "
+            f"{min(unknown)!r}; it has "
+            f"{', '.join(sorted(known.__optional_keys__))}"
+        )
+    given = {name: value for name, value in options.items() if value is not None}
+    label = given.pop("label", None)
+    if given.pop("required", False):
+        given["min_count"] = 1
+    if "node_kind" in given:
+        given["node_kind"] = _node_kind(given["node_kind"])
+    if "in_" in given:
+        given["in_"] = listed(given["in_"])
+    if "sort_by" in given:
+        given["sort_by"] = to_path(given["sort_by"])
+    given.update(_pattern(given.pop("pattern", None), given.pop("pattern_flags", None)))
+    return Property(Options(path, label, kind, given=given))
 
 
 def disallowed() -> Any:
@@ -276,14 +303,14 @@ def disallowed() -> Any:
 
 
 _MIXED_KINDS: dict[frozenset[Node | None], Node] = {
-    frozenset({sh.BlankNode, sh.IRI}): sh.BlankNodeOrIRI,
-    frozenset({sh.Literal, sh.IRI}): sh.IRIOrLiteral,
-    frozenset({sh.Literal, sh.BlankNode}): sh.BlankNodeOrLiteral,
+    frozenset({shacl.BlankNode, shacl.IRI}): shacl.BlankNodeOrIRI,
+    frozenset({shacl.Literal, shacl.IRI}): shacl.IRIOrLiteral,
+    frozenset({shacl.Literal, shacl.BlankNode}): shacl.BlankNodeOrLiteral,
 }
 
 
-def _node_kind(kind: Node | Sequence[Node] | None) -> Node | None:
-    if kind is None or isinstance(kind, Node):
+def _node_kind(kind: Node | Sequence[Node]) -> Node:
+    if isinstance(kind, Node):
         return kind
     return _MIXED_KINDS.get(frozenset(kind), kind[0])
 
@@ -378,8 +405,8 @@ def _kind_of(value_type: object) -> Node | None:
     from .shape import Shape
 
     if isinstance(value_type, type) and issubclass(value_type, (Shape, Node)):
-        return sh.IRI
-    return sh.Literal if value_type is str or value_type in _DATATYPES else None
+        return shacl.IRI
+    return shacl.Literal if value_type is str or value_type in _DATATYPES else None
 
 
 def property_info(
@@ -414,13 +441,14 @@ def property_info(
         raise ShapeError(f"{owner.name}.{label} is One, which is one value at most; use Many")
     if declared.choices:
         given.setdefault("in_", declared.choices)
-    shape, owned = given.pop("shape", None), given.pop("owned", None)
+    _check_function(owner, label, options.kind, declared)
+    shape, owned = given.pop("shape", None), given.pop("contains", None)
     if options.path is not None:
         path = to_path(options.path)
     elif inherited is not None:
         path = inherited.path
     else:
-        raise ShapeError(f"{owner.name}.{label} needs a path: prop(ex.name) or prop('ex:name')")
+        raise ShapeError(f"{owner.name}.{label} needs a path: literal_property(path=schema.name)")
 
     stated = [name for name in _NOT_ON_LISTS if name in options.given]
     is_list = declared.count is Ordered
@@ -430,7 +458,9 @@ def property_info(
             "its value is one list it owns, and its members are literals or nodes"
         )
     if owned and not (shape or declared.shape):
-        raise ShapeError(f"{owner.name}.{label} is owned and needs a shape: Many[TheShape]")
+        raise ShapeError(
+            f"{owner.name}.{label} contains its values and needs their shape: Many[TheShape]"
+        )
 
     if is_list:
         kind: dict[str, Any] = {
@@ -452,7 +482,7 @@ def property_info(
         if inferred and not (inherited and inherited.datatype):
             given.setdefault("datatype", inferred)
         if inherited is None:
-            given.setdefault("node_kind", declared.node_kind)
+            given.setdefault("node_kind", declared.node_kind or options.kind)
     info = PropertyInfo(
         id=f"{owner.id}.{label}",
         label=label,
@@ -467,7 +497,19 @@ def property_info(
     return _narrowed(owner, info, inherited, owned)
 
 
-_NOT_ON_LISTS = ("shape", "class_", "datatype", "node_kind", "owned", "max_count")
+_NOT_ON_LISTS = ("shape", "class_", "datatype", "node_kind", "contains", "max_count")
+
+
+def _check_function(owner: ShapeInfo, label: str, kind: Node | None, declared: Declared) -> None:
+    """The function that declares a property and its annotation say the same of its values."""
+    says = declared.node_kind
+    if kind is None or says == kind or (says is None and Any in declared.value_types):
+        return
+    use = {shacl.Literal: "literal_property()", shacl.IRI: "object_property()"}
+    right = use.get(says or shacl.Shape, "linked_property()")
+    raise ShapeError(
+        f"{owner.name}.{label} has the wrong kind of values for {use[kind]}; use {right}"
+    )
 
 
 def _check_label(owner: ShapeInfo, label: str) -> None:
@@ -506,7 +548,7 @@ def _narrowed(
 
 
 _ATOMIC_KINDS: dict[Node | None, frozenset[Node | None]] = {
-    **{single: frozenset({single}) for single in (sh.BlankNode, sh.IRI, sh.Literal)},
+    **{single: frozenset({single}) for single in (shacl.BlankNode, shacl.IRI, shacl.Literal)},
     **{mixed: parts for parts, mixed in _MIXED_KINDS.items()},
 }
 
@@ -534,7 +576,7 @@ def _widening(override: PropertyInfo, base: PropertyInfo) -> str | None:
     ):
         return f"the shape {override.value_shape} is not {base.value_shape} or a sub-shape of it"
     if base.contains and not override.contains:
-        return "owned=False is not possible, the inherited property owns its values"
+        return "contains=False is not possible, the inherited property contains its values"
     if base.is_list != override.is_list:
         return "a list stays a list, and no other property can become one"
     if base.list_member_kind and override.list_member_kind != base.list_member_kind:

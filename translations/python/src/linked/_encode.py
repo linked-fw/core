@@ -431,7 +431,7 @@ def _update(query: m.UpdateQuery) -> _Object:
     target = query.target
     if target is None:
         raise QueryError(
-            "say which nodes to change: .for_id(node)"
+            "say which nodes to change: .for_(node)"
             + ("" if query.upsert else ", .where(condition) or .for_all()")
         )
     where: _Object = {}

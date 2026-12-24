@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Self, TypeAlias
 
 from . import _model as m
@@ -10,54 +10,63 @@ from ._values import listed
 from .errors import QueryError
 from .nodes import Node, graph_iris, is_absolute_iri
 from .query import Query
+from .results import Triple
 
 #: One node, or several to ask which of them occur.
 Terms: TypeAlias = "Node | str | Iterable[Node | str]"
 
 
-class Triples(Query):
+class _WithPredicate:
+    """A step of a read, and a way to start one: `TriplesBuilder.with_predicate(rdf.type)`."""
+
+    def __get__(
+        self, read: TriplesBuilder | None, owner: type[TriplesBuilder]
+    ) -> Callable[[Terms], TriplesBuilder]:
+        start = owner(m.TriplesQuery()) if read is None else read
+        return start._with_predicate
+
+
+class TriplesBuilder(Query[list[Triple]]):
     """Reads the triples from a node, to a node or with a predicate.
 
-    `Triples.for_node(node).with_predicate(rdf.type)`. With a list of objects or predicates the
-    read asks which of them occur: end it with `.which_exist()`.
+    `TriplesBuilder.for_node(node).with_predicate(rdf.type)`. With a list of objects or predicates
+    the read asks which of them occur: end it with `.which_exist()`.
     """
 
     __slots__ = ()
     _model: m.TriplesQuery
 
     @classmethod
-    def for_node(cls, node: Node | str) -> Triples:
+    def for_node(cls, node: Node | str) -> TriplesBuilder:
         """Triples with this subject."""
         return cls(m.TriplesQuery(subject=_term(node, "subject")))
 
     @classmethod
-    def to_node(cls, node: Terms) -> Triples:
+    def to_node(cls, node: Terms) -> TriplesBuilder:
         """Triples with this object, or with one of these objects."""
         if isinstance(node, (Node, str)):
             return cls(m.TriplesQuery(object=_term(node, "object")))
         return cls(m.TriplesQuery(objects=_terms(node, "object")))
 
     @classmethod
-    def _of_graph(cls, graph: Node | str, record_class: str) -> Triples:
-        return cls(m.TriplesQuery(graphs=graph_iris([graph]), record_class=record_class))
+    def _of_graph(cls, graph: Node | str, record_class: str) -> TriplesBuilder:
+        return cls(m.TriplesQuery(graphs=graph_iris(graph), record_class=record_class))
 
-    @classmethod
-    def for_predicate(cls, predicate: Terms) -> Triples:
-        """Triples with this predicate, or one of these, in the graphs of `.from_graphs()`."""
-        return cls(m.TriplesQuery()).with_predicate(predicate)
+    #: Only triples with this predicate, or with one of these. As the first step it reads them in
+    #: the graphs of `.from_()`.
+    with_predicate = _WithPredicate()
 
-    def with_predicate(self, predicate: Terms) -> Self:
-        """Only triples with this predicate, or with one of these."""
+    def _with_predicate(self, predicate: Terms) -> Self:
         if isinstance(predicate, (Node, str)):
             return self._with(predicate=_term(predicate, "predicate"), predicates=None)
         if self._model.objects is not None:
             raise QueryError("only one position can have a list, the objects have one already")
         return self._with(predicate=None, predicates=_terms(predicate, "predicate"))
 
-    def from_graphs(self, *graphs: Node | str) -> Self:
-        """Reads from these named graphs only."""
+    def from_(self, graphs: Node | str | Iterable[Node | str]) -> Self:
+        """Reads from this named graph only, or from these."""
         if self._model.record_class is not None:
-            raise QueryError("this reads the graph it names; from_graphs() has no place here")
+            raise QueryError("this reads the graph it names; from_() has no place here")
         return self._with(graphs=graph_iris(graphs))
 
     def limit(self, count: int) -> Self:
@@ -65,7 +74,7 @@ class Triples(Query):
             raise QueryError(f"limit() of a triples read takes a whole number above 0, got {count}")
         return self._with(limit=count)
 
-    def exists(self) -> Triples | TermsRead:
+    def exists(self) -> TriplesBuilder | TermsRead:
         """Asks whether there is any such triple."""
         if self._has_list():
             return self.which_exist()
@@ -97,12 +106,10 @@ class Triples(Query):
         if query.subject and has_object and (query.predicate or query.predicates is not None):
             raise QueryError("subject, predicate and object are all given; leave one open")
         if not (query.subject or has_object or query.graphs):
-            raise QueryError(
-                "a read without a node reads whole graphs; name them with .from_graphs()"
-            )
+            raise QueryError("a read without a node reads whole graphs; name them with .from_()")
 
 
-class TermsRead(Query):
+class TermsRead(Query[list[Node]]):
     """Which of a list of terms occur."""
 
     __slots__ = ()

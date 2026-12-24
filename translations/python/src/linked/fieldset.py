@@ -2,33 +2,39 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from . import _model as m
 from . import registry
 from ._encode import fieldset_json
-from ._fields import field_of, fields_of, nested_fields, one_of_each_name, path_by_labels
-from ._json import in_order
+from ._fields import fields_of, one_of_each_name
 from ._values import listed
 from .errors import QueryError, refuses_deep
 
 if TYPE_CHECKING:
-    from .shape import Shape
+    from .select import FieldsOf
+    from .shape import Shape, ShapeT
 
 
 class FieldSet:
-    """A reusable selection of a shape: `FieldSet(Person, Person.name, Person.friends.name)`.
+    """A reusable selection of a shape: `FieldSet.for_(Person, lambda p: [p.name, p.knows.name])`.
 
-    Takes what `select()` takes, and mappings from a relation to labels or to another field set:
-    `{"friends": ["name", "hobby"]}`. Labels are the names on the wire (`"bestFriend"`).
+    Takes what `select()` takes: a function, or a list. The list has labels as on the wire
+    (`"bestFriend.name"`), other field sets, and mappings from a relation to the labels or the
+    field set of its members: `{"friends": ["name", "hobby"]}`.
     """
 
     __slots__ = ("_fields", "shape")
 
-    def __init__(self, shape: type[Shape], /, *fields: Any, **named: Any) -> None:
-        self.shape = shape
-        self._fields: tuple[m.Field, ...] = _entries(shape, fields, named)
+    shape: type[Shape]
+    _fields: tuple[m.Field, ...]
+
+    @classmethod
+    @refuses_deep
+    def for_(cls, shape: type[ShapeT], fields: FieldsOf[ShapeT], /) -> FieldSet:
+        """These fields of a shape."""
+        return cls._make(shape, fields_of(shape.__iri__, fields))
 
     @classmethod
     def _make(cls, shape: type[Shape], fields: Iterable[m.Field]) -> FieldSet:
@@ -70,30 +76,31 @@ class FieldSet:
                     fields.append(field)
         return cls._make(first.shape, fields)
 
-    def add(self, /, *fields: Any, **named: Any) -> FieldSet:
+    def add(self, fields: FieldsOf[Any], /) -> FieldSet:
         """This set and the fields it does not have yet."""
         combined = list(self._fields)
         kept = {_path(field): field for field in reversed(self._fields)}
-        for field in _entries(self.shape, fields, named):
+        for field in fields_of(self.shape.__iri__, fields):
             if _path(field) in kept:
                 _refuse_other(self.shape, kept[_path(field)], field)
             else:
                 combined.append(field)
         return self._make(self.shape, combined)
 
-    def set(self, /, *fields: Any, **named: Any) -> FieldSet:
+    def set(self, fields: FieldsOf[Any], /) -> FieldSet:
         """Other fields of the same shape."""
-        return FieldSet(self.shape, *fields, **named)
+        return self.for_(self.shape, fields)
 
-    def remove(self, *labels: str) -> FieldSet:
+    def remove(self, labels: Iterable[str]) -> FieldSet:
         """Without the paths that end in one of these labels."""
+        labels = _labels(labels)
         return self._make(self.shape, (f for f in self._fields if _last_label(f) not in labels))
 
-    def pick(self, *labels: str) -> FieldSet:
+    def pick(self, labels: Iterable[str]) -> FieldSet:
         """Only the paths that end in one of these labels, in the order of this set."""
+        labels = _labels(labels)
         return self._make(self.shape, (f for f in self._fields if _last_label(f) in labels))
 
-    @property
     def paths(self) -> tuple[str, ...]:
         """The selected paths as dotted labels."""
         return tuple(str(field.path) for field in self._fields if isinstance(field, m.PathField))
@@ -102,28 +109,13 @@ class FieldSet:
         return fieldset_json(self.shape.__iri__, self._fields)
 
     def __repr__(self) -> str:
-        return f"<FieldSet of {self.shape.__name__}: {', '.join(self.paths)}>"
+        return f"<FieldSet of {self.shape.__name__}: {', '.join(self.paths())}>"
 
 
-@refuses_deep
-def _entries(
-    shape: type[Shape], items: Iterable[Any], named: Mapping[str, Any]
-) -> tuple[m.Field, ...]:
-    scope = shape.__iri__
-    fields: list[m.Field] = []
-    for item in items:
-        if not isinstance(item, Mapping):
-            fields += fields_of(scope, [item], {})
-            continue
-        for label, inner in in_order(item):
-            relation = path_by_labels(scope, label)
-            if not isinstance(inner, FieldSet):
-                member = registry.shape_by_iri(relation.member_shape)
-                alone = isinstance(inner, (str, Mapping))
-                inner = FieldSet(member, *([inner] if alone else listed(inner)))
-            fields += nested_fields(relation, inner)
-    fields += (field_of(scope, item, name) for name, item in in_order(named))
-    return one_of_each_name(fields)
+def _labels(labels: Iterable[str]) -> tuple[str, ...]:
+    if isinstance(labels, str):
+        raise QueryError(f"a list of labels is needed, got the string {labels!r}")
+    return listed(labels)
 
 
 def _last_label(field: m.Field) -> str | None:
@@ -139,7 +131,7 @@ def _refuse_other(shape: type[Shape], kept: m.Field, dropped: m.Field) -> None:
         what = f"{dropped.path}" if isinstance(dropped, m.PathField) else "a computed field"
         raise QueryError(
             f"the set has {what} already, with another name, filter, count, expression or nested "
-            "select; name all of them in one FieldSet(...)"
+            "select; name all of them in one FieldSet.for_(...)"
         )
 
 

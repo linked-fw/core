@@ -25,9 +25,15 @@ def test_inferred_types() -> None:
 
 def test_mistakes() -> None:
     file = CASES / "refused.py"
-    expected = [
-        (number, match[1])
+    expected = {
+        number: match[1]
         for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1)
         if (match := re.search(r"# E: ([a-z-]+)$", line))
-    ]
-    assert errors_of(file) == expected
+    }
+    # A wrong value of a function is reported twice: for the function, and for the call.
+    found: dict[int, set[str]] = {}
+    for number, code in errors_of(file):
+        found.setdefault(number, set()).add(code)
+    assert list(found) == list(expected)
+    for number, code in expected.items():
+        assert code in found[number], number

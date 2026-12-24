@@ -6,7 +6,14 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from fixtures import data, entity
 from fixtures.field_notes import Article, Entry, Notice, PressReleaseShape, Section, Topic, field
 from fixtures.people import Dog, Employee, Metric, Person
-from linked import UNSET, Node, Shape, change, fn, rdf_list
+from linked import (
+    UNSET,
+    Expr,
+    Node,
+    Shape,
+    change,
+    rdf_list,
+)
 
 from . import cases, not_expressible, refused
 
@@ -40,7 +47,7 @@ cases(
         "with-id": lambda: Person.create(name="Moa").with_id("https://data.example.org/moa"),
         "undefined": lambda: Person.create(name="Moa", hobby=UNSET),
         "null": lambda: Person.create(name="Moa", hobby=None),
-        "expression": lambda: Person.create(name="Moa", birth_date=fn.now()),
+        "expression": lambda: Person.create(name="Moa", birth_date=Expr.now()),
         "inherited": lambda: Employee.create(name="Moa", department="Sales"),
         "constrained": lambda: Article.create(
             code="NL-12",
@@ -91,18 +98,16 @@ cases(
             name="Moa", first_pet=Dog(guard_dog_level=3, id=data.rex)
         ),
         "same-shape": lambda: Person.create(name="Moa", best_friend=Person(name="Jinx")),
-        "shape-for-unshaped": lambda: Article.update(
-            main_topic=Topic(name="Birds")  # type: ignore[arg-type]
-        ).for_id(entity.a1),
+        "shape-for-unshaped": lambda: Article.update(main_topic=Topic(name="Birds")).for_(  # type: ignore[call-overload]
+            entity.a1
+        ),
         "owned": lambda: Article.update(
             sections=[
                 Section(
-                    heading="One",
-                    position=1,
-                    subsections=[Section(heading="One.a", position=1)],
+                    heading="One", position=1, subsections=[Section(heading="One.a", position=1)]
                 )
             ]
-        ).for_id(entity.a1),
+        ).for_(entity.a1),
     },
 )
 refused(
@@ -128,44 +133,41 @@ not_expressible(
 cases(
     "update",
     {
-        "one": lambda: Person.update(hobby="Chess").for_id(entity.p1),
+        "one": lambda: Person.update(hobby="Chess").for_(entity.p1),
         "prefixed-references": lambda: Person.update(
-            best_friend=Node("ex:p2"),
-            friends=change(add=[Node("ex:p3")], remove=[Node("ex:p4")]),
-        ).for_id(Node("ex:p1")),
-        "string-id": lambda: Person.update(hobby="Chess").for_id("https://data.example.org/p1"),
-        "prefixed-id": lambda: Person.update(hobby="Chess").for_id("ex:p1"),
-        "blank-id": lambda: Person.update(hobby="Chess").for_id("_:b1"),
-        "plain-id": lambda: Person.update(hobby="Chess").for_id("p1"),
-        "several": lambda: Person.update(hobby="Chess", name="Moa", is_real_person=False).for_id(
+            best_friend=Node("ex:p2"), friends=change(add=[Node("ex:p3")], remove=[Node("ex:p4")])
+        ).for_(Node("ex:p1")),
+        "string-id": lambda: Person.update(hobby="Chess").for_("https://data.example.org/p1"),
+        "prefixed-id": lambda: Person.update(hobby="Chess").for_("ex:p1"),
+        "blank-id": lambda: Person.update(hobby="Chess").for_("_:b1"),
+        "plain-id": lambda: Person.update(hobby="Chess").for_("p1"),
+        "several": lambda: Person.update(hobby="Chess", name="Moa", is_real_person=False).for_(
             entity.p1
         ),
-        "unset-undefined": lambda: Person.update(hobby=UNSET).for_id(entity.p1),
-        "unset-null": lambda: Person.update(hobby=None).for_id(entity.p1),
-        "unset-set": lambda: Person.update(friends=UNSET).for_id(entity.p1),
-        "replace-set": lambda: Person.update(friends=[entity.p2]).for_id(entity.p1),
-        "replace-empty": lambda: Person.update(friends=[]).for_id(entity.p1),
-        "replace-literals": lambda: Person.update(nick_names=["Mo", "M"]).for_id(entity.p1),
-        "nested": lambda: Person.update(best_friend=Person(name="Bestie")).for_id(entity.p1),
-        "nested-id": lambda: Person.update(
-            best_friend=Person(id=data.bestie, name="Bestie")
-        ).for_id(entity.p1),
-        "reference": lambda: Person.update(best_friend=entity.p2).for_id(entity.p1),
-        "date": lambda: Person.update(birth_date=datetime(2020, 1, 1, tzinfo=UTC)).for_id(
+        "unset-undefined": lambda: Person.update(hobby=UNSET).for_(entity.p1),
+        "unset-null": lambda: Person.update(hobby=None).for_(entity.p1),
+        "unset-set": lambda: Person.update(friends=UNSET).for_(entity.p1),
+        "replace-set": lambda: Person.update(friends=[entity.p2]).for_(entity.p1),
+        "replace-empty": lambda: Person.update(friends=[]).for_(entity.p1),
+        "replace-literals": lambda: Person.update(nick_names=["Mo", "M"]).for_(entity.p1),
+        "nested": lambda: Person.update(best_friend=Person(name="Bestie")).for_(entity.p1),
+        "nested-id": lambda: Person.update(best_friend=Person(id=data.bestie, name="Bestie")).for_(
             entity.p1
         ),
-        "nothing": lambda: Person.update().for_id(entity.p1),
-        "partial": lambda: Article.update(status="published").for_id(entity.a1),
-        "builder": lambda: Person.update(hobby="Chess").for_id(entity.p1),
-        "last-target-wins": lambda: Person.update(hobby="Chess").for_id(entity.p2),
+        "reference": lambda: Person.update(best_friend=entity.p2).for_(entity.p1),
+        "date": lambda: Person.update(birth_date=datetime(2020, 1, 1, tzinfo=UTC)).for_(entity.p1),
+        "nothing": lambda: Person.update().for_(entity.p1),
+        "partial": lambda: Article.update(status="published").for_(entity.a1),
+        "builder": lambda: Person.update(hobby="Chess").for_(entity.p1),
+        "last-target-wins": lambda: Person.update(hobby="Chess").for_(entity.p2),
     },
 )
 refused(
     "update",
     {
         "no-target": lambda: Person.update(hobby="Chess"),
-        "top-level-id": lambda: Person.update(id=data.p1, hobby="Chess").for_id(entity.p1),
-        "unknown-prefix": lambda: Person.update(hobby="Chess").for_id("nope:p1"),
+        "top-level-id": lambda: Person.update(id=data.p1, hobby="Chess").for_(entity.p1),
+        "unknown-prefix": lambda: Person.update(hobby="Chess").for_("nope:p1"),
     },
 )
 not_expressible(
@@ -180,57 +182,65 @@ cases(
     "update.bulk",
     {
         "all": lambda: Person.update(hobby="Chess").for_all(),
-        "where": lambda: Person.update(hobby="Archived").where(Person.hobby == "Chess"),
+        "where": lambda: Person.update(hobby="Archived").where(lambda p: p.hobby.equals("Chess")),
         "where-and": lambda: Person.update(hobby="Archived").where(
-            (Person.hobby == "Chess") & Person.is_real_person.is_(False)
+            lambda p: p.hobby.equals("Chess").and_(p.is_real_person.equals(False))
         ),
         "where-quantifier": lambda: Person.update(hobby="Social").where(
-            Person.friends.any(Person.name == "Moa")
+            lambda p: p.friends.some(lambda f: f.name.equals("Moa"))
         ),
-        "where-computed": lambda: Person.update(hobby="Archived").where(Person.name.length() > 3),
+        "where-computed": lambda: Person.update(hobby="Archived").where(
+            lambda p: p.name.strlen().gt(3)
+        ),
         # Here the nodes to write to are said once; core replaces. This is what it ends up with.
         "all-after-one": lambda: Person.update(hobby="Chess").for_all(),
-        "one-after-where": lambda: Person.update(hobby="Chess").for_id(entity.p1),
-        "one-after-one": lambda: Person.update(hobby="Chess").for_id(entity.p2),
+        "one-after-where": lambda: Person.update(hobby="Chess").for_(entity.p1),
+        "one-after-one": lambda: Person.update(hobby="Chess").for_(entity.p2),
     },
 )
 
 cases(
     "update.expression",
     {
-        "callback": lambda: Dog.update(guard_dog_level=Dog.guard_dog_level + 1).for_id(entity.d1),
-        "mixed": lambda: Person.update(name="Bob", hobby=Person.hobby.upper()).for_id(entity.p1),
-        "nested-path": lambda: Person.update(hobby=Person.best_friend.name.upper()).for_id(
+        "callback": lambda: Dog.update(lambda p: {"guard_dog_level": p.guard_dog_level + 1}).for_(
+            entity.d1
+        ),
+        "mixed": lambda: Person.update(lambda p: {"name": "Bob", "hobby": p.hobby.ucase()}).for_(
+            entity.p1
+        ),
+        "nested-path": lambda: Person.update(lambda p: {"hobby": p.best_friend.name.ucase()}).for_(
             entity.p1
         ),
         "two-fields": lambda: Person.update(
-            name=Person.best_friend.name.upper(), hobby=Person.best_friend.hobby.lower()
-        ).for_id(entity.p1),
-        "now": lambda: Person.update(birth_date=fn.now()).for_id(entity.p1),
+            lambda p: {"name": p.best_friend.name.ucase(), "hobby": p.best_friend.hobby.lcase()}
+        ).for_(entity.p1),
+        "now": lambda: Person.update(birth_date=Expr.now()).for_(entity.p1),
         "if-then": lambda: Metric.update(
-            count=fn.if_else(Metric.count > 10, 10, Metric.count + 1)
-        ).for_id(entity.m1),
-        "for-all": lambda: Metric.update(count=Metric.count + 1).for_all(),
-        "where": lambda: Metric.update(count=Metric.count + 1).where(Metric.count < 10),
-        "dates": lambda: Metric.update(count=Metric.joined_on.year).for_id(entity.m1),
-        "aggregate": lambda: Metric.update(count=fn.count()).for_id(entity.m1),
+            lambda p: {"count": Expr.if_then(p.count.gt(10), 10, p.count + 1)}
+        ).for_(entity.m1),
+        "for-all": lambda: Metric.update(lambda p: {"count": p.count + 1}).for_all(),
+        "where": lambda: Metric.update(lambda p: {"count": p.count + 1}).where(
+            lambda p: p.count.lt(10)
+        ),
+        "dates": lambda: Metric.update(lambda p: {"count": p.joined_on.year()}).for_(entity.m1),
+        "aggregate": lambda: Metric.update(count=Expr.count()).for_(entity.m1),
     },
 )
 
 cases(
     "update.set-change",
     {
-        "add": lambda: Person.update(friends=change(add=[entity.p2])).for_id(entity.p1),
-        "remove": lambda: Person.update(friends=change(remove=[entity.p2])).for_id(entity.p1),
-        "both": lambda: Person.update(friends=change(remove=[entity.p3], add=[entity.p2])).for_id(
+        "add": lambda: Person.update(friends=change(add=[entity.p2])).for_(entity.p1),
+        "remove": lambda: Person.update(friends=change(remove=[entity.p2])).for_(entity.p1),
+        "both": lambda: Person.update(friends=change(remove=[entity.p3], add=[entity.p2])).for_(
             entity.p1
         ),
-        "single-add": lambda: Person.update(friends=change(add=entity.p2)).for_id(entity.p1),
-        "single-remove": lambda: Person.update(friends=change(remove=entity.p2)).for_id(entity.p1),
+        "single-add": lambda: Person.update(friends=change(add=entity.p2)).for_(entity.p1),
+        "single-remove": lambda: Person.update(friends=change(remove=entity.p2)).for_(entity.p1),
         "add-nested": lambda: Person.update(
             friends=change(add=[Person(name="New"), entity.p2])
-        ).for_id(entity.p1),
-        "add-subclass": lambda: Person.update(pets=change(add=[Dog(guard_dog_level=1)])).for_id(
+        ).for_(entity.p1),
+        "add-subclass": lambda: Person.update(pets=change(add=[Dog(guard_dog_level=1)])).for_(
             entity.p1
         ),
     },
@@ -238,12 +248,8 @@ cases(
 refused(
     "update.set-change",
     {
-        "add-literals": lambda: Person.update(
-            nick_names=change(add=["Mo"])  # type: ignore[list-item]
-        ).for_id(entity.p1),
-        "remove-literals": lambda: Person.update(
-            nick_names=change(remove=["Mo"])  # type: ignore[list-item]
-        ).for_id(entity.p1),
+        "add-literals": lambda: Person.update(nick_names=change(add=["Mo"])).for_(entity.p1),  # type: ignore[list-item]
+        "remove-literals": lambda: Person.update(nick_names=change(remove=["Mo"])).for_(entity.p1),  # type: ignore[list-item]
     },
 )
 not_expressible("update.set-change", {"other-key": "change() takes add and remove only"})
@@ -251,19 +257,19 @@ not_expressible("update.set-change", {"other-key": "change() takes add and remov
 cases(
     "upsert",
     {
-        "one": lambda: Person.upsert(name="Moa").for_id(entity.p1),
-        "nested": lambda: Person.upsert(name="Moa", best_friend=Person(name="Jinx")).for_id(
+        "one": lambda: Person.upsert(name="Moa").for_(entity.p1),
+        "nested": lambda: Person.upsert(name="Moa", best_friend=Person(name="Jinx")).for_(
             entity.p1
         ),
-        "set-change": lambda: Person.upsert(friends=change(add=[entity.p2])).for_id(entity.p1),
-        "builder": lambda: Person.upsert(name="Moa").for_id("ex:p1"),
+        "set-change": lambda: Person.upsert(friends=change(add=[entity.p2])).for_(entity.p1),
+        "builder": lambda: Person.upsert(name="Moa").for_("ex:p1"),
     },
 )
 refused(
     "upsert",
     {
         "no-target": lambda: Person.upsert(name="Moa"),
-        "top-level-id": lambda: Person.upsert(id=data.p1, name="Moa").for_id(entity.p1),
+        "top-level-id": lambda: Person.upsert(id=data.p1, name="Moa").for_(entity.p1),
     },
 )
 not_expressible(
@@ -279,21 +285,21 @@ cases(
     {
         "prefixed-reference": lambda: Person.delete(Node("ex:p1")),
         "one": lambda: Person.delete(entity.p1),
-        "several": lambda: Person.delete(entity.p1, entity.p2),
-        "strings": lambda: Person.delete("ex:p1", "https://data.example.org/p2"),
+        "several": lambda: Person.delete([entity.p1, entity.p2]),
+        "strings": lambda: Person.delete(["ex:p1", "https://data.example.org/p2"]),
         "string": lambda: Person.delete("ex:p1"),
-        "duplicate": lambda: Person.delete(entity.p1, entity.p1),
+        "duplicate": lambda: Person.delete([entity.p1, entity.p1]),
         "all": lambda: Person.delete_all(),
         "all-builder": lambda: Person.delete_all(),
-        "where": lambda: Person.delete_where(Person.hobby == "Chess"),
-        "where-builder": lambda: Person.delete_where(Person.name.length() > 3),
+        "where": lambda: Person.delete_where(lambda p: p.hobby.equals("Chess")),
+        "where-builder": lambda: Person.delete_where(lambda p: p.name.strlen().gt(3)),
         "where-quantifier": lambda: Person.delete_where(
-            Person.friends.none(Person.name.is_defined())
+            lambda p: p.friends.none(lambda f: f.name.is_defined())
         ),
         "builder-ids": lambda: Person.delete(*[entity.p1]),
     },
 )
-refused("delete", {"none": lambda: Person.delete()})
+refused("delete", {"none": lambda: Person.delete([])})
 not_expressible(
     "delete",
     {
@@ -306,15 +312,15 @@ cases(
     "delete.shapeless",
     {
         "one": lambda: Shape.delete(entity.p1),
-        "several": lambda: Shape.delete(entity.p1, entity.p2),
+        "several": lambda: Shape.delete([entity.p1, entity.p2]),
         "builder": lambda: Shape.delete("ex:p1"),
     },
 )
 refused(
     "delete.shapeless",
     {
-        "none": lambda: Shape.delete(),
-        "where": lambda: Shape.delete(entity.p1).where(Shape.id.is_iri()),
+        "none": lambda: Shape.delete([]),
+        "where": lambda: Shape.delete(entity.p1).where(lambda p: p.id.is_iri()),
     },
 )
 not_expressible(
@@ -328,53 +334,45 @@ not_expressible(
 cases(
     "mutation.lists",
     {
-        "literals": lambda: Article.update(keywords=["b", "a", "b"]).for_id(entity.a1),
-        "nodes": lambda: Article.update(contributors=[entity.p2, entity.p1]).for_id(entity.a1),
-        "mixed": lambda: Article.update(references=["Atlas", entity.p1]).for_id(entity.a1),
-        "numbers": lambda: Article.update(
-            references=[1, 2.5, True]  # type: ignore[list-item]
-        ).for_id(entity.a1),
-        "empty": lambda: Article.update(keywords=[]).for_id(entity.a1),
-        "unset": lambda: Article.update(keywords=UNSET).for_id(entity.a1),
-        "chain": lambda: Article.update(extra=rdf_list(["a", entity.p1])).for_id(entity.a1),
+        "literals": lambda: Article.update(keywords=["b", "a", "b"]).for_(entity.a1),
+        "nodes": lambda: Article.update(contributors=[entity.p2, entity.p1]).for_(entity.a1),
+        "mixed": lambda: Article.update(references=["Atlas", entity.p1]).for_(entity.a1),
+        "numbers": lambda: Article.update(references=[1, 2.5, True]).for_(entity.a1),  # type: ignore[list-item]
+        "empty": lambda: Article.update(keywords=[]).for_(entity.a1),
+        "unset": lambda: Article.update(keywords=UNSET).for_(entity.a1),
+        "chain": lambda: Article.update(extra=rdf_list(["a", entity.p1])).for_(entity.a1),
         "chain-base": lambda: Article.update(
             extra=rdf_list(["a", "b"], base="https://data.example.org/list")
-        ).for_id(entity.a1),
-        "chain-empty": lambda: Article.update(extra=rdf_list([])).for_id(entity.a1),
-        "date-member": lambda: Article.update(
-            references=[date(2020, 1, 1)]  # type: ignore[list-item]
-        ).for_id(entity.a1),
+        ).for_(entity.a1),
+        "chain-empty": lambda: Article.update(extra=rdf_list([])).for_(entity.a1),
+        "date-member": lambda: Article.update(references=[date(2020, 1, 1)]).for_(entity.a1),  # type: ignore[list-item]
     },
 )
 refused(
     "mutation.lists",
     {
-        "not-a-list": lambda: Article.update(keywords="a").for_id(entity.a1),
-        "add": lambda: Article.update(
-            keywords=change(add=[entity.p1])  # type: ignore[arg-type]
-        ).for_id(entity.a1),
-        "node-in-literals": lambda: Article.update(keywords=[entity.p1]).for_id(entity.a1),
-        "literal-in-nodes": lambda: Article.update(
-            contributors=["p1"]  # type: ignore[list-item]
-        ).for_id(entity.a1),
+        "not-a-list": lambda: Article.update(keywords="a").for_(entity.a1),
+        "add": lambda: Article.update(keywords=change(add=[entity.p1])).for_(entity.a1),  # type: ignore[call-overload]
+        "node-in-literals": lambda: Article.update(keywords=[entity.p1]).for_(entity.a1),
+        "literal-in-nodes": lambda: Article.update(contributors=["p1"]).for_(entity.a1),  # type: ignore[list-item]
     },
 )
 
 cases(
     "validation",
     {
-        "nested-required-update": lambda: Article.update(sections=[Section(position=1)]).for_id(
+        "nested-required-update": lambda: Article.update(sections=[Section(position=1)]).for_(
             entity.a1
         ),
-        "bounds": lambda: Article.update(rating=5, word_count=1).for_id(entity.a1),
-        "pattern-flags": lambda: Entry.update(code="nl-12").for_id(entity.e1),
-        "deactivated": lambda: Article.update(remarks=[entity.p1]).for_id(entity.a1),
-        "undefined-required": lambda: Section.update(heading=UNSET).for_id(entity.s1),
+        "bounds": lambda: Article.update(rating=5, word_count=1).for_(entity.a1),
+        "pattern-flags": lambda: Entry.update(code="nl-12").for_(entity.e1),
+        "deactivated": lambda: Article.update(remarks=[entity.p1]).for_(entity.a1),
+        "undefined-required": lambda: Section.update(heading=UNSET).for_(entity.s1),
         "undefined-required-create": lambda: Section.create(heading=UNSET, position=1),
-        "mixed-kind": lambda: Article.update(sources=["x", entity.p1]).for_id(entity.a1),
+        "mixed-kind": lambda: Article.update(sources=["x", entity.p1]).for_(entity.a1),
         "equals-not-checked": lambda: Article.update(
             published_on=date(2024, 1, 2), updated_at=datetime(2024, 1, 1, tzinfo=UTC)
-        ).for_id(entity.a1),
+        ).for_(entity.a1),
     },
 )
 refused(
@@ -384,9 +382,9 @@ refused(
         "nested-required": lambda: Article.create(
             code="NL-1", title="x", sections=[Section(position=1)]
         ),
-        "null-required": lambda: Section.update(heading=None).for_id(entity.s1),
+        "null-required": lambda: Section.update(heading=None).for_(entity.s1),
         "too-many": lambda: Person.create(name=["a", "b"]),  # type: ignore[arg-type]
-        "disallowed": lambda: PressReleaseShape.update(legacy_id="x").for_id(entity.r1),
+        "disallowed": lambda: PressReleaseShape.update(legacy_id="x").for_(entity.r1),
         "literal-for-relation": lambda: Person.create(
             best_friend="Moa"  # type: ignore[arg-type]
         ),
@@ -400,22 +398,20 @@ refused(
         "string-for-boolean": lambda: Person.create(
             is_real_person="true"  # type: ignore[arg-type]
         ),
-        "number-for-string": lambda: Article.update(
-            title=1  # type: ignore[arg-type]
-        ).for_id(entity.a1),
+        "number-for-string": lambda: Article.update(title=1).for_(entity.a1),  # type: ignore[call-overload]
         "nan": lambda: Metric.create(score=math.nan),
         "infinity": lambda: Metric.create(rating=math.inf),
-        "bad-time": lambda: Article.update(embargo="25:00:00").for_id(entity.a1),
-        "min-inclusive": lambda: Article.update(rating=-1).for_id(entity.a1),
-        "max-inclusive": lambda: Article.update(rating=5.1).for_id(entity.a1),
-        "min-exclusive": lambda: Article.update(word_count=0).for_id(entity.a1),
-        "max-exclusive": lambda: Article.update(word_count=1_000_000).for_id(entity.a1),
-        "min-length": lambda: Article.update(title="").for_id(entity.a1),
-        "max-length": lambda: PressReleaseShape.update(title="x" * 81).for_id(entity.r1),
-        "pattern": lambda: Entry.update(code="NL12").for_id(entity.e1),
-        "in": lambda: Article.update(status="lost").for_id(entity.a1),
-        "in-node": lambda: Article.update(license=field.GPL).for_id(entity.a1),
-        "added-value": lambda: Person.update(nick_names=change(add=[entity.p1])).for_id(entity.p1),
+        "bad-time": lambda: Article.update(embargo="25:00:00").for_(entity.a1),
+        "min-inclusive": lambda: Article.update(rating=-1).for_(entity.a1),
+        "max-inclusive": lambda: Article.update(rating=5.1).for_(entity.a1),
+        "min-exclusive": lambda: Article.update(word_count=0).for_(entity.a1),
+        "max-exclusive": lambda: Article.update(word_count=1000000).for_(entity.a1),
+        "min-length": lambda: Article.update(title="").for_(entity.a1),
+        "max-length": lambda: PressReleaseShape.update(title="x" * 81).for_(entity.r1),
+        "pattern": lambda: Entry.update(code="NL12").for_(entity.e1),
+        "in": lambda: Article.update(status="lost").for_(entity.a1),
+        "in-node": lambda: Article.update(license=field.GPL).for_(entity.a1),
+        "added-value": lambda: Person.update(nick_names=change(add=[entity.p1])).for_(entity.p1),
     },
 )
 
@@ -476,7 +472,7 @@ cases(
         "before-epoch": lambda: Person.create(birth_date=datetime(1899, 12, 31, 12, tzinfo=UTC)),
         "early-year": lambda: Person.create(birth_date=datetime(99, 3, 1, tzinfo=UTC)),
         "date-only-datatype": lambda: Metric.create(joined_on=date(2024, 12, 31)),
-        "time": lambda: Article.update(embargo="14:30:00.250Z").for_id(entity.a1),
+        "time": lambda: Article.update(embargo="14:30:00.250Z").for_(entity.a1),
         "date-only-with-time": lambda: Metric.create(
             joined_on=datetime(2024, 12, 31, 14, 30, tzinfo=UTC)
         ),
@@ -496,8 +492,8 @@ cases(
         "small-exponent": lambda: Metric.create(rating=1e-7, score=1.5e-10),
         "negative-zero": lambda: Metric.create(score=-0.0),
         "max-safe": lambda: Metric.create(views=9_007_199_254_740_991),
-        "where": lambda: Metric.select(Metric.count).where(
-            (Metric.rating > 1e21) & (Metric.score < 1e-7)
+        "where": lambda: Metric.select(lambda p: p.count).where(
+            lambda p: p.rating.gt(1e21).and_(p.score.lt(1e-07))
         ),
         "double-extremes": lambda: Metric.create(rating=1.7976931348623157e308, score=5e-324),
     },
@@ -513,7 +509,7 @@ cases(
         "slash-html": lambda: Person.create(name="</script> & <b>'x'</b>"),
         "lone-surrogate": lambda: Person.create(name="a\ud83dz"),
         "empty": lambda: Person.create(name=""),
-        "where": lambda: Person.select(Person.name).where(Person.name == '"Zoë"\n'),
+        "where": lambda: Person.select(lambda p: p.name).where(lambda p: p.name.equals('"Zoë"\n')),
         "looks-like-iri": lambda: Person.create(name="https://example.org/x"),
         "looks-like-tag": lambda: Person.create(name="@id"),
     },

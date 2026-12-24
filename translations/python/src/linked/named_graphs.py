@@ -2,7 +2,7 @@
 
 A graph is created, changed and deleted through the class of its record:
 `DraftGraph.create(id="urn:graph:draft").with_content(turtle(...))`. The records are read like
-any shape: `NamedGraph.select(NamedGraph.modified)`.
+any shape: `NamedGraph.select(lambda graph: graph.modified)`.
 """
 
 from __future__ import annotations
@@ -13,21 +13,18 @@ from datetime import datetime
 from typing import Any, NoReturn, Self, TypedDict, Unpack, get_args
 
 from . import _model as m
-from . import graphs
 from ._data import read_data
 from ._json import Json
 from .errors import QueryError
-from .metamodel import core
-from .nodes import Namespace, Node, is_absolute_iri, xsd
-from .properties import Many, One, prop
+from .nodes import Node, create_name_space, is_absolute_iri
+from .ontologies import graphs, linked_core, prov, sd, xsd
+from .properties import Many, One, literal_property, object_property
 from .query import Query
 from .registry import CORE_PACKAGE, Package, package_named
 from .shape import Shape
-from .triples import Triples
+from .triples import TriplesBuilder
 
-_dcterms = Namespace("http://purl.org/dc/terms/")
-_prov = Namespace("http://www.w3.org/ns/prov#")
-_sd = Namespace("http://www.w3.org/ns/sparql-service-description#")
+_dcterms = create_name_space("http://purl.org/dc/terms/")
 
 Content = m.Content
 
@@ -56,7 +53,7 @@ class Patch(TypedDict, total=False):
     delete: Content | ContentData | None
 
 
-class GraphWrite(Query):
+class GraphWrite(Query[None]):
     """Creates, changes or deletes a named graph."""
 
     __slots__ = ()
@@ -72,18 +69,18 @@ class GraphWrite(Query):
 
 
 class GraphUpdate:
-    """Changes to the record of a graph. Say which graph with `.for_id()`."""
+    """Changes to the record of a graph. Say which graph with `.for_()`."""
 
     __slots__ = ("_model",)
 
     def __init__(self, record_class: str, record: dict[str, Json]) -> None:
         self._model = m.GraphQuery("patch", "", record_class, record)
 
-    def for_id(self, graph: Node | str) -> GraphPatch:
+    def for_(self, graph: Node | str) -> GraphPatch:
         return GraphPatch(replace(self._model, graph=_writable(graph)))
 
 
-class GraphPatch(Query):
+class GraphPatch(Query[None]):
     """Changes the record of a named graph, and its content when asked to."""
 
     __slots__ = ()
@@ -149,19 +146,19 @@ def _writable(graph: Node | str) -> str:
 class NamedGraph(
     Shape,
     package=CORE_PACKAGE,
-    target_class=_sd.NamedGraph,
+    target_class=sd.NamedGraph,
     description="A named graph's record in the graph registry: name, content hash, load time, "
     "sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, "
     "named graph)",
 ):
     """The record of a named graph."""
 
-    name: One[Node] = prop(_sd.name)
-    content_hash: One[str] = prop(core.contentHash, datatype=xsd.string)
-    feeds_hierarchy: One[bool] = prop(core.feedsHierarchy)
-    modified: One[datetime] = prop(_dcterms.modified)
-    sources: Many[str] = prop(_dcterms.source, datatype=xsd.string)
-    attributed_to: One[Node] = prop(_prov.wasAttributedTo)
+    name: One[Node] = object_property(path=sd.name)
+    content_hash: One[str] = literal_property(path=linked_core.contentHash, datatype=xsd.string)
+    feeds_hierarchy: One[bool] = literal_property(path=linked_core.feedsHierarchy)
+    modified: One[datetime] = literal_property(path=_dcterms("modified"))
+    sources: Many[str] = literal_property(path=_dcterms("source"), datatype=xsd.string)
+    attributed_to: One[Node] = object_property(path=prov.wasAttributedTo)
 
     @classmethod
     def create(cls, *, id: Node | str, **record: Any) -> GraphWrite:
@@ -171,7 +168,7 @@ class NamedGraph(
 
     @classmethod
     def update(cls, **record: Any) -> GraphUpdate:
-        """Changes the record of a graph: `.update(version="2").for_id("urn:graph:a")`."""
+        """Changes the record of a graph: `.update(version="2").for_("urn:graph:a")`."""
         return GraphUpdate(_class_of(cls), _record(cls, record))
 
     @classmethod
@@ -208,9 +205,9 @@ class NamedGraph(
         return GraphWrite(m.GraphQuery("drop", _writable(graph), _class_of(cls)))
 
     @classmethod
-    def read_content(cls, graph: Node | str) -> Triples:
+    def read_content(cls, graph: Node | str) -> TriplesBuilder:
         """Reads the triples of a graph."""
-        return Triples._of_graph(graph, _class_of(cls))
+        return TriplesBuilder._of_graph(graph, _class_of(cls))
 
     @classmethod
     def upsert(cls, **_: Any) -> NoReturn:
@@ -246,7 +243,7 @@ def _record(graph_class: type[NamedGraph], values: dict[str, Any]) -> dict[str, 
         raise QueryError("feeds_hierarchy is for ontology graphs only")
     data = read_data(graph_class(**values), complete=False)
     if data.id is not None:
-        raise QueryError("say which graph with .for_id(...)")
+        raise QueryError("say which graph with .for_(...)")
     return {prop.label: _plain(value) for prop, value in data.values}
 
 
@@ -268,15 +265,15 @@ def _plain(value: m.Value) -> Json:
 class OntologyGraph(
     NamedGraph,
     package=CORE_PACKAGE,
-    target_class=core.OntologyGraph,
+    target_class=linked_core.OntologyGraph,
     description="The registry record of a package's ontology graph. (graph registry, ontology "
     "graph)",
 ):
     """The record of the graph that holds the ontology of a package."""
 
-    package: One[str] = prop(core.package, datatype=xsd.string)
-    version: One[str] = prop(core.version, datatype=xsd.string)
-    package_hashes: Many[str] = prop(core.packageHash, datatype=xsd.string)
+    package: One[str] = literal_property(path=linked_core.package, datatype=xsd.string)
+    version: One[str] = literal_property(path=linked_core.version, datatype=xsd.string)
+    package_hashes: Many[str] = literal_property(path=linked_core.packageHash, datatype=xsd.string)
 
     @staticmethod
     def iri_for(package: Package | str) -> Node:
@@ -287,14 +284,14 @@ class OntologyGraph(
 class ShapesGraph(
     NamedGraph,
     package=CORE_PACKAGE,
-    target_class=core.ShapesGraph,
+    target_class=linked_core.ShapesGraph,
     description="The registry record of a package's shapes graph. (graph registry, shapes graph)",
 ):
     """The record of the graph that holds the shapes of a package."""
 
-    package: One[str] = prop(core.package, datatype=xsd.string)
-    version: One[str] = prop(core.version, datatype=xsd.string)
-    package_hashes: Many[str] = prop(core.packageHash, datatype=xsd.string)
+    package: One[str] = literal_property(path=linked_core.package, datatype=xsd.string)
+    version: One[str] = literal_property(path=linked_core.version, datatype=xsd.string)
+    package_hashes: Many[str] = literal_property(path=linked_core.packageHash, datatype=xsd.string)
 
     @staticmethod
     def iri_for(package: Package | str) -> Node:
@@ -309,21 +306,21 @@ def _package(package: Package | str) -> Package:
 class ComponentsGraph(
     NamedGraph,
     package=CORE_PACKAGE,
-    target_class=core.ComponentsGraph,
+    target_class=linked_core.ComponentsGraph,
     description="The registry record of a package's component index graph. (graph registry, "
     "components graph)",
 ):
     """The record of the graph that lists the components of a package."""
 
-    package: One[str] = prop(core.package, datatype=xsd.string)
-    version: One[str] = prop(core.version, datatype=xsd.string)
-    commit: One[str] = prop(core.commit, datatype=xsd.string)
+    package: One[str] = literal_property(path=linked_core.package, datatype=xsd.string)
+    version: One[str] = literal_property(path=linked_core.version, datatype=xsd.string)
+    commit: One[str] = literal_property(path=linked_core.commit, datatype=xsd.string)
 
 
 class DraftGraph(
     NamedGraph,
     package=CORE_PACKAGE,
-    target_class=core.DraftGraph,
+    target_class=linked_core.DraftGraph,
     description="The registry record of a draft graph a dataset owns. (graph registry, draft "
     "graph)",
 ):

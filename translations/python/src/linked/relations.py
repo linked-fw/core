@@ -1,8 +1,8 @@
-"""Relations: the attributes of a shape class that lead to other nodes.
+"""The nodes of a query: `p` in `lambda p: ...`, and what its relations lead to.
 
-`Person.friends` has the attributes of its members (`Person.friends.name`) and the methods
-here. Type checkers see it as the class `Person`, so these methods are declared on the class of
-shape classes as well, see `shape.ShapeMeta`.
+`p.friends` has the properties of its members (`p.friends.name`) and the methods here. Type
+checkers see `p` and `p.friends` as the class `Person`, so these methods are declared on the class
+of shape classes as well, see `shape.ShapeMeta`.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from .expressions import (
     Symbolic,
     TermExpr,
     condition_model,
+    condition_on,
     filter_on,
     operand,
     size_of,
@@ -42,12 +43,12 @@ if TYPE_CHECKING:
     from .select import Preloadable, Select
     from .shape import Shape
 
-#: A condition, or a function from the member to one.
-MemberCondition: TypeAlias = "Predicate | Callable[[Any], Predicate]"
+#: A function from the member to a condition on it.
+MemberCondition: TypeAlias = "Callable[[Any], Predicate]"
 
 
 class Relation(Symbolic):
-    """The nodes a relation leads to."""
+    """The node that is read, or the nodes a relation leads to."""
 
     __slots__ = ("_filter", "_path")
 
@@ -72,7 +73,7 @@ class Relation(Symbolic):
     def __bool__(self) -> NoReturn:
         raise QueryError(
             "a relation has no truth value before the query runs; use .is_defined(), "
-            ".size() > 0 or .any(...), and combine conditions with & | ~"
+            ".size().gt(0) or .some(...), and combine conditions with .and_(), .or_() and .not_()"
         )
 
     # --- the node itself
@@ -94,36 +95,44 @@ class Relation(Symbolic):
 
     __hash__ = object.__hash__
 
-    def in_(self, nodes: Iterable[object]) -> Condition:
-        return self.id.in_(nodes)  # type: ignore[arg-type]
+    def equals(self, other: object) -> Predicate:
+        """Whether it is this node; of several nodes, whether one of them is."""
+        return self == other
 
-    def not_in(self, nodes: Iterable[object]) -> Condition:
-        return self.id.not_in(nodes)  # type: ignore[arg-type]
+    def not_equals(self, other: object) -> Predicate:
+        """Whether it is another node; of several nodes, whether none of them is this one."""
+        return self != other
+
+    def one_of(self, nodes: Iterable[object]) -> Condition:
+        return self.id.one_of(nodes)  # type: ignore[arg-type]
+
+    def not_one_of(self, nodes: Iterable[object]) -> Condition:
+        return self.id.not_one_of(nodes)  # type: ignore[arg-type]
 
     def is_defined(self) -> Condition:
         return self.id.is_defined()
 
-    def is_missing(self) -> Condition:
-        return self.id.is_missing()
+    def is_not_defined(self) -> Condition:
+        return self.id.is_not_defined()
 
     # --- its members
 
     def as_(self, shape: type[Shape]) -> Relation:
-        """Reads the nodes as another shape: `Person.pets.as_(Dog).guard_dog_level`."""
+        """Reads the nodes as another shape: `p.pets.as_(Dog).guard_dog_level`."""
         iri = getattr(shape, "__iri__", None)
         if not isinstance(iri, str):
             raise QueryError(f"as_() takes a shape class, got {shape!r}")
         return Relation(replace(self._path, cast=iri), self._filter)
 
-    def any(self, condition: MemberCondition) -> Quantifier:
+    def some(self, condition: MemberCondition) -> Quantifier:
         """Whether at least one member meets the condition."""
-        return self._quantified("any", condition, negated=False)
+        return self._quantified("some", condition, negated=False)
 
     def none(self, condition: MemberCondition) -> Quantifier:
         """Whether no member meets the condition."""
         return self._quantified("none", condition, negated=True)
 
-    def all(self, condition: MemberCondition) -> Quantifier:
+    def every(self, condition: MemberCondition) -> Quantifier:
         """Whether every member meets the condition. It holds when there are no members."""
         # "All meet it" is "none does not".
         quantifier = self.none(condition)._quantifier
@@ -138,11 +147,9 @@ class Relation(Symbolic):
 
     def _condition(self, condition: MemberCondition) -> tuple[Predicate, bool]:
         """The condition, and whether it reads another node than the member."""
-        member = None
-        if callable(condition):
-            member = object()
-            condition = condition(Relation(m.Path(self._path.member_shape, member=member)))
-        return condition, m.reads_outer(condition_model(condition), member)
+        member = Relation(m.Path(self._path.member_shape, member=object()))
+        written = condition_on(member, condition)
+        return written, m.reads_outer(condition_model(written), member._path.member)
 
     def _needs_set(self, name: str) -> None:
         if self._path.is_single:
@@ -159,25 +166,26 @@ class Relation(Symbolic):
 
     def where(self, condition: MemberCondition) -> Relation:
         """Reads only the members that meet the condition. For selected and sorted fields."""
+        if not self._path.steps:
+            raise QueryError("to filter the nodes that are read, .select(...).where(...)")
         self._needs_set("where")
         predicate, _ = self._condition(condition)
         return Relation(self._path, filter_on(self._path, self._filter, predicate))
 
     # --- what to read of them
 
-    def select(self, /, *fields: Any, **named: Any) -> Select:
-        """Reads these fields of every member, as an object per member."""
+    def select(self, fields: Any = None, /) -> Select[Any, Any]:
+        """Reads these fields of every member, as an object per member. Without fields it is the
+        path to the members, to go on from: `p.pets.select().limit(2)`."""
         from .select import Select
 
-        return Select._of_relation(self, fields, named)
+        return Select._of_relation(self, fields)
 
-    def select_all(self) -> Select:
+    def select_all(self) -> Select[Any, Any]:
         """Reads every property of the members."""
-        from .select import Select
+        return self.select(registry.shape_info(self._path.member_shape).labels)
 
-        return Select._of_relation(self, registry.shape_info(self._path.member_shape).labels, {})
-
-    def preload(self, component: Preloadable) -> Select:
+    def preload_for(self, component: Preloadable) -> Select[Any, Any]:
         """Reads what a component needs of the members."""
         from .select import preloaded
 
@@ -186,13 +194,6 @@ class Relation(Symbolic):
 
 #: The names shape classes and relations use themselves; properties need others.
 RESERVED = frozenset(name for name in vars(Relation) if not name.startswith("_"))
-
-
-def property_expression(shape: ShapeInfo, label: str) -> object:
-    """What `Person.name` is, for the property with this label."""
-    prop = shape.find(label)
-    assert prop is not None, label
-    return expression_for(m.Path(shape.id).child(prop), None)
 
 
 _BY_TYPE: tuple[tuple[type | tuple[type, ...], type[LiteralExpr]], ...] = (

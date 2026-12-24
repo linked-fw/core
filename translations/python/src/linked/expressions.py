@@ -1,6 +1,6 @@
-"""Expressions: what the attributes of a shape class give, and everything built from them.
+"""Expressions: what the properties of `p` give in `lambda p: ...`, and everything built from them.
 
-Operators and methods never compute; they describe what the store will compute.
+Methods and operators never compute; they describe what the store will compute.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from typing import (
 
 from . import _model as m
 from ._values import LITERAL_TYPES, constant, listed
-from .errors import QueryError
+from .errors import QueryError, refuses_deep
 from .metadata import TYPES
 from .nodes import Node
 from .query_context import Context
@@ -37,12 +37,13 @@ ExprT_co = TypeVar("ExprT_co", bound="LiteralExpr", covariant=True)
 
 if TYPE_CHECKING:
     from .relations import Relation
+    from .shape import Shape
 
     StrLike: TypeAlias = "str | StrExpr | TermExpr"
     NumLike: TypeAlias = "int | float | Decimal | NumExpr | TermExpr"
     DateLike: TypeAlias = "date | DateExpr | TermExpr"
     BoolLike: TypeAlias = "bool | Condition | BoolExpr | TermExpr"
-    NodeLike: TypeAlias = "Node | Context | NodeExpr"
+    NodeLike: TypeAlias = "Node | Context | NodeExpr | type[Shape]"
 
 
 class Symbolic:
@@ -54,8 +55,8 @@ class Symbolic:
     def __bool__(self) -> NoReturn:
         raise QueryError(
             "a condition has no truth value before the query runs. Combine conditions with "
-            "& | ~ and parentheses instead of `and`, `or`, `not`, and write a range as "
-            "(x > 1) & (x < 5) instead of 1 < x < 5"
+            ".and_(), .or_() and .not_() (or & | ~ and parentheses) instead of `and`, `or`, `not`, "
+            "and write a range as p.age.gt(1).and_(p.age.lt(5)) instead of 1 < p.age < 5"
         )
 
     __iter__ = None
@@ -82,12 +83,16 @@ class Symbolic:
 
 PARENTHESES = (
     "& | and ~ combine conditions, and Python applies them before == and <. Put each comparison "
-    'in parentheses: (Person.name == "Moa") & (Person.hobby == "Go")'
+    'in parentheses: (p.name == "Moa") & (p.hobby == "Go")'
 )
 
 
-class Expr(Symbolic):
-    """A value the store works out. Compare it with `==`, `!=` and `.in_()`."""
+#: `str` below, inside a class that has a method of that name.
+_Text: TypeAlias = str
+
+
+class ExpressionNode(Symbolic):
+    """A value the store works out."""
 
     __slots__ = ("_expression", "_filter")
 
@@ -95,7 +100,7 @@ class Expr(Symbolic):
         self._expression = expression
         self._filter = filter_
 
-    def __repr__(self) -> str:
+    def __repr__(self) -> _Text:
         what = self._expression.path if isinstance(self._expression, m.PathValue) else "..."
         return f"<{type(self).__name__} {what}>"
 
@@ -108,26 +113,36 @@ class Expr(Symbolic):
     def __ne__(self, other: object) -> Condition:  # type: ignore[override]
         return self._compare("!=", other)
 
-    def _compare(self, operator_: str, other: object) -> Condition:
+    def equals(self, other: Any) -> Condition:
+        """Whether the value is this one. The same as `==`."""
+        return self._compare("=", other)
+
+    def not_equals(self, other: Any) -> Condition:
+        """Whether the value is another one. The same as `!=`."""
+        return self._compare("!=", other)
+
+    def _compare(self, operator_: _Text, other: object) -> Condition:
         if other is None:
-            raise QueryError("a comparison with None means nothing in a query; use .is_missing()")
+            raise QueryError(
+                "a comparison with None means nothing in a query; use .is_not_defined()"
+            )
         return Condition(self._call(operator_, other))
 
-    def _call(self, name: str, *args: object) -> m.Call:
+    def _call(self, name: _Text, *args: object) -> m.Call:
         if isinstance(self._expression, m.PathValue) and any(map(_is_size, args)):
             # Core writes the relation itself here, without the count.
             raise QueryError(
                 "a property cannot be combined with a .size() on its right; put the .size() first: "
-                "Person.friends.size() > Person.age"
+                "p.friends.size().gt(p.age)"
             )
         return m.Call(name, (operand(self), *map(operand, args)))
 
-    def in_(self, values: Iterable[Any]) -> Condition:
+    def one_of(self, values: Iterable[Any]) -> Condition:
         """Whether the value is one of these."""
         self._refuse_size_in()
         return Condition(m.Membership(operand(self), _operands(values), negated=False))
 
-    def not_in(self, values: Iterable[Any]) -> Condition:
+    def not_one_of(self, values: Iterable[Any]) -> Condition:
         """Whether the value is none of these."""
         self._refuse_size_in()
         return Condition(m.Membership(operand(self), _operands(values), negated=True))
@@ -135,17 +150,17 @@ class Expr(Symbolic):
     def _refuse_size_in(self) -> None:
         if _is_size(self):
             # Core writes the relation itself here, without the count.
-            raise QueryError("a .size() has no in_(); write (size == 1) | (size == 2)")
+            raise QueryError("a .size() has no one_of(); write size.equals(1).or_(size.equals(2))")
 
     def is_defined(self) -> Condition:
         """Whether there is a value."""
         return Condition(self._call("BOUND"))
 
-    def is_missing(self) -> Condition:
+    def is_not_defined(self) -> Condition:
         """Whether there is no value."""
         return ~self.is_defined()
 
-    def to_str(self) -> StrExpr:
+    def str(self) -> StrExpr:
         """The value as text; for a node its IRI."""
         return StrExpr(self._call("STR"))
 
@@ -160,7 +175,7 @@ class Expr(Symbolic):
         return NumExpr(self._call("count"))
 
     def __contains__(self, item: object) -> NoReturn:
-        raise QueryError("`in` does not work on an expression; use .contains() or .in_()")
+        raise QueryError("`in` does not work on an expression; use .contains() or .one_of()")
 
 
 # No class below is the base of another one that queries meet: Python would ask the subclass
@@ -168,18 +183,26 @@ class Expr(Symbolic):
 # of the query as written.
 
 
-class NodeExpr(Expr):
-    """A node: the subject (`Person.id`), or what a relation leads to (`Person.friends.id`)."""
+class NodeExpr(ExpressionNode):
+    """A node: the one that is read (`p.id`), or what a relation leads to (`p.friends.id`)."""
 
     __slots__ = ()
 
-    def in_(self, values: Iterable[NodeLike]) -> Condition:
-        self._refuse_set("in_()")
-        return super().in_(values)
+    def one_of(self, values: Iterable[NodeLike]) -> Condition:
+        self._refuse_set("one_of()")
+        return super().one_of(values)
 
-    def not_in(self, values: Iterable[NodeLike]) -> Condition:
-        self._refuse_set("not_in()")
-        return super().not_in(values)
+    def not_one_of(self, values: Iterable[NodeLike]) -> Condition:
+        self._refuse_set("not_one_of()")
+        return super().not_one_of(values)
+
+    def equals(self, other: NodeLike) -> Predicate:  # type: ignore[override]
+        """Whether it is this node; of several nodes, whether one of them is."""
+        return self == other
+
+    def not_equals(self, other: NodeLike) -> Predicate:  # type: ignore[override]
+        """Whether it is another node; of several nodes, whether none of them is this one."""
+        return self != other
 
     @overload  # type: ignore[override]
     def __eq__(self, other: NodeLike) -> Predicate: ...  # type: ignore[overload-overlap]
@@ -220,14 +243,14 @@ class NodeExpr(Expr):
         if isinstance(value, m.PathValue) and not value.path.is_single:
             raise QueryError(
                 f"{value.path} holds several nodes, so {what} has no single answer; ask it of the "
-                f"members with .any(), .all() or .none()"
+                f"members with .some(), .every() or .none()"
             )
 
 
 #: What a developer calls the functions a node has.
 _IN_WORDS = {
     "BOUND": "is_defined()",
-    "STR": "to_str()",
+    "STR": "str()",
     "isIRI": "is_iri()",
     "isBlank": "is_blank()",
     "count": "count_distinct()",
@@ -240,12 +263,12 @@ def _node_operand(value: object, *, literal: object = False) -> m.Expression:
     if literal or isinstance(value, (Node, Context, NodeExpr, Relation, TermExpr)):
         return operand(value)
     if value is None:
-        raise QueryError("a comparison with None means nothing in a query; use .is_missing()")
+        raise QueryError("a comparison with None means nothing in a query; use .is_not_defined()")
     hint = f"; write Node({value!r})" if isinstance(value, str) else ""
     raise QueryError(f"a node is compared with a node, not with {value!r}{hint}")
 
 
-class LiteralExpr(Expr):
+class LiteralExpr(ExpressionNode):
     """A literal of any type. `StrExpr`, `NumExpr`, `DateExpr` and `Condition` know more."""
 
     __slots__ = ()
@@ -262,7 +285,23 @@ class LiteralExpr(Expr):
     def __ge__(self, other: Any) -> Condition:
         return self._compare(">=", other)
 
-    def default(self, value: Any) -> Self:
+    def lt(self, other: Any) -> Condition:
+        """Whether the value is less. The same as `<`."""
+        return self._compare("<", other)
+
+    def lte(self, other: Any) -> Condition:
+        """Whether the value is less or equal. The same as `<=`."""
+        return self._compare("<=", other)
+
+    def gt(self, other: Any) -> Condition:
+        """Whether the value is greater. The same as `>`."""
+        return self._compare(">", other)
+
+    def gte(self, other: Any) -> Condition:
+        """Whether the value is greater or equal. The same as `>=`."""
+        return self._compare(">=", other)
+
+    def default_to(self, value: Any) -> Self:
         """This value, or another when there is none."""
         return type(self)(self._call("COALESCE", value))
 
@@ -281,7 +320,7 @@ class LiteralExpr(Expr):
     def datatype(self) -> NodeExpr:
         return NodeExpr(self._call("DATATYPE"))
 
-    def to_iri(self) -> NodeExpr:
+    def iri(self) -> NodeExpr:
         """The node whose IRI this text is."""
         return NodeExpr(self._call("IRI"))
 
@@ -301,7 +340,8 @@ class LiteralExpr(Expr):
         return StrExpr(self._call("SHA512"))
 
     def where(self, condition: Callable[[Self], Predicate]) -> Self:
-        """Reads the value only when it meets a condition: `.where(lambda hobby: hobby == "Go")`.
+        """Reads the value only when it meets a condition:
+        `p.hobby.where(lambda hobby: hobby.equals("Go"))`.
 
         For selected and sorted fields. The condition can only compare the value itself.
         """
@@ -311,7 +351,7 @@ class LiteralExpr(Expr):
 def _filtered_literal(value: Any, condition: Callable[[Any], Predicate]) -> Any:
     path = path_of(value)
     member = MemberLiteral(m.PathValue(m.Path(path.root)))
-    return type(value)(value._expression, filter_on(path, None, condition(member)))
+    return type(value)(value._expression, filter_on(path, None, condition_on(member, condition)))
 
 
 class TermExpr(LiteralExpr):
@@ -327,7 +367,7 @@ class MemberLiteral(LiteralExpr):
 
     def _call(self, name: str, *args: object) -> m.Call:
         if name != "=":
-            raise QueryError(".where() on a literal takes only `==` comparisons of the value")
+            raise QueryError(".where() on a literal takes only .equals() of the value")
         return super()._call(name, *args)
 
 
@@ -344,9 +384,15 @@ class StrExpr(LiteralExpr):
         def __le__(self, other: StrLike) -> Condition: ...
         def __gt__(self, other: StrLike) -> Condition: ...
         def __ge__(self, other: StrLike) -> Condition: ...
-        def in_(self, values: Iterable[StrLike]) -> Condition: ...
-        def not_in(self, values: Iterable[StrLike]) -> Condition: ...
-        def default(self, value: StrLike) -> Self: ...
+        def equals(self, other: StrLike) -> Condition: ...
+        def not_equals(self, other: StrLike) -> Condition: ...
+        def lt(self, other: StrLike) -> Condition: ...
+        def lte(self, other: StrLike) -> Condition: ...
+        def gt(self, other: StrLike) -> Condition: ...
+        def gte(self, other: StrLike) -> Condition: ...
+        def one_of(self, values: Iterable[StrLike]) -> Condition: ...
+        def not_one_of(self, values: Iterable[StrLike]) -> Condition: ...
+        def default_to(self, value: StrLike) -> Self: ...
 
     def __add__(self, other: StrLike) -> StrExpr:
         return self.concat(other)
@@ -360,10 +406,10 @@ class StrExpr(LiteralExpr):
     def contains(self, text: StrLike) -> Condition:
         return Condition(self._call("CONTAINS", text))
 
-    def startswith(self, text: StrLike) -> Condition:
+    def starts_with(self, text: StrLike) -> Condition:
         return Condition(self._call("STRSTARTS", text))
 
-    def endswith(self, text: StrLike) -> Condition:
+    def ends_with(self, text: StrLike) -> Condition:
         return Condition(self._call("STRENDS", text))
 
     def matches(self, pattern: str, flags: str = "") -> Condition:
@@ -386,13 +432,13 @@ class StrExpr(LiteralExpr):
         """What stands after the first occurrence of `text`."""
         return StrExpr(self._call("STRAFTER", text))
 
-    def upper(self) -> StrExpr:
+    def ucase(self) -> StrExpr:
         return StrExpr(self._call("UCASE"))
 
-    def lower(self) -> StrExpr:
+    def lcase(self) -> StrExpr:
         return StrExpr(self._call("LCASE"))
 
-    def length(self) -> NumExpr:
+    def strlen(self) -> NumExpr:
         return NumExpr(self._call("STRLEN"))
 
     def encode_for_uri(self) -> StrExpr:
@@ -430,9 +476,15 @@ class NumExpr(LiteralExpr):
         def __le__(self, other: NumLike) -> Condition: ...
         def __gt__(self, other: NumLike) -> Condition: ...
         def __ge__(self, other: NumLike) -> Condition: ...
-        def in_(self, values: Iterable[NumLike]) -> Condition: ...
-        def not_in(self, values: Iterable[NumLike]) -> Condition: ...
-        def default(self, value: NumLike) -> Self: ...
+        def equals(self, other: NumLike) -> Condition: ...
+        def not_equals(self, other: NumLike) -> Condition: ...
+        def lt(self, other: NumLike) -> Condition: ...
+        def lte(self, other: NumLike) -> Condition: ...
+        def gt(self, other: NumLike) -> Condition: ...
+        def gte(self, other: NumLike) -> Condition: ...
+        def one_of(self, values: Iterable[NumLike]) -> Condition: ...
+        def not_one_of(self, values: Iterable[NumLike]) -> Condition: ...
+        def default_to(self, value: NumLike) -> Self: ...
 
     def __add__(self, other: NumLike) -> NumExpr:
         return NumExpr(self._call("+", other))
@@ -451,6 +503,10 @@ class NumExpr(LiteralExpr):
     __rmul__ = __mul__
 
     def __pow__(self, exponent: int) -> NumExpr:
+        """The same as `.power()`."""
+        return self.power(exponent)
+
+    def power(self, exponent: int) -> NumExpr:
         """The value multiplied by itself; the exponent is a whole number from 1 to 20."""
         if not isinstance(exponent, int) or not 1 <= exponent <= 20:
             raise QueryError(f"the exponent must be a whole number from 1 to 20, got {exponent!r}")
@@ -459,7 +515,23 @@ class NumExpr(LiteralExpr):
         return reduce(operator.mul, [self] * (exponent - 1), NumExpr(operand(self)))
 
     def __abs__(self) -> NumExpr:
-        return NumExpr(self._call("ABS"))
+        return self.abs()
+
+    def plus(self, other: NumLike) -> NumExpr:
+        """The same as `+`."""
+        return self + other
+
+    def minus(self, other: NumLike) -> NumExpr:
+        """The same as `-`."""
+        return self - other
+
+    def times(self, other: NumLike) -> NumExpr:
+        """The same as `*`."""
+        return self * other
+
+    def divide(self, other: NumLike) -> NumExpr:
+        """The same as `/`."""
+        return self / other
 
     def abs(self) -> NumExpr:
         return NumExpr(self._call("ABS"))
@@ -487,47 +559,45 @@ class DateExpr(LiteralExpr):
         def __le__(self, other: DateLike) -> Condition: ...
         def __gt__(self, other: DateLike) -> Condition: ...
         def __ge__(self, other: DateLike) -> Condition: ...
-        def in_(self, values: Iterable[DateLike]) -> Condition: ...
-        def not_in(self, values: Iterable[DateLike]) -> Condition: ...
-        def default(self, value: DateLike) -> Self: ...
+        def equals(self, other: DateLike) -> Condition: ...
+        def not_equals(self, other: DateLike) -> Condition: ...
+        def lt(self, other: DateLike) -> Condition: ...
+        def lte(self, other: DateLike) -> Condition: ...
+        def gt(self, other: DateLike) -> Condition: ...
+        def gte(self, other: DateLike) -> Condition: ...
+        def one_of(self, values: Iterable[DateLike]) -> Condition: ...
+        def not_one_of(self, values: Iterable[DateLike]) -> Condition: ...
+        def default_to(self, value: DateLike) -> Self: ...
 
-    @property
     def year(self) -> NumExpr:
         return NumExpr(self._call("YEAR"))
 
-    @property
     def month(self) -> NumExpr:
         return NumExpr(self._call("MONTH"))
 
-    @property
     def day(self) -> NumExpr:
         return NumExpr(self._call("DAY"))
 
-    @property
-    def hour(self) -> NumExpr:
+    def hours(self) -> NumExpr:
         return NumExpr(self._call("HOURS"))
 
-    @property
-    def minute(self) -> NumExpr:
+    def minutes(self) -> NumExpr:
         return NumExpr(self._call("MINUTES"))
 
-    @property
-    def second(self) -> NumExpr:
+    def seconds(self) -> NumExpr:
         return NumExpr(self._call("SECONDS"))
 
-    @property
     def timezone(self) -> TermExpr:
         """The offset from UTC as a duration."""
         return TermExpr(self._call("TIMEZONE"))
 
-    @property
     def tz(self) -> StrExpr:
         """The offset from UTC as written: `"Z"`, `"+02:00"` or `""`."""
         return StrExpr(self._call("TZ"))
 
 
 class _TruthExpr(LiteralExpr):
-    """What `&`, `|` and `~` combine."""
+    """What `.and_()`, `.or_()` and `.not_()` combine."""
 
     __slots__ = ()
 
@@ -535,6 +605,8 @@ class _TruthExpr(LiteralExpr):
 
         def __eq__(self, other: BoolLike) -> Condition: ...  # type: ignore[override]
         def __ne__(self, other: BoolLike) -> Condition: ...  # type: ignore[override]
+        def equals(self, other: BoolLike) -> Condition: ...
+        def not_equals(self, other: BoolLike) -> Condition: ...
 
     # A condition on members is written first, whatever side it stands on.
 
@@ -559,21 +631,37 @@ class _TruthExpr(LiteralExpr):
     def __invert__(self) -> Condition:
         return Condition(m.Not(operand(self)))
 
+    @overload
+    def and_(self, other: Quantifier) -> Quantifier: ...
+    @overload
+    def and_(self, other: Condition | BoolExpr) -> Condition: ...
+    def and_(self, other: Any) -> Any:
+        """Whether both hold. The same as `&`."""
+        return self & other
+
+    @overload
+    def or_(self, other: Quantifier) -> Quantifier: ...
+    @overload
+    def or_(self, other: Condition | BoolExpr) -> Condition: ...
+    def or_(self, other: Any) -> Any:
+        """Whether one of the two holds. The same as `|`."""
+        return self | other
+
+    def not_(self) -> Condition:
+        """Whether it does not hold. The same as `~`."""
+        return ~self
+
 
 class Condition(_TruthExpr):
-    """True or false. Combine conditions with `&`, `|` and `~`."""
+    """True or false. Combine conditions with `.and_()`, `.or_()` and `.not_()`."""
 
     __slots__ = ()
 
 
 class BoolExpr(_TruthExpr):
-    """A boolean property. Inside `&`, `|` and `~` it is a condition by itself."""
+    """A boolean property. Inside `.and_()`, `.or_()` and `.not_()` it is a condition by itself."""
 
     __slots__ = ()
-
-    def is_(self, value: bool) -> Condition:
-        """The same as `== value`, for linters that object to comparing with `True`."""
-        return self == value
 
 
 def _right_condition(left: _TruthExpr, other: object) -> m.Expression:
@@ -585,7 +673,7 @@ def _right_condition(left: _TruthExpr, other: object) -> m.Expression:
     return operand(other)
 
 
-def _is_property(value: Expr) -> bool:
+def _is_property(value: ExpressionNode) -> bool:
     return isinstance(value._expression, m.PathValue)
 
 
@@ -597,14 +685,14 @@ def _refuse_property(value: object) -> None:
         case m.PathValue(path):
             name = path.in_python()
         case m.ContextRef(context, label):
-            name = f"context({context!r})[... {label}]"
+            name = f"get_query_context({context!r}, ...).{label}"
         case _:
             return
-    raise QueryError(f"{name} alone is no condition here; write ({name} == True) or .is_(True)")
+    raise QueryError(f"{name} alone is no condition here; write {name}.equals(True)")
 
 
 class Quantifier(Symbolic):
-    """A condition on the members of a relation. Combine it with `&`, `|` and `~`."""
+    """A condition on the members of a relation, combined with others as any condition."""
 
     __slots__ = ("_quantifier",)
 
@@ -622,11 +710,23 @@ class Quantifier(Symbolic):
         assert isinstance(negated, m.Quantifier)
         return Quantifier(negated)
 
+    def and_(self, other: Predicate) -> Quantifier:
+        """Whether both hold. The same as `&`."""
+        return self & other
+
+    def or_(self, other: Predicate) -> Quantifier:
+        """Whether one of the two holds. The same as `|`."""
+        return self | other
+
+    def not_(self) -> Quantifier:
+        """Whether it does not hold. The same as `~`."""
+        return ~self
+
 
 class LiteralSet(Symbolic, Generic[ExprT_co]):
     """A property with several literal values.
 
-    `== value` holds when one of the values is equal.
+    `.equals(value)` holds when one of the values is equal.
     """
 
     __slots__ = ("_expression", "_filter", "_member")
@@ -648,10 +748,18 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
     __hash__ = object.__hash__
 
     def __eq__(self, other: object) -> Condition:  # type: ignore[override]
-        return self._one() == other
+        return self._one()._compare("=", other)
 
     def __ne__(self, other: object) -> Condition:  # type: ignore[override]
         return ~(self == other)
+
+    def equals(self, other: Any) -> Condition:
+        """Whether one of the values is this one. The same as `==`."""
+        return self._one()._compare("=", other)
+
+    def not_equals(self, other: Any) -> Condition:
+        """Whether none of the values is this one. The same as `!=`."""
+        return ~self._one()._compare("=", other)
 
     def _one(self) -> LiteralExpr:
         return self._member(operand(self))
@@ -665,7 +773,7 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
         if isinstance(self._expression, m.ContextRef):
             # Core reads the values of the queried node here, not those of the context.
             raise QueryError(
-                f"the values read of a context have no .{what}(); compare them with =="
+                f"the values read of a context have no .{what}(); compare them with .equals()"
             )
 
     def min(self) -> ExprT_co:
@@ -677,16 +785,18 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
         return self._one().max()  # type: ignore[return-value]
 
     def where(self, condition: Callable[[ExprT_co], Predicate]) -> Self:
-        """Reads only the values that meet a condition: `.where(lambda tag: tag == "x")`."""
+        """Reads only the values that meet a condition:
+        `p.tags.where(lambda tag: tag.equals("x"))`."""
         filtered = _filtered_literal(self, condition)
         filtered._member = self._member
         return filtered  # type: ignore[no-any-return]
 
     def _refuse(self, what: str) -> NoReturn:
         raise QueryError(
-            f"{self!r} holds several values and has no {what}; it can be selected, "
-            "compared with ==, and has .size(), .min(), .max() and .where(). For values reached "
-            "through a relation, put the condition on its members with .any() or .all()"
+            f"{self!r} holds several values and has no {what}; "
+            "it can be selected, compared with .equals(), and has .size(), .min(), .max() and "
+            ".where(). For values reached "
+            "through a relation, put the condition on its members with .some() or .every()"
         )
 
     if not TYPE_CHECKING:
@@ -701,7 +811,7 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
 
     __lt__ = __le__ = __gt__ = __ge__ = _refuse_order
 
-    __contains__ = Expr.__contains__
+    __contains__ = ExpressionNode.__contains__
 
 
 class ListExpr(Symbolic):
@@ -750,23 +860,23 @@ def path_of(value: object) -> m.Path:
 
 
 def _is_expression(value: object) -> bool:
-    return isinstance(value, (Expr, LiteralSet, ListExpr))
+    return isinstance(value, (ExpressionNode, LiteralSet, ListExpr))
 
 
 def operand(value: object) -> m.Expression:
     """A value as part of an expression."""
     from .relations import Relation
 
-    if isinstance(value, (Expr, LiteralSet, Relation)):
+    if isinstance(value, (ExpressionNode, LiteralSet, Relation)):
         if value._filter is not None and _is_size(value):
             raise QueryError(
                 "a count in a condition or computation would leave out the .where() before "
-                ".size(); ask for the members with .any(condition) instead"
+                ".size(); ask for the members with .some(lambda member: ...) instead"
             )
         if value._filter is not None:
             raise QueryError(
                 "a filter with .where() works in selected and sorted fields only; "
-                "in a condition use .any(condition)"
+                "in a condition use .some(lambda member: ...)"
             )
         return m.PathValue(value._path) if isinstance(value, Relation) else value._expression
     if isinstance(value, Node):
@@ -780,19 +890,25 @@ def operand(value: object) -> m.Expression:
     if isinstance(value, ListExpr):
         value._refuse()
     if value is None:
-        raise QueryError("None is no value in an expression; use .is_missing() or .default()")
+        raise QueryError(
+            "None is no value in an expression; use .is_not_defined() or .default_to()"
+        )
     if isinstance(value, type):
-        name = value.__name__
-        raise QueryError(f"{name} is a class; for the node itself use {name}.id")
+        raise QueryError(
+            f"{value.__name__} is a class; the node that is read is the parameter of the function, "
+            "the p in lambda p: ..."
+        )
     raise QueryError(f"{value!r} cannot be used in a query")
 
 
 def _operands(values: Iterable[object]) -> tuple[m.Expression, ...]:
     if isinstance(values, str):
-        raise QueryError(f"in_() takes a list of values, got the string {values!r}")
+        raise QueryError(f"one_of() takes a list of values, got the string {values!r}")
     values = listed(values)
     if any(map(_is_size, values)):
-        raise QueryError("in_() cannot have a .size() among its values; compare it with ==")
+        raise QueryError(
+            "one_of() cannot have a .size() among its values; compare it with .equals()"
+        )
     return tuple(map(operand, values))
 
 
@@ -803,7 +919,9 @@ def condition_model(value: object) -> m.Condition:
     _refuse_property(value)
     if isinstance(value, (Condition, TermExpr)):
         return operand(value)
-    raise QueryError(f"a condition is needed here, such as Person.name == 'Moa'; got {value!r}")
+    if callable(value) and not isinstance(value, type):
+        raise QueryError("the function gives a function; it gives a condition on its parameter")
+    raise QueryError(f"a condition is needed here, such as p.name.equals('Moa'); got {value!r}")
 
 
 def _is_size(value: object) -> bool:
@@ -822,12 +940,26 @@ def size_of(value: LiteralSet[Any] | Relation) -> NumExpr:
     return NumExpr(m.Call("count", (m.PathValue(path),)), filter_, "size")
 
 
+@refuses_deep
+def condition_on(member: Any, function: object) -> Predicate:
+    """What a function says of a member; the one form a condition is written in."""
+    if not callable(function) or isinstance(function, type):
+        raise QueryError(
+            "a condition is written as a function: lambda p: p.name.equals('Moa'); "
+            f"got {function!r}"
+        )
+    condition: Any = function(member)
+    condition_model(condition)
+    given: Predicate = condition
+    return given
+
+
 def filter_on(path: m.Path, existing: m.Filter | None, condition: Predicate) -> m.Filter:
     """A filter on the values a path ends in."""
     if existing is not None:
         raise QueryError(
             "a path can hold one .where(); put the second condition on the members with "
-            ".any() or .all() inside the first, or in a nested .select()"
+            ".some() or .every() inside the first, or in a nested .select()"
         )
     model = condition_model(condition)
     return m.Filter(len(path.steps) - 1, model, path.cast).rooted_on(path)

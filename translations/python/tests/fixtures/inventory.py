@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from linked import One, Package, Shape, prop
+from linked import One, Package, Shape, literal_property
 
 from .field_notes import field
 
@@ -10,4 +10,4 @@ __linked_package__ = Package("acme.inventory", base_uri="https://acme.example.or
 
 
 class Part(Shape):
-    sku: One[str] = prop(field.sku)
+    sku: One[str] = literal_property(path=field.sku)

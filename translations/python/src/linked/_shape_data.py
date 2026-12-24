@@ -11,7 +11,8 @@ from .errors import ShapeError
 from .lists import rdf_list
 from .metadata import PropertyInfo, ShapeInfo
 from .metamodel import NodeShape, PathList, PathNode, PropertyShape
-from .nodes import Node, rdf
+from .nodes import Node
+from .ontologies import rdf
 from .paths import Path, PathOperation
 from .shape import Shape, ShapeMeta
 
@@ -76,7 +77,7 @@ def _property(shape: ShapeInfo, prop: PropertyInfo) -> Any:
         display_rank=prop.display_rank,
         display_hidden=prop.display_hidden,
         class_=prop.class_,
-        one_of=prop.in_,
+        in_=prop.in_,
         equals_constraint=prop.equals,
         disjoint=prop.disjoint,
         less_than=prop.less_than,
@@ -89,7 +90,7 @@ def _property(shape: ShapeInfo, prop: PropertyInfo) -> Any:
         max_length=prop.max_length,
         pattern=prop.pattern_source,
         has_value=prop.has_value,
-        default_value=prop.default,
+        default_value=prop.default_value,
         value_shape=_node(prop.value_shape),
         contains=prop.contains or None,
         flags=prop.flags or None,

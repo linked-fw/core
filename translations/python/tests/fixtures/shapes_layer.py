@@ -20,12 +20,12 @@ from linked import (
     Shape,
     ShapeInfo,
     disallowed,
+    literal_property,
+    object_property,
     paths,
-    prop,
     registry,
-    sh,
-    xsd,
 )
+from linked.ontologies import shacl, xsd
 
 from .field_notes import (
     Article,
@@ -45,29 +45,29 @@ ACME = Package("acme.inventory", base_uri="https://acme.example.org/")
 
 
 class SubTopic(Topic):
-    scope: One[str] = prop(field.scope)
+    scope: One[str] = literal_property(path=field.scope)
 
 
 class IndexCard(Shape, target_class=field.Trail):
-    heading: One[str] = prop(field.heading)
+    heading: One[str] = literal_property(path=field.heading)
 
 
 class Trail(Shape, target_class=field.Trail):
-    iri: One[str] = prop("https://example.org/field/iri")
-    prefixed: One[str] = prop("field:prefixed")
-    sequence: Many[str] = prop("field:a/field:b")
-    sequence_list: Many[str] = prop([field.a, field.b, field.c])
-    alternative: Many[str] = prop("field:a|field:b/field:c")
-    previous: Many[Trail] = prop("^field:next")
-    zero_or_more: Many[Trail] = prop("field:next*")
-    one_or_more: Many[Trail] = prop("field:next+")
-    zero_or_one: Many[Trail] = prop("field:next?")
-    grouped: Many[str] = prop("(field:a|^field:b)/<https://example.org/field/c>+")
-    structured: Many[str] = prop(
-        paths.alt(paths.inverse(field.a), paths.zero_or_one(paths.seq(field.b, field.c)))
+    iri: One[str] = literal_property(path="https://example.org/field/iri")
+    prefixed: One[str] = literal_property(path="field:prefixed")
+    sequence: Many[str] = literal_property(path="field:a/field:b")
+    sequence_list: Many[str] = literal_property(path=[field.a, field.b, field.c])
+    alternative: Many[str] = literal_property(path="field:a|field:b/field:c")
+    previous: Many[Trail] = object_property(path="^field:next")
+    zero_or_more: Many[Trail] = object_property(path="field:next*")
+    one_or_more: Many[Trail] = object_property(path="field:next+")
+    zero_or_one: Many[Trail] = object_property(path="field:next?")
+    grouped: Many[str] = literal_property(path="(field:a|^field:b)/<https://example.org/field/c>+")
+    structured: Many[str] = literal_property(
+        path=paths.alt(paths.inverse(field.a), paths.zero_or_one(paths.seq(field.b, field.c)))
     )
-    single: Many[str] = prop(paths.seq(field.single), equals=field.iri)
-    stops: Many[Trail] = prop([field.stage, field.stop], owned=True)
+    single: Many[str] = literal_property(path=paths.seq(field.single), equals=field.iri)
+    stops: Many[Trail] = object_property(path=[field.stage, field.stop], contains=True)
 
 
 class Specimen(
@@ -75,49 +75,59 @@ class Specimen(
     target_class=field.Specimen,
     description='Line one.\nA "quoted" word, a back\\slash, a\ttab: é ☕ 🎉',
 ):
-    amount: Many[Decimal | float] = prop(
-        field.amount, datatype=xsd.decimal, min_inclusive=-0.5, max_exclusive=1e21, default=1e-7
+    amount: Many[Decimal | float] = literal_property(
+        path=field.amount,
+        datatype=xsd.decimal,
+        min_inclusive=-0.5,
+        max_exclusive=1e21,
+        default_value=1e-7,
     )
-    levels: Many[int | float] = prop(
-        field.level, datatype=xsd.integer, in_=[3, 1, 2.5], has_value=3
+    levels: Many[int | float] = literal_property(
+        path=field.level, datatype=xsd.integer, in_=[3, 1, 2.5], has_value=3
     )
-    active: One[bool] = prop(field.active, default=False, has_value=True)
-    seen_on: One[date] = prop(field.seenOn, default=date(2024, 2, 29))
-    opens_at: One[str] = prop(field.opensAt, datatype=xsd.time, default="09:30:00")
-    marks: Many[str] = prop(field.mark, in_=["b", "a", "b", "", field.Mark, True])
-    code: Many[str] = prop(
-        field.code, pattern=r'^\d+\/"[\\w]"$', order=0, display_rank=2, display_hidden=False
+    active: One[bool] = literal_property(path=field.active, default_value=False, has_value=True)
+    seen_on: One[date] = literal_property(path=field.seenOn, default_value=date(2024, 2, 29))
+    opens_at: One[str] = literal_property(
+        path=field.opensAt, datatype=xsd.time, default_value="09:30:00"
     )
-    habitats: Many[Node] = prop(
-        field.habitat, node_kind=sh.BlankNode, class_=field.Habitat, min_count=0
+    marks: Many[str] = literal_property(path=field.mark, in_=["b", "a", "b", "", field.Mark, True])
+    code: Many[str] = literal_property(
+        path=field.code, pattern=r'^\d+\/"[\\w]"$', order=0, display_rank=2, display_hidden=False
     )
-    awkward: Many[Node] = prop(
-        field["a/b"], has_value=field["ends-with."], default=Node(str(field))
+    habitats: Many[Node] = object_property(
+        path=field.habitat, node_kind=shacl.BlankNode, class_=field.Habitat, min_count=0
+    )
+    awkward: Many[Node] = object_property(
+        path=field["a/b"],
+        has_value=field["ends-with."],
+        default_value=Node("https://example.org/field/"),
     )
 
 
 class Crate(Shape, package=ACME):
-    lids: Many[Crate] = prop(field.lid, owned=True)
+    lids: Many[Crate] = object_property(path=field.lid, contains=True)
 
 
 class Patterns(Shape, target_class=field.Patterns):
-    slash: Many[str] = prop(field.slash, pattern="^a/b$")
-    slash_escaped: Many[str] = prop(field.slashEscaped, pattern=r"^a\/b$")
-    slash_in_class: Many[str] = prop(field.slashInClass, pattern=r"[[/\]/]/\[/")
-    line_ends: Many[str] = prop(field.lineEnds, pattern="a\nb\r[\n]\u2028\u2029\t")
-    line_end_escaped: Many[str] = prop(field.lineEndEscaped, pattern="a\\\nb\\\\\n")
-    empty: Many[str] = prop(field.empty, pattern="")
+    slash: Many[str] = literal_property(path=field.slash, pattern="^a/b$")
+    slash_escaped: Many[str] = literal_property(path=field.slashEscaped, pattern=r"^a\/b$")
+    slash_in_class: Many[str] = literal_property(path=field.slashInClass, pattern=r"[[/\]/]/\[/")
+    line_ends: Many[str] = literal_property(path=field.lineEnds, pattern="a\nb\r[\n]\u2028\u2029\t")
+    line_end_escaped: Many[str] = literal_property(
+        path=field.lineEndEscaped, pattern="a\\\nb\\\\\n"
+    )
+    empty: Many[str] = literal_property(path=field.empty, pattern="")
 
 
 class Unsealed(Shape, target_class=field.Unsealed):
-    stated: Many[str] = prop(field.stated, max_count=3)
-    unlimited: Many[str] = prop(field.unlimited)
-    listed: Ordered[str] = prop(field.listed)
-    narrowed: Many[str] = prop(field.narrowed, max_count=2)
+    stated: Many[str] = literal_property(path=field.stated, max_count=3)
+    unlimited: Many[str] = literal_property(path=field.unlimited)
+    listed: Ordered[str] = literal_property(path=field.listed)
+    narrowed: Many[str] = literal_property(path=field.narrowed, max_count=2)
 
 
 class HalfSealed(Unsealed, target_class=field.HalfSealed):
-    narrowed: Many[str] = prop(field.narrowed, max_length=9)
+    narrowed: Many[str] = literal_property(path=field.narrowed, max_length=9)
 
 
 with warnings.catch_warnings():
@@ -131,7 +141,7 @@ with warnings.catch_warnings():
 
 
 class Restated(Unsealed, target_class=field.Restated):
-    unlimited: Many[str] = prop(max_count=5)
+    unlimited: Many[str] = literal_property(max_count=5)
 
 
 class Resealed(Restated, target_class=field.Resealed):
@@ -139,13 +149,13 @@ class Resealed(Restated, target_class=field.Resealed):
 
 
 class Reopened(Sealed, target_class=field.Reopened):
-    stated: Many[str] = prop(max_length=4)
+    stated: Many[str] = literal_property(max_length=4)
 
 
 class Blank(Shape, target_class=field.Blank, description=""):
-    defaults: Many[str] = prop(field.defaults, default="")
-    has: Many[str] = prop(field.has, has_value="")
-    texts: Many[str] = prop(field.texts, name="", description="")
+    defaults: Many[str] = literal_property(path=field.defaults, default_value="")
+    has: Many[str] = literal_property(path=field.has, has_value="")
+    texts: Many[str] = literal_property(path=field.texts, name="", description="")
 
 
 class Clash(Shape, name="Section.subsections.singleOwner", target_class=field.Clash):
@@ -167,7 +177,7 @@ Extended = replace(
     target_subjects_of=(field.extends, field.code),
     deactivated=False,
     message=("Not an extended entry", 'Zie de "regels"'),
-    severity=sh.Warning,
+    severity=shacl.Warning,
     and_shapes=(Topic.__iri__, Entry.__iri__),
     xone_shapes=(Section.__iri__,),
     not_shape=Route.__iri__,
@@ -176,7 +186,7 @@ Extended = replace(
             id="https://linked.cm/shape/field-notes/Extended.summary",
             label="summary",
             path=field.summary,
-            node_kind=sh.Literal,
+            node_kind=shacl.Literal,
             min_count=0,
             language_in=("nl", "en-GB"),
             unique_lang=True,
@@ -185,7 +195,7 @@ Extended = replace(
             pattern_flags="i",
             deactivated=True,
             message=("No summary",),
-            severity=sh.Info,
+            severity=shacl.Info,
             qualified_min_count=1,
             properties=("https://linked.cm/shape/field-notes/Entry.code",),
         ),

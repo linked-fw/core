@@ -7,7 +7,14 @@ from typing import Any
 
 from fixtures.field_notes import Route
 from fixtures.shapes_layer import SHAPES
-from linked import Node, PropertyInfo, Shape, metamodel, named_graphs, rdf_list
+from linked import (
+    Node,
+    PropertyInfo,
+    Shape,
+    metamodel,
+    named_graphs,
+    rdf_list,
+)
 from linked import _model as m
 from linked._data import read_data
 from linked._shape_data import info_of, shape_data

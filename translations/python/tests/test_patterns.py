@@ -6,10 +6,21 @@ from typing import Any
 
 import pytest
 
+from fixtures import node
 from fixtures.field_notes import Topic, field
-from linked import Many, Node, One, Shape, ValidationError, prop, sh, shapes_to_turtle, xsd
+from linked import (
+    Many,
+    Node,
+    One,
+    Shape,
+    ValidationError,
+    linked_property,
+    literal_property,
+    shapes_to_turtle,
+)
 from linked._patterns import matches
 from linked.errors import ShapeError
+from linked.ontologies import shacl, xsd
 
 __linked_package__ = "patterns"
 
@@ -67,7 +78,7 @@ def test_meaning(pattern: str, flags: str, text: str, found: bool) -> None:
 
 
 class Letters(Shape):
-    letters: One[str] = prop(field.letters, pattern=r"^\p{L}+$", pattern_flags="u")
+    letters: One[str] = literal_property(path=field.letters, pattern=r"^\p{L}+$", pattern_flags="u")
 
 
 def test_a_pattern_that_python_cannot_run_accepts_and_warns() -> None:
@@ -87,24 +98,27 @@ def test_sets_of_the_flag_v() -> None:
 
 
 class Mixed(Shape):
-    one: One[Node | str] = prop(field.one)
-    many: Many[Node | str] = prop(field.many)
-    typed: Many[Node | str] = prop(field.typed, datatype=xsd.string)
-    person: Many[Topic | str] = prop(field.person, shape=Topic, node_kind=sh.IRIOrLiteral)
-    blank: Many[Node | str] = prop(field.blank, node_kind=sh.BlankNodeOrLiteral)
+    one: One[Node | str] = linked_property(path=field.one)
+    many: Many[Node | str] = linked_property(path=field.many)
+    typed: Many[Node | str] = linked_property(path=field.typed, datatype=xsd.string)
+    person: Many[Topic | str] = linked_property(
+        path=field.person, shape=Topic, node_kind=shacl.IRIOrLiteral
+    )
+    blank: Many[Node | str] = linked_property(path=field.blank, node_kind=shacl.BlankNodeOrLiteral)
 
 
 def test_values_that_can_be_literals_compare_with_literals() -> None:
+    p: Any = node(Mixed)
     conditions: tuple[tuple[Any, str], ...] = (
-        (Mixed.one == "x", '{"one":"x"}'),
-        (Mixed.many == "x", '{"many.as(Shape).some":{"":"x"}}'),
-        (Mixed.typed == "x", '{"typed":"x"}'),
-        (Mixed.typed == field.x, '{"typed":{"@id":"https://example.org/field/x"}}'),
-        (Mixed.person == "x", '{"person.some":{"":"x"}}'),
-        (Mixed.blank == "x", '{"blank":"x"}'),
+        (p.one.equals("x"), '{"one":"x"}'),
+        (p.many.equals("x"), '{"many.as(Shape).some":{"":"x"}}'),
+        (p.typed.equals("x"), '{"typed":"x"}'),
+        (p.typed.equals(field.x), '{"typed":{"@id":"https://example.org/field/x"}}'),
+        (p.person.equals("x"), '{"person.some":{"":"x"}}'),
+        (p.blank.equals("x"), '{"blank":"x"}'),
     )
     for condition, expected in conditions:
-        assert Mixed.select().where(condition).to_json().endswith(f'"where":{expected}}}')
+        assert Mixed.select().where(lambda p: condition).to_json().endswith(f'"where":{expected}}}')
 
 
 def test_turtle_refuses_half_a_character() -> None:
@@ -117,7 +131,7 @@ def test_turtle_refuses_half_a_character() -> None:
 
 def test_a_pattern_is_checked_on_data() -> None:
     class Code(Shape):
-        code: One[str] = prop(field.code, pattern="^a/b$")
+        code: One[str] = literal_property(path=field.code, pattern="^a/b$")
 
     assert Code.create(code="a/b").to_json()
     with pytest.raises(ValidationError, match="must match"):

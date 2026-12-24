@@ -11,7 +11,14 @@ import pytest
 
 from fixtures.field_notes import Route, Section, Topic
 from fixtures.shapes_layer import registered
-from linked import QueryError, aio, plan_sync, shape_hash, sync_shape, sync_shapes
+from linked import (
+    QueryError,
+    aio,
+    plan_sync,
+    shape_hash,
+    sync_shape,
+    sync_shapes,
+)
 
 
 class Store:

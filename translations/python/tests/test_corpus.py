@@ -12,7 +12,7 @@ import pytest
 import contract
 import corpus
 from fixtures.path_node import path_node_registered
-from linked import FieldSet, LinkedError, set_context
+from linked import FieldSet, LinkedError, set_query_context
 from linked.query import Query
 
 for module in pkgutil.iter_modules(corpus.__path__, "corpus."):
@@ -28,7 +28,7 @@ EXPECTED: dict[str, dict[str, Any]] = {
 
 @pytest.fixture(autouse=True)
 def as_every_case_starts() -> Iterator[None]:
-    set_context("user", None)
+    set_query_context("user", None)
     with path_node_registered():
         yield
 

@@ -2,33 +2,106 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any
 
 from . import _model as m
 from . import registry
 from ._json import in_order
+from ._values import listed
 from .errors import QueryError, UnknownPropertyError, refuses_deep
-from .expressions import Expr, ListExpr, LiteralSet, NumExpr, Quantifier, operand
+from .expressions import ExpressionNode, ListExpr, LiteralSet, NumExpr, Quantifier, operand
 from .relations import Relation
 
 if TYPE_CHECKING:
     from .fieldset import FieldSet
 
 
-def fields_of(scope: str, items: Iterable[Any], named: Mapping[str, Any]) -> tuple[m.Field, ...]:
-    """The fields of one select, read from the shape `scope`. Lists of fields are written out."""
+@refuses_deep
+def fields_of(scope: str, fields: Any, start: Relation | None = None) -> tuple[m.Field, ...]:
+    """What a select reads: `fields` as a function of the node, a `FieldSet`, or labels.
+
+    `start` is the member of a nested select; of its fields those that are `None` are left out.
+    """
+    from .fieldset import FieldSet
+
+    if isinstance(fields, FieldSet):
+        return one_of_each_name(m.field_at(field, scope) for field in fields._fields)
+    if isinstance(fields, (list, tuple)):
+        return labelled_fields(scope, fields)
+    if not callable(fields) or isinstance(fields, type):
+        raise QueryError(
+            "the fields are written as a function: .select(lambda p: [p.name, p.age]), or given as "
+            f"a FieldSet or a list of labels; got {fields!r}"
+        )
+    node = Relation(m.Path(scope)) if start is None else start
+    return one_of_each_name(_written(scope, fields(node), node, nested=start is not None))
+
+
+def _written(scope: str, value: Any, node: Relation, *, nested: bool) -> Iterator[m.Field]:
+    """The fields a function gives: one, a list of them, or a dict that names them."""
+    from .fieldset import FieldSet
+
+    if isinstance(value, Mapping):
+        for name, item in in_order(value):
+            if item is not None or not nested:
+                yield _of_node(field_of(scope, item, name), node)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            if isinstance(item, Mapping):
+                raise QueryError(
+                    "a dict that names the fields has all of them; it cannot be part of a list"
+                )
+            if item is not None or not nested:
+                yield from _written(scope, item, node, nested=nested)
+    elif isinstance(value, FieldSet):
+        yield from (m.field_at(field, scope) for field in value._fields)
+    else:
+        yield _of_node(field_of(scope, value, None), node)
+
+
+def _of_node(field: m.Field, node: Relation) -> m.Field:
+    """Refuses a field of another node than the one that is read. JSON has only labels, so it
+    would be read of this one."""
+    paths = [field.path] if isinstance(field, m.PathField) else m.paths_in(field.value)
+    refuse_other(paths, node)
+    return field
+
+
+def refuse_other(paths: Iterable[m.Path], node: Relation) -> None:
+    for path in paths:
+        if path.member is not node._path.member:
+            raise QueryError(
+                f"{path.in_python()} is a property of another node than the one that is read here; "
+                "inside a function use only its own parameter"
+            )
+
+
+def labelled_fields(scope: str, items: Iterable[Any]) -> tuple[m.Field, ...]:
+    """Fields by label, as on the wire (`"bestFriend.name"`), with field sets and with mappings
+    from a relation to labels or a field set of its members."""
     from .fieldset import FieldSet
 
     fields: list[m.Field] = []
     for item in items:
-        if isinstance(item, FieldSet):
+        if isinstance(item, str):
+            fields.append(m.PathField(path_by_labels(scope, item)))
+        elif isinstance(item, FieldSet):
             fields += (m.field_at(field, scope) for field in item._fields)
-        elif isinstance(item, (list, tuple)):
-            fields += fields_of(scope, item, {})
+        elif isinstance(item, Mapping):
+            for label, inner in in_order(item):
+                relation = path_by_labels(scope, label)
+                if not isinstance(inner, FieldSet):
+                    member = registry.shape_by_iri(relation.member_shape)
+                    inner = FieldSet.for_(
+                        member, [inner] if isinstance(inner, (str, Mapping)) else listed(inner)
+                    )
+                fields += nested_fields(relation, inner)
         else:
-            fields.append(field_of(scope, item, None))
-    fields += (field_of(scope, item, name) for name, item in in_order(named))
+            raise QueryError(
+                f"a list of fields has labels, field sets and dicts, got {item!r}; properties are "
+                "written as a function: lambda p: [p.name, p.age]"
+            )
     return one_of_each_name(fields)
 
 
@@ -58,15 +131,13 @@ def _result_name(field: m.Field) -> str | None:
 def field_of(scope: str, item: object, name: str | None) -> m.Field:
     if name == "":
         raise QueryError("a field of the result needs a name that is not empty")
-    return m.field_at(_field(scope, item, name), scope)
+    return m.field_at(_field(item, name), scope)
 
 
-def _field(scope: str, item: object, name: str | None) -> m.Field:
-    from .select import Select
+def _field(item: object, name: str | None) -> m.Field:
+    from .select import SelectBase
 
-    if isinstance(item, str):
-        return m.PathField(path_by_labels(scope, item), name)
-    if isinstance(item, Select):
+    if isinstance(item, SelectBase):
         return item._as_field(name)
     if isinstance(item, Relation):
         return m.PathField(item._path, name, item._filter)
@@ -75,7 +146,7 @@ def _field(scope: str, item: object, name: str | None) -> m.Field:
         assert isinstance(call, m.Call)
         assert isinstance(call.args[0], m.PathValue)
         return m.PathField(call.args[0].path, name, count=True)
-    if isinstance(item, (Expr, LiteralSet, ListExpr)):
+    if isinstance(item, (ExpressionNode, LiteralSet, ListExpr)):
         if is_property(item):
             assert isinstance(item._expression, m.PathValue)
             return m.PathField(item._expression.path, name, item._filter)
@@ -83,14 +154,16 @@ def _field(scope: str, item: object, name: str | None) -> m.Field:
     if isinstance(item, Quantifier):
         raise QueryError(
             "a condition on the members of a relation cannot be a field; "
-            "select `.size() > 0` of the relation, or the members with .where(...)"
+            "select `.size().gt(0)` of the relation, or the members with .where(...)"
         )
     if isinstance(item, type):
-        raise QueryError(f"{item.__name__} is a class; select the node itself with .id")
-    raise QueryError(f"{item!r} cannot be selected; give a property, an expression or a label")
+        raise QueryError(
+            f"{item.__name__} is a class; the node that is read is the parameter of the function"
+        )
+    raise QueryError(f"{item!r} cannot be selected; give properties and expressions of p")
 
 
-def is_property(item: Expr | LiteralSet[Any] | ListExpr) -> bool:
+def is_property(item: ExpressionNode | LiteralSet[Any] | ListExpr) -> bool:
     """Whether an expression is a property itself, rather than something computed."""
     computed = isinstance(item, NumExpr) and item._form is not None
     return isinstance(item._expression, m.PathValue) and not computed

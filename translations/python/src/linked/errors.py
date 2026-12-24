@@ -26,6 +26,20 @@ class UnknownPropertyError(QueryError, AttributeError):
     """A shape has no property with this name."""
 
 
+class UnknownPrefixError(QueryError):
+    """A prefixed name has a prefix that is not known."""
+
+    def __init__(self, prefix: str, value: str) -> None:
+        self.prefix = prefix
+        self.value = value
+        known = (
+            f"unknown prefix {prefix!r} in {value!r}"
+            if ":" in value
+            else (f"{value!r} is neither an IRI nor a prefixed name")
+        )
+        super().__init__(f"{known}; add the prefix with Prefix.load(), or write the full IRI")
+
+
 class ValidationError(LinkedError, ValueError):
     """The data of a mutation does not fit its shape. `problems` lists everything that is wrong."""
 
@@ -43,7 +57,7 @@ def refuses_deep(function: Callable[ParamsT, ResultT]) -> Callable[ParamsT, Resu
             return function(*args, **kwargs)
         except RecursionError:
             raise QueryError(
-                "the query is nested too deeply; for many values of one property use .in_()"
+                "the query is nested too deeply; for many values of one property use .one_of()"
             ) from None
 
     return follow

@@ -25,6 +25,8 @@ def listed(values: Iterable[ItemT]) -> tuple[ItemT, ...]:
             "a set has no fixed order, so the same query would not always give the same JSON; "
             "give a list, such as sorted(...)"
         )
+    if not isinstance(values, Iterable):
+        raise QueryError(f"a list is needed here, got {values!r}")
     return tuple(values)
 
 

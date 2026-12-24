@@ -13,11 +13,17 @@ from ._json import date_text, number, utf16
 from ._shape_data import AnyShape, checked, info_of, shape_data, single_owner_shapes
 from .errors import ShapeError
 from .metadata import PropertyInfo, ShapeInfo
-from .metamodel import NodeShape, core
-from .nodes import is_absolute_iri, rdf, rdfs, sh, xsd
+from .metamodel import NodeShape
+from .nodes import is_absolute_iri, is_prefix
+from .ontologies import linked_core, rdf, rdfs, shacl, xsd
 
-_FIXED = {"core": str(core), "rdf": str(rdf), "rdfs": str(rdfs), "sh": str(sh), "xsd": str(xsd)}
-_PREFIX_NAME = re.compile(r"[A-Za-z](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?")
+_FIXED = {
+    "core": linked_core.NAMESPACE,
+    "rdf": rdf.NAMESPACE,
+    "rdfs": rdfs.NAMESPACE,
+    "sh": shacl.NAMESPACE,
+    "xsd": xsd.NAMESPACE,
+}
 _LOCAL_NAME = re.compile(r"(?:[A-Za-z0-9_:](?:[A-Za-z0-9_:.-]*[A-Za-z0-9_:-])?)?")
 _SURROGATE = re.compile("[\ud800-\udfff]")
 _UNSAFE_IN_IRI = re.compile(r'[\ud800-\udfff\s\ufeff<>"{}|^`\\]')
@@ -67,7 +73,7 @@ def single_owner_turtle(
     for info in _distinct(shapes):
         for constraint in single_owner_shapes(info):
             generated = writer.add(checked(constraint))
-            writer.state(info.id, core.generatedShape.id, generated)
+            writer.state(info.id, linked_core.generatedShape.id, generated)
     return writer.text() if writer.blocks else None
 
 
@@ -218,7 +224,7 @@ def _prefix_table(prefixes: Mapping[str, str], own_namespace: str | None) -> dic
     """All prefixes, by name."""
     table = dict(_FIXED)
     for name, namespace in prefixes.items():
-        if not _PREFIX_NAME.fullmatch(name):
+        if not is_prefix(name):
             raise ShapeError(f"{name!r} cannot be a prefix in Turtle")
         if table.setdefault(name, namespace) != namespace:
             raise ShapeError(f"the prefix {name!r} is always <{table[name]}>")

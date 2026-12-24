@@ -1,7 +1,7 @@
 """The query model: plain immutable data between the DSL and the encoder.
 
 The DSL builds these objects; `_encode` turns them into JSON. Paths know the shape they start
-from, so a path written on a class (`Person.name`) can be read from a sub-shape or a member.
+from, so a path written in a function (`p.name`) can be read from a sub-shape or a member.
 """
 
 from __future__ import annotations
@@ -90,7 +90,7 @@ def _out_of_scope(path: Path, scope: str) -> QueryError:
         f"read the relation as {root} first, with `.as_({root})`"
         if registry.is_sub_shape(path.root, scope)
         else f"use the properties of {here}; a path always starts at the shape it is used on, "
-        "inside `.any()` and the like at the member"
+        "inside `.some()` and the like at the member"
     )
     return QueryError(f"{what} is used where {here} is read: {hint}")
 

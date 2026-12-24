@@ -1,16 +1,17 @@
 """Names of graphs that mean the same in every store. They can be read, never written."""
 
-from .nodes import Node
+from ..nodes import create_name_space
 
-_BASE = "https://linked.cm/pkg/core/graph/"
+NAMESPACE = "https://linked.cm/pkg/core/graph/"
+ns = create_name_space(NAMESPACE)
 
 #: The graph without a name.
-default = Node(f"{_BASE}default")
+default = ns("default")
 #: Every graph together.
-union = Node(f"{_BASE}union")
-all_ontologies = Node(f"{_BASE}all-ontologies")
-all_shapes = Node(f"{_BASE}all-shapes")
+union = ns("union")
+all_ontologies = ns("all-ontologies")
+all_shapes = ns("all-shapes")
 #: The records of the named graphs themselves.
-registry = Node(f"{_BASE}registry")
+registry = ns("registry")
 
 PORTABLE = frozenset({default, union, all_ontologies, all_shapes, registry})

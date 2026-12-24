@@ -14,9 +14,10 @@ from . import registry
 from ._patterns import matches
 from ._values import LITERAL_TYPES, constant, listed, number
 from .errors import QueryError, ValidationError, refuses_deep
-from .expressions import Expr, LiteralSet, Quantifier, operand
+from .expressions import ExpressionNode, LiteralSet, Quantifier, operand
 from .metadata import NODE_KINDS, PropertyInfo
-from .nodes import Node, sh, xsd
+from .nodes import Node
+from .ontologies import shacl, xsd
 from .query_context import Context
 from .relations import Relation
 
@@ -47,7 +48,7 @@ class _Reader:
 
     def node(self, data: Shape, value_shape: str | None, *, nested: bool = False) -> m.NodeData:
         if any(data is outer for outer in self._open):
-            raise QueryError(f"{data!r} contains itself; refer to it by id with Node(...)")
+            raise QueryError(f"{data!r} contains itself; refer to it by its id")
         self._open.append(data)
         shape = type(data).__shape__
         given = data._values
@@ -83,7 +84,7 @@ class _Reader:
             return self._list(prop, value)
         if isinstance(value, Change):
             return self._change(prop, value)
-        if isinstance(value, (Expr, LiteralSet, Relation, Quantifier)):
+        if isinstance(value, (ExpressionNode, LiteralSet, Relation, Quantifier)):
             return self._expression(value)
         if isinstance(value, Context):
             return m.ContextRef(value.name)
@@ -122,9 +123,9 @@ class _Reader:
             is_node = isinstance(item, Node)
             if not is_node and not isinstance(item, LITERAL_TYPES):
                 self._problem(prop, f"has members that are literals or nodes, got {item!r}")
-            elif prop.list_member_kind == sh.Literal and is_node:
+            elif prop.list_member_kind == shacl.Literal and is_node:
                 self._problem(prop, f"has literal members, got {item!r}")
-            elif prop.list_member_kind == sh.IRI and not is_node:
+            elif prop.list_member_kind == shacl.IRI and not is_node:
                 self._problem(prop, f"has nodes as members, got {item!r}")
             else:
                 items.append(m.NodeRef(item.id) if is_node else constant(item))
@@ -150,7 +151,7 @@ class _Reader:
     def _item(self, prop: PropertyInfo, value: Any) -> m.Value:
         from .shape import Shape
 
-        if isinstance(value, (Expr, LiteralSet, Relation)):
+        if isinstance(value, (ExpressionNode, LiteralSet, Relation)):
             return self._expression(value)
         if isinstance(value, Context):
             return m.ContextRef(value.name)

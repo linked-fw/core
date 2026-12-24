@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, NoReturn, Protocol, Self, TypeVar
+from typing import Any, Generic, NoReturn, Protocol, Self, TypeVar
 
 from .errors import LinkedError, QueryError
 
 ResultT_co = TypeVar("ResultT_co", covariant=True)
+#: What a query gives when it runs.
+AnswerT_co = TypeVar("AnswerT_co", covariant=True)
 
 
 class Dataset(Protocol[ResultT_co]):
@@ -16,7 +18,7 @@ class Dataset(Protocol[ResultT_co]):
     def send(self, envelope: str, /) -> ResultT_co: ...
 
 
-class Query:
+class Query(Generic[AnswerT_co]):
     """A query. Queries never change: every method gives a new one."""
 
     __slots__ = ("_model",)
@@ -50,7 +52,7 @@ class Query:
         return f"<{type(self).__name__} {text}>"
 
 
-class Transactional(Query):
+class Transactional(Query[AnswerT_co]):
     """A query that can be part of a transaction."""
 
     __slots__ = ()

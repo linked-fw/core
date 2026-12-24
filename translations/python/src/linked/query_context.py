@@ -6,26 +6,22 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, NoReturn, TypeVar
+from typing import TYPE_CHECKING, Any, NoReturn, TypeVar, overload
 
-from . import _model as m
 from .errors import QueryError
 from .nodes import Node
 
 if TYPE_CHECKING:
-    from .expressions import Expr
+    from .shape import Shape
 
-    ExprT = TypeVar("ExprT", bound=Expr)
+    ShapeT = TypeVar("ShapeT", bound=Shape)
 
 _nodes: ContextVar[Mapping[str, Node]] = ContextVar("linked_context")
 
 
 @dataclass(frozen=True, slots=True)
 class Context:
-    """A node by name. Use it wherever a node goes: `Person.best_friend == context("user")`.
-
-    `context("user")[Person.name]` is a property of that node, which must be set by then.
-    """
+    """A node by name. Use it wherever a node goes: `p.knows.equals(get_query_context("user"))`."""
 
     name: str
 
@@ -42,45 +38,26 @@ class Context:
             f"{self!r} is known when the query runs, so it cannot become part of a Python string"
         )
 
-    def __getitem__(self, path: ExprT) -> ExprT:
-        return self._read(path)  # type: ignore[no-any-return]
 
-    def _read(self, path: Any) -> Any:
-        from .expressions import ListExpr, NodeExpr, path_of
-        from .relations import Relation
+@overload
+def get_query_context(name: str) -> Context: ...
+@overload
+def get_query_context(name: str, shape: type[ShapeT]) -> type[ShapeT]: ...
+def get_query_context(name: str, shape: type[Shape] | None = None) -> Any:
+    """The node known as `name` where the query runs. With a shape, to read its properties:
+    `get_query_context("user", Person).name`; it must be set by then."""
+    context = Context(name)
+    if shape is None:
+        return context
+    from ._context_properties import ContextProperties
 
-        read = path_of(path)
-        if read.last is None:
-            raise QueryError(f"context({self.name!r})[...] takes a property, such as Person.name")
-        what = f"context({self.name!r})[{read.in_python()}]"
-        if getattr(path, "_filter", None) is not None:
-            raise QueryError(f"{what} would leave out the .where()")
-        if self.node is None:
-            raise QueryError(
-                f"nothing is set for the context {self.name!r}, and {what} needs its node when the "
-                "query is written; set it with use_context() or set_context()"
-            )
-        # The wire has room for one label only.
-        property_ = m.ContextRef(self.name, read.last.label)
-        if isinstance(path, Relation) and read.is_single:
-            return NodeExpr(property_)
-        if isinstance(path, (Relation, ListExpr)):
-            raise QueryError(
-                f"{what} is several values, which a query cannot read of a context; "
-                f"start the query at that node, with .for_id(context({self.name!r}))"
-            )
-        return type(path)(property_)
+    return ContextProperties(context, shape)
 
 
-def context(name: str) -> Context:
-    """The node known as `name` where the query runs."""
-    return Context(name)
-
-
-def set_context(name: str, node: Node | None) -> None:
+def set_query_context(name: str, node: Node | None) -> None:
     """Says which node a name stands for, for this thread or task. `None` forgets it.
 
-    A server uses threads again for other requests: use `use_context()` there.
+    A server uses threads again for other requests: use `use_query_context()` there.
     """
     nodes = {key: value for key, value in _nodes.get({}).items() if key != name}
     if node is not None:
@@ -89,8 +66,8 @@ def set_context(name: str, node: Node | None) -> None:
 
 
 @contextmanager
-def use_context(**nodes: Node | None) -> Iterator[None]:
-    """Says which nodes names stand for within a `with` block: `with use_context(user=me): ...`.
+def use_query_context(**nodes: Node | None) -> Iterator[None]:
+    """Says which nodes names stand for within a block: `with use_query_context(user=me): ...`.
 
     Other threads and tasks do not see them, and what was set before comes back.
     """

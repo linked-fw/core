@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, TypeAlias, TypeVar
 
 from . import _model as m
-from . import graphs, registry
+from . import registry
 from ._hash import hash_of
 from ._shape_data import info_of, shape_data, single_owner_shapes
 from .errors import QueryError, ShapeError
@@ -16,6 +16,7 @@ from .metadata import ShapeInfo
 from .metamodel import NodeShape
 from .mutations import Create, Delete
 from .nodes import Node
+from .ontologies import graphs
 from .query import Dataset, Query
 from .select import Select
 from .shape import Shape
@@ -29,7 +30,7 @@ ResultT = TypeVar("ResultT")
 
 # The work is written once, as generators that yield a query and get the answer. Below and in
 # `aio.py` is what sends them.
-Steps: TypeAlias = Generator[Query, Any, ResultT]
+Steps: TypeAlias = Generator[Query[Any], Any, ResultT]
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,7 +183,7 @@ def planning(*, force: bool, orphans: Orphans) -> Steps[list[Planned]]:
         return plan
     known |= {str(shape.id) for info in declared for shape in single_owner_shapes(info)}
     owned = {_namespace(shape.__shape__.id) for shape in classes if not registry.is_built_in(shape)}
-    rows: Rows = yield NodeShape.select().from_graphs(graphs.default)
+    rows: Rows = yield NodeShape.select().from_(graphs.default)
     for row in rows or ():
         iri = row["id"]
         if iri not in known and (orphans == "all" or _namespace(iri) in owned):
@@ -210,8 +211,10 @@ def _hash(info: ShapeInfo) -> str:
 def _stored_hashes(shapes: list[ShapeInfo]) -> Steps[dict[str, str]]:
     if not shapes:
         return {}
-    query: Select = NodeShape.select(NodeShape.shape_hash).for_ids(Node(s.id) for s in shapes)
-    rows: Rows = yield query.from_graphs(graphs.default)
+    query: Select[Any, Any] = NodeShape.select(lambda shape: shape.shape_hash).for_all(
+        Node(s.id) for s in shapes
+    )
+    rows: Rows = yield query.from_(graphs.default)
     return {
         row["id"]: row["shapeHash"] for row in rows or () if isinstance(row.get("shapeHash"), str)
     }
@@ -230,5 +233,5 @@ def _delete(iri: str) -> Steps[None]:
     yield _deleting(iri, keep_incoming=False)
 
 
-def _deleting(iri: str, *, keep_incoming: bool) -> Delete:
+def _deleting(iri: str, *, keep_incoming: bool) -> Delete[Any]:
     return Delete(m.DeleteQuery(NodeShape.__iri__, (m.NodeRef(iri),), keep_incoming))

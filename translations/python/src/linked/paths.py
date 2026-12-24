@@ -13,7 +13,7 @@ from typing import Literal, NoReturn, TypeAlias
 
 from ._json import Json
 from .errors import ShapeError
-from .nodes import Node, prefixes
+from .nodes import Node, Prefix
 
 Operator: TypeAlias = Literal[
     "seq", "alt", "inv", "zeroOrMore", "oneOrMore", "zeroOrOne", "negatedPropertySet"
@@ -110,9 +110,8 @@ def path_key(path: Path) -> object:
         return (path.operator, *map(path_key, path.operands))
     text = path.id if isinstance(path, Node) else path
     prefix, colon, local = text.partition(":")
-    if isinstance(path, str) and colon and prefix in prefixes:
-        return prefixes[prefix] + local
-    return text
+    namespace = Prefix.get_full_uri(prefix) if isinstance(path, str) and colon else None
+    return text if namespace is None else namespace + local
 
 
 # --- checks ---------------------------------------------------------------------------------

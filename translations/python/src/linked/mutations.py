@@ -2,23 +2,28 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Final, Literal, Self, TypeAlias
+from typing import TYPE_CHECKING, Any, Final, Generic, Literal, Self, TypeAlias, TypeVar
 
 from . import _model as m
 from ._data import is_many, read_data
 from ._values import listed
 from .errors import QueryError
-from .expressions import Predicate, condition_model
+from .expressions import Predicate
 from .nodes import Node, expand_target
-from .query import Transactional
+from .query import AnswerT_co, Transactional
 from .query_context import Context
+from .relations import Relation
+from .results import DeleteResult
+from .select import ShapeT_co, condition_at
 
 if TYPE_CHECKING:
     from .select import Target
     from .shape import Shape
+
+ShapeT = TypeVar("ShapeT", bound="Shape")
 
 
 class _Unset(Enum):
@@ -56,41 +61,41 @@ def change(
     remove: Iterable[Node | Context] | Node | Context | None = None,
 ) -> Change:
     """Adds to and removes from what a relation has, instead of replacing it:
-    `Person.update(friends=change(add=[Node(...)]))`."""
+    `Person.update(friends=change(add=[jinx]))`."""
     return Change(add, remove)
 
 
-class Create(Transactional):
-    """Creates a node."""
+class Create(Transactional[ShapeT_co], Generic[ShapeT_co]):
+    """Creates a node. The result is that node, with its new IRI."""
 
     __slots__ = ()
     _model: m.CreateQuery
 
     @classmethod
-    def _of(cls, data: Shape) -> Create:
+    def _of(cls, data: ShapeT) -> Create[ShapeT]:
         shape = type(data).__iri__
-        return cls(m.CreateQuery(shape, read_data(data, complete=True)))
+        return Create(m.CreateQuery(shape, read_data(data, complete=True)))
 
     def with_id(self, node: Node | str) -> Self:
         """The IRI of the new node; without one the store makes it."""
         return self._with(data=replace(self._model.data, id=str(node)))
 
 
-class _ToOneNode(Transactional):
+class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
     __slots__ = ()
     _model: m.UpdateQuery
 
     @classmethod
     def _of(cls, data: Shape) -> Self:
         if data.id is not None:
-            raise QueryError("the id of a node cannot change; say which node with .for_id(...)")
+            raise QueryError("the id of a node cannot change; say which node with .for_(...)")
         shape = type(data).__iri__
         values = read_data(data, complete=False)
         return cls(m.UpdateQuery(shape, values, upsert=issubclass(cls, Upsert)))
 
-    def for_id(self, node: Target) -> Self:
+    def for_(self, node: Target) -> Self:
         """The node to write to."""
-        self._refuse_second_target("for_id")
+        self._refuse_second_target("for_")
         return self._with(target=target(node))
 
     def _refuse_second_target(self, method: str) -> None:
@@ -103,16 +108,16 @@ class _ToOneNode(Transactional):
             )
 
 
-class Update(_ToOneNode):
+class Update(_ToOneNode["ShapeT_co | None", ShapeT_co], Generic[ShapeT_co]):
     """Changes the given properties of nodes, and leaves the others as they are.
 
-    Say which nodes with `.for_id()`, `.where()` or `.for_all()`.
+    Say which nodes with `.for_()`, `.where()` or `.for_all()`.
     """
 
     __slots__ = ()
 
-    def where(self, condition: Predicate) -> Self:
-        """Every node that meets the condition. Conditions add up, as with `&`."""
+    def where(self, condition: Callable[[type[ShapeT_co]], Predicate]) -> Self:
+        """Every node that meets the condition. Conditions add up, as with `.and_()`."""
         return self._with(target=_narrowed(self._model.target, condition, self._model.shape))
 
     def for_all(self) -> Self:
@@ -121,46 +126,59 @@ class Update(_ToOneNode):
         return self._with(target=m.Everything())
 
 
-class Upsert(_ToOneNode):
-    """Changes a node, or creates it when it does not exist. Say which with `.for_id()`."""
+class Upsert(_ToOneNode[ShapeT_co, ShapeT_co], Generic[ShapeT_co]):
+    """Changes a node, or creates it when it does not exist. Say which with `.for_()`."""
 
     __slots__ = ()
 
 
-class Delete(Transactional):
+def values_of(shape: type[ShapeT], function: Callable[[type[ShapeT]], Mapping[str, Any]]) -> ShapeT:
+    """The new values a function computes from the node: `lambda p: {"age": p.age.plus(1)}`."""
+    if not callable(function):
+        raise QueryError(
+            "values are given by name, update(name='Moa'), or as a function when computed: "
+            f"update(lambda p: {{'age': p.age.plus(1)}}); got {function!r}"
+        )
+    node: Any = Relation(m.Path(shape.__iri__))
+    values = function(node)
+    if not isinstance(values, Mapping):
+        raise QueryError(f"the function gives a dict of new values by property, got {values!r}")
+    return shape(**values)
+
+
+class Delete(Transactional[DeleteResult], Generic[ShapeT_co]):
     """Deletes nodes, with what they own."""
 
     __slots__ = ()
     _model: m.DeleteQuery
 
     @classmethod
-    def _nodes(cls, shape: str | None, nodes: tuple[Target, ...]) -> Delete:
-        if not nodes:
+    def _nodes(cls, shape: str | None, nodes: Target | Iterable[Target]) -> Delete[Any]:
+        targets = (nodes,) if isinstance(nodes, (Node, Context, str)) else listed(nodes)
+        if not targets:
             raise QueryError("delete() needs at least one node")
-        return cls(m.DeleteQuery(shape, tuple(map(by_name, nodes))))
+        return cls(m.DeleteQuery(shape, tuple(map(by_name, targets))))
 
     @classmethod
-    def _where(cls, shape: str, condition: Predicate) -> Delete:
-        return cls(m.DeleteQuery(shape, m.Where(m.rooted_at(condition_model(condition), shape))))
+    def _where(cls, shape: str, condition: object) -> Delete[Any]:
+        return cls(m.DeleteQuery(shape, m.Where(condition_at(shape, condition))))
 
-    def where(self, condition: Predicate) -> Self:
+    def where(self, condition: Callable[[type[ShapeT_co]], Predicate]) -> Self:
         """Only the nodes that also meet this condition, beside that of `delete_where()`."""
         return self._with(target=_narrowed(self._model.target, condition, self._model.shape or ""))
 
     @classmethod
-    def _all(cls, shape: str) -> Delete:
+    def _all(cls, shape: str) -> Delete[Any]:
         return cls(m.DeleteQuery(shape, m.Everything()))
 
 
-def _narrowed(target: object, condition: Predicate, shape: str) -> m.Where:
-    added = m.rooted_at(condition_model(condition), shape)
-    if isinstance(target, m.Where):
-        return m.Where(m.both(target.condition, added))
-    if target is None:
-        return m.Where(added)
+def _narrowed(target: object, condition: object, shape: str) -> m.Where:
     if isinstance(target, m.Everything):
         raise QueryError("all nodes are asked for already; use where() without for_all()")
-    raise QueryError("nodes named by id cannot be filtered too; use a condition only")
+    if not isinstance(target, (m.Where, type(None))):
+        raise QueryError("nodes named by id cannot be filtered too; use a condition only")
+    added = condition_at(shape, condition)
+    return m.Where(m.both(target.condition, added) if target else added)
 
 
 def by_name(node: Target) -> m.NodeRef | m.ContextRef:
@@ -171,7 +189,7 @@ def by_name(node: Target) -> m.NodeRef | m.ContextRef:
         return m.NodeRef(node.id)
     if isinstance(node, str) and node:
         return m.NodeRef(expand_target(node))
-    raise QueryError(f"a node is needed: Node(...), an IRI or context(...); got {node!r}")
+    raise QueryError(f"a node is needed: a term, an IRI or get_query_context(...); got {node!r}")
 
 
 def target(node: Target) -> m.NodeRef | m.ContextRef:

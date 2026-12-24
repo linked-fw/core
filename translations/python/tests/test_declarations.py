@@ -9,9 +9,9 @@ from typing import Any, Literal
 
 import pytest
 
+from fixtures import Terms
 from linked import (
     Many,
-    Namespace,
     One,
     Ordered,
     Package,
@@ -20,35 +20,36 @@ from linked import (
     UnknownPropertyError,
     ValidationError,
     disallowed,
-    prop,
+    literal_property,
+    object_property,
     shape_by_iri,
     shapes,
-    xsd,
 )
+from linked.ontologies import xsd
 from linked.registry import package_of_module
 from linked.shape import _TAKEN, ShapeMeta
 
 __linked_package__ = "declarations"
 
-ex = Namespace("https://example.org/declared/")
+ex = Terms("https://example.org/declared/")
 
 
 class Author(Shape, target_class=ex.Author):
-    full_name: One[str] = prop(ex.name)
-    mentor: One[Author] = prop(ex.mentor)
+    full_name: One[str] = literal_property(path=ex.name)
+    mentor: One[Author] = object_property(path=ex.mentor)
     # `Book` is declared further down.
-    books: Many[Book] = prop(ex.book)
-    url: One[str] = prop(ex.homepage, label="homepageURL")
+    books: Many[Book] = object_property(path=ex.book)
+    url: One[str] = literal_property(path=ex.homepage, label="homepageURL")
 
 
 class Book(Shape, target_class=ex.Book):
-    title: One[str] = prop(ex.title, required=True)
-    author: One[Author] = prop(ex.author)
-    published: One[datetime] = prop(ex.published)
+    title: One[str] = literal_property(path=ex.title, required=True)
+    author: One[Author] = object_property(path=ex.author)
+    published: One[datetime] = literal_property(path=ex.published)
 
 
 class Novel(Book, target_class=ex.Novel):
-    genre: One[str] = prop(ex.genre)
+    genre: One[str] = literal_property(path=ex.genre)
 
 
 def test_attributes_are_snake_case_and_labels_camel_case() -> None:
@@ -63,34 +64,38 @@ def test_attributes_are_snake_case_and_labels_camel_case() -> None:
 
 
 def test_a_label_can_be_chosen() -> None:
-    assert '"fields":["homepageURL"]' in Author.select(Author.url).to_json()
+    assert '"fields":["homepageURL"]' in Author.select(lambda p: p.url).to_json()
 
 
 def test_shapes_can_name_themselves_and_later_shapes() -> None:
-    query = Author.select(Author.mentor.mentor.full_name, Author.books.author.full_name)
+    query = Author.select(lambda p: [p.mentor.mentor.full_name, p.books.author.full_name])
     assert '"fields":["mentor.mentor.fullName","books.author.fullName"]' in query.to_json()
 
 
 def test_shapes_in_a_function_find_each_other() -> None:
     class Parent(Shape):
-        child: One[Child] = prop(ex.child)
+        child: One[Child] = object_property(path=ex.child)
 
     class Child(Shape):
-        parent: One[Parent] = prop(ex.parent)
+        parent: One[Parent] = object_property(path=ex.parent)
 
-    assert '["child.parent.child"]' in Parent.select(Parent.child.parent.child).to_json()
+    assert '["child.parent.child"]' in Parent.select(lambda p: p.child.parent.child).to_json()
 
 
 def test_a_shape_that_does_not_exist_is_named() -> None:
     class Lonely(Shape):
-        friend: One[Missing] = prop(ex.friend)  # type: ignore[name-defined]  # noqa: F821
+        friend: One[Missing] = object_property(path=ex.friend)  # type: ignore[name-defined]  # noqa: F821
 
     with pytest.raises(ShapeError, match="Lonely: friend uses 'Missing', which is not declared"):
-        Lonely.select(Lonely.friend)
+        Lonely.select(lambda p: p.friend)
 
 
 def test_inherited_attributes_belong_to_the_subclass() -> None:
-    query = Novel.select(Novel.title).where(Novel.title == "Emma").order_by(Novel.title)
+    query = (
+        Novel.select(lambda p: p.title)
+        .where(lambda p: p.title.equals("Emma"))
+        .order_by(lambda p: p.title)
+    )
     assert query.to_json().startswith(
         '{"v":"1.10","shape":"https://linked.cm/shape/declarations/Novel"'
     )
@@ -98,19 +103,19 @@ def test_inherited_attributes_belong_to_the_subclass() -> None:
 
 
 def test_an_inherited_attribute_of_the_parent_works_in_the_subclass() -> None:
-    assert Novel.select(Book.title).to_json() == Novel.select(Novel.title).to_json()
+    assert Novel.select(lambda p: p.title).to_json() == Novel.select(lambda p: p.title).to_json()
 
 
 def test_the_attributes_of_a_subclass_do_not_work_in_the_parent() -> None:
-    with pytest.raises(Exception, match="Novel"):
-        Book.select(Novel.genre)
+    with pytest.raises(Exception, match="Book has no property genre"):
+        Book.select(lambda p: p.genre)  # type: ignore[attr-defined]
 
 
 def test_names_that_shapes_use_themselves_are_refused() -> None:
     with pytest.raises(ShapeError, match="call the attribute select_, its label stays 'select'"):
 
         class Bad(Shape):
-            select: One[str] = prop(ex.select)
+            select: One[str] = literal_property(path=ex.select)
 
 
 def test_every_method_of_a_shape_is_reserved() -> None:
@@ -120,8 +125,8 @@ def test_every_method_of_a_shape_is_reserved() -> None:
 
 def test_a_trailing_underscore_is_left_out_of_the_label() -> None:
     class Choice(Shape):
-        select_: One[str] = prop(ex.select)
-        from_: One[str] = prop(ex.from_)
+        select_: One[str] = literal_property(path=ex.select)
+        from_: One[str] = literal_property(path=ex.from_)
 
     assert Choice.__shape__.labels[:2] == ("select", "from")
 
@@ -129,7 +134,9 @@ def test_a_trailing_underscore_is_left_out_of_the_label() -> None:
 @pytest.mark.parametrize("missing", ["declaration", "type"])
 def test_half_a_property_is_refused(missing: str) -> None:
     if missing == "declaration":
-        with pytest.raises(ShapeError, match=r"name needs a declaration: = prop\(\.\.\.\)"):
+        with pytest.raises(
+            ShapeError, match=r"name needs a declaration: = literal_property\(path="
+        ):
 
             class NoDeclaration(Shape):
                 name: One[str]
@@ -137,13 +144,13 @@ def test_half_a_property_is_refused(missing: str) -> None:
         with pytest.raises(ShapeError, match="name needs a type: One"):
 
             class NoType(Shape):
-                name = prop(ex.name)
+                name = literal_property(path=ex.name)
 
 
 def test_a_refused_shape_can_be_declared_again() -> None:
     def declare(path: Any) -> type[Shape]:
         class Again(Shape):
-            name: One[str] = prop(path)
+            name: One[str] = literal_property(path=path)
 
         return Again
 
@@ -193,7 +200,7 @@ def test_disallowed_values() -> None:
 
 def test_choices_in_the_type_are_the_allowed_values() -> None:
     class Draft(Shape):
-        status: One[Literal["draft", "done"]] = prop(ex.status)
+        status: One[Literal["draft", "done"]] = literal_property(path=ex.status)
 
     info = Draft.__shape__.find("status")
     assert info is not None
@@ -203,7 +210,7 @@ def test_choices_in_the_type_are_the_allowed_values() -> None:
 
 def test_a_list_has_one_value() -> None:
     class Playlist(Shape):
-        songs: Ordered[str] = prop(ex.song)
+        songs: Ordered[str] = literal_property(path=ex.song)
 
     info = Playlist.__shape__.find("songs")
     assert info is not None
@@ -215,14 +222,14 @@ def test_the_package_of_a_module() -> None:
     package = Package("urn-shapes", base_uri="https://shapes.example.org/")
 
     class Tag(Shape, package=package):
-        name: One[str] = prop(ex.name)
+        name: One[str] = literal_property(path=ex.name)
 
     assert Tag.__iri__.startswith("https://shapes.example.org/")
 
 
 def test_an_unknown_attribute_names_the_known_ones() -> None:
     with pytest.raises(UnknownPropertyError, match="Author has no property nam"):
-        Author.nam  # type: ignore[attr-defined]  # noqa: B018
+        Author.select(lambda p: p.nam)  # type: ignore[attr-defined]
     assert not hasattr(Author, "nam")
 
 
@@ -231,43 +238,50 @@ def module_with(name: str, source: str) -> Any:
     module = ModuleType(name)
     sys.modules[name] = module
     header = "from __future__ import annotations\nfrom linked import *\n"
-    exec(f"{header}ex = Namespace('https://example.org/{name}/')\n{source}", vars(module))
+    exec(f"{header}ex = create_name_space('https://example.org/{name}/')\n{source}", vars(module))
     return module
 
 
 def test_a_later_shape_is_not_mistaken_for_one_of_another_module() -> None:
     # `PathNode` is a shape of the library too, and `Address` one of another module.
-    module_with("other_app", "class Address(Shape):\n    street: One[str] = prop(ex.street)")
+    module_with(
+        "other_app",
+        'class Address(Shape):\n    street: One[str] = literal_property(path=ex("street"))',
+    )
     app = module_with(
         "some_app",
         """
 class Customer(Shape):
-    home: One[Address] = prop(ex.home)
-    wishes: Many[PathNode] = prop(ex.wish)
+    home: One[Address] = object_property(path=ex("home"))
+    wishes: Many[PathNode] = object_property(path=ex("wish"))
 class Regular(Customer):
-    card: One[str] = prop(ex.card)
+    card: One[str] = literal_property(path=ex("card"))
 class Address(Shape):
-    city: One[str] = prop(ex.city)
+    city: One[str] = literal_property(path=ex("city"))
 class PathNode(Shape):
-    title: One[str] = prop(ex.title)
+    title: One[str] = literal_property(path=ex("title"))
 """,
     )
-    query = app.Regular.select(app.Regular.home.city, app.Regular.wishes.title)
+    query = app.Regular.select(lambda p: [p.home.city, p.wishes.title])
     assert '"fields":["home.city","wishes.title"]' in query.to_json()
 
 
 def test_a_name_that_two_modules_have_needs_an_import() -> None:
     for name in ("first_shop", "second_shop"):
-        module_with(name, "class Till(Shape):\n    code: One[str] = prop(ex.code)")
-    clerk = module_with("clerks", "class Clerk(Shape):\n    till: One[Till] = prop(ex.till)").Clerk
+        module_with(
+            name, 'class Till(Shape):\n    code: One[str] = literal_property(path=ex("code"))'
+        )
+    clerk = module_with(
+        "clerks", 'class Clerk(Shape):\n    till: One[Till] = object_property(path=ex("till"))'
+    ).Clerk
     with pytest.raises(ShapeError, match="shape of first_shop and second_shop"):
-        clerk.select(clerk.till)
+        clerk.select(lambda p: p.till)
 
 
 def test_a_property_that_core_does_not_disallow_gives_a_warning() -> None:
     class Notice(Shape):
-        title: One[str] = prop(ex.title)
-        tags: Many[str] = prop(ex.tag)
+        title: One[str] = literal_property(path=ex.title)
+        tags: Many[str] = literal_property(path=ex.tag)
 
     class Bare(Notice):
         title = disallowed()

@@ -1,28 +1,35 @@
 """Declare shapes as classes and query linked data with typed expressions.
 
 ```python
-from linked import Many, Namespace, One, Shape, prop
+from linked import Many, One, Shape, literal_property, object_property
 
-ex = Namespace("https://example.org/")
-
-
-class Person(Shape, target_class=ex.Person):
-    name: One[str] = prop(ex.name)
-    friends: Many[Person] = prop(ex.knows)
+from .ontologies import schema
 
 
-query = Person.select(Person.name, Person.friends.name).where(Person.name == "Moa")
+class Person(Shape, target_class=schema.Person):
+    name: One[str] = literal_property(path=schema.name, required=True, max_length=80)
+    knows: Many[Person] = object_property(path=schema.knows)
+
+
+query = Person.select(lambda p: [p.name, p.knows.name]).where(lambda p: p.name.equals("Moa"))
 query.to_json()
 ```
 """
 
-from . import aio, graphs, metamodel, paths
-from . import functions as fn
+from . import aio, metamodel, ontologies, paths
 from ._encode import VERSION as WIRE_VERSION
 from ._hash import shape_hash
 from ._turtle import package_to_turtle, shapes_to_turtle, single_owner_turtle
-from .errors import LinkedError, QueryError, ShapeError, UnknownPropertyError, ValidationError
+from .errors import (
+    LinkedError,
+    QueryError,
+    ShapeError,
+    UnknownPrefixError,
+    UnknownPropertyError,
+    ValidationError,
+)
 from .fieldset import FieldSet
+from .functions import Expr
 from .lists import rdf_list
 from .metadata import PropertyInfo, ShapeInfo
 from .metamodel import List
@@ -37,10 +44,19 @@ from .named_graphs import (
     ntriples,
     turtle,
 )
-from .nodes import Namespace, Node, prefixes, rdf, rdfs, sh, xsd
-from .properties import Many, One, Ordered, disallowed, prop
+from .nodes import Node, Prefix, create_name_space
+from .ontology import OntologyDeclaration, get_registered_ontologies, suggested_prefixes
+from .properties import (
+    Many,
+    One,
+    Ordered,
+    disallowed,
+    linked_property,
+    literal_property,
+    object_property,
+)
 from .query import Dataset, Query
-from .query_context import Context, context, set_context, use_context
+from .query_context import Context, get_query_context, set_query_context, use_query_context
 from .registry import (
     Package,
     find_shape,
@@ -54,7 +70,7 @@ from .registry import (
 )
 from .shape import Shape
 from .sync import SyncTask, plan_sync, sync_shape, sync_shapes
-from .triples import Triples
+from .triples import TriplesBuilder
 
 __version__ = "0.1.0"
 
@@ -66,17 +82,19 @@ __all__ = [
     "Context",
     "Dataset",
     "DraftGraph",
+    "Expr",
     "FieldSet",
     "LinkedError",
     "List",
     "Many",
     "NamedGraph",
-    "Namespace",
     "Node",
     "One",
+    "OntologyDeclaration",
     "OntologyGraph",
     "Ordered",
     "Package",
+    "Prefix",
     "PropertyInfo",
     "Query",
     "QueryError",
@@ -85,29 +103,29 @@ __all__ = [
     "ShapeInfo",
     "ShapesGraph",
     "SyncTask",
-    "Triples",
+    "TriplesBuilder",
+    "UnknownPrefixError",
     "UnknownPropertyError",
     "ValidationError",
     "aio",
     "change",
-    "context",
+    "create_name_space",
     "disallowed",
     "find_shape",
-    "fn",
-    "graphs",
+    "get_query_context",
+    "get_registered_ontologies",
+    "linked_property",
+    "literal_property",
     "metamodel",
     "ntriples",
+    "object_property",
+    "ontologies",
     "package_to_turtle",
     "packages",
     "paths",
     "plan_sync",
-    "prefixes",
-    "prop",
-    "rdf",
     "rdf_list",
-    "rdfs",
-    "set_context",
-    "sh",
+    "set_query_context",
     "shape_by_iri",
     "shape_hash",
     "shapes",
@@ -116,10 +134,10 @@ __all__ = [
     "shapes_to_turtle",
     "single_owner_turtle",
     "sub_shapes",
+    "suggested_prefixes",
     "super_shapes",
     "sync_shape",
     "sync_shapes",
     "turtle",
-    "use_context",
-    "xsd",
+    "use_query_context",
 ]
