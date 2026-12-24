@@ -64,8 +64,8 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
   its model is only made when asked for. A model is one flat class with the inherited members in it.
 - **Java names**: `eq`, `ne`, `lt`, `in`, `any`, `all`, `none`, `isNull`, `coalesce`. `has` tells whether one of several
   values equals another.
-- **`null` clears** a property and is refused for a required one. `unsetName()` writes the same without that check, as
-  `undefined` does in the core. `p.name(null)` alone is ambiguous between a value and an expression: use `unsetName()`,
+- **`null` clears** a property and is refused for a required one, and so is `unsetName()`. `forceUnset("name")` writes the
+  same without that check, as `undefined` does in the core. `p.name(null)` alone is ambiguous between a value and an expression: use `unsetName()`,
   a typed `null`, or `set("name", null)`.
 - **A quantifier may come second**: `p.name.eq("a").and(p.friends().any(…))` writes the quantifier first, the only form
   the JSON has.
@@ -121,6 +121,8 @@ To try it: `cd translations/java && ./mvnw verify`. Start reading at `README.md`
   from the member, and other nodes would change. A select writes the bytes of the core, and the README warns. The outer
   node itself is refused everywhere, as in the core.
 - Two fields of a result with one name.
+- A property of a context without a value, as in the core. Its reader looks the property up on the shape of the query,
+  not of the context; the README warns.
 - A second, different computed field when field sets are merged or added: the core keeps the first only.
 - A computed field in a nested field set, and a sort key in a sub-select that is not a property
   of its own: the core keeps the last label of `bestFriend.name`.

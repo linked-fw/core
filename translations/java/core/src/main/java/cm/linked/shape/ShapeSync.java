@@ -34,28 +34,28 @@ import java.util.stream.Collectors;
 public final class ShapeSync {
 
     /**
-     * What to do with stored shapes that are not registered. That a shape is not registered only means that this
+     * Which stored shapes that are not registered a sync deletes. That a shape is not registered only means that this
      * application did not load it: it may belong to another one that writes to the same dataset, or to a jar that is not
      * on the class path here.
      */
-    public enum Orphans {
-        /** Leave them. */
-        KEEP,
+    public enum OrphanScope {
+        /** Delete none. */
+        NONE,
         /**
          * Delete those in the namespaces of the shapes that are synced, such as {@code https://acme.example/shape/crm/}.
          * This leaves other packages alone, but not the rest of a package that is loaded in part.
          */
-        DELETE_IN_OWN_NAMESPACES,
+        OWNED_NAMESPACES,
         /** Delete them all. Only for the one application that writes to the dataset, with every shape loaded. */
-        DELETE_ALL
+        ALL
     }
 
     private final Dataset dataset;
     private final ShapeRegistry registry;
     private final boolean forced;
-    private final Orphans orphans;
+    private final OrphanScope orphans;
 
-    private ShapeSync(Dataset dataset, ShapeRegistry registry, boolean forced, Orphans orphans) {
+    private ShapeSync(Dataset dataset, ShapeRegistry registry, boolean forced, OrphanScope orphans) {
         this.dataset = dataset;
         this.registry = registry;
         this.forced = forced;
@@ -73,7 +73,7 @@ public final class ShapeSync {
                 Objects.requireNonNull(dataset, "The dataset must not be null."),
                 Objects.requireNonNull(registry, "The registry must not be null."),
                 false,
-                Orphans.KEEP);
+                OrphanScope.NONE);
     }
 
     /** The same sync, writing every shape without looking whether it changed. */
@@ -82,7 +82,7 @@ public final class ShapeSync {
     }
 
     /** The same sync, with another way to treat stored shapes that are not in the code; {@link #all()} uses it. */
-    public ShapeSync orphans(Orphans choice) {
+    public ShapeSync orphans(OrphanScope choice) {
         return new ShapeSync(dataset, registry, forced, choice);
     }
 
@@ -118,7 +118,7 @@ public final class ShapeSync {
                 }
             }
         }
-        if (orphans != Orphans.KEEP) {
+        if (orphans != OrphanScope.NONE) {
             orphans(shapes).forEach(iri -> tasks.add(new Task(iri, () -> delete(iri, false))));
         }
         return List.copyOf(tasks);
@@ -211,7 +211,7 @@ public final class ShapeSync {
         for (Map<?, ?> row : rows(NodeShape_.select().from(Graphs.DEFAULT))) {
             if (row.get("id") instanceof String iri
                     && !known.contains(iri)
-                    && (orphans == Orphans.DELETE_ALL || own.contains(namespace(iri)))) {
+                    && (orphans == OrphanScope.ALL || own.contains(namespace(iri)))) {
                 found.add(iri);
             }
         }

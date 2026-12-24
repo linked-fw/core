@@ -94,6 +94,7 @@ class ProcessorTest {
                 @Property(path = "https://acme.example/f") Integer eq();
                 @Property(path = "https://acme.example/g") Thing rdfType();
                 @Property(path = "https://acme.example/h") Thing unset();
+                @Property(path = "https://acme.example/l") String forceUnset();
                 @Property(path = "https://acme.example/i", label = "toString") Thing text();
                 @Property(path = "https://acme.example/j", label = "hashCode") Set<Thing> hash();
                 @Property(path = "https://acme.example/k", label = "getClass") Thing kind();

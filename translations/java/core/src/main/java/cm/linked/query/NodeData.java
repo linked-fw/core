@@ -55,8 +55,13 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
         return with(label, constant(value));
     }
 
-    /** Clears a property by label. */
+    /** Clears a property by label. A required one is refused. */
     public final D unset(String label) {
+        return with(label, null);
+    }
+
+    /** Clears a property by label, even a required one: the node no longer fits its shape until it is set again. */
+    public final D forceUnset(String label) {
         return with(label, Unset.INSTANCE);
     }
 

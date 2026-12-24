@@ -54,10 +54,13 @@ public final class Context implements NodeReference {
 
     /**
      * The node read as a shape, to compare with its properties: {@code p.hobby.eq(user.as(Person_.SHAPE).hobby)}. The
-     * JSON holds the last label only, so follow no relation unless the receiver knows about it.
+     * JSON holds the last label only, so follow no relation unless the receiver knows about it. The receiver looks that
+     * label up on the shape of the query, not on this one: compare ids where you can, {@code p.author().eq(user)}.
+     *
+     * <p>To read a property, the context must have a value at that moment, as in the core; the value is not written.
      */
     public <N extends NodePath<N>> N as(ShapeType<N, ?, ?> shape) {
-        return shape.node(Route.context(name, shape.definition()));
+        return shape.node(Route.context(this, shape.definition()));
     }
 
     @Override

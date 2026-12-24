@@ -18,9 +18,9 @@ public final class Route {
     final PropertyPath path;
     final ShapeDefinition shape;
     final Filter filter;
-    final String context;
+    final Context context;
 
-    private Route(PropertyPath path, ShapeDefinition shape, Filter filter, String context) {
+    private Route(PropertyPath path, ShapeDefinition shape, Filter filter, Context context) {
         this.path = path;
         this.shape = shape;
         this.filter = filter;
@@ -33,8 +33,8 @@ public final class Route {
     }
 
     /** The start of a path from a node that is known by a name. */
-    static Route context(String name, ShapeDefinition shape) {
-        return new Route(PropertyPath.SELF, shape, null, name);
+    static Route context(Context context, ShapeDefinition shape) {
+        return new Route(PropertyPath.SELF, shape, null, context);
     }
 
     /** One property further. */
@@ -102,8 +102,15 @@ public final class Route {
         if (context == null) {
             return new Term.Path(path);
         }
-        return new Term.Context(
-                context, path.last() == null ? null : path.last().label());
+        if (path.last() == null) {
+            return new Term.Context(context.name(), null);
+        }
+        if (context.value().isEmpty()) {
+            throw new IllegalStateException(
+                    "'" + path.labels() + "' of the context \"" + context.name()
+                            + "\" can only be read when the context has a value here: use withValue(…), with a node or a lookup.");
+        }
+        return new Term.Context(context.name(), path.last().label());
     }
 
     /** Only what is selected or sorted by keeps a filter in the JSON. */
@@ -118,7 +125,7 @@ public final class Route {
     /** Refuses a set of a context: for its size, extremes and members the core writes the path without the context. */
     void checkSubject() {
         if (context != null) {
-            throw new IllegalArgumentException("'" + path.labels() + "' of the context \"" + context
+            throw new IllegalArgumentException("'" + path.labels() + "' of the context \"" + context.name()
                     + "\" is a set, and the JSON has no form for its size, its min or max, or a condition on its "
                     + "members: the context would be lost. Read it in a query for that node.");
         }
@@ -127,7 +134,7 @@ public final class Route {
     /** The place as something to select or sort by. */
     PropertyPath selectable() {
         if (context != null) {
-            throw new IllegalArgumentException("A property of the context \"" + context
+            throw new IllegalArgumentException("A property of the context \"" + context.name()
                     + "\" is a value to compare with; it cannot be selected, sorted by or taken away.");
         }
         return path;

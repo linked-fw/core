@@ -123,6 +123,9 @@ Person_.select(p -> p.name).forIds(ref("https://acme.example/moa"), ref("https:/
 Person_.exists("https://acme.example/moa");
 ```
 
+**`forIds` with an empty collection reads every node**, as in the TypeScript library. Check for it before you pass a list
+of ids that can be empty.
+
 **Conditions.** A path only has the methods its type allows: a string has `startsWith`, a set of nodes `any`, `all` and
 `none`.
 
@@ -156,7 +159,8 @@ Person_.select(p -> fields(
 ```
 
 **Changes.** Data is checked against the shape when the query is made; the exception lists every problem. Setting `null`
-clears a property. In `update` a second parameter reads the present values.
+clears a property, as `unsetHobby()` does; a required one only with `forceUnset("name")`. In `update` a second parameter
+reads the present values.
 
 ```java
 Person_.create(p -> p.name("Moa").bestFriend(f -> f.name("Jinx")).friends(ref("https://acme.example/semmy")));
@@ -169,9 +173,13 @@ Person_.deleteWhere(p -> p.name.eq("Moa"));
 `() -> session.user()`; a query `forId(user)` is then for that node.
 
 ```java
-Context user = Context.named("user");
+Context user = Context.named("user").withValue(ref("https://acme.example/moa"));
 Person_.select(p -> p.name).where(p -> p.bestFriend().eq(user).or(p.name.eq(user.as(Person_.SHAPE).name)));
 ```
+
+A property of a context can only be read when the context has a value here. **Compare ids where you can**,
+`p.bestFriend().eq(user)`: the server now looks `name` up on the shape that is queried, not on that of the context. When
+the two differ, it may refuse the query or read another property.
 
 **Shapes known at run time.** `DynamicShape` offers the same queries by label.
 
@@ -194,6 +202,9 @@ DynamicShape.of("https://linked.cm/shape/acme-crm/Person")
 | `Person_.select().where(p -> p.eq(ref))` | `Person_.select().forId(ref)` | `forId` gives one node, `forIds` several. |
 | `forId("moa")` | `forId("https://acme.example/moa")` | An id is an IRI, or a prefixed name of a registered prefix. |
 | `p.friends().any(f -> f.name.eq(p.name))` | no form | **Inside `any`, `all`, `none` and `filter` every path starts at the member**: this compares the friend's name with itself. A select sends it like that, as the TypeScript library does; an update or delete refuses it. |
+
+**Patterns** mean what they mean in JavaScript, with one difference to know: a reference to a group that took no part
+matches nothing here, and the empty text there. So data for `^(a)?b\1$` may not be `"b"`, which JavaScript accepts.
 
 [FEATURES.md](FEATURES.md) has every feature: triples, named graphs, property paths, lists, field sets and more.
 
@@ -236,8 +247,8 @@ sync.one(Person_.SHAPE).run();
 CompletableFuture.allOf(sync.all().stream().map(CompletableFuture::runAsync).toArray(CompletableFuture[]::new)).join();
 ```
 
-Stored shapes that are not registered stay. `sync.orphans(ShapeSync.Orphans.DELETE_IN_OWN_NAMESPACES)` deletes those in
-the namespaces of your packages, and `DELETE_ALL` every one. **Both delete data**: "not registered" only means that this
+Stored shapes that are not registered stay. `sync.orphans(ShapeSync.OrphanScope.OWNED_NAMESPACES)` deletes those in
+the namespaces of your packages, and `ALL` every one. **Both delete data**: "not registered" only means that this
 application did not load the shape. Use the first when every shape of your packages is on the class path, the second
 only for the one application that writes to the dataset, with all shapes loaded.
 

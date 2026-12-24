@@ -56,7 +56,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `where.terms` | done | `p.isIri()`, `p.isBlank()`, `p.str()` | `WhereCases` |
 | `where.size` | done | `p.friends().size().gt(2)` | `WhereCases` |
 | `where.special-labels` | done | properties called `label`, `type` or `count` | `WhereCases` |
-| `context` | done | `Context.named("user")`, `.withValue(ref)`, `user.as(Person_.SHAPE).name` | `RawCases` |
+| `context` | done | `Context.named("user")`, `.withValue(ref)`, `user.as(Person_.SHAPE).name` when it has a value | `RawCases` |
 | `expr.arithmetic` | done | `plus`, `minus`, `times`, `divide`, `abs`, `round`, `ceil`, `floor`, `power` | `ExpressionCases` |
 | `expr.compare` | done | `p.name.eq("Moa").as("isMoa")` | `ExpressionCases` |
 | `expr.string` | done | `concat`, `contains`, `substr`, `replaceAll`, `likeRegex`, `upper`, `lower`, `length`, … | `ExpressionCases` |
@@ -75,7 +75,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `create` | done | `Person_.create(p -> p.name("Moa").hobby("Chess"))` | `MutationCases` |
 | `create.nested` | done | `.bestFriend(f -> f.name("Jinx"))`, `.pets(Dog_.data().guardDogLevel(3))` | `MutationCases` |
 | `mutation.lists` | done | `.keywords("b", "a")`, `RdfList.of("a", ref)` | `MutationCases` |
-| `update` | done | `Person_.update(p -> p.hobby("Chess")).forId(id)`, `.unsetHobby()` | `MutationCases` |
+| `update` | done | `Person_.update(p -> p.hobby("Chess")).forId(id)`, `.unsetHobby()`, `.forceUnset("name")` for a required one | `MutationCases` |
 | `update.set-change` | done | `.addFriends(ref)`, `.removeFriends(ref)` | `MutationCases` |
 | `update.expression` | done | `Dog_.update((d, dog) -> d.guardDogLevel(dog.guardDogLevel.plus(1)))` | `MutationCases` |
 | `update.bulk` | done | `.forAll()`, `.where(p -> …)` | `MutationCases` |
@@ -111,5 +111,5 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape-sync.data` | done | what `ShapeSync` writes | `ShapeLayerCases` |
 | `shape-sync.one` | done | `ShapeSync.to(dataset).one(Person_.SHAPE).run()` | `ShapeLayerCases` |
 | `shape-sync.all` | done | `ShapeSync.to(dataset).all().forEach(Runnable::run)`; `.forced()` | `ShapeLayerCases` |
-| `shape-sync.orphans` | done | `.orphans(Orphans.DELETE_IN_OWN_NAMESPACES)` | `ShapeLayerCases` |
+| `shape-sync.orphans` | done | `.orphans(OrphanScope.OWNED_NAMESPACES)` | `ShapeLayerCases` |
 | `shape-sync.failures` | done | exceptions of the dataset are passed on as they are | `ShapeLayerCases` |

@@ -1,6 +1,7 @@
 package cm.linked.shape;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -81,6 +82,13 @@ class PatternTest {
     @MethodSource
     void matches(String pattern, String flags, String text, boolean expected) {
         assertEquals(expected, matches(pattern, flags, text));
+    }
+
+    /** The README says so: JavaScript accepts the second text. */
+    @Test
+    void readsNothingBackFromAGroupThatTookNoPart() {
+        assertTrue(matches("^(a)?b\\1$", "", "aba"));
+        assertFalse(matches("^(a)?b\\1$", "", "b"));
     }
 
     @ParameterizedTest

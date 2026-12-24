@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import cm.linked.Ref;
 import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.notes.Section_;
 import cm.linked.fixtures.people.Dog_;
@@ -68,6 +69,18 @@ class InvalidDataTest {
         String message =
                 refusal(() -> Section_.update(s -> s.heading((String) null))).getMessage();
         assertTrue(message.contains("'heading' is required and cannot be cleared"), message);
+        for (Executable write : List.<Executable>of(
+                () -> Section_.update(s -> s.unsetHeading()),
+                () -> Section_.update(s -> s.unset("heading")),
+                () -> Section_.create(s -> s.unsetHeading()),
+                () -> Section_.upsert(s -> s.unsetHeading()))) {
+            assertEquals(message, refusal(write).getMessage());
+        }
+        assertTrue(message.contains("forceUnset(\"heading\")"), message);
+        String forced = Section_.update(s -> s.forceUnset("heading"))
+                .forId(Ref.of("urn:s"))
+                .toJson();
+        assertTrue(forced.contains("\"heading\":{\"@unset\":true}"), forced);
     }
 
     /** A float is written with its own digits, not those of the double next to it. */

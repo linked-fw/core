@@ -166,11 +166,11 @@ final class ValueCases {
                 .query("pattern-flags", () -> Entry_.update(e -> e.code("nl-12"))
                         .forId(entity("e1")))
                 .query("deactivated", article(a -> a.set("remarks", List.of(entity("p1")))))
-                .query("undefined-required", () -> Section_.update(s -> s.unsetHeading())
+                .query("undefined-required", () -> Section_.update(s -> s.forceUnset("heading"))
                         .forId(entity("s1")))
                 .query(
                         "undefined-required-create",
-                        () -> Section_.create(s -> s.unsetHeading().position(1)))
+                        () -> Section_.create(s -> s.forceUnset("heading").position(1)))
                 .query("mixed-kind", article(a -> a.sources("x", entity("p1"))))
                 .query("equals-not-checked", article(a -> a.publishedOn(LocalDate.of(2024, 1, 2))
                         .updatedAt(Instant.parse("2024-01-01T00:00:00Z"))));

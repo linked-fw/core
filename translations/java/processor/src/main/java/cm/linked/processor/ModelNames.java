@@ -31,7 +31,7 @@ final class ModelNames {
             "finalize");
 
     private static final Set<String> DATA_METHODS =
-            Set.of("withId", "set", "unset", "add", "remove", "self", "equals", "wait");
+            Set.of("withId", "set", "unset", "forceUnset", "add", "remove", "self", "equals", "wait");
 
     private ModelNames() {}
 

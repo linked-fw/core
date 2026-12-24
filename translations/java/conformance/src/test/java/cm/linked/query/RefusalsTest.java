@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.DoubleAdder;
 import java.util.function.Function;
 import java.util.stream.IntStream;
@@ -144,6 +145,33 @@ class RefusalsTest {
                         p -> Linked.fields(p.hobby.as("hobby"), Linked.count().as("n")))
                 .groupBy("hobby")
                 .having("n", n -> Linked.val(true)));
+    }
+
+    /** The core knows the shape of the context by its value, and cannot read a property without one. */
+    @Test
+    void readsNoPropertyOfAContextWithoutAValue() {
+        AtomicReference<Ref> current = new AtomicReference<>();
+        for (Context user : List.of(
+                Context.named("user"),
+                Context.named("user").withValue((Ref) null),
+                Context.named("user").withValue(current::get))) {
+            Person_.Node node = user.as(Person_.SHAPE);
+            for (Executable query : List.<Executable>of(
+                    () -> Person_.select().where(p -> p.name.eq(node.name)),
+                    () -> Person_.select().where(p -> node.name.eq("Moa")),
+                    () -> Person_.select().where(p -> node.nickNames.has("Mo")),
+                    () -> Person_.select(p -> concat(node.name, "x").as("x")),
+                    () -> Person_.select().minus(p -> p.name.eq(node.bestFriend().name)),
+                    () -> Person_.deleteWhere(p -> p.name.eq(node.name)),
+                    () -> Person_.update(d -> d.name(node.name.upper())))) {
+                refused("withValue", query);
+            }
+            Person_.select().where(p -> p.eq(user)).toJson();
+        }
+        Person_.Node later = Context.named("user").withValue(current::get).as(Person_.SHAPE);
+        current.set(Ref.of("urn:a"));
+        String json = Person_.select().where(p -> p.name.eq(later.name)).toJson();
+        assertTrue(json.contains("{\"@ctx\":\"user\",\"@path\":\"name\"}"), json);
     }
 
     /** For these the core writes the path of the set without the context. */

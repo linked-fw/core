@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cm.linked.query.Dataset;
-import cm.linked.shape.ShapeSync.Orphans;
+import cm.linked.shape.ShapeSync.OrphanScope;
 import cm.linked.shape.ShapeSync.Task;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,7 +67,7 @@ class ShapeSyncTest {
         assertTrue(message.contains("annotation processor"), message);
         assertThrows(
                 IllegalStateException.class,
-                () -> sync.forced().orphans(Orphans.DELETE_ALL).all());
+                () -> sync.forced().orphans(OrphanScope.ALL).all());
         assertEquals(List.of(), store.sent);
     }
 

@@ -43,7 +43,7 @@ import cm.linked.shape.RdfListCell_;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeRegistry;
 import cm.linked.shape.ShapeSource;
-import cm.linked.shape.ShapeSync.Orphans;
+import cm.linked.shape.ShapeSync.OrphanScope;
 import cm.linked.shape.ShapeTurtle;
 import cm.linked.shape.Shape_;
 import cm.linked.wire.MutationModel.Data;
@@ -418,14 +418,13 @@ final class ShapeLayerCases {
                 .sync("orphan-left", topic, sync -> sync.all())
                 .sync("force", List.of(Part_.SHAPE), sync -> sync.forced().all());
         cases.feature("shape-sync.orphans")
-                .sync("all", two, sync -> sync.orphans(Orphans.DELETE_ALL).all())
-                .sync("owned", List.of(Topic_.SHAPE, Part_.SHAPE), sync -> sync.orphans(
-                                Orphans.DELETE_IN_OWN_NAMESPACES)
+                .sync("all", two, sync -> sync.orphans(OrphanScope.ALL).all())
+                .sync("owned", List.of(Topic_.SHAPE, Part_.SHAPE), sync -> sync.orphans(OrphanScope.OWNED_NAMESPACES)
                         .all())
-                .sync("none", topic, sync -> sync.orphans(Orphans.KEEP).all())
-                .sync("after-writes", topic, sync -> sync.orphans(Orphans.DELETE_ALL)
+                .sync("none", topic, sync -> sync.orphans(OrphanScope.NONE).all())
+                .sync("after-writes", topic, sync -> sync.orphans(OrphanScope.ALL)
                         .all())
-                .sync("force", topic, sync -> sync.orphans(Orphans.DELETE_ALL)
+                .sync("force", topic, sync -> sync.orphans(OrphanScope.ALL)
                         .forced()
                         .all());
     }
