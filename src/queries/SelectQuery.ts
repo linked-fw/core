@@ -1,5 +1,5 @@
 import {Shape, createShapeTarget, type ShapeConstructor} from '../shapes/Shape.js';
-import {getPropertyShapes, getUniquePropertyShapes, nodeShapeEquals, nodeTypePropertyShape} from '../shapes/nodeShapeData.js';
+import {getPropertyShapes, getUniquePropertyShapes, nodeShapeEquals, nodeTypePropertyShape, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
 import type {RawSelectInput} from './IRDesugar.js';
 import {ShapeSet} from '../collections/ShapeSet.js';
@@ -870,6 +870,78 @@ export function refuseInlineFilter(path: QueryBuilderObject, use: string): void 
 }
 
 // ---------------------------------------------------------------------------
+// The node a path starts at
+// ---------------------------------------------------------------------------
+
+/** The root target of a cast (`p.as(Employee)`) → the root target it was cast from. */
+const castFrom = new WeakMap<object, object>();
+
+/** The root target the paths of a written condition or sub-select start at, by their segment list. */
+const startOfPath = new WeakMap<readonly unknown[], object>();
+
+/** What a path starts at: the target its callback's proxy was made with, so one per callback. */
+function startOf(qbo: QueryBuilderObject): object {
+  let root = qbo;
+  while (root.subject) root = root.subject as QueryBuilderObject;
+  const target = root.getOriginalValue();
+  return castFrom.get(target) ?? target;
+}
+
+/** Record where a condition or sub-select's paths start, for `refuseOuterPaths`. */
+function startsAt<T extends ExpressionNode | ExistsCondition | FieldSet<any, any>>(qbo: QueryBuilderObject, item: T): T {
+  const paths = isExpressionNode(item) ? [...item._refs.values()]
+    : isExistsCondition(item) ? [item.pathSegmentIds]
+    : [item.parentSegments];
+  for (const path of paths) startOfPath.set(path, startOf(qbo));
+  return item;
+}
+
+/** The start and last label of every path in what a callback returned; none for a context path. */
+function pathsIn(item: unknown): {start: object | undefined; label: string}[] {
+  const written = (path: readonly (string | {id: string})[]) => {
+    const last = path[path.length - 1];
+    return {start: startOfPath.get(path), label: last ? propertyLabelOf(typeof last === 'string' ? last : last.id) : 'the node itself'};
+  };
+  if (isLinkedInstance(item, SetSize)) return pathsIn(item.subject);
+  if (isLinkedInstance(item, BoundComponent)) return pathsIn(item.source);
+  if (isLinkedInstance(item, QueryBuilderObject)) {
+    return findContextName(item) ? [] : [{start: startOf(item), label: item.property?.label ?? 'the node itself'}];
+  }
+  if (isExpressionNode(item)) return [...item._refs.values()].map(written);
+  if (isExistsCondition(item)) return [written(item.pathSegmentIds), ...item.chain.flatMap((c) => pathsIn(c.condition))];
+  if (isLinkedInstance(item, FieldSet)) return item.parentSegments ? [written(item.parentSegments)] : [];
+  if (Array.isArray(item)) return item.flatMap(pathsIn);
+  return item && typeof item === 'object' ? Object.values(item).flatMap(pathsIn) : [];
+}
+
+/**
+ * The callback of a quantifier, inline filter or sub-select on `relation`, whose result may only
+ * hold paths of the member it is given. A path is written relative to the member, so one of an
+ * outer node (`p.friends.some((f) => f.name.equals(p.name))`) would read as the member's own.
+ */
+function onMember<F>(relation: QueryBuilderObject, callback: F): F {
+  const refuse = (result: unknown, isOuter: (start: object) => boolean) => {
+    const outer = pathsIn(result).find(({start}) => start && isOuter(start));
+    if (!outer) return;
+    throw new Error(
+      `The callback on "${relation.property?.label}" uses "${outer.label}" of an outer node. A path there is read from ` +
+        'the member, and a query has no form for one of an outer node. Use only the paths of the callback\'s own argument.',
+    );
+  };
+  if (typeof callback !== 'function') {
+    refuse(callback, (start) => start === startOf(relation));
+    return callback;
+  }
+  return ((member: QueryBuilderObject, ...rest: unknown[]) => {
+    const result = callback(member, ...rest);
+    // The value of a literal filter (`p.hobby.where((h) => …)`) has no paths of its own.
+    const own = member.subject ? undefined : startOf(member);
+    refuse(result, (start) => start !== own);
+    return result;
+  }) as F;
+}
+
+// ---------------------------------------------------------------------------
 // Expression method proxy for QueryPrimitive
 // ---------------------------------------------------------------------------
 
@@ -915,10 +987,10 @@ function toExpressionNode(qbo: QueryBuilderObject): ExpressionNode {
   const segments = FieldSet.collectPropertySegments(qbo);
   if (segments.length === 0) {
     // Root shape or entity reference — produce alias expression (the entity itself)
-    return tracedAliasExpression([]);
+    return startsAt(qbo, tracedAliasExpression([]));
   }
   const segmentIds = segments.map((s) => s.id);
-  return tracedPropertyExpression(segmentIds);
+  return startsAt(qbo, tracedPropertyExpression(segmentIds));
 }
 
 /** An operand of an expression method: a query path as the expression it reads, any other value as it is. */
@@ -969,7 +1041,7 @@ class InlineWhereProxy extends QueryBuilderObject {
     // Empty traversal = "the current alias" — resolved by lowering
     // against the property's own alias scope
     const self = tracedAliasExpression([]);
-    return self.eq(otherValue);
+    return self.eq(operand(otherValue));
   }
 }
 
@@ -1070,7 +1142,7 @@ function quantified(set: QueryShapeSet<any>, predicate: ExpressionNode | ExistsC
   const pathSegmentIds = FieldSet.collectPropertySegments(set).map((s) => s.id);
   if (!set.wherePath) refuseInlineFilter(set, 'a quantifier on a relation after it');
   const condition = set.wherePath ? bothHold(conditionOf(set.wherePath), predicate) : predicate;
-  return new ExistsCondition(pathSegmentIds, condition, negated, [], memberShapeClass(set)?.shape?.id);
+  return startsAt(set, new ExistsCondition(pathSegmentIds, condition, negated, [], memberShapeClass(set)?.shape?.id));
 }
 
 /**
@@ -1310,7 +1382,7 @@ export class QueryShapeSet<
         'You cannot call where() from within a where() clause. Consider using some() or every() instead',
       );
     }
-    this.wherePath = processWhereClause(validation, memberShapeClassOrBase(this));
+    this.wherePath = processWhereClause(onMember(this, validation), memberShapeClassOrBase(this));
     //return this.proxy because after Shape.friends.where() we can call other methods of Shape.friends
     //and for that we need the proxy
     return this.proxy;
@@ -1322,11 +1394,11 @@ export class QueryShapeSet<
     const parentSegments = FieldSet.collectPropertySegments(this);
     const fs = FieldSet.forSubSelect<QF, QueryShapeSet<S, Source, Property>>(
       memberShapeClassOrBase(this),
-      subQueryFn as any,
+      onMember(this, subQueryFn) as any,
       parentSegments,
       this,
     );
-    return fs;
+    return startsAt(this, fs);
   }
 
   selectAll(): FieldSet<
@@ -1361,7 +1433,8 @@ export class QueryShapeSet<
     return quantified(this, this.buildPredicateExpression(validation), true);
   }
 
-  private buildPredicateExpression(validation: WhereClause<S>): ExpressionNode | ExistsCondition {
+  private buildPredicateExpression(condition: WhereClause<S>): ExpressionNode | ExistsCondition {
+    const validation = onMember(this, condition);
     if (validation instanceof Function) {
       const proxy = createProxiedPathBuilder(memberShapeClassOrBase(this)) as any;
       const result = validation(proxy);
@@ -1480,6 +1553,7 @@ export class QueryShape<
     //if the shape is not the same as the original value, then we need to create a new query shape
     if (!nodeShapeEquals(shape.shape, this.originalValue.nodeShape)) {
       const newOriginal = createShapeTarget(shape as any, this.originalValue.id);
+      castFrom.set(newOriginal, castFrom.get(this.originalValue) ?? this.originalValue);
       const cast = QueryShape.create(newOriginal, this.property, this.subject as any);
       // An inline filter before the cast (`p.bestFriend.where(…).as(Employee)`) stays on the segment.
       cast.wherePath = this.wherePath;
@@ -1574,11 +1648,11 @@ export class QueryShape<
     const parentSegments = FieldSet.collectPropertySegments(this);
     const fs = FieldSet.forSubSelect<QF, QueryShape<S, Source, Property>>(
       leastSpecificShape,
-      subQueryFn as any,
+      onMember(this, subQueryFn) as any,
       parentSegments,
       this,
     );
-    return fs;
+    return startsAt(this, fs);
   }
 
   selectAll(): FieldSet<
@@ -1652,7 +1726,7 @@ export class QueryPrimitive<
     const selfAsAlias = new InlineWhereProxy(this);
     // The callback is typed by what `InlineWhereProxy` answers (`equals`), narrower than the
     // shape-path callback `processWhereClause` takes; it is called with that proxy only.
-    this.wherePath = processWhereClause(validation as WhereClause<any>, selfAsAlias as any);
+    this.wherePath = processWhereClause(onMember(this, validation) as WhereClause<any>, selfAsAlias as any);
     //return this because after Shape.friends.where() we can call other methods of Shape.friends
     return this as any;
   }
