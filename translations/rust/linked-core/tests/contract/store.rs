@@ -182,9 +182,9 @@ async fn run(case: &Value, headers: &[String]) -> Vec<String> {
         let answer = call(&store, step).await;
         // What the contract says of libraries, and core does otherwise.
         let library = step["library"].as_str();
-        if let (Some(outcome @ ("unknown" | "rolledBack")), Err(error)) = (library, &answer) {
-            if store.may_have_happened(error) != (outcome == "unknown") {
-                run.problems.push(format!("the outcome is not {outcome}: {error}"));
+        if let Err(error) = &answer {
+            if store.may_have_happened(error) != (library == Some("unknown")) {
+                run.problems.push(format!("whether the outcome is unknown: {error} in {step}"));
             }
         }
         match (answer, step.get("error")) {

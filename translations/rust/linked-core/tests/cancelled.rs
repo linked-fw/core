@@ -8,7 +8,7 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use linked_core::{prelude::*, DatasetError, ExecError, QueryFeature, Storage, TransactionError};
-use linked_core::{Answer, BoxFuture, Dataset, Request, TransactionState, Value};
+use linked_core::{Answer, BoxFuture, Dataset, Request, TransactionState, UnresolvedContextError, Value};
 use serde_json::json;
 
 #[derive(Shape)]
@@ -315,11 +315,18 @@ fn a_query_that_is_not_valid_ends_the_transaction() {
     assert!(done.is_err());
     assert_eq!(sent(), ["beginTransaction", "updateQuery", "rollback"]);
 
-    // A context that has no value yet is no mistake.
+    // A context that has no value yet is no mistake: a select finds nothing, a write says so.
     let tx = there.begin();
     support::block_on(update().exec_on(&tx)).expect("updated");
     let waits = Note::query().for_all([Note::context("open")]);
-    assert!(matches!(support::block_on(waits.exec_on(&tx)), Err(ExecError::Query(_))));
+    assert!(!Note::context("open").has_value());
+    assert!(Note::context("open").with_value("https://example.org/a").has_value());
+    assert!(waits.to_json().is_err());
+    assert!(support::block_on(waits.exec_on(&tx)).expect("not ready").is_empty());
+    assert!(support::block_on(waits.clone().one().exec_on(&tx)).expect("not ready").is_none());
+    let count = support::block_on(waits.count().exec_on(&tx)).expect_err("it has to know the node");
+    let unset = count.dataset_error::<UnresolvedContextError>().expect("the context is named");
+    assert_eq!(unset.context(), "open");
     support::block_on(tx.commit()).expect("committed");
     assert_eq!(sent(), ["beginTransaction", "updateQuery", "commit"]);
 }

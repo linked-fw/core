@@ -4,7 +4,7 @@
 use linked_core::ontologies::{shacl, xsd};
 use linked_core::path::{alt, inv, seq, zero_or_one};
 use linked_core::prelude::*;
-use linked_core::{Date, List, NodeKind, PropertyData, Registry, Resource, ShapeData};
+use linked_core::{Date, DateTime, List, NodeKind, PropertyData, Registry, Resource, ShapeData};
 
 use crate::cases::day;
 use crate::shapes::*;
@@ -258,11 +258,35 @@ pub fn registry() -> Registry {
         .with::<(Route, Part, SubTopic, IndexCard, Trail, Specimen, Crate)>()
 }
 
+/// The datatypes follow from the types. Only a decimal has no type of its own here.
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("NativeTypes"))]
+pub struct NativeTypes {
+    #[property(path = field("whole"))]
+    whole: Option<i32>,
+    #[property(path = field("wholes"))]
+    wholes: Vec<u64>,
+    #[property(path = field("binary"))]
+    binary: Option<f32>,
+    #[property(path = field("exact"), datatype = xsd::decimal)]
+    exact: Option<f64>,
+    #[property(path = field("flag"))]
+    flag: Option<bool>,
+    #[property(path = field("day"))]
+    day: Option<Date>,
+    #[property(path = field("moment"))]
+    moment: Option<DateTime>,
+    #[property(path = field("text"))]
+    text: Option<String>,
+    #[property(path = field("named"), label = "named", datatype = xsd::long)]
+    named_long: Option<i64>,
+}
+
 /// Those, and the shapes that only a few cases have.
 pub fn every_shape() -> Registry {
     registry()
         .with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank)>()
-        .with::<(Translated,)>()
+        .with::<(Translated, NativeTypes)>()
 }
 
 #[test]

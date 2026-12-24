@@ -68,6 +68,7 @@ pub fn context(t: &mut Feature) {
     t.case("path-field", Person::select(|p| fields! { mine: p.name(), theirs: known.name() }));
     t.case("path-field-other-shape", Article::select(|a| fields! { title: a.title(), theirs: known.name() }));
     t.case("quantifier", names().where_(|_| known.friends().some(|f| f.name().equals("Moa"))));
+    t.case("update-computed", Person::update(|p| p.name().set(known.name().ucase())).for_(entity("p1")));
     t.case("subjects-unset", names().for_all((&user, entity("p1"))));
     t.case("remove-unset", Person::update(|p| p.friends().remove(&user)).for_(entity("p1")));
 }

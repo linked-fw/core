@@ -227,13 +227,20 @@ pub struct Request {
 
 /// A query was not sent, because a [`Context`](crate::Context) in it has no value: give it one with
 /// [`with_value`](crate::Context::with_value). A select is not an error then, and finds nothing.
+///
+/// A [`Dataset`] that has to run a query with a context it knows no value for gives this error. The
+/// library then answers as above, and a transaction goes on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnresolvedContextError {
-    #[cfg_attr(not(feature = "remote"), allow(dead_code))]
     name: String,
 }
 
 impl UnresolvedContextError {
+    /// The error for the context with this name.
+    pub fn new(name: impl Into<String>) -> Self {
+        UnresolvedContextError { name: name.into() }
+    }
+
     /// The name of the context.
     pub fn context(&self) -> &str {
         &self.name
@@ -313,18 +320,22 @@ impl Request {
                  server cannot do: its contexts are its own. Read the value first and use it in the query."
             )
             .into()),
-            Err(Unfilled::NoValue(name)) => {
-                let about_it = matches!(self.entry("subject"), Some(Json::Context { value: None, .. }));
-                match self.kind {
-                    QueryKind::Select if self.entry("one") == Some(&Json::Bool(true)) => {
-                        Ok(Filled::Answer(Value::Null))
-                    }
-                    QueryKind::Select => Ok(Filled::Answer(Value::Array(Vec::new()))),
-                    QueryKind::Count if about_it => Ok(Filled::Answer(0.into())),
-                    QueryKind::Ask if about_it => Ok(Filled::Answer(false.into())),
-                    _ => Err(UnresolvedContextError { name }.into()),
-                }
-            }
+            Err(Unfilled::NoValue(name)) => match self.answer_without_context() {
+                Some(answer) => Ok(Filled::Answer(answer)),
+                None => Err(UnresolvedContextError::new(name).into()),
+            },
+        }
+    }
+
+    /// What a query answers while a context in it has no value. For one that has to know it, nothing.
+    fn answer_without_context(&self) -> Option<Value> {
+        let about_it = matches!(self.entry("subject"), Some(Json::Context { value: None, .. }));
+        match self.kind {
+            QueryKind::Select if self.entry("one") == Some(&Json::Bool(true)) => Some(Value::Null),
+            QueryKind::Select => Some(Value::Array(Vec::new())),
+            QueryKind::Count if about_it => Some(0.into()),
+            QueryKind::Ask if about_it => Some(false.into()),
+            _ => None,
         }
     }
 
@@ -679,7 +690,13 @@ pub(crate) async fn resolve<D: Dataset + ?Sized>(dataset: &D, request: &Request)
         QueryKind::Delete => dataset.delete_query(request),
         QueryKind::Graph => dataset.graph_query(request),
     };
-    let answer = answer.await.map_err(ExecError::Dataset)?;
+    let answer = match answer.await {
+        Ok(answer) => answer,
+        Err(error) => {
+            let nothing = error.is::<UnresolvedContextError>().then(|| request.answer_without_context());
+            return nothing.flatten().ok_or(ExecError::Dataset(error));
+        }
+    };
     let refused = |what: &str| {
         let got = match &answer {
             Value::Number(number) => number.to_string(),

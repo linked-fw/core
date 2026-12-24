@@ -661,7 +661,7 @@ let user = Person::context("user").with_value("https://my.app/user1");
 let ctx = Person::select(|p| p.name()).where_(|p| p.best_friend().equals(&user)).await?;
 ```
 
-A `RemoteDataset` sends the node in place of the name, because its server has contexts of its own. So a property of a context, as below, cannot be sent to it: read the value first. A context without a value is not sent. A select, count or question about its node finds nothing: `None`, an empty list, 0, `false`. Anything else is an `UnresolvedContextError`, which names the context.
+A `RemoteDataset` sends the node in place of the name, because its server has contexts of its own. So a property of a context, as below, cannot be sent to it: read the value first. A context without a value is not sent. A select with one anywhere, also in `for_all([…])`, finds nothing: `None` or an empty list. `user.has_value()` tells that from a select without a match. A count or question about its node gives 0 or `false`. Anything else is an `UnresolvedContextError`, which names the context. `to_json()` keeps the name, and refuses only a list of nodes that holds such a context.
 
 A context is a value, written by its name where that is enough. There is no store of contexts for the whole program, so two requests cannot see the values of each other. Compare with the context itself where you can. A store that knows the context also takes a property of it, to compare with or to select, `user.name()`, and the count of one with several values in a condition, `user.knows().size()`. One step only: for `user.best_friend().name()`, make a context for the friend.
 

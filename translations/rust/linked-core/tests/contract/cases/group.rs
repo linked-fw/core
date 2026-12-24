@@ -136,6 +136,42 @@ pub fn group_by(t: &mut Feature) {
             .group_by(["friend"])
             .having("last", |l| l.gt(day("2000-01-01"))),
     );
+    t.case(
+        "missing-values",
+        Person::select(|p| {
+            fields! {
+                real: p.is_real_person(),
+                n: expr::count(),
+                first: p.birth_date().min(),
+                last: p.birth_date().max(),
+                hobbies: p.hobby().count_distinct(),
+                nicks: p.nick_names().size(),
+            }
+        })
+        .group_by(["real"]),
+    );
+    t.case(
+        "two-paths",
+        Person::select(|p| {
+            fields! {
+                kind: p.types(),
+                n: expr::count(),
+                friends: p.friends().size(),
+                nicks: p.nick_names().size(),
+                hobbies: p.hobby().count_distinct(),
+                last: p.birth_date().max(),
+            }
+        })
+        .group_by(["kind"]),
+    );
+    let youngest = || {
+        Person::select(|p| fields! { real: p.is_real_person(), last: p.birth_date().max() })
+            .group_by(["real"])
+    };
+    t.case("having-missing", youngest().having("last", |l| l.gt(day("1980-01-01"))));
+    t.case("having-missing-not", youngest().having("last", |l| !l.gt(day("1987-01-01"))));
+    t.case("order-missing", youngest().order_by(["last"]));
+    t.case("order-missing-descending", youngest().order_by_desc(["last"]));
     t.case("order", hobbies().group_by(["hobby"]).order_by_desc(["n"]));
     t.case("order-list", hobbies().group_by(["hobby"]).order_by(["n", "hobby"]));
     t.case("paging", hobbies().group_by(["hobby"]).limit(10).offset(20));

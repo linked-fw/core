@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::answer::{AnswerReader, Misfit};
-use crate::dataset::{BoxFuture, DatasetError, QueryKind, Request, Target};
+use crate::dataset::{BoxFuture, DatasetError, QueryKind, Request, Target, UnresolvedContextError};
 use crate::error::{Error, Result};
 use crate::seal::Seal;
 use crate::storage::LinkedStorage;
@@ -49,7 +49,7 @@ pub trait Query: Sized {
     /// Sends the query to the dataset that [`LinkedStorage`] has for its shape, as `.await` does.
     /// Nothing is sent when the query is not valid.
     fn exec(&self) -> BoxFuture<'static, Result<Self::Answer, ExecError>> {
-        execute(self.request(), self.reader(Seal), LinkedStorage::global())
+        execute(self.kind(), self.request(), self.reader(Seal), LinkedStorage::global())
     }
 
     /// Sends the query to this dataset, storage or transaction.
@@ -57,11 +57,12 @@ pub trait Query: Sized {
         &self,
         target: &'t T,
     ) -> BoxFuture<'t, Result<Self::Answer, ExecError>> {
-        execute(self.request(), self.reader(Seal), target)
+        execute(self.kind(), self.request(), self.reader(Seal), target)
     }
 }
 
 fn execute<'t, A: Send + 'static, T: Target + ?Sized>(
+    kind: QueryKind,
     request: Result<Request>,
     read: AnswerReader<A>,
     target: &'t T,
@@ -69,6 +70,11 @@ fn execute<'t, A: Send + 'static, T: Target + ?Sized>(
     Box::pin(async move {
         let request = match request {
             Ok(request) => request,
+            // It is about nodes that are not known yet, so it finds none: as a list, or as one node.
+            Err(refused) if kind == QueryKind::Select && refused.waits_for_context().is_some() => {
+                let nothing = read(Value::Array(Vec::new())).or_else(|_| read(Value::Null));
+                return nothing.map_err(ExecError::Answer);
+            }
             Err(refused) => return Err(refuse(refused, target).await),
         };
         let answer = target.run(request.clone()).await?;
@@ -83,11 +89,11 @@ fn execute<'t, A: Send + 'static, T: Target + ?Sized>(
 /// A query that is not valid is not sent, and ends the transaction it was meant for: what belongs
 /// together would be stored without it. One that waits for the value of a context does not.
 pub(crate) async fn refuse<T: Target + ?Sized>(refused: Error, target: &T) -> ExecError {
-    let waits = refused.waits_for_context();
-    let error = ExecError::Query(refused);
-    if !waits {
-        target.failed(&error).await;
+    if let Some(name) = refused.waits_for_context() {
+        return ExecError::Dataset(UnresolvedContextError::new(name).into());
     }
+    let error = ExecError::Query(refused);
+    target.failed(&error).await;
     error
 }
 

@@ -59,9 +59,14 @@ impl Error {
         }
     }
 
-    /// Whether nothing is wrong but that a context has no value yet.
-    pub(crate) fn waits_for_context(&self) -> bool {
-        self.messages.iter().all(|message| message.ends_with(NO_VALUE_YET))
+    /// The context that has no value yet, when nothing else is wrong.
+    pub(crate) fn waits_for_context(&self) -> Option<&str> {
+        let mut waiting = self.messages.iter().map(|message| {
+            let named = message.strip_suffix(NO_VALUE_YET)?.strip_suffix("\" ")?;
+            Some(named.split_once("The context \"")?.1)
+        });
+        let first = waiting.next()??;
+        waiting.all(|other| other.is_some()).then_some(first)
     }
 
     /// What kind of mistake this is.

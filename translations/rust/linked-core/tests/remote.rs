@@ -588,6 +588,11 @@ async fn contexts_are_sent_as_their_nodes() {
     unset(of_nobody().count().exec_on(&store).await.expect_err("no value"));
     unset(of_nobody().exists().exec_on(&store).await.expect_err("no value"));
     unset(Person::delete(&nobody).exec_on(&store).await.expect_err("no value"));
+    let one_of_them = || Person::query().for_all((&nobody, &friend));
+    assert!(one_of_them().exec_on(&store).await.expect("nothing").is_empty());
+    unset(one_of_them().count().exec_on(&store).await.expect_err("no value"));
+    let removal = Person::update(|p| p.friends().remove(&nobody)).for_(id);
+    unset(removal.exec_on(&store).await.expect_err("no value"));
     let storage = Storage::default();
     storage.set_default_dataset(store.clone());
     let tx = storage.begin();

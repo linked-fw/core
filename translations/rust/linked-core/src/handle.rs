@@ -662,6 +662,12 @@ impl<S: Shape> Context<S> {
         Context::of(self.name, value)
     }
 
+    /// Whether it stands for a node. A select with a context that has none answers an empty list or
+    /// `None`, as one that finds nothing does, so ask here to tell the two apart.
+    pub fn has_value(&self) -> bool {
+        self.value.is_some()
+    }
+
     pub(crate) fn marker(&self) -> Ast {
         match self.value.clone().transpose() {
             Ok(value) => Ast::Context { name: self.name.clone(), property: None, value },

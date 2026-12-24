@@ -495,9 +495,12 @@ impl Remote {
         let left = self.timeout.saturating_sub(started.elapsed());
         let request = self.client().map_err(unreachable)?.post(&url).headers(headers).timeout(left);
         let request = request.body(format!("{{\"args\":[{argument}]}}"));
+        // Opening a transaction or taking one back stores nothing.
         let unanswered = |error: RemoteDatasetError| match method {
-            "readQuery" | "ping" => error,
-            _ => error.with_unknown_outcome(),
+            "createQuery" | "updateQuery" | "deleteQuery" | "graphQuery" | "commit" => {
+                error.with_unknown_outcome()
+            }
+            _ => error,
         };
         let mut answer = request.send().await.map_err(|error| match error.is_connect() {
             true => unreachable(cause(error)),
@@ -519,10 +522,13 @@ impl Remote {
         }
         self.read(method, status, &body, &secrets).map_err(|error| {
             // A gateway that waited in vain, or a page that is not from the data server.
-            let is_from_server = matches!(serde_json::from_slice(&body), Ok(Value::Object(_)));
+            let is_from_server =
+                serde_json::from_slice::<Value>(&body).is_ok_and(|json| json["error"].is_string());
             let status = status.as_u16();
-            let is_lost =
-                matches!(status, 200..=299 | 408 | 502 | 504 | 524) || (status >= 500 && !is_from_server);
+            // Without graph queries a server answers 501, by itself or by the program around it.
+            let has_no_method = method == "graphQuery" && status == 501 && error.code.is_none();
+            let is_lost = matches!(status, 200..=299 | 408 | 502 | 504 | 524)
+                || (status >= 500 && !is_from_server && !has_no_method);
             if is_lost {
                 unanswered(error)
             } else {
@@ -570,7 +576,7 @@ impl Remote {
         };
         let words = words
             .filter(|words| !words.is_empty())
-            .unwrap_or_else(|| status.canonical_reason().unwrap_or("no reason given").to_owned());
+            .unwrap_or_else(|| status.canonical_reason().unwrap_or("unknown").to_owned());
         let kind = match status.as_u16() {
             401 | 403 => Kind::Unauthorized,
             404 | 501..=504 if is_ping => Kind::Unreachable,

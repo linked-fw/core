@@ -40,7 +40,11 @@ impl<T: Query> ToJson for T {
     }
 
     fn send(&self, target: &dyn Target) -> Result<Value, ExecError> {
-        let answer = block_on(target.run(Query::request(self)?))?;
+        let Ok(request) = Query::request(self) else {
+            // Not valid, so it is not sent; the target hears of it.
+            return block_on(self.exec_on(target)).map(|_| Value::Null);
+        };
+        let answer = block_on(target.run(request))?;
         if std::any::type_name::<T::Answer>() == "()" {
             return Ok(Value::Null);
         }

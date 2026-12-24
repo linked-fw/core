@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::caller::Desk;
 use crate::dataset::{
     resolve, BoxFuture, Dataset, DatasetError, Filled, QueryFeature, QueryKind, Request, Target,
+    UnresolvedContextError,
 };
 use crate::query::ExecError;
 use crate::storage::{same, Shared, Storage};
@@ -638,9 +639,14 @@ impl Transaction {
             let (tx, result, direct) = (self.clone(), result.clone(), direct.clone());
             async move {
                 let answer = tx.send(dataset, request, &direct).await;
-                if let Err(error) = &answer {
-                    tx.lock().fail(error.to_string());
-                    tx.take_back_opened().await;
+                match &answer {
+                    // The query was not run, and can be sent again with a value.
+                    Err(error) if error.dataset_error::<UnresolvedContextError>().is_some() => {}
+                    Err(error) => {
+                        tx.lock().fail(error.to_string());
+                        tx.take_back_opened().await;
+                    }
+                    Ok(_) => {}
                 }
                 *lock(&result) = Some(answer);
             }

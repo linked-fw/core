@@ -4,7 +4,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, Once};
 
-use linked_core::{Dataset, DatasetError, ExecError, QueryFeature, Storage, Target, Transaction};
+use linked_core::{
+    Dataset, DatasetError, ExecError, QueryFeature, Storage, Target, Transaction, UnresolvedContextError,
+};
 use linked_core::{DraftGraph, NamedGraph, OntologyGraph, TransactionState, Value};
 
 use crate::shapes::*;
@@ -72,6 +74,9 @@ impl Script {
         let body = wanted.get("wire").or(wanted.get("txId")).and_then(Value::as_str).unwrap_or_default();
         if (wanted["store"].as_str(), wanted["method"].as_str(), body) != (Some(store), Some(method), text) {
             lock(&self.problems).push(format!("{store} was sent {method} {text}, expected {wanted}"));
+        }
+        if let Some(context) = wanted["unset"].as_str() {
+            return Err(UnresolvedContextError::new(context).into());
         }
         match wanted["fails"].as_str() {
             Some(message) => Err(message.into()),
@@ -219,7 +224,12 @@ impl Run {
         match (&result, step.get("error")) {
             (Ok(answer), None) => {
                 let wanted = step.get("value").unwrap_or(&Value::Null);
-                if !nested && wanted != answer {
+                // A list without a value for its context is an empty list here: its type is a list.
+                let sent = step["sent"].as_array().and_then(|sent| sent.first());
+                let not_ready = sent.is_some_and(|sent| sent["unset"].is_string())
+                    && wanted.is_null()
+                    && answer.as_array().is_some_and(Vec::is_empty);
+                if !nested && wanted != answer && !not_ready {
                     self.problem(format!("answered {answer}, not {wanted}"));
                 }
             }
@@ -227,6 +237,10 @@ impl Run {
                 // The words of a store reach the caller; those of the library are its own.
                 let message = text(wanted, "message");
                 let of_store = matches!(error, ExecError::Dataset(_));
+                let unset = error.dataset_error::<UnresolvedContextError>().is_some();
+                if unset != (wanted["name"] == "UnresolvedContextError") {
+                    self.problem(format!("failed with {error:?}, not {wanted}"));
+                }
                 let named =
                     message.contains(&error.to_string()) || message.contains("must answer a non-empty");
                 if of_store && !named {
