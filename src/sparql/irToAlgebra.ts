@@ -1435,6 +1435,13 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
       if (pattern.filter) {
         // The condition's own traversals; when it can hold without any, the instance is matched by its type.
         const traversals = traversePatternsOf(pattern.pattern);
+        const beside = patternsBesideTraversals(pattern.pattern)[0]?.kind ?? (traversals.some((t) => t.filter) ? 'filter' : undefined);
+        if (traversals.length > 0 && beside) {
+          throw new Error(
+            `A \`minus\` with a filter holds plain links, or no link at all, in its pattern: '${beside}' would be left out, ` +
+            'and more nodes taken away. Put it in the filter, for example as an `exists_expr`.',
+          );
+        }
         minusAlgebra = filterOn(
           traversals.length === 0 ? minusAlgebra
             : requiredTraversals(requiredBindings(pattern.filter), new Map(traversals.map((t) => [t.to, t]))).size > 0

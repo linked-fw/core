@@ -6,8 +6,8 @@ import {getPropertyShape} from '../shapes/nodeShapeData';
 import {DeleteBuilder} from '../queries/DeleteBuilder';
 import {UpdateBuilder} from '../queries/UpdateBuilder';
 import {lower} from '../queries/lower';
-import {deleteWhereToSparql, updateWhereToSparql} from '../sparql/irToAlgebra';
-import type {IRDeleteWhereMutation, IRGraphPattern, IRUpdateWhereMutation} from '../queries/IntermediateRepresentation';
+import {deleteWhereToSparql, selectToSparql, updateWhereToSparql} from '../sparql/irToAlgebra';
+import type {IRDeleteWhereMutation, IRGraphPattern, IRMinusPattern, IRSelectQuery, IRUpdateWhereMutation} from '../queries/IntermediateRepresentation';
 
 /**
  * The `wherePatterns` of a write are the links its condition reads. Core lowers a condition to plain
@@ -68,4 +68,20 @@ test('an update with a condition and no wherePatterns keeps the condition', () =
   expect(wherePatterns).toEqual([]);
   expect(updateWhereToSparql(own)).toBe(updateWhereToSparql({...own, wherePatterns}));
   expect(updateWhereToSparql(own)).toContain('FILTER');
+});
+
+test('a filtered minus with a link takes nothing else in its pattern', () => {
+  const query = lower((Node as any).select().minus((n: any) => n.left.name.equals('x'))) as IRSelectQuery;
+  const minus = query.patterns.find((p): p is IRMinusPattern => p.kind === 'minus');
+  const compile = (pattern: IRGraphPattern) =>
+    selectToSparql({...query, patterns: query.patterns.map((p) => (p === minus ? {...minus, pattern} : p))});
+  expect(compile({kind: 'join', patterns: [minus.pattern]})).toBe(selectToSparql(query));
+  const others: [string, IRGraphPattern][] = [
+    ['shape_scan', {kind: 'shape_scan', shape: Node.shape.id, alias: 'a0'}],
+    ['optional', {kind: 'optional', pattern: link('right', 'r')}],
+    ['filter', link('right', 'r', {filter: {kind: 'literal_expr', value: true}})],
+  ];
+  for (const [kind, pattern] of others) {
+    expect(() => compile({kind: 'join', patterns: [minus.pattern, pattern]})).toThrow(new RegExp(`minus.*'${kind}' would be left out`));
+  }
 });
