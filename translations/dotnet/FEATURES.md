@@ -31,7 +31,7 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | select.cast | done | `p.Pets.OfType<Dog>().Select(d => d.GuardDogLevel)` · `((Dog)p.FirstPet!).GuardDogLevel` | 16 | `SelectCases` |
 | select.type | done | `p.Types()` | 13 | `SelectCases` |
 | select.preload | done | `p.BestFriend.PreloadFor(card)` · `Preload(p => p.BestFriend, card)` | 8 | `SelectCases` |
-| select.target | done | `For("ex:moa")` · `ForAll("ex:moa", "ex:jinx")` · `One()` | 32 | `SelectCases` |
+| select.target | done | `For("ex:moa")` · `ForAll("ex:moa", "ex:jinx")` · `One()` | 33 | `SelectCases` |
 | select.paging | done | `Skip(20).Take(10)` | 7 + 1 | `SelectCases` |
 | select.sort | done | `OrderBy(p => p.Name).ThenByDescending(p => p.BirthDate)` | 20 | `SelectCases` |
 | select.minus | done | `Minus<Employee>()` · `Minus(p => p.Hobby == "Chess")` · `MinusHaving(p => p.Hobby)` | 14 | `SelectCases` |

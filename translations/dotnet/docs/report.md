@@ -1,5 +1,5 @@
 ---
-summary: The .NET library `Linked.Core` - shapes as attributed classes, ontologies as constants, typed queries that write the wire JSON of contract 1.10.7, routing over several stores, the remote store, configuration, shape catalogs, and the sync of shapes and ontologies. What it covers, how it was checked, and the decisions behind it.
+summary: The .NET library `Linked.Core` - shapes as attributed classes, ontologies as constants, typed queries that write the wire JSON of contract 1.10.8, routing over several stores, the remote store, configuration, shape catalogs, and the sync of shapes and ontologies. What it covers, how it was checked, and the decisions behind it.
 packages: [core]
 ---
 
@@ -129,8 +129,8 @@ var people = await Person
 What does not fit the shape is refused before anything is sent: `Property 'name' must be at least 1 character(s), but was given 0.`
 
 - **What is in it:** the DSL, ontologies and prefixes, typed results, `LinkedStorage` with routing and transactions, `RemoteDataset`, stores from a file, shape catalogs, the list, Turtle and hash of shapes, and the sync of shapes and ontologies, each package as a graph in the stores it belongs to. [`FEATURES.md`](../FEATURES.md) has the table.
-- **Coverage of the JSON:** contract 1.10.7. All 1275 `dsl` cases: 1251 are written in C#, 22 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 180 `shapes` cases: 179, and one that does not compile. No case with a JSON form is missing.
-- **Coverage of the rest:** the 594 cases for stores, results, routing, ontologies, configuration, catalogs, Turtle and the syncs: 580 pass. 4 are calls C# cannot write, and 10 read a query back from JSON, which the library does not do. One of the 580, a graph in braces in a Turtle file, is refused, as the contract allows.
+- **Coverage of the JSON:** contract 1.10.8. All 1276 `dsl` cases: 1252 are written in C#, 22 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 180 `shapes` cases: 179, and one that does not compile. No case with a JSON form is missing.
+- **Coverage of the rest:** the 595 cases for stores, results, routing, ontologies, configuration, catalogs, Turtle and the syncs: 581 pass. 4 are calls C# cannot write, and 10 read a query back from JSON, which the library does not do. One of the 581, a graph in braces in a Turtle file, is refused, as the contract allows.
 - **A query context without a value:** a select sends nothing and gives an empty list, or `null` for one node, as in core and the other languages. `QueryContext.HasValue("user")` tells "not ready" from "no match".
 - **Checks:** the suite compares bytes, runs the store against a real HTTP server, runs the example as a program, and compiles and runs the README.
 - **Not in this PR:** the package is not published.
@@ -280,7 +280,7 @@ Each is a query core refuses as well. `NotExpressible.cs` has the C# and the com
 - The reader of Turtle was compared with the one core uses on the 313 files of the W3C suite for Turtle 1.1 and on 120,000 random texts, 41,000 of which core reads. This library refuses a third of those, nearly all for a relative IRI. Where both give triples, the text is the same, down to the order, but for the names of nodes without one. It refuses what is listed under "Reading Turtle", and it reads a few forms that are valid but that core's refuses, such as `ex:p+1`.
 - About 200,000 numbers and all 65,536 UTF-16 code units are written as `JSON.stringify` writes them.
 
-- The 126 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 125 give the same rows. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either. The example runs against it as well. So do the syncs: shapes and ontologies are written, a second run writes nothing, a changed ontology is written alone, one that is gone is dropped when asked, one graph for all works too, and the store finds the instances of subclasses through these graphs.
+- The 127 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 126 give the same rows. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either. The example runs against it as well. So do the syncs: shapes and ontologies are written, a second run writes nothing, a changed ontology is written alone, one that is gone is dropped when asked, one graph for all works too, and the store finds the instances of subclasses through these graphs.
 
 These comparisons were scripts, and are not in the repository.
 

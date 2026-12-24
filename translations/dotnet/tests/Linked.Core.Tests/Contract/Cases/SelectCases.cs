@@ -233,6 +233,7 @@ internal static class SelectCases
         ["after-null"] = () => Person.Select(p => p.Name).For(null).For(Entity("p1")),
         ["one"] = () => Person.Select(p => p.Name).One(),
         ["one-filtered"] = () => Person.Select(p => p.Name).Where(p => p == Entity("p1")).One(),
+        ["one-sorted"] = () => Person.Select(p => p.Name).OrderByDescending(p => p.Name).One(),
         ["one-after-limit"] = () => Person.Select(p => p.Name).Take(5).One(),
         ["unknown-prefix"] = () => Person.Select(p => p.Name).For("nope:p1"),
         ["no-iri"] = () => Person.Select(p => p.Name).For("p1"),
