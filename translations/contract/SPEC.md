@@ -960,9 +960,9 @@ When a create answers `graph-exists`, send a replace; when that answers `graph-n
 **What the store infers from** (`ontology-sync.probe`): the ontologies are of use only when the store finds instances of subclasses through these graphs. Core tries it once per store, before the first write, and again after a failure:
 
 1. Read the `OntologyGraph` records with `modified`, and remove trials of `@_linked/inference-probe` older than five minutes.
-2. Create two graphs under `{data root}/graph/import/` and add a subclass in the default graph, all with names that contain a random token.
-3. Ask for an instance of the subclass from the graph; if there is none, for that from the default graph. Both asks read the graph with the instances.
-4. Remove everything again, also after a failure.
+2. Create two graphs under `{data root}/graph/import/` with names that contain a random token: the data in one, a subclass in the other.
+3. Ask for the instance of that subclass. Only when it is not found, add another subclass in the default graph, with an update of the shape `ClassAxioms`, and ask for the instance of that one. Both asks read the graph with the instances.
+4. Remove everything again, also after a failure. When the update itself was refused, there is nothing to take back from the default graph, so remove the two graphs; core leaves them behind (finding 110).
 
 The outcome changes no write, only whether there is a warning. In the cases the token stands as `{token}`: put any lowercase letters and digits there, the same throughout one run. A library may leave the trial out as an option, but not by default.
 
