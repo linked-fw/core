@@ -204,6 +204,36 @@
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson.not()))",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},[\"not\",{\"@path\":\"isRealPerson\"}]]}}"
+    },
+    {
+      "id": "where.logic/boolean-property-alone",
+      "title": "alone it is no condition: `.equals(true)` is",
+      "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson as any)",
+      "error": {
+        "name": "Error",
+        "message": "WHERE callback must return ExpressionNode or ExistsCondition",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.logic/boolean-property-last",
+      "title": "nor as the second part of an `and`",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson as any))",
+      "error": {
+        "name": "Error",
+        "message": "Invalid expression input: [object Object]",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.logic/boolean-property-last-or",
+      "title": "nor of an `or`",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson as any))",
+      "error": {
+        "name": "Error",
+        "message": "Invalid expression input: [object Object]",
+        "when": "serialize"
+      }
     }
   ]
 }

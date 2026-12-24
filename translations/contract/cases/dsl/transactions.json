@@ -38,6 +38,20 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"t-1\"}"
     },
     {
+      "id": "transactions/count-after",
+      "title": "a count made of it stays in it",
+      "kind": "count",
+      "ts": "inTransaction(Person.select((p) => p.name), 't-1').toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/exists-after",
+      "title": "and so does an ask",
+      "kind": "ask",
+      "ts": "inTransaction(Person.select((p) => p.name), 't-1').exists()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"t-1\"}"
+    },
+    {
       "id": "transactions/same-again",
       "title": "the same id again changes nothing",
       "kind": "select",

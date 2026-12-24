@@ -618,6 +618,8 @@
         "transactions/update",
         "transactions/delete",
         "transactions/count",
+        "transactions/count-after",
+        "transactions/exists-after",
         "transactions/same-again",
         "transactions/other-id",
         "transactions/empty-id",
@@ -751,7 +753,10 @@
         "where.logic/boolean-property-not",
         "where.logic/boolean-property-or",
         "where.logic/boolean-property-nested",
-        "where.logic/boolean-property-not-and"
+        "where.logic/boolean-property-not-and",
+        "where.logic/boolean-property-alone",
+        "where.logic/boolean-property-last",
+        "where.logic/boolean-property-last-or"
       ]
     },
     {
@@ -980,6 +985,8 @@
         "context/path-size",
         "context/path-size-first",
         "context/path-size-other-shape",
+        "context/sort",
+        "context/sort-computed",
         "context/quantifier",
         "context/subjects-unset",
         "context/remove-unset"

@@ -293,6 +293,23 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"wordCount\":{\">\":[\"count\",{\"@ctx\":\"user\",\"@path\":\"as(Person).friends\"}]}}}"
     },
     {
+      "id": "context/sort",
+      "title": "a property of the context is no sort key",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).orderBy(() => user.name);",
+      "error": {
+        "name": "Error",
+        "message": "`getQueryContext('user').name` starts at a query context, and this place holds a path of the queried node only. Use it as a value in a condition, or select it as a field of its own.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "context/sort-computed",
+      "title": "a computed key may use it",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).orderBy((p) => p.name.equals(user.name));",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"=\",{\"@path\":\"name\"},{\"@ctx\":\"user\",\"@path\":\"name\"}],\"direction\":\"ASC\"}]}"
+    },
+    {
       "id": "context/quantifier",
       "title": "a condition on a relation of the context",
       "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where(() => user.friends.some((f) => f.name.equals('Moa')));",

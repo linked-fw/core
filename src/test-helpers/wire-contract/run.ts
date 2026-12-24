@@ -60,7 +60,7 @@ const record = async (query: unknown, answer: unknown): Promise<any> => {
 /** Answer every query with nothing, and keep what is sent. */
 export function installRecorder(): void {
   setQueryDispatch({
-    supports: ALL_QUERY_FEATURES,
+    supports: [...ALL_QUERY_FEATURES, 'transactions'],
     readQuery: (query) => {
       const kind = readKindOf(query);
       return record(query, kind === 'count' ? 0 : kind === 'ask' ? false : []);

@@ -13,10 +13,11 @@ Report 126 has the fixes of 29 findings. They are taken out here, so numbers are
 
 By what goes wrong without a word, writes before reads.
 
-1. **A commit or a write whose outcome is unknown is called undone** (89).
-2. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
-3. **A field set nested under a relation, and `merge` or `add` with computed fields** (33, 34): lost filters, counts and fields.
-4. **A relation as an argument of `Expr`** (40) writes `{}`.
+1. **Wrong pages on Jena when a condition compares with a property of a context** (105): rows are missing or too many, without a word.
+2. **A commit or a write whose outcome is unknown is called undone** (89).
+3. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
+4. **A field set nested under a relation, and `merge` or `add` with computed fields** (33, 34): lost filters, counts and fields.
+5. **A relation as an argument of `Expr`** (40) writes `{}`.
 
 ## Envelopes core writes and cannot read back
 
@@ -150,3 +151,22 @@ Its own open points, and what the contract showed on the new build.
 102. **Two conditions on one path with several values ask for one value that fits both** on a SPARQL store: `p.nickNames.equals('a').and(p.nickNames.equals('b'))` finds nothing, while `InMemoryDataset` tests each apart. Two `some` on a relation work.
 103. **A condition on a relation also limits a field that reads it**: `Person.select((p) => p.friends.name).where((p) => p.friends.name.equals('Moa'))` answers only the friends called Moa. Its negation does not limit.
 104. **A count inside a quantifier is slow on an engine that evaluates each sub-select on its own**, such as the one of the reference server: half a minute for 2,000 people with eight friends each. Jena is fast.
+
+Found by the last review of the fixes; `main` has both.
+
+105. **On Jena, in a store with shape graphs, a condition that compares with a property of a context pages wrongly.** `Person.select((p) => p.friends.name).where((p) => p.name.equals(user.name)).limit(2)` with five matches gives nobody; with `orderBy`, limit 2 and offset 1 it gives three. Oxigraph is right, and so is Jena with a literal in place of the context. The smallest query that shows it, without core, on five triples `<e:1>` to `<e:5> <e:n> "M"` in the graph `<g:a>`; it should answer `<e:1>` and `<e:2>`, and Jena answers `<e:1>` alone (without the `ORDER BY`, or without the lines with `?h` and `?c`, it answers two):
+
+     ```sparql
+     SELECT ?x {
+       { SELECT DISTINCT ?x {
+           VALUES ?g { <g:a> <g:b> } GRAPH ?g { ?x <e:n> ?n }
+           VALUES ?h { <g:a> <g:b> } GRAPH ?h { <e:3> <e:n> ?c }
+           FILTER(?n = ?c)
+         } ORDER BY ?x LIMIT 2 }
+       VALUES ?g { <g:a> <g:b> } GRAPH ?g { ?x <e:n> ?n }
+       VALUES ?h { <g:a> <g:b> } GRAPH ?h { <e:3> <e:n> ?c }
+       FILTER(?n = ?c)
+     }
+     ```
+
+106. **An inline filter on a property with several values also limits a count of that property in its sub-select**: `p.friends.where((f) => f.nickNames.equals('n1')).select((f) => ({n: f.nickNames.size()}))` gives 1 for a friend with three nicknames, while the README says a count always counts all values.

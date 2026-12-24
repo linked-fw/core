@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1256 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1263 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -35,12 +35,12 @@ Generated from core by `npm run contract:update`; do not edit. 1256 cases. The J
 - [`select.builder`](#selectbuilder) Building a select from strings (14)
 - [`select.combinations`](#selectcombinations) Features together (17)
 - [`select.list-refusals`](#selectlist-refusals) What a list property cannot do (6)
-- [`transactions`](#transactions) Queries that run in a store transaction (10)
+- [`transactions`](#transactions) Queries that run in a store transaction (12)
 - [`where.equals`](#whereequals) Equality (22)
 - [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
 - [`where.compare`](#wherecompare) Comparison operators (21)
 - [`where.one-of`](#whereone-of) Membership (15)
-- [`where.logic`](#wherelogic) Combining conditions (29)
+- [`where.logic`](#wherelogic) Combining conditions (32)
 - [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (36)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
 - [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
@@ -49,7 +49,7 @@ Generated from core by `npm run contract:update`; do not edit. 1256 cases. The J
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
 - [`where.size`](#wheresize) Conditions on the number of values (26)
 - [`where.special-labels`](#wherespecial-labels) Labels that read like something else (3)
-- [`context`](#context) Values that are known only when the query runs (44)
+- [`context`](#context) Values that are known only when the query runs (46)
 - [`expr.arithmetic`](#exprarithmetic) Arithmetic (18)
 - [`expr.compare`](#exprcompare) Comparisons as values (11)
 - [`expr.string`](#exprstring) Text (21)
@@ -7392,6 +7392,40 @@ inTransaction(Person.select().toCount(), 't-1')
 }
 ```
 
+#### `transactions/count-after`
+
+A count made of it stays in it.
+
+```ts
+inTransaction(Person.select((p) => p.name), 't-1').toCount()
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "count",
+  "shape": "https://linked.cm/shape/core/Person",
+  "txId": "t-1"
+}
+```
+
+#### `transactions/exists-after`
+
+And so does an ask.
+
+```ts
+inTransaction(Person.select((p) => p.name), 't-1').exists()
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "ask",
+  "shape": "https://linked.cm/shape/core/Person",
+  "txId": "t-1"
+}
+```
+
 #### `transactions/same-again`
 
 The same id again changes nothing.
@@ -9884,6 +9918,48 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerso
     ]
   }
 }
+```
+
+#### `where.logic/boolean-property-alone`
+
+Alone it is no condition: `.equals(true)` is.
+
+```ts
+Person.select((p) => p.name).where((p) => p.isRealPerson as any)
+```
+
+Refused (serialize): 
+
+```text
+WHERE callback must return ExpressionNode or ExistsCondition
+```
+
+#### `where.logic/boolean-property-last`
+
+Nor as the second part of an `and`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson as any))
+```
+
+Refused (serialize): 
+
+```text
+Invalid expression input: [object Object]
+```
+
+#### `where.logic/boolean-property-last-or`
+
+Nor of an `or`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson as any))
+```
+
+Refused (serialize): 
+
+```text
+Invalid expression input: [object Object]
 ```
 
 ## where.quantifiers
@@ -14333,6 +14409,57 @@ return Article.select((a) => a.title).where((a) => a.wordCount.gt(user.friends.s
       ]
     }
   }
+}
+```
+
+#### `context/sort`
+
+A property of the context is no sort key.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Person.select((p) => p.name).orderBy(() => user.name);
+```
+
+Refused (serialize): 
+
+```text
+`getQueryContext('user').name` starts at a query context, and this place holds a path of the queried node only. Use it as a value in a condition, or select it as a field of its own.
+```
+
+#### `context/sort-computed`
+
+A computed key may use it.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const user = getQueryContext<Person>('user');
+return Person.select((p) => p.name).orderBy((p) => p.name.equals(user.name));
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "sortBy": [
+    {
+      "value": [
+        "=",
+        {
+          "@path": "name"
+        },
+        {
+          "@ctx": "user",
+          "@path": "name"
+        }
+      ],
+      "direction": "ASC"
+    }
+  ]
 }
 ```
 

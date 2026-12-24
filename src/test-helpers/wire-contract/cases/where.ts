@@ -184,6 +184,15 @@ export const whereFeatures = [
     wire('boolean-property-not-and', 'its `not` beside another condition', () =>
       Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson.not())),
     ),
+    refused('boolean-property-alone', 'alone it is no condition: `.equals(true)` is', () =>
+      Person.select((p) => p.name).where((p) => p.isRealPerson as any),
+    ),
+    refused('boolean-property-last', 'nor as the second part of an `and`', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson as any)),
+    ),
+    refused('boolean-property-last-or', 'nor of an `or`', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson as any)),
+    ),
   ]),
 
   feature('where.quantifiers', 'Conditions on the members of a relation', [
@@ -664,6 +673,16 @@ export const whereFeatures = [
       setQueryContext('user', entity('p3'), Person);
       const user = getQueryContext<Person>('user');
       return Article.select((a) => a.title).where((a) => a.wordCount.gt(user.friends.size() as any));
+    }),
+    refused('sort', 'a property of the context is no sort key', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).orderBy(() => user.name);
+    }),
+    wire('sort-computed', 'a computed key may use it', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).orderBy((p) => p.name.equals(user.name));
     }),
     refused('quantifier', 'a condition on a relation of the context', () => {
       setQueryContext('user', entity('p3'), Person);

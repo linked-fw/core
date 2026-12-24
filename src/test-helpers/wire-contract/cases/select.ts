@@ -2,7 +2,7 @@ import {SelectBuilder} from '../../../queries/QueryBuilder';
 import {FieldSet} from '../../../queries/FieldSet';
 import {graphs} from '../../../ontologies/graphs';
 import {inTransaction} from '../../../queries/transactionQuery';
-import {feature, refused, wire} from '../define';
+import {feature, refused, sent, wire} from '../define';
 import {Article, Dog, Employee, entity, field, Metric, Notice, Part, PathNode, Person, PersonCard, PressReleaseShape, Route, Topic} from './common';
 
 
@@ -554,6 +554,8 @@ export const selectFeatures = [
     wire('update', 'an update', () => inTransaction(Person.update({name: 'Moa'}).for(entity('p1')), 't-1')),
     wire('delete', 'a delete', () => inTransaction(Person.delete(entity('p1')), 't-1')),
     wire('count', 'a count', () => inTransaction(Person.select().toCount(), 't-1')),
+    wire('count-after', 'a count made of it stays in it', () => inTransaction(Person.select((p) => p.name), 't-1').toCount()),
+    sent('exists-after', 'and so does an ask', () => inTransaction(Person.select((p) => p.name), 't-1').exists()),
     wire('same-again', 'the same id again changes nothing', () => inTransaction(inTransaction(Person.select((p) => p.name), 't-1'), 't-1')),
     refused('other-id', 'a second, different id', () => inTransaction(inTransaction(Person.select((p) => p.name), 't-1'), 't-2')),
     refused('empty-id', 'an empty id', () => inTransaction(Person.select((p) => p.name), '')),
