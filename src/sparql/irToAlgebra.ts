@@ -138,6 +138,16 @@ function tripleOf(
   return {subject, predicate, object};
 }
 
+/** `subject` is an instance of `classIri` or of a subclass (`SparqlTriple.instanceOf`). */
+function instanceOf(subject: SparqlTerm, classIri: string): SparqlTriple {
+  return {...tripleOf(subject, iriTerm(RDF_TYPE), iriTerm(classIri)), instanceOf: [classIri]};
+}
+
+/** The same for any of several classes; the pattern limits `variable` to them. */
+function instanceOfAny(subject: SparqlTerm, variable: string, classes: readonly string[]): SparqlTriple {
+  return {...tripleOf(subject, iriTerm(RDF_TYPE), varTerm(variable)), instanceOf: classes};
+}
+
 /**
  * Resolve the shape a query scans to the IRI written and matched as its `rdf:type`.
  *
@@ -809,11 +819,7 @@ export function selectToAlgebra(
   }
   const rootAlias = query.root.alias;
   const shapeUri = query.root.shape;
-  const typeTriple = tripleOf(
-    varTerm(rootAlias),
-    iriTerm(RDF_TYPE),
-    iriTerm(resolveShapeScanIri(shapeUri)),
-  );
+  const typeTriple = instanceOf(varTerm(rootAlias), resolveShapeScanIri(shapeUri));
   const requiredTriples: SparqlTriple[] = [typeTriple];
 
   // Track traverse triples (required pattern)
@@ -2364,11 +2370,7 @@ function convertExistsPattern(
       return {
         type: 'bgp',
         triples: [
-          tripleOf(
-            varTerm(pattern.alias),
-            iriTerm(RDF_TYPE),
-            iriTerm(resolveShapeScanIri(pattern.shape)),
-          ),
+          instanceOf(varTerm(pattern.alias), resolveShapeScanIri(pattern.shape)),
         ],
       };
     }
@@ -4352,9 +4354,9 @@ function ownedSubtreeBlocks(
     target.hops.forEach((hop, h) => {
       const name = `${varPrefix}${t}_${h}`;
       if (hop.typeClasses?.length === 1) {
-        reach.push(tripleOf(at, iriTerm(RDF_TYPE), iriTerm(hop.typeClasses[0])));
+        reach.push(instanceOf(at, hop.typeClasses[0]));
       } else if (hop.typeClasses) {
-        reach.push({...tripleOf(at, iriTerm(RDF_TYPE), varTerm(`${name}t`)), classVariable: true});
+        reach.push(instanceOfAny(at, `${name}t`, hop.typeClasses));
         filters.push({
           kind: 'in_expr',
           negated: false,
@@ -4496,7 +4498,7 @@ export function deleteToAlgebra(
 
     const subjWild = tripleOf(subjectTerm, varTerm(`p${idx}`), varTerm(`o${idx}`));
     const objWild = tripleOf(varTerm(`s${idx}`), varTerm(`p2${idx}`), subjectTerm);
-    const typeGuard = tripleOf(subjectTerm, iriTerm(RDF_TYPE), iriTerm(resolveShapeScanIri(query.shape)));
+    const typeGuard = instanceOf(subjectTerm, resolveShapeScanIri(query.shape));
 
     // DELETE block: all patterns (subject-wildcard, object-wildcard, type); with
     // `keepIncoming` only the subject's own description, not the links to it.
@@ -4630,7 +4632,7 @@ export function deleteAllToAlgebra(
   ];
 
   // WHERE: type triple, then the root wildcard and the blank-node cleanup
-  const typeTriple = tripleOf(varTerm(subjectVar), iriTerm(RDF_TYPE), iriTerm(resolveShapeScanIri(query.shape)));
+  const typeTriple = instanceOf(varTerm(subjectVar), resolveShapeScanIri(query.shape));
   const rootWildcard = tripleOf(varTerm(subjectVar), varTerm('p'), varTerm('o'));
   const union = bulkDeleteUnion(query.shape, subjectVar, rootWildcard, typeTriple, deletePatterns);
   const whereAlgebra: SparqlAlgebraNode = union
@@ -4669,7 +4671,7 @@ export function deleteWhereToAlgebra(
   ];
 
   // WHERE: type triple + the where clause; the root wildcard and blank-node cleanup follow
-  const typeTriple = tripleOf(varTerm(subjectVar), iriTerm(RDF_TYPE), iriTerm(resolveShapeScanIri(query.shape)));
+  const typeTriple = instanceOf(varTerm(subjectVar), resolveShapeScanIri(query.shape));
   const rootWildcard = tripleOf(varTerm(subjectVar), varTerm('p'), varTerm('o'));
   const union = bulkDeleteUnion(query.shape, subjectVar, rootWildcard, typeTriple, deletePatterns);
   let whereAlgebra: SparqlAlgebraNode = {
@@ -4734,7 +4736,7 @@ export function updateWhereToAlgebra(
   const result = processUpdateFields(query.data, subjectTerm, options, placement);
 
   // WHERE: type triple is always required
-  const typeTriple = tripleOf(subjectTerm, iriTerm(RDF_TYPE), iriTerm(resolveShapeScanIri(query.data.shape)));
+  const typeTriple = instanceOf(subjectTerm, resolveShapeScanIri(query.data.shape));
   let whereAlgebra: SparqlAlgebraNode = {type: 'bgp', triples: [typeTriple]};
 
   // Process where filter conditions (if any)
@@ -5218,13 +5220,14 @@ export function deleteShapelessToAlgebra(
  */
 function dataGraphsOnly(inner: SparqlAlgebraNode, derived: readonly string[] = []): SparqlAlgebraNode {
   const g = varTerm('g_del');
+  const structure = [coreOntology.ShapesGraph.id, coreOntology.OntologyGraph.id];
   const structureRecord: SparqlAlgebraNode = {
     type: 'join',
-    left: {type: 'values', variable: 'structure_del', iris: [coreOntology.ShapesGraph.id, coreOntology.OntologyGraph.id]},
+    left: {type: 'values', variable: 'structure_del', iris: structure},
     right: {
       type: 'graph',
       iri: graphs.registry,
-      inner: {type: 'bgp', triples: [{...tripleOf(g, iriTerm(RDF_TYPE), varTerm('structure_del')), classVariable: true}]},
+      inner: {type: 'bgp', triples: [instanceOfAny(g, 'structure_del', structure)]},
     },
   };
   return {

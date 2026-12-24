@@ -554,8 +554,9 @@ another pattern of the group, or a filter on the node's IRI, already names them.
 read from every graph a pattern outside `GRAPH` reads, whatever the registry says of it
 (`core:feedsHierarchy`).
 
-Only class checks follow the hierarchy. A read of the `type` property itself, or a condition on it,
-sees the stored types.
+Only class checks follow the hierarchy: the triples core marks as one (`SparqlTriple.instanceOf`), so a
+plan you build yourself has to mark them too. A read of the `type` property itself, a condition on it, or
+a triples read of `rdf:type` (`TriplesBuilder.toNode({id: C}).withPredicate(type)`) sees the stored types.
 
 ---
 
