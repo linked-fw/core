@@ -13,10 +13,11 @@ By what goes wrong without a word, writes before reads.
 
 1. **A write with a lost filter or target** (46): on an update, `.for` drops an earlier `.where` and `.where` an earlier `.for`; a second `.where` drops the first everywhere. More nodes are changed than the code says.
 2. **A lost `txId`** (45): a step after `inTransaction` sends the write outside the transaction.
-3. **A lost filter or count in a read or a computed value** (6, 31, 32): wrong answers, and with 31 in an update a wrong stored number.
-4. **Prefixed names in a path stored unexpanded** (23): after a sync the shape describes a property no data has, so nothing is validated.
-5. **`@disallowProperty` without effect** (43) and **pattern flags lost** (25): the stored shape allows or refuses other data than the code. Both fixes change hashes, so do them together with 4 and one new `SHAPE_HASH_VERSION`.
-6. **Envelopes core cannot read back** (1, 2, 47): casts in computed values, a bare boolean condition. Loud on a remote store, and never a wrong answer; 47 is the exception, it reads nobody.
+3. **A property of a context read from the wrong shape** (56): in a condition such as `author.name == user.name`, the server can compare another property than the code says.
+4. **A lost filter or count in a read or a computed value** (6, 31, 32): wrong answers, and with 31 in an update a wrong stored number.
+5. **Prefixed names in a path stored unexpanded** (23): after a sync the shape describes a property no data has, so nothing is validated.
+6. **`@disallowProperty` without effect** (43) and **pattern flags lost** (25): the stored shape allows or refuses other data than the code. Both fixes change hashes, so do them together with 5 and one new `SHAPE_HASH_VERSION`.
+7. **Envelopes core cannot read back** (1, 2, 47): casts in computed values, a bare boolean condition. Loud on a remote store, and never a wrong answer; 47 is the exception, it reads nobody.
 
 ## Envelopes core writes and cannot read back
 
@@ -100,3 +101,4 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 53. **The orphan sweep crashes on a store that answers `null`** ("existingRows is not iterable"); the hash read accepts it.
 54. **An expression in a template string** (`` `${p.hobby}` ``) becomes the literal `[object Object]`.
 55. **Nested data below ten levels is not checked, and nothing says so**: `validate` stops at `maxDepth` (10 by default) without a result (`src/shapes/validation.ts`, `walk.depth < walk.maxDepth`), so the node counts as conforming. Read from the code, not run. An `sh:Info` result or an error would do.
+56. **`fromJSON` looks up the path of a context's property on the queried shape**, not on the context's (`src/queries/DslJsonExpression.ts`, the `@ctx` branch of the expression decoder). `Doc.where(d => d.author.name.equals(user.name))` writes `{"@ctx":"user","@path":"name"}`; read back it is `Doc`'s `name`, or an error if `Doc` has none. Run: built with `userName`, read back with `docName`. The wire carries no shape for the context, so a fix needs one there, or a registered context on the reader's side. The contract misses it because its case compares two of the same shape; a fix should add one with different shapes.
