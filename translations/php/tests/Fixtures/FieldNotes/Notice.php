@@ -42,6 +42,14 @@ class Notice extends Shape
     #[Property(path: new Node(Field::NS . 'letter'), datatype: Datatype::Any, pattern: '^[ks]$', patternFlags: 'i')]
     public ?string $letter;
 
+    /** A word character without regard to case: with `u` also the long s and the Kelvin sign. */
+    #[Property(path: new Node(Field::NS . 'folded'), datatype: Datatype::Any, pattern: '^\w$', patternFlags: 'iu')]
+    public ?string $folded;
+
+    /** Its edge follows the same characters. */
+    #[Property(path: new Node(Field::NS . 'edge'), datatype: Datatype::Any, pattern: '\bx', patternFlags: 'iu')]
+    public ?string $edge;
+
     /** Any line, since `m` lets `^` and `$` match at line ends. */
     #[Property(path: new Node(Field::NS . 'line'), datatype: Datatype::Any, pattern: '^ok$', patternFlags: 'm')]
     public ?string $line;

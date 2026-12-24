@@ -181,7 +181,7 @@ final class Triples extends Query
             return self::term($terms);
         }
 
-        return $terms === [] ? throw new QueryException('A list of terms needs at least one.') : array_values(array_unique(array_map(self::term(...), $terms)));
+        return array_values(array_unique(array_map(self::term(...), $terms)));
     }
 
     private static function term(Node|string $term): string

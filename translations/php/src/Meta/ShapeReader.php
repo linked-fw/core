@@ -99,7 +99,7 @@ final class ShapeReader
             $parent,
             $properties,
             self::iriOf($attribute->targetClass) ?? $parent->targetClass,
-            $attribute->description,
+            self::text($attribute->description),
             $attribute->dependent,
             $attribute->sharedTargetClass,
             $attribute->closed,
@@ -193,8 +193,8 @@ final class ShapeReader
             $label,
             $property->name,
             $path,
-            $given->name,
-            $given->description,
+            self::text($given->name),
+            self::text($given->description),
             $given->required === true ? 1 : ($given->minCount ?? ($given->required === false ? null : $type->minCount)) ?? $inherited?->minCount,
             $given->list !== null ? 1 : $given->maxCount ?? $type->maxCount ?? $inherited?->maxCount,
             $datatype ?? ($isLiteral || $class !== null || $valueShape !== null ? null : $inherited?->datatype),
@@ -238,6 +238,12 @@ final class ShapeReader
         JavaScriptPattern::of($pattern, $flags);
 
         return JavaScriptPattern::source($pattern);
+    }
+
+    /** An empty name or description says nothing, and core does not keep it. */
+    private static function text(?string $text): ?string
+    {
+        return $text === '' ? null : $text;
     }
 
     /** The value, and of a date that may change a copy that does not. */

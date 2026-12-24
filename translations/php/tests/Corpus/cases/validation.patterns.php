@@ -13,4 +13,7 @@ return [
     'dashed' => fn() => Notice::create(['dashed' => '1-x']),
     'letter' => fn() => Notice::create(['letter' => 'S']),
     'line' => fn() => Notice::create(['line' => "no\u{2028}ok"]),
+    'folded-long-s' => fn() => Notice::create(['folded' => "\u{17f}"]),
+    'folded-kelvin' => fn() => Notice::create(['folded' => "\u{212a}"]),
+    'edge-other' => fn() => Notice::create(['edge' => "\u{e9}x"]),
 ];

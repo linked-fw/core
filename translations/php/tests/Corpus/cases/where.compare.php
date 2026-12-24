@@ -23,4 +23,8 @@ return [
     'path' => fn() => Metric::select('count')->where(fn($m) => $m->score->gt($m->rating)),
     'nested' => fn() => Person::select('name')->where('bestFriend.birthDate', '<=', new DateTimeImmutable('2000-01-01 UTC')),
     'range' => fn() => Metric::select('count')->where(fn($m) => $m->count->gte(1)->and($m->count->lt(10))),
+    'string-gt' => fn() => Person::select('name')->where(fn($p) => $p->name->gt('M')),
+    'string-gte' => fn() => Person::select('name')->where(fn($p) => $p->name->gte('M')),
+    'string-lte' => fn() => Person::select('name')->where(fn($p) => $p->name->lte('M')),
+    'date-gte' => fn() => Person::select('name')->where(fn($p) => $p->birthDate->gte(new DateTimeImmutable('2000-01-01 UTC'))),
 ];

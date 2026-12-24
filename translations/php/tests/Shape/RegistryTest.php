@@ -6,9 +6,13 @@ namespace Linked\Tests\Shape;
 
 use Linked\Exception\ShapeException;
 use Linked\Graph\DraftGraph;
+use Linked\Node;
 use Linked\Shacl;
+use Linked\Shacl\OrphanScope;
+use Linked\Shacl\ShapeHash;
 use Linked\Shacl\ShapeSync;
 use Linked\Shacl\ShapeTurtle;
+use Linked\Shacl\SyncTask;
 use Linked\Shape;
 use Linked\Shapes;
 use Linked\Testing\RecordingDataset;
@@ -30,7 +34,7 @@ final class RegistryTest extends TestCase
         // Field.php is a class but no shape; that one is passed over.
         self::assertSame(
             [
-                'Article', 'Clash', 'Entry', 'HalfSealed', 'IndexCard', 'Notice', 'Patterns', 'PressReleaseShape',
+                'Article', 'Blank', 'Clash', 'Entry', 'HalfSealed', 'IndexCard', 'Notice', 'Patterns', 'PressReleaseShape',
                 'Reopened', 'Resealed', 'Restated', 'Route', 'Sealed', 'Section', 'Specimen', 'SubTopic', 'Topic', 'Trail', 'Unsealed',
             ],
             array_map(static fn(string $class) => substr($class, \strlen('Linked\Tests\Fixtures\FieldNotes\\')), $found),
@@ -122,12 +126,18 @@ final class RegistryTest extends TestCase
     }
 
     #[Test]
-    public function a_sync_without_shapes_of_ones_own_is_an_error(): void
+    public function a_sync_that_would_delete_all_shapes_but_the_built_in_ones_is_an_error(): void
     {
+        foreach ([OrphanScope::None, OrphanScope::OwnedNamespaces] as $scope) {
+            $tasks = Shapes::with([], static fn() => ShapeSync::all(new RecordingDataset('[{"id":"urn:other"}]'), $scope));
+            self::assertCount(13, $tasks);
+            self::assertSame([], array_filter($tasks, static fn(SyncTask $task) => $task->isDelete));
+        }
+
         $this->expectException(ShapeException::class);
         $this->expectExceptionMessage('Shapes::discover(');
 
-        Shapes::with([], static fn() => ShapeSync::all(new RecordingDataset('[]')));
+        Shapes::with([], static fn() => ShapeSync::all(new RecordingDataset('[]'), OrphanScope::All));
     }
 
     #[Test]
@@ -163,5 +173,22 @@ final class RegistryTest extends TestCase
                 rmdir($directory);
             }
         }
+    }
+
+    #[Test]
+    public function an_empty_text_in_a_shape_given_as_data_counts_as_a_value_only(): void
+    {
+        /**
+         * @param array<string, mixed> $shape
+         * @param array<string, mixed> $property
+         */
+        $hash = static fn(array $shape, array $property) => ShapeHash::of(Shacl\NodeShape::node(['id' => 'urn:s', ...$shape, 'properties' => [
+            ['id' => 'urn:s.a', 'path' => new Node('urn:p'), 'label' => 'a', ...$property],
+        ]]));
+        $plain = $hash([], []);
+
+        self::assertSame($plain, $hash(['description' => '', 'ignoredProperties' => [], 'dependent' => false], ['name' => '', 'flags' => '', 'contains' => false]));
+        self::assertNotSame($plain, $hash([], ['defaultValue' => '']));
+        self::assertNotSame($plain, $hash([], ['hasValue' => '']));
     }
 }

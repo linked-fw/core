@@ -1,5 +1,5 @@
 ---
-summary: Core's query DSL and shapes layer for PHP, with shapes as attributed classes and output that is byte-identical to the wire contract 1.10.3.
+summary: Core's query DSL and shapes layer for PHP, with shapes as attributed classes and output that is byte-identical to the wire contract 1.10.4.
 packages: [core]
 ---
 
@@ -11,8 +11,8 @@ packages: [core]
 
 `translations/php` holds a Composer package, `linked-fw/core`, that lets PHP developers declare shapes, write every query of core's DSL, and list, print and sync those shapes. What it writes is the same as what core writes, byte for byte:
 
-- **Queries:** 986 of the 987 queries of the wire contract; the last one has no counterpart in PHP. Of the 164 queries that core refuses, 162 are refused here too, and 2 are written in the form that the contract asks for.
-- **Shapes:** all 172 cases about the registry, Turtle, hashes and syncs.
+- **Queries:** 1006 of the 1007 queries of the wire contract; the last one has no counterpart in PHP. Of the 167 queries that core refuses, 165 are refused here too, and 2 are written in the form that the contract asks for.
+- **Shapes:** all 175 cases about the registry, Turtle, hashes and syncs.
 
 Nothing outside the folder changes, except for one new workflow.
 
@@ -64,7 +64,7 @@ The package is not published.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source and tests, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (1678 tests, 2758 assertions)`, with `986 cases produce the same JSON, 162 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `172 cases give the same`.
+- PHPUnit: `OK (1709 tests, 2810 assertions)`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`.
 
 The workflow passes on PHP 8.2, 8.3, 8.4 and 8.5.
 
@@ -192,7 +192,7 @@ Core writes something for each of these, but not what was asked. The message say
 | 35 | Queries | A step after `inTransaction()` | Refused; it comes last. The same id again changes nothing | Keep the transaction | Core loses it there; the order is easy to follow |
 | 36 | Graphs | The order in a patch | `patchContent(['insert' => …, 'delete' => …])`, written in the order given; an empty one is refused | Named arguments, which have no order | The same bytes as core |
 | 37 | Registry | Two shapes with one IRI, given to `ShapeTurtle` | Refused, naming both, as when registering | Write both | They would become one shape in the store |
-| 38 | Sync | Only the shapes of the library itself are registered | `ShapeSync::all()` throws, and names `Shapes::discover()` | An empty plan | It means that nobody registered the app's shapes |
+| 38 | Sync | Only the shapes of the library itself are registered | With `OrphanScope::All`, `ShapeSync::all()` throws and names `Shapes::discover()`. Otherwise it does what core does, and deletes nothing | Always refuse | Only `All` would delete every other shape; the README says how to see what a sync covers |
 | 39 | Queries | Generators | Read once, where many values are compared with; refused as the value of a property | Read them there too | A value of a property is an array, as in the declaration |
 | 40 | Shapes | The default package | There is none: a shape names its package, or its namespace is registered with one | Derive it from the file or the script | It cannot depend on how the program is started |
 | 41 | Shapes | The flags of a `pattern` | `i`, `m`, `s` and `u`, stored in JavaScript's order. With `u` what JavaScript refuses is refused | Also `g`, `y`, `d` and `v` | The first three change nothing about whether a text matches, and `v` is another syntax |
@@ -202,6 +202,7 @@ Core writes something for each of these, but not what was asked. The message say
 | 45 | Conditions | Order and arithmetic on a backed enum | Allowed: they work on its value, which is what is sent | Refuse | PHP enums have no order or arithmetic of their own that could be meant |
 | 46 | Shapes | The datatype of a PHP `string` | None in the shape, as in core and the other translations; `datatype: Datatype::String` gives it one. Data still has to be a string | `xsd:string` | The same shape would have another hash, and two apps would overwrite each other's at every sync |
 | 47 | Contexts | A property of a context without a value | Refused when it is read, as in core. Once read, the query keeps it, also when the context is cleared | Write it | Core has no JSON for it |
+| 48 | Graphs | The key order of a content | `Content::turtle()` and `nTriples()` write `mediaType` first; `Content::of([…])` keeps the order of the array | One order only | The contract keeps the order of the caller |
 
 ### Limits
 

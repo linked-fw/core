@@ -67,8 +67,8 @@ final class ShapeSync
                 $shapes[$shape->id] = $shape;
             }
         }
-        if (array_filter($shapes, static fn(Meta\NodeShape $shape) => !Shapes::isBuiltIn($shape)) === []) {
-            throw new ShapeException('There are no shapes to sync but those that Linked brings itself. Register yours first: Shapes::discover(__DIR__ . \'/Shapes\', namespace: \'Acme\Shapes\').');
+        if ($orphans === OrphanScope::All && array_filter($shapes, static fn(Meta\NodeShape $shape) => !Shapes::isBuiltIn($shape)) === []) {
+            throw new ShapeException('Only the shapes that Linked brings itself are registered, so this would delete every other shape in the store. Register yours first: Shapes::discover(__DIR__ . \'/Shapes\', namespace: \'Acme\Shapes\').');
         }
         foreach ($shapes as $shape) {
             self::refuseCollisions($shape, static fn(string $iri) => $shapes[$iri] ?? null);

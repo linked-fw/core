@@ -321,6 +321,8 @@ OntologyGraph::update(['version' => '1.1.0'])
 Triples::toNode(Node::of('ex:moa'))->limit(100);
 ```
 
+Content that is an array already goes in with `Content::of(['mediaType' => …, 'text' => …])`, and keeps the order of its keys.
+
 ## Sending queries, and testing
 
 A `Dataset` takes a query as JSON and gives the answer as JSON. This library brings the interface, not a store or a
@@ -397,6 +399,12 @@ ShapeSync::all(orphans: OrphanScope::OwnedNamespaces);
 // The same shapes always give the same text, so it can be kept in version control.
 file_put_contents('shapes.ttl', ShapeTurtle::ofPackage('acme', ['ex' => 'https://example.org/']));
 ```
+
+A sync covers what is registered at that moment, and nothing says so when something is missing. To see it,
+print `Shapes::all()`, or look at the tasks before you run any: `ShapeSync::all(force: true)` has one for every shape. A shape
+that is not registered counts as an orphan. `OrphanScope::All` deletes all of those, so it is only for the one program that
+writes to a store and registers every shape in it; it is refused while only the shapes that Linked brings itself are
+registered. `OrphanScope::OwnedNamespaces` leaves the shapes of other packages alone.
 
 A sync sends its queries to the default `Dataset`, or to the one you give it. The dataset has to return the rows of the
 reads as a JSON list of `{"id": …, "shapeHash": …}`; what it answers to writes is ignored. When it throws, the exception

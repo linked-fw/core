@@ -12,4 +12,5 @@ return [
     'none' => fn(Dataset $store) => ShapeSync::all($store, OrphanScope::None),
     'after-writes' => fn(Dataset $store) => ShapeSync::all($store, OrphanScope::All),
     'force' => fn(Dataset $store) => ShapeSync::all($store, OrphanScope::All, force: true),
+    'owned-built-in-only' => fn(Dataset $store) => ShapeSync::all($store, OrphanScope::OwnedNamespaces),
 ];

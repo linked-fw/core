@@ -38,6 +38,10 @@ final class GraphEnvelope
             throw new QueryException(\sprintf('<%s> stands for a graph in every store; it can be read, not written.', $name));
         }
 
+        if (($rest['contentHash'] ?? null) === '') {
+            unset($rest['contentHash']);
+        }
+
         return JsonObject::ofPresent(['kind' => $kind, 'graph' => $name, 'recordClass' => $shape->targetClass, ...$rest]);
     }
 

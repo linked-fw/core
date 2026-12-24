@@ -28,6 +28,7 @@ use Linked\Text\JavaScriptPattern;
  */
 final readonly class ShapeData
 {
+    private const LEFT_OUT_EMPTY = ['ignoredProperties', 'message', 'targetSubjectsOf'];
     private const NIL = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#nil';
 
     /**
@@ -108,11 +109,11 @@ final readonly class ShapeData
         unset($data['id'], $data['__id']);
 
         /** @var Data $data */
-        return new self($iri, self::withSources($data), []);
+        return new self($iri, self::asDeclared($data), []);
     }
 
     /**
-     * The patterns of the properties as a declaration would have them.
+     * Data as a declaration would give it: patterns as JavaScript stores them, and nothing that says nothing.
      *
      * @template TKey of array-key
      *
@@ -120,15 +121,26 @@ final readonly class ShapeData
      *
      * @return array<TKey, mixed>
      */
-    private static function withSources(array $data): array
+    private static function asDeclared(array $data, bool $isProperty = false): array
     {
+        foreach ($data as $name => $value) {
+            $isNothing = match ($value) {
+                '' => !\in_array($name, ['hasValue', 'defaultValue'], true),
+                [] => \in_array($name, self::LEFT_OUT_EMPTY, true) || $name === 'properties' && $isProperty,
+                false => \in_array($name, ['dependent', 'sharedTargetClass', 'contains'], true),
+                default => false,
+            };
+            if ($isNothing) {
+                unset($data[$name]);
+            }
+        }
         if (\is_string($data['pattern'] ?? null)) {
             $data['pattern'] = JavaScriptPattern::source($data['pattern']);
         }
         if (\is_array($data['properties'] ?? null)) {
             $data['properties'] = array_map(static fn(mixed $item) => match (true) {
-                \is_array($item) => self::withSources($item),
-                $item instanceof NodeDescription => new NodeDescription($item->shape, self::withSources($item->data)),
+                \is_array($item) => self::asDeclared($item, isProperty: true),
+                $item instanceof NodeDescription => new NodeDescription($item->shape, self::asDeclared($item->data, isProperty: true)),
                 default => $item,
             }, $data['properties']);
         }

@@ -510,4 +510,30 @@ final class QueriesTest extends TestCase
     {
         return $selections;
     }
+
+    #[Test]
+    public function an_empty_hash_of_a_graph_is_none(): void
+    {
+        $content = Content::turtle('a');
+        foreach ([
+            static fn(string $hash) => DraftGraph::replaceContent('urn:g', $content, $hash),
+            static fn(string $hash) => DraftGraph::patchContent('urn:g', ['insert' => $content], $hash),
+            static fn(string $hash) => DraftGraph::create(['id' => 'urn:g'])->withContent($content, $hash),
+        ] as $write) {
+            self::assertStringNotContainsString('contentHash', $write('')->toJson());
+            self::assertStringContainsString('"contentHash":"0"', $write('0')->toJson());
+        }
+    }
+
+    #[Test]
+    public function only_a_context_without_a_value_takes_back_that_a_query_is_for_nobody(): void
+    {
+        $nobody = Person::select('name')->for(null);
+
+        self::assertStringEndsWith('"subject":{"@ctx":"nobody"},"one":true}', $nobody->for('urn:a')->for(QueryContext::get('nobody'))->toJson());
+        self::assertStringEndsWith('"subject":"urn:a","one":true}', $nobody->for(QueryContext::get('nobody'))->for('urn:a')->toJson());
+        self::assertStringEndsWith('"subject":"urn:a","one":true,"nullSubject":true}', $nobody->for('urn:a')->toJson());
+        self::assertStringEndsWith('"subjects":["urn:a"],"nullSubject":true}', $nobody->forAll(['urn:a'])->toJson());
+        self::assertStringEndsWith('"one":true,"nullSubject":true}', $nobody->for(QueryContext::get('nobody'))->for(null)->toJson());
+    }
 }

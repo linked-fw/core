@@ -17,4 +17,6 @@ return [
     'letter-kelvin' => fn() => Notice::create(['letter' => "\u{212a}"]),
     'letter-long-s' => fn() => Notice::create(['letter' => "\u{17f}"]),
     'line-other' => fn() => Notice::create(['line' => 'nok']),
+    'folded-other' => fn() => Notice::create(['folded' => "\u{e9}"]),
+    'edge-long-s' => fn() => Notice::create(['edge' => "\u{17f}x"]),
 ];

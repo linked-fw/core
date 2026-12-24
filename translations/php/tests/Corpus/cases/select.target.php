@@ -37,4 +37,6 @@ return [
     'several-after-first' => fn() => Person::select('name')->one()->forAll([entity('p1'), entity('p2')]),
     'several-first' => fn() => Person::select('name')->forAll([entity('p1'), entity('p2')])->one(),
     'for-after-limit' => fn() => Person::select('name')->limit(5)->for(entity('p1')),
+    'limit-after-one' => fn() => Person::select('name')->one()->limit(5),
+    'all-after-first' => fn() => Person::select('name')->limit(5)->one()->forAll(),
 ];

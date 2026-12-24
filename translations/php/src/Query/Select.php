@@ -10,6 +10,7 @@ use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Conditions;
+use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Model\PathField;
 use Linked\Model\Selection;
@@ -188,7 +189,8 @@ final class Select extends Query
             $query->subject = $subject;
             $query->subjects = [];
             $query->isOne = true;
-            $query->isForNobody = $query->isForNobody || $subject === null;
+            // Only a context without a value takes back a null from before, as in core.
+            $query->isForNobody = $subject === null || $query->isForNobody && $subject instanceof NodeId;
         });
     }
 

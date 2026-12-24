@@ -121,6 +121,7 @@ final class MistakesTest extends TestCase
         yield 'all nodes to delete, then some' => [static fn() => Person::deleteAll()->nodes('urn:a'), 'already says which nodes to delete'];
         yield 'a number for a string without a datatype' => [static fn() => PlainString::create(['text' => 5]), 'PlainString.text takes a string, not 5'];
         yield 'the number of values of a context' => [static fn() => self::call(QueryContext::get('user', Person::class)->friends, 'count'), 'the context "user" has no method count()'];
+        yield 'content of another type' => [static fn() => self::call(Content::class, 'of', ['text' => '', 'mediaType' => 'text/plain']), 'text/turtle or application/n-triples'];
         yield 'an empty patch' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', []), 'needs what to insert'];
         yield 'a patch of something else' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', ['add' => Content::turtle('')]), "['insert' =>"];
         yield 'a loop as a set of nodes' => [static fn() => Person::create(['friends' => (static fn() => yield new Node('urn:a'))()]), 'Person.friends does not take Generator'];

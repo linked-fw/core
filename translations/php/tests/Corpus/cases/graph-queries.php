@@ -44,4 +44,7 @@ return [
     'patch-delete-first' => fn() => DraftGraph::patchContent('urn:graph:d', ['delete' => Content::turtle('<urn:a> <urn:b> 2 .'), 'insert' => Content::turtle('<urn:a> <urn:b> 1 .')]),
     'patch-delete-first-sent' => fn() => DraftGraph::patchContent('urn:graph:d', ['delete' => Content::turtle('<urn:a> <urn:b> 2 .'), 'insert' => Content::turtle('<urn:a> <urn:b> 1 .')])->exec(...),
     'patch-delete' => fn() => DraftGraph::patchContent('urn:graph:d', ['delete' => Content::turtle('<urn:a> <urn:b> 2 .')]),
+    'replace-text-first' => fn() => DraftGraph::replaceContent('urn:graph:d', Content::of(['text' => '<urn:a> <urn:b> 1 .', 'mediaType' => 'text/turtle'])),
+    'replace-text-first-sent' => fn() => DraftGraph::replaceContent('urn:graph:d', Content::of(['text' => '<urn:a> <urn:b> 1 .', 'mediaType' => 'text/turtle']))->exec(...),
+    'patch-text-first' => fn() => DraftGraph::patchContent('urn:graph:d', ['insert' => Content::of(['text' => '<urn:a> <urn:b> 1 .', 'mediaType' => 'text/turtle'])]),
 ];

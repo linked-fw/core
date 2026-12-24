@@ -7,6 +7,7 @@ use Linked\Shacl\ShapeTurtle;
 use function Linked\Tests\Corpus\extendedShape;
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Blank;
 use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
 use Linked\Tests\Fixtures\FieldNotes\Patterns;
@@ -49,4 +50,5 @@ return [
     'Extended' => fn() => ShapeTurtle::of([extendedShape()], ['field' => 'https://example.org/field/']),
     'Resealed' => fn() => ShapeTurtle::of([Resealed::class], ['field' => 'https://example.org/field/']),
     'Reopened' => fn() => ShapeTurtle::of([Reopened::class], ['field' => 'https://example.org/field/']),
+    'Blank' => fn() => ShapeTurtle::of([Blank::class], ['field' => 'https://example.org/field/']),
 ];

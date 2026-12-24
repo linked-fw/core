@@ -19,6 +19,7 @@ use Linked\Shape;
 use function Linked\Tests\Corpus\extendedShape;
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Blank;
 use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
 use Linked\Tests\Fixtures\FieldNotes\Patterns;
@@ -64,4 +65,5 @@ return [
     'core-DraftGraph' => fn() => DraftGraph::class,
     'Resealed' => fn() => Resealed::class,
     'Reopened' => fn() => Reopened::class,
+    'Blank' => fn() => Blank::class,
 ];

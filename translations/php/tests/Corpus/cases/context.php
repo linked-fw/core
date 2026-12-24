@@ -6,6 +6,7 @@ use Linked\Query\QueryContext;
 
 use function Linked\Tests\Corpus\entity;
 
+use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\People\Person;
 
 /** The user, as a node that is known when the query is sent. */
@@ -124,5 +125,16 @@ return [
         $signIn();
 
         return Person::update(['friends' => ['add' => [$user()]]])->for(entity('p1'));
+    },
+    'subject-after-null' => fn() => Person::select('name')->for(null)->for($user()),
+    'subject-set-after-null' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::select('name')->for(null)->for($user());
+    },
+    'path-other-shape' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Article::select('title')->where(fn($a) => $a->author->name->equals($user()->name));
     },
 ];
