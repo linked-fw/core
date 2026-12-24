@@ -60,7 +60,7 @@ final class ContextTest extends TestCase
         yield 'delete' => [static fn(ContextNode $user) => Person::delete($user), '"ids":[' . $name . ']', '"ids":[' . $name . ']'];
         yield 'data' => [static fn(ContextNode $user) => Person::create(['bestFriend' => $user]), '"bestFriend":' . $name, '"bestFriend":' . $name];
         yield 'condition' => [static fn(ContextNode $user) => $select->where('bestFriend', $user), '{"bestFriend":' . $name . '}', '{"bestFriend":' . $name . '}'];
-        yield 'its property' => [static fn(ContextNode $user) => $select->where('name', QueryContext::get('user', Person::class)->name), '{"name":{"@ctx":"user","@path":"name"}}', '{"@ctx":"user","@path":"name"}'];
+        yield 'its property' => [static fn(ContextNode $user) => $select->where('name', QueryContext::get('user', Person::class)->name), '{"name":{"@ctx":"user","@path":"name"}}', null];
         yield 'argument' => [static fn(ContextNode $user) => Person::select(static fn($p) => ['x' => Expr::concat($user, 'x')]), '["CONCAT",{"@id":"urn:first"},"x"]', '["CONCAT",' . $name . ',"x"]'];
     }
 
@@ -93,6 +93,7 @@ final class ContextTest extends TestCase
     public function the_context_can_be_compared_itself(): void
     {
         $where = static fn(Condition $condition) => strstr(Person::select('name')->where(static fn($p) => $condition)->toJson(), '"where"');
+        QueryContext::set('user', 'urn:first', Person::class);
         $user = QueryContext::get('user', Person::class);
 
         self::assertSame('"where":["=",{"@ctx":"user"},{"@ctx":"user","@path":"bestFriend"}]}', $where($user->equals($user->bestFriend)));
@@ -127,5 +128,19 @@ final class ContextTest extends TestCase
         } finally {
             self::assertNull(QueryContext::idOf('user'));
         }
+    }
+
+    #[Test]
+    public function a_property_needs_a_value_when_it_is_read_and_not_after(): void
+    {
+        $user = QueryContext::get('user', Person::class);
+        QueryContext::set('user', 'urn:first');
+        $query = Person::select('name')->where(static fn($p) => $p->name->equals($user->bestFriend->name));
+        QueryContext::clear();
+
+        self::assertStringEndsWith('"where":{"name":{"@ctx":"user","@path":"name"}}}', $query->toJson());
+        $this->expectException(QueryException::class);
+        $this->expectExceptionMessage('To read "name" off the context "user", it has to have a value');
+        $user->name->equals('Moa');
     }
 }

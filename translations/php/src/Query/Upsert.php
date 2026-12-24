@@ -44,6 +44,7 @@ final class Upsert extends Query
      */
     public function for(Node|ContextNode|string $node): self
     {
+        $this->refuseSecond($this->target !== null);
         $next = clone $this;
         $next->target = Ids::ofTarget($node);
 

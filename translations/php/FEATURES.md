@@ -18,7 +18,7 @@ in `and()` and `or()`.
 | shape.iri | done | `#[LinkedShape(name: 'PressRelease', package: '…')]`; packages: `Package::register('acme', namespace: 'Acme\Shapes')` | [cases](tests/Corpus/cases/shape.iri.php), [metadata](tests/Contract/ShapesTest.php) |
 | shape.options | done | `#[LinkedShape(targetClass: 'ex:Person', description: '…', dependent: true, closed: true)]` | [metadata](tests/Contract/ShapesTest.php) |
 | shape.cardinality | done | `string $x` is required, `?string $x` optional, `array $x` many; `required:`, `minCount:`, `maxCount:` | [metadata](tests/Contract/ShapesTest.php) |
-| shape.literal | done | `public ?int $age;` says `xsd:integer`; `datatype: Datatype::Decimal` says otherwise | [metadata](tests/Contract/ShapesTest.php) |
+| shape.literal | done | `public ?int $age;` says `xsd:integer`; `datatype: Datatype::Decimal` says otherwise. A `string` has no datatype unless it is given | [metadata](tests/Contract/ShapesTest.php) |
 | shape.relation | done | `public ?Person $author;`, `#[Property(shape: Topic::class)] public array $topics;`, `class: 'ex:Topic'` | [metadata](tests/Contract/ShapesTest.php) |
 | shape.node-kind | done | `nodeKind: NodeKind::Iri`, `nodeKind: [NodeKind::Iri, NodeKind::Literal]` | [metadata](tests/Contract/ShapesTest.php) |
 | shape.owned | done | `contains: true`; `#[LinkedShape(dependent: true)]` | [metadata](tests/Contract/ShapesTest.php) |

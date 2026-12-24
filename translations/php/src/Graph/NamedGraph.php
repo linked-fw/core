@@ -26,7 +26,7 @@ class NamedGraph extends Shape
     #[Property(path: new Node('http://www.w3.org/ns/sparql-service-description#name'))]
     public ?Node $name;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/contentHash'))]
+    #[Property(path: new Node('https://linked.cm/ont/core/contentHash'), datatype: Datatype::String)]
     public ?string $contentHash;
 
     #[Property(path: new Node('https://linked.cm/ont/core/feedsHierarchy'))]

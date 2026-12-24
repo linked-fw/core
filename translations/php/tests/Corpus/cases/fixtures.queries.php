@@ -100,6 +100,7 @@ return [
     'outer-where' => fn() => Person::select(fn($p) => $p->friends)->where('name', '=', 'Semmy'),
     'where-with-context' => fn() => Person::select('name')->where(fn($p) => $p->bestFriend->equals(QueryContext::get('user'))),
     'where-with-context-path' => fn() => Person::select('name')->where(function ($p) {
+        QueryContext::set('user', entity('p3'), Person::class);
         $userName = QueryContext::get('user', Person::class)->name;
 
         return $p->friends->some(fn($f) => $f->name->equals($userName));

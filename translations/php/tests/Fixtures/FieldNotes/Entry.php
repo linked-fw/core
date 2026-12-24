@@ -24,6 +24,7 @@ class Entry extends Shape
         order: 1,
         group: 'field:IdentityGroup',
         displayRank: 1,
+        datatype: Datatype::String
     )]
     public string $code;
 

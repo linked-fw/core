@@ -18,10 +18,10 @@ use Linked\Package;
 )]
 final class ShapesGraph extends NamedGraph
 {
-    #[Property(path: new Node('https://linked.cm/ont/core/package'))]
+    #[Property(path: new Node('https://linked.cm/ont/core/package'), datatype: Datatype::String)]
     public ?string $package;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/version'))]
+    #[Property(path: new Node('https://linked.cm/ont/core/version'), datatype: Datatype::String)]
     public ?string $version;
 
     /** @var list<string> */

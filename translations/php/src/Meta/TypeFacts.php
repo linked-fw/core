@@ -104,7 +104,8 @@ final readonly class TypeFacts
         }
 
         return match ($name) {
-            'string' => self::literal(Datatype::String, LiteralType::String),
+            // Core gives a string no datatype either, and the stored shape has to be the same.
+            'string' => self::literal(Datatype::Any, LiteralType::String),
             'int' => self::literal(Datatype::Integer, LiteralType::Number),
             'float' => self::literal(Datatype::Double, LiteralType::Number),
             'bool' => self::literal(Datatype::Boolean, LiteralType::Boolean),

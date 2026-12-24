@@ -64,7 +64,7 @@ The package is not published.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source and tests, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (1666 tests, 2742 assertions)`, with `986 cases produce the same JSON, 162 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `172 cases give the same`.
+- PHPUnit: `OK (1678 tests, 2758 assertions)`, with `986 cases produce the same JSON, 162 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `172 cases give the same`.
 
 The workflow passes on PHP 8.2, 8.3, 8.4 and 8.5.
 
@@ -117,7 +117,7 @@ Core writes something for each of these, but not what was asked. The message say
 
 | Query | What core writes |
 | --- | --- |
-| `for()`, `forAll()` or nodes to delete together with `where()`, in either order | only the last |
+| `for()`, `forAll()` or nodes to delete together with `where()`, in either order; two of them, on an update, upsert or delete | only the last |
 | A filtered path in a condition, or before `preloadFor()` | the path without its filter |
 | A filter, a name, a count, a computed value or a selection in fields nested under a relation | the path, or a filter on the wrong step |
 | Two computed fields, or one path with and without a filter, put together with `add()` or `merge()` | the first |
@@ -181,7 +181,7 @@ Core writes something for each of these, but not what was asked. The message say
 | 24 | Sync | Shapes of one's own as data | `Shacl\NodeShape::node([…])`, with the labels of the metamodel | A second form with the names of the metadata | One vocabulary for what is stored |
 | 25 | Contexts | When a context is read | As the contract has it: in `for()` and `forAll()` at the call, where `for()` keeps the name when there is no value; in `remove` when the query is written as JSON | All at the call | The same bytes as core, also when the context changes in between |
 | 26 | Contexts | They are static, and a worker lives long | `QueryContext::with([…], fn)`, and `clear()` | A context object to pass along | A query needs none anywhere; the README warns of workers and coroutines |
-| 27 | Mutations | `for()` after `forAll()`, or the other way | The last one counts, as the contract's `update.bulk/all-after-one` has it | Refuse | Only a filter that is lost can change more nodes than was meant |
+| 27 | Mutations | A second target: `for(a)->for(b)`, `for(a)->forAll()`, `delete(a)->all()` | Refused, as in the other translations. The cases `update/last-target-wins`, `update.bulk/one-after-one`, `/all-after-one` and `/one-after-where` are met by the query that results | The last one counts, as in core | Forgetting a target can change every node |
 | 28 | Fields | Names that are whole numbers | Written first, in ascending order, as JavaScript does | Refuse | The same bytes for the same names |
 | 29 | Shapes | What a `pattern` means | What it means in JavaScript, translated for PCRE | PCRE's own meaning | Data that core takes must not be refused here |
 | 30 | Shapes | How a `pattern` is written | Plainly; stored as `RegExp.source` gives it | As it is stored | A developer need not know the stored form, and hashes agree |
@@ -200,6 +200,8 @@ Core writes something for each of these, but not what was asked. The message say
 | 43 | Shapes | `Shapes::discover()` | Reads from each file which classes it declares, and fails when one cannot be loaded, is in another namespace or lacks `#[LinkedShape]` | Pass over what does not load | A sync with a shorter list would delete live shapes |
 | 44 | Shapes | A relation known by a class that no shape has | `some()` on it is written `.as(Shape)`, as core does | Leave the cast out | The bytes may not depend on whether the shape of that class is registered |
 | 45 | Conditions | Order and arithmetic on a backed enum | Allowed: they work on its value, which is what is sent | Refuse | PHP enums have no order or arithmetic of their own that could be meant |
+| 46 | Shapes | The datatype of a PHP `string` | None in the shape, as in core and the other translations; `datatype: Datatype::String` gives it one. Data still has to be a string | `xsd:string` | The same shape would have another hash, and two apps would overwrite each other's at every sync |
+| 47 | Contexts | A property of a context without a value | Refused when it is read, as in core. Once read, the query keeps it, also when the context is cleared | Write it | Core has no JSON for it |
 
 ### Limits
 

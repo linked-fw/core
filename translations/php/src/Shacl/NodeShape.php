@@ -66,7 +66,7 @@ final class NodeShape extends Shape
     #[Property(path: new Node('https://linked.cm/ont/core/generatedShape'), shape: NodeShape::class, contains: true)]
     public array $generatedShapes;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/shapeHash'))]
+    #[Property(path: new Node('https://linked.cm/ont/core/shapeHash'), datatype: Datatype::String)]
     public ?string $shapeHash;
 
     #[Property(path: new Node('http://www.w3.org/ns/shacl#class'), shape: Shape::class)]

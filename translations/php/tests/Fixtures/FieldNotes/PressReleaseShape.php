@@ -13,7 +13,7 @@ use Linked\Node;
 #[LinkedShape(targetClass: 'field:PressRelease', name: 'PressRelease')]
 final class PressReleaseShape extends Article
 {
-    #[Property(maxLength: 80)]
+    #[Property(maxLength: 80, datatype: Datatype::String)]
     public string $title;
 
     /** @var non-empty-list<string> */

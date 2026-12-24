@@ -36,5 +36,6 @@ return [
     'nothing' => fn() => Person::update([])->for(entity('p1')),
     'partial' => fn() => Article::update(['status' => Status::Published])->for(entity('a1')),
     'builder' => fn() => Update::of(Person::class)->for(entity('p1'))->set(['hobby' => 'Chess']),
-    'last-target-wins' => fn() => Person::update(['hobby' => 'Chess'])->for(entity('p1'))->for(entity('p2')),
+    // A second target is refused, so this is the query that results.
+    'last-target-wins' => fn() => Person::update(['hobby' => 'Chess'])->for(entity('p2')),
 ];

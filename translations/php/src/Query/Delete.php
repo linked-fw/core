@@ -59,8 +59,8 @@ class Delete extends Query
     public function nodes(Node|ContextNode|string ...$nodes): static
     {
         $this->refuseBoth($this->where !== null);
+        $this->refuseSecond();
         $next = clone $this;
-        $next->isAll = false;
         $next->ids = array_map(Ids::toDelete(...), array_values($nodes));
 
         return $next;
@@ -71,8 +71,8 @@ class Delete extends Query
     {
         $this->refuseWithoutShape('all()');
         $this->refuseBoth($this->where !== null);
+        $this->refuseSecond();
         $next = clone $this;
-        $next->ids = [];
         $next->isAll = true;
 
         return $next;
@@ -121,6 +121,14 @@ class Delete extends Query
             $this->ids !== [] => MutationEncoder::deleteIds($this->shape, $this->ids, $this->keepsIncoming),
             default => throw new QueryException('A delete needs to know which nodes: delete($node), deleteWhere(…) or deleteAll().'),
         };
+    }
+
+    /** Core would forget the first without a word. */
+    private function refuseSecond(): void
+    {
+        if ($this->ids !== [] || $this->isAll) {
+            throw new QueryException('This query already says which nodes to delete; a second time would replace that. Name all of them at once: delete($a, $b).');
+        }
     }
 
     /** Core would leave out the nodes or the condition without a word. */

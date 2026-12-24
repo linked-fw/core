@@ -13,7 +13,8 @@ use Linked\Shape;
 /**
  * Makes a typed PHP property a property of the shape. The PHP type says most of it:
  *
- *  - `string`, `int`, `float`, `bool`, `DateTimeInterface`: one literal, of that datatype;
+ *  - `int`, `float`, `bool`, `DateTimeInterface`: one literal, of that datatype;
+ *  - `string`: one literal. The shape gets no datatype, as in core; `datatype: Datatype::String` gives it one;
  *  - a backed enum: one of its values;
  *  - a shape class: one node of that shape; `Shape` or `Node`: any one node;
  *  - `array`: many values, of the `datatype`, `shape`, `class` or `nodeKind` given here;

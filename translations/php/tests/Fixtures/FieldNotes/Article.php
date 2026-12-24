@@ -16,7 +16,7 @@ use Linked\Tests\Fixtures\People\Person;
 #[LinkedShape(targetClass: 'field:Article', closed: true, ignoredProperties: ['field:importedFrom'])]
 class Article extends Entry
 {
-    #[Property(path: new Node(Field::NS . 'title'), minLength: 1)]
+    #[Property(path: new Node(Field::NS . 'title'), minLength: 1, datatype: Datatype::String)]
     public string $title;
 
     #[Property(path: new Node(Field::NS . 'status'), defaultValue: 'draft')]

@@ -47,7 +47,13 @@ trait ReadsContext
             ));
         }
         $property = Members::property($this->queryShape, $name);
-        $value = new ContextId($this->queryContext->name, $property->label);
+        // Core cannot write a property of a node it does not have yet.
+        $id = $this->queryContext->id ?? QueryContext::idOf($this->queryContext->name) ?? throw new QueryException(\sprintf(
+            'To read "%s" off the context "%s", it has to have a value. Set it first: QueryContext::set(\'%2$s\', …).',
+            $name,
+            $this->queryContext->name,
+        ));
+        $value = new ContextId($this->queryContext->name, $property->label, $id);
         $isMany = $this instanceof ContextNodes || $property->isMany();
 
         return match (true) {

@@ -104,6 +104,9 @@ class Employee extends Person
 }
 ```
 
+An `int`, `float`, `bool` or date has the datatype of its type. A `string` gives the shape no datatype, as in TypeScript
+core, so that both store the same shape; for `xsd:string`, write `datatype: Datatype::String`.
+
 What the attribute says wins over the type. The other options are those of SHACL: `in`, `pattern`, `minCount`,
 `hasValue`, `lessThan`, … A backed enum as the type is an `in`. `list: ListOf::Literals` makes the value one ordered
 `rdf:List`, and `contains: true` makes the values part of the node. Every shape also has `label` and `type`.
@@ -148,6 +151,9 @@ Person::select('name')->forAll(['ex:moa', 'ex:jinx']);            // these
 Person::select('name')->orderBy('age', 'DESC')->limit(10)->offset(20);
 Person::select('name')->minus(Employee::class);                   // but not those
 ```
+
+**An empty list of nodes reads all of them.** `forAll([])` is the same as `forAll()`, as in TypeScript core. When the list
+comes from elsewhere, look first whether there is anything in it.
 
 Every step gives a new query. The one it was called on stays what it was, so a query can be kept and built on.
 
@@ -237,6 +243,9 @@ Person::deleteWhere('city', 'Atlantis');
 Person::deleteAll();
 ```
 
+An update, an upsert and a delete are told once which nodes they are for: a second `for()` or `forAll()`, or a `where()`
+beside one, is an error, since forgetting either could change far more than was meant.
+
 Data is checked against the shape when it is given. A `ValidationException` has everything that is wrong with it in
 `$violations`.
 
@@ -255,8 +264,11 @@ use Linked\Shapes;
 // A node that the place where the query runs knows by name.
 Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->equals(QueryContext::get('user'))));
 
-QueryContext::set('user', 'https://example.org/moa');
-Person::select('name')->for(QueryContext::get('user'));
+// What it is here, for as long as a function runs.
+$json = QueryContext::with(
+    ['user' => ['https://example.org/moa', Person::class]],
+    fn() => Person::select('name')->for(QueryContext::get('user'))->toJson(),
+);
 
 // A shape and properties that are not known until run time.
 Shapes::register(Person::class, Company::class, Employee::class);
@@ -275,19 +287,22 @@ In conditions and data a query holds the name of a context, and whoever runs it 
 take the node that the context has when you write the query; `for()` holds the name when there is none yet. `remove`
 takes the node that the context has when the query is sent.
 
-Contexts are static, so they last as long as the PHP process. With PHP-FPM that is one request. A worker (FrankenPHP,
-RoadRunner, a queue) serves many, and there the user of one request would still be there in the next. Give each request or
-job its own, which are gone at the end, also after an exception:
+`with()` puts back what there was before, also after an exception, so give each request or job its own. `QueryContext::set()`
+sets a context for the whole PHP process. With PHP-FPM that is one request, but a worker (FrankenPHP, RoadRunner, a queue)
+serves many, and there the user of one request would still be there in the next, unless `QueryContext::clear()` is called.
+Where requests run at the same time in one process, in coroutines, pass the node itself instead of a context.
+
+A property of a context can be compared with once the context has a value and a shape:
 
 ```php
-$rows = QueryContext::with(
-    ['user' => ['https://example.org/moa', Person::class]],
-    fn() => Person::select('name')->where(fn($p) => $p->city->equals(QueryContext::get('user')->city))->toJson(),
-);
+QueryContext::with(['user' => ['https://example.org/moa', Person::class]], fn() => Person::select('name')
+    ->where(fn($p) => $p->city->equals(QueryContext::get('user')->city))->toJson());
 ```
 
-Or call `QueryContext::clear()` when it ends. Where requests run at the same time in one process, in coroutines, pass the
-node itself.
+Do this only when the query is for the same shape as the context, as here. The JSON does not say what shape the context
+has, and TypeScript core, which reads it, looks the property up on the shape that is queried. In a query for `Company`,
+`QueryContext::get('user')->name` would be read as the name of a company, or refused if that has none. There, compare the
+nodes themselves: `$c->staff->equals(QueryContext::get('user'))`.
 
 ## Graphs and triples
 
@@ -326,6 +341,9 @@ $rows = Person::select('name')->exec();
 $howMany = Person::select('name')->where('city', 'Oslo')->count();
 $isThere = Person::exists('ex:moa');
 ```
+
+`exec()`, `count()` and `exists()` send the query. To have the query itself, for its JSON or to send it later, use
+`toCount()` and `toAsk()`: `Person::select('name')->where('city', 'Oslo')->toCount()->toJson()`.
 
 For tests there is one that keeps what it is sent and gives the answers you hand it:
 

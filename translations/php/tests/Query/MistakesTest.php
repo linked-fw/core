@@ -21,6 +21,7 @@ use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
+use Linked\Tests\Fixtures\PlainString;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +34,7 @@ final class MistakesTest extends TestCase
     public function the_message_helps(\Closure $mistake, string ...$says): void
     {
         try {
-            $mistake();
+            QueryContext::with(['user' => ['urn:user', Person::class]], static fn(): mixed => $mistake());
         } catch (LinkedException $error) {
             foreach ($says as $part) {
                 self::assertStringContainsString($part, $error->getMessage());
@@ -109,6 +110,16 @@ final class MistakesTest extends TestCase
         yield 'a count in a transaction' => [static fn() => Person::select('name')->inTransaction('t1')->toCount(), 'finish the query first'];
         yield 'groups in a transaction' => [static fn() => Person::select('name')->inTransaction('t1')->groupBy('name'), 'finish the query first'];
         yield 'a target in a transaction' => [static fn() => Person::update(['name' => 'Moa'])->inTransaction('t1')->for('urn:a'), 'finish the query first'];
+        yield 'a property of a context without a value' => [static fn() => Person::select('name')->where(static fn($p) => $p->name->equals(QueryContext::get('nobody', Person::class)->name)), 'has to have a value', "QueryContext::set('nobody', "];
+        yield 'two nodes to update' => [static fn() => Person::update(['name' => 'Moa'])->for('urn:a')->for('urn:b'), 'already says which nodes to change'];
+        yield 'one node to update, then all' => [static fn() => Person::update(['name' => 'Moa'])->for('urn:a')->forAll(), 'already says which nodes to change'];
+        yield 'all nodes to update, then one' => [static fn() => Person::update(['name' => 'Moa'])->forAll()->for('urn:a'), 'already says which nodes to change'];
+        yield 'all nodes to update, twice' => [static fn() => Person::update(['name' => 'Moa'])->forAll()->forAll(), 'already says which nodes to change'];
+        yield 'two nodes to upsert' => [static fn() => Person::upsert(['name' => 'Moa'])->for('urn:a')->for('urn:b'), 'already says which nodes to change'];
+        yield 'nodes to delete, then others' => [static fn() => Person::delete('urn:a')->nodes('urn:b'), 'already says which nodes to delete'];
+        yield 'nodes to delete, then all' => [static fn() => Person::delete('urn:a')->all(), 'already says which nodes to delete'];
+        yield 'all nodes to delete, then some' => [static fn() => Person::deleteAll()->nodes('urn:a'), 'already says which nodes to delete'];
+        yield 'a number for a string without a datatype' => [static fn() => PlainString::create(['text' => 5]), 'PlainString.text takes a string, not 5'];
         yield 'the number of values of a context' => [static fn() => self::call(QueryContext::get('user', Person::class)->friends, 'count'), 'the context "user" has no method count()'];
         yield 'an empty patch' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', []), 'needs what to insert'];
         yield 'a patch of something else' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', ['add' => Content::turtle('')]), "['insert' =>"];

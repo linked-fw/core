@@ -88,7 +88,7 @@ final class PropertyShape extends Shape
     #[Property(path: new Node('http://www.w3.org/ns/shacl#maxLength'))]
     public ?int $maxLength;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#pattern'))]
+    #[Property(path: new Node('http://www.w3.org/ns/shacl#pattern'), datatype: Datatype::String)]
     public ?string $pattern;
 
     #[Property(path: new Node('http://www.w3.org/ns/shacl#order'))]
@@ -122,7 +122,7 @@ final class PropertyShape extends Shape
     #[Property(path: new Node('http://www.w3.org/ns/shacl#severity'), shape: Shape::class)]
     public ?Shape $severity;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#flags'))]
+    #[Property(path: new Node('http://www.w3.org/ns/shacl#flags'), datatype: Datatype::String)]
     public ?string $flags;
 
     #[Property(path: new Node('http://www.w3.org/ns/shacl#languageIn'), contains: true)]

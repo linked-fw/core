@@ -52,6 +52,14 @@ trait ChangesNodes
         return $next;
     }
 
+    /** Core would forget the first without a word. */
+    private function refuseSecond(bool $hasTarget): void
+    {
+        if ($hasTarget) {
+            throw new QueryException('This query already says which nodes to change; a second for() or forAll() would replace that. Say it once, and start from the query without it for other nodes.');
+        }
+    }
+
     /** @internal */
     final protected function requireData(): NodeData
     {

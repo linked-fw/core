@@ -9,12 +9,15 @@ use Linked\Exception\ShapeException;
 use Linked\NodeKind;
 use Linked\Package;
 use Linked\Prefixes;
+use Linked\Shacl\ShapeTurtle;
 use Linked\Shapes;
 use Linked\Tests\Fixtures\Declared;
 use Linked\Tests\Fixtures\DeclaredAgain;
 use Linked\Tests\Fixtures\DeclaredClosed;
+use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Person;
+use Linked\Tests\Fixtures\PlainString;
 use Linked\Tests\Fixtures\PropertyOnMethod;
 use Linked\Tests\Fixtures\Refused;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -38,7 +41,7 @@ final class DeclarationTest extends TestCase
     public static function types(): iterable
     {
         $xsd = 'http://www.w3.org/2001/XMLSchema#';
-        yield 'string' => ['string', 1, 1, $xsd . 'string', NodeKind::Literal];
+        yield 'string, as in core' => ['string', 1, 1, null, NodeKind::Literal];
         yield 'int' => ['integer', null, 1, $xsd . 'integer', NodeKind::Literal];
         yield 'float' => ['double', null, 1, $xsd . 'double', NodeKind::Literal];
         yield 'another datatype' => ['decimal', null, 1, $xsd . 'decimal', NodeKind::Literal];
@@ -48,7 +51,7 @@ final class DeclarationTest extends TestCase
         yield 'self' => ['self', null, 1, null, NodeKind::Iri];
         yield 'Node' => ['node', null, 1, null, NodeKind::Iri];
         yield 'array' => ['tags', 1, null, $xsd . 'string', NodeKind::Literal];
-        yield 'another name' => ['and-more', null, 1, $xsd . 'string', NodeKind::Literal];
+        yield 'another name' => ['and-more', null, 1, null, NodeKind::Literal];
     }
 
     #[Test]
@@ -133,5 +136,12 @@ final class DeclarationTest extends TestCase
         $this->expectException(ShapeException::class);
         $this->expectExceptionMessage('PropertyOnMethod::name has #[Property] or #[Disallow], and is no property');
         Shapes::of(PropertyOnMethod::class);
+    }
+
+    #[Test]
+    public function a_string_has_the_datatype_it_is_given(): void
+    {
+        self::assertSame('http://www.w3.org/2001/XMLSchema#string', Shapes::of(Article::class)->member('title')?->datatype);
+        self::assertStringNotContainsString('string', ShapeTurtle::of([PlainString::class]));
     }
 }

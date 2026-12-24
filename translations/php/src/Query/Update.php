@@ -48,8 +48,8 @@ class Update extends Query
     public function for(Node|ContextNode|string $node): static
     {
         $this->refuseBoth($this->where !== null);
+        $this->refuseSecond($this->target !== null || $this->isForAll);
         $next = clone $this;
-        $next->isForAll = false;
         $next->target = Ids::ofTarget($node);
 
         return $next;
@@ -59,8 +59,8 @@ class Update extends Query
     public function forAll(): static
     {
         $this->refuseBoth($this->where !== null);
+        $this->refuseSecond($this->target !== null || $this->isForAll);
         $next = clone $this;
-        $next->target = null;
         $next->isForAll = true;
 
         return $next;

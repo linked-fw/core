@@ -29,8 +29,16 @@ return [
     'where-set-relation' => fn() => Person::select('name')->where(fn($p) => $p->friends->equals($user())),
     'where-some' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->equals($user()))),
     'one-of' => fn() => Person::select('name')->where(fn($p) => $p->bestFriend->oneOf([$user(), entity('p2')])),
-    'path' => fn() => Person::select('name')->where(fn($p) => $p->name->equals($user()->name)),
-    'path-nested' => fn() => Person::select('name')->where(fn($p) => $p->name->equals($user()->bestFriend->name)),
+    'path' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::select('name')->where(fn($p) => $p->name->equals($user()->name));
+    },
+    'path-nested' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::select('name')->where(fn($p) => $p->name->equals($user()->bestFriend->name));
+    },
     'minus' => fn() => Person::select('name')->minus(fn($p) => $p->equals($user())),
     'inline-filter' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->bestFriend->equals($user()))->name),
     'update-target' => fn() => Person::update(['hobby' => 'Chess'])->for($user()),
