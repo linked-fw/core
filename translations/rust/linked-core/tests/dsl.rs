@@ -585,3 +585,17 @@ fn a_pattern_that_could_run_without_end_is_refused() {
     let problem = Loops::create(|l| l.a().set("b")).to_json().expect_err("a refusal").to_string();
     assert!(problem.contains("could be matched without end"), "{problem}");
 }
+
+/// Core counts the friends of each person it finds, not those of the user.
+#[test]
+fn several_values_of_a_context_are_not_summed_up() {
+    let user = Employee::context("user").with_value("urn:moa");
+    for query in [
+        Person::query().filter(|_| user.friends().count().gt(1)),
+        Person::query().filter(|_| user.bonuses().count().gt(1)),
+        Person::query().filter(|_| user.bonuses().max().gt(1)),
+        Person::query().filter(|_| user.bonuses().min().gt(1)),
+    ] {
+        assert!(refusal(query).contains("A path that starts at a context"));
+    }
+}

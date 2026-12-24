@@ -1,6 +1,8 @@
 //! A limit to what nests, so that no query, however it is put together, overflows the stack of the
 //! thread that writes or drops it.
 
+use std::cell::Cell;
+
 /// How deep conditions, computed values, sub-selects, described nodes and property paths can nest.
 ///
 /// Every [`filter`](crate::Select::filter) after the first, every `&`, `|` and `+`, every
@@ -16,4 +18,26 @@ pub(crate) const MAX_CALLS: usize = 100_000;
 
 pub(crate) fn too_deep(what: &str, instead: &str) -> String {
     format!("{what} nests deeper than {MAX_DEPTH} levels, which no query can: {instead}")
+}
+
+thread_local! {
+    /// How many closures of the queries being built are running inside each other.
+    static OPEN: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Runs a closure of a query that can stand inside another one. Nothing when that is too deep: a
+/// function that calls itself in such closures is stopped here, before its calls fill the stack.
+pub(crate) fn one_deeper<T>(build: impl FnOnce() -> T) -> Option<T> {
+    struct Close;
+    impl Drop for Close {
+        fn drop(&mut self) {
+            OPEN.set(OPEN.get() - 1);
+        }
+    }
+    if OPEN.get() >= MAX_DEPTH {
+        return None;
+    }
+    OPEN.set(OPEN.get() + 1);
+    let _close = Close;
+    Some(build())
 }

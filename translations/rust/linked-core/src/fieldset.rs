@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::builtin;
+use crate::depth::one_deeper;
 use crate::encode::Encoder;
 use crate::error::{Error, ErrorKind, Result};
 use crate::handle::{Node, One, PathFilter, Trail};
@@ -8,7 +9,7 @@ use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::registry;
 use crate::seal::Seal;
-use crate::select::{Field, Item, Selection};
+use crate::select::{sub_select_too_deep, Field, Item, Selection};
 use crate::shape::{Handle, Shape};
 
 /// A selection to use in several queries: made once, combined and passed around.
@@ -44,7 +45,8 @@ impl FieldSet {
 
     pub(crate) fn of<S: Shape, T: Selection>(fields: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let node = Handle::wrap(Node::new(Trail::subject(S::shape())));
-        FieldSet::new(S::shape(), Ok(fields(node).into_fields(Seal)))
+        let fields = one_deeper(|| fields(node).into_fields(Seal)).ok_or_else(sub_select_too_deep);
+        FieldSet::new(S::shape(), fields)
     }
 
     /// Fields by name, dots between the steps:

@@ -4,8 +4,9 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use crate::ast::{Ast, Quantified, Segments};
+use crate::ast::{inner_condition, Ast, Quantified, Segments};
 use crate::builtin::{self, Resource};
+use crate::depth::one_deeper;
 use crate::expr::kind::{Bool, Number, Text};
 use crate::expr::{Condition, Expr, Operand, Operands};
 use crate::iri::{IdSource, Iri, NodeId, NodeIds};
@@ -118,6 +119,14 @@ impl Trail {
         }
     }
 
+    /// For a value made of several ones: core reads those off the subject, not off the context.
+    fn without_context(self, asked: &str) -> Self {
+        match self.context {
+            Some(_) => self.fail(context_problem(asked)),
+            None => self,
+        }
+    }
+
     pub(crate) fn quantified(&self, predicate: Ast, negated: bool) -> Ast {
         if let Some(problem) = self.no_value() {
             return Ast::Invalid(problem);
@@ -178,7 +187,7 @@ impl<K, C> Prop<K, C> {
     /// Reads only the values that meet a condition: `p.hobby().filter(|h| h.starts_with("C"))`.
     pub fn filter<T: Condition>(&self, condition: impl FnOnce(Prop<K, One>) -> T) -> Prop<K, C> {
         let member = Prop::new(Trail::subject(self.trail.shape));
-        Prop::new(self.trail.clone().filtered(condition(member).into_condition()))
+        Prop::new(self.trail.clone().filtered(inner_condition(|| condition(member).into_condition())))
     }
 }
 
@@ -190,7 +199,7 @@ impl<K> Prop<K, Many> {
 
     /// How many values there are.
     pub fn count(&self) -> Count {
-        let trail = self.trail.clone();
+        let trail = self.trail.clone().without_context("counted");
         Count::new(match trail.filter {
             Some(_) => trail.fail(uncounted("The values of a property are counted all together.")),
             None => trail,
@@ -199,12 +208,18 @@ impl<K> Prop<K, Many> {
 
     /// The lowest value.
     pub fn min(&self) -> Expr<K> {
-        Expr::new(Ast::call("min", [self.as_ast()]))
+        Expr::new(Ast::call(
+            "min",
+            [self.trail.clone().without_context("asked for its lowest value").to_ast()],
+        ))
     }
 
     /// The highest value.
     pub fn max(&self) -> Expr<K> {
-        Expr::new(Ast::call("max", [self.as_ast()]))
+        Expr::new(Ast::call(
+            "max",
+            [self.trail.clone().without_context("asked for its highest value").to_ast()],
+        ))
     }
 }
 
@@ -348,7 +363,10 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
 
     /// Selects properties of the node: `p.friends().select(|f| (f.name(), f.hobby()))`.
     pub fn select<T: Selection>(&self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> SubSelect<S> {
-        SubSelect::new(self.trail.clone(), Some(fields(self.member()).into_fields(Seal)))
+        match one_deeper(|| fields(self.member()).into_fields(Seal)) {
+            Some(fields) => SubSelect::new(self.trail.clone(), Some(fields)),
+            None => SubSelect::too_deep(self.trail.clone()),
+        }
     }
 
     /// Selects every property of the node.
@@ -422,26 +440,26 @@ impl<S: Shape> Node<S, Many> {
     /// Paths on the wire start at the node the closure is about. A property of an outer node that is
     /// used inside is written the same way, so the store reads it off the inner node.
     pub fn any<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        let predicate = condition(self.member()).into_condition();
+        let predicate = inner_condition(|| condition(self.member()).into_condition());
         Exists { ast: self.trail.quantified(predicate, false) }
     }
 
     /// Holds when every node meets the condition, also when there is none.
     pub fn all<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        let predicate = condition(self.member()).into_condition().negated();
+        let predicate = inner_condition(|| condition(self.member()).into_condition()).negated();
         Exists { ast: self.trail.quantified(predicate, true) }
     }
 
     /// Holds when no node meets the condition.
     pub fn none<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        let predicate = condition(self.member()).into_condition();
+        let predicate = inner_condition(|| condition(self.member()).into_condition());
         Exists { ast: self.trail.quantified(predicate, true) }
     }
 
     /// How many nodes there are. Selected after a [`filter`](Self::filter) on the same relation it
     /// is the count of all of them, as core writes it.
     pub fn count(&self) -> Count {
-        let trail = self.trail.clone();
+        let trail = self.trail.clone().without_context("counted");
         let past = trail.filter.as_ref().is_some_and(|filter| filter.index + 1 != trail.path.len());
         Count::new(if past {
             trail.fail(uncounted("The nodes behind a filtered relation are counted all together."))
@@ -453,7 +471,7 @@ impl<S: Shape> Node<S, Many> {
     /// Goes on with the nodes that meet a condition:
     /// `p.friends().filter(|f| f.hobby().eq("Chess")).name()`. A path takes one filter.
     pub fn filter<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> S::Fields<S, Many> {
-        let condition = condition(self.member()).into_condition();
+        let condition = inner_condition(|| condition(self.member()).into_condition());
         Handle::wrap(Node::new(self.trail.clone().filtered(condition)))
     }
 }

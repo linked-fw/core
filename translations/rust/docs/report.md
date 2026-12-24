@@ -96,6 +96,8 @@ The shapes layer was compared with core on 35,000 random shapes with odd values 
 | 33 | public types | adding to them later | data and enums are `#[non_exhaustive]`; traits that are only for use are sealed | open | room for the next contract |
 | 34 | patterns | the engine folds cases by Unicode; JavaScript compares upper case | the pattern is written out, `[kK]`, before it is compiled | another engine | a pattern that refers back to a group, `\1`, keeps the folding of the engine: with `i` it takes the Kelvin sign for `k` |
 | 35 ⚠ | patterns | `regress` loops without end on a repeat of a part that can be empty inside another repeat: `(?:(?:b\|)?)*Q` with the value `b` takes all memory; 0.12 does too | refused when the shape is checked, also where the engine would have ended | a step limit, which the engine does not have | the value comes from users, and one could stop the process. Core accepts these patterns |
+| 36 | contexts | `user.friends().count()`, and `max()` and `min()` of several values: core writes the path without the context, so it counts for each node found | refused | core's bytes | K-g 1 |
+| 37 | depth | a function that calls itself inside closures, `any` in `any`, fills the stack before anything is built | closures of queries nest `MAX_DEPTH` deep, counted for each thread; the next one is not called | leave it | the same error as for other deep input |
 
 ### Beyond core
 

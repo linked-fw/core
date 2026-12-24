@@ -84,6 +84,9 @@ fn the_registry_of_a_program() {
     registry::register::<Berth>().expect("a shape");
     let refused = calls().to_json().expect_err("a refusal").to_string();
     assert!(refused.contains("The shape Port is not registered"), "{refused}");
+    let sorted = Ship::query().order_by(|s| s.calls().cast::<Port>().filter(|p| p.name().eq("Oslo")).name());
+    let refused = sorted.to_json().expect_err("a refusal").to_string();
+    assert!(refused.contains("The shape Port is not registered"), "{refused}");
 
     registry::register::<(Ship, Port)>().expect("two shapes");
     registry::register::<Port>().expect("the same shape");

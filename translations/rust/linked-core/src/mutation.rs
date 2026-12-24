@@ -6,7 +6,7 @@ use crate::ast::Ast;
 use crate::builtin::{self, Anything, Resource};
 use crate::dataset::QueryKind;
 use crate::date::{Date, DateTime};
-use crate::depth::{too_deep, MAX_DEPTH};
+use crate::depth::{one_deeper, too_deep, MAX_DEPTH};
 use crate::dynamic::Dynamic;
 use crate::encode::{self, Encoder};
 use crate::error::{Error, ErrorKind, Result};
@@ -410,8 +410,9 @@ impl NodeData {
         data: impl FnOnce(S::Fields<S, One>) -> T,
     ) -> Self {
         let mut node = NodeData::empty(shape, None);
-        for change in changes_of::<S, T>(shape, data) {
-            node.add(change);
+        match one_deeper(|| changes_of::<S, T>(shape, data)) {
+            Some(changes) => changes.into_iter().for_each(|change| node.add(change)),
+            None => node.problem = Some(node_too_deep()),
         }
         node
     }
@@ -427,10 +428,7 @@ impl NodeData {
             self.depth = self.depth.max(depth + 1);
             self.changes.push(change);
         } else {
-            let instead =
-                "describe the inner nodes in a mutation of their own, or declare a property that holds \
-                           a long list as a List.";
-            self.problem.get_or_insert_with(|| too_deep("A described node", instead));
+            self.problem.get_or_insert_with(node_too_deep);
         }
     }
 
@@ -468,6 +466,12 @@ impl NodeData {
     pub(crate) fn reference(&self) -> Option<&NodeId> {
         self.id.as_ref().filter(|_| self.changes.is_empty())
     }
+}
+
+fn node_too_deep() -> String {
+    let instead = "describe the inner nodes in a mutation of their own, or declare a property that holds a \
+                   long list as a List.";
+    too_deep("A described node", instead)
 }
 
 fn changes_of<S: Shape, T: Changes>(

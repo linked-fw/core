@@ -14,6 +14,8 @@ use crate::WIRE_VERSION;
 #[derive(Default)]
 pub(crate) struct Encoder {
     problems: Vec<String>,
+    /// The relation whose filter is written, in a sort key.
+    sorted_by: Option<&'static PropertyMeta>,
 }
 
 /// An object that starts with the version of the wire.
@@ -58,6 +60,11 @@ impl Encoder {
             let known = current.query_property(property.label());
             if known.is_none_or(|known| known.id() != property.id()) {
                 current = property.owner();
+                if let Some(problem) =
+                    self.sorted_by.and_then(|relation| registry::forgotten(relation, current))
+                {
+                    self.problem(problem);
+                }
                 steps.push(format!("as({})", current.name()));
             }
             steps.push(property.label().to_owned());
@@ -284,7 +291,9 @@ impl Encoder {
         let members = members.and_then(|shape| self.take(shape)).flatten();
         let mut out = Object::new();
         out.put("direction", direction);
+        self.sorted_by = trail.path.get(filter.index).copied();
         self.path_filter(filter, members.unwrap_or(shape), &mut out);
+        self.sorted_by = None;
         Json::single(path, out.into_json())
     }
 

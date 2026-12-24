@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::date::DateTime;
-use crate::depth::{too_deep, MAX_CALLS, MAX_DEPTH};
+use crate::depth::{one_deeper, too_deep, MAX_CALLS, MAX_DEPTH};
 use crate::meta::{PropertyMeta, ShapeMeta};
 
 /// The properties of a path, from the subject on. Empty: the subject itself.
@@ -61,15 +61,24 @@ impl Size {
 
     fn problem(self) -> Option<String> {
         if self.depth > MAX_DEPTH {
-            return Some(too_deep(
-                "A condition or a computed value",
-                "ask for one of many values with is_in(), or split the query.",
-            ));
+            return Some(condition_too_deep());
         }
         (self.calls > MAX_CALLS).then(|| {
             format!("A condition or a computed value is made of more than {MAX_CALLS} operations: split it.")
         })
     }
+}
+
+fn condition_too_deep() -> String {
+    too_deep(
+        "A condition or a computed value",
+        "ask for one of many values with is_in(), or split the query.",
+    )
+}
+
+/// What the closure says about the members of a relation or the values of a property.
+pub fn inner_condition(condition: impl FnOnce() -> Ast) -> Ast {
+    one_deeper(condition).unwrap_or_else(|| Ast::Invalid(condition_too_deep()))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

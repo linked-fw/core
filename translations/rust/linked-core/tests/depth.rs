@@ -4,8 +4,8 @@
 use linked_core::path::{inv, seq};
 use linked_core::prelude::*;
 use linked_core::{
-    rdf_list, Anything, Error, FieldSet, List, Node, NodeData, Path, PropertyData, Select, ShapeData,
-    SubSelect, Turtle, MAX_DEPTH,
+    rdf_list, Anything, Error, Exists, FieldSet, List, Many, Node, NodeData, Path, PropertyData, Select,
+    ShapeData, SubSelect, Turtle, MAX_DEPTH,
 };
 
 #[derive(Shape)]
@@ -132,5 +132,45 @@ fn what_is_only_long_is_written() {
         assert!(Item::select(|i| i.size()).for_nodes(&ids).to_json().is_ok());
         let long = |i: ItemFields| (0..MANY).fold(i.next(), |next, _| next.next());
         assert!(Item::select(|i| long(i).size()).to_json().is_ok());
+    });
+}
+
+fn any_in_any(items: Node<Item, Many>, left: usize) -> Exists {
+    items.any(|i| match left {
+        1 => i.items().any(|i| i.size().eq(1)),
+        left => any_in_any(i.items().this(), left - 1),
+    })
+}
+
+fn node_in_node(left: usize) -> NodeData {
+    Item::node(|i| match left {
+        1 => i.size().set(1),
+        left => i.next().set(node_in_node(left - 1)),
+    })
+}
+
+fn set_in_set(left: usize) -> FieldSet {
+    Item::fields(|i| match left {
+        1 => i.next().select_all(),
+        left => i.next().preload(&set_in_set(left - 1)),
+    })
+}
+
+/// A function that calls itself inside of the closures would fill the stack before anything is
+/// written.
+#[test]
+fn closures_in_closures_are_stopped() {
+    on_a_thread(|| {
+        for deep in [MAX_DEPTH + 1, MANY as usize] {
+            too_deep(Item::query().filter(|i| any_in_any(i.items().this(), deep)).to_json());
+            too_deep(Item::create(|i| i.next().set(node_in_node(deep))).to_json());
+            too_deep(Item::select(|i| selects(i.this(), deep)).to_json());
+            too_deep(set_in_set(deep).to_json());
+        }
+        // The count starts again with each query.
+        let most = MAX_DEPTH - 2;
+        assert!(Item::query().filter(|i| any_in_any(i.items().this(), most)).to_json().is_ok());
+        assert!(Item::create(|i| i.next().set(node_in_node(most))).to_json().is_ok());
+        assert!(Item::select(|i| selects(i.this(), most)).to_json().is_ok());
     });
 }

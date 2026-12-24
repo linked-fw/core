@@ -67,6 +67,10 @@ pub(crate) struct Sub {
     depth: usize,
 }
 
+pub(crate) fn sub_select_too_deep() -> String {
+    too_deep("A sub-select", "read the inner nodes with a query of their own.")
+}
+
 impl Sub {
     fn new(shape: &'static ShapeMeta, fields: Option<Vec<Field>>) -> Self {
         let depth = 1 + fields.iter().flatten().map(Field::depth).max().unwrap_or(0);
@@ -266,10 +270,13 @@ impl<S> SubSelect<S> {
         SubSelect::of(trail, sub)
     }
 
+    pub(crate) fn too_deep(trail: Trail) -> Self {
+        SubSelect::new(trail.fail(sub_select_too_deep()), None)
+    }
+
     fn of(trail: Trail, sub: Sub) -> Self {
         if sub.depth > MAX_DEPTH {
-            let problem = too_deep("A sub-select", "read the inner nodes with a query of their own.");
-            return SubSelect::new(trail.fail(problem), None);
+            return SubSelect::too_deep(trail);
         }
         SubSelect { trail, sub, shape: PhantomData }
     }
