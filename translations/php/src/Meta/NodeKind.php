@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Linked;
+namespace Linked\Meta;
 
 /** What the values of a property are (`sh:nodeKind`). */
 enum NodeKind: string

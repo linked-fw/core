@@ -8,7 +8,7 @@ use Linked\Meta\LiteralType;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
 use Linked\PackageRegistry;
-use Linked\Prefixes;
+use Linked\Prefix;
 use Linked\Query\AnyExpression;
 use Linked\Query\BooleanExpression;
 use Linked\Query\ContextLiterals;
@@ -80,12 +80,12 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
      */
     private static function read(string $class): NodeShape
     {
-        Prefixes::tolerateUnknown(true);
+        Prefix::tolerateUnknown(true);
         PackageRegistry::tolerateUnknown(true);
         try {
             return Shapes::of($class);
         } finally {
-            Prefixes::tolerateUnknown(false);
+            Prefix::tolerateUnknown(false);
             PackageRegistry::tolerateUnknown(false);
         }
     }

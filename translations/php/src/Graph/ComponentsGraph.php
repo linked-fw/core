@@ -5,24 +5,24 @@ declare(strict_types=1);
 namespace Linked\Graph;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
+use Linked\Ontology\LinkedCore;
+use Linked\Ontology\Xsd;
 
 /** The registry record of a package's component index graph. */
 #[LinkedShape(
-    targetClass: 'https://linked.cm/ont/core/ComponentsGraph',
+    targetClass: LinkedCore::ComponentsGraph,
     package: '@_linked/core',
     description: 'The registry record of a package\'s component index graph. (graph registry, components graph)',
 )]
 final class ComponentsGraph extends NamedGraph
 {
-    #[Property(path: new Node('https://linked.cm/ont/core/package'), datatype: Datatype::String)]
+    #[LiteralProperty(path: LinkedCore::package, datatype: Xsd::string)]
     public ?string $package;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/version'), datatype: Datatype::String)]
+    #[LiteralProperty(path: LinkedCore::version, datatype: Xsd::string)]
     public ?string $version;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/commit'), datatype: Datatype::String)]
+    #[LiteralProperty(path: LinkedCore::commit, datatype: Xsd::string)]
     public ?string $commit;
 }

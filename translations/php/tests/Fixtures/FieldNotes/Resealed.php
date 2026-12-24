@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Tests\Fixtures\FieldNotes;
 
-use Linked\Attribute\Disallow;
+use Linked\Attribute\DisallowProperty;
 use Linked\Attribute\LinkedShape;
 
 /** so that it can be disallowed. */
@@ -12,6 +12,6 @@ use Linked\Attribute\LinkedShape;
 class Resealed extends Restated
 {
     /** @var list<string> */
-    #[Disallow]
+    #[DisallowProperty]
     public array $unlimited;
 }

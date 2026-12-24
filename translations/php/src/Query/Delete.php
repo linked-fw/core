@@ -13,7 +13,9 @@ use Linked\Model\Condition as ModelCondition;
 use Linked\Model\Conditions;
 use Linked\Model\ContextId;
 use Linked\Model\NodeId;
+use Linked\Model\Path;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -41,12 +43,12 @@ class Delete extends Query
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape<T>             $shape    a shape class, or a shape found with {@see Shapes}
-     * @param Node|ContextNode<covariant Shape>|string ...$nodes
+     * @param class-string<T>|NodeShape<T>                      $shape    a shape class, or a shape found with {@see Shapes}
+     * @param NodeReference|ContextNode<covariant Shape>|string ...$nodes
      *
      * @return self<T>
      */
-    public static function of(string|NodeShape $shape, Node|ContextNode|string ...$nodes): self
+    public static function of(string|NodeShape $shape, NodeReference|ContextNode|string ...$nodes): self
     {
         return (new self(Members::shape($shape)))->nodes(...$nodes);
     }
@@ -54,9 +56,9 @@ class Delete extends Query
     /**
      * These nodes.
      *
-     * @param Node|ContextNode<covariant Shape>|string ...$nodes
+     * @param NodeReference|ContextNode<covariant Shape>|string ...$nodes
      */
-    public function nodes(Node|ContextNode|string ...$nodes): static
+    public function nodes(NodeReference|ContextNode|string ...$nodes): static
     {
         $this->refuseBoth($this->where !== null);
         $this->refuseSecond();
@@ -81,14 +83,14 @@ class Delete extends Query
     /**
      * Every node that meets a condition, written like {@see Select::where()}. With several calls, all have to hold.
      *
-     * @param \Closure(One<TShape>): Condition|string $condition
+     * @param \Closure(One<TShape>): Condition $condition
      */
-    public function where(\Closure|string $condition, mixed ...$comparison): static
+    public function where(\Closure $condition): static
     {
         $this->refuseWithoutShape('where()');
         $this->refuseBoth($this->ids !== [] || $this->isAll);
         $next = clone $this;
-        $next->where = Conditions::and($this->where, OuterPaths::refuse(Comparison::condition($condition, array_values($comparison), $this->shape)));
+        $next->where = Conditions::and($this->where, OuterPaths::refuse(Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()')));
 
         return $next;
     }

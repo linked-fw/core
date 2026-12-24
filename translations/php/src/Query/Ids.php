@@ -8,7 +8,8 @@ use Linked\Exception\QueryException;
 use Linked\Model\ContextId;
 use Linked\Model\NodeId;
 use Linked\Node;
-use Linked\Prefixes;
+use Linked\NodeReference;
+use Linked\Prefix;
 use Linked\Shape;
 
 /**
@@ -21,9 +22,9 @@ final class Ids
     /**
      * The one node of a query: that of a context that has a value, and the context itself while it has none.
      *
-     * @param Node|ContextNode<covariant Shape>|string $node a string is an IRI or a prefixed name
+     * @param NodeReference|ContextNode<covariant Shape>|string $node a string is an IRI or a prefixed name
      */
-    public static function of(Node|ContextNode|string $node): NodeId|ContextId
+    public static function of(NodeReference|ContextNode|string $node): NodeId|ContextId
     {
         return $node instanceof ContextNode ? self::known(self::context($node)) : self::named($node);
     }
@@ -31,9 +32,9 @@ final class Ids
     /**
      * The one node that a mutation is for. There a string may also be a blank node (`_:b1`) or a plain name.
      *
-     * @param Node|ContextNode<covariant Shape>|string $node
+     * @param NodeReference|ContextNode<covariant Shape>|string $node
      */
-    public static function ofTarget(Node|ContextNode|string $node): NodeId|ContextId
+    public static function ofTarget(NodeReference|ContextNode|string $node): NodeId|ContextId
     {
         return $node instanceof ContextNode ? self::of($node) : self::toDelete($node);
     }
@@ -41,9 +42,9 @@ final class Ids
     /**
      * A node to delete. There a context is always sent by its name.
      *
-     * @param Node|ContextNode<covariant Shape>|string $node
+     * @param NodeReference|ContextNode<covariant Shape>|string $node
      */
-    public static function toDelete(Node|ContextNode|string $node): NodeId|ContextId
+    public static function toDelete(NodeReference|ContextNode|string $node): NodeId|ContextId
     {
         return match (true) {
             $node instanceof ContextNode => self::context($node),
@@ -75,7 +76,7 @@ final class Ids
         foreach ($nodes as $node) {
             $ids[] = match (true) {
                 $node instanceof ContextNode => self::needed(self::context($node), $method),
-                $node instanceof Node, \is_string($node) => self::named($node),
+                $node instanceof NodeReference, \is_string($node) => self::named($node),
                 default => throw new QueryException(\sprintf(
                     '%s takes nodes: new Node(\'https://…\') or a string; it got %s.',
                     $method,
@@ -87,9 +88,9 @@ final class Ids
         return $ids;
     }
 
-    private static function named(Node|string $node): NodeId
+    private static function named(NodeReference|string $node): NodeId
     {
-        return new NodeId($node instanceof Node ? $node->id : Prefixes::resolve($node));
+        return new NodeId($node instanceof NodeReference ? $node->iri() : Prefix::toFull($node));
     }
 
     private static function known(ContextId $context): NodeId|ContextId

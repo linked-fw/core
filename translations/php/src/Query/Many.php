@@ -11,6 +11,7 @@ use Linked\Model\Operation;
 use Linked\Model\Path;
 use Linked\Model\Quantifier;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 
 /**
@@ -43,9 +44,9 @@ final class Many extends NodePath
     /**
      * Whether the node is one of them.
      *
-     * @param Node|ContextNode<covariant Shape>|NodePath<covariant Shape> $node
+     * @param NodeReference|ContextNode<covariant Shape>|NodePath<covariant Shape> $node
      */
-    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $node): QuantifierCondition
+    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $node): QuantifierCondition
     {
         $method = $this->method('equals');
 
@@ -78,9 +79,9 @@ final class Many extends NodePath
     }
 
     /** How many there are. */
-    public function count(): NumberExpression
+    public function size(): NumberExpression
     {
-        Values::refuseLostFilter($this->queryPath, $this->method('count'));
+        Values::refuseLostFilter($this->queryPath, $this->method('size'));
 
         return new NumberExpression(new Count($this->queryPath));
     }

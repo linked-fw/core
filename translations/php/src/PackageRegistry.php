@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Linked;
 
+use Linked\Meta\OntologyReader;
+use Linked\Ontology\LinkedCore;
+use Linked\Ontology\Registration;
+
 /** @internal the packages {@see Package::register()} was called for */
 final class PackageRegistry
 {
@@ -13,12 +17,26 @@ final class PackageRegistry
     /** @var array<string, Package> by namespace prefix */
     private static array $byNamespace = [];
 
+    /** @var array<string, Registration> by package and name */
+    private static array $ontologies = [];
+
     private static bool $toleratesUnknown = false;
 
     public static function add(Package $package, string $namespace): void
     {
         self::$byNamespace[$namespace] = $package;
         krsort(self::$byNamespace);
+    }
+
+    public static function addOntology(Registration $ontology): void
+    {
+        self::$ontologies[$ontology->packageName . "\0" . $ontology->name] = $ontology;
+    }
+
+    /** @return list<Registration> */
+    public static function ontologies(): array
+    {
+        return [OntologyReader::read(LinkedCore::class, self::CORE), ...array_values(self::$ontologies)];
     }
 
     public static function byName(string $name): ?Package

@@ -38,21 +38,14 @@ final class GroupedSelect extends Query
 
     /**
      * Only the groups that meet a condition on one of the fields; several calls all have to hold.
+     * The closure is given the field: `having('n', fn($n) => $n->gt(1))`.
      *
-     * Written with a closure that is given the field, `having('n', fn (NumberExpression $n) => $n->gt(1))`,
-     * or as `having('n', '>', 1)`.
-     *
-     * @param mixed ...$condition a closure, an operator and a value, or a value
+     * @param \Closure(AnyExpression): Condition $condition the field, as a value that has every method
      */
-    public function having(string $name, mixed ...$condition): self
+    public function having(string $name, \Closure $condition): self
     {
         $field = self::field($this->query, $name, 'having()');
-        $expression = self::expression($field);
-        $method = \sprintf('having(\'%s\', …)', $name);
-        $condition = array_values($condition);
-        $having = \count($condition) === 1 && $condition[0] instanceof \Closure
-            ? Callbacks::condition($condition[0], $expression, $method)
-            : Comparison::compare($expression, $condition, $method);
+        $having = Callbacks::condition($condition, self::expression($field), \sprintf('having(\'%s\', …)', $name));
 
         return $this->with(static function (SelectQuery $query) use ($having): void {
             $query->having = Conditions::and($query->having, $having);

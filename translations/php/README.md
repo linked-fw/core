@@ -9,8 +9,8 @@ $json = Person::select(fn($p) => [
         $p->name,
         $p->friends->where(fn($f) => $f->city->equals('Oslo'))->name,
     ])
-    ->where('age', '>=', 18)
-    ->orderBy('name')
+    ->where(fn($p) => $p->age->gte(18))
+    ->orderBy(fn($p) => $p->name)
     ->limit(10)
     ->toJson();
 ```
@@ -48,15 +48,18 @@ datatype, how many values there can be, and which shape they have. The class is 
 ```php
 namespace Acme\Shapes;
 
+use Linked\Ontology\Xsd;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
+use Linked\Attribute\DisallowProperty;
+
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
 use Linked\Package;
-use Linked\Prefixes;
+use Linked\Prefix;
 use Linked\Shape;
 
 // Once, at start-up.
-Prefixes::add('ex', 'https://example.org/');
+Prefix::add('ex', 'https://example.org/');
 Package::register('acme', namespace: 'Acme\Shapes');
 
 const EX = 'https://example.org/';
@@ -64,48 +67,48 @@ const EX = 'https://example.org/';
 #[LinkedShape(targetClass: 'ex:Person')]
 class Person extends Shape
 {
-    #[Property(path: EX . 'name', maxLength: 80)]
+    #[LiteralProperty(path: EX . 'name', maxLength: 80)]
     public string $name;                        // required, one value
 
-    #[Property(path: EX . 'age')]
+    #[LiteralProperty(path: EX . 'age')]
     public ?int $age;                           // optional
 
-    #[Property(path: EX . 'birthDate')]
+    #[LiteralProperty(path: EX . 'birthDate')]
     public ?\DateTimeImmutable $birthDate;
 
-    #[Property(path: EX . 'city')]
+    #[LiteralProperty(path: EX . 'city')]
     public ?string $city;
 
-    #[Property(path: EX . 'nickname', datatype: Datatype::String)]
+    #[LiteralProperty(path: EX . 'nickname', datatype: Xsd::string)]
     public array $nicknames;                    // any number: say of what
 
-    #[Property(path: EX . 'employer')]
+    #[ObjectProperty(path: EX . 'employer')]
     public ?Company $employer;                  // one node
 
-    #[Property(path: EX . 'knows', shape: Person::class)]
+    #[ObjectProperty(path: EX . 'knows', shape: Person::class)]
     public array $friends;                      // any number of nodes
 }
 
 #[LinkedShape(targetClass: 'ex:Company')]
 class Company extends Shape
 {
-    #[Property(path: EX . 'name')]
+    #[LiteralProperty(path: EX . 'name')]
     public string $name;
 
-    #[Property(path: '^<' . EX . 'employer>', shape: Person::class)]
+    #[ObjectProperty(path: '^<' . EX . 'employer>', shape: Person::class)]
     public array $staff;                        // a property path: the other way around
 }
 
 #[LinkedShape(targetClass: 'ex:Employee')]
 class Employee extends Person
 {
-    #[Property(path: EX . 'salary', datatype: Datatype::Decimal, minExclusive: 0)]
+    #[LiteralProperty(path: EX . 'salary', datatype: Xsd::decimal, minExclusive: 0)]
     public ?float $salary;
 }
 ```
 
 An `int`, `float`, `bool` or date has the datatype of its type. A `string` gives the shape no datatype, as in TypeScript
-core, so that both store the same shape; for `xsd:string`, write `datatype: Datatype::String`.
+core, so that both store the same shape; for `xsd:string`, write `datatype: Xsd::string`.
 
 What the attribute says wins over the type. The other options are those of SHACL: `in`, `pattern`, `minCount`,
 `hasValue`, `lessThan`, … A backed enum as the type is an `in`. `list: ListOf::Literals` makes the value one ordered
@@ -116,7 +119,7 @@ the shape. Everywhere else `ex:name` does.
 
 A subclass may redeclare a property with narrower constraints. The path, the cardinality, `shape`, `class`,
 `datatype`, `nodeKind`, `list` and `contains` are inherited; everything else, like `pattern`, `maxLength`, `in` and the
-ranges, holds only where it is written, so repeat it. `#[Disallow]` forbids an
+ranges, holds only where it is written, so repeat it. `#[DisallowProperty]` forbids an
 inherited property, if the nearest declaration of it says how many values there may be at most.
 
 A `pattern` is a regular expression with the meaning it has in JavaScript, because every program that uses the shape has
@@ -131,25 +134,25 @@ the pattern has a lookbehind whose length varies, which PCRE cannot run; and a p
 The closure gets one node of the shape. Return a property, a list of them, or an array with names:
 
 ```php
-Person::select('name', 'employer.name');                          // names, when that is all
+Person::select(fn($p) => [$p->name, $p->employer->name]);                          // names, when that is all
 Person::select(fn($p) => [$p->name, $p->employer->name]);         // the same
-Person::select(fn($p) => ['title' => $p->name, 'friendCount' => $p->friends->count()]);
+Person::select(fn($p) => ['title' => $p->name, 'friendCount' => $p->friends->size()]);
 Person::selectAll();
 
 // Related nodes: filtered, and with a selection, an order and a limit of their own.
 Person::select(fn($p) => $p->friends
     ->where(fn($f) => $f->age->gte(18))
     ->select(fn($f) => [$f->name, $f->city])
-    ->orderBy('name')
+    ->orderBy(fn($p) => $p->name)
     ->limit(3));
 
 // A value that is of a more specific shape.
 Person::select(fn($p) => $p->friends->as(Employee::class)->salary);
 
-Person::select('name')->for('ex:moa');                            // one node
-Person::select('name')->forAll(['ex:moa', 'ex:jinx']);            // these
-Person::select('name')->orderBy('age', 'DESC')->limit(10)->offset(20);
-Person::select('name')->minus(Employee::class);                   // but not those
+Person::select(fn($p) => $p->name)->for('ex:moa');                            // one node
+Person::select(fn($p) => $p->name)->forAll(['ex:moa', 'ex:jinx']);            // these
+Person::select(fn($p) => $p->name)->orderBy(fn($p) => $p->age, 'DESC')->limit(10)->offset(20);
+Person::select(fn($p) => $p->name)->minus(Employee::class);                   // but not those
 ```
 
 **An empty list of nodes reads all of them.** `forAll([])` is the same as `forAll()`, as in TypeScript core. When the list
@@ -160,14 +163,14 @@ Every step gives a new query. The one it was called on stays what it was, so a q
 ## Conditions
 
 ```php
-Person::select('name')->where('city', 'Oslo');
-Person::select('name')->where('age', '>=', 18)->where('city', 'in', ['Oslo', 'Bergen']);
-Person::select('name')->where(fn($p) => $p->city->equals('Oslo')->or($p->city->isNotDefined()));
-Person::select('name')->where(fn($p) => $p->employer->name->equals('Acme')->not());
+Person::select(fn($p) => $p->name)->where(fn($p) => $p->city->equals('Oslo'));
+Person::select(fn($p) => $p->name)->where(fn($p) => $p->age->gte(18))->where(fn($p) => $p->city->oneOf(['Oslo', 'Bergen']));
+Person::select(fn($p) => $p->name)->where(fn($p) => $p->city->equals('Oslo')->or($p->city->isNotDefined()));
+Person::select(fn($p) => $p->name)->where(fn($p) => $p->employer->name->equals('Acme')->not());
 
 // some, every, none: a condition on related nodes.
-Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->city->equals('Oslo')));
-Person::select('name')->where(fn($p) => $p->friends
+Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->city->equals('Oslo')));
+Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends
     ->every(fn($f) => $f->age->gt(18))
     ->and($p->age->gt(18)));
 ```
@@ -181,7 +184,7 @@ A common mistake is a property of the outer node inside such a condition. The JS
 property in there is read as one of the related node:
 
 ```php
-Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->city->equals($p->city)));
+Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->city->equals($p->city)));
 // friends whose city is *their own* city, not that of $p
 ```
 
@@ -199,13 +202,13 @@ update.
 use Linked\Query\Expr;
 
 Person::select(fn($p) => [
-    'shout' => $p->name->upper()->concat('!'),
+    'shout' => $p->name->ucase()->concat('!'),
     'year' => $p->birthDate->year(),
     'from' => $p->city->defaultTo('nowhere'),
     'adult' => $p->age->gte(18),
     'group' => Expr::ifThen($p->age->lt(18), 'child', 'adult'),
 ]);
-Person::select('name')->orderBy(fn($p) => $p->name->length());
+Person::select(fn($p) => $p->name)->orderBy(fn($p) => $p->name->strlen());
 ```
 
 ## Grouping
@@ -213,7 +216,7 @@ Person::select('name')->orderBy(fn($p) => $p->name->length());
 ```php
 Person::select(fn($p) => ['city' => $p->city, 'people' => Expr::count(), 'oldest' => $p->age->max()])
     ->groupBy('city')
-    ->having('people', '>', 1)
+    ->having('people', fn($people) => $people->gt(1))
     ->orderBy('people', 'DESC');
 ```
 
@@ -235,11 +238,11 @@ Person::create([
 
 Person::update(['city' => 'Oslo', 'age' => null])->for('ex:moa'); // null clears
 Person::update(['friends' => ['add' => Node::of('ex:quinn'), 'remove' => [Node::of('ex:jinx')]]])->for('ex:moa');
-Person::update(fn($p) => ['age' => $p->age->plus(1)])->where('city', 'Oslo');
+Person::update(fn($p) => ['age' => $p->age->plus(1)])->where(fn($p) => $p->city->equals('Oslo'));
 Person::upsert(['name' => 'Moa'])->for('ex:moa');
 
 Person::delete('ex:moa', 'ex:jinx');
-Person::deleteWhere('city', 'Atlantis');
+Person::deleteWhere(fn($p) => $p->city->equals('Atlantis'));
 Person::deleteAll();
 ```
 
@@ -262,24 +265,24 @@ use Linked\Query\Select;
 use Linked\Shapes;
 
 // A node that the place where the query runs knows by name.
-Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->equals(QueryContext::get('user'))));
+Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->equals(QueryContext::get('user'))));
 
 // What it is here, for as long as a function runs.
 $json = QueryContext::with(
     ['user' => ['https://example.org/moa', Person::class]],
-    fn() => Person::select('name')->for(QueryContext::get('user'))->toJson(),
+    fn() => Person::select(fn($p) => $p->name)->for(QueryContext::get('user'))->toJson(),
 );
 
 // A shape and properties that are not known until run time.
 Shapes::register(Person::class, Company::class, Employee::class);
-$query = Select::of(Shapes::byIri('https://linked.cm/shape/acme/Person'))->select('name');
+$query = Select::from(Shapes::byIri('https://linked.cm/shape/acme/Person'))->select(fn($p) => $p->name);
 foreach (['city' => 'Oslo', 'age' => 30] as $property => $value) {
     $query = $query->where($property, $value);
 }
 
 // Fields to share between queries.
-$card = FieldSet::of(Person::class, 'name', ['employer' => ['name']]);
-Person::select($card->add('city'));
+$card = FieldSet::for(Person::class, ['name', ['employer' => ['name']]]);
+Person::select($card->add(['city']));
 Person::select(fn($p) => [$p->name, $p->friends->select($card)]);
 ```
 
@@ -295,7 +298,7 @@ Where requests run at the same time in one process, in coroutines, pass the node
 A property of a context can be compared with once the context has a value and a shape:
 
 ```php
-QueryContext::with(['user' => ['https://example.org/moa', Person::class]], fn() => Person::select('name')
+QueryContext::with(['user' => ['https://example.org/moa', Person::class]], fn() => Person::select(fn($p) => $p->name)
     ->where(fn($p) => $p->city->equals(QueryContext::get('user')->city))->toJson());
 ```
 
@@ -309,10 +312,10 @@ nodes themselves: `$c->staff->equals(QueryContext::get('user'))`.
 ```php
 use Linked\Graph\Content;
 use Linked\Graph\OntologyGraph;
-use Linked\Query\Graphs;
+use Linked\Ontology\Graphs;
 use Linked\Query\Triples;
 
-Person::select('name')->from('https://example.org/graph/people', Graphs::DEFAULT);
+Person::select(fn($p) => $p->name)->from('https://example.org/graph/people', Graphs::default);
 
 OntologyGraph::update(['version' => '1.1.0'])
     ->for('https://example.org/graph/ontology')
@@ -339,19 +342,19 @@ final class HttpDataset implements \Linked\Dataset
 
 \Linked\Datasets::setDefault(new HttpDataset());
 
-$rows = Person::select('name')->exec();
-$howMany = Person::select('name')->where('city', 'Oslo')->count();
+$rows = Person::select(fn($p) => $p->name)->exec();
+$howMany = Person::select(fn($p) => $p->name)->where(fn($p) => $p->city->equals('Oslo'))->count();
 $isThere = Person::exists('ex:moa');
 ```
 
 `exec()`, `count()` and `exists()` send the query. To have the query itself, for its JSON or to send it later, use
-`toCount()` and `toAsk()`: `Person::select('name')->where('city', 'Oslo')->toCount()->toJson()`.
+`toCount()` and `toAsk()`: `Person::select(fn($p) => $p->name)->where(fn($p) => $p->city->equals('Oslo'))->toCount()->toJson()`.
 
 For tests there is one that keeps what it is sent and gives the answers you hand it:
 
 ```php
 $dataset = new \Linked\Testing\RecordingDataset('[{"name": "Moa"}]');
-$rows = Person::select('name')->exec($dataset);   // [['name' => 'Moa']]
+$rows = Person::select(fn($p) => $p->name)->exec($dataset);   // [['name' => 'Moa']]
 $dataset->sent[0];                                // {"v":"1.10","shape":…}
 ```
 
@@ -414,12 +417,12 @@ reaches you and nothing more is sent for that shape.
 becomes the IRI `<ex:name>` in the store and in Turtle, as in core. The constant in [Shapes](#shapes) keeps it short.
 (`targetClass` and the other options are expanded.)
 
-Stored shapes are nodes like any other: `Linked\Shacl\NodeShape::select('name', 'properties.path')` reads them. In tests,
+Stored shapes are nodes like any other: `Linked\Shacl\NodeShape::select(fn($p) => [$p->name, $p->properties->path])` reads them. In tests,
 `Shapes::with([Person::class], fn() => …)` runs something with only those shapes registered.
 
 ## PHPStan and editors
 
-The [PHPStan](https://phpstan.org) extension knows what everything in a closure is: `$p->nmae`, `$p->birthDate->upper()`
+The [PHPStan](https://phpstan.org) extension knows what everything in a closure is: `$p->nmae`, `$p->birthDate->ucase()`
 and `$p->friends->some(fn($f) => $f->salary)` are errors. With `phpstan/extension-installer` it works at once; without it, add
 this to `phpstan.neon`:
 

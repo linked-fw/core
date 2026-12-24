@@ -11,6 +11,7 @@ use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\NodeData;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -61,10 +62,10 @@ class Create extends Query
     }
 
     /** The IRI of the new node, exactly as given: for a prefixed name, `Node::of('ex:moa')`. Without it, the store makes one. */
-    public function withId(Node|string $id): static
+    public function withId(NodeReference|string $id): static
     {
         $next = clone $this;
-        $next->data = $this->requireData()->withId($id instanceof Node ? $id->id : $id);
+        $next->data = $this->requireData()->withId($id instanceof NodeReference ? $id->iri() : $id);
 
         return $next;
     }

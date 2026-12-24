@@ -6,9 +6,9 @@ namespace Linked\Tests\Shape;
 
 use Linked\Exception\QueryException;
 use Linked\Exception\ShapeException;
-use Linked\NodeKind;
+use Linked\Ontology\Shacl;
 use Linked\Package;
-use Linked\Prefixes;
+use Linked\Prefix;
 use Linked\Shacl\ShapeTurtle;
 use Linked\Shapes;
 use Linked\Tests\Fixtures\Declared;
@@ -29,29 +29,29 @@ final class DeclarationTest extends TestCase
 {
     #[Test]
     #[DataProvider('types')]
-    public function the_type_of_a_property_says_what_its_values_are(string $label, ?int $min, ?int $max, ?string $datatype, NodeKind $kind): void
+    public function the_type_of_a_property_says_what_its_values_are(string $label, ?int $min, ?int $max, ?string $datatype, Shacl $kind): void
     {
         $property = Shapes::of(Declared::class)->member($label);
 
         self::assertNotNull($property);
-        self::assertSame([$min, $max, $datatype, $kind], [$property->minCount, $property->maxCount, $property->datatype, $property->nodeKind]);
+        self::assertSame([$min, $max, $datatype, $kind->value], [$property->minCount, $property->maxCount, $property->datatype, $property->nodeKind?->value]);
     }
 
-    /** @return iterable<string, array{string, ?int, ?int, ?string, NodeKind}> */
+    /** @return iterable<string, array{string, ?int, ?int, ?string, Shacl}> */
     public static function types(): iterable
     {
         $xsd = 'http://www.w3.org/2001/XMLSchema#';
-        yield 'string, as in core' => ['string', 1, 1, null, NodeKind::Literal];
-        yield 'int' => ['integer', null, 1, $xsd . 'integer', NodeKind::Literal];
-        yield 'float' => ['double', null, 1, $xsd . 'double', NodeKind::Literal];
-        yield 'another datatype' => ['decimal', null, 1, $xsd . 'decimal', NodeKind::Literal];
-        yield 'bool' => ['boolean', null, 1, $xsd . 'boolean', NodeKind::Literal];
-        yield 'date' => ['when', null, 1, $xsd . 'dateTime', NodeKind::Literal];
-        yield 'enum' => ['colour', null, 1, null, NodeKind::Literal];
-        yield 'self' => ['self', null, 1, null, NodeKind::Iri];
-        yield 'Node' => ['node', null, 1, null, NodeKind::Iri];
-        yield 'array' => ['tags', 1, null, $xsd . 'string', NodeKind::Literal];
-        yield 'another name' => ['and-more', null, 1, null, NodeKind::Literal];
+        yield 'string, as in core' => ['string', 1, 1, null, Shacl::Literal];
+        yield 'int' => ['integer', null, 1, $xsd . 'integer', Shacl::Literal];
+        yield 'float' => ['double', null, 1, $xsd . 'double', Shacl::Literal];
+        yield 'another datatype' => ['decimal', null, 1, $xsd . 'decimal', Shacl::Literal];
+        yield 'bool' => ['boolean', null, 1, $xsd . 'boolean', Shacl::Literal];
+        yield 'date' => ['when', null, 1, $xsd . 'dateTime', Shacl::Literal];
+        yield 'enum' => ['colour', null, 1, null, Shacl::Literal];
+        yield 'self' => ['self', null, 1, null, Shacl::IRI];
+        yield 'Node' => ['node', null, 1, null, Shacl::IRI];
+        yield 'array' => ['tags', 1, null, $xsd . 'string', Shacl::Literal];
+        yield 'another name' => ['and-more', null, 1, null, Shacl::Literal];
     }
 
     #[Test]
@@ -121,20 +121,20 @@ final class DeclarationTest extends TestCase
     #[Test]
     public function prefixes_are_expanded_and_iris_are_not(): void
     {
-        self::assertSame('https://data.example.org/a:b', Prefixes::resolve('ex:a:b'));
-        self::assertSame('urn:x:y', Prefixes::resolve('urn:x:y'));
-        self::assertSame('https://x.org/a', Prefixes::resolve('https://x.org/a'));
+        self::assertSame('https://data.example.org/a:b', Prefix::toFull('ex:a:b'));
+        self::assertSame('urn:x:y', Prefix::toFull('urn:x:y'));
+        self::assertSame('https://x.org/a', Prefix::toFull('https://x.org/a'));
 
         $this->expectException(QueryException::class);
-        $this->expectExceptionMessage("Prefixes::add('none', ");
-        Prefixes::resolve('none:x');
+        $this->expectExceptionMessage("Prefix::add('none', ");
+        Prefix::toFull('none:x');
     }
 
     #[Test]
     public function an_attribute_on_a_method_is_an_error(): void
     {
         $this->expectException(ShapeException::class);
-        $this->expectExceptionMessage('PropertyOnMethod::name has #[Property] or #[Disallow], and is no property');
+        $this->expectExceptionMessage('PropertyOnMethod::name has the attribute of a property, and is none');
         Shapes::of(PropertyOnMethod::class);
     }
 

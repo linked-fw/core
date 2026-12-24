@@ -15,6 +15,6 @@ return [
     'small-exponent' => fn() => Metric::create(['rating' => 1e-7, 'score' => 1.5e-10]),
     'negative-zero' => fn() => Metric::create(['score' => -0.0]),
     'max-safe' => fn() => Metric::create(['views' => 9007199254740991]),
-    'where' => fn() => Metric::select('count')->where(fn($m) => $m->rating->gt(1e21)->and($m->score->lt(1e-7))),
+    'where' => fn() => Metric::select(fn($p) => $p->count)->where(fn($m) => $m->rating->gt(1e21)->and($m->score->lt(1e-7))),
     'double-extremes' => fn() => Metric::create(['rating' => PHP_FLOAT_MAX, 'score' => 5e-324]),
 ];

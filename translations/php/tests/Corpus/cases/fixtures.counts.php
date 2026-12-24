@@ -11,15 +11,15 @@ use Linked\Tests\Fixtures\People\Person;
 
 return [
     'count-all' => fn() => Person::count(...),
-    'count-where' => fn() => Person::select()->where('name', 'Semmy')->toCount(),
+    'count-where' => fn() => Person::select()->where(fn($p) => $p->name->equals('Semmy'))->toCount(),
     'count-by-id' => fn() => Person::select()->for(entity('p1'))->toCount(),
     'count-minus' => fn() => Person::select()->minus(Employee::class)->count(...),
     'count-normalised' => fn() => Person::select(fn($p) => [$p->name, $p->friends->name])
-        ->orderBy('name')
-        ->where('name', 'Semmy')
+        ->orderBy(fn($p) => $p->name)
+        ->where(fn($p) => $p->name->equals('Semmy'))
         ->count(...),
     'count-paginated' => fn() => Person::select(fn($p) => $p->friends->name)
-        ->where('name', 'Semmy')
+        ->where(fn($p) => $p->name->equals('Semmy'))
         ->offset(10)
         ->limit(50)
         ->toCount(),

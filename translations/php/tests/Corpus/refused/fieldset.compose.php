@@ -7,6 +7,6 @@ use Linked\Tests\Fixtures\FieldNotes\Topic;
 use Linked\Tests\Fixtures\People\Person;
 
 return [
-    'merge-none' => fn() => FieldSet::merge(),
-    'merge-shapes' => fn() => FieldSet::merge(FieldSet::of(Person::class, 'name'), FieldSet::of(Topic::class, 'name')),
+    'merge-none' => fn() => FieldSet::merge([]),
+    'merge-shapes' => fn() => FieldSet::merge([FieldSet::for(Person::class, ['name']), FieldSet::for(Topic::class, ['name'])]),
 ];

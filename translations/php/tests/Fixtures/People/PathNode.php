@@ -5,34 +5,32 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\People;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
 use Linked\Shape;
 
 /** A property path of every kind. */
-#[LinkedShape(targetClass: Vocabulary::PATHS . 'Node')]
+#[LinkedShape(targetClass: Paths::Node)]
 final class PathNode extends Shape
 {
-    #[Property(path: [new Node(Vocabulary::PATHS . 'knows'), new Node(Vocabulary::PATHS . 'name')], datatype: Datatype::Any)]
+    #[LiteralProperty(path: [Paths::knows, Paths::name])]
     public ?string $friendName;
 
     /** @var list<string> */
-    #[Property(path: ['alt' => [new Node(Vocabulary::PATHS . 'email'), new Node(Vocabulary::PATHS . 'phone')]], datatype: Datatype::Any)]
+    #[LiteralProperty(path: ['alt' => [Paths::email, Paths::phone]])]
     public array $contact;
 
-    #[Property(path: [['inv' => new Node(Vocabulary::PATHS . 'knows')], new Node(Vocabulary::PATHS . 'name')], datatype: Datatype::Any)]
+    #[LiteralProperty(path: [['inv' => Paths::knows], Paths::name])]
     public ?string $knownByName;
 
     /** @var list<string> */
-    #[Property(path: [['oneOrMore' => new Node(Vocabulary::PATHS . 'manages')], new Node(Vocabulary::PATHS . 'name')], datatype: Datatype::Any)]
+    #[LiteralProperty(path: [['oneOrMore' => Paths::manages], Paths::name])]
     public array $reportNames;
 
     /** @var list<string> */
-    #[Property(path: [['zeroOrMore' => new Node(Vocabulary::PATHS . 'knows')], new Node(Vocabulary::PATHS . 'name')], datatype: Datatype::Any)]
+    #[LiteralProperty(path: [['zeroOrMore' => Paths::knows], Paths::name])]
     public array $knowsChainNames;
 
     /** @var list<string> */
-    #[Property(path: [['zeroOrOne' => new Node(Vocabulary::PATHS . 'knows')], new Node(Vocabulary::PATHS . 'name')], datatype: Datatype::Any)]
+    #[LiteralProperty(path: [['zeroOrOne' => Paths::knows], Paths::name])]
     public array $maybeKnownNames;
 }

@@ -23,7 +23,7 @@ final class WhereTest extends TestCase
     #[DataProvider('starts')]
     public function a_second_where_adds(\Closure $start): void
     {
-        $first = $start()->where('name', 'Moa');
+        $first = $start()->where(fn($p) => $p->name->equals('Moa'));
         $both = $first->where(static fn($p) => $p->hobby->equals('Chess')->or($p->hobby->equals('Go')));
         $atOnce = $start()->where(static fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Chess')->or($p->hobby->equals('Go'))));
 
@@ -39,14 +39,14 @@ final class WhereTest extends TestCase
     {
         $atOnce = $start()->where(static fn($p) => $p->friends->some(static fn($f) => $f->name->equals('Jinx'))->and($p->name->equals('Moa')))->toJson();
 
-        self::assertSame($atOnce, $start()->where(static fn($p) => $p->friends->some(static fn($f) => $f->name->equals('Jinx')))->where('name', 'Moa')->toJson());
-        self::assertSame($atOnce, $start()->where('name', 'Moa')->where(static fn($p) => $p->friends->some(static fn($f) => $f->name->equals('Jinx')))->toJson());
+        self::assertSame($atOnce, $start()->where(static fn($p) => $p->friends->some(static fn($f) => $f->name->equals('Jinx')))->where(fn($p) => $p->name->equals('Moa'))->toJson());
+        self::assertSame($atOnce, $start()->where(fn($p) => $p->name->equals('Moa'))->where(static fn($p) => $p->friends->some(static fn($f) => $f->name->equals('Jinx')))->toJson());
     }
 
     /** @return iterable<string, array{\Closure(): (Select<Person>|Update<Person>|Delete<Person>)}> */
     public static function starts(): iterable
     {
-        yield 'select' => [static fn() => Person::select('name')];
+        yield 'select' => [static fn() => Person::select(fn($p) => $p->name)];
         yield 'update' => [static fn() => Person::update(['hobby' => 'Go'])];
         yield 'delete' => [static fn() => Delete::of(Person::class)];
     }
@@ -66,14 +66,14 @@ final class WhereTest extends TestCase
     {
         $update = Person::update(['hobby' => 'Go']);
         $delete = Delete::of(Person::class);
-        yield 'update for, where' => [static fn() => $update->for('ex:p1')->where('name', 'Moa')];
-        yield 'update where, for' => [static fn() => $update->where('name', 'Moa')->for('ex:p1')];
-        yield 'update forAll, where' => [static fn() => $update->forAll()->where('name', 'Moa')];
-        yield 'update where, forAll' => [static fn() => $update->where('name', 'Moa')->forAll()];
-        yield 'delete nodes, where' => [static fn() => $delete->nodes('ex:p1')->where('name', 'Moa')];
-        yield 'delete where, nodes' => [static fn() => $delete->where('name', 'Moa')->nodes('ex:p1')];
-        yield 'delete all, where' => [static fn() => $delete->all()->where('name', 'Moa')];
-        yield 'delete where, all' => [static fn() => $delete->where('name', 'Moa')->all()];
-        yield 'deleteWhere, nodes' => [static fn() => Person::deleteWhere('name', 'Moa')->nodes(new Node('urn:p1'))];
+        yield 'update for, where' => [static fn() => $update->for('ex:p1')->where(fn($p) => $p->name->equals('Moa'))];
+        yield 'update where, for' => [static fn() => $update->where(fn($p) => $p->name->equals('Moa'))->for('ex:p1')];
+        yield 'update forAll, where' => [static fn() => $update->forAll()->where(fn($p) => $p->name->equals('Moa'))];
+        yield 'update where, forAll' => [static fn() => $update->where(fn($p) => $p->name->equals('Moa'))->forAll()];
+        yield 'delete nodes, where' => [static fn() => $delete->nodes('ex:p1')->where(fn($p) => $p->name->equals('Moa'))];
+        yield 'delete where, nodes' => [static fn() => $delete->where(fn($p) => $p->name->equals('Moa'))->nodes('ex:p1')];
+        yield 'delete all, where' => [static fn() => $delete->all()->where(fn($p) => $p->name->equals('Moa'))];
+        yield 'delete where, all' => [static fn() => $delete->where(fn($p) => $p->name->equals('Moa'))->all()];
+        yield 'deleteWhere, nodes' => [static fn() => Person::deleteWhere(fn($p) => $p->name->equals('Moa'))->nodes(new Node('urn:p1'))];
     }
 }

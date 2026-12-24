@@ -8,12 +8,13 @@ use Linked\Exception\QueryException;
 use Linked\Model\Path;
 use Linked\Model\Value;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 
 /** The node that a group is of, in {@see GroupedSelect::having()}: one of the values of a relation. */
 final class GroupNode implements Operand
 {
-    /** @use ComparesTerms<Node|ContextNode<covariant Shape>|GroupNode> */
+    /** @use ComparesTerms<NodeReference|ContextNode<covariant Shape>|GroupNode> */
     use ComparesTerms;
     use ExplainsMistakes;
 

@@ -14,11 +14,12 @@ use Linked\Model\Path;
 use Linked\Model\PathField;
 use Linked\Model\Value;
 use Linked\Node;
+use Linked\NodeReference;
 
 /**
  * One literal in a query: a property, or something computed.
  *
- * @template TValue of string|int|float|bool|\DateTimeInterface|Node
+ * @template TValue of string|int|float|bool|\DateTimeInterface|NodeReference
  */
 abstract class LiteralExpression implements Operand, Selectable
 {
@@ -54,7 +55,7 @@ abstract class LiteralExpression implements Operand, Selectable
     }
 
     /** @param TValue|\BackedEnum|Operand $value */
-    public function notEquals(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): BooleanExpression
+    public function notEquals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression($this->operation('!=', 'notEquals', $value));
     }
@@ -64,7 +65,7 @@ abstract class LiteralExpression implements Operand, Selectable
      *
      * @param TValue|\BackedEnum|Operand $value
      */
-    public function defaultTo(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): static
+    public function defaultTo(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): static
     {
         return $this->replacedBy($this->operation('COALESCE', 'defaultTo', $value));
     }

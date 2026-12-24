@@ -13,7 +13,7 @@ return [
     'min-max' => fn() => Metric::select(fn($m) => ['low' => $m->scores->min(), 'high' => $m->scores->max()]),
     'min-single' => fn() => Metric::select(fn($m) => ['x' => $m->score->min()]),
     'subselect' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['first' => $f->nickNames->min()])),
-    'where' => fn() => Metric::select('count')->where(fn($m) => $m->scores->max()->gt(10)),
+    'where' => fn() => Metric::select(fn($p) => $p->count)->where(fn($m) => $m->scores->max()->gt(10)),
     'arithmetic' => fn() => Metric::select(fn($m) => ['spread' => $m->scores->max()->minus($m->scores->min())->round()]),
     'arithmetic-all' => fn() => Metric::select(fn($m) => [
         'a' => $m->scores->max()->plus(1),

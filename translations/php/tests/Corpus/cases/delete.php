@@ -18,8 +18,8 @@ return [
     'duplicate' => fn() => Person::delete(entity('p1'), entity('p1')),
     'all' => fn() => Person::deleteAll(),
     'all-builder' => fn() => Delete::of(Person::class)->all(),
-    'where' => fn() => Person::deleteWhere('hobby', 'Chess'),
-    'where-builder' => fn() => Delete::of(Person::class)->where(fn($p) => $p->name->length()->gt(3)),
+    'where' => fn() => Person::deleteWhere(fn($p) => $p->hobby->equals('Chess')),
+    'where-builder' => fn() => Delete::of(Person::class)->where(fn($p) => $p->name->strlen()->gt(3)),
     'where-quantifier' => fn() => Person::deleteWhere(fn($p) => $p->friends->none(fn($f) => $f->name->isDefined())),
     'builder-ids' => fn() => Delete::of(Person::class, entity('p1')),
 ];

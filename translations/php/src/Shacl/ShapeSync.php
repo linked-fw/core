@@ -8,7 +8,7 @@ use Linked\Dataset;
 use Linked\Datasets;
 use Linked\Exception\ShapeException;
 use Linked\Meta;
-use Linked\Query\Graphs;
+use Linked\Ontology\Graphs;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -108,7 +108,7 @@ final class ShapeSync
         if ($shapes === []) {
             return [];
         }
-        $rows = NodeShape::select('shapeHash')->forAll(array_column($shapes, 'id'))->from(Graphs::DEFAULT)->exec($dataset);
+        $rows = NodeShape::select(static fn($s) => $s->shapeHash)->forAll(array_column($shapes, 'id'))->from(Graphs::default)->exec($dataset);
         $hashes = [];
         foreach (self::rows($rows) as $id => $row) {
             if (\is_string($row['shapeHash'] ?? null)) {
@@ -134,7 +134,7 @@ final class ShapeSync
                 $namespaces[self::namespace($shape->id)] = true;
             }
         }
-        $rows = self::rows(NodeShape::select()->from(Graphs::DEFAULT)->exec($dataset));
+        $rows = self::rows(NodeShape::select()->from(Graphs::default)->exec($dataset));
 
         return array_values(array_filter(
             array_map(strval(...), array_keys($rows)),

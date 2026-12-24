@@ -15,7 +15,7 @@ use Linked\Model\ListValue;
 use Linked\Model\Literal;
 use Linked\Model\NodeData;
 use Linked\Model\NodeId;
-use Linked\Query\Graphs;
+use Linked\Ontology\Graphs;
 
 /**
  * Queries on whole graphs as JSON. They have no version of their own.
@@ -34,7 +34,7 @@ final class GraphEnvelope
         if (!Iri::isAbsolute($name)) {
             throw new QueryException(\sprintf('A graph name is an absolute IRI; "%s" is none.', $name));
         }
-        if (Graphs::isPortable($name)) {
+        if (Graphs::tryFrom($name) !== null) {
             throw new QueryException(\sprintf('<%s> stands for a graph in every store; it can be read, not written.', $name));
         }
 

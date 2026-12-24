@@ -10,9 +10,9 @@ use Linked\Tests\Fixtures\People\Person;
 
 return [
     'exists-by-id' => fn() => fn(Dataset $dataset) => Person::exists(entity('p1'), $dataset),
-    'exists-where' => fn() => Person::select()->where('name', 'Semmy')->toAsk(),
+    'exists-where' => fn() => Person::select()->where(fn($p) => $p->name->equals('Semmy'))->toAsk(),
     'exists-normalised' => fn() => Person::select(fn($p) => [$p->name, $p->friends->name])
-        ->orderBy('name')
+        ->orderBy(fn($p) => $p->name)
         ->for(entity('p1'))
         ->toAsk(),
     'exists-paginated' => fn() => Person::select(fn($p) => $p->friends->name)

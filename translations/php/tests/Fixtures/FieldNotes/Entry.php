@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\FieldNotes;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
+use Linked\Ontology\Xsd;
 use Linked\Shape;
 
 #[LinkedShape(targetClass: 'field:Entry', description: 'Anything with a code.', sharedTargetClass: true)]
 class Entry extends Shape
 {
-    #[Property(
+    #[LiteralProperty(
         path: 'field:code',
         name: 'Code',
         description: 'The code printed on the label.',
@@ -24,17 +23,17 @@ class Entry extends Shape
         order: 1,
         group: 'field:IdentityGroup',
         displayRank: 1,
-        datatype: Datatype::String
+        datatype: Xsd::string
     )]
     public string $code;
 
-    #[Property(path: new Node(Field::NS . 'createdAt'), displayHidden: true)]
+    #[LiteralProperty(path: Field::createdAt, displayHidden: true)]
     public ?\DateTimeImmutable $createdAt;
 
     /** @var list<string> */
-    #[Property(path: new Node(Field::NS . 'remark'), datatype: Datatype::Any, deactivated: true)]
+    #[LiteralProperty(path: Field::remark, deactivated: true)]
     public array $remarks;
 
-    #[Property(path: new Node(Field::NS . 'legacyId'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: Field::legacyId)]
     public ?string $legacyId;
 }

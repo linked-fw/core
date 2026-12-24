@@ -10,6 +10,7 @@ use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -38,11 +39,11 @@ final class Upsert extends Query
     /**
      * The node.
      *
-     * @param Node|ContextNode<covariant Shape>|string $node
+     * @param NodeReference|ContextNode<covariant Shape>|string $node
      *
      * @return self<TShape>
      */
-    public function for(Node|ContextNode|string $node): self
+    public function for(NodeReference|ContextNode|string $node): self
     {
         $this->refuseSecond($this->target !== null);
         $next = clone $this;

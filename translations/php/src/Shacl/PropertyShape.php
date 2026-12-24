@@ -4,137 +4,139 @@ declare(strict_types=1);
 
 namespace Linked\Shacl;
 
+use Linked\Attribute\LinkedProperty;
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\ListOf;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
 use Linked\Node;
-use Linked\NodeKind;
+use Linked\Ontology\LinkedCore;
+use Linked\Ontology\Shacl;
+use Linked\Ontology\Xsd;
 use Linked\RdfList;
 use Linked\Shape;
 
 /** What a stored shape says about one property. */
 #[LinkedShape(
-    targetClass: 'http://www.w3.org/ns/shacl#PropertyShape',
+    targetClass: Shacl::PropertyShape,
     package: '@_linked/core',
     description: 'Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)',
 )]
 final class PropertyShape extends Shape
 {
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#path'), nodeKind: NodeKind::BlankNodeOrIri, maxCount: 1)]
+    #[ObjectProperty(path: Shacl::path, nodeKind: Shacl::BlankNodeOrIRI, maxCount: 1)]
     public mixed $path;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#node'))]
+    #[ObjectProperty(path: Shacl::node)]
     public ?NodeShape $valueShape;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#nodeKind'), shape: Shape::class)]
+    #[ObjectProperty(path: Shacl::nodeKind, shape: Shape::class)]
     public ?Shape $nodeKind;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#datatype'), shape: Shape::class)]
+    #[ObjectProperty(path: Shacl::datatype, shape: Shape::class)]
     public ?Shape $datatype;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#maxCount'))]
+    #[LiteralProperty(path: Shacl::maxCount)]
     public ?int $maxCount;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#minCount'))]
+    #[LiteralProperty(path: Shacl::minCount)]
     public ?int $minCount;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#name'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: Shacl::name)]
     public ?string $name;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#description'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: Shacl::description)]
     public ?string $description;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#class'), shape: Shape::class)]
+    #[ObjectProperty(path: Shacl::class_, shape: Shape::class)]
     public ?Shape $class;
 
     /** @var list<scalar|Node> */
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#in'), list: ListOf::Anything)]
+    #[LinkedProperty(path: Shacl::in, list: true)]
     public array $in;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#equals'), shape: Shape::class)]
+    #[ObjectProperty(path: Shacl::equals, shape: Shape::class)]
     public ?Shape $equalsConstraint;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#disjoint'), shape: Shape::class)]
+    #[ObjectProperty(path: Shacl::disjoint, shape: Shape::class)]
     public ?Shape $disjoint;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#lessThan'), shape: Shape::class)]
+    #[ObjectProperty(path: Shacl::lessThan, shape: Shape::class)]
     public ?Shape $lessThan;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#lessThanOrEquals'), shape: Shape::class)]
+    #[ObjectProperty(path: Shacl::lessThanOrEquals, shape: Shape::class)]
     public ?Shape $lessThanOrEquals;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#hasValue'), maxCount: 1)]
+    #[LinkedProperty(path: Shacl::hasValue, maxCount: 1)]
     public mixed $hasValue;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#defaultValue'), maxCount: 1)]
+    #[LinkedProperty(path: Shacl::defaultValue, maxCount: 1)]
     public mixed $defaultValue;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#minInclusive'), datatype: Datatype::Any, maxCount: 1)]
+    #[LiteralProperty(path: Shacl::minInclusive, maxCount: 1)]
     public int|float|null $minInclusive;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#maxInclusive'), datatype: Datatype::Any, maxCount: 1)]
+    #[LiteralProperty(path: Shacl::maxInclusive, maxCount: 1)]
     public int|float|null $maxInclusive;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#minExclusive'), datatype: Datatype::Any, maxCount: 1)]
+    #[LiteralProperty(path: Shacl::minExclusive, maxCount: 1)]
     public int|float|null $minExclusive;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#maxExclusive'), datatype: Datatype::Any, maxCount: 1)]
+    #[LiteralProperty(path: Shacl::maxExclusive, maxCount: 1)]
     public int|float|null $maxExclusive;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#minLength'))]
+    #[LiteralProperty(path: Shacl::minLength)]
     public ?int $minLength;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#maxLength'))]
+    #[LiteralProperty(path: Shacl::maxLength)]
     public ?int $maxLength;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#pattern'), datatype: Datatype::String)]
+    #[LiteralProperty(path: Shacl::pattern, datatype: Xsd::string)]
     public ?string $pattern;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#order'))]
+    #[LiteralProperty(path: Shacl::order)]
     public ?int $order;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#group'))]
+    #[ObjectProperty(path: Shacl::group)]
     public ?PropertyGroup $group;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/displayRank'))]
+    #[LiteralProperty(path: LinkedCore::displayRank)]
     public ?int $displayRank;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/displayHidden'))]
+    #[LiteralProperty(path: LinkedCore::displayHidden)]
     public ?bool $displayHidden;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/contains'))]
+    #[LiteralProperty(path: LinkedCore::contains)]
     public ?bool $contains;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#qualifiedValueShape'), nodeKind: NodeKind::BlankNodeOrIri)]
+    #[ObjectProperty(path: Shacl::qualifiedValueShape, nodeKind: Shacl::BlankNodeOrIRI)]
     public ?NodeShape $qualifiedValueShape;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#qualifiedMaxCount'))]
+    #[LiteralProperty(path: Shacl::qualifiedMaxCount)]
     public ?int $qualifiedMaxCount;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#deactivated'))]
+    #[LiteralProperty(path: Shacl::deactivated)]
     public ?bool $deactivated;
 
     /** @var list<string> */
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#message'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: Shacl::message)]
     public array $message;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#severity'), shape: Shape::class)]
+    #[ObjectProperty(path: Shacl::severity, shape: Shape::class)]
     public ?Shape $severity;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#flags'), datatype: Datatype::String)]
+    #[LiteralProperty(path: Shacl::flags, datatype: Xsd::string)]
     public ?string $flags;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#languageIn'), contains: true)]
+    #[ObjectProperty(path: Shacl::languageIn, contains: true)]
     public ?RdfList $languageIn;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#uniqueLang'))]
+    #[LiteralProperty(path: Shacl::uniqueLang)]
     public ?bool $uniqueLang;
 
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#qualifiedMinCount'))]
+    #[LiteralProperty(path: Shacl::qualifiedMinCount)]
     public ?int $qualifiedMinCount;
 
     /** @var list<PropertyShape> */
-    #[Property(path: new Node('http://www.w3.org/ns/shacl#property'), shape: PropertyShape::class, contains: true)]
+    #[ObjectProperty(path: Shacl::property, shape: PropertyShape::class, contains: true)]
     public array $properties;
 }

@@ -10,6 +10,7 @@ use Linked\Json\JsonObject;
 use Linked\Meta\Iri;
 use Linked\Meta\NodeShape;
 use Linked\Node;
+use Linked\NodeReference;
 
 /**
  * Reads triples as they are, below any shape: `Triples::forNode($node)`.
@@ -35,7 +36,7 @@ final class Triples extends Query
     private function __construct() {}
 
     /** The triples about a node. Here a string is an IRI exactly as given; for a prefixed name, write `Node::of('ex:moa')`. */
-    public static function forNode(Node|string $subject): self
+    public static function forNode(NodeReference|string $subject): self
     {
         $query = new self();
         $query->subject = self::term($subject);
@@ -46,9 +47,9 @@ final class Triples extends Query
     /**
      * The triples that point to a node, or to one of several.
      *
-     * @param Node|string|list<Node|string> $object
+     * @param NodeReference|string|list<NodeReference|string> $object
      */
-    public static function toNode(Node|string|array $object): self
+    public static function toNode(NodeReference|string|array $object): self
     {
         $query = new self();
         $query->object = self::terms($object);
@@ -59,25 +60,25 @@ final class Triples extends Query
     /**
      * The triples with a predicate, or with one of several. Needs {@see from()}.
      *
-     * @param Node|string|list<Node|string> $predicate
+     * @param NodeReference|string|list<NodeReference|string> $predicate
      */
-    public static function forPredicate(Node|string|array $predicate): self
+    public static function forPredicate(NodeReference|string|array $predicate): self
     {
         return (new self())->withPredicate($predicate);
     }
 
     /** @internal */
-    public static function ofGraph(Node|string $graph, NodeShape $shape): self
+    public static function ofGraph(NodeReference|string $graph, NodeShape $shape): self
     {
         $query = new self();
-        $query->graphs = Graphs::names([$graph]);
+        $query->graphs = GraphNames::of([$graph]);
         $query->recordClass = $shape->targetClass;
 
         return $query;
     }
 
-    /** @param Node|string|list<Node|string> $predicate */
-    public function withPredicate(Node|string|array $predicate): self
+    /** @param NodeReference|string|list<NodeReference|string> $predicate */
+    public function withPredicate(NodeReference|string|array $predicate): self
     {
         $terms = self::terms($predicate);
         if (\is_array($terms) && \is_array($this->object)) {
@@ -90,13 +91,13 @@ final class Triples extends Query
     }
 
     /** Only in these graphs. */
-    public function from(Node|string ...$graphs): self
+    public function from(NodeReference|string ...$graphs): self
     {
         if ($this->recordClass !== null) {
             throw new QueryException('readContent($graph) names its graph already; from() is for reads by node or predicate.');
         }
         $next = clone $this;
-        $next->graphs = Graphs::names($graphs);
+        $next->graphs = GraphNames::of($graphs);
 
         return $next;
     }
@@ -171,11 +172,11 @@ final class Triples extends Query
     }
 
     /**
-     * @param Node|string|list<Node|string> $terms
+     * @param NodeReference|string|list<NodeReference|string> $terms
      *
      * @return string|list<string>
      */
-    private static function terms(Node|string|array $terms): string|array
+    private static function terms(NodeReference|string|array $terms): string|array
     {
         if (!\is_array($terms)) {
             return self::term($terms);
@@ -184,9 +185,9 @@ final class Triples extends Query
         return array_values(array_unique(array_map(self::term(...), $terms)));
     }
 
-    private static function term(Node|string $term): string
+    private static function term(NodeReference|string $term): string
     {
-        $iri = \is_string($term) ? $term : $term->id;
+        $iri = \is_string($term) ? $term : $term->iri();
 
         return Iri::isAbsolute($iri) ? $iri : throw new QueryException(\sprintf('Triples are read by absolute IRIs; "%s" is none.', $iri));
     }

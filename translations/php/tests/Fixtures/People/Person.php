@@ -5,45 +5,44 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\People;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
 use Linked\Shape;
 
-#[LinkedShape(targetClass: Vocabulary::TYPES . 'Person')]
+#[LinkedShape(targetClass: Types::Person)]
 class Person extends Shape
 {
-    #[Property(path: new Node(Vocabulary::PROPS . 'name'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: Props::name)]
     public ?string $name;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'hobby'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: Props::hobby)]
     public ?string $hobby;
 
     /** @var list<string> */
-    #[Property(path: new Node(Vocabulary::PROPS . 'nickName'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: Props::nickName)]
     public array $nickNames;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'birthDate'))]
+    #[LiteralProperty(path: Props::birthDate)]
     public ?\DateTimeImmutable $birthDate;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'isRealPerson'))]
+    #[LiteralProperty(path: Props::isRealPerson)]
     public ?bool $isRealPerson;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'bestFriend'))]
+    #[ObjectProperty(path: Props::bestFriend)]
     public ?Person $bestFriend;
 
     /** @var list<Person> */
-    #[Property(path: new Node(Vocabulary::PROPS . 'hasFriend'), shape: Person::class)]
+    #[ObjectProperty(path: Props::hasFriend, shape: Person::class)]
     public array $friends;
 
     /** @var list<Pet> */
-    #[Property(path: new Node(Vocabulary::PROPS . 'hasPet'), shape: Pet::class)]
+    #[ObjectProperty(path: Props::hasPet, shape: Pet::class)]
     public array $pets;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'hasPet'))]
+    #[ObjectProperty(path: Props::hasPet)]
     public ?Pet $firstPet;
 
     /** @var list<Person> */
-    #[Property(path: new Node(Vocabulary::PROPS . 'pluralTestProp'), shape: Person::class)]
+    #[ObjectProperty(path: Props::pluralTestProp, shape: Person::class)]
     public array $pluralTestProp;
 }

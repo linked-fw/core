@@ -8,6 +8,7 @@ use Linked\Exception\QueryException;
 use Linked\Meta\NodeShape;
 use Linked\Model\ContextId;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -30,12 +31,12 @@ final class QueryContext
     private static array $nodes = [];
 
     /**
-     * @param Node|string              $node  a string is the IRI, exactly as given
+     * @param NodeReference|string     $node  a string is the IRI, exactly as given
      * @param class-string<Shape>|null $shape what the node is, to read its properties in queries
      */
-    public static function set(string $name, Node|string $node, ?string $shape = null): void
+    public static function set(string $name, NodeReference|string $node, ?string $shape = null): void
     {
-        self::$nodes[$name] = [\is_string($node) ? new Node($node) : $node, $shape === null ? null : Shapes::of($shape)];
+        self::$nodes[$name] = [new Node(\is_string($node) ? $node : $node->iri()), $shape === null ? null : Shapes::of($shape)];
     }
 
     /**
@@ -47,9 +48,9 @@ final class QueryContext
      *
      * @template T
      *
-     * @param array<string, Node|string|array{Node|string, class-string<Shape>}> $nodes by name; as a pair, with
-     *                                                                                  what the node is
-     * @param \Closure(): T                                                      $run
+     * @param array<string, NodeReference|string|array{NodeReference|string, class-string<Shape>}> $nodes by name; as a pair, with
+     *                                                                                                    what the node is
+     * @param \Closure(): T                                                                        $run
      *
      * @return T
      */

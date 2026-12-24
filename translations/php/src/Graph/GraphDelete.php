@@ -7,6 +7,7 @@ namespace Linked\Graph;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Query\ContextNode;
 use Linked\Query\Delete;
 use Linked\Shape;
@@ -20,10 +21,10 @@ use Linked\Shape;
  */
 final class GraphDelete extends Delete
 {
-    /** @param Node|ContextNode<covariant Shape>|string ...$nodes the graph; a string is its name exactly as given */
-    public function nodes(Node|ContextNode|string ...$nodes): static
+    /** @param NodeReference|ContextNode<covariant Shape>|string ...$nodes the graph; a string is its name exactly as given */
+    public function nodes(NodeReference|ContextNode|string ...$nodes): static
     {
-        return parent::nodes(...array_map(static fn(Node|ContextNode|string $node) => \is_string($node) ? new Node($node) : $node, $nodes));
+        return parent::nodes(...array_map(static fn(NodeReference|ContextNode|string $node) => \is_string($node) ? new Node($node) : $node, $nodes));
     }
 
     public function all(): never
@@ -31,7 +32,7 @@ final class GraphDelete extends Delete
         self::refuse();
     }
 
-    public function where(\Closure|string $condition, mixed ...$comparison): never
+    public function where(\Closure $condition): never
     {
         self::refuse();
     }

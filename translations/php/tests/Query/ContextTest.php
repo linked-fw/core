@@ -51,7 +51,7 @@ final class ContextTest extends TestCase
     public static function places(): iterable
     {
         $name = '{"@ctx":"user"}';
-        $select = Person::select('name');
+        $select = Person::select(fn($p) => $p->name);
         $update = Person::update(['hobby' => 'Go']);
         yield 'select for' => [static fn(ContextNode $user) => $select->for($user), '"subject":"urn:first"', '"subject":' . $name];
         yield 'select forAll' => [static fn(ContextNode $user) => $select->forAll([$user]), '"subjects":["urn:first"]', null];
@@ -59,8 +59,8 @@ final class ContextTest extends TestCase
         yield 'upsert' => [static fn(ContextNode $user) => Upsert::of(Person::class)->set(['hobby' => 'Go'])->for($user), '"targetId":"urn:first"', '"targetId":' . $name];
         yield 'delete' => [static fn(ContextNode $user) => Person::delete($user), '"ids":[' . $name . ']', '"ids":[' . $name . ']'];
         yield 'data' => [static fn(ContextNode $user) => Person::create(['bestFriend' => $user]), '"bestFriend":' . $name, '"bestFriend":' . $name];
-        yield 'condition' => [static fn(ContextNode $user) => $select->where('bestFriend', $user), '{"bestFriend":' . $name . '}', '{"bestFriend":' . $name . '}'];
-        yield 'its property' => [static fn(ContextNode $user) => $select->where('name', QueryContext::get('user', Person::class)->name), '{"name":{"@ctx":"user","@path":"name"}}', null];
+        yield 'condition' => [static fn(ContextNode $user) => $select->where(fn($p) => $p->bestFriend->equals($user)), '{"bestFriend":' . $name . '}', '{"bestFriend":' . $name . '}'];
+        yield 'its property' => [static fn(ContextNode $user) => $select->where(fn($p) => $p->name->equals(QueryContext::get('user', Person::class)->name)), '{"name":{"@ctx":"user","@path":"name"}}', null];
         yield 'argument' => [static fn(ContextNode $user) => Person::select(static fn($p) => ['x' => Expr::concat($user, 'x')]), '["CONCAT",{"@id":"urn:first"},"x"]', '["CONCAT",' . $name . ',"x"]'];
     }
 
@@ -85,14 +85,14 @@ final class ContextTest extends TestCase
         $user = QueryContext::get('user');
         QueryContext::set('user', new Node('urn:first'));
 
-        self::assertStringContainsString('"subject":{"@ctx":"user"}', Person::select('name')->for($user)->toJson());
-        self::assertStringContainsString('"subjects":["urn:first"]', Person::select('name')->forAll([$user])->toJson());
+        self::assertStringContainsString('"subject":{"@ctx":"user"}', Person::select(fn($p) => $p->name)->for($user)->toJson());
+        self::assertStringContainsString('"subjects":["urn:first"]', Person::select(fn($p) => $p->name)->forAll([$user])->toJson());
     }
 
     #[Test]
     public function the_context_can_be_compared_itself(): void
     {
-        $where = static fn(Condition $condition) => strstr(Person::select('name')->where(static fn($p) => $condition)->toJson(), '"where"');
+        $where = static fn(Condition $condition) => strstr(Person::select(fn($p) => $p->name)->where(static fn($p) => $condition)->toJson(), '"where"');
         QueryContext::set('user', 'urn:first', Person::class);
         $user = QueryContext::get('user', Person::class);
 
@@ -135,7 +135,7 @@ final class ContextTest extends TestCase
     {
         $user = QueryContext::get('user', Person::class);
         QueryContext::set('user', 'urn:first');
-        $query = Person::select('name')->where(static fn($p) => $p->name->equals($user->bestFriend->name));
+        $query = Person::select(fn($p) => $p->name)->where(static fn($p) => $p->name->equals($user->bestFriend->name));
         QueryContext::clear();
 
         self::assertStringEndsWith('"where":{"name":{"@ctx":"user","@path":"name"}}}', $query->toJson());

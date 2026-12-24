@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Meta;
 
-use Linked\ListOf;
 use Linked\Node;
-use Linked\NodeKind;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -33,7 +31,7 @@ final readonly class PropertyShape
         public ?NodeKind $nodeKind = null,
         public ?string $valueShape = null,
         public ?string $class = null,
-        public ?ListOf $list = null,
+        public ?ValueKind $list = null,
         public bool $contains = false,
         public ?array $in = null,
         public ?string $equals = null,
@@ -127,8 +125,8 @@ final readonly class PropertyShape
             'class' => self::reference($this->class),
             'list' => $this->list === null ? null : true,
             'listMemberKind' => match ($this->list) {
-                ListOf::Literals => self::reference(NodeKind::Literal->value),
-                ListOf::Nodes => self::reference(NodeKind::Iri->value),
+                ValueKind::Literals => self::reference(NodeKind::Literal->value),
+                ValueKind::Nodes => self::reference(NodeKind::Iri->value),
                 default => null,
             },
             'contains' => $this->contains ?: null,

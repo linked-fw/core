@@ -14,33 +14,33 @@ $user = fn() => QueryContext::get('user', Person::class);
 $signIn = fn() => QueryContext::set('user', entity('p3'), Person::class);
 
 return [
-    'subject' => fn() => Person::select('name')->for($user()),
+    'subject' => fn() => Person::select(fn($p) => $p->name)->for($user()),
     'subject-set' => function () use ($signIn) {
         $signIn();
 
-        return Person::select('name')->for(QueryContext::get('user'));
+        return Person::select(fn($p) => $p->name)->for(QueryContext::get('user'));
     },
-    'where' => fn() => Person::select('name')->where(fn($p) => $p->bestFriend->equals($user())),
+    'where' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->bestFriend->equals($user())),
     'where-set' => function () use ($user, $signIn) {
         $signIn();
 
-        return Person::select('name')->where(fn($p) => $p->bestFriend->equals($user()));
+        return Person::select(fn($p) => $p->name)->where(fn($p) => $p->bestFriend->equals($user()));
     },
-    'where-subject' => fn() => Person::select('name')->where(fn($p) => $p->equals($user())),
-    'where-set-relation' => fn() => Person::select('name')->where(fn($p) => $p->friends->equals($user())),
-    'where-some' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->equals($user()))),
-    'one-of' => fn() => Person::select('name')->where(fn($p) => $p->bestFriend->oneOf([$user(), entity('p2')])),
+    'where-subject' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->equals($user())),
+    'where-set-relation' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->equals($user())),
+    'where-some' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->equals($user()))),
+    'one-of' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->bestFriend->oneOf([$user(), entity('p2')])),
     'path' => function () use ($user, $signIn) {
         $signIn();
 
-        return Person::select('name')->where(fn($p) => $p->name->equals($user()->name));
+        return Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals($user()->name));
     },
     'path-nested' => function () use ($user, $signIn) {
         $signIn();
 
-        return Person::select('name')->where(fn($p) => $p->name->equals($user()->bestFriend->name));
+        return Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals($user()->bestFriend->name));
     },
-    'minus' => fn() => Person::select('name')->minus(fn($p) => $p->equals($user())),
+    'minus' => fn() => Person::select(fn($p) => $p->name)->minus(fn($p) => $p->equals($user())),
     'inline-filter' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->bestFriend->equals($user()))->name),
     'update-target' => fn() => Person::update(['hobby' => 'Chess'])->for($user()),
     'update-target-set' => function () use ($user, $signIn) {
@@ -70,20 +70,20 @@ return [
     'delete' => fn() => Person::delete($user()),
     'subject-then-changed' => function () use ($user, $signIn) {
         $signIn();
-        $query = Person::select('name')->for($user());
+        $query = Person::select(fn($p) => $p->name)->for($user());
         QueryContext::set('user', entity('p4'), Person::class);
 
         return $query;
     },
     'subject-then-set' => function () use ($user) {
-        $query = Person::select('name')->for($user());
+        $query = Person::select(fn($p) => $p->name)->for($user());
         QueryContext::set('user', entity('p4'), Person::class);
 
         return $query;
     },
     'subjects-then-changed' => function () use ($user, $signIn) {
         $signIn();
-        $query = Person::select('name')->forAll([$user(), entity('p1')]);
+        $query = Person::select(fn($p) => $p->name)->forAll([$user(), entity('p1')]);
         QueryContext::set('user', entity('p4'), Person::class);
 
         return $query;
@@ -126,15 +126,15 @@ return [
 
         return Person::update(['friends' => ['add' => [$user()]]])->for(entity('p1'));
     },
-    'subject-after-null' => fn() => Person::select('name')->for(null)->for($user()),
+    'subject-after-null' => fn() => Person::select(fn($p) => $p->name)->for(null)->for($user()),
     'subject-set-after-null' => function () use ($user, $signIn) {
         $signIn();
 
-        return Person::select('name')->for(null)->for($user());
+        return Person::select(fn($p) => $p->name)->for(null)->for($user());
     },
     'path-other-shape' => function () use ($user, $signIn) {
         $signIn();
 
-        return Article::select('title')->where(fn($a) => $a->author->name->equals($user()->name));
+        return Article::select(fn($p) => $p->title)->where(fn($a) => $a->author->name->equals($user()->name));
     },
 ];

@@ -9,11 +9,12 @@ use Linked\Model\Count;
 use Linked\Model\Operation;
 use Linked\Model\Value;
 use Linked\Node;
+use Linked\NodeReference;
 
 /**
  * What every single value has, node or literal.
  *
- * @template TValue of string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand
+ * @template TValue of string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand
  *
  * @internal
  */
@@ -22,7 +23,7 @@ trait ComparesTerms
     private const COMPARISONS = ['=', '!=', '>', '>=', '<', '<='];
 
     /** @param TValue $value */
-    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): BooleanExpression
+    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression($this->operation('=', 'equals', $value));
     }

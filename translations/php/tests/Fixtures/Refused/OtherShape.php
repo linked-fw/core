@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\Refused;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
+use Linked\Attribute\ObjectProperty;
 use Linked\Shape;
 use Linked\Tests\Fixtures\People\Person;
 use Linked\Tests\Fixtures\People\Pet;
@@ -14,6 +14,6 @@ use Linked\Tests\Fixtures\People\Pet;
 #[LinkedShape(package: '@example/Field_Notes')]
 final class OtherShape extends Person
 {
-    #[Property(shape: Pet::class)]
+    #[ObjectProperty(shape: Pet::class)]
     public ?Person $bestFriend;
 }

@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\People;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Node;
+use Linked\Attribute\ObjectProperty;
 use Linked\Shape;
 
-#[LinkedShape(targetClass: Vocabulary::TYPES . 'Pet')]
+#[LinkedShape(targetClass: Types::Pet)]
 class Pet extends Shape
 {
-    #[Property(path: new Node(Vocabulary::PROPS . 'bestFriend'))]
+    #[ObjectProperty(path: Props::bestFriend)]
     public ?Pet $bestFriend;
 }

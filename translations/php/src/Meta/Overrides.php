@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Linked\Meta;
 
 use Linked\Exception\ShapeException;
-use Linked\ListOf;
 
 /**
  * An instance of a sub-shape is an instance of its parent, so a redeclared property may only narrow
@@ -61,7 +60,7 @@ final class Overrides
         if ($base->list === null && $new->list !== null) {
             return \sprintf('%s is not a list and cannot become one', $name);
         }
-        if ($base->list !== null && $base->list !== ListOf::Anything && $new->list !== $base->list) {
+        if ($base->list !== null && $base->list !== ValueKind::Anything && $new->list !== $base->list) {
             return \sprintf('the members of the list %s cannot change from %s', $name, $base->list->name);
         }
         if ($base->deactivated !== true && $new->deactivated === true) {

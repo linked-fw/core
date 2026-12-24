@@ -16,6 +16,7 @@ use Linked\Model\PathField;
 use Linked\Model\Selection;
 use Linked\Model\SelectQuery;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -51,16 +52,15 @@ final class Select extends Query
     /**
      * What to read of each node. Replaces an earlier selection.
      *
-     * A closure gives one thing, a list, or an array whose keys name the results. Without one, give names:
-     * `select('name', 'bestFriend.name')`.
+     * The closure gives one thing, a list, or an array whose keys name the results.
      *
-     * @param \Closure(One<TShape>): mixed|FieldSet<TShape>|array<mixed>|string ...$fields
+     * @param \Closure(One<TShape>): mixed|FieldSet<TShape>|null $fields null is no more than the nodes themselves
      *
      * @return self<TShape>
      */
-    public function select(\Closure|FieldSet|array|string ...$fields): self
+    public function select(\Closure|FieldSet|null $fields = null): self
     {
-        $selected = $fields === [] ? null : Fields::from(array_values($fields), $this->shape);
+        $selected = $fields === null ? null : Fields::from($fields, $this->shape);
 
         return $this->with(static function (SelectQuery $query) use ($selected): void {
             $query->fields = $selected;
@@ -102,16 +102,13 @@ final class Select extends Query
     /**
      * Which nodes. Every call adds a condition, and a node has to meet them all.
      *
-     * Give a closure, or a name with a value, `where('name', 'Semmy')`, or with an operator between,
-     * `where('birthDate', '<', $date)`: `=`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not in`.
-     *
-     * @param \Closure(One<TShape>): Condition|string $condition
+     * @param \Closure(One<TShape>): Condition $condition
      *
      * @return self<TShape>
      */
-    public function where(\Closure|string $condition, mixed ...$comparison): self
+    public function where(\Closure $condition): self
     {
-        $where = Comparison::condition($condition, array_values($comparison), $this->shape);
+        $where = Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()');
 
         return $this->with(static function (SelectQuery $query) use ($where): void {
             $query->where = Conditions::and($query->where, $where);
@@ -138,11 +135,11 @@ final class Select extends Query
     /**
      * Sorts by properties and computed values, all in one direction. Replaces an earlier order.
      *
-     * @param \Closure(One<TShape>): mixed|string|list<string> $keys
+     * @param \Closure(One<TShape>): mixed $keys
      *
      * @return self<TShape>
      */
-    public function orderBy(\Closure|string|array $keys, string $direction = 'ASC'): self
+    public function orderBy(\Closure $keys, string $direction = 'ASC'): self
     {
         $direction = Direction::of($direction);
         $values = Fields::sortKeys($keys, $this->shape);
@@ -177,11 +174,11 @@ final class Select extends Query
     /**
      * One node, by its IRI, its prefixed name or a context. The answer is that one, or null.
      *
-     * @param Node|ContextNode<covariant Shape>|string|null $node null reads nothing and answers null
+     * @param NodeReference|ContextNode<covariant Shape>|string|null $node null reads nothing and answers null
      *
      * @return self<TShape>
      */
-    public function for(Node|ContextNode|string|null $node): self
+    public function for(NodeReference|ContextNode|string|null $node): self
     {
         $subject = $node === null ? null : Ids::of($node);
 
@@ -197,7 +194,7 @@ final class Select extends Query
     /**
      * Several nodes. None, or an empty list, is every node of the shape.
      *
-     * @param iterable<Node|ContextNode<covariant Shape>|string> $nodes
+     * @param iterable<NodeReference|ContextNode<covariant Shape>|string> $nodes
      *
      * @return self<TShape>
      */

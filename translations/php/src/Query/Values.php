@@ -14,6 +14,7 @@ use Linked\Model\Operation;
 use Linked\Model\Path;
 use Linked\Model\Value;
 use Linked\Node;
+use Linked\NodeReference;
 
 /**
  * Turns what a developer writes into values of the query model.
@@ -26,7 +27,7 @@ final class Values
     {
         return match (true) {
             $value instanceof Operand => self::argument($value->toValue(), $method),
-            $value instanceof Node => new NodeId($value->id),
+            $value instanceof NodeReference => new NodeId($value->iri()),
             $value instanceof \BackedEnum => new Literal($value->value),
             \is_float($value) && !is_finite($value) => throw new QueryException(\sprintf('%s: %s is no number that can be written.', $method, var_export($value, true))),
             \is_scalar($value), $value instanceof \DateTimeInterface => new Literal($value),
@@ -67,7 +68,7 @@ final class Values
     private static function argument(Value $value, string $method): Value
     {
         return $value instanceof Count ? throw new QueryException(\sprintf(
-            '%s does not take a count. Start from the count instead: $p->%s->count(), then its method.',
+            '%s does not take a count. Start from the count instead: $p->%s->size(), then its method.',
             $method,
             $value->path->labels(),
         )) : self::usable($value, $method);
@@ -111,7 +112,7 @@ final class Values
     public static function refuseLostFilter(Path $path, string $method): void
     {
         if ($path->filter !== null && $path->filter->index < \count($path->segments) - 1) {
-            throw new QueryException(\sprintf('%s would forget the where() on the way to it. Count inside a selection of the filtered nodes: ->select(fn ($x) => […->count()]).', $method));
+            throw new QueryException(\sprintf('%s would forget the where() on the way to it. Count inside a selection of the filtered nodes: ->select(fn ($x) => […->size()]).', $method));
         }
     }
 

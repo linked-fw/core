@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\Refused;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\ListOf;
+use Linked\Attribute\LiteralProperty;
 use Linked\Tests\Fixtures\People\Person;
 
 /** Turns many values into one ordered list. */
@@ -14,6 +13,6 @@ use Linked\Tests\Fixtures\People\Person;
 final class NowAList extends Person
 {
     /** @var list<string> */
-    #[Property(list: ListOf::Literals)]
+    #[LiteralProperty(list: true)]
     public array $nickNames;
 }

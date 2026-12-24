@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Linked\Tests\Corpus;
 
+use Linked\Meta\NodeShape as Known;
 use Linked\Node;
 use Linked\NodeDescription;
 use Linked\RdfList;
 use Linked\Shacl\NodeShape;
+use Linked\Shapes;
+use Linked\Tests\Fixtures\People\Person;
 
 /** A node of the example data. */
 function entity(string $name): Node
@@ -73,4 +76,13 @@ function extendedShape(): NodeDescription
             ],
         ],
     ]);
+}
+
+/** @return Known<Person> a shape found by its IRI, of which the test knows the class */
+function personByIri(): Known
+{
+    $shape = Shapes::byIri('https://linked.cm/shape/core/Person');
+    \assert($shape->class === Person::class);
+
+    return $shape;
 }

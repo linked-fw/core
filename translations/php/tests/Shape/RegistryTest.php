@@ -76,7 +76,7 @@ final class RegistryTest extends TestCase
     public function using_a_shape_registers_it(): void
     {
         $found = Shapes::with([], static function () {
-            FieldNotes\Topic::select('name');
+            FieldNotes\Topic::select(fn($p) => $p->name);
 
             return Shapes::describing('field:Topic');
         });
@@ -149,7 +149,7 @@ final class RegistryTest extends TestCase
             ["namespace Found\\A; $shape Second extends \\Linked\\Shape {}", 'First.php', 'Found\A\Second, but that class cannot be loaded'],
             ["namespace Found\\B; $shape Tent extends \\Found\\Nowhere {}", 'Tent.php', '"Found\Nowhere" not found'],
             ["namespace Elsewhere; $shape Tent extends \\Linked\\Shape {}", 'Tent.php', 'which is not in the namespace Found\C'],
-            ['namespace Found\D; use Linked\Attribute\Property; class Tent extends \Linked\Shape { #[Property(path: "urn:p")] public string $a; }', 'Tent.php', 'has no #[LinkedShape] attribute'],
+            ['namespace Found\D; use Linked\Attribute\Property; class Tent extends \Linked\Shape { #[LiteralProperty(path: "urn:p")] public string $a; }', 'Tent.php', 'has no #[LinkedShape] attribute'],
         ] as $index => [$code, $file, $message]) {
             $namespace = 'Found\\' . 'ABCD'[$index];
             $directory = sys_get_temp_dir() . '/' . uniqid('linked-shapes-', true);

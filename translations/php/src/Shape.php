@@ -35,13 +35,13 @@ abstract class Shape
     /**
      * Reads nodes; see {@see Select::select()}.
      *
-     * @param \Closure(One<static>): mixed|FieldSet<static>|array<mixed>|string ...$fields
+     * @param \Closure(One<static>): mixed|FieldSet<static>|null $fields
      *
      * @return Select<static>
      */
-    final public static function select(\Closure|FieldSet|array|string ...$fields): Select
+    final public static function select(\Closure|FieldSet|null $fields = null): Select
     {
-        return Select::of(static::class)->select(...$fields);
+        return Select::of(static::class)->select($fields);
     }
 
     /**
@@ -63,9 +63,9 @@ abstract class Shape
     /**
      * Whether a node is there, and of this shape. On `Shape` itself: whether it is there at all.
      *
-     * @param Node|ContextNode<covariant Shape>|string|null $node
+     * @param NodeReference|ContextNode<covariant Shape>|string|null $node
      */
-    final public static function exists(Node|ContextNode|string|null $node, ?Dataset $dataset = null): bool
+    final public static function exists(NodeReference|ContextNode|string|null $node, ?Dataset $dataset = null): bool
     {
         return Select::of(static::class)->for($node)->exists($dataset);
     }
@@ -109,11 +109,11 @@ abstract class Shape
     /**
      * Deletes nodes. On `Shape` itself: whatever their type.
      *
-     * @param Node|ContextNode<covariant Shape>|string ...$nodes
+     * @param NodeReference|ContextNode<covariant Shape>|string ...$nodes
      *
      * @return Delete<static>
      */
-    public static function delete(Node|ContextNode|string ...$nodes): Delete
+    public static function delete(NodeReference|ContextNode|string ...$nodes): Delete
     {
         return Delete::of(static::class, ...$nodes);
     }
@@ -131,13 +131,13 @@ abstract class Shape
     /**
      * Deletes the nodes that meet a condition; written like {@see Select::where()}.
      *
-     * @param \Closure(One<static>): Condition|string $condition
+     * @param \Closure(One<static>): Condition $condition
      *
      * @return Delete<static>
      */
-    public static function deleteWhere(\Closure|string $condition, mixed ...$comparison): Delete
+    public static function deleteWhere(\Closure $condition): Delete
     {
-        return Delete::of(static::class)->where($condition, ...$comparison);
+        return Delete::of(static::class)->where($condition);
     }
 
     /**

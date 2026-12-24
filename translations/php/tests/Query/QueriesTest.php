@@ -27,7 +27,6 @@ use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Section;
 use Linked\Tests\Fixtures\FieldNotes\Topic;
 use Linked\Tests\Fixtures\NamedLikeMethods;
-use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -45,9 +44,9 @@ final class QueriesTest extends TestCase
     #[Test]
     public function every_step_gives_a_new_query(): void
     {
-        $all = Person::select('name');
+        $all = Person::select(fn($p) => $p->name);
         $json = $all->toJson();
-        $all->where('name', 'Moa')->orderBy('name')->limit(1)->minus(Person::class);
+        $all->where(fn($p) => $p->name->equals('Moa'))->orderBy(fn($p) => $p->name)->limit(1)->minus(Person::class);
 
         self::assertSame($json, $all->toJson());
 
@@ -58,20 +57,11 @@ final class QueriesTest extends TestCase
     }
 
     #[Test]
-    public function the_short_form_of_where_is_the_closure(): void
-    {
-        self::assertSame(
-            Metric::select('count')->where(static fn($m) => $m->count->gte(3))->where(static fn($m) => $m->count->notEquals(5))->toJson(),
-            Metric::select('count')->where('count', '>=', 3)->where('count', '<>', 5)->toJson(),
-        );
-    }
-
-    #[Test]
     public function a_condition_can_be_built_up(): void
     {
-        $query = Person::select('name');
+        $query = Person::select(fn($p) => $p->name);
         foreach (['name' => 'Moa', 'hobby' => 'Chess'] as $property => $value) {
-            $query = $query->where($property, $value);
+            $query = $query->where(static fn($p) => $p->{$property}->equals($value));
         }
 
         self::assertStringEndsWith('"where":{"name":"Moa","hobby":"Chess"}}', $query->toJson());
@@ -82,8 +72,8 @@ final class QueriesTest extends TestCase
     {
         $select = static fn(bool $detailed) => Person::select(static fn($p) => [$p->name, $detailed ? $p->hobby : null]);
 
-        self::assertSame(Person::select('name')->toJson(), $select(false)->toJson());
-        self::assertSame(Person::select('name', 'hobby')->toJson(), $select(true)->toJson());
+        self::assertSame(Person::select(fn($p) => $p->name)->toJson(), $select(false)->toJson());
+        self::assertSame(Person::select(fn($p) => [$p->name, $p->hobby])->toJson(), $select(true)->toJson());
     }
 
     #[Test]
@@ -105,20 +95,20 @@ final class QueriesTest extends TestCase
     #[Test]
     public function computed_fields_of_two_sets_are_not_lost(): void
     {
-        $length = FieldSet::of(Person::class, static fn($p) => ['a' => $p->name->length()]);
-        $upper = FieldSet::of(Person::class, static fn($p) => ['b' => $p->name->upper()]);
+        $length = FieldSet::for(Person::class, static fn($p) => ['a' => $p->name->strlen()]);
+        $upper = FieldSet::for(Person::class, static fn($p) => ['b' => $p->name->ucase()]);
 
-        self::assertSame($length->toJson(), FieldSet::merge($length, $length)->toJson());
+        self::assertSame($length->toJson(), FieldSet::merge([$length, $length])->toJson());
         $this->expectException(QueryException::class);
         $this->expectExceptionMessage('Select them in one closure');
-        FieldSet::merge($length, $upper);
+        FieldSet::merge([$length, $upper]);
     }
 
     #[Test]
     public function an_enum_stands_for_its_value(): void
     {
         self::assertStringContainsString('"colour":"red"', Declared::create(['string' => 'a', 'tags' => ['x'], 'colour' => Colour::Red])->toJson());
-        self::assertStringContainsString('{"colour":"blue"}', Declared::select('string')->where('colour', Colour::Blue)->toJson());
+        self::assertStringContainsString('{"colour":"blue"}', Declared::select(fn($p) => $p->string)->where(fn($p) => $p->colour->equals(Colour::Blue))->toJson());
     }
 
     #[Test]
@@ -133,19 +123,19 @@ final class QueriesTest extends TestCase
         $dataset = new RecordingDataset('3', 'true', '[{"id":"https://data.example.org/p1"}]', '{"id":"https://data.example.org/p2"}');
         Datasets::setDefault($dataset);
 
-        self::assertSame(3, Person::select('name')->where('name', 'Moa')->count());
+        self::assertSame(3, Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa'))->count());
         self::assertTrue(Person::exists('ex:p1'));
-        self::assertSame([['id' => 'https://data.example.org/p1']], Person::select('name')->exec());
+        self::assertSame([['id' => 'https://data.example.org/p1']], Person::select(fn($p) => $p->name)->exec());
         self::assertSame(['id' => 'https://data.example.org/p2'], Person::create(['name' => 'Moa'])->exec());
         self::assertCount(4, $dataset->sent);
-        self::assertSame(Person::select('name')->toJson(), $dataset->sent[2]);
+        self::assertSame(Person::select(fn($p) => $p->name)->toJson(), $dataset->sent[2]);
     }
 
     #[Test]
     public function a_dataset_given_to_the_call_goes_first(): void
     {
         Datasets::setDefault($default = new RecordingDataset());
-        Person::select('name')->exec($given = new RecordingDataset());
+        Person::select(fn($p) => $p->name)->exec($given = new RecordingDataset());
 
         self::assertSame([], $default->sent);
         self::assertCount(1, $given->sent);
@@ -156,10 +146,10 @@ final class QueriesTest extends TestCase
     {
         $dataset = new RecordingDataset();
 
-        self::assertNull(Person::select('name')->for(null)->exec($dataset));
+        self::assertNull(Person::select(fn($p) => $p->name)->for(null)->exec($dataset));
         self::assertFalse(Person::exists(null, $dataset));
-        self::assertSame(0, Person::select('name')->for(null)->count($dataset));
-        self::assertNull(Person::select('name')->for(QueryContext::get('user'))->exec($dataset));
+        self::assertSame(0, Person::select(fn($p) => $p->name)->for(null)->count($dataset));
+        self::assertNull(Person::select(fn($p) => $p->name)->for(QueryContext::get('user'))->exec($dataset));
         self::assertSame([], $dataset->sent);
     }
 
@@ -191,12 +181,12 @@ final class QueriesTest extends TestCase
     #[Test]
     public function having_compares_a_key_as_it_is(): void
     {
-        $having = static fn(Select $query, mixed $value) => strstr($query->groupBy('k')->having('k', $value)->toJson(), '"having"');
+        $having = static fn(Select $query, string|int|Node $value) => strstr($query->groupBy('k')->having('k', fn($k) => $k->equals($value))->toJson(), '"having"');
         $node = new Node('urn:a');
 
         self::assertSame('"having":{"sections":{"@id":"urn:a"}}}', $having(Article::select(static fn($a) => ['k' => $a->sections, 'n' => Expr::count()]), $node));
         self::assertSame('"having":{"topics":{"@id":"urn:a"}}}', $having(Article::select(static fn($a) => ['k' => $a->topics, 'n' => Expr::count()]), $node));
-        self::assertSame('"having":{"$type":{"@id":"urn:a"}}}', $having(Article::select(static fn($a) => ['k' => $a->types(), 'n' => Expr::count()]), $node));
+        self::assertSame('"having":{"$type":{"@id":"urn:a"}}}', $having(Article::select(static fn($a) => ['k' => $a->type(), 'n' => Expr::count()]), $node));
         self::assertSame('"having":{"tags":"x"}}', $having(Article::select(static fn($a) => ['k' => $a->tags, 'n' => Expr::count()]), 'x'));
     }
 
@@ -205,7 +195,7 @@ final class QueriesTest extends TestCase
     {
         $date = new \DateTime('2020-01-01T00:00:00Z');
         $queries = [
-            Person::select('name')->where('birthDate', '<', $date),
+            Person::select(fn($p) => $p->name)->where(fn($p) => $p->birthDate->lt($date)),
             Person::create(['birthDate' => $date]),
             Person::create(['friends' => [['birthDate' => $date]]]),
             Person::create(['bestFriend' => Person::node(['birthDate' => $date])]),
@@ -224,16 +214,16 @@ final class QueriesTest extends TestCase
     #[Test]
     public function what_may_be_a_literal_compares_with_literals_and_nodes(): void
     {
-        $where = static fn(mixed $value) => strstr(Declared::select('string')->where('mixed', $value)->toJson(), '"where"');
+        $where = static fn(string|int|Node $value) => strstr(Declared::select(fn($p) => $p->string)->where(fn($p) => $p->mixed->equals($value))->toJson(), '"where"');
 
         self::assertSame('"where":{"mixed":"x"}}', $where('x'));
         self::assertSame('"where":{"mixed":3}}', $where(3));
         self::assertSame('"where":{"mixed":{"@id":"urn:a"}}}', $where(new Node('urn:a')));
         self::assertSame(
             '"where":{"mixed":{"oneOf":["x",{"@id":"urn:a"}]}}}',
-            strstr(Declared::select('string')->where('mixed', 'in', ['x', new Node('urn:a')])->toJson(), '"where"'),
+            strstr(Declared::select(fn($p) => $p->string)->where(fn($p) => $p->mixed->oneOf(['x', new Node('urn:a')]))->toJson(), '"where"'),
         );
-        self::assertStringContainsString('"where":{"mixedMany":"x"}', Declared::select('string')->where('mixedMany', 'x')->toJson());
+        self::assertStringContainsString('"where":{"mixedMany":"x"}', Declared::select(fn($p) => $p->string)->where(fn($p) => $p->mixedMany->equals('x'))->toJson());
     }
 
     #[Test]
@@ -245,10 +235,10 @@ final class QueriesTest extends TestCase
     #[Test]
     public function the_types_of_a_node_are_read_as_the_root_shape(): void
     {
-        self::assertStringEndsWith('"fields":[{"$type":["label"]}]}', Person::select(static fn($p) => $p->types()->select('label'))->toJson());
+        self::assertStringEndsWith('"fields":[{"$type":["label"]}]}', Person::select(static fn($p) => $p->type()->select(fn($p) => $p->label))->toJson());
         self::assertStringEndsWith(
             '"where":{"$type.some":{"label":"Person"}}}',
-            Person::select('name')->where(static fn($p) => $p->types()->some(static fn($t) => $t->label->equals('Person')))->toJson(),
+            Person::select(fn($p) => $p->name)->where(static fn($p) => $p->type()->some(static fn($t) => $t->label->equals('Person')))->toJson(),
         );
     }
 
@@ -257,7 +247,7 @@ final class QueriesTest extends TestCase
     {
         self::assertStringEndsWith(
             '"where":{"and":[{"@path":"isRealPerson"},{"@path":"bestFriend.isRealPerson"}]}}',
-            Person::select('name')->where(static fn($p) => $p->isRealPerson->and($p->bestFriend->isRealPerson))->toJson(),
+            Person::select(fn($p) => $p->name)->where(static fn($p) => $p->isRealPerson->and($p->bestFriend->isRealPerson))->toJson(),
         );
     }
 
@@ -268,7 +258,7 @@ final class QueriesTest extends TestCase
         $this->expectExceptionMessage('could not be converted to string');
 
         // @phpstan-ignore encapsedStringPart.nonString (what PHP says to those who do not analyse)
-        Person::select('name')->where(static fn($p) => $p->name->equals("Hi {$p->hobby}"));
+        Person::select(fn($p) => $p->name)->where(static fn($p) => $p->name->equals("Hi {$p->hobby}"));
     }
 
     #[Test]
@@ -278,7 +268,7 @@ final class QueriesTest extends TestCase
             yield from ['Moa'];
             yield from ['Quinn'];
         };
-        $query = Person::select('name')->where(static fn($p) => $p->name->oneOf($names()));
+        $query = Person::select(fn($p) => $p->name)->where(static fn($p) => $p->name->oneOf($names()));
 
         self::assertStringEndsWith('"where":{"name":{"oneOf":["Moa","Quinn"]}}}', $query->toJson());
         self::assertSame($query->toJson(), $query->toJson());
@@ -298,7 +288,7 @@ final class QueriesTest extends TestCase
         $names = ['count', 'where', 'equals', 'path', 'shape', 'context', 'value'];
         $fields = '"fields":["count","where","equals","path","shape","context","value"]}';
 
-        self::assertStringEndsWith($fields, NamedLikeMethods::select($names)->toJson());
+        self::assertStringEndsWith($fields, NamedLikeMethods::select(FieldSet::for(NamedLikeMethods::class, $names))->toJson());
         self::assertStringEndsWith($fields, NamedLikeMethods::select(static fn($n) => [$n->count, $n->where, $n->equals, $n->path, $n->shape, $n->context, $n->value])->toJson());
         self::assertStringEndsWith('"select.context"]}', NamedLikeMethods::select(static fn($n) => $n->select->context)->toJson());
         self::assertStringEndsWith(
@@ -314,13 +304,13 @@ final class QueriesTest extends TestCase
         $many = range(1, 10_000);
         $texts = array_map(strval(...), $many);
         $nodes = array_map(static fn(int $i) => new Node("urn:$i"), $many);
-        $steps = Person::select('name');
+        $steps = Person::select(fn($p) => $p->name);
         $data = ['name' => 'Moa'];
         foreach ($texts as $text) {
-            $steps = $steps->where('name', $text);
+            $steps = $steps->where(fn($p) => $p->name->equals($text));
             $data = ['name' => 'Moa', 'bestFriend' => $data];
         }
-        $chain = Person::select('name')->where(static function ($p) use ($texts) {
+        $chain = Person::select(fn($p) => $p->name)->where(static function ($p) use ($texts) {
             $condition = $p->hobby->equals('Chess')->not();
             foreach ($texts as $text) {
                 $condition = $condition->or($p->name->equals($text));
@@ -333,13 +323,13 @@ final class QueriesTest extends TestCase
         self::assertSame(10_000, substr_count($chain->toJson(), '"or"'));
         self::assertSame(10_000, substr_count(Person::create($data)->toJson(), '"bestFriend"'));
         self::assertSame(10_000, substr_count(Person::create(['name' => 'Moa', 'friends' => $nodes])->toJson(), '"@id"'));
-        self::assertStringContainsString('"10000"]', Person::select('name')->where('name', 'in', $texts)->toJson());
+        self::assertStringContainsString('"10000"]', Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->oneOf($texts))->toJson());
     }
 
     #[Test]
     public function a_condition_on_a_class_relation_is_the_same_whether_its_shape_is_registered(): void
     {
-        $query = static fn() => Article::select('title')->where(static fn($a) => $a->topics->some(static fn($t) => $t->equals(new Node('urn:t'))))->toJson();
+        $query = static fn() => Article::select(fn($p) => $p->title)->where(static fn($a) => $a->topics->some(static fn($t) => $t->equals(new Node('urn:t'))))->toJson();
 
         foreach ([[Article::class], [Article::class, Topic::class]] as $registered) {
             self::assertStringEndsWith('"where":{"topics.as(Shape).some":{"":{"@id":"urn:t"}}}}', Shapes::with($registered, $query));
@@ -377,7 +367,7 @@ final class QueriesTest extends TestCase
     /** @return iterable<string, array{\Closure(int): mixed}> */
     public static function nested(): iterable
     {
-        yield 'not()' => [static fn(int $times) => Person::select('name')->where(static function ($p) use ($times) {
+        yield 'not()' => [static fn(int $times) => Person::select(fn($p) => $p->name)->where(static function ($p) use ($times) {
             $condition = $p->name->equals('Moa');
             for ($i = 0; $i < $times; ++$i) {
                 $condition = $condition->not();
@@ -385,7 +375,7 @@ final class QueriesTest extends TestCase
 
             return $condition;
         })->toJson()];
-        yield 'conditions after a quantifier' => [static fn(int $times) => Person::select('name')->where(static function ($p) use ($times) {
+        yield 'conditions after a quantifier' => [static fn(int $times) => Person::select(fn($p) => $p->name)->where(static function ($p) use ($times) {
             $condition = $p->friends->some(static fn($f) => $f->name->equals('Moa'))->and($p->name->equals('Moa'));
             for ($i = 0; $i < $times; ++$i) {
                 $condition = $condition->and($p->name->equals('Moa'));
@@ -401,7 +391,7 @@ final class QueriesTest extends TestCase
 
             return ['hobby' => $p->hobby, 'n' => $count];
         })->groupBy('hobby')->toJson()];
-        yield 'some() in some()' => [static fn(int $times) => Person::select('name')->where(static fn($p) => self::someOf($p, $times))->toJson()];
+        yield 'some() in some()' => [static fn(int $times) => Person::select(fn($p) => $p->name)->where(static fn($p) => self::someOf($p, $times))->toJson()];
         yield 'select() in select()' => [static fn(int $times) => Person::select(static fn($p) => self::selectOf($p, $times))->toJson()];
         yield 'data in data' => [static function (int $times): string {
             $data = ['name' => 'Moa'];
@@ -433,10 +423,10 @@ final class QueriesTest extends TestCase
             static fn($p) => $p->friends->none(static fn($f) => $p->hobby->isDefined())->not()->and($p->name->equals('Moa')),
             static fn($p) => $p->friends->some(static fn($f) => $p->friends->some(static fn($g) => $g->name->equals('Moa'))),
             static fn($p) => $p->friends->some(static fn($f) => $f->friends->every(static fn($g) => $g->name->equals($f->name))),
-            static fn($p) => $p->name->equals('Moa')->or($p->friends->some(static fn($f) => $p->friends->count()->gt(2))),
+            static fn($p) => $p->name->equals('Moa')->or($p->friends->some(static fn($f) => $p->friends->size()->gt(2))),
         );
         foreach ($conditions as $condition) {
-            self::assertStringContainsString('"friends.', Person::select('name')->where($condition)->toJson());
+            self::assertStringContainsString('"friends.', Person::select(fn($p) => $p->name)->where($condition)->toJson());
             foreach ([Person::deleteWhere(...), Person::update(['name' => 'Moa'])->where(...)] as $change) {
                 try {
                     $change($condition);
@@ -474,12 +464,12 @@ final class QueriesTest extends TestCase
     #[Test]
     public function two_fields_with_one_name_are_refused(): void
     {
-        $asHobby = FieldSet::of(Person::class, static fn($p) => ['hobby' => $p->name]);
+        $asHobby = FieldSet::for(Person::class, static fn($p) => ['hobby' => $p->name]);
         foreach ([
-            static fn() => $asHobby->add('hobby'),
-            static fn() => FieldSet::merge($asHobby, FieldSet::of(Person::class, 'hobby')),
-            static fn() => Person::select($asHobby, 'hobby'),
-            static fn() => Person::select($asHobby, static fn($p) => ['hobby' => $p->name->length()]),
+            static fn() => $asHobby->add(['hobby']),
+            static fn() => FieldSet::merge([$asHobby, FieldSet::for(Person::class, ['hobby'])]),
+            static fn() => FieldSet::for(Person::class, [$asHobby, 'hobby']),
+            static fn() => $asHobby->add(static fn($p) => ['hobby' => $p->name->strlen()]),
         ] as $select) {
             try {
                 $select();
@@ -488,7 +478,7 @@ final class QueriesTest extends TestCase
                 self::assertStringContainsString('Two fields of this selection of Person are called "hobby"', $error->getMessage());
             }
         }
-        self::assertStringEndsWith('"fields":["name","name"]}', Person::select('name', 'name')->toJson());
+        self::assertStringEndsWith('"fields":["name","name"]}', Person::select(fn($p) => [$p->name, $p->name])->toJson());
     }
 
     /**
@@ -528,7 +518,7 @@ final class QueriesTest extends TestCase
     #[Test]
     public function only_a_context_without_a_value_takes_back_that_a_query_is_for_nobody(): void
     {
-        $nobody = Person::select('name')->for(null);
+        $nobody = Person::select(fn($p) => $p->name)->for(null);
 
         self::assertStringEndsWith('"subject":{"@ctx":"nobody"},"one":true}', $nobody->for('urn:a')->for(QueryContext::get('nobody'))->toJson());
         self::assertStringEndsWith('"subject":"urn:a","one":true}', $nobody->for(QueryContext::get('nobody'))->for('urn:a')->toJson());

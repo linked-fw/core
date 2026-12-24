@@ -15,5 +15,5 @@ return [
     'timezone' => fn() => Person::select(fn($p) => ['x' => $p->birthDate->timezone()]),
     'tz' => fn() => Person::select(fn($p) => ['x' => $p->birthDate->tz()]),
     'date-property' => fn() => Metric::select(fn($m) => ['x' => $m->joinedOn->year()]),
-    'where' => fn() => Person::select('name')->where(fn($p) => $p->birthDate->year()->gte(2000)),
+    'where' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->birthDate->year()->gte(2000)),
 ];

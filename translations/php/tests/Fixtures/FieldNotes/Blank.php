@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\FieldNotes;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
 use Linked\Shape;
 
 /** Empty texts: as a value one says something, as a description it does not. */
@@ -15,14 +13,14 @@ use Linked\Shape;
 class Blank extends Shape
 {
     /** @var list<string> */
-    #[Property(path: new Node(Field::NS . 'defaults'), datatype: Datatype::Any, defaultValue: '')]
+    #[LiteralProperty(path: Field::defaults, defaultValue: '')]
     public array $defaults;
 
     /** @var list<string> */
-    #[Property(path: new Node(Field::NS . 'has'), datatype: Datatype::Any, hasValue: '')]
+    #[LiteralProperty(path: Field::has, hasValue: '')]
     public array $has;
 
     /** @var list<string> */
-    #[Property(path: new Node(Field::NS . 'texts'), datatype: Datatype::Any, name: '', description: '')]
+    #[LiteralProperty(path: Field::texts, name: '', description: '')]
     public array $texts;
 }

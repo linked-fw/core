@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use Linked\Package;
-use Linked\Prefixes;
+use Linked\Prefix;
 use Linked\Shapes;
 use Linked\Tests\Fixtures;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-Prefixes::load([
+Prefix::load([
     'field' => 'https://example.org/field/',
     'ex' => 'https://data.example.org/',
 ]);

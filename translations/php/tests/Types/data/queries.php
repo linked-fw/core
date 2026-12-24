@@ -12,7 +12,7 @@ use Linked\Tests\Fixtures\People\Person;
 use function PHPStan\Testing\assertType;
 
 // The query knows its shape.
-assertType('Linked\Query\Select<Linked\Tests\Fixtures\People\Person>', Person::select('name')->where('name', 'Moa')->orderBy('name')->limit(1));
+assertType('Linked\Query\Select<Linked\Tests\Fixtures\People\Person>', Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa'))->orderBy(fn($p) => $p->name)->limit(1));
 assertType('Linked\Query\Create<Linked\Tests\Fixtures\People\Person>', Person::create(['name' => 'Moa']));
 assertType('Linked\Query\Update<Linked\Tests\Fixtures\People\Person>', Person::update(['name' => 'Moa'])->forAll());
 
@@ -25,14 +25,14 @@ Person::select(function ($p) {
     assertType('Linked\Query\Many<Linked\Tests\Fixtures\People\Person>', $p->friends->bestFriend);
     assertType('Linked\Query\Many<Linked\Tests\Fixtures\People\Pet>', $p->pets);
     assertType('Linked\Query\Many<Linked\Tests\Fixtures\People\Dog>', $p->pets->as(Dog::class));
-    assertType('Linked\Query\Many<Linked\Shape>', $p->types());
+    assertType('Linked\Query\Many<Linked\Shape>', $p->type());
 
     // Each datatype has its own methods.
     assertType('Linked\Query\DateExpression', $p->birthDate);
     assertType('Linked\Query\NumberExpression', $p->birthDate->year());
     assertType('Linked\Query\BooleanExpression', $p->isRealPerson);
     assertType('Linked\Query\NumberExpression', $p->firstPet->as(Dog::class)->guardDogLevel);
-    assertType('Linked\Query\NumberExpression', $p->friends->count());
+    assertType('Linked\Query\NumberExpression', $p->friends->size());
     assertType('Linked\Query\QuantifierCondition', $p->friends->some(fn($f) => $f->name->equals('Moa')));
 
     $p->friends->select(function ($f) {

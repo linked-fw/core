@@ -45,11 +45,11 @@ final class SubSelect implements Selectable
     /**
      * Sorts the nodes by their own properties. Replaces an earlier order.
      *
-     * @param \Closure(One<TShape>): mixed|string|list<string> $properties
+     * @param \Closure(One<TShape>): mixed $properties
      *
      * @return self<TShape>
      */
-    public function orderBy(\Closure|string|array $properties, string $direction = 'ASC'): self
+    public function orderBy(\Closure $properties, string $direction = 'ASC'): self
     {
         $direction = Direction::of($direction);
         $keys = [];

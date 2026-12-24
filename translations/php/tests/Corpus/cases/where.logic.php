@@ -10,42 +10,42 @@ use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 
 return [
-    'and' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Jogging'))),
-    'and-operators' => fn() => Metric::select('count')->where('count', '>', 1)->where('rating', '<=', 4.5),
-    'and-same-key' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->and($p->name->notEquals('Jinx'))),
-    'and-three' => fn() => Person::select('name')->where('name', 'Moa')->where('hobby', 'Go')->where('isRealPerson', true),
-    'and-four' => fn() => Person::select('name')->where(
+    'and' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Jogging'))),
+    'and-operators' => fn() => Metric::select(fn($p) => $p->count)->where(fn($p) => $p->count->gt(1))->where(fn($p) => $p->rating->lte(4.5)),
+    'and-same-key' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->and($p->name->notEquals('Jinx'))),
+    'and-three' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa'))->where(fn($p) => $p->hobby->equals('Go'))->where(fn($p) => $p->isRealPerson->equals(true)),
+    'and-four' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->name->equals('Moa')
             ->and($p->hobby->equals('Go'))
             ->and($p->isRealPerson->equals(true))
             ->and($p->bestFriend->equals(entity('p1'))),
     ),
-    'and-right-nested' => fn() => Person::select('name')->where(
+    'and-right-nested' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Go')->and($p->isRealPerson->equals(true))),
     ),
-    'and-pairs' => fn() => Person::select('name')->where(
+    'and-pairs' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->name->equals('Moa')
             ->and($p->hobby->equals('Go'))
             ->and($p->bestFriend->name->equals('Jinx')->and($p->isRealPerson->equals(true))),
     ),
-    'or' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->or($p->hobby->equals('Jogging'))),
-    'or-three' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->or($p->name->equals('Jinx'))->or($p->name->equals('Quinn'))),
-    'or-then-and' => fn() => Person::select('name')->where(
+    'or' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->or($p->hobby->equals('Jogging'))),
+    'or-three' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->or($p->name->equals('Jinx'))->or($p->name->equals('Quinn'))),
+    'or-then-and' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->name->equals('Jinx')->or($p->hobby->equals('Go'))->and($p->isRealPerson->equals(true)),
     ),
-    'or-of-ands' => fn() => Person::select('name')->where(
+    'or-of-ands' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->name->equals('Jinx')->and($p->hobby->equals('Go'))->or($p->name->equals('Moa')->and($p->hobby->equals('Chess'))),
     ),
-    'not' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->not()),
-    'not-function' => fn() => Person::select('name')->where(fn($p) => Expr::not($p->name->equals('Moa'))),
-    'not-and' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Go'))->not()),
-    'not-or' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->or($p->hobby->equals('Go'))->not()),
-    'not-inside-and' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Go')->not())),
-    'or-inside-and' => fn() => Person::select('name')->where(
+    'not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->not()),
+    'not-function' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => Expr::not($p->name->equals('Moa'))),
+    'not-and' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Go'))->not()),
+    'not-or' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->or($p->hobby->equals('Go'))->not()),
+    'not-inside-and' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Go')->not())),
+    'or-inside-and' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->name->equals('Moa')->and($p->hobby->equals('Go')->or($p->hobby->equals('Chess'))),
     ),
-    'double-not' => fn() => Person::select('name')->where(fn($p) => $p->name->equals('Moa')->not()->not()),
-    'boolean-property' => fn() => Person::select('name')->where(fn($p) => $p->isRealPerson->and($p->name->equals('Moa'))),
-    'boolean-property-not' => fn() => Person::select('name')->where(fn($p) => $p->isRealPerson->not()),
-    'boolean-property-or' => fn() => Person::select('name')->where(fn($p) => $p->isRealPerson->or($p->name->equals('Moa'))),
+    'double-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->not()->not()),
+    'boolean-property' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->isRealPerson->and($p->name->equals('Moa'))),
+    'boolean-property-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->isRealPerson->not()),
+    'boolean-property-or' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->isRealPerson->or($p->name->equals('Moa'))),
 ];

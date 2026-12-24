@@ -5,19 +5,18 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\People;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
 
-#[LinkedShape(targetClass: Vocabulary::TYPES . 'Employee')]
+#[LinkedShape(targetClass: Types::Employee)]
 final class Employee extends Person
 {
-    #[Property]
+    #[LiteralProperty]
     public ?string $name;
 
-    #[Property(shape: Employee::class)]
+    #[ObjectProperty(shape: Employee::class)]
     public ?Person $bestFriend;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'employeeDepartment'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: Props::employeeDepartment)]
     public ?string $department;
 }

@@ -37,16 +37,17 @@ final class FieldSet
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape<T>                        $shape     a shape class, or a shape found with {@see Shapes}
-     * @param \Closure(One<T>): mixed|self<T>|array<mixed>|string ...$fields names (`'name'`, `'friends.name'`, `'friends' => ['name']`), other sets, or a closure
+     * @param class-string<T>|NodeShape<T>         $shape  a shape class, or a shape found with {@see Shapes}
+     * @param \Closure(One<T>): mixed|array<mixed> $fields a closure as for {@see Select::select()}, or names for fields that are only known
+     *                                                     at run time: `['name', 'friends.name', 'friends' => ['name'], $otherSet]`
      *
      * @return self<T>
      */
-    public static function of(string|NodeShape $shape, \Closure|self|array|string ...$fields): self
+    public static function for(string|NodeShape $shape, \Closure|array $fields): self
     {
         $shape = Members::shape($shape);
 
-        return new self($shape, Fields::from(array_values($fields), $shape));
+        return new self($shape, Fields::from($fields, $shape));
     }
 
     /**
@@ -75,11 +76,11 @@ final class FieldSet
      *
      * @template T of Shape
      *
-     * @param self<T> ...$sets
+     * @param list<self<T>> $sets
      *
      * @return self<T>
      */
-    public static function merge(self ...$sets): self
+    public static function merge(array $sets): self
     {
         $first = array_shift($sets) ?? throw new QueryException('FieldSet::merge() needs at least one set.');
         $fields = [];
@@ -100,30 +101,30 @@ final class FieldSet
     /**
      * Other fields instead of these.
      *
-     * @param \Closure(One<TShape>): mixed|self<TShape>|array<mixed>|string ...$fields
+     * @param \Closure(One<TShape>): mixed|array<mixed> $fields
      *
      * @return self<TShape>
      */
-    public function select(\Closure|self|array|string ...$fields): self
+    public function select(\Closure|array $fields): self
     {
-        return new self($this->shape, Fields::from(array_values($fields), $this->shape));
+        return new self($this->shape, Fields::from($fields, $this->shape));
     }
 
     /**
      * These fields and others, except those whose path is here already.
      *
-     * @param \Closure(One<TShape>): mixed|self<TShape>|array<mixed>|string ...$fields
+     * @param \Closure(One<TShape>): mixed|array<mixed> $fields
      *
      * @return self<TShape>
      */
-    public function add(\Closure|self|array|string ...$fields): self
+    public function add(\Closure|array $fields): self
     {
         $known = [];
         foreach ($this->fields as $field) {
             $known[self::key($field)] ??= $field;
         }
         $added = [];
-        foreach (Fields::from(array_values($fields), $this->shape) as $field) {
+        foreach (Fields::from($fields, $this->shape) as $field) {
             $same = $known[self::key($field)] ?? null;
             self::refuseLoss($same, $field, $this->shape);
             if ($same === null) {
@@ -137,9 +138,11 @@ final class FieldSet
     /**
      * Without the fields whose last property has one of the names: `name` also removes `friends.name`.
      *
+     * @param list<string> $names
+     *
      * @return self<TShape>
      */
-    public function remove(string ...$names): self
+    public function remove(array $names): self
     {
         return $this->filter(static fn(?PropertyShape $last) => $last === null || !\in_array($last->label, $names, true) && !\in_array($last->member, $names, true));
     }
@@ -147,9 +150,11 @@ final class FieldSet
     /**
      * Only the fields whose last property has one of the names, in the order they have here.
      *
+     * @param list<string> $names
+     *
      * @return self<TShape>
      */
-    public function pick(string ...$names): self
+    public function pick(array $names): self
     {
         return $this->filter(static fn(?PropertyShape $last) => $last !== null && (\in_array($last->label, $names, true) || \in_array($last->member, $names, true)));
     }

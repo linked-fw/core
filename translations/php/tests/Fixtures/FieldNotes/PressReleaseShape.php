@@ -4,22 +4,21 @@ declare(strict_types=1);
 
 namespace Linked\Tests\Fixtures\FieldNotes;
 
-use Linked\Attribute\Disallow;
+use Linked\Attribute\DisallowProperty;
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
+use Linked\Ontology\Xsd;
 
 #[LinkedShape(targetClass: 'field:PressRelease', name: 'PressRelease')]
 final class PressReleaseShape extends Article
 {
-    #[Property(maxLength: 80, datatype: Datatype::String)]
+    #[LiteralProperty(maxLength: 80, datatype: Xsd::string)]
     public string $title;
 
     /** @var non-empty-list<string> */
-    #[Property(path: new Node(Field::NS . 'contact'), datatype: Datatype::String, minCount: 1, maxCount: 3)]
+    #[LiteralProperty(path: Field::contact, datatype: Xsd::string, minCount: 1, maxCount: 3)]
     public array $contacts;
 
-    #[Disallow]
+    #[DisallowProperty]
     public ?string $legacyId;
 }

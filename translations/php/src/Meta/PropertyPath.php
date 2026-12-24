@@ -6,8 +6,8 @@ namespace Linked\Meta;
 
 use Linked\Attribute\Property;
 use Linked\Exception\ShapeException;
-use Linked\Node;
-use Linked\Prefixes;
+use Linked\NodeReference;
+use Linked\Prefix;
 
 /**
  * The RDF path of a property: one property, or a SPARQL property path.
@@ -58,11 +58,11 @@ final readonly class PropertyPath
         return new self($operator, steps: $steps);
     }
 
-    /** @param string|Node|array<mixed> $input as {@see Property} takes it */
-    public static function from(string|Node|array $input): self
+    /** @param string|NodeReference|array<mixed> $input as {@see Property} takes it */
+    public static function from(string|NodeReference|array $input): self
     {
-        if ($input instanceof Node) {
-            return self::iri($input->id);
+        if ($input instanceof NodeReference) {
+            return self::iri($input->iri());
         }
         if (\is_string($input)) {
             return self::isBareIri($input) || strpbrk($input, '/|^*+?()!<') === false
@@ -108,7 +108,7 @@ final readonly class PropertyPath
 
     private static function fromOne(mixed $step): self
     {
-        return \is_string($step) || \is_array($step) || $step instanceof Node
+        return \is_string($step) || \is_array($step) || $step instanceof NodeReference
             ? self::from($step)
             : throw self::invalid(get_debug_type($step), 'it is not a path step');
     }
@@ -141,7 +141,7 @@ final readonly class PropertyPath
 
         return match ($this->operator) {
             PathOperator::Iri => $this->term,
-            PathOperator::Name => Prefixes::expand($this->term),
+            PathOperator::Name => Prefix::expand($this->term),
             PathOperator::Sequence => '(' . implode('/', $steps) . ')',
             PathOperator::Alternative => '(' . implode('|', $steps) . ')',
             PathOperator::Inverse => '^' . $steps[0],

@@ -65,7 +65,7 @@ abstract class NodePath implements Operand, Selectable
      *
      * @return Many<Shape>
      */
-    public function types(): Many
+    public function type(): Many
     {
         return new Many($this->queryPath->to(RootShape::types()), Shapes::of(Shape::class));
     }
@@ -73,13 +73,13 @@ abstract class NodePath implements Operand, Selectable
     /**
      * What to select of these nodes, instead of the nodes themselves.
      *
-     * @param \Closure(One<TShape>): mixed|FieldSet<TShape>|array<mixed>|string ...$fields
+     * @param \Closure(One<TShape>): mixed|FieldSet<TShape> $fields
      *
      * @return SubSelect<TShape>
      */
-    public function select(\Closure|FieldSet|array|string ...$fields): SubSelect
+    public function select(\Closure|FieldSet $fields): SubSelect
     {
-        return new SubSelect($this->queryPath, new Selection($this->queryShape, Fields::from(array_values($fields), $this->queryShape)));
+        return new SubSelect($this->queryPath, new Selection($this->queryShape, Fields::from($fields, $this->queryShape)));
     }
 
     /**

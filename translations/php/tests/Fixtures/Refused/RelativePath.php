@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\Refused;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
+use Linked\Attribute\LiteralProperty;
 use Linked\Node;
 use Linked\Shape;
 
@@ -13,6 +13,6 @@ use Linked\Shape;
 #[LinkedShape(package: '@example/Field_Notes')]
 final class RelativePath extends Shape
 {
-    #[Property(path: new Node('not an iri'))]
+    #[LiteralProperty(path: new Node('not an iri'))]
     public ?string $bad;
 }

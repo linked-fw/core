@@ -15,5 +15,5 @@ return [
     'is-numeric' => fn() => Metric::select(fn($m) => ['x' => $m->count->isNumeric()]),
     'lang' => fn() => Person::select(fn($p) => ['x' => $p->name->lang()]),
     'datatype' => fn() => Metric::select(fn($m) => ['x' => $m->count->datatype()]),
-    'lang-where' => fn() => Person::select('name')->where(fn($p) => $p->name->lang()->equals('en')),
+    'lang-where' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->lang()->equals('en')),
 ];

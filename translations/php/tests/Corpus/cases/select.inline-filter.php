@@ -26,7 +26,7 @@ return [
     'and' => fn() => Person::select(
         fn($p) => $p->friends->where(fn($f) => $f->name->equals('Moa')->and($f->hobby->equals('Jogging'))),
     ),
-    'expression' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->name->length()->gt(3))->name),
+    'expression' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->name->strlen()->gt(3))->name),
     'quantifier' => fn() => Person::select(
         fn($p) => $p->friends->where(fn($f) => $f->friends->some(fn($g) => $g->name->equals('Moa')))->name,
     ),
@@ -34,5 +34,5 @@ return [
     'literal-nested' => fn() => Person::select(fn($p) => $p->bestFriend->hobby->where(fn($hobby) => $hobby->equals('Jogging'))),
     'member-itself' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->equals(entity('p2')))->name),
     'member-one-of' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->oneOf([entity('p2'), entity('p3')]))->name),
-    'count' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->count()),
+    'count' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->size()),
 ];

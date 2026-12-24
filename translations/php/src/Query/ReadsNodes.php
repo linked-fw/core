@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Model\SelectQuery;
-use Linked\Node;
+use Linked\NodeReference;
 
 /**
  * What the reading queries share: a model of which each has its own copy.
@@ -17,9 +17,9 @@ trait ReadsNodes
     protected SelectQuery $query;
 
     /** The graphs to read, by their full IRIs, instead of the shape's own. Replaces earlier ones. */
-    public function from(string|Node ...$graphs): static
+    public function from(string|NodeReference ...$graphs): static
     {
-        $names = Graphs::names($graphs);
+        $names = GraphNames::of($graphs);
 
         return $this->with(static function (SelectQuery $query) use ($names): void {
             $query->graphs = $names;

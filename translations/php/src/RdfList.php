@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace Linked;
 
+use Linked\Attribute\LinkedProperty;
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
+use Linked\Attribute\ObjectProperty;
+use Linked\Ontology\Rdf;
 
 /** One cell of an ordered `rdf:List`. A property with `list:` has the first cell as its value. */
-#[LinkedShape(targetClass: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#List', name: 'List', package: '@_linked/core')]
+#[LinkedShape(targetClass: Rdf::List, name: 'List', package: '@_linked/core')]
 final class RdfList extends Shape
 {
     private const NIL = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#nil';
 
-    #[Property(path: new Node('http://www.w3.org/1999/02/22-rdf-syntax-ns#first'), maxCount: 1)]
+    #[LinkedProperty(path: Rdf::first, maxCount: 1)]
     public mixed $first;
 
-    #[Property(path: new Node('http://www.w3.org/1999/02/22-rdf-syntax-ns#rest'), contains: true)]
+    #[ObjectProperty(path: Rdf::rest, contains: true)]
     public ?RdfList $rest;
 
     /**

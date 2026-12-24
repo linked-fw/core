@@ -5,27 +5,27 @@ declare(strict_types=1);
 namespace Linked\Graph;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
+use Linked\Ontology\LinkedCore;
+use Linked\Ontology\Xsd;
 use Linked\Package;
 
 /** The registry record of a package's ontology graph. */
 #[LinkedShape(
-    targetClass: 'https://linked.cm/ont/core/OntologyGraph',
+    targetClass: LinkedCore::OntologyGraph,
     package: '@_linked/core',
     description: 'The registry record of a package\'s ontology graph. (graph registry, ontology graph)',
 )]
 final class OntologyGraph extends NamedGraph
 {
-    #[Property(path: new Node('https://linked.cm/ont/core/package'), datatype: Datatype::String)]
+    #[LiteralProperty(path: LinkedCore::package, datatype: Xsd::string)]
     public ?string $package;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/version'), datatype: Datatype::String)]
+    #[LiteralProperty(path: LinkedCore::version, datatype: Xsd::string)]
     public ?string $version;
 
     /** @var list<string> */
-    #[Property(path: new Node('https://linked.cm/ont/core/packageHash'), datatype: Datatype::String)]
+    #[LiteralProperty(path: LinkedCore::packageHash, datatype: Xsd::string)]
     public array $packageHashes;
 
     /** The name of the ontology graph of a package. */

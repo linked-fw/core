@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Linked\Meta;
 
-use Linked\Attribute\Property;
-use Linked\Datatype;
+use Linked\Attribute\PropertyOptions;
 use Linked\Exception\ShapeException;
 use Linked\Node;
-use Linked\NodeKind;
+use Linked\Ontology\Term;
+use Linked\Ontology\Xsd;
 use Linked\Shape;
 
 /**
@@ -19,8 +19,8 @@ use Linked\Shape;
 final readonly class TypeFacts
 {
     /**
-     * @param class-string<Shape>|null $shape
-     * @param list<int|string>|null    $in
+     * @param class-string<Shape>|null   $shape
+     * @param list<int|string|Node>|null $in
      */
     public function __construct(
         public ?int $minCount = null,
@@ -32,30 +32,23 @@ final readonly class TypeFacts
         public ?LiteralType $literalType = null,
     ) {}
 
-    public static function of(\ReflectionProperty $property, Property $given, string $where): self
+    public static function of(\ReflectionProperty $property, PropertyOptions $given, string $where): self
     {
         $type = $property->getType();
-        $saysWhatValuesAre = $given->datatype !== null || $given->shape !== null || $given->class !== null || $given->nodeKind !== null || $given->list !== null;
-        if ($type instanceof \ReflectionNamedType && $type->getName() === 'mixed') {
+        if ($type instanceof \ReflectionNamedType && \in_array($type->getName(), ['mixed', 'array'], true)) {
             return new self();
-        }
-        if ($type instanceof \ReflectionNamedType && $type->getName() === 'array') {
-            return $saysWhatValuesAre ? new self() : throw new ShapeException(\sprintf(
-                '%s is an array, which does not say of what. Add `datatype: Datatype::String`, `shape: Person::class`, `class:`, `nodeKind:` or `list:`; type it `mixed` if its values can be anything.',
-                $where,
-            ));
         }
         $facts = $type instanceof \ReflectionNamedType ? self::ofOne(match ($type->getName()) {
             'self' => $property->class,
             'parent' => (string) get_parent_class($property->class),
             default => $type->getName(),
         }) : null;
-        if ($facts === null && !$saysWhatValuesAre) {
-            throw new ShapeException(\sprintf(
-                '%s has %s, which does not say what its values are. Use a scalar, DateTimeInterface, a backed enum, a shape class, `array` or `mixed`, or give `datatype`, `shape`, `class` or `nodeKind`.',
-                $where,
-                $type === null ? 'no type' : 'the type ' . $type,
-            ));
+        if ($facts === null && $type instanceof \ReflectionNamedType) {
+            throw new ShapeException(\sprintf('%s has the type %s, which says nothing of a value in RDF. Use a scalar, DateTimeInterface, a backed enum, a shape class, Node, `array` or `mixed`.', $where, $type));
+        }
+        $isNode = $facts !== null && $facts->literalType === null;
+        if ($isNode && $given->kind === ValueKind::Literals || $facts?->literalType !== null && $given->kind === ValueKind::Nodes) {
+            throw new ShapeException(\sprintf('%s has the type %s, so its values are %s. Declare it with #[%s(…)].', $where, $type, ...$isNode ? ['nodes', 'ObjectProperty'] : ['literals', 'LiteralProperty']));
         }
         if ($type === null) {
             return new self();
@@ -89,7 +82,7 @@ final readonly class TypeFacts
     private static function ofOne(string $name): ?self
     {
         if (is_a($name, \DateTimeInterface::class, true)) {
-            return self::literal(Datatype::DateTime, LiteralType::Date);
+            return self::literal(Xsd::dateTime, LiteralType::Date);
         }
         if ($name === Shape::class || $name === Node::class) {
             return new self(nodeKind: NodeKind::Iri);
@@ -97,23 +90,26 @@ final readonly class TypeFacts
         if (is_subclass_of($name, Shape::class)) {
             return new self(shape: $name);
         }
+        if (is_subclass_of($name, Term::class)) {
+            return new self(nodeKind: NodeKind::Iri, in: array_map(static fn(Term $term) => new Node($term->iri()), $name::cases()));
+        }
         if (is_subclass_of($name, \BackedEnum::class)) {
             $values = array_map(static fn(\BackedEnum $case) => $case->value, $name::cases());
 
-            return new self(datatype: Datatype::Any->value, in: $values, literalType: \is_int($values[0] ?? '') ? LiteralType::Number : LiteralType::String);
+            return new self(in: $values, literalType: \is_int($values[0] ?? '') ? LiteralType::Number : LiteralType::String);
         }
 
         return match ($name) {
             // Core gives a string no datatype either, and the stored shape has to be the same.
-            'string' => self::literal(Datatype::Any, LiteralType::String),
-            'int' => self::literal(Datatype::Integer, LiteralType::Number),
-            'float' => self::literal(Datatype::Double, LiteralType::Number),
-            'bool' => self::literal(Datatype::Boolean, LiteralType::Boolean),
+            'string' => new self(literalType: LiteralType::String),
+            'int' => self::literal(Xsd::integer, LiteralType::Number),
+            'float' => self::literal(Xsd::double, LiteralType::Number),
+            'bool' => self::literal(Xsd::boolean, LiteralType::Boolean),
             default => null,
         };
     }
 
-    private static function literal(Datatype $datatype, LiteralType $literalType): self
+    private static function literal(Xsd $datatype, LiteralType $literalType): self
     {
         return new self(datatype: $datatype->value, literalType: $literalType);
     }

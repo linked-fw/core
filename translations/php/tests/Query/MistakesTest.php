@@ -12,7 +12,6 @@ use Linked\Node;
 use Linked\Query\Expr;
 use Linked\Query\FieldSet;
 use Linked\Query\GroupedSelect;
-use Linked\Query\NumberExpression;
 use Linked\Query\QueryContext;
 use Linked\Query\Select;
 use Linked\Testing\RecordingDataset;
@@ -49,22 +48,20 @@ final class MistakesTest extends TestCase
     public static function mistakes(): iterable
     {
         yield 'a typing error' => [static fn() => Person::select(static fn($p) => self::read($p, 'nmae')), 'Person has no property "nmae"', 'name, hobby, nickNames'];
-        yield 'a typing error after a dot' => [static fn() => Person::select('friends.nmae'), 'Person has no property "nmae"'];
+        yield 'a typing error after a dot' => [static fn() => Person::select(static fn($p) => self::read($p->friends, 'nmae')), 'Person has no property "nmae"'];
         yield 'a method of another datatype' => [static fn() => Person::select(static fn($p) => self::call($p->birthDate, 'plus', 1)), 'Person.birthDate (a date) has no method plus()', 'year()'];
         yield 'a method on many nodes' => [static fn() => Person::select(static fn($p) => self::call($p->friends, 'plus', 1)), 'Person.friends (many of Person) has no method plus()', 'some()'];
-        yield 'a method of another library' => [static fn() => self::call(Person::select('name'), 'get'), 'has no method get()', 'exec()'];
-        yield 'a property of a sub-shape' => [static fn() => Person::select('pets.guardDogLevel'), 'Pet has no property "guardDogLevel"'];
+        yield 'a method of another library' => [static fn() => self::call(Person::select(fn($p) => $p->name), 'get'), 'has no method get()', 'exec()'];
+        yield 'a property of a sub-shape' => [static fn() => Person::select(static fn($p) => self::read($p->pets, 'guardDogLevel')), 'Pet has no property "guardDogLevel"'];
         yield 'a property of a class relation' => [static fn() => Article::select(static fn($a) => self::read($a->topics, 'name')), '->as(Topic::class)'];
-        yield 'a name returned from the closure' => [static fn() => Person::select(static fn($p) => 'name'), "use select('name')"];
-        yield 'some fields named and some not' => [static fn() => Person::select(static fn($p) => [$p->name, 'n' => $p->friends->count()]), 'Name them all, or none'];
+        yield 'a name returned from the closure' => [static fn() => Person::select(static fn($p) => 'name'), 'Return $p->name'];
+        yield 'some fields named and some not' => [static fn() => Person::select(static fn($p) => [$p->name, 'n' => $p->friends->size()]), 'Name them all, or none'];
         yield 'writing in a query' => [static fn() => Person::select(static function ($p) {
             self::write($p);
             return $p->name;
         }), '"name" cannot be set'];
-        yield 'an unknown operator' => [static fn() => Metric::select('count')->where('count', '~', 3), 'one of =, !='];
-        yield 'nothing to compare with' => [static fn() => Metric::select('count')->where('count'), 'needs a value'];
-        yield 'null in a condition' => [static fn() => Metric::select('count')->where('count', null), 'isNotDefined()'];
-        yield 'a condition that is no condition' => [static fn() => self::call(Metric::select('count'), 'where', static fn() => true), 'needs a condition', 'it got bool'];
+        yield 'null in a condition' => [static fn() => Metric::select(fn($p) => $p->count)->where(fn($p) => $p->count->equals(null)), 'isNotDefined()'];
+        yield 'a condition that is no condition' => [static fn() => self::call(Metric::select(fn($p) => $p->count), 'where', static fn() => true), 'needs a condition', 'it got bool'];
         yield 'a method on the literals of many nodes' => [static fn() => Person::select(static fn($p) => ['x' => self::call($p->friends->name, 'contains', 'a')]), 'Person.name (many literals) has no method contains()', '$p->friends->some(fn ($x) => $x->name->contains(…))'];
         yield 'a loop over nodes' => [static function () {
             Person::select(static fn($p) => iterator_to_array($p->friends));
@@ -72,45 +69,45 @@ final class MistakesTest extends TestCase
         yield 'a loop over literals' => [static fn() => Person::select(static fn($p) => iterator_to_array($p->nickNames)), 'cannot be looped over'];
         yield 'a loop over a value' => [static fn() => Person::select(static fn($p) => iterator_to_array($p->name)), 'cannot be looped over'];
         yield 'a loop over a list' => [static fn() => Article::select(static fn($a) => iterator_to_array($a->keywords)), 'Article.keywords is an ordered list'];
-        yield 'a loop over a sub-select' => [static fn() => Person::select(static fn($p) => iterator_to_array($p->friends->select('name'))), 'cannot be looped over'];
+        yield 'a loop over a sub-select' => [static fn() => Person::select(static fn($p) => iterator_to_array($p->friends->select(fn($p) => $p->name))), 'cannot be looped over'];
         yield 'a loop over a context' => [static fn() => iterator_to_array(QueryContext::get('user', Person::class)->friends), 'cannot be looped over'];
-        yield 'a loop over a query' => [static fn() => iterator_to_array(Person::select('name')), 'Send it first: ->exec()'];
-        yield 'a count in a list' => [static fn() => Person::select('name')->where(static fn($p) => $p->friends->count()->oneOf([1, 2])), 'oneOf()', '->equals(1)->or(…)'];
-        yield 'a count as an argument' => [static fn() => Metric::select('count')->where(static fn($m) => $m->count->gt($m->scores->count())), 'does not take a count', '$p->scores->count()'];
+        yield 'a loop over a query' => [static fn() => iterator_to_array(Person::select(fn($p) => $p->name)), 'Send it first: ->exec()'];
+        yield 'a count in a list' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->friends->size()->oneOf([1, 2])), 'oneOf()', '->equals(1)->or(…)'];
+        yield 'a count as an argument' => [static fn() => Metric::select(fn($p) => $p->count)->where(static fn($m) => $m->count->gt($m->scores->size())), 'does not take a count', '$p->scores->size()'];
         yield 'a node in a computation' => [static fn() => Person::select(static fn($p) => ['x' => Expr::concat($p->bestFriend, 'x')]), 'write ->str()'];
-        yield 'a node beside a computed value' => [static fn() => Person::select('name')->where(static fn($p) => $p->bestFriend->str()->equals($p->bestFriend)), 'write ->str()'];
-        yield 'a filter before preloadFor()' => [static fn() => Person::select(static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->preloadFor(FieldSet::of(Person::class, 'name'))), 'would forget the where()'];
-        yield 'a filter in nested fields' => [static fn() => FieldSet::of(Person::class, ['bestFriend' => FieldSet::of(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->name)]), 'Only properties can be nested under "bestFriend"'];
-        yield 'one path with two filters' => [static fn() => FieldSet::merge(
-            FieldSet::of(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->name),
-            FieldSet::of(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('b'))->name),
-        ), 'only the first would be kept'];
+        yield 'a node beside a computed value' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->bestFriend->str()->equals($p->bestFriend)), 'write ->str()'];
+        yield 'a filter before preloadFor()' => [static fn() => Person::select(static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->preloadFor(FieldSet::for(Person::class, ['name']))), 'would forget the where()'];
+        yield 'a filter in nested fields' => [static fn() => FieldSet::for(Person::class, ['bestFriend' => FieldSet::for(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->name)]), 'Only properties can be nested under "bestFriend"'];
+        yield 'one path with two filters' => [static fn() => FieldSet::merge([
+            FieldSet::for(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('a'))->name),
+            FieldSet::for(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('b'))->name),
+        ]), 'only the first would be kept'];
         yield 'a property of a context as a field' => [static fn() => Person::select(static fn($p) => QueryContext::get('user', Person::class)->name), 'context "user" cannot be selected'];
-        yield 'an order of a sub-select further on' => [static fn() => Person::select(static fn($p) => $p->friends->select('name')->orderBy('bestFriend.name')), 'properties of its own nodes'];
-        yield 'a negative limit' => [static fn() => Person::select('name')->limit(-1), 'limit() takes a number of 0 or more'];
-        yield 'a negative offset' => [static fn() => Person::select(static fn($p) => $p->friends->select('name')->offset(-1)), 'offset() takes a number of 0 or more'];
-        yield 'an unknown direction' => [static fn() => Person::select('name')->orderBy('name', 'down'), 'ASC or DESC, not "down"'];
+        yield 'an order of a sub-select further on' => [static fn() => Person::select(static fn($p) => $p->friends->select(fn($p) => $p->name)->orderBy(fn($p) => $p->bestFriend->name)), 'properties of its own nodes'];
+        yield 'a negative limit' => [static fn() => Person::select(fn($p) => $p->name)->limit(-1), 'limit() takes a number of 0 or more'];
+        yield 'a negative offset' => [static fn() => Person::select(static fn($p) => $p->friends->select(fn($p) => $p->name)->offset(-1)), 'offset() takes a number of 0 or more'];
+        yield 'an unknown direction' => [static fn() => Person::select(fn($p) => $p->name)->orderBy(fn($p) => $p->name, 'down'), 'ASC or DESC, not "down"'];
         yield 'data without names' => [static fn() => self::call(Person::class, 'create', ['Moa']), "['name' => …]"];
-        yield 'NAN' => [static fn() => Metric::select('count')->where('count', \NAN), 'Metric.count (a number)'];
-        yield 'a boolean property after a condition' => [static fn() => Person::select('name')->where(static fn($p) => $p->name->equals('Moa')->and($p->isRealPerson)), '"isRealPerson" alone is no condition', '->equals(true)'];
-        yield 'a boolean property after "or"' => [static fn() => Person::select('name')->where(static fn($p) => $p->isRealPerson->not()->or($p->isRealPerson)), '->equals(true)'];
-        yield 'a boolean property after a quantifier' => [static fn() => Person::select('name')->where(static fn($p) => $p->friends->some(static fn($f) => $f->name->equals('Moa'))->and($p->isRealPerson)), '->equals(true)'];
-        yield 'a boolean property before a quantifier' => [static fn() => Person::select('name')->where(static fn($p) => $p->isRealPerson->or($p->friends->some(static fn($f) => $f->name->equals('Moa')))), '->equals(true)'];
-        yield 'a boolean property negated' => [static fn() => Person::select('name')->where(static fn($p) => Expr::not($p->isRealPerson)), '->equals(true)'];
+        yield 'NAN' => [static fn() => Metric::select(fn($p) => $p->count)->where(fn($p) => $p->count->equals(\NAN)), 'Metric.count (a number)'];
+        yield 'a boolean property after a condition' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->name->equals('Moa')->and($p->isRealPerson)), '"isRealPerson" alone is no condition', '->equals(true)'];
+        yield 'a boolean property after "or"' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->isRealPerson->not()->or($p->isRealPerson)), '->equals(true)'];
+        yield 'a boolean property after a quantifier' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->friends->some(static fn($f) => $f->name->equals('Moa'))->and($p->isRealPerson)), '->equals(true)'];
+        yield 'a boolean property before a quantifier' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->isRealPerson->or($p->friends->some(static fn($f) => $f->name->equals('Moa')))), '->equals(true)'];
+        yield 'a boolean property negated' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => Expr::not($p->isRealPerson)), '->equals(true)'];
         yield 'a boolean property to choose by' => [static fn() => Person::select(static fn($p) => ['x' => Expr::ifThen($p->isRealPerson, 'a', 'b')]), '->equals(true)'];
-        yield 'a boolean property of a context' => [static fn() => Person::select('name')->where(static fn($p) => $p->name->equals('Moa')->and(QueryContext::get('user', Person::class)->isRealPerson)), '->equals(true)'];
-        yield 'a cast inside a computed value' => [static fn() => Person::select(static fn($p) => ['x' => $p->name->length()->plus($p->firstPet->as(Dog::class)->guardDogLevel)]), 'read through as()', '->str()'];
+        yield 'a boolean property of a context' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->name->equals('Moa')->and(QueryContext::get('user', Person::class)->isRealPerson)), '->equals(true)'];
+        yield 'a cast inside a computed value' => [static fn() => Person::select(static fn($p) => ['x' => $p->name->strlen()->plus($p->firstPet->as(Dog::class)->guardDogLevel)]), 'read through as()', '->str()'];
         yield 'a cast in a list to compare with' => [static fn() => Person::select(static fn($p) => ['x' => $p->firstPet->as(Dog::class)->guardDogLevel->oneOf([$p->firstPet->as(Dog::class)->guardDogLevel])]), 'read through as()'];
-        yield 'a computation with the count of a cast' => [static fn() => Person::select(static fn($p) => ['x' => $p->pets->as(Dog::class)->count()->plus(1)]), 'can be compared, not computed with'];
-        yield 'a count compared with the count of a cast' => [static fn() => Person::select(static fn($p) => ['x' => $p->friends->count()->gt($p->pets->as(Dog::class)->count())]), 'read through as()'];
-        yield 'a count behind a filter on the way' => [static fn() => Person::select(static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('Moa'))->friends->count()), 'would forget the where()', '->select('];
-        yield 'a count of literals behind a filter' => [static fn() => Person::select(static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('Moa'))->nickNames->count()), 'would forget the where()'];
+        yield 'a computation with the count of a cast' => [static fn() => Person::select(static fn($p) => ['x' => $p->pets->as(Dog::class)->size()->plus(1)]), 'can be compared, not computed with'];
+        yield 'a count compared with the count of a cast' => [static fn() => Person::select(static fn($p) => ['x' => $p->friends->size()->gt($p->pets->as(Dog::class)->size())]), 'read through as()'];
+        yield 'a count behind a filter on the way' => [static fn() => Person::select(static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('Moa'))->friends->size()), 'would forget the where()', '->select('];
+        yield 'a count of literals behind a filter' => [static fn() => Person::select(static fn($p) => $p->friends->where(static fn($f) => $f->name->equals('Moa'))->nickNames->size()), 'would forget the where()'];
         yield 'an empty name' => [static fn() => Person::select(static fn($p) => ['' => $p->name]), 'cannot have an empty name'];
-        yield 'a step in a transaction' => [static fn() => Person::select('name')->inTransaction('t1')->limit(1), 'in transaction "t1"', 'finish the query first'];
-        yield 'a count in a transaction' => [static fn() => Person::select('name')->inTransaction('t1')->toCount(), 'finish the query first'];
-        yield 'groups in a transaction' => [static fn() => Person::select('name')->inTransaction('t1')->groupBy('name'), 'finish the query first'];
+        yield 'a step in a transaction' => [static fn() => Person::select(fn($p) => $p->name)->inTransaction('t1')->limit(1), 'in transaction "t1"', 'finish the query first'];
+        yield 'a count in a transaction' => [static fn() => Person::select(fn($p) => $p->name)->inTransaction('t1')->toCount(), 'finish the query first'];
+        yield 'groups in a transaction' => [static fn() => Person::select(fn($p) => $p->name)->inTransaction('t1')->groupBy('name'), 'finish the query first'];
         yield 'a target in a transaction' => [static fn() => Person::update(['name' => 'Moa'])->inTransaction('t1')->for('urn:a'), 'finish the query first'];
-        yield 'a property of a context without a value' => [static fn() => Person::select('name')->where(static fn($p) => $p->name->equals(QueryContext::get('nobody', Person::class)->name)), 'has to have a value', "QueryContext::set('nobody', "];
+        yield 'a property of a context without a value' => [static fn() => Person::select(fn($p) => $p->name)->where(static fn($p) => $p->name->equals(QueryContext::get('nobody', Person::class)->name)), 'has to have a value', "QueryContext::set('nobody', "];
         yield 'two nodes to update' => [static fn() => Person::update(['name' => 'Moa'])->for('urn:a')->for('urn:b'), 'already says which nodes to change'];
         yield 'one node to update, then all' => [static fn() => Person::update(['name' => 'Moa'])->for('urn:a')->forAll(), 'already says which nodes to change'];
         yield 'all nodes to update, then one' => [static fn() => Person::update(['name' => 'Moa'])->forAll()->for('urn:a'), 'already says which nodes to change'];
@@ -125,7 +122,7 @@ final class MistakesTest extends TestCase
         yield 'an empty patch' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', []), 'needs what to insert'];
         yield 'a patch of something else' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', ['add' => Content::turtle('')]), "['insert' =>"];
         yield 'a loop as a set of nodes' => [static fn() => Person::create(['friends' => (static fn() => yield new Node('urn:a'))()]), 'Person.friends does not take Generator'];
-        yield 'an answer that is no JSON' => [static fn() => Person::select('name')->exec(new RecordingDataset('<html>')), 'did not answer with JSON'];
+        yield 'an answer that is no JSON' => [static fn() => Person::select(fn($p) => $p->name)->exec(new RecordingDataset('<html>')), 'did not answer with JSON'];
         yield 'an answer that is no number' => [static fn() => Person::count(new RecordingDataset('"many"')), 'answered a count with string'];
         yield 'no dataset' => [static fn() => Person::count(), 'Datasets::setDefault($dataset)'];
     }
@@ -147,11 +144,9 @@ final class MistakesTest extends TestCase
     }
 
     #[Test]
-    public function having_takes_names_and_operators(): void
+    public function having_is_given_the_field(): void
     {
-        $byClosure = self::grouped()->having('n', static fn(NumberExpression $n) => $n->gt(1));
-
-        self::assertSame($byClosure->toJson(), self::grouped()->having('n', '>', 1)->toJson());
+        self::assertStringContainsString('"having":[">",["count",{"@path":""}],1]', self::grouped()->having('n', static fn($n) => $n->gt(1))->toJson());
     }
 
     private static function grouped(): GroupedSelect

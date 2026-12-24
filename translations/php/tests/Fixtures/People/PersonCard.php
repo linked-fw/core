@@ -12,6 +12,6 @@ final class PersonCard implements Component
 {
     public static function query(): FieldSet
     {
-        return FieldSet::of(Person::class, fn($p) => ['name' => $p->name, 'hobby' => $p->hobby]);
+        return FieldSet::for(Person::class, fn($p) => ['name' => $p->name, 'hobby' => $p->hobby]);
     }
 }

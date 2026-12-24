@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\Refused;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
+use Linked\Attribute\LiteralProperty;
 use Linked\Node;
 use Linked\Tests\Fixtures\People\Person;
 
@@ -14,6 +13,6 @@ use Linked\Tests\Fixtures\People\Person;
 #[LinkedShape(package: '@example/Field_Notes')]
 final class SamePath extends Person
 {
-    #[Property(path: new Node('https://example.org/props/hobby'), datatype: Datatype::Any)]
+    #[LiteralProperty(path: new Node('https://example.org/props/hobby'))]
     public ?string $pastime;
 }

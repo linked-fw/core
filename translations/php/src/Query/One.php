@@ -6,6 +6,7 @@ namespace Linked\Query;
 
 use Linked\Model\Value;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 
 /**
@@ -17,7 +18,7 @@ use Linked\Shape;
  */
 final class One extends NodePath
 {
-    /** @use ComparesTerms<Node|ContextNode<covariant Shape>|NodePath<covariant Shape>> */
+    /** @use ComparesTerms<scalar|\DateTimeInterface|\BackedEnum|NodeReference|ContextNode<covariant Shape>|NodePath<covariant Shape>> */
     use ComparesTerms;
 
     protected function operand(mixed $value, string $method): Value

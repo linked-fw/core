@@ -15,12 +15,12 @@ return [
     'subselect' => fn() => Article::select(fn($a) => $a->topics->as(Topic::class)->select(fn($t) => [$t->name])),
     'subselect-root' => fn() => Article::select(fn($a) => $a->topics->select(fn($t) => [$t->label])),
     'filter' => fn() => Article::select(fn($a) => $a->topics->as(Topic::class)->where(fn($t) => $t->name->equals('Birds'))->name),
-    'quantifier' => fn() => Article::select('title')->where(
+    'quantifier' => fn() => Article::select(fn($p) => $p->title)->where(
         fn($a) => $a->topics->as(Topic::class)->some(fn($t) => $t->name->equals('Birds')),
     ),
-    'nested-quantifier' => fn() => Article::select('title')->where(
+    'nested-quantifier' => fn() => Article::select(fn($p) => $p->title)->where(
         fn($a) => $a->topics->as(Topic::class)->some(fn($t) => $t->broader->every(fn($b) => $b->name->equals('Nature'))),
     ),
-    'equals' => fn() => Article::select('title')->where(fn($a) => $a->topics->equals(field('Topic1'))),
-    'sort' => fn() => Article::select('title')->orderBy(fn($a) => $a->topics->as(Topic::class)->name),
+    'equals' => fn() => Article::select(fn($p) => $p->title)->where(fn($a) => $a->topics->equals(field('Topic1'))),
+    'sort' => fn() => Article::select(fn($p) => $p->title)->orderBy(fn($a) => $a->topics->as(Topic::class)->name),
 ];

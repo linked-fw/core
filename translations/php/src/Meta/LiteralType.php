@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Meta;
 
-use Linked\Datatype;
+use Linked\Ontology\Xsd;
 
 /** The kinds of literals that queries have methods for. */
 enum LiteralType: string
@@ -18,11 +18,11 @@ enum LiteralType: string
     /** The kind a datatype implies; null when it says nothing. */
     public static function ofDatatype(?string $datatype): ?self
     {
-        return match (Datatype::tryFrom($datatype ?? '')) {
-            Datatype::String, Datatype::Time => self::String,
-            Datatype::Boolean => self::Boolean,
-            Datatype::Integer, Datatype::Long, Datatype::Decimal, Datatype::Float, Datatype::Double => self::Number,
-            Datatype::Date, Datatype::DateTime => self::Date,
+        return match (Xsd::tryFrom($datatype ?? '')) {
+            Xsd::string, Xsd::time => self::String,
+            Xsd::boolean => self::Boolean,
+            Xsd::integer, Xsd::long, Xsd::decimal, Xsd::float, Xsd::double => self::Number,
+            Xsd::date, Xsd::dateTime => self::Date,
             default => null,
         };
     }

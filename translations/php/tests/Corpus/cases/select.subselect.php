@@ -23,7 +23,7 @@ return [
         $p->bestFriend->select(fn($f) => [$f->hobby]),
     ]),
     'nested-path-inside' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => [$f->bestFriend->name, $f->pets])),
-    'after-path' => fn() => Person::select(fn($p) => $p->bestFriend->friends->select('name')),
+    'after-path' => fn() => Person::select(fn($p) => $p->bestFriend->friends->select(fn($p) => $p->name)),
     'empty' => fn() => Person::select(fn($p) => $p->friends->select(fn() => [])),
     'absent-items' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => [$f->name, null, null, $f->hobby])),
     'member-itself' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['friend' => $f, 'name' => $f->name])),

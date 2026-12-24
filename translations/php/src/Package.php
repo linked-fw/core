@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Linked;
 
 use Linked\Exception\ShapeException;
+use Linked\Meta\OntologyReader;
+use Linked\Ontology\Registration;
+use Linked\Ontology\Term;
 
 /**
  * The package a shape belongs to. It gives the shape its IRI: `{base}shape/{slug}/{Name}`.
@@ -51,6 +54,51 @@ final readonly class Package
             $class,
             strstr($class, '\\', true) ?: $class,
         ));
+    }
+
+    /**
+     * Makes the ontologies of the package known, each by its enum: `$package->registerOntologies([Schema::class])`.
+     * One with the name of an earlier one of the package takes its place. No prefix is registered: that is for
+     * the application, with {@see Prefix::load()}.
+     *
+     * @param list<class-string<Term>> $ontologies
+     */
+    public function registerOntologies(array $ontologies): self
+    {
+        $registrations = [];
+        foreach ($ontologies as $ontology) {
+            $registration = OntologyReader::read($ontology, $this->name);
+            if (isset($registrations[$registration->name])) {
+                throw new ShapeException(\sprintf('registerOntologies() of %s: the ontology name "%s" is given twice, by %s and %s.', $this->name, $registration->name, $registrations[$registration->name]->ontology, $ontology));
+            }
+            $registrations[$registration->name] = $registration;
+        }
+        array_walk($registrations, PackageRegistry::addOntology(...));
+
+        return $this;
+    }
+
+    /** @return list<Registration> every ontology registered, that of Linked itself first */
+    public static function getRegisteredOntologies(): array
+    {
+        return PackageRegistry::ontologies();
+    }
+
+    /**
+     * The prefixes that the registered ontologies suggest, to choose from for {@see Prefix::load()}.
+     *
+     * @return list<array{packageName: string, name: string, namespace: string, prefix: string}>
+     */
+    public static function suggestedPrefixes(): array
+    {
+        $suggested = [];
+        foreach (self::getRegisteredOntologies() as $ontology) {
+            if ($ontology->suggestedPrefix !== null) {
+                $suggested[] = ['packageName' => $ontology->packageName, 'name' => $ontology->name, 'namespace' => $ontology->namespace, 'prefix' => $ontology->suggestedPrefix];
+            }
+        }
+
+        return $suggested;
     }
 
     /** The name as it stands in IRIs: without npm-style scope, lowercase, words joined by hyphens. */

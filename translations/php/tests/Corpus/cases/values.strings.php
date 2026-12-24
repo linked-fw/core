@@ -12,7 +12,7 @@ return [
     'slash-html' => fn() => Person::create(['name' => '</script> & <b>\'x\'</b>']),
     'lone-surrogate' => fn() => Person::create(['name' => "a\u{d83d}z"]),
     'empty' => fn() => Person::create(['name' => '']),
-    'where' => fn() => Person::select('name')->where('name', "\"Zoë\"\n"),
+    'where' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals("\"Zoë\"\n")),
     'looks-like-iri' => fn() => Person::create(['name' => 'https://example.org/x']),
     'looks-like-tag' => fn() => Person::create(['name' => '@id']),
 ];

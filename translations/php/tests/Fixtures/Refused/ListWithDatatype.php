@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\Refused;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\ListOf;
+use Linked\Attribute\LiteralProperty;
+use Linked\Ontology\Xsd;
 use Linked\Shape;
 
 /** Gives a list the datatype of its members. */
@@ -15,6 +14,6 @@ use Linked\Shape;
 final class ListWithDatatype extends Shape
 {
     /** @var list<string> */
-    #[Property(path: 'field:x2', list: ListOf::Literals, datatype: Datatype::String)]
+    #[LiteralProperty(path: 'field:x2', list: true, datatype: Xsd::string)]
     public array $items;
 }

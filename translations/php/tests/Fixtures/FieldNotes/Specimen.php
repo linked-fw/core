@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\FieldNotes;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
 use Linked\Node;
-use Linked\NodeKind;
+use Linked\Ontology\Shacl;
+use Linked\Ontology\Xsd;
 use Linked\Shape;
 
 /** What is hard to write: texts, numbers, dates, IRIs. */
@@ -16,20 +17,20 @@ use Linked\Shape;
 final class Specimen extends Shape
 {
     /** @var list<float> */
-    #[Property(path: new Node(Field::NS . 'amount'), datatype: Datatype::Decimal, minInclusive: -0.5, maxExclusive: 1e21, defaultValue: 1e-7)]
+    #[LiteralProperty(path: Field::amount, datatype: Xsd::decimal, minInclusive: -0.5, maxExclusive: 1e21, defaultValue: 1e-7)]
     public array $amount;
 
     /** @var list<int> */
-    #[Property(path: new Node(Field::NS . 'level'), datatype: Datatype::Integer, in: [3, 1, 2.5], hasValue: 3)]
+    #[LiteralProperty(path: Field::level, datatype: Xsd::integer, in: [3, 1, 2.5], hasValue: 3)]
     public array $levels;
 
-    #[Property(path: new Node(Field::NS . 'active'), defaultValue: false, hasValue: true)]
+    #[LiteralProperty(path: Field::active, defaultValue: false, hasValue: true)]
     public ?bool $active;
 
-    #[Property(path: new Node(Field::NS . 'seenOn'), datatype: Datatype::Date, defaultValue: new \DateTimeImmutable('2024-02-29T00:00:00Z'))]
+    #[LiteralProperty(path: Field::seenOn, datatype: Xsd::date, defaultValue: new \DateTimeImmutable('2024-02-29T00:00:00Z'))]
     public ?\DateTimeImmutable $seenOn;
 
-    #[Property(path: new Node(Field::NS . 'opensAt'), datatype: Datatype::Time, defaultValue: '09:30:00')]
+    #[LiteralProperty(path: Field::opensAt, datatype: Xsd::time, defaultValue: '09:30:00')]
     public ?string $opensAt;
 
     /**
@@ -37,15 +38,15 @@ final class Specimen extends Shape
      *
      * @var list<mixed>
      */
-    #[Property(path: new Node(Field::NS . 'mark'), datatype: Datatype::Any, in: ['b', 'a', 'b', '', new Node(Field::NS . 'Mark'), true])]
+    #[LiteralProperty(path: Field::mark, in: ['b', 'a', 'b', '', Field::Mark, true])]
     public array $marks;
 
     /** @var list<string> */
-    #[Property(path: new Node(Field::NS . 'code'), datatype: Datatype::Any, pattern: '^\d+\/"[\\\\w]"$', order: 0, displayRank: 2, displayHidden: false)]
+    #[LiteralProperty(path: Field::code, pattern: '^\d+\/"[\\\\w]"$', order: 0, displayRank: 2, displayHidden: false)]
     public array $code;
 
     /** @var list<Node> */
-    #[Property(path: new Node(Field::NS . 'habitat'), nodeKind: NodeKind::BlankNode, class: new Node(Field::NS . 'Habitat'), minCount: 0)]
+    #[ObjectProperty(path: Field::habitat, nodeKind: Shacl::BlankNode, class: Field::Habitat, minCount: 0)]
     public array $habitats;
 
     /**
@@ -53,6 +54,6 @@ final class Specimen extends Shape
      *
      * @var list<Node>
      */
-    #[Property(path: new Node(Field::NS . 'a/b'), nodeKind: NodeKind::Iri, hasValue: new Node(Field::NS . 'ends-with.'), defaultValue: new Node(Field::NS))]
+    #[ObjectProperty(path: Field::a_b, nodeKind: Shacl::IRI, hasValue: Field::ends_with_, defaultValue: new Node(Field::NS))]
     public array $awkward;
 }

@@ -11,7 +11,9 @@ use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Condition as ModelCondition;
 use Linked\Model\Conditions;
+use Linked\Model\Path;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -43,9 +45,9 @@ class Update extends Query
     /**
      * One node.
      *
-     * @param Node|ContextNode<covariant Shape>|string $node
+     * @param NodeReference|ContextNode<covariant Shape>|string $node
      */
-    public function for(Node|ContextNode|string $node): static
+    public function for(NodeReference|ContextNode|string $node): static
     {
         $this->refuseBoth($this->where !== null);
         $this->refuseSecond($this->target !== null || $this->isForAll);
@@ -69,13 +71,13 @@ class Update extends Query
     /**
      * Every node that meets a condition, written like {@see Select::where()}. With several calls, all have to hold.
      *
-     * @param \Closure(One<TShape>): Condition|string $condition
+     * @param \Closure(One<TShape>): Condition $condition
      */
-    public function where(\Closure|string $condition, mixed ...$comparison): static
+    public function where(\Closure $condition): static
     {
         $this->refuseBoth($this->target !== null || $this->isForAll);
         $next = clone $this;
-        $next->where = Conditions::and($this->where, OuterPaths::refuse(Comparison::condition($condition, array_values($comparison), $this->shape)));
+        $next->where = Conditions::and($this->where, OuterPaths::refuse(Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()')));
 
         return $next;
     }

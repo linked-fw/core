@@ -4,89 +4,90 @@ declare(strict_types=1);
 
 namespace Linked\Tests\Fixtures\FieldNotes;
 
+use Linked\Attribute\LinkedProperty;
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\ListOf;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
 use Linked\Node;
-use Linked\NodeKind;
+use Linked\Ontology\Shacl;
+use Linked\Ontology\Xsd;
 use Linked\Shape;
 use Linked\Tests\Fixtures\People\Person;
 
 #[LinkedShape(targetClass: 'field:Article', closed: true, ignoredProperties: ['field:importedFrom'])]
 class Article extends Entry
 {
-    #[Property(path: new Node(Field::NS . 'title'), minLength: 1, datatype: Datatype::String)]
+    #[LiteralProperty(path: Field::title, minLength: 1, datatype: Xsd::string)]
     public string $title;
 
-    #[Property(path: new Node(Field::NS . 'status'), defaultValue: 'draft')]
+    #[LiteralProperty(path: Field::status, defaultValue: 'draft')]
     public ?Status $status;
 
-    #[Property(path: new Node(Field::NS . 'rating'), datatype: Datatype::Decimal, minInclusive: 0, maxInclusive: 5)]
+    #[LiteralProperty(path: Field::rating, datatype: Xsd::decimal, minInclusive: 0, maxInclusive: 5)]
     public ?float $rating;
 
-    #[Property(path: new Node(Field::NS . 'wordCount'), minExclusive: 0, maxExclusive: 1_000_000)]
+    #[LiteralProperty(path: Field::wordCount, minExclusive: 0, maxExclusive: 1_000_000)]
     public ?int $wordCount;
 
     /** @var list<string> */
-    #[Property(path: new Node(Field::NS . 'tag'), datatype: Datatype::Any, disjoint: 'field:title')]
+    #[LiteralProperty(path: Field::tag, disjoint: 'field:title')]
     public array $tags;
 
-    #[Property(path: new Node(Field::NS . 'published'))]
+    #[LiteralProperty(path: Field::published)]
     public ?bool $published;
 
-    #[Property(path: new Node(Field::NS . 'publishedOn'), datatype: Datatype::Date, lessThan: 'field:expiresAt', lessThanOrEquals: 'field:updatedAt')]
+    #[LiteralProperty(path: Field::publishedOn, datatype: Xsd::date, lessThan: 'field:expiresAt', lessThanOrEquals: 'field:updatedAt')]
     public ?\DateTimeImmutable $publishedOn;
 
-    #[Property(path: new Node(Field::NS . 'updatedAt'))]
+    #[LiteralProperty(path: Field::updatedAt)]
     public ?\DateTimeImmutable $updatedAt;
 
-    #[Property(path: new Node(Field::NS . 'embargo'), datatype: Datatype::Time)]
+    #[LiteralProperty(path: Field::embargo, datatype: Xsd::time)]
     public ?string $embargo;
 
-    #[Property(path: new Node(Field::NS . 'author'))]
+    #[ObjectProperty(path: Field::author)]
     public ?Person $author;
 
     /** @var list<Section> */
-    #[Property(path: new Node(Field::NS . 'section'), shape: Section::class, contains: true, sortBy: new Node(Field::NS . 'position'))]
+    #[ObjectProperty(path: Field::section, shape: Section::class, contains: true, sortBy: Field::position)]
     public array $sections;
 
     /** @var list<Article> */
-    #[Property(path: new Node(Field::NS . 'related'), shape: Article::class)]
+    #[ObjectProperty(path: Field::related, shape: Article::class)]
     public array $related;
 
     /** @var list<Topic> */
-    #[Property(path: new Node(Field::NS . 'topic'), class: 'field:Topic')]
+    #[ObjectProperty(path: Field::topic, class: 'field:Topic')]
     public array $topics;
 
-    #[Property(path: new Node(Field::NS . 'mainTopic'), class: 'field:Topic')]
+    #[ObjectProperty(path: Field::mainTopic, class: 'field:Topic')]
     public ?Shape $mainTopic;
 
-    #[Property(path: new Node(Field::NS . 'license'), in: [new Node(Field::NS . 'CC0'), new Node(Field::NS . 'CC-BY')])]
+    #[ObjectProperty(path: Field::license, in: [Field::CC0, Field::CC_BY])]
     public ?Node $license;
 
-    #[Property(path: new Node(Field::NS . 'publisher'), hasValue: new Node(Field::NS . 'FieldPress'))]
+    #[ObjectProperty(path: Field::publisher, hasValue: Field::FieldPress)]
     public ?Node $publisher;
 
     /** @var list<string|Node> */
-    #[Property(path: new Node(Field::NS . 'source'), nodeKind: [NodeKind::Iri, NodeKind::Literal])]
+    #[LinkedProperty(path: Field::source, nodeKind: [Shacl::IRI, Shacl::Literal])]
     public array $sources;
 
-    #[Property(path: new Node(Field::NS . 'location'), nodeKind: NodeKind::BlankNodeOrIri)]
+    #[ObjectProperty(path: Field::location, nodeKind: Shacl::BlankNodeOrIRI)]
     public ?Shape $location;
 
-    #[Property(path: new Node(Field::NS . 'extra'))]
+    #[LinkedProperty(path: Field::extra)]
     public mixed $extra;
 
     /** @var list<string> */
-    #[Property(path: new Node(Field::NS . 'keyword'), list: ListOf::Literals)]
+    #[LiteralProperty(path: Field::keyword, list: true)]
     public array $keywords;
 
     /** @var list<Node> */
-    #[Property(path: new Node(Field::NS . 'contributor'), list: ListOf::Nodes)]
+    #[ObjectProperty(path: Field::contributor, list: true)]
     public array $contributors;
 
     /** @var list<string|Node> */
-    #[Property(path: new Node(Field::NS . 'reference'), list: ListOf::Anything)]
+    #[LinkedProperty(path: Field::reference, list: true)]
     public array $references;
 }

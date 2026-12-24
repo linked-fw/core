@@ -10,7 +10,7 @@ namespace Linked\Attribute;
  * That works when the nearest parent that declares the property states how many values it may have at most:
  * with a `maxCount`, or by a PHP type of one value (`string`, `?Person`). Otherwise the property stays as it
  * is, as in the other Linked libraries. To forbid it there too, redeclare it with
- * `#[Property(maxCount: 0)]`.
+ * `#[LiteralProperty(maxCount: 0)]` or `#[ObjectProperty(maxCount: 0)]`.
  */
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
-final readonly class Disallow {}
+final readonly class DisallowProperty {}

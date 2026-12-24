@@ -42,6 +42,6 @@ return [
     'list' => fn() => Article::select(fn($a) => [$a->keywords, $a->contributors, $a->references]),
     'list-nested' => fn() => Article::select(fn($a) => $a->related->keywords),
     'inherited' => fn() => PressReleaseShape::select(fn($r) => [$r->title, $r->code, $r->contacts, $r->author->name]),
-    'root-shape-properties' => fn() => Person::select('label', 'type'),
+    'root-shape-properties' => fn() => Person::select(fn($p) => [$p->label, $p->type]),
     'empty-list' => fn() => Person::select(fn() => []),
 ];

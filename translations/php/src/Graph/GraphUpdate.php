@@ -7,6 +7,7 @@ namespace Linked\Graph;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Node;
+use Linked\NodeReference;
 use Linked\Query\ContextNode;
 use Linked\Query\Update;
 use Linked\Shape;
@@ -23,8 +24,8 @@ final class GraphUpdate extends Update
     /** @var array<string, mixed> */
     private array $change = [];
 
-    /** @param Node|ContextNode<covariant Shape>|string $node the graph; a string is its name exactly as given */
-    public function for(Node|ContextNode|string $node): static
+    /** @param NodeReference|ContextNode<covariant Shape>|string $node the graph; a string is its name exactly as given */
+    public function for(NodeReference|ContextNode|string $node): static
     {
         return parent::for(\is_string($node) ? new Node($node) : $node);
     }
@@ -63,7 +64,7 @@ final class GraphUpdate extends Update
         self::refuse();
     }
 
-    public function where(\Closure|string $condition, mixed ...$comparison): never
+    public function where(\Closure $condition): never
     {
         self::refuse();
     }

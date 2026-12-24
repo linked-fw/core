@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
-use Linked\Datatype;
 use Linked\Exception\ValidationException;
 use Linked\Json\JsonWriter;
 use Linked\Meta\LiteralType;
+use Linked\Meta\NodeKind;
 use Linked\Meta\PropertyShape;
 use Linked\Model\Cleared;
 use Linked\Model\ListValue;
@@ -17,7 +17,7 @@ use Linked\Model\NodeId;
 use Linked\Model\SetChange;
 use Linked\Model\Value;
 use Linked\Node;
-use Linked\NodeKind;
+use Linked\Ontology\Xsd;
 use Linked\Text\JavaScriptPattern;
 
 /**
@@ -144,13 +144,13 @@ final class Validator
     private static function datatypeProblem(?string $datatype, string|int|float|bool|\DateTimeInterface $value): ?string
     {
         $isNumber = \is_int($value) || \is_float($value) && is_finite($value);
-        $expected = match (Datatype::tryFrom($datatype ?? '')) {
-            Datatype::String => \is_string($value) ? null : 'a string',
-            Datatype::Boolean => \is_bool($value) ? null : 'true or false',
-            Datatype::Integer, Datatype::Long => \is_int($value) || \is_float($value) && is_finite($value) && floor($value) === $value ? null : 'a whole number',
-            Datatype::Decimal, Datatype::Float, Datatype::Double => $isNumber ? null : 'a number',
-            Datatype::Date, Datatype::DateTime => $value instanceof \DateTimeInterface ? null : 'a DateTimeInterface',
-            Datatype::Time => \is_string($value) && preg_match(self::TIME, $value) === 1 ? null : 'a time like "14:30:00", "14:30:00.250" or "14:30:00Z"',
+        $expected = match (Xsd::tryFrom($datatype ?? '')) {
+            Xsd::string => \is_string($value) ? null : 'a string',
+            Xsd::boolean => \is_bool($value) ? null : 'true or false',
+            Xsd::integer, Xsd::long => \is_int($value) || \is_float($value) && is_finite($value) && floor($value) === $value ? null : 'a whole number',
+            Xsd::decimal, Xsd::float, Xsd::double => $isNumber ? null : 'a number',
+            Xsd::date, Xsd::dateTime => $value instanceof \DateTimeInterface ? null : 'a DateTimeInterface',
+            Xsd::time => \is_string($value) && preg_match(self::TIME, $value) === 1 ? null : 'a time like "14:30:00", "14:30:00.250" or "14:30:00Z"',
             default => null,
         };
 

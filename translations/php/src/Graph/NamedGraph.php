@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Linked\Graph;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
 use Linked\Exception\QueryException;
 use Linked\Node;
+use Linked\NodeReference;
+use Linked\Ontology\LinkedCore;
+use Linked\Ontology\Prov;
+use Linked\Ontology\Sd;
+use Linked\Ontology\Xsd;
 use Linked\Query\ContextNode;
 use Linked\Query\One;
 use Linked\Query\Triples;
@@ -17,29 +22,29 @@ use Linked\Shapes;
 
 /** A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. */
 #[LinkedShape(
-    targetClass: 'http://www.w3.org/ns/sparql-service-description#NamedGraph',
+    targetClass: Sd::NamedGraph,
     package: '@_linked/core',
     description: 'A named graph\'s record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)',
 )]
 class NamedGraph extends Shape
 {
-    #[Property(path: new Node('http://www.w3.org/ns/sparql-service-description#name'))]
+    #[ObjectProperty(path: Sd::name)]
     public ?Node $name;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/contentHash'), datatype: Datatype::String)]
+    #[LiteralProperty(path: LinkedCore::contentHash, datatype: Xsd::string)]
     public ?string $contentHash;
 
-    #[Property(path: new Node('https://linked.cm/ont/core/feedsHierarchy'))]
+    #[LiteralProperty(path: LinkedCore::feedsHierarchy)]
     public ?bool $feedsHierarchy;
 
-    #[Property(path: new Node('http://purl.org/dc/terms/modified'))]
+    #[LiteralProperty(path: new Node('http://purl.org/dc/terms/modified'))]
     public ?\DateTimeInterface $modified;
 
     /** @var list<string> */
-    #[Property(path: new Node('http://purl.org/dc/terms/source'), datatype: Datatype::String)]
+    #[LiteralProperty(path: new Node('http://purl.org/dc/terms/source'), datatype: Xsd::string)]
     public array $sources;
 
-    #[Property(path: new Node('http://www.w3.org/ns/prov#wasAttributedTo'))]
+    #[ObjectProperty(path: Prov::wasAttributedTo)]
     public ?Node $attributedTo;
 
     /**
@@ -72,7 +77,7 @@ class NamedGraph extends Shape
      *
      * @return GraphUpdate<static>
      */
-    final public static function replaceContent(Node|string $graph, Content $content, ?string $contentHash = null): GraphUpdate
+    final public static function replaceContent(NodeReference|string $graph, Content $content, ?string $contentHash = null): GraphUpdate
     {
         return (new GraphUpdate(Shapes::of(static::class)))->for($graph)->replaceContent($content, $contentHash);
     }
@@ -84,7 +89,7 @@ class NamedGraph extends Shape
      *
      * @return GraphUpdate<static>
      */
-    final public static function patchContent(Node|string $graph, array $patch, ?string $contentHash = null): GraphUpdate
+    final public static function patchContent(NodeReference|string $graph, array $patch, ?string $contentHash = null): GraphUpdate
     {
         return (new GraphUpdate(Shapes::of(static::class)))->for($graph)->patchContent($patch, $contentHash);
     }
@@ -94,13 +99,13 @@ class NamedGraph extends Shape
      *
      * @return GraphDelete<static>
      */
-    final public static function delete(Node|ContextNode|string ...$nodes): GraphDelete
+    final public static function delete(NodeReference|ContextNode|string ...$nodes): GraphDelete
     {
         return (new GraphDelete(Shapes::of(static::class)))->nodes(...$nodes);
     }
 
     /** The triples in a graph. */
-    final public static function readContent(Node|string $graph): Triples
+    final public static function readContent(NodeReference|string $graph): Triples
     {
         return Triples::ofGraph($graph, Shapes::of(static::class));
     }
@@ -115,7 +120,7 @@ class NamedGraph extends Shape
         throw new QueryException('Graphs are deleted one at a time: DraftGraph::delete($graph).');
     }
 
-    final public static function deleteWhere(\Closure|string $condition, mixed ...$comparison): never
+    final public static function deleteWhere(\Closure $condition): never
     {
         throw new QueryException('Graphs are deleted one at a time: DraftGraph::delete($graph).');
     }

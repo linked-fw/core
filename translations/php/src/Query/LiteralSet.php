@@ -14,6 +14,7 @@ use Linked\Model\Path;
 use Linked\Model\PathField;
 use Linked\Model\Value;
 use Linked\Node;
+use Linked\NodeReference;
 
 /**
  * The literals of a property with many values, or of many nodes.
@@ -36,7 +37,7 @@ final class LiteralSet implements Operand, Selectable
      *
      * @param TValue|\BackedEnum|Operand $value
      */
-    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): BooleanExpression
+    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
         $method = 'equals() on ' . $this->describe();
 
@@ -44,7 +45,7 @@ final class LiteralSet implements Operand, Selectable
     }
 
     /** How many there are. */
-    public function count(): NumberExpression
+    public function size(): NumberExpression
     {
         Values::refuseLostFilter($this->path, 'count() on ' . $this->describe());
 

@@ -16,7 +16,7 @@ return [
     'list-form' => fn() => Person::select(fn($p) => [$p->hobby])->groupBy('hobby'),
     'field-not-key' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'name' => $p->name, 'n' => Expr::count()])->groupBy('hobby'),
     'aggregate-key' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->groupBy('hobby', 'n'),
-    'computed-key' => fn() => Person::select(fn($p) => ['len' => $p->name->length(), 'n' => Expr::count()])->groupBy('len'),
+    'computed-key' => fn() => Person::select(fn($p) => ['len' => $p->name->strlen(), 'n' => Expr::count()])->groupBy('len'),
     'subselect-field' => fn() => Person::select(
         fn($p) => ['hobby' => $p->hobby, 'f' => $p->friends->select(fn($f) => ['name' => $f->name])],
     )->groupBy('hobby'),
@@ -26,14 +26,14 @@ return [
     'mixed-aggregate' => fn() => Metric::select(fn($m) => ['c' => $m->count, 'x' => $m->score->max()->plus($m->rating->abs())])->groupBy('c'),
     'after-for' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->for(entity('p1'))->groupBy('hobby'),
     'after-one' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->one()->groupBy('hobby'),
-    'after-order' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->orderBy('name')->groupBy('hobby'),
+    'after-order' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->orderBy(fn($p) => $p->name)->groupBy('hobby'),
     'after-preload' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])
         ->preload('bestFriend', PersonCard::class)
         ->groupBy('hobby'),
     'aggregate-where' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])
-        ->where(fn($p) => $p->friends->count()->gt(1))
+        ->where(fn($p) => $p->friends->size()->gt(1))
         ->groupBy('hobby'),
     'order-unknown' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->groupBy('hobby')->orderBy('nope'),
-    'having-unknown' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->groupBy('hobby')->having('nope', '>', 1),
+    'having-unknown' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->groupBy('hobby')->having('nope', fn($nope) => $nope->gt(1)),
     'having-not-a-condition' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->groupBy('hobby')->having('n', fn() => true),
 ];

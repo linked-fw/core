@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Meta\LiteralType;
-use Linked\Node;
+use Linked\NodeReference;
 
 /**
  * A literal of which the shape does not say the datatype. It has the methods of all of them.
  *
- * @extends LiteralExpression<scalar|\DateTimeInterface|Node>
+ * @extends LiteralExpression<scalar|\DateTimeInterface|NodeReference>
  */
 final class AnyExpression extends LiteralExpression
 {

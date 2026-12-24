@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Linked\Tests\Fixtures;
 
+use Linked\Attribute\LinkedProperty;
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
 use Linked\Node;
-use Linked\NodeKind;
+use Linked\Ontology\Shacl;
+use Linked\Ontology\Xsd;
 use Linked\Shape;
 
 enum Colour: string
@@ -26,48 +28,48 @@ class Declared extends Shape
     /** Not a property of the shape: it has no attribute. */
     public ?string $plain;
 
-    #[Property(path: 'ex:string')]
+    #[LiteralProperty(path: 'ex:string')]
     public string $string;
 
-    #[Property(path: 'ex:code', required: false, pattern: '^[a-z]+$', maxLength: 9)]
+    #[LiteralProperty(path: 'ex:code', required: false, pattern: '^[a-z]+$', maxLength: 9)]
     public string $code;
 
-    #[Property(path: 'ex:integer')]
+    #[LiteralProperty(path: 'ex:integer')]
     public ?int $integer;
 
-    #[Property(path: 'ex:decimal', datatype: Datatype::Decimal)]
+    #[LiteralProperty(path: 'ex:decimal', datatype: Xsd::decimal)]
     public ?float $decimal;
 
-    #[Property(path: 'ex:double')]
+    #[LiteralProperty(path: 'ex:double')]
     public ?float $double;
 
-    #[Property(path: 'ex:boolean')]
+    #[LiteralProperty(path: 'ex:boolean')]
     public ?bool $boolean;
 
-    #[Property(path: 'ex:when')]
+    #[LiteralProperty(path: 'ex:when')]
     public ?\DateTimeInterface $when;
 
-    #[Property(path: 'ex:colour')]
+    #[LiteralProperty(path: 'ex:colour')]
     public ?Colour $colour;
 
-    #[Property(path: 'ex:self')]
+    #[ObjectProperty(path: 'ex:self')]
     public ?self $self;
 
-    #[Property(path: 'ex:node')]
+    #[ObjectProperty(path: 'ex:node')]
     public ?Node $node;
 
     /** @var list<string> */
-    #[Property(path: 'ex:tags', datatype: Datatype::String, required: true)]
+    #[LiteralProperty(path: 'ex:tags', datatype: Xsd::string, required: true)]
     public array $tags;
 
-    #[Property(path: 'ex:renamed', label: 'and-more')]
+    #[LiteralProperty(path: 'ex:renamed', label: 'and-more')]
     public ?string $renamed;
 
     /** @var list<Node|string> one literal or node */
-    #[Property(path: 'ex:mixed', nodeKind: NodeKind::IriOrLiteral, maxCount: 1)]
+    #[LinkedProperty(path: 'ex:mixed', nodeKind: Shacl::IRIOrLiteral, maxCount: 1)]
     public array $mixed;
 
     /** @var list<Node|string> */
-    #[Property(path: 'ex:mixedMany', nodeKind: NodeKind::BlankNodeOrLiteral)]
+    #[LinkedProperty(path: 'ex:mixedMany', nodeKind: Shacl::BlankNodeOrLiteral)]
     public array $mixedMany;
 }

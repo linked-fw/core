@@ -5,30 +5,29 @@ declare(strict_types=1);
 namespace Linked\Tests\Fixtures\People;
 
 use Linked\Attribute\LinkedShape;
-use Linked\Attribute\Property;
-use Linked\Datatype;
-use Linked\Node;
+use Linked\Attribute\LiteralProperty;
+use Linked\Ontology\Xsd;
 use Linked\Shape;
 
-#[LinkedShape(targetClass: Vocabulary::TYPES . 'Metric')]
+#[LinkedShape(targetClass: Types::Metric)]
 final class Metric extends Shape
 {
-    #[Property(path: new Node(Vocabulary::PROPS . 'metricScore'), datatype: Datatype::Decimal)]
+    #[LiteralProperty(path: Props::metricScore, datatype: Xsd::decimal)]
     public ?float $score;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'metricRating'))]
+    #[LiteralProperty(path: Props::metricRating)]
     public ?float $rating;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'metricViews'), datatype: Datatype::Long)]
+    #[LiteralProperty(path: Props::metricViews, datatype: Xsd::long)]
     public ?int $views;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'metricCount'))]
+    #[LiteralProperty(path: Props::metricCount)]
     public ?int $count;
 
-    #[Property(path: new Node(Vocabulary::PROPS . 'metricJoinedOn'), datatype: Datatype::Date)]
+    #[LiteralProperty(path: Props::metricJoinedOn, datatype: Xsd::date)]
     public ?\DateTimeImmutable $joinedOn;
 
     /** @var list<float> */
-    #[Property(path: new Node(Vocabulary::PROPS . 'metricScores'), datatype: Datatype::Decimal)]
+    #[LiteralProperty(path: Props::metricScores, datatype: Xsd::decimal)]
     public array $scores;
 }

@@ -26,24 +26,17 @@ use Linked\Shape;
 final class Fields
 {
     /**
-     * @param list<mixed> $given closures, field sets, names, and lists of names
+     * @param \Closure|FieldSet<covariant Shape>|array<mixed> $given a closure, a field set, or names
      *
      * @return list<Field>
      */
-    public static function from(array $given, NodeShape $shape): array
+    public static function from(\Closure|FieldSet|array $given, NodeShape $shape): array
     {
-        $fields = [];
-        foreach ($given as $item) {
-            array_push($fields, ...match (true) {
-                $item instanceof \Closure => self::ofResult($item(new One(new Path(), $shape))),
-                $item instanceof FieldSet => $item->fields(),
-                \is_string($item) => [Members::path($shape, $item)->toField()],
-                \is_array($item) => self::ofNames($item, $shape),
-                default => throw new QueryException(\sprintf('select() takes a closure, names or a field set; it got %s.', get_debug_type($item))),
-            });
-        }
-
-        return self::refuseSameNames($fields, $shape);
+        return self::refuseSameNames(match (true) {
+            $given instanceof \Closure => self::ofResult($given(new One(new Path(), $shape))),
+            $given instanceof FieldSet => $given->fields(),
+            default => self::ofNames($given, $shape),
+        }, $shape);
     }
 
     /**
@@ -111,7 +104,7 @@ final class Fields
             return array_values(array_map(self::one(...), array_filter($result, static fn(mixed $item) => $item !== null)));
         }
         if (\array_key_exists(0, $result)) {
-            throw new QueryException("Some fields of this selection have a name and some have none. Name them all, or none: fn (\$p) => ['name' => \$p->name, 'friends' => \$p->friends->count()].");
+            throw new QueryException("Some fields of this selection have a name and some have none. Name them all, or none: fn (\$p) => ['name' => \$p->name, 'friends' => \$p->friends->size()].");
         }
         $fields = [];
         if (\array_key_exists('', $result)) {
@@ -132,7 +125,7 @@ final class Fields
             $item instanceof Selectable => $item->toField(),
             $item instanceof QuantifierCondition => throw new QueryException('A condition on related nodes (some, every, none, or equals on many) cannot be selected; it belongs in where().'),
             $item === null => throw new QueryException('The closure of select() returned nothing. Return what to select: fn ($p) => [$p->name, $p->friends].'),
-            \is_string($item) => throw new QueryException(\sprintf('The closure of select() returned the text "%s". Return $p->%1$s, or use select(\'%1$s\').', $item)),
+            \is_string($item) => throw new QueryException(\sprintf('The closure of select() returned the text "%s". Return $p->%1$s.', $item)),
             \is_array($item) => throw new QueryException('A list inside a selection means nothing. To select of related nodes, write $p->friends->select(fn ($f) => […]).'),
             default => throw new QueryException(\sprintf('%s cannot be selected.', get_debug_type($item))),
         };
@@ -150,7 +143,13 @@ final class Fields
         $fields = [];
         foreach ($names as $key => $item) {
             if (\is_int($key)) {
-                array_push($fields, ...($item instanceof \Closure ? throw new QueryException('A closure stands alone in select(), not in an array.') : self::from([$item], $shape)));
+                array_push($fields, ...match (true) {
+                    $item instanceof FieldSet => $item->fields(),
+                    \is_string($item) => [Members::path($shape, $item)->toField()],
+                    \is_array($item) => self::ofNames($item, $shape),
+                    $item instanceof \Closure => throw new QueryException('A closure stands alone, not in an array: it can return a list itself.'),
+                    default => throw new QueryException(\sprintf('Fields are given as names or field sets; this list has %s.', get_debug_type($item))),
+                });
                 continue;
             }
             $relation = Members::path($shape, $key);
@@ -180,24 +179,17 @@ final class Fields
     }
 
     /** @return list<Value> paths and computed values */
-    public static function sortKeys(mixed $given, NodeShape $shape): array
+    public static function sortKeys(\Closure $given, NodeShape $shape): array
     {
-        $isClosure = $given instanceof \Closure;
-        if ($isClosure) {
-            $given = $given(new One(new Path(), $shape));
-        }
+        $keys = $given(new One(new Path(), $shape));
 
-        return array_map(static function (mixed $key) use ($shape, $isClosure): Value {
-            if (\is_string($key) && !$isClosure) {
-                $key = Members::path($shape, $key);
-            }
-
+        return array_map(static function (mixed $key): Value {
             $value = $key instanceof Operand && $key instanceof Selectable ? $key->toValue() : null;
 
             return $value !== null && !$value instanceof ContextId ? $value : throw new QueryException(\sprintf(
                 'orderBy() sorts by properties and computed values: fn ($p) => $p->name. It got %s.',
                 \is_string($key) ? '"' . $key . '"' : get_debug_type($key),
             ));
-        }, \is_array($given) ? array_values($given) : [$given]);
+        }, \is_array($keys) ? array_values($keys) : [$keys]);
     }
 }

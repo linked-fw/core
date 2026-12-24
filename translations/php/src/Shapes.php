@@ -120,7 +120,7 @@ final class Shapes
             } elseif ($token->is(\T_CLASS) && $next?->is(\T_STRING) === true && ($tokens[$index - 1] ?? null)?->is(\T_DOUBLE_COLON) !== true) {
                 $classes[] = $namespace . $next->text;
             } elseif ($token->is([\T_STRING, \T_NAME_QUALIFIED, \T_NAME_FULLY_QUALIFIED])) {
-                $isOfShapes = $isOfShapes || preg_match('/(^|\\\\)(LinkedShape|Property|Disallow)$/D', $token->text) === 1;
+                $isOfShapes = $isOfShapes || preg_match('/(^|\\\\)(LinkedShape|LiteralProperty|ObjectProperty|LinkedProperty|DisallowProperty)$/D', $token->text) === 1;
             }
         }
 
@@ -232,9 +232,9 @@ final class Shapes
      *
      * @return list<NodeShape>
      */
-    public static function describing(string|Node $targetClass): array
+    public static function describing(string|NodeReference $targetClass): array
     {
-        $iri = $targetClass instanceof Node ? $targetClass->id : Prefixes::resolve($targetClass);
+        $iri = $targetClass instanceof NodeReference ? $targetClass->iri() : Prefix::toFull($targetClass);
         $matches = array_filter(self::all(), static fn(NodeShape $shape) => $shape->targetClass === $iri);
 
         return self::sorted(array_filter(

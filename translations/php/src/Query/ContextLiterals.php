@@ -7,7 +7,7 @@ namespace Linked\Query;
 use Linked\Model\ContextId;
 use Linked\Model\Operation;
 use Linked\Model\Value;
-use Linked\Node;
+use Linked\NodeReference;
 
 /** The literals of a property of a context that has many. */
 final class ContextLiterals implements Operand
@@ -18,7 +18,7 @@ final class ContextLiterals implements Operand
     public function __construct(private readonly ContextId $context) {}
 
     /** Whether one of them is the given value. */
-    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand|null $value): BooleanExpression
+    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression(new Operation('=', [$this->context, Values::besideComputed($value, 'equals() on ' . $this->describe())]));
     }

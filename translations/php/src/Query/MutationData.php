@@ -6,9 +6,9 @@ namespace Linked\Query;
 
 use Linked\Clear;
 use Linked\Exception\QueryException;
-use Linked\ListOf;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
+use Linked\Meta\ValueKind;
 use Linked\Model\Cleared;
 use Linked\Model\ContextId;
 use Linked\Model\Count;
@@ -19,8 +19,8 @@ use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Model\SetChange;
 use Linked\Model\Value;
-use Linked\Node;
 use Linked\NodeDescription;
+use Linked\NodeReference;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -71,7 +71,7 @@ final class MutationData
     {
         return match (true) {
             \is_string($id) => $id,
-            $id instanceof Node => $id->id,
+            $id instanceof NodeReference => $id->iri(),
             default => throw new QueryException(\sprintf('An id is an IRI, not %s.', get_debug_type($id))),
         };
     }
@@ -215,16 +215,16 @@ final class MutationData
         foreach ($value as $member) {
             $item = \is_array($member) || $member === null ? null : self::item($member, $property);
             $fits = match ($property->list) {
-                ListOf::Literals => $item instanceof Literal,
-                ListOf::Nodes => $item instanceof NodeId,
+                ValueKind::Literals => $item instanceof Literal,
+                ValueKind::Nodes => $item instanceof NodeId,
                 default => $item instanceof Literal || $item instanceof NodeId,
             };
             $items[] = $fits && $item !== null ? $item : throw new QueryException(\sprintf(
                 'A member of the list %s must be %s, not %s.',
                 $property->describe(),
                 match ($property->list) {
-                    ListOf::Literals => 'a literal',
-                    ListOf::Nodes => 'a node, like new Node(\'https://…\')',
+                    ValueKind::Literals => 'a literal',
+                    ValueKind::Nodes => 'a node, like new Node(\'https://…\')',
                     default => 'a literal or a node',
                 },
                 get_debug_type($member),

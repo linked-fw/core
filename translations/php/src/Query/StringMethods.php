@@ -6,12 +6,12 @@ namespace Linked\Query;
 
 use Linked\Exception\QueryException;
 use Linked\Model\Operation;
-use Linked\Node;
+use Linked\NodeReference;
 
 /** @internal */
 trait StringMethods
 {
-    public function concat(string|int|float|bool|\DateTimeInterface|\BackedEnum|Node|Operand ...$others): StringExpression
+    public function concat(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand ...$others): StringExpression
     {
         return new StringExpression($this->operation('CONCAT', 'concat', ...$others));
     }
@@ -69,20 +69,20 @@ trait StringMethods
         return new BooleanExpression($this->operation('REGEX', 'matches', $pattern, ...$this->flags('matches', $flags)));
     }
 
-    public function upper(): StringExpression
+    public function ucase(): StringExpression
     {
-        return new StringExpression($this->operation('UCASE', 'upper'));
+        return new StringExpression($this->operation('UCASE', 'ucase'));
     }
 
-    public function lower(): StringExpression
+    public function lcase(): StringExpression
     {
-        return new StringExpression($this->operation('LCASE', 'lower'));
+        return new StringExpression($this->operation('LCASE', 'lcase'));
     }
 
     /** The number of characters. */
-    public function length(): NumberExpression
+    public function strlen(): NumberExpression
     {
-        return new NumberExpression($this->operation('STRLEN', 'length'));
+        return new NumberExpression($this->operation('STRLEN', 'strlen'));
     }
 
     public function encodeForUri(): StringExpression

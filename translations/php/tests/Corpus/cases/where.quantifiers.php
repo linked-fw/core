@@ -8,35 +8,35 @@ use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\People\Person;
 
 return [
-    'some' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->name->equals('Moa'))),
-    'every' => fn() => Person::select('name')->where(fn($p) => $p->friends->every(fn($f) => $f->name->equals('Moa'))),
-    'none' => fn() => Person::select('name')->where(fn($p) => $p->friends->none(fn($f) => $f->hobby->equals('Chess'))),
-    'some-and' => fn() => Person::select('name')->where(
+    'some' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->name->equals('Moa'))),
+    'every' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->every(fn($f) => $f->name->equals('Moa'))),
+    'none' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->none(fn($f) => $f->hobby->equals('Chess'))),
+    'some-and' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->friends->some(fn($f) => $f->name->equals('Moa')->and($f->hobby->equals('Go'))),
     ),
-    'every-or' => fn() => Person::select('name')->where(
+    'every-or' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->friends->every(fn($f) => $f->name->equals('Moa')->or($f->name->equals('Jinx'))),
     ),
-    'nested-path' => fn() => Person::select('name')->where(fn($p) => $p->bestFriend->friends->some(fn($f) => $f->name->equals('Moa'))),
-    'set-of-set' => fn() => Person::select('name')->where(fn($p) => $p->friends->friends->some(fn($f) => $f->name->equals('Moa'))),
-    'member-path' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->bestFriend->name->equals('Moa'))),
-    'member-itself' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->equals(entity('p2')))),
-    'member-one-of' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->oneOf([entity('p2'), entity('p3')]))),
-    'member-defined' => fn() => Person::select('name')->where(fn($p) => $p->friends->every(fn($f) => $f->hobby->isDefined())),
-    'comparison' => fn() => Person::select('name')->where(
+    'nested-path' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->bestFriend->friends->some(fn($f) => $f->name->equals('Moa'))),
+    'set-of-set' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->friends->some(fn($f) => $f->name->equals('Moa'))),
+    'member-path' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->bestFriend->name->equals('Moa'))),
+    'member-itself' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->equals(entity('p2')))),
+    'member-one-of' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->oneOf([entity('p2'), entity('p3')]))),
+    'member-defined' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->every(fn($f) => $f->hobby->isDefined())),
+    'comparison' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->friends->some(fn($f) => $f->birthDate->lt(new DateTimeImmutable('2000-01-01 UTC'))),
     ),
-    'outer-path' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->name->equals($p->bestFriend->name))),
-    'two-of-the-member' => fn() => Person::select('name')->where(
+    'outer-path' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->name->equals($p->bestFriend->name))),
+    'two-of-the-member' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->friends->some(fn($f) => $f->name->equals('Moa')->and($f->name->equals($f->hobby))),
     ),
-    'some-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->hobby->equals('Chess'))->not()),
-    'none-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->none(fn($f) => $f->hobby->equals('Chess'))->not()),
-    'every-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->every(fn($f) => $f->hobby->equals('Chess'))->not()),
-    'some-of-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->hobby->equals('Chess')->not())),
-    'none-of-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->none(fn($f) => $f->hobby->equals('Chess')->not())),
-    'every-of-not' => fn() => Person::select('name')->where(fn($p) => $p->friends->every(fn($f) => $f->hobby->equals('Chess')->not())),
-    'untyped-relation' => fn() => Article::select('title')->where(fn($a) => $a->sources->some(fn($s) => $s->label->equals('Archive'))),
-    'untyped-relation-none' => fn() => Article::select('title')->where(fn($a) => $a->sources->none(fn($s) => $s->label->equals('Archive'))),
-    'in-expression' => fn() => Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->name->length()->gt(3))),
+    'some-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->hobby->equals('Chess'))->not()),
+    'none-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->none(fn($f) => $f->hobby->equals('Chess'))->not()),
+    'every-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->every(fn($f) => $f->hobby->equals('Chess'))->not()),
+    'some-of-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->hobby->equals('Chess')->not())),
+    'none-of-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->none(fn($f) => $f->hobby->equals('Chess')->not())),
+    'every-of-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->every(fn($f) => $f->hobby->equals('Chess')->not())),
+    'untyped-relation' => fn() => Article::select(fn($p) => $p->title)->where(fn($a) => $a->sources->some(fn($s) => $s->label->equals('Archive'))),
+    'untyped-relation-none' => fn() => Article::select(fn($p) => $p->title)->where(fn($a) => $a->sources->none(fn($s) => $s->label->equals('Archive'))),
+    'in-expression' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->name->strlen()->gt(3))),
 ];

@@ -10,5 +10,5 @@ return [
     'relation-defined' => fn() => Person::select(fn($p) => ['x' => $p->bestFriend->isDefined(), 'y' => $p->bestFriend->isNotDefined()]),
     'default' => fn() => Person::select(fn($p) => ['x' => $p->hobby->defaultTo('none')]),
     'default-path' => fn() => Person::select(fn($p) => ['x' => $p->hobby->defaultTo($p->name)]),
-    'default-where' => fn() => Person::select('name')->where(fn($p) => $p->hobby->defaultTo('none')->equals('none')),
+    'default-where' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->hobby->defaultTo('none')->equals('none')),
 ];
