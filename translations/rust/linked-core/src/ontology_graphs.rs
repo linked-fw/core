@@ -329,11 +329,12 @@ impl OntologyGraphSync {
             let files: Vec<_> = ontologies.iter().flat_map(|ontology| ontology.data()).collect();
             let texts: Vec<_> = files.iter().map(|file| &*file.text).collect();
             let hash = sha256::hex(format!("linked-ontology-sync/2\n{}", texts.join("\n")).as_bytes());
-            // The shapes of a package know its root when that is not the usual one.
-            let graph = match registry.package_shapes(name).first() {
-                Some(shape) => format!("{}/graph/ontology", shape.package_iri),
-                None => OntologyGraph::iri_for(name).into(),
+            // Where the graph with the shapes of the package is.
+            let package = match registry.package_shapes(name).first() {
+                Some(shape) => shape.package_iri.clone(),
+                None => ontologies[0].package_iri(),
             };
+            let graph = format!("{package}/graph/ontology");
             if let Some(other) = loaded.packages.iter().find(|known| known.graph == graph) {
                 return Err(Error::shape(format!(
                     "The packages \"{}\" and \"{name}\" both have the graph <{graph}>: each sync would replace the \

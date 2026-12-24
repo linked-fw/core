@@ -2,8 +2,8 @@ const DEFAULT_BASE: &str = "https://linked.cm/";
 
 /// The package a shape belongs to. Its name decides the IRIs of its shapes.
 ///
-/// A shape uses the name of its cargo package unless it says otherwise. To give all shapes of a
-/// project one other name or a root of their own, declare a constant and name it:
+/// A shape or an ontology belongs to the package that [`package!`](crate::package!) names for the whole
+/// crate, and to its cargo package without that. One declaration can say otherwise:
 ///
 /// ```
 /// use linked_core::{prelude::*, Package};
@@ -36,6 +36,10 @@ impl<'a> Package<'a> {
         Package { name: self.name, base }
     }
 
+    pub(crate) const fn base(&self) -> &'a str {
+        self.base
+    }
+
     /// The name as given.
     pub const fn name(&self) -> &'a str {
         self.name
@@ -54,6 +58,64 @@ impl<'a> Package<'a> {
     /// The IRI of a shape of the package: `{base}shape/{package}/{name}`.
     pub fn shape_iri(&self, name: &str) -> String {
         format!("{}shape/{}/{}", self.base, self.slug(), name)
+    }
+}
+
+/// Names the package that the shapes and ontologies of this crate belong to, when it is not the cargo
+/// package. It stands once, in the root of the crate: `main.rs` or `lib.rs`.
+///
+/// Give it the name, or a [`Package`](crate::Package) with a root of its own for the IRIs. A single
+/// declaration can still say otherwise, with `#[shape(package = …)]` or `#[ontology(package = …)]`.
+///
+/// ```
+/// use linked_core::prelude::*;
+///
+/// linked_core::package!("acme-shop");
+///
+/// linked_core::ontology! {
+///     mod shop = "https://acme.example.org/ont/" { Order, number }
+/// }
+///
+/// #[derive(Shape)]
+/// #[shape(target_class = shop::Order)]
+/// struct Order {
+///     #[property(path = shop::number)]
+///     number: String,
+/// }
+///
+/// # fn main() {
+/// assert_eq!(Order::shape().id(), "https://linked.cm/shape/acme-shop/Order");
+/// assert_eq!(shop::ONTOLOGY.package(), "acme-shop");
+/// # }
+/// ```
+// The crate that names its package is the one that calls this.
+#[allow(clippy::crate_in_macro_def)]
+#[macro_export]
+macro_rules! package {
+    ($name:literal) => {
+        $crate::package!($crate::Package::new($name));
+    };
+    ($package:expr) => {
+        #[doc(hidden)]
+        #[allow(dead_code)]
+        const LINKED_PACKAGE: ::core::option::Option<$crate::Package<'static>> =
+            ::core::option::Option::Some($package);
+        // Elsewhere than in the root it would count for nothing.
+        const _: ::core::option::Option<$crate::Package<'static>> = crate::LINKED_PACKAGE;
+    };
+}
+
+/// What a declaration finds when its crate has no `package!`.
+pub mod no_package {
+    #[allow(missing_docs)]
+    pub const LINKED_PACKAGE: Option<super::Package<'static>> = None;
+}
+
+/// The package of the crate, or the one of cargo.
+pub const fn package(of_crate: Option<Package<'static>>, of_cargo: &'static str) -> Package<'static> {
+    match of_crate {
+        Some(package) => package,
+        None => Package::new(of_cargo),
     }
 }
 

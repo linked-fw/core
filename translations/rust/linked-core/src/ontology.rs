@@ -3,6 +3,7 @@ use std::sync::{LazyLock, PoisonError, RwLock};
 
 use crate::error::{Error, Result};
 use crate::iri::Iri;
+use crate::package::Package;
 use crate::prefix::is_prefix;
 
 type Text = Cow<'static, str>;
@@ -13,6 +14,7 @@ type Text = Cow<'static, str>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ontology {
     package: Text,
+    package_base: Text,
     name: Text,
     namespace: Text,
     suggested_prefix: Option<Text>,
@@ -40,7 +42,7 @@ impl DataFile {
 impl Ontology {
     #[doc(hidden)]
     pub const fn of(
-        package: &'static str,
+        package: Package<'static>,
         name: &'static str,
         namespace: &'static str,
         suggested_prefix: Option<&'static str>,
@@ -48,7 +50,8 @@ impl Ontology {
         data: &'static [DataFile],
     ) -> Self {
         Ontology {
-            package: Cow::Borrowed(package),
+            package: Cow::Borrowed(package.name()),
+            package_base: Cow::Borrowed(package.base()),
             name: Cow::Borrowed(name),
             namespace: Cow::Borrowed(namespace),
             suggested_prefix: match suggested_prefix {
@@ -62,9 +65,15 @@ impl Ontology {
 
     /// An ontology that is known only when the program runs. One that is known before is declared
     /// with [`ontology!`](crate::ontology!).
-    pub fn new(package: impl Into<String>, name: impl Into<String>, namespace: impl Into<String>) -> Self {
+    pub fn new<'a>(
+        package: impl Into<Package<'a>>,
+        name: impl Into<String>,
+        namespace: impl Into<String>,
+    ) -> Self {
+        let package = package.into();
         Ontology {
-            package: Cow::Owned(package.into()),
+            package: Cow::Owned(package.name().to_owned()),
+            package_base: Cow::Owned(package.base().to_owned()),
             name: Cow::Owned(name.into()),
             namespace: Cow::Owned(namespace.into()),
             suggested_prefix: None,
@@ -99,6 +108,12 @@ impl Ontology {
     /// The package that brings the ontology.
     pub fn package(&self) -> &str {
         &self.package
+    }
+
+    /// The IRI of the package.
+    #[cfg(feature = "ontology-sync")]
+    pub(crate) fn package_iri(&self) -> String {
+        Package::new(&self.package).base_uri(&self.package_base).iri()
     }
 
     /// Its name, unique in the package.

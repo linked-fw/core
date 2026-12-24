@@ -8,7 +8,7 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{braced, Attribute, Error, Ident, LitStr, Result, Token, Visibility};
 
-use crate::attributes::{as_text, settings, unknown};
+use crate::attributes::{as_text, crate_package, settings, unknown};
 
 pub struct Ontology {
     attributes: Vec<Attribute>,
@@ -121,7 +121,7 @@ impl Ontology {
         const KEYS: [&str; 5] = ["name", "package", "suggested_prefix", "data", "crate"];
         let Ontology { attributes, vis, module, namespace, terms } = self;
         let mut krate = quote!(::linked_core);
-        let mut package = quote!(::core::env!("CARGO_PKG_NAME"));
+        let mut package = None;
         let mut name = module.unraw().to_string();
         let mut name_span = module.span();
         let mut prefix = quote!(::core::option::Option::None);
@@ -134,8 +134,7 @@ impl Ontology {
                     name_span = setting.value()?.span();
                 }
                 "package" => {
-                    let value = setting.text()?;
-                    package = quote!(#value);
+                    package = Some(setting.value()?.clone());
                 }
                 "crate" => {
                     let value = setting.value()?;
@@ -170,6 +169,11 @@ impl Ontology {
                 ),
             ));
         }
+        let package = match package {
+            None => crate_package(&krate),
+            Some(name) if as_text(&name).is_some() => quote!(#krate::Package::new(#name)),
+            Some(package) => quote!(#package),
+        };
         let base = namespace.value();
         if base.is_empty() {
             return Err(Error::new(namespace.span(), "an ontology needs a namespace"));

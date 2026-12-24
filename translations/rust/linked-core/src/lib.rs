@@ -176,6 +176,7 @@ pub mod __private {
     pub use crate::handle::Trail;
     pub use crate::meta::{FieldSpec, PropertyDef, ShapeDef, ShapeMeta, ValueSpec};
     pub use crate::package::Package;
+    pub use crate::package::{no_package, package};
     pub use crate::selection::structured;
     pub use std::sync::OnceLock;
 

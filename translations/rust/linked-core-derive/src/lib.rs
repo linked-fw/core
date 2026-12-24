@@ -28,7 +28,7 @@ use syn::{parse_macro_input, DeriveInput};
 /// | `target_class = schema::Person` | the class of the nodes |
 /// | `extends = Person` | takes over the properties of another shape |
 /// | `name = "…"` | the name of the shape, when it is not the name of the struct |
-/// | `package = …` | a package name or a `Package`; the cargo package unless given |
+/// | `package = …` | a package name or a `Package`; that of the crate unless given, see `linked_core::package!` |
 /// | `description = "…"` | what the shape is about |
 /// | `closed`, `ignored_properties = [schema::url]` | no other properties, but for these |
 /// | `dependent` | the nodes live and die with the node that contains them |
@@ -105,7 +105,7 @@ pub fn derive_shape(input: TokenStream) -> TokenStream {
 /// | Key in `#[ontology(…)]` | Meaning |
 /// | --- | --- |
 /// | `name = "…"` | its name in the package, when it is not the name of the module |
-/// | `package = "…"` | the package, when it is not the cargo package |
+/// | `package = …` | a package name, or a constant `Package` with its path from the root, `crate::ACME`; that of the crate unless given, see `linked_core::package!` |
 /// | `suggested_prefix = "…"` | the prefix it proposes; nothing loads it by itself |
 /// | `data = ["…"]` | files with its data in Turtle, relative to this file; they become part of the program |
 /// | `crate = path::to` | where `linked_core` is, when it was renamed |

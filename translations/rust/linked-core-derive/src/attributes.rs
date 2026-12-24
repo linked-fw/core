@@ -1,3 +1,5 @@
+use proc_macro2::TokenStream;
+use quote::quote;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
@@ -82,4 +84,25 @@ pub fn settings(attributes: &[Attribute], name: &str) -> Result<Vec<Setting>> {
 
 pub fn unknown(key: &Ident, known: &[&str]) -> Error {
     Error::new(key.span(), format!("unknown key `{key}`; expected one of: {}", known.join(", ")))
+}
+
+/// The package of a declaration that names none: that of the crate, as `package!` says it, or the cargo
+/// package.
+///
+/// A name that is not in the inner block is looked for in the outer one, where it is always there.
+pub fn crate_package(krate: &TokenStream) -> TokenStream {
+    quote! {
+        #krate::__private::package(
+            {
+                #[allow(unused_imports)]
+                use #krate::__private::no_package::*;
+                {
+                    #[allow(unused_imports)]
+                    use crate::*;
+                    LINKED_PACKAGE
+                }
+            },
+            ::core::env!("CARGO_PKG_NAME"),
+        )
+    }
 }

@@ -4,7 +4,7 @@ use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::{Attribute, Data, DeriveInput, Error, Expr, Field, Fields, Ident, Result};
 
-use crate::attributes::{as_text, settings, unknown, Setting};
+use crate::attributes::{as_text, crate_package, settings, unknown, Setting};
 use crate::{methods, path};
 
 pub fn shape(input: &DeriveInput) -> Result<TokenStream> {
@@ -55,7 +55,7 @@ impl ShapeOptions {
         ];
         let mut options = ShapeOptions {
             name: input.ident.unraw().to_string(),
-            package: quote!(::core::env!("CARGO_PKG_NAME")),
+            package: TokenStream::new(),
             parent: TokenStream::new(),
             krate: quote!(::linked_core),
             graph: false,
@@ -99,6 +99,9 @@ impl ShapeOptions {
                 "graph" => options.graph = setting.flag()?,
                 _ => return Err(unknown(key, &KEYS)),
             }
+        }
+        if options.package.is_empty() {
+            options.package = crate_package(&options.krate);
         }
         if options.parent.is_empty() {
             let krate = &options.krate;
