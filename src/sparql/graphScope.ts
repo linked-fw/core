@@ -23,7 +23,7 @@
  *   `VALUES`. A subject's data lives in exactly one graph, so the graph variable is per subject
  *   and the same in every block of that subject (in OPTIONAL, MINUS, UNION, sub-select and EXISTS
  *   patterns too): an OPTIONAL block of a bound subject joins on its graph. The node of a query
- *   context may be of any shape, so it gets one for each property that is read of it.
+ *   context may be of any shape, so it gets one for each value that is read of it.
  *
  * Measured on Jena (10 of 100 graphs, ~1M quads): `FROM NAMED` with a graph variable per subject
  * returns exactly the expected rows with inference working inside each graph, at close to the
@@ -504,15 +504,15 @@ function isTypeCheck(triple: SparqlTriple): boolean {
 const isContext = (term: SparqlTerm): boolean => term.kind === 'iri' && term.context === true;
 
 /**
- * What is read in one graph: a subject, or one property of a query context's node, whose shape is not
- * known, so that each of its properties may stand in another graph.
+ * What is read in one graph: a subject, or one value of a query context's node. Its shape is not known,
+ * so each of its values may stand in another graph; a triple read twice into one variable is one value.
  */
-function subjectKey({subject: term, predicate}: SparqlTriple): string {
+function subjectKey({subject: term, predicate, object}: SparqlTriple): string {
   switch (term.kind) {
     case 'variable':
       return `?${term.name}`;
     case 'iri':
-      return isContext(term) ? `@<${term.value}> ${JSON.stringify(predicate)}` : `<${term.value}>`;
+      return isContext(term) ? `@<${term.value}> ${JSON.stringify([predicate, object])}` : `<${term.value}>`;
     case 'blank':
       return `_:${term.label}`;
     default:

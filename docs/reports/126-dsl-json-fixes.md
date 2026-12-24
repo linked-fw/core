@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 178 suites passed, 19 skipped; 3202 tests passed, 630 skipped, 0 failed (`main`: 162 and
+- `npm test`: 178 suites passed, 19 skipped; 3205 tests passed, 630 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -320,6 +320,10 @@ Numbered as in the review. Each has a test that failed before.
 - From the review of that fix: all properties of one query context shared one graph variable, so of two in different graphs only one was
   found. An update computed from both deleted the old value and wrote nothing; a select, a delete and a `minus` by both matched nobody. The
   variable is per property now. A query with one property of a context keeps its SPARQL.
+- From the pull request review of that: with nickname A of a context in one graph and B in another, `equals('A').and(equals('B').not())`
+  held, because the `NOT EXISTS` looked in the graph where the first comparison had found A. An update or delete then reached the wrong
+  nodes. The graph variable is now per value that is read; a value read twice under one variable is still one. 28,000 random queries
+  and writes with the values of two contexts in one graph and spread over three give the same answers in oxigraph, and 750 in Jena.
 - The same review: a group without a key and a group whose key is `urn:linked:no-key` shared a join key. The join also compares whether there
   is a key; with 4,000 groups this costs nothing measurable. A computed value in `@list` or `@add` is refused with a message that says so.
 - Computed updates were then compared with plain JavaScript on random routed stores (19,000 on oxigraph, 1,050 on Jena): one to three
