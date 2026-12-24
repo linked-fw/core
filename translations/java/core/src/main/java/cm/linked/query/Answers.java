@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.Iri;
 import cm.linked.Prefix;
 import cm.linked.Ref;
 import cm.linked.UnknownPrefixException;
@@ -48,6 +49,13 @@ final class Answers {
 
     private Answers() {}
 
+    /** Whether the values of a datatype are numbers. */
+    static boolean isNumber(String datatype) {
+        return datatype != null
+                && (WHOLE.contains(datatype)
+                        || Set.of(Xsd.decimal, Xsd.double_, Xsd.float_).contains(datatype));
+    }
+
     /** The rows of a select. */
     static List<Row> rows(Object answer, Columns columns) {
         if (!(answer instanceof List<?> items)) {
@@ -73,17 +81,24 @@ final class Answers {
         String id = target.subject() == null || target.subject().context()
                 ? null
                 : target.subject().value();
-        if (id == null || id.equals(row.id())) {
-            return row;
-        }
-        try {
-            if (!Prefix.toFull(id).equals(row.id())) {
-                throw new AnswerException("id", "the row is about <" + row.id() + ">, and <" + id + "> was asked for.");
-            }
-        } catch (UnknownPrefixException unknown) {
-            return row;
+        return id == null ? row : about(id, row);
+    }
+
+    /** Refuses a row about another node than this one. */
+    static Row about(String id, Row row) {
+        if (!isSame(id, row.id())) {
+            throw new AnswerException("id", "the row is about <" + row.id() + ">, and <" + id + "> was asked for.");
         }
         return row;
+    }
+
+    /** Whether an answer has the id that was asked for, which it may spell out. Of a prefix nobody knows nothing is said. */
+    static boolean isSame(String asked, String answered) {
+        try {
+            return asked.equals(answered) || Prefix.toFull(asked).equals(answered);
+        } catch (UnknownPrefixException unknown) {
+            return true;
+        }
     }
 
     /** The number a count is answered with. */
@@ -133,16 +148,33 @@ final class Answers {
             if (!(entries.get("id") instanceof String text)) {
                 throw new AnswerException("id", "a row has the id of its node, not " + kind(entries.get("id")) + ".");
             }
+            // The answer to a write repeats the ids it was given, whatever they are.
+            if (text.isEmpty() || !columns.echo() && !Iri.isAbsolute(text) && !text.startsWith("_:")) {
+                throw new AnswerException(
+                        field == null ? "id" : field, "a node has an IRI as its id, not " + kind(text) + ".");
+            }
             id = text;
         }
         Map<String, Object> values = new LinkedHashMap<>();
         for (Map.Entry<String, Columns.Column> column : columns.entries()) {
             String key = column.getKey();
             Object entry = entries.get(key);
-            boolean unsaid = entry == null && columns.echo() && columns.many(key);
-            values.put(key, unsaid ? null : read(key, entry, column.getValue()));
+            if (columns.echo() && columns.many(key) && (entry == null || isChange(entry))) {
+                values.put(key, entry == null ? null : changed(key, (Map<?, ?>) entry, column.getValue()));
+            } else {
+                values.put(key, read(key, entry, column.getValue()));
+            }
         }
         return new Row(id, columns, values);
+    }
+
+    private static boolean isChange(Object entry) {
+        return entry instanceof Map<?, ?> both && (both.containsKey("added") || both.containsKey("removed"));
+    }
+
+    private static Changed changed(String field, Map<?, ?> both, Columns.Column column) {
+        return new Changed(
+                (List<?>) read(field, both.get("added"), column), (List<?>) read(field, both.get("removed"), column));
     }
 
     private static Object read(String field, Object value, Columns.Column column) {

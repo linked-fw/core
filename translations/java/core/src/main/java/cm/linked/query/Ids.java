@@ -3,6 +3,7 @@ package cm.linked.query;
 import cm.linked.Prefix;
 import cm.linked.Ref;
 import cm.linked.shape.Shape;
+import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.SelectModel.NodeId;
 
 /** Reads the ids that queries are given. */
@@ -37,6 +38,19 @@ final class Ids {
             return Ref.of(node.id());
         }
         return value instanceof Row row ? Ref.of(row.id()) : value;
+    }
+
+    /**
+     * Refuses a node of an answer that has another shape than one that is wanted, as neither extends the other. Of a
+     * reference nobody knows the shape.
+     */
+    static void checkShape(ShapeDefinition wanted, Object node, String what) {
+        ShapeDefinition known =
+                node instanceof RowView view ? view.$row().shape() : node instanceof Row row ? row.shape() : null;
+        if (wanted != null && known != null && !known.isOrExtends(wanted) && !wanted.isOrExtends(known)) {
+            throw new IllegalArgumentException(what + " takes nodes of " + wanted.name() + ", and this one was read as "
+                    + known.name() + ". If it is both, use Ref.of(its id).");
+        }
     }
 
     static NodeReference reference(NodeReference node) {

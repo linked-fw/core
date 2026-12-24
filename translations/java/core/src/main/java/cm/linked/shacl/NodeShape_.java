@@ -20,6 +20,7 @@ import cm.linked.query.NodeSetPath;
 import cm.linked.query.NodeValue;
 import cm.linked.query.Route;
 import cm.linked.query.Row;
+import cm.linked.query.RowView;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import cm.linked.query.ShapeType;
@@ -61,7 +62,8 @@ public final class NodeShape_ {
                         .contains())
                 .property(PropertyDefinition.literal("description")
                         .path("http://www.w3.org/2000/01/rdf-schema#comment")
-                        .single())
+                        .single()
+                        .text())
                 .property(PropertyDefinition.relation("type")
                         .path("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
                         .single()
@@ -116,7 +118,8 @@ public final class NodeShape_ {
                         .nodeKind(NodeKind.BLANK_NODE_OR_IRI))
                 .property(PropertyDefinition.literal("name")
                         .path("http://www.w3.org/ns/shacl#name")
-                        .single())
+                        .single()
+                        .text())
                 .property(PropertyDefinition.relation("targetSubjectsOf")
                         .path("http://www.w3.org/ns/shacl#targetSubjectsOf")
                         .valueShape(() -> cm.linked.shape.Shape_.SHAPE.definition()))
@@ -125,7 +128,8 @@ public final class NodeShape_ {
                         .single()
                         .inferredDatatype("http://www.w3.org/2001/XMLSchema#boolean"))
                 .property(PropertyDefinition.literal("message")
-                        .path("http://www.w3.org/ns/shacl#message"))
+                        .path("http://www.w3.org/ns/shacl#message")
+                        .text())
                 .property(PropertyDefinition.relation("severity")
                         .path("http://www.w3.org/ns/shacl#severity")
                         .valueShape(() -> cm.linked.shape.Shape_.SHAPE.definition())
@@ -1006,7 +1010,7 @@ public final class NodeShape_ {
         }
     }
 
-    private record Result(Row $row) implements cm.linked.shacl.NodeShape {
+    private record Result(Row $row) implements cm.linked.shacl.NodeShape, RowView {
 
         @Override
         public String id() {

@@ -14,25 +14,28 @@ public class RemoteDatasetException extends RuntimeException {
     private final int status;
     private final String code;
     private final String detail;
+    private final boolean sent;
 
     RemoteDatasetException(String message, String url, int status, String code) {
-        this(message, url, status, code, null);
+        this(message, url, status, code, null, true);
     }
 
-    RemoteDatasetException(String message, String url, int status, String code, String detail) {
+    RemoteDatasetException(String message, String url, int status, String code, String detail, boolean sent) {
         super(message);
         this.url = url;
         this.status = status;
         this.code = code;
         this.detail = detail;
+        this.sent = sent;
     }
 
     /**
      * Whether what was asked may have been done all the same: the request was sent, and no answer of the server itself
-     * came back. Read a write back before you repeat it.
+     * came back. Read a write back before you repeat it. It is false when nobody took the connection, as nothing was sent
+     * then.
      */
     public boolean mayHaveBeenDone() {
-        return status == 0 || (status >= 200 && status < 300) || isGateway(status);
+        return sent && (status == 0 || (status >= 200 && status < 300) || isGateway(status));
     }
 
     /** Whether something in front of the server gives this status when it got no answer in time. */

@@ -7,6 +7,7 @@ import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.Shape;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.Shape_;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.ParameterizedType;
@@ -65,6 +66,9 @@ abstract class RowType<T> {
 
         static <T> AsShape<T> of(Class<T> type, Columns columns) {
             ShapeDefinition shape = columns.shape();
+            if (shape != null && !shape.canBe(type)) {
+                throw notThis(type, shape);
+            }
             // A shape made at run time has no interface, but one it extends may have.
             while (shape != null && !shape.hasResult()) {
                 shape = shape.parent();
@@ -105,10 +109,14 @@ abstract class RowType<T> {
         T read(Row row) {
             Object result = shape.result(row);
             if (!type.isInstance(result)) {
-                throw new IllegalArgumentException("A row of " + shape.name() + " is no " + type.getSimpleName()
-                        + ". Read it with as(Row.class), or as a record.");
+                throw notThis(type, shape);
             }
             return type.cast(result);
+        }
+
+        private static IllegalArgumentException notThis(Class<?> type, ShapeDefinition shape) {
+            return new IllegalArgumentException("A row of " + shape.name() + " is no " + type.getSimpleName()
+                    + ". Read it with as(Row.class), or as a record.");
         }
     }
 
@@ -177,6 +185,22 @@ abstract class RowType<T> {
                         + (several
                                 ? " is one value, but there can be several: use a List or a Set."
                                 : " is a collection, but there is one value at most."));
+            }
+            if (!Values.canBe(column, component.type())) {
+                throw new IllegalArgumentException("The component '" + name + "' of the record " + type.getSimpleName()
+                        + " is of type " + component.type().getSimpleName() + ", but the select gives "
+                        + Values.describe(column) + " there.");
+            } else if (component.type().isPrimitive()
+                    && column instanceof Columns.Values values
+                    && !values.isRequired()) {
+                throw new IllegalArgumentException("The component '" + name + "' of the record " + type.getSimpleName()
+                        + " is of type " + component.type()
+                        + ", which has no way to say that there is no value, and the "
+                        + "shape does not require one. Use "
+                        + MethodType.methodType(component.type())
+                                .wrap()
+                                .returnType()
+                                .getSimpleName() + " or an Optional.");
             }
             boolean typed = component.type().isRecord() || Shape.class.isAssignableFrom(component.type());
             if (typed && column instanceof Nodes nodes) {

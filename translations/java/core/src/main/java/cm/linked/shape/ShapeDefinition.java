@@ -110,6 +110,18 @@ public final class ShapeDefinition implements ShapeSource {
         return result != null;
     }
 
+    /** Whether a row can be given as this interface: that of the shape or one it extends. True when that is not known. */
+    public boolean canBe(Class<?> type) {
+        if (declaredBy == null) {
+            return true;
+        }
+        try {
+            return type.isAssignableFrom(Class.forName(declaredBy, false, type.getClassLoader()));
+        } catch (ClassNotFoundException | LinkageError nested) {
+            return true;
+        }
+    }
+
     /**
      * A row of an answer as the interface of the shape.
      *

@@ -19,6 +19,7 @@ import cm.linked.query.NumberPath;
 import cm.linked.query.NumberSetPath;
 import cm.linked.query.Route;
 import cm.linked.query.Row;
+import cm.linked.query.RowView;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import cm.linked.query.ShapeType;
@@ -55,7 +56,8 @@ public final class PropertyGroup_ {
                 .declaredBy("cm.linked.shacl.PropertyGroup")
                 .property(PropertyDefinition.literal("description")
                         .path("http://www.w3.org/2000/01/rdf-schema#comment")
-                        .single())
+                        .single()
+                        .text())
                 .property(PropertyDefinition.literal("order")
                         .path("http://www.w3.org/ns/shacl#order")
                         .single()
@@ -330,7 +332,7 @@ public final class PropertyGroup_ {
         }
     }
 
-    private record Result(Row $row) implements cm.linked.shacl.PropertyGroup {
+    private record Result(Row $row) implements cm.linked.shacl.PropertyGroup, RowView {
 
         @Override
         public String id() {

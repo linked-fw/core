@@ -1,7 +1,11 @@
 package cm.linked.query;
 
+import cm.linked.shape.Shape;
+import cm.linked.shape.ShapeDefinition;
 import cm.linked.storage.LinkedStorage;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,6 +43,50 @@ public final class Row implements NodeReference {
             throw new IllegalStateException("This row is a group of nodes, so it has no id.");
         }
         return id;
+    }
+
+    /**
+     * The row behind a node of an answer, such as a {@code Person}.
+     *
+     * @throws IllegalArgumentException for a node that did not come from an answer
+     */
+    public static Row of(Shape node) {
+        if (node instanceof RowView view) {
+            return view.$row();
+        }
+        throw new IllegalArgumentException("Only a node of an answer has a row.");
+    }
+
+    /** The shape that was read, or {@code null} for a node of which only the id is known. */
+    ShapeDefinition shape() {
+        return columns.shape();
+    }
+
+    /**
+     * The row as plain maps and lists, for code that writes JSON or a template: {@code id}, unless it is a group, and what
+     * was selected. Dates and numbers stay as they are.
+     */
+    public Map<String, Object> toMap() {
+        Map<String, Object> plain = new LinkedHashMap<>();
+        if (id != null) {
+            plain.put("id", id);
+        }
+        values.forEach((key, value) -> plain.put(key, plain(value)));
+        return plain;
+    }
+
+    private static Object plain(Object value) {
+        if (value instanceof Row row) {
+            return row.toMap();
+        } else if (value instanceof List<?> many) {
+            return new ArrayList<>(many.stream().map(Row::plain).toList());
+        } else if (value instanceof Changed changed) {
+            Map<String, Object> both = new LinkedHashMap<>();
+            both.put("added", plain(changed.added()));
+            both.put("removed", plain(changed.removed()));
+            return both;
+        }
+        return value;
     }
 
     /** The names of what was selected. */
@@ -92,12 +140,15 @@ public final class Row implements NodeReference {
         return Values.set(key, several(key), type);
     }
 
-    /** Only the answer to a write has {@code null} for a property with several values. */
+    /** Only the answer to a write has something else than a list for a property with several values. */
     private Object several(String key) {
         Object value = get(key);
-        if (value == null && columns.many(key)) {
-            throw new IllegalStateException("The answer to a write does not say what '" + key + "' holds after values "
-                    + "were added or removed. Read the node to know.");
+        if (value instanceof Changed || value == null && columns.many(key)) {
+            throw new IllegalStateException("The answer to a write does not say what '" + key + "' holds now, as "
+                    + (value == null
+                            ? "it was cleared or computed"
+                            : "nodes were added or removed: get(\"" + key + "\") has those")
+                    + ". Read the node to know.");
         }
         return value;
     }

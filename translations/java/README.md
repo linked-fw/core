@@ -272,7 +272,8 @@ public class Main {
 `mvn compile` builds it. The server that `DATA_URL` names must know the shapes: [Shapes as data](#shapes-as-data). All
 other code on this page needs these imports, which an editor finds: `cm.linked.*`, `cm.linked.query.*`,
 `cm.linked.shape.*`, `cm.linked.storage.*`, `cm.linked.ontology.*`, and as `import static` `cm.linked.query.Linked.*`,
-`cm.linked.query.Expr.*` and `cm.linked.query.Order.*`.
+`cm.linked.query.Expr.*` and `cm.linked.query.Order.*`. A build with `-Xlint:all -Werror` also needs `-Xlint:-processing`:
+the compiler warns there about every annotation that no processor claims.
 
 ## Ontologies
 
@@ -374,7 +375,8 @@ annotations lists what each Java type means and all other options.
 A shape that is not found is an error at its first query, in two setups:
 
 - **A `module-info.java`** needs `requires cm.linked.core;` and, for each shape, `provides
-  cm.linked.shape.ShapeProvider with com.acme.crm.Person_.Provider;`.
+  cm.linked.shape.ShapeProvider with com.acme.crm.Person_.Provider;`. A package with records for rows needs `opens
+  com.acme.crm to cm.linked.core;` too.
 - **Jars merged into one** must merge the services files too: the `ServicesResourceTransformer` of the Shade plugin.
 
 ## Where the data is
@@ -444,11 +446,16 @@ RemoteDataset forUsers = RemoteDataset.builder("https://data.acme.example")
         .build();
 ```
 
-A `RemoteDataset` sends a request once and follows no redirect. Neither the token nor what `headers` gave is in a message
-or a log.
+`headers` runs for every request on the thread that called `exec` or `execAsync`, so it can read a `ThreadLocal` with the
+user of the request. A `RemoteDataset` sends a request once and follows no redirect. Neither the token nor what `headers`
+gave is in a message or a log. Make one for a server and keep it; `close()` ends it.
+
+**`execAsync` holds no thread** while a `RemoteDataset` waits. Another dataset gets one of at most 64 threads, which know no
+`ThreadLocal` of yours. On virtual threads, call `exec()`.
 
 **Another store** implements `Dataset`: `readQuery`, `createQuery`, `updateQuery` and `deleteQuery` get the query, whose
-`toJson()` is what to run, and answer with what `Dataset.parse(json)` gives.
+`toJson()` is what to run, and answer with what `Dataset.parse(json)` gives. One that only wraps another should pass on
+`withoutWaiting()` as well, or its `execAsync` takes a thread.
 
 ### When it goes wrong
 
@@ -457,8 +464,8 @@ or a log.
 | `RemoteDatasetUnreachableException` | No answer, or half of one. |
 | `RemoteDatasetUnauthorizedException` | The server does not know you (401) or does not allow it (403). |
 | `RemoteDatasetException` | The server refuses the query. `status()`, `code()` and `detail()` say why. |
-| any of these, with `mayHaveBeenDone()` | The request was sent and no answer of the server itself came back. **A write may have been carried out**: read it back before you repeat it. |
-| `AnswerException` | The answer does not fit the query. `field()` names what is wrong. An answer that is missing is never read as an empty one. |
+| any of these, with `mayHaveBeenDone()` | The request was sent and no answer of the server itself came back. **A write may have been carried out**: read it back before you repeat it. When the connection was refused it is `false`. |
+| `AnswerException` | The answer does not fit the query. `field()` names what is wrong. An answer that is missing is never read as an empty one, and one to a write must be about the nodes that you asked for. After a write it does not mean that nothing was written. |
 
 **What a data server does differently** from a store you own:
 
@@ -466,7 +473,7 @@ or a log.
 - `update(…).forId(id)` of a node that does not exist answers with a row all the same.
 - `deleteWhere` and `deleteAll` do not know how many nodes they deleted: the `count()` of their result is 0, whatever they did.
 - Grouped queries and `min` and `max` depend on the store behind the server, which answers 501 when it has none of it.
-- `ShapeSync` cannot store shapes through it (400): see [Shapes as data](#shapes-as-data).
+- `ShapeSync` cannot store shapes one by one through it (400). `ShapeGraphSync` can: see [Shapes as data](#shapes-as-data).
 
 ### Transactions
 
@@ -484,7 +491,10 @@ with a transaction of its own.
 - **Do not forget `tx`.** `exec()` inside the block is not part of the transaction. The log warns about it when it is on the
   same thread.
 - **In a dataset without transactions the queries run at once** and stay, also when a later one fails. A warning says so
-  the first time. Whether a server has them is what its `ping` says.
+  the first time, and after a rollback `state()` is `FAILED`, not `ROLLED_BACK`, when a write stayed. Whether a server has
+  them is what its `ping` says.
+- **A transaction inside another is one of its own**: it stays when the outer one rolls back. The log warns about it. Pass
+  `tx` along instead.
 - When a commit gets no answer of the server itself, `state()` is `UNKNOWN`, and `commit()` says so: all of it was written, or nothing. Read it
   back before you do it again.
 - **A thread that is interrupted** rolls back: its query, or its commit, fails and the rollback is still sent. A query that
@@ -515,9 +525,13 @@ record Card(String id, String name, int friends) {}
 List<Card> cards = Person_.select(p -> fields(p.name, p.knows().size().as("friends"))).as(Card.class).exec();
 ```
 
+**For JSON**, such as the answer of a web controller, use a record, or `Row.of(person).toMap()`, which has what was selected.
+A row itself is a proxy, which Jackson and Gson cannot write.
+
 A record component can be `Optional<String>` where a value can be missing. Dates are `LocalDate`, `Instant`,
 `OffsetDateTime` or `ZonedDateTime`, as the shape says. **A `LocalDate` is that day in every time zone.** A number that
-does not fit its type is an error, and a decimal stays exact.
+does not fit its type is an error, and a decimal stays exact. The types of a record are checked before the query is sent too: an
+`int` for a value that can be missing is refused.
 
 ## Query examples
 
@@ -620,6 +634,8 @@ Person_.select(p -> p.knows()).where(p -> p.name.eq("Semmy")).where(p -> p.age.g
 ```java
 long total = Person_.count().exec();                                       // how many people
 Person_.select().where(p -> p.name.eq("Semmy")).count();
+boolean known = Person_.exists("https://acme.example/moa").exec();         // is it a person?
+boolean any = Ask.forNode(ref("https://acme.example/moa")).exec();         // is there anything about it?
 Person_.select(p -> fields(p.name, p.knows().size().as("friends")));       // how many each of them knows
 ```
 
@@ -762,6 +778,16 @@ var card = Person_.select(p -> fields(p.name, p.hobby));
 Person_.select(p -> fields(p.hobby, p.bestFriend().preloadFor(card)));
 ```
 
+#### Field sets
+
+What to select, as a value. The names can come from elsewhere, such as the columns that a user chose.
+
+```java
+FieldSet shown = FieldSet.of(Person_.SHAPE, "name", "bestFriend.name");
+Person_.select(shown.add("hobby").remove("name"));
+Person_.select(FieldSet.merge(shown, FieldSet.of(Person_.SHAPE, "age")));
+```
+
 #### Create
 
 ```java
@@ -781,8 +807,11 @@ Person_.update(p -> p.addKnows(ref("https://acme.example/jinx")).removeKnows(ref
 Person_.upsert(p -> p.name("Moa")).forId("https://acme.example/moa");
 ```
 
-`old` reads the present values. Setting `null` clears a property, as `unsetHobby()` does; a required one only with
-`forceUnset("name")`.
+`old` reads the present values. `unsetHobby()` clears a property, and so does a variable that is `null`; a literal `null`
+does not compile where a value and an expression would both fit. A required one is cleared only with `forceUnset("name")`.
+
+What was added and removed comes back too, from `exec()`: `(Changed) Row.of(row).get("knows")` has the lists `added()` and
+`removed()`.
 
 #### Delete
 
@@ -856,34 +885,42 @@ shapes.subShapes(Person_.SHAPE);
 String turtle = new ShapeTurtle().prefix("schema", Schema.NAMESPACE).write(Person_.SHAPE, Employee_.SHAPE);
 ```
 
-`ShapeSync` stores them in a dataset that your application owns, each with a hash, so that the next sync only writes what changed. It gives a task
-for each shape to write. **It cannot write through a data server**, which lets no client replace a stored shape and answers
-400. A sync of whole shape graphs, which a server does take, is not in this library yet. Run them in turn, or side by side with `CompletableFuture`.
+**`ShapeGraphSync` tells your datasets which shapes there are**, also through a data server. Each package has a graph of its
+own, which is replaced as a whole when one of its shapes changed. Run it when the application starts; a second run writes
+nothing.
 
 ```java
-ShapeSync sync = ShapeSync.to(dataset);
-sync.all().forEach(Runnable::run);
-sync.one(Person_.SHAPE).run();
-CompletableFuture.allOf(sync.all().stream().map(CompletableFuture::runAsync).toArray(CompletableFuture[]::new)).join();
+ShapeGraphSync sync = new ShapeGraphSync();
+sync.runRouted().orThrow();                               // each package where LinkedStorage keeps its shapes
+sync.packages("@acme/crm").run(dataset);                  // one package in one dataset
+sync.routes().packages().forEach((name, datasets) -> System.out.println(name + " goes to " + datasets));
 ```
 
-Stored shapes that are not registered stay. `sync.orphans(ShapeSync.OrphanScope.OWNED_NAMESPACES)` deletes those in
-the namespaces of your packages, and `ALL` every one. **Both delete data**: "not registered" only means that this
-application did not load the shape. Use the first when every shape of your packages is on the class path, the second
-only for the one application that writes to the dataset, with all shapes loaded. `ALL` is refused when no shapes but
-those of the library are registered, as it would delete every other one.
+- **Have every shape of a package on the class path.** One that is not loaded is gone from the graph after the sync, also
+  when another application uses it.
+- `runRouted()` goes on after a dataset that fails; `orThrow()` throws at the end, and `failed()` names each. A package
+  whose shapes moved to another dataset is dropped from the default one, unless you say `keepMoved()`.
+- `appGraph("https://acme.example/graph/shapes")` also writes the rules that a part has one owner. They depend on all
+  shapes together, so they go into a graph of the application.
+- `dropUnregistered()` drops the graphs of packages that are not registered here. **This deletes data**: it is for the one
+  application that writes to the dataset.
+- The variable `LINKED_SHAPE_GRAPH` says which graphs: `package` for one each, `default` for the default graph, or the IRI
+  of one graph for all. In code: `GraphTargets.set(…)`.
 
-To see what a sync covers before it runs, look at the shapes and at the tasks. `all()` only reads; a task writes when it
-runs.
+**One by one.** `ShapeSync` stores the shapes in the default graph of a dataset that your application owns. It gives a task
+for each shape that changed. **It cannot write through a data server**, which lets no client replace a stored shape.
+`ShapeGraphSync` does the same in a dataset without graph queries.
 
 ```java
-ShapeRegistry.global().all().forEach(shape -> System.out.println(shape.id()));
-ShapeSync owned = ShapeSync.to(dataset).orphans(ShapeSync.OrphanScope.OWNED_NAMESPACES);
-owned.all().forEach(task -> System.out.println(task.shape()));
+ShapeSync one = ShapeSync.to(dataset);
+one.all().forEach(task -> System.out.println(task.shape()));     // only reads
+one.all().forEach(Runnable::run);
+one.one(Person_.SHAPE).run();
 ```
 
-A sync reads rows from the dataset, so its answer to a select must be
-JSON: `[{"id": "…", "shapeHash": "…"}]`.
+Stored shapes that are not registered stay. `orphans(ShapeSync.OrphanScope.OWNED_NAMESPACES)` deletes those in the
+namespaces of your packages, and `ALL` every one. **Both delete data**: use the first when every shape of your packages is
+on the class path, the second only for the one application that writes to the dataset.
 
 ## Work on the library
 

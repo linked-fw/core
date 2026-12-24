@@ -219,6 +219,8 @@ final class DataRules {
                             + "description of one.");
         } else if (!(value instanceof Ref) && property.datatype() != null && !fitsDatatype(property, value)) {
             report(at, label + "takes " + expected(property.datatype()) + "; got " + describe(value) + ".");
+        } else if (property.isText() && !(value instanceof String)) {
+            report(at, label + "takes a string; got " + describe(value) + ".");
         } else {
             checkLimits(property, value, label, at);
         }

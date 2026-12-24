@@ -1,6 +1,8 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.ontology.Xsd;
+import cm.linked.shape.Shape;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -26,7 +28,56 @@ final class Values {
             float.class, Float.class,
             double.class, Double.class);
 
+    private static final Set<String> DATES = Set.of(Xsd.date, Xsd.dateTime);
+
     private Values() {}
+
+    /** Whether what a select gives can be of this type. A number may still not fit, which only the answer shows. */
+    static boolean canBe(Columns.Column column, Class<?> type) {
+        Class<?> wanted = BOXES.getOrDefault(type, type);
+        if (column instanceof Columns.Nodes) {
+            return wanted.isAssignableFrom(Row.class)
+                    || wanted == Ref.class
+                    || wanted.isRecord()
+                    || Shape.class.isAssignableFrom(wanted);
+        }
+        String datatype = Xsd.integer;
+        if (column instanceof Columns.Computed computed) {
+            datatype = computed.datatype();
+        } else if (column instanceof Columns.Values values) {
+            datatype =
+                    values.property().isText() ? Xsd.string : values.property().datatype();
+        }
+        if (Answers.isNumber(datatype)) {
+            return wanted.isAssignableFrom(Integer.class)
+                    || wanted == BigInteger.class
+                    || wanted == BigDecimal.class
+                    || BOXES.containsValue(wanted) && wanted != Boolean.class;
+        } else if (Xsd.boolean_.equals(datatype)) {
+            return wanted.isAssignableFrom(Boolean.class);
+        } else if (Xsd.string.equals(datatype)) {
+            return wanted.isAssignableFrom(String.class);
+        } else if (datatype != null && DATES.contains(datatype)) {
+            return wanted.isAssignableFrom(Instant.class)
+                    || wanted.isAssignableFrom(LocalDate.class)
+                    || wanted == OffsetDateTime.class
+                    || wanted == ZonedDateTime.class;
+        }
+        return true;
+    }
+
+    /** What a select gives there, for a message. */
+    static String describe(Columns.Column column) {
+        if (column instanceof Columns.Nodes) {
+            return "a node";
+        } else if (column instanceof Columns.Size) {
+            return "a number";
+        }
+        String datatype = column instanceof Columns.Values values
+                ? values.property().isText() ? Xsd.string : values.property().datatype()
+                : ((Columns.Computed) column).datatype();
+        return "a value of datatype " + datatype.replace(Xsd.NAMESPACE, "xsd:");
+    }
 
     static <T> List<T> list(String key, Object value, Class<T> type) {
         List<?> values = value instanceof List<?> many ? many : value == null ? List.of() : List.of(value);

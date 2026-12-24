@@ -16,6 +16,7 @@ import cm.linked.query.NodeSetPath;
 import cm.linked.query.NodeValue;
 import cm.linked.query.Route;
 import cm.linked.query.Row;
+import cm.linked.query.RowView;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import cm.linked.query.ShapeType;
@@ -401,7 +402,7 @@ public final class PathNode_ {
         }
     }
 
-    private record Result(Row $row) implements cm.linked.shacl.PathNode {
+    private record Result(Row $row) implements cm.linked.shacl.PathNode, RowView {
 
         @Override
         public String id() {

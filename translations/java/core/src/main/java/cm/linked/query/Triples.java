@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 /**
@@ -114,6 +115,16 @@ public final class Triples extends Query<List<Triple>> {
             }
         }
         return List.copyOf(triples);
+    }
+
+    @Override
+    CompletableFuture<List<Triple>> startAnywhere() {
+        return onAnotherThread(this::exec);
+    }
+
+    @Override
+    boolean canStart(Dataset dataset) {
+        return false;
     }
 
     @Override

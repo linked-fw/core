@@ -3,6 +3,7 @@ package cm.linked.conformance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import cm.linked.processor.Compiler;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,6 +38,76 @@ class FeaturesTest {
     void listsTheFeaturesOfTheContract() throws IOException {
         List<String> features = Contract.read("features.json").get("features").findValuesAsText("id");
         assertEquals(features, List.copyOf(rows().keySet()));
+    }
+
+    /** What the names in the examples stand for. */
+    private static final String START =
+            """
+            package examples;
+
+            import static cm.linked.query.Expr.*;
+            import static cm.linked.query.Linked.*;
+            import static cm.linked.query.Order.*;
+
+            import cm.linked.*;
+            import cm.linked.fixtures.notes.*;
+            import cm.linked.fixtures.people.*;
+            import cm.linked.graph.*;
+            import cm.linked.query.*;
+            import cm.linked.shacl.*;
+            import cm.linked.shape.*;
+            import cm.linked.storage.*;
+            import java.util.*;
+
+            abstract class Examples {
+                static final Ref ref = Ref.of("https://acme.example/moa");
+                static final Ref a = ref;
+                static final Ref b = Ref.of("https://acme.example/jinx");
+                static final String id = "https://acme.example/moa";
+                static final String iri = id;
+                static final String json = "[]";
+                static final String name = "main";
+                static final List<Ref> list = List.of(a, b);
+                static final Fragment card = Person_.select(p -> p.hobby);
+                static final FieldSet names = FieldSet.of(Person_.SHAPE, "name");
+                static final FieldSet hobbies = FieldSet.of(Person_.SHAPE, "hobby");
+                static final GraphContent turtle = GraphContent.turtle("");
+                static final GraphContent content = turtle;
+                static final ShapeRegistry registry = ShapeRegistry.global();
+                static final ShapeDefinition shape = Person_.SHAPE.definition();
+                abstract Dataset dataset();
+                static void show(Object value) {}
+            """;
+
+    /** Whole expressions: a call on a generated model, on a class of the library, or on the person of a query. */
+    @Test
+    void showsCodeThatCompiles() throws IOException {
+        Pattern code = Pattern.compile("`([^`]+)`");
+        Pattern whole = Pattern.compile("(new )?[A-Z]\\w*[.(].*\\)|(registry|shape|content)\\..*\\)");
+        StringBuilder all = new StringBuilder(START);
+        int found = 0;
+        for (Map.Entry<String, Row> row : rows().entrySet()) {
+            // In a table a declaration stands between the others: those of shapes are covered by the README.
+            if (row.getKey().startsWith("shape.")) {
+                continue;
+            }
+            Matcher example = code.matcher(row.getValue().example);
+            while (example.find()) {
+                String text = example.group(1).replace("(dataset)", "(dataset())");
+                boolean statement = text.endsWith("run()") || text.endsWith("Runnable::run)");
+                if (text.startsWith("p.") && text.endsWith(")")) {
+                    all.append("void e%d() { show(Person_.select(p -> { show(%s); return p.name; })); }\n"
+                            .formatted(found++, text));
+                } else if (whole.matcher(text).matches()) {
+                    all.append((statement ? "void e%d() { %s; }\n" : "void e%d() { show(%s); }\n")
+                            .formatted(found++, text));
+                }
+            }
+        }
+        assertTrue(found > 55, "Only " + found);
+        assertEquals(
+                List.of(),
+                Compiler.compile(Map.of("examples.Examples", all + "}\n")).errors());
     }
 
     /** The corpus test fails on a case without a query, so a feature with cases is done or that test is red. */

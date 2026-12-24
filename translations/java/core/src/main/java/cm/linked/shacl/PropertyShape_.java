@@ -25,6 +25,7 @@ import cm.linked.query.NumberPath;
 import cm.linked.query.NumberSetPath;
 import cm.linked.query.Route;
 import cm.linked.query.Row;
+import cm.linked.query.RowView;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import cm.linked.query.ShapeType;
@@ -86,10 +87,12 @@ public final class PropertyShape_ {
                         .inferredDatatype("http://www.w3.org/2001/XMLSchema#integer"))
                 .property(PropertyDefinition.literal("name")
                         .path("http://www.w3.org/ns/shacl#name")
-                        .single())
+                        .single()
+                        .text())
                 .property(PropertyDefinition.literal("description")
                         .path("http://www.w3.org/ns/shacl#description")
-                        .single())
+                        .single()
+                        .text())
                 .property(PropertyDefinition.relation("class")
                         .path("http://www.w3.org/ns/shacl#class")
                         .valueShape(() -> cm.linked.shape.Shape_.SHAPE.definition())
@@ -181,7 +184,8 @@ public final class PropertyShape_ {
                         .single()
                         .inferredDatatype("http://www.w3.org/2001/XMLSchema#boolean"))
                 .property(PropertyDefinition.literal("message")
-                        .path("http://www.w3.org/ns/shacl#message"))
+                        .path("http://www.w3.org/ns/shacl#message")
+                        .text())
                 .property(PropertyDefinition.relation("severity")
                         .path("http://www.w3.org/ns/shacl#severity")
                         .valueShape(() -> cm.linked.shape.Shape_.SHAPE.definition())
@@ -767,7 +771,12 @@ public final class PropertyShape_ {
         }
 
         /** Sets {@code maxCount}. */
-        public Data maxCount(Number value) {
+        public Data maxCount(Integer value) {
+            return set("maxCount", value);
+        }
+
+        /** Sets {@code maxCount}. */
+        public Data maxCount(long value) {
             return set("maxCount", value);
         }
 
@@ -782,7 +791,12 @@ public final class PropertyShape_ {
         }
 
         /** Sets {@code minCount}. */
-        public Data minCount(Number value) {
+        public Data minCount(Integer value) {
+            return set("minCount", value);
+        }
+
+        /** Sets {@code minCount}. */
+        public Data minCount(long value) {
             return set("minCount", value);
         }
 
@@ -977,7 +991,12 @@ public final class PropertyShape_ {
         }
 
         /** Sets {@code minLength}. */
-        public Data minLength(Number value) {
+        public Data minLength(Integer value) {
+            return set("minLength", value);
+        }
+
+        /** Sets {@code minLength}. */
+        public Data minLength(long value) {
             return set("minLength", value);
         }
 
@@ -992,7 +1011,12 @@ public final class PropertyShape_ {
         }
 
         /** Sets {@code maxLength}. */
-        public Data maxLength(Number value) {
+        public Data maxLength(Integer value) {
+            return set("maxLength", value);
+        }
+
+        /** Sets {@code maxLength}. */
+        public Data maxLength(long value) {
             return set("maxLength", value);
         }
 
@@ -1022,7 +1046,12 @@ public final class PropertyShape_ {
         }
 
         /** Sets {@code order}. */
-        public Data order(Number value) {
+        public Data order(Integer value) {
+            return set("order", value);
+        }
+
+        /** Sets {@code order}. */
+        public Data order(long value) {
             return set("order", value);
         }
 
@@ -1052,7 +1081,12 @@ public final class PropertyShape_ {
         }
 
         /** Sets {@code displayRank}. */
-        public Data displayRank(Number value) {
+        public Data displayRank(Integer value) {
+            return set("displayRank", value);
+        }
+
+        /** Sets {@code displayRank}. */
+        public Data displayRank(long value) {
             return set("displayRank", value);
         }
 
@@ -1112,7 +1146,12 @@ public final class PropertyShape_ {
         }
 
         /** Sets {@code qualifiedMaxCount}. */
-        public Data qualifiedMaxCount(Number value) {
+        public Data qualifiedMaxCount(Integer value) {
+            return set("qualifiedMaxCount", value);
+        }
+
+        /** Sets {@code qualifiedMaxCount}. */
+        public Data qualifiedMaxCount(long value) {
             return set("qualifiedMaxCount", value);
         }
 
@@ -1222,7 +1261,12 @@ public final class PropertyShape_ {
         }
 
         /** Sets {@code qualifiedMinCount}. */
-        public Data qualifiedMinCount(Number value) {
+        public Data qualifiedMinCount(Integer value) {
+            return set("qualifiedMinCount", value);
+        }
+
+        /** Sets {@code qualifiedMinCount}. */
+        public Data qualifiedMinCount(long value) {
             return set("qualifiedMinCount", value);
         }
 
@@ -1327,7 +1371,7 @@ public final class PropertyShape_ {
         }
     }
 
-    private record Result(Row $row) implements cm.linked.shacl.PropertyShape {
+    private record Result(Row $row) implements cm.linked.shacl.PropertyShape, RowView {
 
         @Override
         public String id() {

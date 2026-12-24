@@ -89,7 +89,7 @@ class DatasetsConfigTest {
 
     @Test
     void warnsOfAQueryBesideItsTransaction() {
-        FakeDataset dataset = FakeDataset.answering("{\"deleted\":[],\"count\":0}");
+        FakeDataset dataset = FakeDataset.answering("{\"deleted\":[{\"id\":\"urn:p1\"}],\"count\":1}");
         LinkedStorage.setDefaultDataset(dataset.supporting());
         try {
             List<String> warnings = warnings(() -> LinkedStorage.transaction(tx -> {
@@ -102,6 +102,19 @@ class DatasetsConfigTest {
                     2, warnings.stream().filter(one -> one.contains("exec(tx)")).count(), warnings::toString);
             assertFalse(LinkedStorage.isInTransaction());
             assertEquals(List.of(), warnings(() -> Person_.delete("urn:p1").exec()));
+        } finally {
+            LinkedStorage.setDefaultDataset(null);
+        }
+    }
+
+    @Test
+    void warnsOfATransactionInsideAnother() {
+        LinkedStorage.setDefaultDataset(FakeDataset.answering("null"));
+        try {
+            List<String> warnings =
+                    warnings(() -> LinkedStorage.transaction(tx -> LinkedStorage.transaction(inner -> {})));
+            assertEquals(1, warnings.size(), warnings::toString);
+            assertTrue(warnings.get(0).contains("not part of the one around it"), warnings::toString);
         } finally {
             LinkedStorage.setDefaultDataset(null);
         }

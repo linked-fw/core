@@ -76,6 +76,11 @@ public final class PropertyDefinition {
         return data.datatype;
     }
 
+    /** Whether the values are strings, as the interface of the shape declares, though no datatype says so. */
+    public boolean isText() {
+        return data.text && data.datatype == null;
+    }
+
     /** The least number of values. */
     public Integer minCount() {
         return data.minCount;
@@ -308,6 +313,7 @@ public final class PropertyDefinition {
         boolean statesMaxCount;
         String inferredDatatype;
         boolean inferredSingle;
+        boolean text;
         String valueClass;
         Supplier<ShapeDefinition> valueShape;
         boolean contains;
@@ -360,6 +366,7 @@ public final class PropertyDefinition {
             this.statesMaxCount = other.statesMaxCount;
             this.inferredDatatype = other.inferredDatatype;
             this.inferredSingle = other.inferredSingle;
+            this.text = other.text;
             this.valueClass = other.valueClass;
             this.valueShape = other.valueShape;
             this.contains = other.contains;
@@ -441,6 +448,12 @@ public final class PropertyDefinition {
         /** The datatype to use when none is given, nor inherited with the property this one narrows. */
         public Builder inferredDatatype(String value) {
             this.inferredDatatype = value;
+            return this;
+        }
+
+        /** Says that the values are strings, for a property without a datatype. It is not part of the shape. */
+        public Builder text() {
+            this.text = true;
             return this;
         }
 

@@ -446,6 +446,9 @@ final class ModelWriter {
         String subject = "{@code " + property.label() + "}";
         if (property.type().many() == Many.ONE) {
             setter("Sets " + subject + ".", name + "(" + value + " value)", "set(" + label + ", value)");
+            if (property.type().kind() == ValueType.Kind.NUMBER && wholeType(property) != null) {
+                setter("Sets " + subject + ".", name + "(long value)", "set(" + label + ", value)");
+            }
         } else {
             String all = property.type().many() == Many.LIST
                     ? "Sets the members of the list " + subject + ", in order."
@@ -505,11 +508,24 @@ final class ModelWriter {
         ValueType type = property.type();
         return switch (type.kind()) {
             case STRING -> "String";
-            case NUMBER -> "Number";
+            case NUMBER -> wholeType(property) == null ? "Number" : wholeType(property);
             case BOOLEAN -> "Boolean";
             case DATE -> use(type.javaType());
             case NODE -> type.many() == Many.LIST ? query("NodeReference") : query("NodeValue");
             case LITERAL, ANY -> "Object";
+        };
+    }
+
+    /** The box of a property that is declared as a whole number, so that a fraction does not compile. */
+    private static String wholeType(PropertyModel property) {
+        TypeMirror type = property.method().getReturnType();
+        String member = ValueType.memberOf(type);
+        return switch (member == null ? type.toString() : member) {
+            case "byte", "java.lang.Byte" -> "Byte";
+            case "short", "java.lang.Short" -> "Short";
+            case "int", "java.lang.Integer" -> "Integer";
+            case "long", "java.lang.Long" -> "Long";
+            default -> null;
         };
     }
 
@@ -529,7 +545,7 @@ final class ModelWriter {
     /** What a row is given as: the interface, over the values of the row. */
     private void results() {
         line("");
-        open("private record Result(" + query("Row") + " $row) implements " + result());
+        open("private record Result(" + query("Row") + " $row) implements " + result() + ", " + query("RowView"));
         if (properties.stream().noneMatch(property -> property.member().equals("id"))) {
             line("");
             line("@Override");

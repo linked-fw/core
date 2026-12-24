@@ -104,14 +104,14 @@ public final class ShapeSync {
                     + "path?");
         }
         if (registry == ShapeRegistry.global()) {
-            shapes.forEach(this::checkRelated);
+            registry.checkRelated(shapes);
         }
         shapes.forEach(this::checkGenerated);
         List<Task> tasks = new ArrayList<>();
         if (forced) {
             shapes.forEach(shape -> tasks.add(new Task(shape.id(), () -> write(shape))));
         } else {
-            Map<String, String> stored = storedHashes(shapes);
+            Map<String, String> stored = storedHashes(dataset, shapes);
             // Every hash is computed before anything is written: a shape that cannot be stored stops the sync here.
             for (ShapeDefinition shape : shapes) {
                 if (!ShapeHash.of(shape).equals(stored.get(shape.id()))) {
@@ -125,20 +125,6 @@ public final class ShapeSync {
                             iri -> tasks.add(new Task(iri, () -> dataset.deleteQuery(NodeShape_.delete(Ref.of(iri))))));
         }
         return List.copyOf(tasks);
-    }
-
-    /**
-     * Refuses to sync when a shape that others extend or lead to was not found: then more may be missing, and what is
-     * missing would count as an orphan.
-     */
-    private void checkRelated(ShapeDefinition shape) {
-        if (shape.parent() != null) {
-            registry.checkFound(shape.parent());
-        }
-        shape.properties().stream()
-                .map(PropertyDefinition::valueShape)
-                .filter(Objects::nonNull)
-                .forEach(registry::checkFound);
     }
 
     /** The task to write one shape, if it changed. It reads what is stored when it runs. */
@@ -170,7 +156,8 @@ public final class ShapeSync {
         }
         checkGenerated(shape);
         return new Task(shape.id(), () -> {
-            String stored = forced ? null : storedHashes(List.of(shape)).get(shape.id());
+            String stored =
+                    forced ? null : storedHashes(dataset, List.of(shape)).get(shape.id());
             if (!ShapeHash.of(shape).equals(stored)) {
                 write(shape);
             }
@@ -190,11 +177,15 @@ public final class ShapeSync {
         }
     }
 
-    private Map<String, String> storedHashes(List<ShapeDefinition> shapes) {
+    /** The hashes of those of the shapes that are stored one by one, in the default graph. */
+    static Map<String, String> storedHashes(Dataset dataset, List<ShapeDefinition> shapes) {
+        if (shapes.isEmpty()) {
+            return Map.of();
+        }
         List<Ref> iris = shapes.stream().map(shape -> Ref.of(shape.id())).toList();
         Map<String, String> hashes = new HashMap<>();
         for (NodeShape stored :
-                stored(NodeShape_.select(n -> n.shapeHash).forIds(iris).from(Graphs.default_))) {
+                stored(dataset, NodeShape_.select(n -> n.shapeHash).forIds(iris).from(Graphs.default_))) {
             if (stored.shapeHash() != null) {
                 hashes.put(stored.id(), stored.shapeHash());
             }
@@ -213,7 +204,7 @@ public final class ShapeSync {
                 .map(shape -> namespace(shape.id()))
                 .collect(Collectors.toSet());
         List<String> found = new ArrayList<>();
-        for (NodeShape stored : stored(NodeShape_.select().from(Graphs.default_))) {
+        for (NodeShape stored : stored(dataset, NodeShape_.select().from(Graphs.default_))) {
             String iri = stored.id();
             if (!known.contains(iri) && (orphans == OrphanScope.ALL || own.contains(namespace(iri)))) {
                 found.add(iri);
@@ -223,7 +214,8 @@ public final class ShapeSync {
     }
 
     /** The stored shapes. A dataset that has none may say so with no answer at all: then every shape is written. */
-    private List<NodeShape> stored(Query<List<NodeShape>> query) {
+    /** Rows, where a dataset may answer null when there are none. */
+    static <T> List<T> stored(Dataset dataset, Query<List<T>> query) {
         Object answer = dataset.readQuery(query);
         return answer == null ? List.of() : Internals.read(query, answer);
     }

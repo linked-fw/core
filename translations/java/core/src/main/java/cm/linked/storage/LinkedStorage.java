@@ -140,14 +140,23 @@ public final class LinkedStorage {
     /**
      * Starts a transaction, which ends with {@link Transaction#commit} or {@link Transaction#rollback}. Closing it rolls
      * back what was not committed. {@link #transaction} does that by itself.
+     *
+     * <p>A transaction inside {@link #transaction} is one of its own: it takes effect whatever becomes of the one around
+     * it, and the log warns of it.
      */
     public static Transaction begin() {
+        if (isInTransaction()) {
+            LOG.log(
+                    Level.WARNING,
+                    "A transaction inside LinkedStorage.transaction(…) is not part of the one around it: what it commits "
+                            + "stays when that is rolled back. Pass the outer tx on to have one for both.");
+        }
         return new Transaction();
     }
 
     /**
      * Runs code in a transaction, and commits when it returns. When it throws, or a query of the transaction fails,
-     * everything is rolled back.
+     * everything is rolled back. One inside another is a transaction of its own, see {@link #begin}.
      *
      * <pre>{@code
      * LinkedStorage.transaction(tx -> {
@@ -168,8 +177,8 @@ public final class LinkedStorage {
     /** As {@link #transaction}, for code that gives something back. */
     public static <T> T transactionGet(Function<Transaction, T> code) {
         Integer around = DEPTH.get();
-        DEPTH.set(around == null ? 1 : around + 1);
         try (Transaction transaction = begin()) {
+            DEPTH.set(around == null ? 1 : around + 1);
             T result = code.apply(transaction);
             transaction.finish();
             return result;

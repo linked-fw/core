@@ -48,6 +48,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
 
     /** Whether this node is in the set. */
     public final SetCondition eq(NodeReference node) {
+        Ids.checkShape(route.shape, node, "This comparison");
         Term isNode = new Term.Binary("=", new Term.Path(PropertyPath.SELF), Terms.of(node));
         return new SetCondition(quantifier(PropertyPath.SELF, isNode, false));
     }

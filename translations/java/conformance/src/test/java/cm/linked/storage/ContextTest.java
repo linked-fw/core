@@ -124,7 +124,9 @@ class ContextTest {
                 Map.of(),
                 request.path().endsWith("ping")
                         ? "{\"supports\":[\"transactions\"]}"
-                        : request.path().endsWith("beginTransaction") ? "\"t-1\"" : "{\"id\":\"urn:p1\"}"))) {
+                        : request.path().endsWith("beginTransaction")
+                                ? "\"t-1\""
+                                : request.path().endsWith("commit") ? "null" : "{\"id\":\"urn:p1\"}"))) {
             LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
             LinkedStorage.transaction(tx -> {
                 assertThrows(

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cm.linked.Ref;
+import cm.linked.query.Changed;
 import cm.linked.query.DeleteResult;
 import cm.linked.query.GraphResult;
 import cm.linked.query.Row;
@@ -108,13 +109,19 @@ final class Values {
         } else if (actual instanceof Shape shape) {
             for (String key : names(expected)) {
                 Method method = method(shape, key);
-                if (expected.get(key).isNull() && method.getReturnType() == Set.class) {
+                if ((expected.get(key).isNull() || expected.get(key).has("added"))
+                        && method.getReturnType() == Set.class) {
                     // Not an empty set: the answer to a write does not say what is in it now.
                     assertThrows(IllegalStateException.class, () -> call(method, shape), at + "." + key);
+                    check(expected.get(key), Row.of(shape).get(key), at + "." + key);
                 } else {
                     check(expected.get(key), call(method, shape), at + "." + key);
                 }
             }
+        } else if (actual instanceof Changed changed) {
+            assertEquals(Set.of("added", "removed"), names(expected), at);
+            check(expected.get("added"), changed.added(), at + ".added");
+            check(expected.get("removed"), changed.removed(), at + ".removed");
         } else if (actual instanceof DeleteResult result) {
             assertEquals(Set.of("deleted", "count"), names(expected), at);
             check(expected.get("deleted"), result.deleted(), at + ".deleted");

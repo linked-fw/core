@@ -2,6 +2,7 @@ package cm.linked.query;
 
 import static cm.linked.query.Expr.count;
 import static cm.linked.query.Linked.fields;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -12,9 +13,11 @@ import cm.linked.Ref;
 import cm.linked.fixtures.FakeDataset;
 import cm.linked.fixtures.people.Employee;
 import cm.linked.fixtures.people.Employee_;
+import cm.linked.fixtures.people.Metric;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,7 +28,9 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /** What the rows of an answer are given as. */
 class RowsTest {
@@ -137,13 +142,103 @@ class RowsTest {
         FakeDataset dataset = FakeDataset.answering("[{\"id\":\"urn:m1\",\"count\":null}]");
         var counts = Metric_.select(m -> m.count);
         assertEquals(List.of(new Level(null)), counts.as(Level.class).exec(dataset));
-        String problem = assertThrows(IllegalStateException.class, () -> counts.as(Primitive.class)
+        String problem = assertThrows(IllegalArgumentException.class, () -> counts.as(Primitive.class)
                         .exec(dataset))
                 .getMessage();
-        assertTrue(problem.contains("'count' of <urn:m1> has no value"), problem);
-        assertThrows(AnswerException.class, () -> Person_.select(p -> p.name)
-                .as(Odd.class)
-                .exec(FakeDataset.answering("[{\"id\":\"urn:p1\",\"name\":\"Moa\"}]")));
+        assertTrue(problem.contains("'count'") && problem.contains("Integer or an Optional"), problem);
+    }
+
+    record IntName(int name) {}
+
+    record DatedName(LocalDate name) {}
+
+    record Numbers(Set<Integer> friends) {}
+
+    record TextCount(String count) {}
+
+    record EnumName(Thread.State name) {}
+
+    record DatedBirth(boolean birthDate) {}
+
+    record Free(Object name, Number count) {}
+
+    /** All of these would fail for every row, so nothing is sent. */
+    @Test
+    void refusesAComponentOfAnotherTypeBeforeItSends() {
+        FakeDataset dataset = FakeDataset.answering("[]");
+        List<Query<?>> wrong = List.of(
+                Person_.select(p -> p.name).as(Odd.class),
+                Person_.select(p -> p.name).as(IntName.class),
+                Person_.select(p -> p.name).as(DatedName.class),
+                Person_.select(p -> p.name).as(EnumName.class),
+                Person_.select(p -> p.friends()).as(Numbers.class),
+                Person_.select(p -> p.birthDate).as(DatedBirth.class),
+                Metric_.select(m -> m.count).as(TextCount.class),
+                Person_.select(p -> p.name).as(Metric.class));
+        for (Query<?> query : wrong) {
+            assertThrows(IllegalArgumentException.class, () -> query.exec(dataset), query::toString);
+            assertThrows(
+                    CompletionException.class, () -> query.execAsync(dataset).join());
+        }
+        assertEquals(List.of(), dataset.sent);
+        assertEquals(
+                List.of(new Free("Moa", 5L)),
+                Metric_.select(m -> fields(m.label.as("name"), m.count))
+                        .as(Free.class)
+                        .exec(FakeDataset.answering("[{\"id\":\"urn:m1\",\"name\":\"Moa\",\"count\":5}]")));
+    }
+
+    @Test
+    void refusesARowWithoutARealId() {
+        for (String id : List.of("", "moa", "a b:c")) {
+            String row = "{\"id\":\"" + id + "\",\"name\":\"Moa\"}";
+            assertThrows(AnswerException.class, () -> Person_.select(p -> p.name)
+                    .exec(FakeDataset.answering("[" + row + "]")));
+        }
+        assertEquals(
+                "_:b0",
+                Person_.select(p -> p.name)
+                        .exec(FakeDataset.answering("[{\"id\":\"_:b0\"}]"))
+                        .get(0)
+                        .id());
+    }
+
+    /** What a web framework writes: nothing but maps, lists and plain values. */
+    @Test
+    void becomesPlainMaps() throws Exception {
+        Person moa = Person_.select(p -> fields(p.name, p.friends().name, p.bestFriend()))
+                .exec(FakeDataset.answering("[{\"id\":\"urn:p1\",\"name\":\"Moa\",\"friends\":[{\"id\":\"urn:p2\","
+                        + "\"name\":\"Jinx\"}],\"bestFriend\":null}]"))
+                .get(0);
+        assertEquals(
+                "{\"id\":\"urn:p1\",\"name\":\"Moa\",\"friends\":[{\"id\":\"urn:p2\",\"name\":\"Jinx\"}],"
+                        + "\"bestFriend\":null}",
+                new ObjectMapper().writeValueAsString(Row.of(moa).toMap()));
+        assertThrows(IllegalArgumentException.class, () -> Row.of(null));
+    }
+
+    @Test
+    void refusesANodeOfAnotherShape() {
+        Metric metric = Metric_.select(m -> m.count)
+                .exec(FakeDataset.answering("[{\"id\":\"urn:m1\",\"count\":1}]"))
+                .get(0);
+        List<Executable> wrong = List.of(
+                () -> Person_.data().bestFriend(metric),
+                () -> Person_.data().bestFriend(Row.of(metric)),
+                () -> Person_.data().friends(metric),
+                () -> Person_.data().friends(List.of(metric)),
+                () -> Person_.data().addFriends(metric),
+                () -> Person_.data().removeFriends(metric),
+                () -> Person_.select().where(p -> p.bestFriend().eq(metric)),
+                () -> Person_.select().where(p -> p.eq(metric)),
+                () -> Person_.select().where(p -> p.bestFriend().oneOf(metric)),
+                () -> Person_.select().where(p -> p.friends().eq(metric)));
+        for (Executable one : wrong) {
+            String problem = assertThrows(IllegalArgumentException.class, one).getMessage();
+            assertTrue(problem.contains("Person") && problem.contains("Metric"), problem);
+        }
+        // Nobody knows what a reference leads to.
+        assertDoesNotThrow(() -> Person_.data().bestFriend(Ref.of(metric.id())));
     }
 
     @Test
@@ -151,7 +246,7 @@ class RowsTest {
         FakeDataset dataset = FakeDataset.answering("[{\"id\":\"urn:m1\",\"count\":3000000000}]");
         assertThrows(
                 AnswerException.class,
-                () -> Metric_.select(m -> m.count).as(Primitive.class).exec(dataset));
+                () -> Metric_.select(m -> m.count).as(Level.class).exec(dataset));
     }
 
     /** A row stands for its node, so it can go into the next query. */

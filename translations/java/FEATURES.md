@@ -23,23 +23,23 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape.inheritance` | done | `interface Employee extends Person`, `@Override`, `@Disallowed` | `ShapeCases`, `ShapesTest`, `ProcessorTest` |
 | `shape.labels` | done | the processor refuses `$…`, `and`, `or` and `not` | `ShapeCases` |
 | `shape.owned-refusals` | done | the processor refuses `contains` without a value shape | `ShapeCases` |
-| `select.fields` | done | `Person_.select(p -> fields(p.name, p.friends().name))`, or `select(p -> p.name, p -> p.friends().name)` | `SelectCases`, `RefusalsTest` |
+| `select.fields` | done | `Person_.select(p -> fields(p.name, p.friends().name))` | `SelectCases`, `RefusalsTest` |
 | `select.object` | done | `p.name.as("title")` | `SelectCases` |
 | `select.subselect` | done | `p.friends().select(f -> fields(f.name, f.hobby))` | `SelectCases` |
 | `select.class-relation` | done | `a.topics().label`, `a.topics().as(Topic_.SHAPE).name` | `SelectCases` |
 | `select.all` | done | `Person_.selectAll()`, `p.friends().selectAll()` | `SelectCases` |
 | `select.inline-filter` | done | `p.friends().where(f -> f.name.eq("Moa")).name` | `SelectCases` |
 | `select.size` | done | `p.friends().size().as("n")` | `SelectCases` |
-| `select.nested-paging` | done | `p.friends().select(…).orderBy(f -> f.name, DESC).limit(5)` | `SelectCases` |
+| `select.nested-paging` | done | `p.friends().select(f -> f.name).orderBy(f -> f.name, DESC).limit(5)` | `SelectCases` |
 | `select.cast` | done | `p.pets().as(Dog_.SHAPE).guardDogLevel` | `SelectCases` |
 | `select.type` | done | `p.rdfType()` | `SelectCases` |
-| `select.preload` | done | `p.bestFriend().preloadFor(card)`, `select.preload("bestFriend", card)` | `SelectCases` |
+| `select.preload` | done | `p.bestFriend().preloadFor(card)`, `Person_.select(p -> p.name).preload("bestFriend", card)` | `SelectCases` |
 | `select.target` | done | `.forId("ex:p1")`, `.forIds(…)`, `.forAll()`, `.one()` | `SelectCases` |
 | `select.paging` | done | `.limit(10).offset(20)` | `SelectCases` |
 | `select.sort` | done | `.orderBy(p -> fields(p.hobby, p.name), DESC)` | `SelectCases` |
 | `select.minus` | done | `.minus(Employee_.SHAPE)`, `.minus(p -> p.hobby)`, `.minus(p -> p.hobby.eq("Chess"))` | `SelectCases` |
 | `select.graphs` | done | `.from("urn:graph:a", Graphs.default_)` | `SelectCases` |
-| `select.builder` | done | `Person_.select("name", "friends.name")`, `DynamicShape.of(iri).select(p -> p.string("name"))` | `SelectCases`, `DynamicShapeTest` |
+| `select.builder` | done | `Person_.select(FieldSet.of(Person_.SHAPE, "name", "friends.name"))`, `DynamicShape.of(iri).select(p -> p.string("name"))` | `SelectCases`, `DynamicShapeTest` |
 | `select.combinations` | done | all of these together | `SelectCases` |
 | `select.list-refusals` | done | the path of a list has no operations, so they do not compile | `SelectCases` |
 | `transactions` | done | `.inTransaction("t-1")` | `RawCases` |
@@ -48,9 +48,9 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `where.compare` | done | `eq`, `neq`, `lt`, `lte`, `gt`, `gte` | `WhereCases` |
 | `where.one-of` | done | `p.hobby.oneOf("Chess", "Go")`, `notOneOf` | `WhereCases` |
 | `where.logic` | done | `a.and(b).or(c)`, `a.not()`, `not(a)` | `WhereCases` |
-| `where.quantifiers` | done | `p.friends().some(f -> …)`, `every`, `none` | `WhereCases` |
-| `where.quantifier-nesting` | done | `p.friends().some(f -> f.friends().every(g -> …))` | `WhereCases` |
-| `where.quantifier-logic` | done | `p.friends().some(…).and(p.name.eq("Semmy"))`, in either order | `WhereCases` |
+| `where.quantifiers` | done | `p.friends().some(f -> f.name.eq("Moa"))`, `every`, `none` | `WhereCases` |
+| `where.quantifier-nesting` | done | `p.friends().some(f -> f.friends().every(g -> g.name.eq("Moa")))` | `WhereCases` |
+| `where.quantifier-logic` | done | `p.friends().some(f -> f.name.eq("Moa")).and(p.name.eq("Semmy"))`, in either order | `WhereCases` |
 | `where.cast` | done | `p.pets().as(Dog_.SHAPE).some(d -> d.guardDogLevel.gt(2))` | `WhereCases` |
 | `where.existence` | done | `p.hobby.isDefined()`, `isNotDefined()` | `WhereCases` |
 | `where.terms` | done | `p.isIri()`, `p.isBlank()`, `p.str()` | `WhereCases` |
@@ -64,7 +64,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `expr.null` | done | `p.hobby.defaultTo("none")` | `ExpressionCases` |
 | `expr.type` | done | `str`, `iri`, `isLiteral`, `isNumeric`, `lang`, `datatype` | `ExpressionCases` |
 | `expr.hash` | done | `md5`, `sha256`, `sha512` | `ExpressionCases` |
-| `expr.functions` | done | `now()`, `concat(…)`, `firstDefined(…)`, `ifThen(…)`, `count()`, `not(…)` | `ExpressionCases` |
+| `expr.functions` | done | `now()`, `concat`, `firstDefined`, `ifThen`, `count()`, `not` | `ExpressionCases` |
 | `expr.aggregates` | done | `m.scores.max()`, `min()`, `countDistinct()` | `ExpressionCases` |
 | `expr.fields` | done | `p.name.strlen().as("len")` | `ExpressionCases` |
 | `expr.where` | done | `p.name.strlen().gt(5)` | `ExpressionCases` |
@@ -80,7 +80,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `update.expression` | done | `Dog_.update((d, dog) -> d.guardDogLevel(dog.guardDogLevel.plus(1)))` | `MutationCases` |
 | `update.bulk` | done | `.forAll()`, `.where(p -> …)` | `MutationCases` |
 | `upsert` | done | `Person_.upsert(p -> p.name("Moa")).forId(id)` | `MutationCases` |
-| `delete` | done | `Person_.delete(ref)`, `deleteAll()`, `deleteWhere(p -> …)`, with more `.where(…)` | `MutationCases` |
+| `delete` | done | `Person_.delete(ref)`, `Person_.deleteAll()`, `Person_.deleteWhere(p -> p.hobby.eq("Chess"))`, with more `.where(…)` | `MutationCases` |
 | `delete.shapeless` | done | `Shape_.delete(ref)` | `MutationCases` |
 | `validation` | done | `InvalidDataException`, with every problem | `ValueCases`, `InvalidDataTest` |
 | `validation.patterns` | done | `pattern = "^\\d+$"`, `patternFlags = "i"`: they mean what they mean in JavaScript | `ValueCases`, `PatternTest` |
@@ -93,7 +93,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `graph-queries` | done | `OntologyGraph_.update(iri, g -> g.version("1.1.0")).replaceContent(turtle)`; `content.withTextFirst()` for that order of keys | `RawCases`, `QueryTest` |
 | `fieldset` | done | `FieldSet.of(Person_.SHAPE, "name", "friends.name")` | `FieldSetCases` |
 | `fieldset.all` | done | `FieldSet.all(Person_.SHAPE, 2)` | `FieldSetCases` |
-| `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet.merge(…)` | `FieldSetCases` |
+| `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet.merge(names, hobbies)` | `FieldSetCases` |
 | `fixtures.queries` | done | the queries that stores are tested with | `FixtureCases` |
 | `fixtures.counts` | done | the same, for counts | `FixtureCases` |
 | `fixtures.asks` | done | the same, for asks | `FixtureCases` |
@@ -129,6 +129,6 @@ that version.
 | transactions | `LinkedStorage.transaction(tx -> …)`, `begin()`, `query.exec(tx)` | `RoutingTest`, `RemoteDatasetTest` |
 | config | `DatasetsConfig.parse(json, variables).loadStores()` | `ConfigTest`, `DatasetsConfigTest` |
 | catalogs | `ShapeCatalog.fromJson(name, json).shape(iri)`, `ShapeCatalog.withShapeCatalog(…)`; JSON is never read back into queries, so the cases on that do not apply | `CatalogsTest`, `ShapeCatalogTest` |
+| shape graphs | `new ShapeGraphSync().runRouted()`, `.run(dataset)`, `GraphTargets.fromEnvironment(variables)` | `ShapeGraphSyncTest` |
 
-Not there yet: the settings `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`, and the syncs of whole graphs of shapes and
-ontologies that use them.
+Not there yet: the sync of the graphs of ontologies.

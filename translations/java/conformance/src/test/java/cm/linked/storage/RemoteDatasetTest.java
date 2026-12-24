@@ -19,14 +19,18 @@ import cm.linked.query.AnswerException;
 import cm.linked.query.Query;
 import cm.linked.query.Row;
 import cm.linked.shape.ShapeSync;
+import java.lang.management.ManagementFactory;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -421,6 +425,151 @@ class RemoteDatasetTest {
         }
     }
 
+    /** The JDK repeats a status line that it cannot read, and there may be anything in it. */
+    @Test
+    void keepsSecretsAndControlsOutOfABrokenAnswer() {
+        try (TestServer server = new TestServer(request -> new Answer(
+                0, Map.of(), "HTTP/1.1 abc " + request.headers().get("x-user") + "\u001b[31m red\r\n\r\n"))) {
+            RemoteDataset dataset = RemoteDataset.builder(server.url())
+                    .headers(address -> Map.of("X-User", "alice-s3cret"))
+                    .build();
+            for (Supplier<?> way : List.<Supplier<?>>of(
+                    () -> NAMES.exec(dataset), () -> NAMES.execAsync(dataset).join())) {
+                Throwable problem = assertThrows(RuntimeException.class, way::get);
+                while (problem != null) {
+                    assertFalse(problem.toString().contains("alice"), problem.toString());
+                    assertTrue(problem.toString().chars().noneMatch(c -> c < ' '), problem.toString());
+                    problem = problem.getCause();
+                }
+            }
+        }
+    }
+
+    @Test
+    void refusesAHeaderThatWouldArriveAsAnother() {
+        try (TestServer server = TestServer.answering(200, "[]")) {
+            RemoteDataset dataset = RemoteDataset.builder(server.url())
+                    .headers(address -> Map.of("X-User", "Zo\u00eb"))
+                    .build();
+            String problem = assertThrows(IllegalArgumentException.class, () -> NAMES.exec(dataset))
+                    .getMessage();
+            assertTrue(problem.contains("X-User") && !problem.contains("Zo"), problem);
+            assertEquals(0, server.requests.size());
+        }
+    }
+
+    @Test
+    void knowsThatNothingWasSent() {
+        RemoteDataset nobody = new RemoteDataset(TestServer.closedUrl());
+        for (RemoteDatasetException refused : List.of(
+                assertThrows(RemoteDatasetUnreachableException.class, () -> Person_.create(p -> p.name("Moa"))
+                        .exec(nobody)),
+                (RemoteDatasetException)
+                        assertThrows(CompletionException.class, () -> Person_.create(p -> p.name("Moa"))
+                                        .execAsync(nobody)
+                                        .join())
+                                .getCause())) {
+            assertFalse(refused.mayHaveBeenDone());
+            assertTrue(refused.getMessage().endsWith("): the connection was refused"), refused.getMessage());
+        }
+        try (TestServer server = new TestServer(request -> null)) {
+            assertTrue(assertThrows(RemoteDatasetException.class, () -> Person_.create(p -> p.name("Moa"))
+                            .exec(new RemoteDataset(server.url())))
+                    .mayHaveBeenDone());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"false", "true", "{\"ok\":true}", "\"t-1\"", ""})
+    void doesNotKnowWhatAnotherAnswerToACommitMeans(String answer) {
+        try (TestServer server = new TestServer(request -> new Answer(
+                200,
+                Map.of(),
+                request.path().endsWith("ping")
+                        ? "{\"supports\":[\"transactions\"]}"
+                        : request.path().endsWith("beginTransaction")
+                                ? "\"t-1\""
+                                : request.path().endsWith("commit") ? answer : "{\"id\":\"urn:p1\"}"))) {
+            LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
+            Transaction transaction = LinkedStorage.begin();
+            Person_.create(p -> p.name("Moa")).exec(transaction);
+            assertThrows(IllegalStateException.class, transaction::commit);
+            assertEquals(Transaction.State.UNKNOWN, transaction.state());
+        }
+    }
+
+    /** In a dataset without transactions a write stays, and the state must not say that it was taken back. */
+    @Test
+    void doesNotCallAKeptWriteRolledBack() {
+        try (TestServer server = TestServer.answering(200, "{\"id\":\"urn:p1\"}")) {
+            LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
+            Transaction written = LinkedStorage.begin();
+            Person_.create(p -> p.name("Moa")).exec(written);
+            written.rollback();
+            written.rollback();
+            assertEquals(Transaction.State.FAILED, written.state());
+            assertTrue(assertThrows(TransactionEndedException.class, () -> Person_.create(p -> p.name("Moa"))
+                            .exec(written))
+                    .getMessage()
+                    .contains("RemoteDataset stays"));
+
+            Transaction unread = LinkedStorage.begin();
+            assertThrows(
+                    AnswerException.class,
+                    () -> Person_.create(p -> p.withId("urn:p2").name("Moa")).exec(unread));
+            assertEquals(Transaction.State.FAILED, unread.state());
+
+            Transaction empty = LinkedStorage.begin();
+            assertThrows(AnswerException.class, () -> NAMES.exec(empty));
+            assertEquals(Transaction.State.ROLLED_BACK, empty.state());
+        }
+    }
+
+    /** It waits for the network, and a monitor would hold on to what carries a virtual thread. */
+    @Test
+    void holdsNoMonitorWhileItWaits() {
+        List<Boolean> held = Collections.synchronizedList(new ArrayList<>());
+        try (TestServer server = new TestServer(request -> {
+            held.add(Stream.of(ManagementFactory.getThreadMXBean().dumpAllThreads(true, false))
+                    .filter(thread -> thread.getThreadName().equals("asks"))
+                    .flatMap(thread -> Stream.of(thread.getLockedMonitors()))
+                    .anyMatch(monitor -> monitor.getClassName().startsWith("cm.linked")));
+            return new Answer(
+                    200,
+                    Map.of(),
+                    request.path().endsWith("ping")
+                            ? "{\"supports\":[\"transactions\"]}"
+                            : request.path().endsWith("beginTransaction")
+                                    ? "\"t-1\""
+                                    : request.path().endsWith("commit") ? "null" : "{\"id\":\"urn:p1\"}");
+        })) {
+            LinkedStorage.setDatasetForShapes(new RemoteDataset(server.url()), Person_.SHAPE);
+            Thread thread = new Thread(
+                    () -> LinkedStorage.transaction(
+                            tx -> Person_.create(p -> p.name("Moa")).exec(tx)),
+                    "asks");
+            thread.start();
+            assertTimeoutPreemptively(Duration.ofSeconds(20), () -> thread.join());
+            assertEquals(List.of(false, false, false, false), held);
+        } finally {
+            LinkedStorage.unsetDatasetForShape(Person_.SHAPE);
+        }
+    }
+
+    @Test
+    void refusesQueriesOnceItIsClosed() {
+        try (TestServer server = TestServer.answering(200, "[]")) {
+            RemoteDataset dataset = new RemoteDataset(server.url());
+            NAMES.exec(dataset);
+            dataset.close();
+            dataset.close();
+            assertTrue(assertThrows(IllegalStateException.class, () -> NAMES.exec(dataset))
+                    .getMessage()
+                    .contains("was closed"));
+            assertEquals(1, server.requests.size());
+        }
+    }
+
     @Test
     void runsATransactionOnOneServer() {
         try (TestServer server = new TestServer(request -> new Answer(
@@ -428,7 +577,9 @@ class RemoteDatasetTest {
                 Map.of(),
                 request.path().endsWith("ping")
                         ? "{\"supports\":[\"transactions\"]}"
-                        : request.path().endsWith("beginTransaction") ? "\"t-1\"" : "{\"id\":\"urn:p1\"}"))) {
+                        : request.path().endsWith("beginTransaction")
+                                ? "\"t-1\""
+                                : request.path().endsWith("commit") ? "null" : "{\"id\":\"urn:p1\"}"))) {
             LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
             LinkedStorage.transaction(tx -> Person_.create(p -> p.name("Moa")).exec(tx));
             List<TestServer.Request> sent = queries(server);
@@ -454,7 +605,9 @@ class RemoteDatasetTest {
                     Map.of(),
                     request.path().endsWith("ping")
                             ? "{\"supports\":[\"transactions\"]}"
-                            : request.path().endsWith("beginTransaction") ? "\"t-1\"" : "{\"id\":\"urn:p1\"}");
+                            : request.path().endsWith("beginTransaction")
+                                    ? "\"t-1\""
+                                    : request.path().endsWith("commit") ? "null" : "{\"id\":\"urn:p1\"}");
         })) {
             LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
             Query<Person> create = Person_.create(p -> p.name("Moa"));

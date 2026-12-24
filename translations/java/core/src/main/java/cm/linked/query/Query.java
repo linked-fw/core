@@ -14,6 +14,7 @@ import java.lang.System.Logger.Level;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 
 /**
@@ -124,17 +125,58 @@ public abstract class Query<R> {
     }
 
     /**
-     * Sends the query to the dataset for its shape. The answer, or the failure, arrives later. Contexts are looked up now,
-     * on this thread. A query that was sent runs to its end, also when the future is cancelled.
+     * Sends the query to the dataset for its shape. The answer, or the failure, arrives later. A query that was sent runs to
+     * its end, also when the future is cancelled.
+     *
+     * <p>Everything about the one who asks is looked up now, on this thread: contexts, and the {@code headers} of a {@link
+     * cm.linked.storage.RemoteDataset}, which then waits on no thread. For a dataset that answers only by waiting, at most
+     * 64 queries of an application run at a time. To use threads of your own, such as virtual ones, run {@link #exec()} on
+     * them.
      */
     public final CompletableFuture<R> execAsync() {
         warnOutsideTransaction();
-        return async(this::exec);
+        try {
+            return startAnywhere();
+        } catch (RuntimeException e) {
+            return CompletableFuture.failedFuture(e);
+        }
     }
 
     /** As {@link #execAsync()}, for one dataset. */
     public final CompletableFuture<R> execAsync(Dataset dataset) {
-        return async(() -> exec(dataset));
+        try {
+            return start(dataset);
+        } catch (RuntimeException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+    }
+
+    /** What {@link #exec()} does, without waiting for the answer. */
+    CompletableFuture<R> startAnywhere() {
+        return start(LinkedStorage.getDatasetForShapeClass(shape()));
+    }
+
+    /** What {@link #exec(Dataset)} does, without waiting for the answer. */
+    final CompletableFuture<R> start(Dataset dataset) {
+        Dataset later = Checks.given(dataset, "The dataset").withoutWaiting();
+        if (later == null || !canStart(dataset)) {
+            return onAnotherThread(() -> exec(dataset));
+        }
+        checkSupported(dataset);
+        checkReadable();
+        ContextValues contexts = ContextValues.of(this);
+        Object started = contexts.run(() -> ShapeCatalog.withShapeCatalog(null, () -> send(later)));
+        if (contexts.notReady()) {
+            return CompletableFuture.completedFuture(notReady());
+        }
+        return started instanceof CompletionStage<?> stage
+                ? stage.<R>thenApply(this::read).toCompletableFuture()
+                : CompletableFuture.completedFuture(read(started));
+    }
+
+    /** Whether the query goes to this dataset as it is, in one request. */
+    boolean canStart(Dataset dataset) {
+        return true;
     }
 
     /** The query as DSL-JSON, as {@link #toJson()}. */
@@ -175,7 +217,8 @@ public abstract class Query<R> {
         return read(null);
     }
 
-    private CompletableFuture<R> async(Supplier<R> call) {
+    /** Runs the query on another thread, with the contexts of this one. */
+    final CompletableFuture<R> onAnotherThread(Supplier<R> call) {
         ContextValues contexts = ContextValues.of(this);
         try {
             // The request or session that a lookup asks about is that of this thread.

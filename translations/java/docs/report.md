@@ -176,14 +176,13 @@ What is in it:
 - **Typed answers**: your own interface or a record. A property that was not selected throws, and an answer that does not
   fit names the field.
 - **Transactions**, which say so when the outcome of a commit is not known.
-- **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync for datasets that take it, and catalogs of shapes that
-  are read at run time.
+- **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync of shape graphs that also works through a data server,
+  and catalogs of shapes that are read at run time.
 - **Safe by default.** One request for one write, no redirects, no token in a message, limits on what is read, and no
   class loaded by a name in a file.
 - No dependencies at run time. Tested on JDK 17 and 21 with every warning an error.
 
-Not in it yet: the sync of whole graphs of shapes, which is the one that works through a data server, and the sync of
-ontologies.
+Not in it yet: the sync of ontologies.
 
 Start reading at `README.md`, then `FEATURES.md`.
 
@@ -225,9 +224,17 @@ Start reading at `README.md`, then `FEATURES.md`.
 | A value of the core that Java cannot tell from another | refused, with what to write instead |
 | A row read back or made | is a node wherever an id goes |
 | A write of many | an update gives nothing, a delete a `DeleteResult` |
-| A computed value in an answer to a write | `null`; a set that was changed by adding throws |
+| A computed value in an answer to a write | `null` |
+| A set changed by adding | read as `Changed(added, removed)` |
+| The answer to a write | must have the ids that were asked for |
+| `execAsync` | the hook for headers and the contexts run on the thread of the caller; `RemoteDataset` holds no thread |
+| A row in JSON | `Row.of(person).toMap()`, or a record |
+| A node of another shape as a value or in `eq` | refused when it is known: a row, or data made for a shape |
+| A header value outside ASCII | refused, as it would arrive changed |
+| Turtle files given to the sync of shape graphs (`turtleFor` in the core) | left out: the text is always made from the shapes |
 | `xsd:date` | `LocalDate`, that day in every zone. A date-time with a zone given to `set` is the day it is there |
-| Transactions | `transaction(tx -> …)`, or `begin()` in `try (…)`; `query.exec(tx)`. One inside another does not compile |
+| Transactions | `transaction(tx -> …)`, or `begin()` in `try (…)`; `query.exec(tx)`. One inside another is a transaction of its own, and the log warns |
+| A rollback where a write stayed | state `FAILED`, as nothing is rolled back there |
 | A commit without an answer of the server itself | state `UNKNOWN`, never rolled back |
 | An empty body for a read or a commit | an error; only `null` is no match |
 | Grouping, `min` and `max` through `RemoteDataset` | always sent; the server refuses what its store cannot do |

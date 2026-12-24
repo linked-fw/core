@@ -25,7 +25,7 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
 
     /** Whether this is the given node. */
     public final BooleanExpression eq(NodeReference node) {
-        return new BooleanExpression(new Term.Binary("=", route.term(), Terms.of(node)));
+        return new BooleanExpression(new Term.Binary("=", route.term(), Terms.of(ofThis(node))));
     }
 
     /** Whether this is one of these nodes: references, or paths such as {@code p.firstPet()}. */
@@ -38,7 +38,9 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
         return new BooleanExpression(new Term.In(
                 false,
                 route.term(),
-                Checks.ordered(nodes).stream().map(Terms::of).toList()));
+                Checks.<NodeOperand>ordered(nodes).stream()
+                        .map(node -> Terms.of(ofThis(node)))
+                        .toList()));
     }
 
     /** Whether this is none of these nodes: references, or paths such as {@code p.firstPet()}. */
@@ -51,7 +53,14 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
         return new BooleanExpression(new Term.In(
                 true,
                 route.term(),
-                Checks.ordered(nodes).stream().map(Terms::of).toList()));
+                Checks.<NodeOperand>ordered(nodes).stream()
+                        .map(node -> Terms.of(ofThis(node)))
+                        .toList()));
+    }
+
+    private <T> T ofThis(T node) {
+        Ids.checkShape(route.shape, node, "This comparison");
+        return node;
     }
 
     /**

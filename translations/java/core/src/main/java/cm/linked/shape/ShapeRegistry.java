@@ -80,6 +80,22 @@ public final class ShapeRegistry {
                 + "ShapeRegistry.global().register(" + shape.name() + "_.SHAPE).");
     }
 
+    /**
+     * Refuses to go on when a shape that these extend or lead to was not found: then more may be missing, and a sync
+     * would delete what is missing here.
+     */
+    void checkRelated(List<ShapeDefinition> shapes) {
+        for (ShapeDefinition shape : shapes) {
+            if (shape.parent() != null) {
+                checkFound(shape.parent());
+            }
+            shape.properties().stream()
+                    .map(PropertyDefinition::valueShape)
+                    .filter(Objects::nonNull)
+                    .forEach(this::checkFound);
+        }
+    }
+
     /** The shapes that come with the library, in the order every implementation has them. */
     static List<ShapeDefinition> builtIn() {
         return BuiltIn.SHAPES;

@@ -42,7 +42,13 @@ final class Columns {
     sealed interface Column {}
 
     /** The values of a property: literals, or for a property of any kind also nodes. */
-    record Values(PropertyDefinition property, boolean many) implements Column {}
+    record Values(PropertyDefinition property, boolean many) implements Column {
+
+        /** Whether the shape says that there is a value. */
+        boolean isRequired() {
+            return property.minCount() != null && property.minCount() > 0;
+        }
+    }
 
     /** The nodes a relation leads to, as rows of their own. */
     record Nodes(PropertyDefinition property, boolean many, Columns rows) implements Column {}

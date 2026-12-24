@@ -1,5 +1,8 @@
 package cm.linked.storage;
 
+import cm.linked.query.AnswerException;
+import cm.linked.query.ConditionalMutation;
+import cm.linked.query.Mutation;
 import cm.linked.query.Query;
 import cm.linked.query.UnresolvedContextException;
 import java.lang.System.Logger.Level;
@@ -10,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Queries that take effect together, or not at all: {@code query.exec(tx)}. {@link LinkedStorage#transaction} opens one.
@@ -29,9 +33,12 @@ public final class Transaction implements AutoCloseable {
         OPEN,
         /** Everything has taken effect. */
         COMMITTED,
-        /** Nothing has taken effect, except in a dataset without transactions. */
+        /** Nothing has taken effect. */
         ROLLED_BACK,
-        /** Some datasets committed, and another refused to. */
+        /**
+         * A part has taken effect: some datasets committed and another refused to, or something was written in a dataset
+         * without transactions before the others were rolled back.
+         */
         FAILED,
         /** A dataset did not answer when it was asked to commit: everything has taken effect, or nothing. */
         UNKNOWN
@@ -46,18 +53,27 @@ public final class Transaction implements AutoCloseable {
     /** The same datasets, in the order they were reached. */
     private final List<Dataset> reached = new ArrayList<>();
 
-    private State state = State.OPEN;
-    private RuntimeException failure;
+    /** Those without transactions where something was written, which nothing takes back. */
+    private final Set<Dataset> kept = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    /** A lock and not {@code synchronized}, which would hold on to the carrier of a virtual thread while it waits. */
+    private final ReentrantLock lock = new ReentrantLock();
+
+    private volatile State state = State.OPEN;
+    private volatile RuntimeException failure;
+
+    /** Whether it ended by taking back what could be taken back, so that doing so again changes nothing. */
+    private boolean takenBack;
 
     Transaction() {}
 
     /** How far it is. */
-    public synchronized State state() {
+    public State state() {
         return state;
     }
 
     /** What ended the transaction: the failure of a query or of a commit. {@code null} when nothing failed. */
-    public synchronized RuntimeException failedWith() {
+    public RuntimeException failedWith() {
         return failure;
     }
 
@@ -69,36 +85,72 @@ public final class Transaction implements AutoCloseable {
      * @throws IllegalStateException for a query that has the id of another transaction
      * @throws UnsupportedOperationException for a query on a graph and a read of triples, which run on their own
      */
-    public synchronized <R> R exec(Query<R> query) {
-        checkOpen("a query cannot run in it");
-        if (!query.runsInTransaction()) {
-            throw new UnsupportedOperationException(
-                    "A query on a graph and a read of triples do not run in a transaction. Send it with exec().");
-        }
-        if (query.transactionId() != null) {
-            throw new IllegalStateException("This query already runs in transaction \"" + query.transactionId()
-                    + "\" of a dataset, so it cannot run in this one too.");
-        }
+    public <R> R exec(Query<R> query) {
+        lock.lock();
         try {
-            Dataset dataset = LinkedStorage.datasetInTransaction(query);
-            String id = open(dataset);
-            return id == null ? query.exec(dataset) : query.inTransaction(id).exec(dataset);
-        } catch (UnresolvedContextException e) {
-            // Nothing was sent, so nothing went wrong in a dataset.
+            checkOpen("a query cannot run in it");
+            if (!query.runsInTransaction()) {
+                throw new UnsupportedOperationException(
+                        "A query on a graph and a read of triples do not run in a transaction. Send it with exec().");
+            }
+            if (query.transactionId() != null) {
+                throw new IllegalStateException("This query already runs in transaction \"" + query.transactionId()
+                        + "\" of a dataset, so it cannot run in this one too.");
+            }
+            try {
+                Dataset dataset = LinkedStorage.datasetInTransaction(query);
+                String id = open(dataset);
+                return id == null
+                        ? execAtOnce(query, dataset)
+                        : query.inTransaction(id).exec(dataset);
+            } catch (UnresolvedContextException e) {
+                // Nothing was sent, so nothing went wrong in a dataset.
+                throw e;
+            } catch (RuntimeException e) {
+                end(e);
+                throw e;
+            } catch (Error e) {
+                end(new IllegalStateException(e));
+                throw e;
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Runs a query where there is no transaction. What it writes stays. */
+    private <R> R execAtOnce(Query<R> query, Dataset dataset) {
+        boolean write = query instanceof Mutation || query instanceof ConditionalMutation;
+        try {
+            R result = query.exec(dataset);
+            if (write) {
+                kept.add(dataset);
+            }
+            return result;
+        } catch (AnswerException e) {
+            // It was carried out, and the answer is wrong.
+            if (write) {
+                kept.add(dataset);
+            }
             throw e;
-        } catch (RuntimeException e) {
-            end(e);
-            throw e;
-        } catch (Error e) {
-            end(new IllegalStateException(e));
+        } catch (RemoteDatasetException e) {
+            if (write && e.mayHaveBeenDone()) {
+                kept.add(dataset);
+            }
             throw e;
         }
     }
 
     private void end(RuntimeException problem) {
         failure = problem;
-        state = State.ROLLED_BACK;
-        rollback(started());
+        takeBack(started());
+    }
+
+    /** Rolls these back, which is all there is to take back, unless something was written that stays. */
+    private void takeBack(List<Dataset> datasets) {
+        state = kept.isEmpty() ? State.ROLLED_BACK : State.FAILED;
+        takenBack = true;
+        rollback(datasets);
     }
 
     /** The id of the transaction in a dataset, which starts there when it is reached for the first time. */
@@ -139,83 +191,104 @@ public final class Transaction implements AutoCloseable {
      *
      * @throws TransactionEndedException when the transaction has ended, also by a query that failed
      */
-    public synchronized void commit() {
-        checkOpen("it cannot be committed");
-        List<Dataset> started = started();
-        int done = 0;
+    public void commit() {
+        lock.lock();
         try {
-            for (Dataset dataset : started) {
-                if (Thread.currentThread().isInterrupted()) {
-                    throw new IllegalStateException(
-                            "The thread was interrupted, so the transaction was not committed in "
-                                    + LinkedStorage.name(dataset) + ".");
+            checkOpen("it cannot be committed");
+            List<Dataset> started = started();
+            int done = 0;
+            try {
+                for (Dataset dataset : started) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new IllegalStateException(
+                                "The thread was interrupted, so the transaction was not committed in "
+                                        + LinkedStorage.name(dataset) + ".");
+                    }
+                    dataset.commit(opened.get(dataset));
+                    done++;
                 }
-                dataset.commit(opened.get(dataset));
-                done++;
-            }
-            state = State.COMMITTED;
-        } catch (RuntimeException e) {
-            failure = e;
-            state = done == 0 ? State.ROLLED_BACK : State.FAILED;
-            rollback(started.subList(done, started.size()));
-            if (e instanceof RemoteDatasetException remote && remote.mayHaveBeenDone()) {
-                state = done == 0 ? State.UNKNOWN : State.FAILED;
+                state = State.COMMITTED;
+            } catch (RuntimeException e) {
+                failure = e;
+                state = done == 0 && kept.isEmpty() ? State.ROLLED_BACK : State.FAILED;
+                rollback(started.subList(done, started.size()));
+                if (e instanceof RemoteDatasetException remote && remote.mayHaveBeenDone()) {
+                    state = done == 0 && kept.isEmpty() ? State.UNKNOWN : State.FAILED;
+                    throw new IllegalStateException(
+                            "Whether the transaction was committed in " + LinkedStorage.name(started.get(done))
+                                    + " is not known: " + e.getMessage()
+                                    + " Read what it wrote before you do it again."
+                                    + (done == 0
+                                            ? ""
+                                            : " It was committed in "
+                                                    + String.join(", ", LinkedStorage.names(started.subList(0, done)))
+                                                    + "."),
+                            e);
+                }
+                if (done == 0) {
+                    throw e;
+                }
                 throw new IllegalStateException(
-                        "Whether the transaction was committed in " + LinkedStorage.name(started.get(done))
-                                + " is not known: " + e.getMessage()
-                                + " Read what it wrote before you do it again."
-                                + (done == 0
-                                        ? ""
-                                        : " It was committed in "
-                                                + String.join(", ", LinkedStorage.names(started.subList(0, done)))
-                                                + "."),
+                        "The transaction was committed in "
+                                + String.join(", ", LinkedStorage.names(started.subList(0, done))) + " and failed in "
+                                + LinkedStorage.name(started.get(done)) + ": " + e.getMessage()
+                                + " The datasets together were not atomic.",
                         e);
             }
-            if (done == 0) {
-                throw e;
-            }
-            throw new IllegalStateException(
-                    "The transaction was committed in "
-                            + String.join(", ", LinkedStorage.names(started.subList(0, done))) + " and failed in "
-                            + LinkedStorage.name(started.get(done)) + ": " + e.getMessage()
-                            + " The datasets together were not atomic.",
-                    e);
+        } finally {
+            lock.unlock();
         }
     }
 
     /**
-     * Rolls back in every dataset that was reached. It does nothing when that was done already.
+     * Rolls back in every dataset that was reached. It does nothing when that was done already. What was written in a
+     * dataset without transactions stays, and the state is then {@link State#FAILED}.
      *
      * @throws TransactionEndedException when the transaction was committed
      */
-    public synchronized void rollback() {
-        if (state == State.ROLLED_BACK) {
-            return;
+    public void rollback() {
+        lock.lock();
+        try {
+            if (state == State.ROLLED_BACK || takenBack) {
+                return;
+            }
+            checkOpen("it cannot be rolled back");
+            takeBack(started());
+        } finally {
+            lock.unlock();
         }
-        checkOpen("it cannot be rolled back");
-        state = State.ROLLED_BACK;
-        rollback(started());
     }
 
     /** Rolls back, unless the transaction has ended. */
     @Override
-    public synchronized void close() {
-        if (state == State.OPEN) {
-            rollback();
+    public void close() {
+        lock.lock();
+        try {
+            if (state == State.OPEN) {
+                rollback();
+            }
+        } finally {
+            lock.unlock();
         }
     }
 
     /** Commits when the code that ran in it left it open, and says so when a query had failed. */
-    synchronized void finish() {
-        if (state == State.OPEN) {
-            commit();
-        } else if (failure != null) {
-            throw new TransactionEndedException(
-                    "The transaction ended when a query failed, and its code went on as if it had not. "
-                            + (opened.containsValue(null)
-                                    ? "What it wrote before that in a dataset without transactions stays."
-                                    : "Nothing it wrote was committed."),
-                    failure);
+    void finish() {
+        lock.lock();
+        try {
+            if (state == State.OPEN) {
+                commit();
+            } else if (failure != null) {
+                throw new TransactionEndedException(
+                        "The transaction ended when a query failed, and its code went on as if it had not. "
+                                + (kept.isEmpty()
+                                        ? "Nothing it wrote was committed."
+                                        : "What it wrote before that in " + String.join(", ", LinkedStorage.names(kept))
+                                                + " stays, as that has no transactions."),
+                        failure);
+            }
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -248,16 +321,20 @@ public final class Transaction implements AutoCloseable {
 
     private void checkOpen(String consequence) {
         if (state != State.OPEN) {
-            String how = state == State.COMMITTED
-                    ? "was committed"
-                    : state == State.UNKNOWN
-                            ? "may or may not have been committed"
-                            : state == State.FAILED
-                                    ? "failed to commit in every dataset"
-                                    : (failure == null ? "was rolled back" : "ended when a query failed")
-                                            + (opened.containsValue(null)
-                                                    ? " and what it wrote in a dataset without transactions stays"
-                                                    : "");
+            String how;
+            if (state == State.COMMITTED) {
+                how = "was committed";
+            } else if (state == State.UNKNOWN) {
+                how = "may or may not have been committed";
+            } else if (state == State.FAILED && !takenBack) {
+                how = "failed to commit in every dataset";
+            } else {
+                how = (failure == null ? "was rolled back" : "ended when a query failed")
+                        + (kept.isEmpty()
+                                ? ""
+                                : " and what it wrote in " + String.join(", ", LinkedStorage.names(kept))
+                                        + " stays, as that has no transactions");
+            }
             throw new TransactionEndedException("This transaction " + how + ", so " + consequence + ".", failure);
         }
     }

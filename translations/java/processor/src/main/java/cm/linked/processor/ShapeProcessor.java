@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.Writer;
 import java.nio.file.NoSuchFileException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,8 +52,10 @@ public final class ShapeProcessor extends AbstractProcessor {
 
     @Override
     public Set<String> getSupportedAnnotationTypes() {
-        // Every one, to be there as well when the last shape of a compilation lost its annotation.
-        return Set.of("*");
+        // Not every one: Gradle would then compile the whole module again after each change.
+        Set<String> all = new HashSet<>(OWN);
+        all.add(Annotations.LINKED_PACKAGE);
+        return all;
     }
 
     @Override

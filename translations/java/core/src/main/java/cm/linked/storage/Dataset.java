@@ -36,6 +36,18 @@ public interface Dataset {
                 GraphQueryException.UNSUPPORTED, getClass().getSimpleName() + " does not support queries on graphs.");
     }
 
+    /**
+     * This dataset for {@link Query#execAsync}, or {@code null} when it has nothing of its own for that. Its query methods
+     * are called on the thread that asked. They do not wait, and answer with a {@link java.util.concurrent.CompletionStage}
+     * of the answer, or with the answer itself when it is known at once.
+     *
+     * <p>For a dataset without one, the query runs on another thread, which does not know who is asking. So a dataset that
+     * passes queries on to a {@link RemoteDataset} with {@link RemoteDataset.Builder#headers} passes this on too.
+     */
+    default Dataset withoutWaiting() {
+        return null;
+    }
+
     /** What the dataset knows beyond plain queries. A query that needs something else is refused before it is sent. */
     default Set<QueryFeature> supports() {
         return Set.of();

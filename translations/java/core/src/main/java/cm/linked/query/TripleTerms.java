@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 /** Asks which of several nodes or predicates occur in triples at all. They come back in the order they were given. */
 public final class TripleTerms extends Query<Set<Ref>> {
@@ -95,6 +96,16 @@ public final class TripleTerms extends Query<Set<Ref>> {
     @Override
     public Set<Ref> exec(Dataset dataset) {
         return terms().isEmpty() ? Set.of() : super.exec(dataset);
+    }
+
+    @Override
+    CompletableFuture<Set<Ref>> startAnywhere() {
+        return onAnotherThread(this::exec);
+    }
+
+    @Override
+    boolean canStart(Dataset dataset) {
+        return false;
     }
 
     @Override

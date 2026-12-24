@@ -13,6 +13,7 @@ import cm.linked.query.NodeSetPath;
 import cm.linked.query.NodeValue;
 import cm.linked.query.Route;
 import cm.linked.query.Row;
+import cm.linked.query.RowView;
 import cm.linked.query.ShapeType;
 import cm.linked.query.StringExpression;
 import cm.linked.query.StringPath;
@@ -36,7 +37,8 @@ public final class Shape_ {
                 .declaredBy("cm.linked.shape.Shape")
                 .property(PropertyDefinition.literal("label")
                         .path("http://www.w3.org/2000/01/rdf-schema#label")
-                        .single())
+                        .single()
+                        .text())
                 .property(PropertyDefinition.relation("type")
                         .path("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
                         .valueShape(() -> cm.linked.shape.Shape_.SHAPE.definition()))
@@ -189,7 +191,7 @@ public final class Shape_ {
         }
     }
 
-    private record Result(Row $row) implements cm.linked.shape.Shape {
+    private record Result(Row $row) implements cm.linked.shape.Shape, RowView {
 
         @Override
         public String id() {

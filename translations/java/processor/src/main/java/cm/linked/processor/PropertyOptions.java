@@ -127,6 +127,9 @@ final class PropertyOptions {
 
     private void fromAnnotation(Annotations.Values given) throws DeclarationException {
         text("datatype", given, Builder::datatype);
+        if (type.kind() == Kind.STRING && type.many() != Many.LIST && given.text("datatype") == null) {
+            add("text()", Builder::text);
+        }
         List<String> kinds = given.texts("nodeKind");
         if (!kinds.isEmpty()) {
             add(

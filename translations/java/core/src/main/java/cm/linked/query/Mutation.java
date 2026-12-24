@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 
 /**
@@ -41,7 +42,11 @@ public final class Mutation<R> extends Query<R> {
     static <T> BiFunction<MutationModel, Object, T> written(Class<T> rowType) {
         return (mutation, answer) -> {
             Columns columns = Columns.of(mutation.data(), mutation.shape());
+            String asked = mutation.targetId() == null
+                    ? mutation.data().id()
+                    : mutation.targetId().context() ? null : mutation.targetId().value();
             return Answers.row(answer, columns)
+                    .map(row -> asked == null ? row : Answers.about(asked, row))
                     .map(columns.as(rowType)::read)
                     .orElseThrow(() -> new AnswerException(null, "the node that was written is needed, not null."));
         };
@@ -87,7 +92,7 @@ public final class Mutation<R> extends Query<R> {
                 : Checks.<NodeReference>ordered(ids).stream().map(Ids::id).toList();
         return new Mutation<>(
                 new MutationModel("delete", shape, mode, null, null, nodes, false, null, null),
-                (mutation, answer) -> DeleteResult.read(answer));
+                (mutation, answer) -> DeleteResult.read(answer, mutation.ids()));
     }
 
     private static List<NodeReference> all(NodeReference first, NodeReference... more) {
@@ -119,12 +124,22 @@ public final class Mutation<R> extends Query<R> {
     /** Sends it to the dataset for its shape. A delete without a shape is only sent when there is one dataset. */
     @Override
     public R exec() {
+        checkOneDataset();
+        return super.exec();
+    }
+
+    @Override
+    CompletableFuture<R> startAnywhere() {
+        checkOneDataset();
+        return super.startAnywhere();
+    }
+
+    private void checkOneDataset() {
         int known = shape() == null ? LinkedStorage.getDatasets().size() : 1;
         if (known > 1) {
             throw new IllegalStateException("A delete without a shape deletes in one dataset, and LinkedStorage knows "
                     + known + ", so it was sent to none. Name the dataset: exec(dataset).");
         }
-        return super.exec();
     }
 
     @Override

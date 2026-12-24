@@ -7,9 +7,11 @@ import cm.linked.storage.QueryFeature;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Target;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 /** Asks whether a select reads any node. */
 @CheckReturnValue
@@ -76,6 +78,32 @@ public final class Ask extends Query<Boolean> {
         return query.target().nullSubject()
                 ? false
                 : anyRow(ShapeCatalog.withShapeCatalog(null, () -> dataset.readQuery(firstNode())));
+    }
+
+    /**
+     * Asks each dataset now, as only this thread knows who is asking, and takes the first answer in turn: a yes, or a
+     * failure.
+     */
+    @Override
+    CompletableFuture<Boolean> startAnywhere() {
+        if (shape() != null) {
+            return super.startAnywhere();
+        }
+        List<CompletableFuture<Boolean>> asked = new ArrayList<>();
+        for (Dataset dataset :
+                FanOut.datasets(false, "An ask without a shape", "asks them in turn until one says yes")) {
+            asked.add(execAsync(dataset));
+        }
+        CompletableFuture<Boolean> answer = CompletableFuture.completedFuture(false);
+        for (CompletableFuture<Boolean> one : asked) {
+            answer = answer.thenCompose(yes -> yes ? CompletableFuture.completedFuture(true) : one);
+        }
+        return answer;
+    }
+
+    @Override
+    boolean canStart(Dataset dataset) {
+        return dataset.supports().contains(QueryFeature.ASK);
     }
 
     /** The select of the first node that the ask is about. */

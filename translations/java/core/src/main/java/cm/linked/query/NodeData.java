@@ -47,6 +47,11 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
      * property, sorted when it is a set without an order of its own; {@code null} clears it.
      */
     public final D set(String label, Object value) {
+        ShapeDefinition wanted = state.shape.property(label).valueShape();
+        Collection<?> given = value instanceof Object[] array
+                ? Arrays.asList(array)
+                : value instanceof Collection<?> many ? many : Collections.singletonList(value);
+        given.forEach(one -> Ids.checkShape(wanted, one, "'" + label + "'"));
         if (value instanceof Object[] values) {
             return with(label, new Many(copy(label, Arrays.asList(values))));
         } else if (value instanceof Collection<?> values) {
@@ -67,7 +72,7 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
 
     /** Adds values to a relation by label, keeping those it has. */
     public final D add(String label, NodeValue... nodes) {
-        Change change = change(label);
+        Change change = change(label, (Object[]) nodes);
         return with(
                 label,
                 new Change(joined(change.added, Checks.each("The nodes for '" + label + "'", nodes)), change.removed));
@@ -75,17 +80,20 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
 
     /** Takes nodes away from a relation by label. */
     public final D remove(String label, NodeReference... nodes) {
-        Change change = change(label);
+        Change change = change(label, (Object[]) nodes);
         return with(
                 label,
                 new Change(change.added, joined(change.removed, Checks.each("The nodes for '" + label + "'", nodes))));
     }
 
-    private Change change(String label) {
+    private Change change(String label, Object... nodes) {
         PropertyDefinition property = state.shape.property(label);
         if (property.valueShape() == null || property.list()) {
             throw new IllegalArgumentException("'" + label + "' of " + state.shape.name()
                     + " takes no added or removed values: it is not a relation to a known shape. Set all its values.");
+        }
+        for (Object node : nodes == null ? new Object[0] : nodes) {
+            Ids.checkShape(property.valueShape(), node, "'" + label + "'");
         }
         return state.values.get(label) instanceof Change change ? change : new Change(null, null);
     }
