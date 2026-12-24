@@ -397,4 +397,70 @@ describe('a condition with a property of a query context, on a store with shape 
       expect(hobbies('moa')).toEqual([]);
     });
   });
+
+  describe('whose properties stand in different graphs', () => {
+    // Moa: name in staff, hobby in people, nick names in both. Ann has her name and hobby in people.
+    const add = (id: string, property: string, value: string, graph: string) =>
+      routed.store.add(quad(namedNode(node(id).id), namedNode(`${PROP}${property}`), literal(value), namedNode(graph)));
+    beforeEach(() => {
+      add('moa', 'hobby', 'Chess', PEOPLE);
+      add('ann', 'hobby', 'Chess', PEOPLE);
+    });
+    const hobby = (id: string) => routed.store.match(namedNode(node(id).id), namedNode(`${PROP}hobby`), null, null).map((q) => q.object.value).sort();
+    const likeMoa = (p: any) => p.name.equals(reader().name).and(p.hobby.equals(reader().hobby));
+    const both = () => P.update(() => ({hobby: reader().name.concat(reader().hobby.ucase())}));
+
+    test.each([
+      ['by id', () => both().for(node('ann'))],
+      ['of all', () => both().forAll()],
+      ['by a condition on one, computed from the other', () => P.update(() => ({hobby: reader().name.concat('CHESS')})).where((p: any) => p.hobby.equals(reader().hobby))],
+    ] as [string, () => any][])('an update %s writes the value of both', async (_name, update) => {
+      await update().exec(routed);
+      expect(hobby('ann')).toEqual(['MoaCHESS']);
+    });
+
+    test('two fields, each from one', async () => {
+      await P.update(() => ({hobby: reader().hobby.ucase(), name: reader().name.ucase()})).for(node('ann')).exec(routed);
+      expect(hobby('ann')).toEqual(['CHESS']);
+      expect(routed.store.match(namedNode(node('ann').id), namedNode(`${PROP}name`), null, null).map((q) => q.object.value)).toEqual(['MOA']);
+    });
+
+    test('a select, a minus and a delete by a condition on both', async () => {
+      const ids = async (query: any) => (await routed.readQuery(query) as any[]).map((row) => short(row.id)).sort();
+      expect(await ids(P.select().where(likeMoa))).toEqual(['ann']);
+      expect(await ids(P.select().minus(likeMoa))).toEqual(['bob', 'moa']);
+      await P.delete().where(likeMoa).exec(routed);
+      expect(['ann', 'bob', 'moa'].map(nameless)).toEqual([true, false, false]);
+    });
+
+    test('two contexts', async () => {
+      setQueryContext('other126', node('bob'), Person);
+      add('bob', 'hobby', 'Go', STAFF);
+      const other = getQueryContext('other126') as any;
+      await P.update(() => ({hobby: reader().name.concat(other.hobby, reader().hobby, other.name)})).for(node('ann')).exec(routed);
+      expect(hobby('ann')).toEqual(['MoaGoChessBob']);
+    });
+
+    test('a property read twice is one value, whichever graphs its values stand in', async () => {
+      for (const [nick, graph] of [['m1', PEOPLE], ['m2', STAFF], ['m1', STAFF]]) add('moa', 'nickName', nick, graph);
+      const nick = {'@ctx': 'reader126', '@path': 'nickNames'};
+      const envelope = {...JSON.parse(JSON.stringify(P.update({hobby: 'x'}).for(node('ann')))), data: {hobby: ['CONCAT', nick, nick]}};
+      await (fromJSON(envelope) as any).exec(routed);
+      expect(hobby('ann')).toEqual(['m1m1', 'm2m2']);
+      // Three triples and two graphs still find each node once.
+      const named = P.select().where((p: any) => p.name.equals(reader().name).and(reader().nickNames.equals('m1').or(reader().nickNames.equals('m2'))));
+      expect((await routed.readQuery(named) as any[]).map((row) => short(row.id)).sort()).toEqual(['ann', 'moa']);
+      expect(await P.select().where((p: any) => p.name.equals(reader().name)).count(routed)).toBe(2);
+    });
+
+    test('one graph variable for each property, and one alone keeps its name', async () => {
+      const graphVariables = async (condition: (p: any) => any) => {
+        routed.queries.length = 0;
+        await routed.readQuery(P.select().where(condition));
+        return [...new Set(routed.queries[0].match(/\?g_s\d/g))];
+      };
+      expect(await graphVariables((p) => p.name.equals(reader().name).or(p.hobby.equals(reader().name)))).toEqual(['?g_s0']);
+      expect(await graphVariables(likeMoa)).toEqual(['?g_s0', '?g_s1']);
+    });
+  });
 });

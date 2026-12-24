@@ -1215,7 +1215,7 @@ const latest = await Person.select((p) => ({friend: p.bestFriend, last: p.birthD
 // Lowers to: the groups and their counts, joined with the maximum over the members that have a birth date:
 //   SELECT ?a0_bestFriend (?value_0 AS ?a2) WHERE {
 //     { SELECT ?a0_bestFriend WHERE { … } GROUP BY ?a0_bestFriend } …
-//     OPTIONAL { { SELECT ?group_0 (MAX(?a0_birthDate) AS ?value_0) WHERE { … FILTER(BOUND(?a0_birthDate)) } GROUP BY ?group_0 } }
+//     OPTIONAL { { SELECT ?group_0 ?keyed_0 (MAX(?a0_birthDate) AS ?value_0) WHERE { … FILTER(BOUND(?a0_birthDate)) } GROUP BY ?group_0 ?keyed_0 } }
 //     FILTER(?value_0 > "2000-01-01T00:00:00.000Z"^^xsd:dateTime)
 //   } ORDER BY … DESC(?value_0) LIMIT 10
 ```

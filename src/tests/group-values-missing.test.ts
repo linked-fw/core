@@ -132,6 +132,19 @@ describe('a group with members without the value', () => {
     });
   });
 
+  test('a key of no value is no key, whatever node a real key is', async () => {
+    store.store.add(quad(namedNode(id('fay').id), namedNode(id('team').id), namedNode('urn:linked:no-key')));
+    store.store.add(quad(namedNode(id('gus').id), namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), namedNode(id('Player').id)));
+    store.store.add(quad(namedNode(id('gus').id), namedNode(id('score').id), literal('9', namedNode(`${XSD}integer`))));
+    store.store.add(quad(namedNode(id('hal').id), namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), namedNode(id('Player').id)));
+    store.store.add(quad(namedNode(id('hal').id), namedNode(id('level').id), literal('')));
+    const teams = await store.readQuery(P.select((p: any) => ({team: p.teams, top: p.score.max()})).groupBy('team')) as any[];
+    expect(teams.find((row) => row.team?.id === 'urn:linked:no-key').top).toBe(4);
+    expect(teams.find((row) => row.team === null).top).toBe(9);
+    // An empty text is a key too.
+    expect(await byLevel(grouped((p) => ({level: p.level, top: p.score.max()})))).toMatchObject({'': {top: null}, null: {top: 9}});
+  });
+
   test('on a store with shape graphs', async () => {
     const [players, teams] = [`${X}graph/players`, `${X}graph/teams`];
     const routed = new OxigraphStore({mapGraphName: (iri: string) => (iri === graphs.default ? 'urn:x-arq:DefaultGraph' : null)} as any);
