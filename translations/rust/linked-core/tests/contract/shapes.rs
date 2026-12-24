@@ -271,11 +271,44 @@ pub struct Part {
     sku: Option<String>,
 }
 
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("Notice"))]
+pub struct Notice {
+    /// White space as JavaScript has it.
+    #[property(path = field("blank"), pattern = r"^\s$")]
+    blank: Option<String>,
+    #[property(path = field("digits"), pattern = r"^\d+$")]
+    digits: Option<String>,
+    #[property(path = field("word"), pattern = r"^\w+$")]
+    word: Option<String>,
+    /// One UTF-16 unit, no line end.
+    #[property(path = field("unit"), pattern = "^.$")]
+    unit: Option<String>,
+    /// One code point.
+    #[property(path = field("point"), pattern = "^.$", pattern_flags = "u")]
+    point: Option<String>,
+    /// `\d`, `-` and `x`: no range.
+    #[property(path = field("dashed"), pattern = r"^[\d-x]+$")]
+    dashed: Option<String>,
+    #[property(path = field("letter"), pattern = "^[ks]$", pattern_flags = "i")]
+    letter: Option<String>,
+    #[property(path = field("line"), pattern = "^ok$", pattern_flags = "m")]
+    line: Option<String>,
+    #[property(path = field("entry"))]
+    entries: Vec<Entry>,
+    #[property(path = field("about"), node_kind = IriOrLiteral)]
+    about: Option<Anything>,
+    #[property(path = field("remarks"), node_kind = Literal)]
+    remarks: Vec<Anything>,
+    #[property(path = field("subtitle"), node_kind = Literal)]
+    subtitle: Option<Anything>,
+}
+
 /// Registers what the queries need: prefixes, and the shapes that are found by class or by IRI.
 /// `PathNode` stays out: the library has a shape with its IRI, and two cannot be registered.
 pub fn set_up() {
     linked_core::register_prefix("field", "https://example.org/field/");
     linked_core::register_prefix("ex", "https://data.example.org/");
-    linked_core::registry::register::<(Employee, Dog, Metric, Topic, PressReleaseShape, Route, Part)>()
+    linked_core::registry::register::<(Employee, Dog, Metric, Topic, PressReleaseShape, Route, Part, Notice)>()
         .expect("shapes with an IRI of their own");
 }

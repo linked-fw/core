@@ -159,6 +159,27 @@ pub struct Sealed {
     narrowed: Vec<String>,
 }
 
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, extends = Unsealed, target_class = field("Restated"))]
+pub struct Restated {
+    #[property(path = field("unlimited"), max_count = 5)]
+    unlimited: Vec<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, extends = Restated, target_class = field("Resealed"))]
+pub struct Resealed {
+    #[property(disallow)]
+    unlimited: Vec<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, extends = Sealed, target_class = field("Reopened"))]
+pub struct Reopened {
+    #[property(path = field("stated"), max_length = 4)]
+    stated: Vec<String>,
+}
+
 fn shape(local: &str) -> String {
     format!("https://linked.cm/shape/field-notes/{local}")
 }
@@ -208,5 +229,5 @@ pub fn registry() -> Registry {
 
 /// Those, and the shapes that only a few cases have.
 pub fn every_shape() -> Registry {
-    registry().with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed)>()
+    registry().with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened)>()
 }

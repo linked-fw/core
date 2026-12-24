@@ -96,6 +96,8 @@ pub fn shape_hash_shapes(t: &mut Feature) {
     t.hash("Extended", extended());
     t.hash("Patterns", Patterns::shape());
     t.hash("Sealed", Sealed::shape());
+    t.hash("Resealed", Resealed::shape());
+    t.hash("Reopened", Reopened::shape());
 
     t.hash("core-Shape", Resource::shape());
     t.hash("core-NodeShape", NodeShape::shape());

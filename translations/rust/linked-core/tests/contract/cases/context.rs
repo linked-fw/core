@@ -31,4 +31,19 @@ pub fn context(t: &mut Feature) {
     t.case("add", Person::update(|p| p.friends().add(&user)).for_node(entity("p1")));
     t.case("remove-set", Person::update(|p| p.friends().remove(&known)).for_node(entity("p1")));
     t.case("delete", Person::delete(&user));
+
+    // A context is a value here, not a place that others write to: a query holds the one it was
+    // given, and a later value is another context.
+    let later = known.clone().with_value(entity("p4"));
+    let chess = || Person::update(|p| p.hobby().set("Chess"));
+    t.case("subject-then-changed", names().for_node(&known));
+    t.case("subject-then-set", names().for_node(&user));
+    t.case("subjects-then-changed", names().for_nodes((&known, entity("p1"))));
+    t.case("update-target-then-changed", chess().for_node(&known));
+    t.case("update-target-then-set", chess().for_node(&user));
+    t.case("upsert-target-then-changed", Person::upsert(|p| p.hobby().set("Chess")).for_node(&known));
+    let removed = || Person::update(|p| p.friends().remove(&later)).for_node(entity("p1"));
+    t.case("remove-then-changed", removed());
+    t.case("remove-then-set", removed());
+    t.case("add-set", Person::update(|p| p.friends().add(&known)).for_node(entity("p1")));
 }

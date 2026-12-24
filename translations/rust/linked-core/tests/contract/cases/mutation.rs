@@ -284,6 +284,7 @@ pub fn update_bulk(t: &mut Feature) {
     );
     t.case("where-computed", archived().filter(|p| p.name().len().gt(3)));
     t.case("all-after-one", chess().for_node(entity("p1")).for_all());
+    t.case("one-after-one", chess().for_node(entity("p1")).for_node(entity("p2")));
     // In core the later target counts. Here a condition and a target together are refused.
     t.case("one-after-where", chess().for_node(entity("p1")));
 }
@@ -333,6 +334,29 @@ pub fn delete_shapeless(t: &mut Feature) {
     t.case("where", Resource::delete(entity("p1")).filter(|p| p.is_iri()));
     t.no_compile("all", "a delete without a shape takes ids and has no other target");
     t.no_compile("into", NO_GRAPH);
+}
+
+pub fn validation_patterns(t: &mut Feature) {
+    t.case("blank-no-break", Notice::create(|n| n.blank().set("\u{a0}")));
+    t.case("blank-byte-order-mark", Notice::create(|n| n.blank().set("\u{feff}")));
+    t.case("blank-line-separator", Notice::create(|n| n.blank().set("\u{2028}")));
+    t.case("blank-next-line", Notice::create(|n| n.blank().set("\u{85}")));
+    t.case("blank-separator", Notice::create(|n| n.blank().set("\u{1c}")));
+    t.case("digits", Notice::create(|n| n.digits().set("\u{663}")));
+    t.case("digits-line-end", Notice::create(|n| n.digits().set("12\n")));
+    t.case("word", Notice::create(|n| n.word().set("é")));
+    t.case("unit", Notice::create(|n| n.unit().set("🎻")));
+    t.case("unit-next-line", Notice::create(|n| n.unit().set("\u{85}")));
+    t.case("unit-line-separator", Notice::create(|n| n.unit().set("\u{2028}")));
+    t.case("unit-return", Notice::create(|n| n.unit().set("\r")));
+    t.case("point", Notice::create(|n| n.point().set("🎻")));
+    t.case("dashed", Notice::create(|n| n.dashed().set("1-x")));
+    t.case("dashed-other", Notice::create(|n| n.dashed().set("a")));
+    t.case("letter", Notice::create(|n| n.letter().set("S")));
+    t.case("letter-kelvin", Notice::create(|n| n.letter().set("\u{212a}")));
+    t.case("letter-long-s", Notice::create(|n| n.letter().set("\u{17f}")));
+    t.case("line", Notice::create(|n| n.line().set("no\u{2028}ok")));
+    t.case("line-other", Notice::create(|n| n.line().set("nok")));
 }
 
 pub fn validation(t: &mut Feature) {

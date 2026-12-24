@@ -53,6 +53,7 @@ mod fieldset;
 pub mod graph;
 mod group;
 mod handle;
+mod ignore_case;
 mod iri;
 mod json;
 mod meta;

@@ -102,6 +102,12 @@ pub fn graph_queries(t: &mut Feature) {
     t.case("relative", DraftGraph::delete("d"));
     t.case("portable", DraftGraph::delete(names::DEFAULT));
     t.case("registry", NamedGraph::update(names::REGISTRY).set(|_| ()));
+    let two = || Content::turtle("<urn:a> <urn:b> 2 .");
+    let patch = |patch| DraftGraph::patch_content("urn:graph:d", patch);
+    t.case("patch-both", patch(Patch::insert(one()).and_delete(two())));
+    t.case("patch-delete-first", patch(Patch::delete(two()).and_insert(one())));
+    t.case("patch-delete-first-sent", patch(Patch::delete(two()).and_insert(one())));
+    t.case("patch-delete", patch(Patch::delete(two())));
     let each = "a graph is created, changed and deleted by name; its shape has no other mutations";
     t.no_compile("upsert", each);
     t.no_compile("delete-all", each);

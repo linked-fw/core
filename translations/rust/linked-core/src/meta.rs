@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 use crate::builtin;
 use crate::date::{Date, DateTime};
 use crate::error::{Error, ErrorKind};
+use crate::ignore_case::written_out;
 use crate::iri::{expand_term, xsd, Iri};
 use crate::json::Json;
 use crate::package::Package;
@@ -188,7 +189,12 @@ impl Pattern {
         }
         // These say how to search and what to report, not what matches.
         let flags: String = self.flags.chars().filter(|flag| !"dgy".contains(*flag)).collect();
-        regress::Regex::with_flags(&self.source, flags.as_str())
+        let written_out = (flags.contains('i') && !flags.contains(['u', 'v']))
+            .then(|| written_out(&self.source))
+            .flatten()
+            .map(|source| regress::Regex::with_flags(&source, flags.replace('i', "").as_str()));
+        written_out
+            .unwrap_or_else(|| regress::Regex::with_flags(&self.source, flags.as_str()))
             .map_err(|error| format!("the pattern /{}/ is not a regular expression: {error}", self.source))
     }
 }

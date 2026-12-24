@@ -280,6 +280,9 @@ pub fn select_nested_paging(t: &mut Feature) {
 }
 
 pub fn select_cast(t: &mut Feature) {
+    t.case("declaring-shape", Notice::select(|n| n.entries().cast::<PressReleaseShape>().status()));
+    t.case("subselect-empty", Person::select(|p| p.pets().cast::<Dog>().select(|_| ())));
+    t.case("subselect-empty-limit", Person::select(|p| p.pets().cast::<Dog>().select(|_| ()).limit(2)));
     t.case("set", Person::select(|p| p.pets().cast::<Dog>().guard_dog_level()));
     t.case("single", Person::select(|p| p.first_pet().cast::<Dog>().guard_dog_level()));
     t.case("inherited-property", Person::select(|p| p.pets().cast::<Dog>().best_friend()));
@@ -375,6 +378,21 @@ pub fn select_target(t: &mut Feature) {
     t.case("one", names().one());
     t.case("one-filtered", names().filter(|p| p.eq(entity("p1"))).one());
     t.case("one-after-limit", names().limit(5).one());
+    let (p1, p2) = (|| entity("p1"), || entity("p2"));
+    let nobody = None::<&str>;
+    t.case("null-after-one", names().for_node(p1()).for_node(nobody));
+    t.case("null-after-several", names().for_nodes([p1()]).for_node(nobody));
+    t.case("several-after-null", names().for_node(nobody).for_nodes([p1()]));
+    t.case("all-after-null", names().for_node(nobody).for_all());
+    t.case("one-after-one", names().for_node(p1()).for_node(p2()));
+    t.case("several-after-one", names().for_node(p1()).for_nodes([p2()]));
+    t.case("several-after-several", names().for_nodes([p1()]).for_nodes([p2()]));
+    t.case("all-after-several", names().for_nodes([p1()]).for_all());
+    t.case("none-after-one", names().for_node(p1()).for_nodes(()));
+    t.case("several-repeated", names().for_nodes([p1(), p1()]));
+    t.case("several-after-first", names().one().for_nodes([p1(), p2()]));
+    t.case("several-first", names().for_nodes([p1(), p2()]).one());
+    t.case("for-after-limit", names().limit(5).for_node(p1()));
     t.case("unknown-prefix", names().for_node(prefixed("nope:p1")));
     t.case("no-iri", names().for_node(prefixed("p1")));
 }

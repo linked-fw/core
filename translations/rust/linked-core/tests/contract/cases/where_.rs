@@ -13,6 +13,11 @@ fn counts() -> Select<Metric> {
 }
 
 pub fn where_equals(t: &mut Feature) {
+    let digits = || Notice::select(|n| n.digits());
+    t.case("literal-by-node-kind", digits().filter(|n| n.subtitle().literal().eq("x")));
+    t.case("literal-by-node-kind-number", digits().filter(|n| n.subtitle().literal().eq(3)));
+    t.case("literal-by-node-kind-set", digits().filter(|n| n.remarks().literal().eq("x")));
+    t.case("date-with-time", counts().filter(|m| m.joined_on().eq(time("2024-12-31T14:30:00Z"))));
     t.case("string", names().filter(|p| p.name().eq("Semmy")));
     t.case("integer", counts().filter(|m| m.counted().eq(42)));
     t.case("decimal", Metric::select(|m| m.score()).filter(|m| m.score().eq(1.5)));
@@ -67,6 +72,10 @@ pub fn where_compare(t: &mut Feature) {
 }
 
 pub fn where_one_of(t: &mut Feature) {
+    t.case(
+        "nodes-and-literals",
+        Notice::select(|n| n.digits()).filter(|n| n.about().literal().is_in(("x", field("About")))),
+    );
     t.case("strings", names().filter(|p| p.hobby().is_in(["Chess", "Go"])));
     t.case("not-strings", names().filter(|p| p.hobby().not_in(["Golf"])));
     t.case("numbers", counts().filter(|m| m.counted().is_in((1, 2, 3.5))));
@@ -284,6 +293,15 @@ pub fn where_quantifier_logic(t: &mut Feature) {
 }
 
 pub fn where_cast(t: &mut Feature) {
+    let digits = || Notice::select(|n| n.digits());
+    t.case(
+        "declaring-shape",
+        digits().filter(|n| n.entries().cast::<PressReleaseShape>().status().eq("draft")),
+    );
+    t.case(
+        "quantifier-target",
+        digits().filter(|n| n.entries().cast::<PressReleaseShape>().any(|e| e.status().eq("draft"))),
+    );
     t.case("path", names().filter(|p| p.pets().cast::<Dog>().guard_dog_level().eq(2)));
     t.case("quantifier", names().filter(|p| p.pets().cast::<Dog>().any(|d| d.guard_dog_level().gt(2))));
     t.case("quantifier-every", names().filter(|p| p.pets().cast::<Dog>().all(|d| d.guard_dog_level().eq(2))));

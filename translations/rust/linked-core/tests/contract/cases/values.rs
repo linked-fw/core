@@ -46,6 +46,7 @@ pub fn values_dates(t: &mut Feature) {
     t.case("before-epoch", Person::create(|p| p.birth_date().set(time("1899-12-31T12:00:00Z"))));
     t.case("early-year", Person::create(|p| p.birth_date().set(time("0099-03-01T00:00:00Z"))));
     t.case("date-only-datatype", Metric::create(|m| m.joined_on().set(day("2024-12-31"))));
+    t.case("date-only-with-time", Metric::create(|m| m.joined_on().set(time("2024-12-31T14:30:00Z"))));
     t.case("time", Article::update(|a| a.embargo().set("14:30:00.250Z")).for_node(entity("a1")));
 }
 

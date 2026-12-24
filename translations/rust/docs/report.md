@@ -24,7 +24,7 @@ let json = Person::select(|p| (p.name(), p.friends().name()))
 - Everything core can ask or write: selects, sub-selects, computed fields, grouping, counts, creates, updates, upserts, deletes, triples, named graphs, field sets, contexts, and shapes known only at run time.
 - Shapes as data: list the registered shapes and find them by IRI, class or package; write them as SHACL in Turtle; sync them to a store, which writes only those whose hash changed. Sync works through the one trait that sends queries, or step by step without `async`; no runtime is forced on you.
 - One crate to add, with one dependency besides its derive (`regress`, for patterns with the rules of JavaScript). No `unsafe`. Rust 1.88 or later.
-- All 1,253 cases of contract 1.10.2 are covered, queries and shapes; one of them holds a string that Rust cannot. `FEATURES.md` has the list.
+- All 1,323 cases of contract 1.10.3 are covered, queries and shapes; one of them holds a string that Rust cannot. `FEATURES.md` has the list.
 - Two things differ from TypeScript on purpose. A second `.filter()` adds a condition, where core replaces the first. And what core would lose without a word, such as a filter in some places, is an error that says how to write it instead.
 - Not in this change: an HTTP client and typed answers.
 
@@ -36,14 +36,16 @@ To try it: `cd translations/rust && cargo test --all-features`.
 
 | | |
 | --- | --- |
-| Contract | 1.10.2, digest pinned in `contract.lock.json` |
-| Query cases with JSON | 933: 932 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode) |
-| Refused query cases | 152: 103 errors of `to_json()`, 47 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
-| Shapes cases | 168: 151 identical, 17 refused (16 at run time, 1 does not compile) |
-| Features | 103 of 103 |
+| Contract | 1.10.3, digest pinned in `contract.lock.json` |
+| Query cases with JSON | 987: 986 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode) |
+| Refused query cases | 164: 116 errors of `to_json()`, 46 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
+| Shapes cases | 172: 155 identical, 17 refused (16 at run time, 1 does not compile) |
+| Features | 104 of 104 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
-Besides the corpus, more than 130 queries that combine features were run against core. Core and this library give the same bytes or both refuse in all but the queries of the two sections below: what is refused here on purpose, and what core's builder cannot express.
+Besides the corpus, an independent reviewer wrote 262 queries and shape checks against shapes of their own. 207 give the bytes of core, 19 are refused by both, and 16 do not compile here. 10 are refused here only: a count as an operand, a filter or an empty name that core would lose, empty ids, a fractional `order`. 8 are what core's builder cannot express, listed below, and 2 clear a required property, which core writes for `undefined` and refuses for `null`. None gives other bytes than core.
+
+Patterns were compared with JavaScript on 20,000 random expressions and 240,000 texts, with the characters where the flag `i` is peculiar.
 
 The shapes layer was compared with core on 35,000 random shapes with odd values (empty and non-ASCII texts, IRIs that Turtle cannot shorten, large and negative numbers, nested paths): Turtle, generated constraints and hash were equal, or both refused. That found two mistakes, now fixed: of two properties with one label the first counts, and an empty IRI is written where core writes it. A sync of four declared shapes against a store with changed, unchanged and orphaned shapes sent the same queries as core; the built-in shapes come in the order of the contract, which core only has when its modules are loaded in that order.
 
@@ -72,9 +74,9 @@ The shapes layer was compared with core on 35,000 random shapes with odd values 
 | 11 | nested field sets | core drops computed values, counts, sub-selects and names, and misplaces a filter | refused, with a sub-select as the fix | core's bytes | K-g 1 and 2 |
 | 12 | merged field sets | core keeps one computed value or sub-select per path and drops the others | refused when what is dropped differs | core's bytes | K-g 2 |
 | 13 | set and add at once | an object cannot have both in core | refused | the last wins | silent loss of data |
-| 14 | boolean property alone | `filter(\|p\| p.retired())` | written as `retired = true` | compile error | reads naturally, and core reads it back |
+| 14 | boolean property alone | `filter(\|p\| p.retired())` | does not compile; the message says `.eq(true)` | written as `retired = true` | core refuses it, and the contract asks to |
 | 15 | ids | prefixes | written as given everywhere; `prefixed()` expands | expanded in targets | rule K-g 1 |
-| 16 | reserved names | a property called `filter` or `count` | the property wins; `p.this().count()` is the method | an error | the data decides its names |
+| 16 | reserved names | a property called `filter` or `count` hides the method | an error of the derive; `label` keeps the name on the wire, `hides_method` accepts it | the property wins in silence | the mistake shows far from its cause |
 | 17 | compiler | oldest version | 1.88 | 1.85 for the library alone | the tests run on it with all features |
 | 18 | compiler messages | they differ between versions | tested on one, 1.97.0 | on all | a new compiler must not break the build |
 | 19 ⚠ | filters | a second `.filter()` | adds, joined with and, written as core writes one `a.and(b)` | replaces, as core | what users of iterators and diesel expect; a lost filter is worst on a delete. The case of the contract about replacing is written as the query that results |
@@ -84,17 +86,25 @@ The shapes layer was compared with core on 35,000 random shapes with odd values 
 | 23 | sync | an answer that is no list of rows | an error, and nothing is written | taken as empty | it would rewrite the whole store, and an error page of a proxy must not count as one |
 | 24 | sync | orphans | stay unless asked; asking it of the sync of one shape is refused | silently ignored | deleting is explicit |
 | 25 | patterns | which text matches | as JavaScript does without the `u` flag, on UTF-16 | on characters | equal answers in all libraries |
+| 26 ⚠ | depth | a query that nests without end overflows the stack | refused beyond `MAX_DEPTH`, 256 levels, and 100,000 operations | iterative code everywhere | an error in place of a crash, on a thread of 2 MB in a debug build; lists of values have no limit |
+| 27 | counts | a count after a property, `m.count() + m.scores().count()`, is lost in core | refused; the count goes first | core's bytes | K-g 1 |
+| 28 | registry | two shapes with one IRI | an error that names both types, when registering, syncing and writing Turtle | the first or the last wins | a sync would replace one by the other |
+| 29 | registry | a cast to a shape for the class that is not registered | refused | written with the cast | the bytes would change when the shape is registered |
+| 30 | sync | nothing registered but the built-in shapes | an error | an empty sync | it is a forgotten `register`, and with orphans it would delete all |
+| 31 | contexts | core resolves a context at the call, or in `remove` when serialized | a context is a value: a query keeps the one it was given | a global store | the cases about later changes are written with the context that results; requests cannot mix |
+| 32 | transactions | a step after `in_transaction` loses the transaction in core | there is none: it is the last step | an error at run time | seen while typing |
+| 33 | public types | adding to them later | data and enums are `#[non_exhaustive]`; traits that are only for use are sealed | open | room for the next contract |
+| 34 | patterns | the engine folds cases by Unicode; JavaScript compares upper case | the pattern is written out, `[kK]`, before it is compiled | another engine | a pattern that refers back to a group, `\1`, keeps the folding of the engine: with `i` it takes the Kelvin sign for `k` |
 
 ### Beyond core
 
 Core's builder refuses these or fails on them. Its `fromJSON` reads what this library writes and writes the same bytes again.
 
 - `condition & quantifier` and `condition | quantifier`.
-- A property where core takes literals or computed values only: `is_in((user.name(), "z", p.hobby()))`, `concat((p.name(), "a"))`, `contains(p.hobby())`, `m.count() + 1 - m.rating()`.
+- A property where core takes literals or computed values only: `is_in((user.name(), "z", p.hobby()))`, `concat((p.name(), "a"))`, `contains(p.hobby())`, `m.count() + 1 - m.rating()`, and a count among them, `is_in((p.friends().count(), 1))`.
 - Two counts compared: `p.friends().count().gt(p.nick_names().count())`.
 - A filter on the values of a literal property: `p.nick_names().filter(|n| n.eq("x"))`.
 - A cast after a filter or below another multi-valued relation: `p.friends().pets().cast::<Dog>()`.
-- A boolean property as a condition of its own, written as `= true`.
 - A property of nodes and literals compared with a literal: `p.sources().literal().eq("x")`.
 
 ### Found in core and in the contract

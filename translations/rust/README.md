@@ -139,7 +139,7 @@ A path inside `any`, `all`, `none` or an inner `filter` starts at the inner node
 
 `Triples` reads statements without a shape, `FieldSet` keeps selections to reuse, and `preload` takes over what a component needs.
 
-A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other. Compare with the context or with a property of its own: of a longer path, such as `user.best_friend().name()`, the wire keeps the last step only, and the receiver reads `name` off the user.
+A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other, and a query keeps the value it was given. Compare with the context or with a property of its own: of a longer path, such as `user.best_friend().name()`, the wire keeps the last step only, and the receiver reads `name` off the user.
 
 A property of the type `Anything` can hold a node or a literal: compare it as a node, or through `literal()`, as in `n.source().literal().eq("a book")`.
 
@@ -168,7 +168,7 @@ Person::upsert(|p| p.name().set("Moa")).for_node("https://example.org/moa");
 Person::delete_where(|p| p.visits().lt(1));
 ```
 
-An update or a delete has a target or a condition. With both it is refused, whichever comes first, so that a condition is never lost.
+An update or a delete has a target or a condition. With both it is refused, whichever comes first, so that a condition is never lost; in TypeScript core the later one counts.
 
 Ids are written as they are given, in targets, conditions and data. `prefixed("ex:moa")` makes the full IRI, with a prefix that you gave to `register_prefix`.
 
@@ -237,7 +237,7 @@ for task in registry::current().sync_shapes().tasks(&store).await? {
 }
 ```
 
-`sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::DeleteInOwnNamespaces)` or `DeleteAll` says otherwise. Use those only in a program that registers every shape concerned.
+`sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::DeleteInOwnNamespaces)` or `DeleteAll` says otherwise. **Those delete data.** A shape that this program did not register looks like one that is gone: `DeleteAll` is for the only program that writes shapes to the store, with every shape registered, and `DeleteInOwnNamespaces` still deletes the rest of a package that is registered in part.
 
 Without `async`, `plan()` gives the queries to send, and takes the answers:
 

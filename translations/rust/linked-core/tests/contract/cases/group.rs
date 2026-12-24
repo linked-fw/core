@@ -75,6 +75,56 @@ pub fn group_by(t: &mut Feature) {
         "having-two",
         hobbies().group_by(["hobby"]).having("n", |n| n.gt(1)).having("hobby", |h| h.eq("Chess")),
     );
+    t.case(
+        "having-relation",
+        Person::select(|p| fields! { friend: p.best_friend(), n: expr::count() })
+            .group_by(["friend"])
+            .having("friend", |f| f.eq(entity("p2"))),
+    );
+    t.case(
+        "having-set",
+        Person::select(|p| fields! { friend: p.friends(), n: expr::count() })
+            .group_by(["friend"])
+            .having("friend", |f| f.eq(entity("p2"))),
+    );
+    t.case(
+        "having-literals",
+        Person::select(|p| fields! { nick: p.nick_names(), n: expr::count() })
+            .group_by(["nick"])
+            .having("nick", |n| n.ne("Sem")),
+    );
+    t.case(
+        "having-type",
+        Person::select(|p| fields! { kind: p.types(), n: expr::count() })
+            .group_by(["kind"])
+            .having("kind", |k| k.eq(field("Person"))),
+    );
+    t.case(
+        "having-class-relation",
+        Article::select(|a| fields! { topic: a.topics(), n: expr::count() })
+            .group_by(["topic"])
+            .having("topic", |t| t.eq(field("Birds"))),
+    );
+    t.case(
+        "having-subject",
+        Person::select(|p| fields! { person: p.this(), n: p.friends().count() })
+            .group_by(["person"])
+            .having("person", |p| p.eq(entity("p1"))),
+    );
+    t.case(
+        "having-cast",
+        Person::select(
+            |p| fields! { level: p.first_pet().cast::<Dog>().guard_dog_level(), n: expr::count() },
+        )
+        .group_by(["level"])
+        .having("level", |l| l.gt(1)),
+    );
+    t.case(
+        "having-literal-or-node",
+        Notice::select(|n| fields! { about: n.about(), n: expr::count() })
+            .group_by(["about"])
+            .having("about", |a| a.eq("x")),
+    );
     t.case("having-or", hobbies().group_by(["hobby"]).having("n", |n| n.gt(10) | n.eq(1)));
     t.case(
         "having-names",

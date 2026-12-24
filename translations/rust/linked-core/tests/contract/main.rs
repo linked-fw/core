@@ -78,6 +78,7 @@ suite::features! {
     "delete" => mutation::delete;
     "delete.shapeless" => mutation::delete_shapeless;
     "validation" => mutation::validation;
+    "validation.patterns" => mutation::validation_patterns;
     "count" => answers::count;
     "ask" => answers::ask;
     "group-by" => group::group_by;
