@@ -54,6 +54,7 @@ use crate::shape::Queries;
 use crate::shape_data::{Generated, ShapeData};
 use crate::shapes::NodeShape;
 use crate::storage::LinkedStorage;
+use crate::turtle::Turtle;
 use crate::Value;
 
 /// What happens to shapes that the store has and the registry has not.
@@ -379,6 +380,11 @@ impl SyncTask {
         let hash = shape.hash()?;
         let create = Create::<NodeShape>::of_node(shape.to_node(Generated::Included)?)
             .and_set(|stored| stored.shape_hash().set(hash));
-        Ok(vec![Delete::<NodeShape>::to_replace(&self.shape).request()?, create.request()?])
+        // Before anything is sent: a shape that cannot be written must not be deleted first. The Turtle
+        // refuses the IRIs that no store takes, which a create does not look at.
+        let create = Turtle::new().shapes([shape]).and_then(|_| create.request());
+        let create = create
+            .map_err(|error| Error::shape(format!("The shape {} cannot be stored: {error}", self.shape)))?;
+        Ok(vec![Delete::<NodeShape>::to_replace(&self.shape).request()?, create])
     }
 }

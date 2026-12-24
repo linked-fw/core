@@ -85,7 +85,7 @@ impl Turtle {
             for (id, generated) in shape.generated_ids().zip(shape.generated()) {
                 let link = format!("{} {}", graph.iri(linked_core::generatedShape)?, graph.iri(&id)?);
                 graph.state(&shape.id, linked_core::generatedShape, link);
-                graph.describe(&generated)?;
+                graph.describe(&generated?)?;
             }
         }
         if graph.subjects.is_empty() {

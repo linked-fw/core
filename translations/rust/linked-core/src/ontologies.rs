@@ -106,7 +106,7 @@ ontology! {
     /// The part of OWL that this library reads.
     #[ontology(package = "@_linked/core")]
     pub mod owl = "http://www.w3.org/2002/07/owl#" {
-        ObjectProperty, DataProperty, equivalentClass,
+        ObjectProperty, DatatypeProperty, DataProperty, equivalentClass,
     }
 }
 

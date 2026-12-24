@@ -142,21 +142,66 @@ error[E0277]: the trait bound `&str: AsNode` is not satisfied
            and $N others
    = note: required for `&str` to implement `Selectable`
 
-error[E0599]: no method named `limit` found for struct `InTransaction<Q>` in the current scope
-  --> tests/refused/selections.rs:25:51
-   |
-25 |     let _ = Person::query().in_transaction("t-1").limit(1);
-   |             ---------------                       ^^^^^ method not found in `InTransaction<linked_core::Select<shapes::Person>>`
-   |             |
-   |             method `limit` is available on `linked_core::Select<shapes::Person>`
-
 error[E0599]: no method named `nope` found for struct `PersonFields` in the current scope
-  --> tests/refused/selections.rs:27:34
+  --> tests/refused/selections.rs:25:34
    |
-27 |     let _ = Person::select(|p| p.nope());
+25 |     let _ = Person::select(|p| p.nope());
    |                                  ^^^^ method not found in `PersonFields`
    |
   ::: tests/refused/../contract/shapes.rs
    |
    | #[derive(Shape)]
    |          ----- method `nope` not found for this struct
+
+error[E0600]: cannot apply unary operator `-` to type `u64`
+  --> tests/refused/selections.rs:27:35
+   |
+27 |     let _ = Person::query().limit(-1);
+   |                                   ^^ cannot apply unary operator `-`
+   |
+   = note: unsigned values cannot be negated
+help: you may have meant the maximum value of `u64`
+   |
+27 -     let _ = Person::query().limit(-1);
+27 +     let _ = Person::query().limit(u64::MAX);
+   |
+
+error[E0308]: mismatched types
+  --> tests/refused/selections.rs:29:35
+   |
+29 |     let _ = Person::query().limit(1.5);
+   |                             ----- ^^^ expected `u64`, found floating-point number
+   |                             |
+   |                             arguments to this method are incorrect
+   |
+note: method defined here
+  --> src/select.rs
+   |
+   |     pub fn limit(mut self, count: u64) -> Self {
+   |            ^^^^^
+
+error[E0600]: cannot apply unary operator `-` to type `u64`
+  --> tests/refused/selections.rs:31:36
+   |
+31 |     let _ = Person::query().offset(-1);
+   |                                    ^^ cannot apply unary operator `-`
+   |
+   = note: unsigned values cannot be negated
+help: you may have meant the maximum value of `u64`
+   |
+31 -     let _ = Person::query().offset(-1);
+31 +     let _ = Person::query().offset(u64::MAX);
+   |
+
+error[E0600]: cannot apply unary operator `-` to type `u64`
+  --> tests/refused/selections.rs:33:71
+   |
+33 |     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(-1));
+   |                                                                       ^^ cannot apply unary operator `-`
+   |
+   = note: unsigned values cannot be negated
+help: you may have meant the maximum value of `u64`
+   |
+33 -     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(-1));
+33 +     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(u64::MAX));
+   |

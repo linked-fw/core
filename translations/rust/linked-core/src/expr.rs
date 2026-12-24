@@ -130,11 +130,6 @@ impl<K: Kind, V> Expr<K, V> {
 pub trait Operand<K> {
     #[doc(hidden)]
     fn into_ast(self) -> Ast;
-    /// Whether it is the number of values of a property, and nothing computed from it.
-    #[doc(hidden)]
-    fn is_count(&self) -> bool {
-        false
-    }
 }
 
 /// A value that can be stored in a property of the kind `K`: a Rust value or an expression.
@@ -441,16 +436,10 @@ impl Operand<Number> for Count {
     fn into_ast(self) -> Ast {
         self.as_ast()
     }
-    fn is_count(&self) -> bool {
-        true
-    }
 }
 impl Operand<Any> for Count {
     fn into_ast(self) -> Ast {
         self.as_ast()
-    }
-    fn is_count(&self) -> bool {
-        true
     }
 }
 impl Assignable<Number> for Count {}
@@ -472,18 +461,9 @@ impl Typed for Count {
 // Methods
 // ---------------------------------------------------------------------------------------------
 
-/// An operator or a function on a value and another one. Core loses that the second is a count when
-/// the first is a property, and writes the path alone.
+/// An operator or a function on a value and another one.
 pub(crate) fn beside<K>(name: &'static str, value: Ast, other: impl Operand<K>) -> Ast {
-    match &value {
-        Ast::Path(path, _) if other.is_count() => Ast::Invalid(format!(
-            "A count cannot follow the property '{}': the wire would lose that it is a count. Put the count \
-             first: `p.friends().size() + p.score()`, or `p.friends().size().lt(p.score())` for \
-             `p.score().gt(p.friends().size())`.",
-            crate::handle::labels(path)
-        )),
-        _ => Ast::call(name, [value, other.into_ast()]),
-    }
+    Ast::call(name, [value, other.into_ast()])
 }
 
 fn regex_call(name: &'static str, mut args: Vec<Ast>, flags: &str) -> Ast {

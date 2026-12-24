@@ -5,7 +5,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use crate::answer::{at_most_one, exactly_one, Counted, Read};
-use crate::ast::{inner_condition, Ast, Quantified, Scope, Segments};
+use crate::ast::{inner_condition, Ast, Logic, Quantified, Scope, Segments};
 use crate::builtin::{self, Resource};
 use crate::catalog::Catalog;
 use crate::depth::one_deeper;
@@ -123,6 +123,28 @@ impl Trail {
         Trail { catalog: self.catalog, ..Trail::subject(self.shape) }
     }
 
+    /// What a closure says about one of the nodes at the end, which has this scope.
+    fn about(&self, member: Scope, condition: impl FnOnce() -> Ast) -> Ast {
+        let condition = inner_condition(condition);
+        match condition.path_from_elsewhere(member) {
+            Some(path) => Ast::Invalid(self.outer(path)),
+            None => condition,
+        }
+    }
+
+    pub(crate) fn outer(&self, path: &Segments) -> String {
+        let path = match labels(path) {
+            path if path.is_empty() => "an outer node itself".to_owned(),
+            path => format!("'{path}' of an outer node"),
+        };
+        format!(
+            "What is said about the members of '{}' uses {path}. A query has no form for that: the store would \
+             read it off the member. Use only the paths of the argument of the closure, and put what does not \
+             depend on the member outside.",
+            self.labels()
+        )
+    }
+
     pub(crate) fn step(&self, property: &'static PropertyMeta, shape: &'static ShapeMeta) -> Self {
         let mut next = self.clone();
         next.path.push(property);
@@ -141,18 +163,16 @@ impl Trail {
             return Ast::Invalid(problem);
         }
         match &self.context {
-            Some(Origin { name, value }) => match (self.path.last(), value) {
-                (_, Some(Err(problem))) => Ast::Invalid(problem.clone()),
-                (Some(_), None) => Ast::Invalid(format!(
-                    "The context \"{name}\" has no value, and its property '{}' is read off one: give it \
-                     with_value().",
-                    self.labels()
-                )),
-                (last, value) => Ast::Context {
-                    name: name.clone(),
-                    property: last.map(|property| property.label.clone()),
-                    value: value.clone().and_then(Result::ok),
-                },
+            Some(Origin { value: Some(Err(problem)), .. }) => Ast::Invalid(problem.clone()),
+            Some(Origin { name, .. }) if self.path.len() > 1 => Ast::Invalid(format!(
+                "'{}' is more than one step away from the context \"{name}\", and a query reads only its own \
+                 properties. Make a context of its own for the node in between.",
+                self.labels()
+            )),
+            Some(Origin { name, value }) => Ast::Context {
+                name: name.clone(),
+                property: self.path.first().copied(),
+                value: value.clone().and_then(Result::ok),
             },
             None => Ast::Path(self.path.clone(), self.scope),
         }
@@ -162,8 +182,8 @@ impl Trail {
         self.problem.clone().or_else(|| {
             self.filter.as_ref().map(|_| {
                 format!(
-                    "The where_() inside '{}' would be lost in a condition or a computed value: put its \
-                     condition into some(), every() or none() of the relation.",
+                    "The where_() inside '{}' has no place in a condition or a computed value, unless some(), every(), \
+                     none() or equals() of that relation follows at once: put its condition in there.",
                     self.labels()
                 )
             })
@@ -202,27 +222,24 @@ impl Trail {
         }
     }
 
-    pub(crate) fn quantified(&self, (member_scope, predicate): (Scope, Ast), negated: bool) -> Ast {
+    /// A condition on the members. A filter right before it is a part of what is asked of them.
+    pub(crate) fn quantified(&self, predicate: Ast, negated: bool) -> Ast {
+        if let Some(filter) = self.filter.as_ref().filter(|filter| filter.index + 1 == self.path.len()) {
+            let predicate = filter.condition.clone().join(Logic::And, predicate);
+            return Trail { filter: None, ..self.clone() }.quantified(predicate, negated);
+        }
         if let Some(problem) = self.no_value() {
             return Ast::Invalid(problem);
         }
         if self.context.is_some() {
             return Ast::Invalid(context_problem("asked about its members"));
         }
-        Quantified::new((self.path.clone(), self.scope), (self.shape, member_scope), predicate, negated)
-            .into()
+        Quantified::new((self.path.clone(), self.scope), self.shape, predicate, negated).into()
     }
 }
 
 pub(crate) fn labels(path: &[&'static PropertyMeta]) -> String {
     path.iter().map(|property| property.label.as_str()).collect::<Vec<_>>().join(".")
-}
-
-fn uncounted(why: &str) -> String {
-    format!(
-        "The where_() before size() would be lost. {why} To count some of them, select the filtered path and \
-         count the result, or ask from the other side with a count() query."
-    )
 }
 
 pub(crate) fn context_problem(what: &str) -> String {
@@ -268,8 +285,9 @@ impl<K: Kind, C: Cardinality, V> Prop<K, C, V> {
         &self,
         condition: impl FnOnce(Prop<K, One, V>) -> T,
     ) -> Prop<K, C::OrNone, V> {
-        let member = Prop::new(self.trail.member());
-        Prop::new(self.trail.clone().filtered(inner_condition(|| condition(member).into_condition())))
+        let member = self.trail.member();
+        let condition = self.trail.about(member.scope, || condition(Prop::new(member)).into_condition());
+        Prop::new(self.trail.clone().filtered(condition))
     }
 }
 
@@ -281,11 +299,7 @@ impl<K: Kind, V> Prop<K, Many, V> {
 
     /// How many values there are.
     pub fn size(&self) -> Count {
-        let trail = self.trail.clone().without_context("counted");
-        Count::new(match trail.filter {
-            Some(_) => trail.fail(uncounted("The values of a property are counted all together.")),
-            None => trail,
-        })
+        Count::new(self.trail.clone())
     }
 
     /// The lowest value.
@@ -408,16 +422,10 @@ impl<S, C> Node<S, C> {
 }
 
 impl<S: Shape, C: Cardinality> Node<S, C> {
-    /// What a closure about one of the nodes gets.
-    fn member(&self) -> S::Fields<S, One> {
-        Handle::wrap(Node::new(self.trail.member()))
-    }
-
-    /// A condition on one of the nodes, and which node it is about.
-    fn about_member<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> (Scope, Ast) {
+    /// A condition on one of the nodes.
+    fn about_member<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Ast {
         let member = self.trail.member();
-        let scope = member.scope;
-        (scope, inner_condition(|| condition(Handle::wrap(Node::new(member))).into_condition()))
+        self.trail.about(member.scope, || condition(Handle::wrap(Node::new(member))).into_condition())
     }
 
     /// The node itself, past any property that has the name of a method.
@@ -458,8 +466,13 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
         &self,
         fields: impl FnOnce(S::Fields<S, One>) -> T,
     ) -> SubSelect<S, T::Row, C> {
-        match one_deeper(|| fields(self.member()).into_fields(Seal)) {
-            Some(fields) => SubSelect::new(self.trail.clone(), fields),
+        let member = self.trail.member();
+        let scope = member.scope;
+        match one_deeper(|| fields(Handle::wrap(Node::new(member))).into_fields(Seal)) {
+            Some(fields) => match fields.path_from_elsewhere(scope) {
+                Some(path) => SubSelect::failed(self.trail.clone(), self.trail.outer(path)),
+                None => SubSelect::new(self.trail.clone(), fields),
+            },
             None => SubSelect::failed(self.trail.clone(), sub_select_too_deep()),
         }
     }
@@ -471,7 +484,7 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
 
     /// Selects what a component needs: the fields of a [`FieldSet`](crate::FieldSet) or of a select.
     pub fn preload_for<K: Card>(&self, card: &K) -> SubSelect<S, K::Row, C> {
-        SubSelect::card(self.trail.clone().unfiltered("preload_for()"), card)
+        SubSelect::card(self.trail.clone(), card)
     }
 }
 
@@ -525,23 +538,23 @@ impl<S: Shape, C: Single> Node<S, C> {
 impl<S: Shape> Node<S, Many> {
     /// Whether one of the nodes is this one.
     pub fn equals(&self, node: impl Operand<crate::expr::kind::Ref>) -> Exists {
-        let predicate = Ast::call("=", [Ast::Path(Vec::new(), Scope::INNERMOST), node.into_ast()]);
-        Exists { ast: self.trail.quantified((Scope::INNERMOST, predicate), false) }
+        let member = Ast::Path(Vec::new(), Scope::INNERMOST);
+        let predicate = self.trail.about(Scope::INNERMOST, || Ast::call("=", [member, node.into_ast()]));
+        Exists { ast: self.trail.quantified(predicate, false) }
     }
 
     /// Holds when at least one of the nodes meets the condition.
     ///
-    /// Paths on the wire start at the node the closure is about. A property of an outer node that is
-    /// used inside is written the same way, so the store reads it off the inner node. A select writes
-    /// that as core does; the condition of an update or a delete refuses it.
+    /// Paths on the wire start at the node the closure is about, so a property of an outer node cannot
+    /// be used inside it. After a [`where_`](Self::where_) on the relation it is about the nodes that
+    /// meet that condition too.
     pub fn some<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
         Exists { ast: self.trail.quantified(self.about_member(condition), false) }
     }
 
     /// Holds when every node meets the condition, also when there is none.
     pub fn every<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        let (member, predicate) = self.about_member(condition);
-        Exists { ast: self.trail.quantified((member, predicate.negated()), true) }
+        Exists { ast: self.trail.quantified(self.about_member(condition).negated(), true) }
     }
 
     /// Holds when no node meets the condition.
@@ -549,23 +562,16 @@ impl<S: Shape> Node<S, Many> {
         Exists { ast: self.trail.quantified(self.about_member(condition), true) }
     }
 
-    /// How many nodes there are. Selected after a [`where_`](Self::where_) on the same relation it
-    /// is the count of all of them, as core writes it.
+    /// How many nodes there are. Selected after a [`where_`](Self::where_) it counts those that meet
+    /// the condition; in a condition or a computed value a count takes no filter.
     pub fn size(&self) -> Count {
-        let trail = self.trail.clone().without_context("counted");
-        let past = trail.filter.as_ref().is_some_and(|filter| filter.index + 1 != trail.path.len());
-        Count::new(if past {
-            trail.fail(uncounted("The nodes behind a filtered relation are counted all together."))
-        } else {
-            trail
-        })
+        Count::new(self.trail.clone())
     }
 
     /// Goes on with the nodes that meet a condition:
     /// `p.friends().where_(|f| f.hobby().equals("Chess")).name()`. A path takes one filter.
     pub fn where_<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> S::Fields<S, Many> {
-        let condition = inner_condition(|| condition(self.member()).into_condition());
-        Handle::wrap(Node::new(self.trail.clone().filtered(condition)))
+        Handle::wrap(Node::new(self.trail.clone().filtered(self.about_member(condition))))
     }
 }
 
@@ -612,10 +618,8 @@ impl<T> ListProp<T> {
 /// # query.to_json().unwrap();
 /// ```
 ///
-/// Of a path with several steps, `user.best_friend().name()`, the wire keeps the last one, so the
-/// receiver reads `name` off the user. It looks the property up on the shape that the query is
-/// about, not on that of the context: when the two shapes differ, it may refuse the query or read
-/// another property. Compare with the context itself where that is possible.
+/// Only its own properties can be read: for `user.best_friend().name()`, make a context of its own for
+/// the friend.
 ///
 /// A context that already has a value ([`with_value`](Context::with_value)) gives its IRI where
 /// one node is read or updated, and its name everywhere else.
@@ -666,8 +670,7 @@ impl<S: Shape> Context<S> {
     }
 }
 
-/// The properties of the node, to compare with: `f.name().equals(user.name())`. That needs a context
-/// [with a value](Context::with_value).
+/// The properties of the node, to compare with or to select: `f.name().equals(user.name())`.
 impl<S: Shape> Deref for Context<S> {
     type Target = S::Fields<S, One>;
     fn deref(&self) -> &Self::Target {

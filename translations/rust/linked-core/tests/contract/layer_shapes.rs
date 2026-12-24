@@ -193,6 +193,16 @@ pub struct Blank {
     texts: Vec<String>,
 }
 
+/// Texts with a language.
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("Translated"))]
+pub struct Translated {
+    #[property(path = field("title"), language_in = ["nl", "en-GB"], unique_lang)]
+    title: Vec<String>,
+    #[property(path = field("code"), pattern = "^a.b$", pattern_flags = "sgmi")]
+    code: Vec<String>,
+}
+
 fn shape(local: &str) -> String {
     format!("https://linked.cm/shape/field-notes/{local}")
 }
@@ -250,7 +260,9 @@ pub fn registry() -> Registry {
 
 /// Those, and the shapes that only a few cases have.
 pub fn every_shape() -> Registry {
-    registry().with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank)>()
+    registry()
+        .with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank)>()
+        .with::<(Translated,)>()
 }
 
 #[test]

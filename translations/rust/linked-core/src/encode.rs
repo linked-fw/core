@@ -8,6 +8,7 @@ use crate::group::Grouping;
 use crate::handle::{context_problem, member_shape, PathFilter, Trail};
 use crate::json::{Json, Object};
 use crate::meta::{name_problem, PropertyMeta, ShapeMeta};
+use crate::ontologies::xsd;
 use crate::registry;
 use crate::select::{Minus, Order, SelectData, Subject};
 use crate::selection::{Item, RawField, Sub};
@@ -84,12 +85,8 @@ impl Encoder {
 
     // Values ----------------------------------------------------------------------------------
 
-    /// A value whose paths carry no casts: a computed field, a sort key, a stored value.
-    pub fn computed(&mut self, ast: &Ast) -> Json {
-        self.value(ast, None)
-    }
-
-    fn value(&mut self, ast: &Ast, casts_from: Option<&'static ShapeMeta>) -> Json {
+    /// A value whose paths start at `shape`.
+    pub fn value(&mut self, ast: &Ast, shape: &'static ShapeMeta) -> Json {
         match ast {
             Ast::Text(text) => Json::string(text),
             Ast::Number(number) => {
@@ -102,28 +99,16 @@ impl Encoder {
             Ast::Date(moment) => Json::single("@date", Json::string(moment.to_string())),
             Ast::Node(iri) => Json::single("@id", Json::string(crate::iri::exact(iri.clone()))),
             Ast::Context { name, property, value } => {
-                Json::Context { name: name.clone(), property: property.clone(), value: value.clone() }
+                let property = property.map(|property| self.path(&[property], shape));
+                Json::Context { name: name.clone(), property, value: value.clone() }
             }
             Ast::Path(path, _) => {
-                let text = match casts_from {
-                    Some(shape) => self.path(path, shape),
-                    None => {
-                        if let Some(cast) = cast_below_many(path) {
-                            self.problem(format!(
-                                "A computed value cannot read '{}' through a cast to {}: core loses the cast, \
-                                 or fails, behind a relation with several nodes. Compute it in a query on {}.",
-                                crate::handle::labels(path),
-                                cast.name(),
-                                cast.name()
-                            ));
-                        }
-                        crate::handle::labels(path)
-                    }
-                };
+                let text = self.path(path, shape);
                 Json::single("@path", Json::String(text))
             }
             Ast::Call(name, args) => {
-                let args: Vec<_> = args.iter().map(|arg| self.value(arg, casts_from)).collect();
+                self.days(args);
+                let args: Vec<_> = args.iter().map(|arg| self.value(arg, shape)).collect();
                 Json::call(name, args)
             }
             Ast::Quantified(_) => {
@@ -142,27 +127,41 @@ impl Encoder {
 
     // Conditions ------------------------------------------------------------------------------
 
-    /// The condition that chooses what an update or a delete touches. A path of an outer node in it
-    /// would choose other nodes than it says, so it is refused; a select writes it as core does.
-    pub fn target(&mut self, ast: &Ast, shape: &'static ShapeMeta) -> Json {
-        if let Some((path, relation)) = ast.outer_path() {
-            let path = match crate::handle::labels(path) {
-                path if path.is_empty() => "an outer node itself".to_owned(),
-                path => format!("'{path}' of an outer node"),
-            };
-            let relation = crate::handle::labels(relation);
+    /// Refuses to compare a property that holds days with a moment: which day that is depends on where
+    /// one stands.
+    fn days(&mut self, args: &[Ast]) {
+        let day = args.iter().find_map(|arg| match arg {
+            Ast::Path(path, _) => {
+                path.last().filter(|property| property.datatype() == Some(xsd::date.as_str()))
+            }
+            _ => None,
+        });
+        let moment = args.iter().find_map(|arg| match arg {
+            Ast::Date(moment) if !moment.is_midnight() => Some(moment),
+            _ => None,
+        });
+        if let (Some(day), Some(moment)) = (day, moment) {
             self.problem(format!(
-                "The condition on the members of '{relation}' uses {path}. The store would read it off the member, \
-                 and other nodes would be changed or deleted. If it does not depend on the member, put it outside \
-                 some(), every() or none(); otherwise select the nodes, compare them in the program, and name the ones \
-                 to change by id."
+                "'{}' holds days, and {moment} is a moment: compare it with a `Date`.",
+                day.label()
             ));
         }
-        self.condition(ast, shape)
     }
 
     pub fn condition(&mut self, ast: &Ast, shape: &'static ShapeMeta) -> Json {
+        if let Ast::Call(_, args) = ast {
+            self.days(args);
+        }
         match ast {
+            // A boolean property alone has no other form.
+            Ast::Call("and" | "or" | "not", args) if args.iter().any(|arg| matches!(arg, Ast::Path(..))) => {
+                self.value(ast, shape)
+            }
+            Ast::Path(path, _) => {
+                let path = crate::handle::labels(path);
+                self.problem(format!("'{path}' alone is no condition: compare it, with equals(true)."));
+                Json::Null
+            }
             Ast::Call("and", args) => {
                 let parts: Vec<_> = args.iter().map(|arg| self.condition(arg, shape)).collect();
                 merge(parts)
@@ -177,22 +176,22 @@ impl Encoder {
             Ast::Call(name @ ("in" | "not-in"), args) => match args.split_first() {
                 Some((Ast::Path(path, _), members)) => {
                     let path = self.path(path, shape);
-                    let members = members.iter().map(|member| self.value(member, Some(shape))).collect();
+                    let members = members.iter().map(|member| self.value(member, shape)).collect();
                     let word = if *name == "in" { "oneOf" } else { "notOneOf" };
                     Json::single(path, Json::single(word, members))
                 }
-                _ => self.value(ast, Some(shape)),
+                _ => self.value(ast, shape),
             },
             Ast::Call(sign @ ("=" | "!=" | ">" | ">=" | "<" | "<="), args) => match &args[..] {
                 [Ast::Path(path, _), other] => {
                     let path = self.path(path, shape);
-                    let other = self.value(other, Some(shape));
+                    let other = self.value(other, shape);
                     Json::single(path, if *sign == "=" { other } else { Json::single(*sign, other) })
                 }
-                _ => self.value(ast, Some(shape)),
+                _ => self.value(ast, shape),
             },
             Ast::Quantified(quantified) => self.quantified(quantified, shape),
-            _ => self.value(ast, Some(shape)),
+            _ => self.value(ast, shape),
         }
     }
 
@@ -212,7 +211,15 @@ impl Encoder {
             }
             key.push_str(&format!(".as({})", member.name()));
         }
-        let mut json = Json::single(format!("{key}.{kind}"), self.condition(predicate, member));
+        let predicate = match predicate {
+            // "None that is not": this one place takes a boolean property alone.
+            alone @ Ast::Path(..) if kind == "every" => {
+                let alone = self.value(alone, member);
+                Json::call("and", vec![alone])
+            }
+            predicate => self.condition(predicate, member),
+        };
+        let mut json = Json::single(format!("{key}.{kind}"), predicate);
         for (logic, link) in chain {
             let link = self.condition(link, shape);
             let word = if *logic == Logic::And { "and" } else { "or" };
@@ -225,7 +232,7 @@ impl Encoder {
     fn count(&mut self, value: Option<u64>) -> Option<Json> {
         value.map(|value| match Ast::count(value) {
             Ast::Number(number) => Json::Number(number),
-            other => self.value(&other, None),
+            other => self.value(&other, crate::builtin::root()),
         })
     }
 
@@ -266,7 +273,7 @@ impl Encoder {
         let (trail, sub, counted) = match &field.item {
             Item::Computed(ast) => {
                 let mut out = Object::new();
-                out.put("value", self.computed(ast));
+                out.put("value", self.value(ast, shape));
                 out.put_some("customKey", name);
                 return out.into_json();
             }
@@ -290,9 +297,7 @@ impl Encoder {
             out.put("aggregation", Json::string("count"));
         }
         out.put_some("customKey", name);
-        // Core writes the count of all nodes when a relation is filtered and then counted; any other
-        // filter before a count has become a problem of the path.
-        if let Some(filter) = trail.filter.as_ref().filter(|_| !counted) {
+        if let Some(filter) = &trail.filter {
             let members = trail.path.get(filter.index).and_then(|property| property.value_shape());
             self.path_filter(filter, members.unwrap_or(shape), &mut out);
         }
@@ -349,7 +354,7 @@ impl Encoder {
                     if trail.filter.is_some() {
                         self.problem(
                             "minus() takes whole paths; to leave out by some of the members, give it a condition: \
-                             `any`, `all` or `none`.",
+                             `some`, `every` or `none`.",
                         );
                     }
                 }
@@ -358,16 +363,6 @@ impl Encoder {
             }
         }
     }
-}
-
-/// The shape of the first cast in a path of nodes that are below a relation with several nodes.
-fn cast_below_many(path: &[&'static PropertyMeta]) -> Option<&'static ShapeMeta> {
-    let several = path.iter().position(|property| !property.is_single())?;
-    path[several + 1..].windows(2).find_map(|step| {
-        let from = step[0].value_shape().unwrap_or(crate::builtin::root());
-        let known = from.query_property(step[1].label()).is_some_and(|known| known.id() == step[1].id());
-        (!known).then(|| step[1].owner())
-    })
 }
 
 /// The parts of an `and` as one object when that says the same, else as a list.

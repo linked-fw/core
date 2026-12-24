@@ -1,4 +1,4 @@
-use linked_core::{prelude::*, DateTime, Select};
+use linked_core::{prelude::*, DateTime, One, Select};
 
 use super::{day, entity, time};
 use crate::shapes::*;
@@ -17,7 +17,7 @@ pub fn where_equals(t: &mut Feature) {
     t.case("literal-by-node-kind", digits().where_(|n| n.subtitle().literal().equals("x")));
     t.case("literal-by-node-kind-number", digits().where_(|n| n.subtitle().literal().equals(3)));
     t.case("literal-by-node-kind-set", digits().where_(|n| n.remarks().literal().equals("x")));
-    t.case("date-with-time", counts().where_(|m| m.joined_on().equals(time("2024-12-31T14:30:00Z"))));
+    t.untyped("date-with-time", counts().where_(|m| m.joined_on().equals(time("2024-12-31T14:30:00Z"))));
     t.case("string", names().where_(|p| p.name().equals("Semmy")));
     t.case("integer", counts().where_(|m| m.counted().equals(42)));
     t.case("decimal", Metric::select(|m| m.score()).where_(|m| m.score().equals(1.5)));
@@ -155,6 +155,14 @@ pub fn where_logic(t: &mut Feature) {
     t.case("boolean-property", names().where_(|p| p.is_real_person() & p.name().equals("Moa")));
     t.case("boolean-property-not", names().where_(|p| !p.is_real_person()));
     t.case("boolean-property-or", names().where_(|p| p.is_real_person() | p.name().equals("Moa")));
+    t.case(
+        "boolean-property-nested",
+        names().where_(|p| {
+            (p.is_real_person() & p.name().equals("Semmy"))
+                | (p.hobby().equals("Chess") & p.name().equals("Jinx"))
+        }),
+    );
+    t.case("boolean-property-not-and", names().where_(|p| p.name().equals("Moa") & !p.is_real_person()));
 }
 
 pub fn where_quantifiers(t: &mut Feature) {
@@ -192,6 +200,32 @@ pub fn where_quantifiers(t: &mut Feature) {
     t.case("every-of-not", names().where_(|p| p.friends().every(|f| !f.hobby().equals("Chess"))));
     t.case("in-expression", names().where_(|p| p.friends().some(|f| f.name().strlen().gt(3))));
     t.no_compile("not-a-condition", "a text property is no condition");
+    t.case(
+        "boolean-property",
+        names().where_(|p| p.friends().some(|f| f.is_real_person() & f.name().equals("Moa"))),
+    );
+    t.case("boolean-property-every", names().where_(|p| p.friends().none(|f| !f.is_real_person())));
+    let players =
+        |p: &<Person as Shape>::Fields<Person, One>| p.friends().where_(|f| f.hobby().equals("Chess"));
+    t.case("filtered-some", names().where_(|p| players(&p).some(|f| f.name().equals("Moa"))));
+    t.case("filtered-none", names().where_(|p| players(&p).none(|f| f.name().equals("Moa"))));
+    t.case("filtered-every", names().where_(|p| players(&p).every(|f| f.name().equals("Moa"))));
+    t.case("filtered-every-not", names().where_(|p| !players(&p).every(|f| f.name().equals("Moa"))));
+    t.case("filtered-equals", names().where_(|p| players(&p).equals(entity("p2"))));
+    t.case(
+        "filtered-nested",
+        names().where_(|p| players(&p).every(|f| f.friends().some(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "filtered-cast",
+        names().where_(|p| {
+            let guards = p.pets().as_::<Dog>().where_(|d| d.guard_dog_level().gt(1));
+            guards.some(|d| d.best_friend().is_defined())
+        }),
+    );
+    t.case("filtered-path", names().where_(|p| players(&p).name().equals("Moa")));
+    t.case("filtered-earlier", names().where_(|p| players(&p).friends().some(|f| f.name().equals("Moa"))));
+    t.case("outer-alone", names().where_(|p| p.friends().every(|_| p.name().equals("Moa"))));
 }
 
 pub fn where_quantifier_nesting(t: &mut Feature) {
@@ -436,6 +470,16 @@ pub fn where_size(t: &mut Feature) {
     t.case("nested", names().where_(|p| p.best_friend().friends().size().gt(1)));
     t.case("in-quantifier", names().where_(|p| p.friends().some(|f| f.friends().size().gt(1))));
     t.case("and", names().where_(|p| p.friends().size().gt(1) & p.name().equals("Moa")));
+    t.case("second", names().where_(|p| p.name().equals("Semmy") & p.friends().size().gt(1)));
+    t.case("not", names().where_(|p| !p.friends().size().gt(1)));
+    t.case("one-of", names().where_(|p| p.friends().size().one_of([1, 2])));
+    t.case("not-one-of", names().where_(|p| p.friends().size().not_one_of([1, 2])));
+    t.case("two-sizes", names().where_(|p| p.friends().size().gt(p.nick_names().size())));
+    t.case("against-property", counts().where_(|m| m.scores().size().gt(m.counted())));
+    t.case("argument", counts().where_(|m| m.counted().gt(m.scores().size())));
+    t.case("argument-equals", counts().where_(|m| m.counted().equals(m.scores().size())));
+    t.case("in-filter", Person::select(|p| p.friends().where_(|f| f.friends().size().gt(1)).name()));
+    t.case("filtered", names().where_(|p| p.friends().where_(|f| f.name().equals("Moa")).size().gt(1)));
 }
 
 pub fn where_special_labels(t: &mut Feature) {

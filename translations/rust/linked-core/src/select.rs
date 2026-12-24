@@ -327,14 +327,11 @@ impl<S, R, C> Select<S, R, C> {
     pub fn for_(mut self, node: impl Into<NodeId>) -> Select<S, R, Optional> {
         self.data.subjects.clear();
         self.data.subject = None;
+        self.data.nobody = false;
         self.data.one = true;
         match node.into().0 {
             IdSource::Nobody => self.data.nobody = true,
-            // Core forgets an earlier nobody here, and for no other node.
-            IdSource::Context { name, value: None } => {
-                self.data.nobody = false;
-                self.data.subject = Some(Subject::Context(name));
-            }
+            IdSource::Context { name, value: None } => self.data.subject = Some(Subject::Context(name)),
             source => {
                 let id = read_id(source);
                 self.data.subject = self.check(id).map(Subject::Id);
@@ -349,6 +346,7 @@ impl<S, R, C> Select<S, R, C> {
     pub fn for_all(mut self, nodes: impl NodeIds) -> Select<S, R, Many> {
         self.data.subjects.clear();
         self.data.subject = None;
+        self.data.nobody = false;
         self.data.one = false;
         for node in nodes.into_ids(Seal) {
             let id = self.check(read_id(node.0));
@@ -504,7 +502,7 @@ impl<S: Shape, R, C> Select<S, R, C> {
         R: 'static,
         T::Cardinality: Cardinality,
     {
-        let trail = relation(self.node()).as_node().trail.clone().unfiltered("preload()");
+        let trail = relation(self.node()).as_node().trail.clone();
         let card = SubSelect::<S, K::Row, T::Cardinality>::card(trail, card).into_fields(Seal);
         self.data.preloads.extend(card.list);
         let read = self.read.clone();
@@ -748,7 +746,7 @@ impl SortKey {
                     );
                 }
                 Json::Object(vec![
-                    ("value".to_owned(), encoder.computed(ast)),
+                    ("value".to_owned(), encoder.value(ast, shape)),
                     ("direction".to_owned(), Json::string(order.as_str())),
                 ])
             }

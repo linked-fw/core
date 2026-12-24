@@ -147,6 +147,19 @@ impl Feature {
         }
     }
 
+    /// A case that the contract leaves to JavaScript, as `untyped`. Here the query is refused.
+    pub fn untyped(&mut self, case: &str, query: impl ToJson) {
+        let id = format!("{}/{case}", self.id);
+        let file = contract::json(&format!("cases/dsl/{}.json", self.id));
+        let known = file["cases"].as_array().and_then(|cases| cases.iter().find(|known| known["id"] == *id));
+        if known.is_none_or(|known| known["untyped"] != true) || self.expect(case).is_none() {
+            self.failures.push(format!("{id}: is not marked as untyped"));
+        }
+        if let Ok(json) = query.json() {
+            self.failures.push(format!("{id}\n  must be refused, gave {json}"));
+        }
+    }
+
     /// A shape whose declaration is refused.
     pub fn shape<S: Shape>(&mut self, case: &str) {
         self.compare(case, S::shape().check().map(|()| String::new()));

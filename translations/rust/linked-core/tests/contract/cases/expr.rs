@@ -210,6 +210,12 @@ pub fn expr_fields(t: &mut Feature) {
     );
     t.case("cast", person(|p| (p.first_pet().as_::<Dog>().guard_dog_level() + 1).named("x")));
     t.case("sort-cast", names().order_by(|p| p.first_pet().as_::<Dog>().guard_dog_level() + 1));
+    t.case(
+        "update-cast",
+        Person::update(|p| p.hobby().set(p.first_pet().as_::<Dog>().guard_dog_level().str()))
+            .for_(entity("p1")),
+    );
+    t.case("size-argument", Article::select(|a| (a.word_count() + a.sections().size()).named("total")));
 }
 
 pub fn expr_where(t: &mut Feature) {

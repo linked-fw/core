@@ -21,8 +21,14 @@ fn main() {
     let _ = Resource::count();
     // A plain string is no field.
     let _ = Person::select(|_| "name");
-    // A step after the transaction, which core would lose.
-    let _ = Person::query().in_transaction("t-1").limit(1);
     // A property the shape does not have.
     let _ = Person::select(|p| p.nope());
+    // select.paging/limit-negative
+    let _ = Person::query().limit(-1);
+    // select.paging/limit-fraction
+    let _ = Person::query().limit(1.5);
+    // select.paging/offset-negative
+    let _ = Person::query().offset(-1);
+    // select.nested-paging/limit-negative
+    let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(-1));
 }

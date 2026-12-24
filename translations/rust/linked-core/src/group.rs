@@ -47,9 +47,11 @@ impl<R> std::fmt::Debug for GroupedSelect<R> {
 }
 
 impl<R> GroupedSelect<R> {
-    pub(crate) fn new(select: SelectData, read: Reader<R>, keys: Vec<String>) -> Self {
+    pub(crate) fn new(mut select: SelectData, read: Reader<R>, keys: Vec<String>) -> Self {
         let problems = refusal(&select, &keys).into_iter().collect();
-        let data = Grouping { keys, problems, ..Grouping::default() };
+        // Its id is the last key of the envelope.
+        let transaction = std::mem::take(&mut select.transaction);
+        let data = Grouping { keys, problems, transaction, ..Grouping::default() };
         GroupedSelect { select, read, data }
     }
 

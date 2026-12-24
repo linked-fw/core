@@ -259,6 +259,7 @@ pub fn update_expression(t: &mut Feature) {
     t.case("where", more().where_(|m| m.counted().lt(10)));
     t.case("dates", Metric::update(|m| m.counted().set(m.joined_on().year())).for_(m1()));
     t.case("aggregate", Metric::update(|m| m.counted().set(expr::count())).for_(m1()));
+    t.case("size", Metric::update(|m| m.counted().set(m.counted() + m.scores().size())).for_(m1()));
 }
 
 pub fn update_bulk(t: &mut Feature) {
@@ -272,10 +273,16 @@ pub fn update_bulk(t: &mut Feature) {
         Person::update(|p| p.hobby().set("Social")).where_(|p| p.friends().some(|f| f.name().equals("Moa"))),
     );
     t.case("where-computed", archived().where_(|p| p.name().strlen().gt(3)));
-    // In core the later target counts. Here a second one is refused, and these are what results.
+    // In core the later target counts. Here a second one is refused, and this is what results.
     t.case("all-after-one", chess().for_all());
     t.case("one-after-one", chess().for_(entity("p2")));
-    t.case("one-after-where", chess().for_(entity("p1")));
+    t.no_compile("one-after-where", "an update that answers nothing for its many nodes has no for_()");
+    let moa = || chess().where_(|p| p.name().equals("Moa"));
+    t.case("where-after-one", chess().for_(entity("p1")).where_(|p| p.name().equals("Moa")));
+    t.case("all-after-where", moa().for_all());
+    t.case("where-after-all", chess().for_all().where_(|p| p.name().equals("Moa")));
+    t.case("where-twice", moa().where_(|p| p.hobby().equals("Go")));
+    t.case("where-node", chess().where_(|p| p.equals(entity("p1")) & p.name().equals("Moa")));
 }
 
 pub fn upsert(t: &mut Feature) {
@@ -313,6 +320,11 @@ pub fn delete(t: &mut Feature) {
     t.case("none", Person::delete(Vec::<Iri>::new()));
     t.no_compile("no-mode", "every way to make a delete says which nodes");
     t.no_compile("into", NO_GRAPH);
+    let moa = || Person::delete_where(|p| p.name().equals("Moa"));
+    t.case("where-twice", moa().where_(|p| p.hobby().equals("Go")));
+    t.case("where-after-all", Person::delete_all().where_(|p| p.name().equals("Moa")));
+    t.case("where-after-ids", Person::delete(entity("p1")).where_(|p| p.name().equals("Moa")));
+    t.no_compile("all-after-where", "delete_all() is a query of its own");
 }
 
 pub fn delete_shapeless(t: &mut Feature) {
@@ -414,4 +426,7 @@ pub fn validation(t: &mut Feature) {
         Article::update(|a| (a.published_on().set(day("2024-01-02")), a.updated_at().set(day("2024-01-01"))))
             .for_(a1()),
     );
+    let wrong = NodeData::from_shape(iri_of::<Person>(), |p| p.property("isRealPerson").set("true"));
+    let deep = (0..10).fold(wrong, |inner, _| Person::node(|p| p.best_friend().set(inner)));
+    t.case("deep", Person::create(|p| p.best_friend().set(deep)));
 }

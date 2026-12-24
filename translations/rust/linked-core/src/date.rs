@@ -83,6 +83,11 @@ impl DateTime {
     pub fn unix_millis(self) -> i64 {
         self.0
     }
+
+    /// Whether it can stand for a day.
+    pub(crate) fn is_midnight(self) -> bool {
+        self.0 % DAY == 0
+    }
 }
 
 impl Date {

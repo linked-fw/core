@@ -1,4 +1,3 @@
-use std::future::IntoFuture;
 use std::sync::Arc;
 
 use crate::answer::{AnswerReader, Misfit};
@@ -83,56 +82,14 @@ pub trait ShapeQuery: Query {
     /// Runs the query in the transaction with this id, which some other program opened. For
     /// transactions of your own see [`LinkedStorage::begin`].
     ///
-    /// A query belongs to one transaction, and this is the last step of it: what is asked cannot
-    /// change afterwards.
-    fn in_transaction(self, id: impl Into<String>) -> InTransaction<Self> {
-        InTransaction(self.enter(id.into()))
+    /// A query belongs to one transaction: another id is refused. What is made of it afterwards, with
+    /// `limit` or `count` for example, is in the same transaction.
+    fn in_transaction(self, id: impl Into<String>) -> Self {
+        self.enter(id.into())
     }
 
     #[doc(hidden)]
     fn enter(self, id: String) -> Self;
-}
-
-/// A query in a transaction, ready to be sent. Made by [`ShapeQuery::in_transaction`].
-#[derive(Clone, Debug)]
-#[must_use = "a query does nothing until it is sent"]
-pub struct InTransaction<Q>(Q);
-
-impl<Q: ShapeQuery> InTransaction<Q> {
-    /// Changes nothing for the transaction the query is in, and is refused for another one.
-    pub fn in_transaction(self, id: impl Into<String>) -> Self {
-        self.enter(id.into())
-    }
-}
-
-impl<Q: Query> Query for InTransaction<Q> {
-    type Answer = Q::Answer;
-    fn kind(&self) -> QueryKind {
-        self.0.kind()
-    }
-    fn request(&self) -> Result<Request, Error> {
-        self.0.request()
-    }
-    fn check_answer(&self, answer: Value) -> Result<Value, Misfit> {
-        self.0.check_answer(answer)
-    }
-    fn reader(&self, _: Seal) -> AnswerReader<Q::Answer> {
-        self.0.reader(Seal)
-    }
-}
-
-impl<Q: ShapeQuery> ShapeQuery for InTransaction<Q> {
-    fn enter(self, id: String) -> Self {
-        InTransaction(self.0.enter(id))
-    }
-}
-
-impl<Q: Query> IntoFuture for InTransaction<Q> {
-    type Output = Result<Q::Answer, ExecError>;
-    type IntoFuture = BoxFuture<'static, Self::Output>;
-    fn into_future(self) -> Self::IntoFuture {
-        self.exec()
-    }
 }
 
 /// Why a query gave no answer. A failure is never an empty answer.

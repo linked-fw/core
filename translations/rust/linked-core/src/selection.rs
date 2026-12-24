@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use crate::answer::{values, Checked, FromAnswer, Misfit, Outcome, Read, Reader, Row};
-use crate::ast::Ast;
+use crate::ast::{Ast, Scope, Segments};
 use crate::depth::{too_deep, MAX_DEPTH};
 use crate::expr::kind::Kind;
 use crate::expr::Expr;
@@ -58,6 +58,18 @@ impl Sub {
     }
 }
 
+impl<R> Fields<R> {
+    /// A path in a field that starts at another node than this one.
+    pub(crate) fn path_from_elsewhere(&self, own: Scope) -> Option<&Segments> {
+        self.list.iter().find_map(|field| match &field.item {
+            Item::Computed(ast) => ast.path_from_elsewhere(own),
+            Item::Path(trail) | Item::Count(trail) | Item::Sub(trail, _) => {
+                (![own, Scope::INNERMOST].contains(&trail.scope)).then_some(&trail.path)
+            }
+        })
+    }
+}
+
 impl RawField {
     pub(crate) fn new(item: Item) -> Self {
         RawField { item, name: None }
@@ -65,7 +77,11 @@ impl RawField {
 
     pub(crate) fn path(path: Vec<&'static PropertyMeta>) -> Self {
         // Which shape the end is read as shows only in a sub-select, and this is a plain path.
-        RawField::new(Item::Path(Trail { path, ..Trail::subject(crate::builtin::root()) }))
+        RawField::new(Item::Path(Trail {
+            path,
+            scope: Scope::INNERMOST,
+            ..Trail::subject(crate::builtin::root())
+        }))
     }
 
     pub(crate) fn property(property: &'static PropertyMeta) -> Self {
@@ -73,7 +89,7 @@ impl RawField {
     }
 
     pub(crate) fn sub(path: &'static PropertyMeta, shape: &'static ShapeMeta, fields: Vec<RawField>) -> Self {
-        let trail = Trail { path: vec![path], ..Trail::subject(shape) };
+        let trail = Trail { path: vec![path], scope: Scope::INNERMOST, ..Trail::subject(shape) };
         RawField::new(Item::Sub(trail, Sub::new(shape, Some(fields))))
     }
 
@@ -204,7 +220,11 @@ impl<A: Send + 'static> Selectable for Field<A> {
 impl<K: Kind, C: Cardinality, V: FromAnswer> Selectable for Prop<K, C, V> {
     type Answer = C::Of<V>;
     fn into_field(self, _: Seal) -> Field<C::Of<V>> {
-        Field::new(Item::Path(self.trail), C::LIST, gather::<C, V>)
+        let item = match self.trail.context {
+            Some(_) => Item::Computed(self.trail.to_ast()),
+            None => Item::Path(self.trail),
+        };
+        Field::new(item, C::LIST, gather::<C, V>)
     }
 }
 
@@ -563,10 +583,15 @@ impl<S: Shape, R, C> SubSelect<S, R, C> {
     }
 
     fn sorted<T: Paths>(mut self, keys: impl FnOnce(S::Fields<S, One>) -> T, order: Order) -> Self {
-        let member = Handle::wrap(Node::new(Trail::subject(self.sub.shape)));
+        let member = Trail::subject(self.sub.shape);
+        let own = member.scope;
+        let member = Handle::wrap(Node::new(member));
         let mut labels = Vec::new();
         for trail in keys(member).into_trails(Seal) {
-            let trail = trail.unfiltered("a sort key of a sub-select");
+            let mut trail = trail.unfiltered("a sort key of a sub-select");
+            if trail.scope != own {
+                trail = Trail { problem: Some(self.trail.outer(&trail.path)), ..trail };
+            }
             match (trail.problem, &trail.path[..]) {
                 (Some(problem), _) => self.trail = self.trail.fail(problem),
                 (None, [property]) => labels.push((property.label.clone(), order)),

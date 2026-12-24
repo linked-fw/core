@@ -10,7 +10,7 @@ use crate::shape::Shape;
 use crate::shapes::{NodeShape, PropertyShape};
 
 /// The version of the algorithm: another one gives every shape another hash.
-const HEADER: &str = "linked-shape-sync/5\n";
+const HEADER: &str = "linked-shape-sync/6\n";
 
 /// A value in the canonical form of the contract, where equal data gives equal text.
 ///

@@ -102,7 +102,7 @@ pub use config::{
 };
 pub use dataset::{
     Answer, BoxFuture, Dataset, DatasetError, GraphQueryCode, GraphQueryError, QueryFeature, QueryKind,
-    Request, Target,
+    Request, Target, UnresolvedContextError,
 };
 pub use date::{Date, DateTime, InvalidDate};
 pub use depth::MAX_DEPTH;
@@ -128,7 +128,7 @@ pub use ontology::{
 pub use package::Package;
 pub use path::Path;
 pub use prefix::{Prefix, PrefixMap};
-pub use query::{ExecError, InTransaction, Query, ShapeQuery};
+pub use query::{ExecError, Query, ShapeQuery};
 pub use registry::{Registry, RuntimeShape, Shapes};
 #[cfg(feature = "remote")]
 pub use remote::{RemoteDataset, RemoteDatasetError, UserToken, UserTokenRequest};

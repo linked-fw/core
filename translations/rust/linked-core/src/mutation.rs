@@ -647,19 +647,25 @@ impl Encoder {
         for change in changes {
             let property = changed_property(change, shape);
             let Some(property) = self.take(property) else { continue };
-            let value = self.action(property, &change.action);
+            let value = self.action(property, &change.action, shape);
             out.put(property.label(), value);
         }
         out.into_json()
     }
 
-    fn action(&mut self, property: &'static PropertyMeta, action: &Action) -> Json {
+    /// `shape` is that of the node with the property.
+    fn action(
+        &mut self,
+        property: &'static PropertyMeta,
+        action: &Action,
+        shape: &'static ShapeMeta,
+    ) -> Json {
         match action {
             Action::Unset { .. } => Json::single("@unset", Json::Bool(true)),
             Action::Set(Data::List(values)) => {
-                Json::single("@list", values.iter().map(|value| self.datum(property, value)).collect())
+                Json::single("@list", values.iter().map(|value| self.datum(property, value, shape)).collect())
             }
-            Action::Set(value) => self.datum(property, value),
+            Action::Set(value) => self.datum(property, value, shape),
             Action::Edit { add, remove } => {
                 if property.value_shape().is_none() {
                     self.problem(format!(
@@ -670,7 +676,7 @@ impl Encoder {
                 }
                 let mut out = Object::new();
                 if let Some(add) = add {
-                    out.put("@add", add.iter().map(|value| self.datum(property, value)).collect());
+                    out.put("@add", add.iter().map(|value| self.datum(property, value, shape)).collect());
                 }
                 if let Some(remove) = remove {
                     let ids = remove.iter().filter_map(|id| {
@@ -684,17 +690,9 @@ impl Encoder {
         }
     }
 
-    fn datum(&mut self, property: &'static PropertyMeta, value: &Data) -> Json {
+    fn datum(&mut self, property: &'static PropertyMeta, value: &Data, shape: &'static ShapeMeta) -> Json {
         match value {
-            Data::Value(ast) => {
-                if ast.counts_a_path() {
-                    self.problem(format!(
-                        "'{}' cannot be set to something computed from a count: read the count first and set the number.",
-                        property.label()
-                    ));
-                }
-                self.computed(ast)
-            }
+            Data::Value(ast) => self.value(ast, shape),
             Data::List(_) => {
                 self.problem(format!("A list inside a list is no value of '{}'.", property.label()));
                 Json::Null
@@ -979,7 +977,8 @@ impl<S, A> Update<S, A> {
 
 impl<S: Shape, A> Update<S, A> {
     /// Changes the nodes that meet a condition. Each `where_` adds one: the nodes meet them all.
-    /// It stands in place of `for_` or `for_all`; the two together are refused.
+    /// With `for_` it is refused: to change one node only if a condition holds, name it in the
+    /// condition, `p.equals(id) & …`.
     pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Update<S, ()> {
         let node = Handle::wrap(Node::new(Trail::subject(self.data.shape)));
         self.data.aim(Target::Where(condition(node).into_condition()));
@@ -993,6 +992,10 @@ impl<S> Upsert<S> {
     }
 }
 
+/// How one node is changed only if a condition holds.
+const ONE_IF: &str = "To touch one node only if a condition holds, name it in the condition: \
+                      `|p| p.equals(id) & p.name().equals(\"Moa\")`.";
+
 impl Draft {
     /// Conditions add up. Any other second target is a mistake that could change the wrong nodes.
     fn aim(&mut self, target: Target) {
@@ -1000,12 +1003,12 @@ impl Draft {
             (Some(Target::Where(known)), Target::Where(condition)) => {
                 Target::Where(narrow(Some(known), condition))
             }
+            (Some(Target::All), condition @ Target::Where(_)) => condition,
             (Some(known), _) => {
-                self.problems.push(
+                self.problems.push(format!(
                     "An update or upsert has one target: the nodes that meet a condition, one node, or all. Call one of \
-                     where_(), for_() and for_all(), and the last two only once."
-                        .to_owned(),
-                );
+                     where_(), for_() and for_all(), and the last two only once. {ONE_IF}"
+                ));
                 known
             }
             (None, target) => target,
@@ -1032,7 +1035,7 @@ impl Draft {
                 ("for", encoder.take(id).map(|id| ("targetId", id)))
             }
             Target::All => ("forAll", None),
-            Target::Where(condition) => ("where", Some(("where", encoder.target(condition, self.shape)))),
+            Target::Where(condition) => ("where", Some(("where", encoder.condition(condition, self.shape)))),
         };
         encoder.finish()?;
         out.put("mode", Json::string(mode));
@@ -1144,17 +1147,19 @@ impl<S: Shape> Delete<S> {
 
 impl<S: Shape, A> Delete<S, A> {
     /// Deletes only the nodes that also meet this condition, besides that of
-    /// [`delete_where`](Mutations::delete_where).
+    /// [`delete_where`](Mutations::delete_where). A delete by id takes none: name the node in the
+    /// condition, `p.equals(id) & …`.
     pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let node = Handle::wrap(Node::new(Trail::subject(self.data.shape.unwrap_or(builtin::root()))));
         let condition = condition(node).into_condition();
         match &mut self.data.mode {
             Which::Where(known) => *known = narrow(Some(known.clone()), condition),
-            Which::Ids { .. } | Which::All => self.data.problems.push(
-                "A delete by id, or of all nodes, takes no condition: use delete_where() to choose nodes by what \
-                 they hold."
-                    .to_owned(),
-            ),
+            mode @ Which::All => *mode = Which::Where(condition),
+            Which::Ids { .. } => {
+                self.data
+                    .problems
+                    .push(format!("A delete by id takes no condition: use delete_where(). {ONE_IF}"));
+            }
         }
         self
     }
@@ -1192,7 +1197,7 @@ impl<S, A> Delete<S, A> {
             Which::All => out.put("mode", Json::string("all")),
             Which::Where(condition) => {
                 out.put("mode", Json::string("where"));
-                out.put("where", encoder.target(condition, shape.unwrap_or(builtin::root())));
+                out.put("where", encoder.condition(condition, shape.unwrap_or(builtin::root())));
             }
         }
         encoder.finish()?;

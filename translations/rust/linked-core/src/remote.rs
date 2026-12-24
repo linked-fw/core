@@ -278,7 +278,7 @@ impl Dataset for RemoteDataset {
         Box::pin(async move {
             let ping = || async {
                 match self.0.call("ping", "").await {
-                    Ok(Some(Value::Object(info))) => Ok(info),
+                    Ok(Value::Object(info)) => Ok(info),
                     Ok(_) => Ok(Map::new()),
                     Err(error) => Err(error),
                 }
@@ -313,17 +313,14 @@ impl Dataset for RemoteDataset {
 
     fn graph_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
         Box::pin(async move {
-            match self.0.call("graphQuery", query.json()).await {
-                Ok(answer) => Ok(answer.unwrap_or(Value::Null)),
-                Err(error) => Err(refusal(error, query)),
-            }
+            self.0.call("graphQuery", query.json()).await.map_err(|error| refusal(error, query))
         })
     }
 
     fn begin_transaction(&self) -> BoxFuture<'_, Result<String, DatasetError>> {
         Box::pin(async move {
             match self.0.call("beginTransaction", "").await? {
-                Some(Value::String(id)) if !id.is_empty() => Ok(id),
+                Value::String(id) if !id.is_empty() => Ok(id),
                 _ => {
                     let what = "answered beginTransaction without a transaction id";
                     Err(self.0.error(Kind::Other, 200, None, what).into())
@@ -350,12 +347,13 @@ impl RemoteDataset {
                 Filled::Answer(answer) => return Ok(answer),
             };
             let query = filled.as_deref().unwrap_or(query);
-            match self.0.call(method, query.json()).await? {
-                Some(answer) => Ok(answer),
-                None if query.kind().is_write() => Ok(Value::Null),
-                // Only `null` says that there is no such node.
-                None => Err(self.0.error(Kind::Other, 200, None, "answered readQuery with nothing").into()),
-            }
+            let answer = self.0.call(method, query.json()).await?;
+            query.check_created(&answer).map_err(|misfit| {
+                let error =
+                    self.0.error(Kind::Other, 200, None, &format!("answered {method} wrongly: {misfit}"));
+                RemoteDatasetError { unknown: true, ..error }
+            })?;
+            Ok(answer)
         })
     }
 
@@ -366,14 +364,10 @@ impl RemoteDataset {
     ) -> BoxFuture<'a, Result<(), DatasetError>> {
         Box::pin(async move {
             let answer = self.0.call(method, &Value::from(transaction).to_string()).await?;
-            if method == "commit" && answer != Some(Value::Null) {
-                let what = match answer {
-                    None => "answered commit with nothing",
-                    Some(_) => "answered commit with something else than null",
-                };
-                let mut error = self.0.error(Kind::Other, 200, None, what);
-                error.unknown = true;
-                return Err(error.into());
+            if method == "commit" && answer != Value::Null {
+                let what = "answered commit with something else than null";
+                let error = self.0.error(Kind::Other, 200, None, what);
+                return Err(RemoteDatasetError { unknown: true, ..error }.into());
             }
             Ok(())
         })
@@ -476,9 +470,9 @@ impl Remote {
         Ok(headers)
     }
 
-    /// Sends one request, and gives the JSON of its answer or nothing for an empty one. `argument`
-    /// is the JSON of the one argument, or empty.
-    async fn call(&self, method: &str, argument: &str) -> Result<Option<Value>, RemoteDatasetError> {
+    /// Sends one request, and gives the JSON of its answer. `argument` is the JSON of the one argument,
+    /// or empty.
+    async fn call(&self, method: &str, argument: &str) -> Result<Value, RemoteDatasetError> {
         if self.url.is_empty() {
             let message = format!(
                 "RemoteDataset: no data server url is set (the configured url is empty); cannot {method}"
@@ -549,15 +543,19 @@ impl Remote {
         status: StatusCode,
         body: &[u8],
         secrets: &[String],
-    ) -> Result<Option<Value>, RemoteDatasetError> {
+    ) -> Result<Value, RemoteDatasetError> {
         let is_ping = method == "ping";
         let json = serde_json::from_slice::<Value>(body);
         let unreadable = json.as_ref().err().map(|error| unreadable(error, body)).unwrap_or_default();
         let json = json.ok();
         if status.is_success() {
             return match json {
-                Some(value) => Ok(Some(value)),
-                None if body.is_empty() && !is_ping => Ok(None),
+                Some(value) => Ok(value),
+                // Only `null` says that there is no such node.
+                None if body.is_empty() && !is_ping => {
+                    let what = format!("answered {method} with an empty body");
+                    Err(self.error(Kind::Other, status.as_u16(), None, &what))
+                }
                 None => {
                     let kind = if is_ping { Kind::Unreachable } else { Kind::Other };
                     let what = format!("answered {method} with a body that {unreadable}");

@@ -88,10 +88,30 @@ error[E0599]: no method named `other` found for struct `PersonFields<shapes::Per
    | #[derive(Shape)]
    |          ----- method `other` not found for this struct
 
-error[E0599]: no method named `for_all` found for struct `linked_core::Upsert<S>` in the current scope
-  --> tests/refused/mutations.rs:26:53
+error[E0599]: no method named `for_` found for struct `linked_core::Update<shapes::Person, ()>` in the current scope
+  --> tests/refused/mutations.rs:26:91
    |
-26 |     let _ = Person::upsert(|p| p.name().set("Moa")).for_all();
+26 |     let _ = Person::update(|p| p.hobby().set("Chess")).where_(|p| p.name().equals("Moa")).for_(one);
+   |             ------------------------------------------                                    ^^^^
+   |             |
+   |             method `for_` is available on `linked_core::Update<shapes::Person>`
+   |
+help: there is a method `for_all` with a similar name, but with different arguments
+  --> src/mutation.rs
+   |
+   |     pub fn for_all(mut self) -> Update<S, ()> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `all` found for struct `linked_core::Delete<S, A>` in the current scope
+  --> tests/refused/mutations.rs:28:62
+   |
+28 |     let _ = Person::delete_where(|p| p.name().equals("Moa")).all();
+   |                                                              ^^^ method not found in `linked_core::Delete<shapes::Person, ()>`
+
+error[E0599]: no method named `for_all` found for struct `linked_core::Upsert<S>` in the current scope
+  --> tests/refused/mutations.rs:30:53
+   |
+30 |     let _ = Person::upsert(|p| p.name().set("Moa")).for_all();
    |                                                     ^^^^^^^
    |
 help: there is a method `for_` with a similar name, but with different arguments
@@ -105,15 +125,15 @@ help: there is a method `for_` with a similar name, but with different arguments
    = note: this error originates in the macro `for_one` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0599]: no method named `where_` found for struct `linked_core::Upsert<S>` in the current scope
-  --> tests/refused/mutations.rs:28:53
+  --> tests/refused/mutations.rs:32:53
    |
-28 |     let _ = Person::upsert(|p| p.name().set("Moa")).where_(|p| p.name().equals("Moa"));
+32 |     let _ = Person::upsert(|p| p.name().set("Moa")).where_(|p| p.name().equals("Moa"));
    |                                                     ^^^^^^ method not found in `linked_core::Upsert<shapes::Person>`
 
 error[E0599]: no associated function or constant named `shape` found for struct `std::string::String` in the current scope
-  --> tests/refused/mutations.rs:30:65
+  --> tests/refused/mutations.rs:34:65
    |
-30 |     let _ = linked_core::registry::current().sync_shape(String::shape().id());
+34 |     let _ = linked_core::registry::current().sync_shape(String::shape().id());
    |                                                                 ^^^^^ associated function or constant not found in `std::string::String`
    |
 note: if you're trying to build a new `std::string::String` consider using one of the following associated functions:
@@ -125,15 +145,15 @@ note: if you're trying to build a new `std::string::String` consider using one o
   --> $RUST/alloc/src/string.rs
 
 error[E0599]: no method named `with_id` found for struct `linked_core::Upsert<S>` in the current scope
-  --> tests/refused/mutations.rs:32:53
+  --> tests/refused/mutations.rs:36:53
    |
-32 |     let _ = Person::upsert(|p| p.name().set("Moa")).with_id(one);
+36 |     let _ = Person::upsert(|p| p.name().set("Moa")).with_id(one);
    |                                                     ^^^^^^^ method not found in `linked_core::Upsert<shapes::Person>`
 
 error[E0624]: associated function `new` is private
-  --> tests/refused/mutations.rs:34:31
+  --> tests/refused/mutations.rs:38:31
    |
-34 |     let _ = Delete::<Person>::new();
+38 |     let _ = Delete::<Person>::new();
    |                               ^^^ private associated function
    |
   ::: src/mutation.rs
@@ -142,9 +162,9 @@ error[E0624]: associated function `new` is private
    |     -------------------------------------------------------------- private associated function defined here
 
 error[E0061]: this function takes 2 arguments but 0 arguments were supplied
-  --> tests/refused/mutations.rs:34:13
+  --> tests/refused/mutations.rs:38:13
    |
-34 |     let _ = Delete::<Person>::new();
+38 |     let _ = Delete::<Person>::new();
    |             ^^^^^^^^^^^^^^^^^^^^^-- two arguments of type `Option<&'static ShapeMeta>` and `linked_core::mutation::Which` are missing
    |
 note: associated function defined here
@@ -154,37 +174,37 @@ note: associated function defined here
    |        ^^^
 help: provide the arguments
    |
-34 |     let _ = Delete::<Person>::new(/* Option<&'static ShapeMeta> */, /* linked_core::mutation::Which */);
+38 |     let _ = Delete::<Person>::new(/* Option<&'static ShapeMeta> */, /* linked_core::mutation::Which */);
    |                                   ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S, A>` in the current scope
-  --> tests/refused/mutations.rs:36:33
+  --> tests/refused/mutations.rs:40:33
    |
-36 |     let _ = Person::delete(one).into_graph(graph);
+40 |     let _ = Person::delete(one).into_graph(graph);
    |                                 ^^^^^^^^^^ method not found in `linked_core::Delete<shapes::Person>`
 
 error[E0599]: no method named `for_all` found for struct `linked_core::Delete<S, A>` in the current scope
-  --> tests/refused/mutations.rs:38:35
+  --> tests/refused/mutations.rs:42:35
    |
-38 |     let _ = Resource::delete(one).for_all();
+42 |     let _ = Resource::delete(one).for_all();
    |                                   ^^^^^^^ method not found in `linked_core::Delete<Resource>`
 
 error[E0599]: no method named `into_graph` found for struct `linked_core::Delete<S, A>` in the current scope
-  --> tests/refused/mutations.rs:40:35
+  --> tests/refused/mutations.rs:44:35
    |
-40 |     let _ = Resource::delete(one).into_graph(graph);
+44 |     let _ = Resource::delete(one).into_graph(graph);
    |                                   ^^^^^^^^^^ method not found in `linked_core::Delete<Resource>`
 
 error[E0599]: no associated function or constant named `upsert` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:42:25
+  --> tests/refused/mutations.rs:46:25
    |
-42 |     let _ = DraftGraph::upsert(|_| ());
+46 |     let _ = DraftGraph::upsert(|_| ());
    |                         ^^^^^^ associated function or constant not found in `DraftGraph`
 
 error[E0599]: no associated function or constant named `delete_all` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:44:25
+  --> tests/refused/mutations.rs:48:25
    |
-44 |     let _ = DraftGraph::delete_all();
+48 |     let _ = DraftGraph::delete_all();
    |                         ^^^^^^^^^^ associated function or constant not found in `DraftGraph`
    |
 help: there is an associated function `delete` with a similar name
@@ -194,21 +214,21 @@ help: there is an associated function `delete` with a similar name
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0599]: no associated function or constant named `delete_where` found for struct `DraftGraph` in the current scope
-  --> tests/refused/mutations.rs:46:25
+  --> tests/refused/mutations.rs:50:25
    |
-46 |     let _ = DraftGraph::delete_where(|g| g.is_iri());
+50 |     let _ = DraftGraph::delete_where(|g| g.is_iri());
    |                         ^^^^^^^^^^^^ associated function or constant not found in `DraftGraph`
    |
 help: there is an associated function `delete` with a similar name
    |
-46 -     let _ = DraftGraph::delete_where(|g| g.is_iri());
-46 +     let _ = DraftGraph::delete(|g| g.is_iri());
+50 -     let _ = DraftGraph::delete_where(|g| g.is_iri());
+50 +     let _ = DraftGraph::delete(|g| g.is_iri());
    |
 
 error[E0599]: no method named `for_` found for struct `linked_core::Update<shapes::Person, ()>` in the current scope
-  --> tests/refused/mutations.rs:48:87
+  --> tests/refused/mutations.rs:52:87
    |
-48 |     let _ = Person::update(|p| p.name().set("Mo")).where_(|p| p.name().equals("Moa")).for_(one);
+52 |     let _ = Person::update(|p| p.name().set("Mo")).where_(|p| p.name().equals("Moa")).for_(one);
    |             --------------------------------------                                    ^^^^
    |             |
    |             method `for_` is available on `linked_core::Update<shapes::Person>`
@@ -220,9 +240,9 @@ help: there is a method `for_all` with a similar name, but with different argume
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0599]: no method named `for_` found for struct `linked_core::Update<shapes::Person, ()>` in the current scope
-  --> tests/refused/mutations.rs:49:62
+  --> tests/refused/mutations.rs:53:62
    |
-49 |     let _ = Person::update(|p| p.name().set("Mo")).for_all().for_(one);
+53 |     let _ = Person::update(|p| p.name().set("Mo")).for_all().for_(one);
    |             --------------------------------------           ^^^^
    |             |
    |             method `for_` is available on `linked_core::Update<shapes::Person>`
@@ -234,9 +254,9 @@ help: there is a method `for_all` with a similar name, but with different argume
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0277]: `{integer}` cannot be stored in a property that holds `linked_core::expr::kind::Text`
-  --> tests/refused/mutations.rs:51:45
+  --> tests/refused/mutations.rs:55:45
    |
-51 |     let _ = Person::update(|p| p.name().set(1));
+55 |     let _ = Person::update(|p| p.name().set(1));
    |                                         --- ^ expected a `linked_core::expr::kind::Text` value here
    |                                         |
    |                                         required by a bound introduced by this call
@@ -260,9 +280,9 @@ note: required by a bound in `linked_core::mutation::<impl Prop<K, C, V>>::set`
    |                                   ^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Prop<K, C, V>>::set`
 
 error[E0277]: `&str` cannot be stored in a relation
-  --> tests/refused/mutations.rs:52:52
+  --> tests/refused/mutations.rs:56:52
    |
-52 |     let _ = Person::update(|p| p.best_friend().set("Moa"));
+56 |     let _ = Person::update(|p| p.best_friend().set("Moa"));
    |                                                --- ^^^^^ expected a node
    |                                                |
    |                                                required by a bound introduced by this call
@@ -286,17 +306,17 @@ note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S, 
    = note: this error originates in the macro `anything` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0599]: no method named `add` found for struct `Prop<K, C, V>` in the current scope
-  --> tests/refused/mutations.rs:53:47
+  --> tests/refused/mutations.rs:57:47
    |
-53 |     let _ = Person::update(|p| p.nick_names().add("Mo"));
+57 |     let _ = Person::update(|p| p.nick_names().add("Mo"));
    |                                -              ^^^ method not found in `Prop<linked_core::expr::kind::Text, Many, std::string::String>`
    |                                |
    |                                method `add` is available on `&PersonFields`
 
 error[E0277]: `Prop<linked_core::expr::kind::Text, Optional, std::string::String>` cannot be stored in a property that holds `linked_core::expr::kind::Text`
-  --> tests/refused/mutations.rs:54:45
+  --> tests/refused/mutations.rs:58:45
    |
-54 |     let _ = Person::update(|p| p.name().set(p.hobby()));
+58 |     let _ = Person::update(|p| p.name().set(p.hobby()));
    |                                         --- ^^^^^^^^^ expected a `linked_core::expr::kind::Text` value here
    |                                         |
    |                                         required by a bound introduced by this call

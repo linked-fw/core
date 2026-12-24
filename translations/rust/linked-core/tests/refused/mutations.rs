@@ -22,6 +22,10 @@ fn main() {
     let _ = Person::update(|p| p.hobby().set("Chess")).with_id(one);
     // update.set-change/other-key
     let _ = Person::update(|p| p.friends().other(1));
+    // update.bulk/one-after-where
+    let _ = Person::update(|p| p.hobby().set("Chess")).where_(|p| p.name().equals("Moa")).for_(one);
+    // delete/all-after-where
+    let _ = Person::delete_where(|p| p.name().equals("Moa")).all();
     // upsert/for-all
     let _ = Person::upsert(|p| p.name().set("Moa")).for_all();
     // upsert/where

@@ -27,38 +27,38 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `shape.owned-refusals` | done | `contains` needs a shape as the type | `shape::shape_owned_refusals`, 1 |
 | `select.fields` | done | `Person::select(\|p\| (p.name(), p.friends().name()))` | `select::select_fields`, 22 |
 | `select.object` | done | `p.name().named("title")`, `fields! { title: p.name() }` | `select::select_object`, 7 |
-| `select.subselect` | done | `p.friends().select(\|f\| (f.name(), f.hobby()))` | `select::select_subselect`, 14 |
+| `select.subselect` | done | `p.friends().select(\|f\| (f.name(), f.hobby()))` | `select::select_subselect`, 16 |
 | `select.class-relation` | done | `a.topics().as_::<Topic>().name()` | `select::select_class_relation`, 12 |
 | `select.all` | done | `Person::select_all()`, `p.friends().select_all()` | `select::select_all`, 9 |
-| `select.inline-filter` | done | `p.friends().where_(\|f\| f.name().equals("Moa")).hobby()` | `select::select_inline_filter`, 17 |
+| `select.inline-filter` | done | `p.friends().where_(\|f\| f.name().equals("Moa")).hobby()` | `select::select_inline_filter`, 24 |
 | `select.size` | done | `p.friends().size()` | `select::select_size`, 7 |
-| `select.nested-paging` | done | `p.friends().select(…).order_by(\|f\| f.name()).limit(3)` | `select::select_nested_paging`, 10 |
+| `select.nested-paging` | done | `p.friends().select(…).order_by(\|f\| f.name()).limit(3)` | `select::select_nested_paging`, 13 |
 | `select.cast` | done | `p.pets().as_::<Dog>().guard_dog_level()` | `select::select_cast`, 16 |
 | `select.type` | done | `p.types()` | `select::select_type`, 13 |
-| `select.preload` | done | `p.best_friend().preload_for(&card)`, `.preload(\|p\| p.best_friend(), &card)` | `select::select_preload`, 7 |
+| `select.preload` | done | `p.best_friend().preload_for(&card)`, `.preload(\|p\| p.best_friend(), &card)` | `select::select_preload`, 8 |
 | `select.target` | done | `.for_("https://…/moa")`, `.for_all([…])`, `.for_all()`, `.one()`, `Person::select_all().for_("https://…/moa")` | `select::select_target`, 32 |
-| `select.paging` | done | `.limit(10).offset(20)` | `select::select_paging`, 5 |
+| `select.paging` | done | `.limit(10).offset(20)` | `select::select_paging`, 8 |
 | `select.sort` | done | `.order_by(\|p\| (p.hobby(), p.name()))`, `.order_by_desc(…)` | `select::select_sort`, 20 |
-| `select.minus` | done | `.minus(\|p\| p.hobby().equals("Chess"))`, `.minus(\|p\| p.friends())`, `.minus_shape::<Employee>()` | `select::select_minus`, 12 |
+| `select.minus` | done | `.minus(\|p\| p.hobby().equals("Chess"))`, `.minus(\|p\| p.friends())`, `.minus_shape::<Employee>()` | `select::select_minus`, 14 |
 | `select.graphs` | done | `.from("urn:graph:a")`, `.from([a, graph::graphs::default])` | `select::select_graphs`, 9 |
-| `select.builder` | done | `Person::query().select_fields(["name", "friends.name"])`, `Select::from_shape("…")` | `select::select_builder`, 11 |
+| `select.builder` | done | `Person::query().select_fields(["name", "friends.name"])`, `Select::from_shape("…")` | `select::select_builder`, 14 |
 | `select.combinations` | done | all of the above | `select::select_combinations`, 17 |
 | `select.list-refusals` | done | a `ListProp` has no methods to compare, count or walk it | `select::select_list_refusals`, 6 |
-| `transactions` | done | `.in_transaction("t-1")`, the last step | `select::transactions`, 8 |
+| `transactions` | done | `.in_transaction("t-1")` | `select::transactions`, 10 |
 | `where.equals` | done | `.where_(\|p\| p.name().equals("Moa"))` | `where_::where_equals`, 22 |
 | `where.implicit-some` | done | `p.friends().name().equals("Moa")` | `where_::where_implicit_some`, 7 |
 | `where.compare` | done | `not_equals`, `gt`, `gte`, `lt`, `lte` | `where_::where_compare`, 21 |
 | `where.one-of` | done | `one_of(["Chess", "Go"])`, `not_one_of([…])` | `where_::where_one_of`, 15 |
-| `where.logic` | done | `a.and(b)`, `a.or(b)`, `a.not()`, or `a & b`, `a \| b`, `!a` | `where_::where_logic`, 21 |
-| `where.quantifiers` | done | `p.friends().some(\|f\| …)`, `every`, `none` | `where_::where_quantifiers`, 24 |
+| `where.logic` | done | `a.and(b)`, `a.or(b)`, `a.not()`, or `a & b`, `a \| b`, `!a` | `where_::where_logic`, 23 |
+| `where.quantifiers` | done | `p.friends().some(\|f\| …)`, `every`, `none` | `where_::where_quantifiers`, 36 |
 | `where.quantifier-nesting` | done | `p.friends().some(\|f\| f.friends().none(\|g\| …))` | `where_::where_quantifier_nesting`, 13 |
 | `where.quantifier-logic` | done | `p.friends().some(…) & p.name().equals("Moa")`, in either order | `where_::where_quantifier_logic`, 18 |
 | `where.cast` | done | `p.pets().as_::<Dog>().some(\|d\| d.guard_dog_level().gt(2))` | `where_::where_cast`, 14 |
 | `where.existence` | done | `is_defined()`, `is_not_defined()` | `where_::where_existence`, 7 |
 | `where.terms` | done | `is_iri()`, `is_blank()`, `str()` | `where_::where_terms`, 7 |
-| `where.size` | done | `p.friends().size().gt(2)` | `where_::where_size`, 16 |
+| `where.size` | done | `p.friends().size().gt(2)` | `where_::where_size`, 26 |
 | `where.special-labels` | done | `p.label()`, `p.type_property()` | `where_::where_special_labels`, 3 |
-| `context` | done | `let user = Person::context("user"); p.best_friend().equals(&user)`, `with_value(…)` | `context::context`, 34 |
+| `context` | done | `let user = Person::context("user"); p.best_friend().equals(&user)`, `with_value(…)` | `context::context`, 41 |
 | `expr.arithmetic` | done | `(m.count() + 1) * 2`, `abs`, `round`, `ceil`, `floor`, `power(3)` | `expr::expr_arithmetic`, 18 |
 | `expr.compare` | done | `p.name().equals("Moa").named("isMoa")` | `expr::expr_compare`, 11 |
 | `expr.string` | done | `concat`, `contains`, `starts_with`, `substr`, `replace`, `matches`, `ucase`, `strlen`, … | `expr::expr_string`, 21 |
@@ -68,7 +68,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `expr.hash` | done | `md5`, `sha256`, `sha512` | `expr::expr_hash`, 3 |
 | `expr.functions` | done | `expr::now`, `count`, `concat`, `first_defined`, `if_then` | `expr::expr_functions`, 11 |
 | `expr.aggregates` | done | `m.scores().max()`, `min()`, `count_distinct()` | `expr::expr_aggregates`, 10 |
-| `expr.fields` | done | `(m.score() * 2).named("double")` | `expr::expr_fields`, 9 |
+| `expr.fields` | done | `(m.score() * 2).named("double")` | `expr::expr_fields`, 11 |
 | `expr.where` | done | `.where_(\|p\| p.name().strlen().gt(5))` | `expr::expr_where`, 10 |
 | `values.numbers` | done | integers and floats of Rust | `values::values_numbers`, 12 |
 | `values.strings` | done, 1 n/a | `&str`, `String` | `values::values_strings`, 10 |
@@ -79,16 +79,16 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `mutation.lists` | done | `a.keywords().set(["b", "a"])`, `rdf_list(["a", "b"])` | `mutation::mutation_lists`, 14 |
 | `update` | done | `Person::update(\|p\| p.hobby().unset()).for_("https://…/moa")` | `mutation::update`, 26 |
 | `update.set-change` | done | `p.friends().add(…)`, `p.friends().remove(…)` | `mutation::update_set_change`, 10 |
-| `update.expression` | done | `m.count().set(m.count() + 1)` | `mutation::update_expression`, 10 |
-| `update.bulk` | done | `.for_all()`, `.where_(\|p\| …)`; a second `where_` adds, any other second target is refused | `mutation::update_bulk`, 8 |
+| `update.expression` | done | `m.count().set(m.count() + 1)` | `mutation::update_expression`, 11 |
+| `update.bulk` | done | `.for_all()`, `.where_(\|p\| …)`; a second `where_` adds, `.for_all()` and `where_` is that condition; any other second target is refused | `mutation::update_bulk`, 13 |
 | `upsert` | done | `Person::upsert(…).for_("https://…/moa")` | `mutation::upsert`, 8 |
-| `delete` | done | `Person::delete(["https://…/a", "https://…/b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 15 |
+| `delete` | done | `Person::delete(["https://…/a", "https://…/b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 19 |
 | `delete.shapeless` | done | `Resource::delete("https://…/a")`; by the name of a shape `Delete::from_shape`, `where_from_shape`, `all_from_shape` | `mutation::delete_shapeless`, 7 |
-| `validation` | done | errors of `to_json()`: all that is wrong at once | `mutation::validation`, 34 |
+| `validation` | done | errors of `to_json()`: all that is wrong at once | `mutation::validation`, 35 |
 | `validation.patterns` | done | `pattern = r"^\d+$"`, with the rules of JavaScript | `mutation::validation_patterns`, 25 |
-| `count` | done | `Person::count()`, `query.count()` | `answers::count`, 15 |
-| `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 12 |
-| `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 37 |
+| `count` | done | `Person::count()`, `query.count()` | `answers::count`, 16 |
+| `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 13 |
+| `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 38 |
 | `group-by.refusals` | done | errors of `to_json()` | `group::group_by_refusals`, 17 |
 | `triples` | done | `Triples::for_node(…)`, `to_node`, `of_predicate`, `DraftGraph::read_content(…)` | `graphs::triples`, 17 |
 | `triples.terms` | done | `Triples::to_any_of([…])`, `of_any_predicate([…])` | `graphs::triples_terms`, 17 |
@@ -102,9 +102,9 @@ What the contract asks of a library, and how it reads here. The rows are those o
 
 `values.strings/lone-surrogate` is the case that is not expressible: a Rust string is valid Unicode, so it cannot hold half a character.
 
-Of the 167 cases that the contract refuses, 119 are errors of `to_json()` here and 46 do not compile: `linked-core/tests/refused` shows each of those with what the compiler says. The other two, `where.quantifier-logic/condition-first` and `condition-first-or`, work and give the JSON of the quantifier first.
+Of the 193 cases that the contract refuses, 139 are errors of `to_json()` here and 52 do not compile: `linked-core/tests/refused` shows each of those with what the compiler says. The other two, `where.quantifier-logic/condition-first` and `condition-first-or`, work and give the JSON of the quantifier first.
 
-A second target on an update is refused here, where in core the last one counts. The cases `update/last-target-wins`, `update.bulk/one-after-one`, `all-after-one` and `one-after-where` are met by the query that results. The cases `context/path` and `path-nested` have a context with a value, as in the contract; without one they are refused. `update/plain-id` has the id `p1`, which is written `iri("p1")`: a string has to be a whole IRI.
+A second target on an update is refused here, where in core the last one of `for` and `forAll` counts. The cases `update/last-target-wins`, `update.bulk/one-after-one` and `all-after-one` are met by the query that results. The two cases marked `untyped`, `values.dates/date-only-with-time` and `where.equals/date-with-time`, are refused: a day is a `Date`. `update/plain-id` has the id `p1`, which is written `iri("p1")`: a string has to be a whole IRI.
 
 ## Layer `shapes`
 
@@ -117,21 +117,19 @@ A second target on an update is refused here, where in core the last one counts.
 | `registry.target-class` | done | `shape.target_class()`, `registry.shapes_for_class("https://…")` | `registry::registry_target_class`, 8 |
 | `registry.properties` | done | `shape.properties()`, `shape.all_properties()`, `shape.property("name")` | `registry::registry_properties`, 8 |
 | `registry.packages` | done | `registry.packages()`, `registry.package_shapes("@example/notes")` | `registry::registry_packages`, 6 |
-| `turtle.shapes` | done | `Turtle::new().prefix("ex", "https://…").shapes([Person::shape()])`, also of a `ShapeData` | `turtle::turtle_shapes`, 22 |
+| `turtle.shapes` | done | `Turtle::new().prefix("ex", "https://…").shapes([Person::shape()])`, also of a `ShapeData` | `turtle::turtle_shapes`, 24 |
 | `turtle.options` | done | `.prefix(…)`, `.own_namespace(…)` | `turtle::turtle_options`, 18 |
 | `turtle.single-owner` | done | `Turtle::new().single_owner_shapes([Article::shape()])` | `turtle::turtle_single_owner`, 6 |
 | `turtle.packages` | done | `Turtle::new().package(&registry::current(), "@example/notes")` | `turtle::turtle_packages`, 5 |
 | `shape-hash.values` | done | inside of the hash | `hash::shape_hash_values`, 11 |
-| `shape-hash.shapes` | done | `ShapeData::from(Person::shape()).hash()` | `hash::shape_hash_shapes`, 30 |
+| `shape-hash.shapes` | done | `ShapeData::from(Person::shape()).hash()` | `hash::shape_hash_shapes`, 32 |
 | `shape-sync.data` | done | what a task sends: `task.run()`, `task.run_on(&store)`, `task.requests()` | `sync::shape_sync_data`, 11 |
 | `shape-sync.one` | done | `registry.sync_shape(Person::shape().id())`, then `.tasks()` or `.tasks_on(&store)`, or `.plan()` without a store | `sync::shape_sync_one`, 8 |
 | `shape-sync.all` | done | `registry.sync_shapes()`, `.force()` | `sync::shape_sync_all`, 7 |
 | `shape-sync.orphans` | done | `.orphans(Orphans::OwnedNamespaces)`, `Orphans::All`, `Keep` | `sync::shape_sync_orphans`, 6 |
 | `shape-sync.failures` | done | errors of `tasks`, `plan` and each task | `sync::shape_sync_failures`, 14 |
 
-Each of the 175 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.
-
-The layers below are newer than the contract that is pinned here. Their tests run with `LINKED_CONTRACT_DIR` pointing at a contract that has them.
+Each of the 179 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.
 
 ## Layer `ontologies`
 
@@ -149,12 +147,13 @@ The layers below are newer than the contract that is pinned here. Their tests ru
 | --- | --- | --- | --- |
 | `results.fields` | done | `(p.name(), p.age())` is a tuple, `fields!` a struct | `results::every_result_is_read`, 12 |
 | `results.labels` | done | the names in `fields!`; the labels in the JSON of `select_fields` | `results::every_result_is_read`, 11 |
-| `results.nested` | done | `p.knows().name()` is a `Vec`; `p.knows().select(…)` a `Vec<Row<_>>` | `results::every_result_is_read`, 16 |
-| `results.rows` | done | `Vec<Row<T>>`; `Option<Row<T>>` after `for_` and `one` | `results::every_result_is_read`, 8 |
+| `results.nested` | done | `p.knows().name()` is a `Vec`; `p.knows().select(…)` a `Vec<Row<_>>` | `results::every_result_is_read`, 21 |
+| `results.conditions` | done | a comparison with a missing value is false, its negation true | `results::every_result_is_read`, 10 |
+| `results.rows` | done | `Vec<Row<T>>`; `Option<Row<T>>` after `for_` and `one` | `results::every_result_is_read`, 7 |
 | `results.grouped` | done | `Vec<T>`, without ids | `results::every_result_is_read`, 16 |
 | `results.min-max` | done | `Option` of the type of the property | `results::every_result_is_read`, 5 |
 | `results.scalars` | done | `u64`, `bool` | `results::every_result_is_read`, 8 |
-| `results.writes` | done | `Row<Value>`, `DeleteResponse`; `()` for writes to many | `results::every_result_is_read`, 20 |
+| `results.writes` | done | `Row<Value>`, `DeleteResponse`; `()` for writes to many | `results::every_result_is_read`, 19 |
 | `results.lenient` | done | dates as text, `3.0` for a whole number | `results::every_result_is_read`, 4 |
 | `results.misfits` | done | `ExecError::Answer`, which names the field | `results::every_result_is_read`, 16 |
 
@@ -178,10 +177,11 @@ The layers below are newer than the contract that is pinned here. Their tests ru
 | `store.methods` | done | `RemoteDataset::new("https://…").with_token("…")` | `store::a_data_server_gets_what_the_contract_says`, 13 |
 | `store.features` | done | sent to the server, which refuses what its store cannot run | `store::a_data_server_gets_what_the_contract_says`, 6 |
 | `store.graphs` | done | `GraphQueryError` with its code | `store::a_data_server_gets_what_the_contract_says`, 9 |
+| `store.contexts` | done | `Person::context("user").with_value(id)`, sent as the node it stands for | `store::a_data_server_gets_what_the_contract_says`, 23 |
 | `store.config` | done | `RemoteDataset::from_config(&config)` | `store::a_data_server_gets_what_the_contract_says`, 8 |
 | `store.ping` | done | `dataset.init()`, `info()` | `store::a_data_server_gets_what_the_contract_says`, 17 |
-| `store.answers` | done | `RemoteDatasetError`: `is_unreachable()`, `is_unauthorized()`, `status()`, `code()` | `store::a_data_server_gets_what_the_contract_says`, 21 |
-| `store.transactions` | done | by itself, with `LinkedStorage::begin()` | `store::a_data_server_gets_what_the_contract_says`, 6 |
+| `store.answers` | done | `RemoteDatasetError`: `is_unreachable()`, `is_unauthorized()`, `status()`, `code()` | `store::a_data_server_gets_what_the_contract_says`, 22 |
+| `store.transactions` | done | by itself, with `LinkedStorage::begin()` | `store::a_data_server_gets_what_the_contract_says`, 8 |
 | `store.user-token` | done | `.with_user_token(\|request\| async { … })` | `store::a_data_server_gets_what_the_contract_says`, 7 |
 
 ## Layer `config`
@@ -193,18 +193,37 @@ The layers below are newer than the contract that is pinned here. Their tests ru
 | `config.refused` | done | an error that names the entry | `config::config_files_are_read_as_the_contract_says`, 16 |
 | `config.graph-targets` | done | `GraphTargets::from_env(env)` | `config::config_files_are_read_as_the_contract_says`, 14 |
 
-## Layer `sync`, its shape part
+## Layer `turtle`
+
+Reading data files is the first step of the sync of ontologies.
 
 | Feature | Status | How it reads | Tests |
 | --- | --- | --- | --- |
+| `turtle.data` | later | | none yet, 19 |
+| `turtle.blank-nodes` | later | | none yet, 5 |
+| `turtle.other` | later | | none yet, 5 |
+| `turtle.refused` | later | | none yet, 4 |
+
+## Layer `sync`
+
+The syncs of ontologies are not there yet, those of shapes are.
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `ontology-sync.package` | later | | none yet, 13 |
+| `ontology-sync.orphans` | later | | none yet, 5 |
+| `ontology-sync.shared` | later | | none yet, 6 |
+| `ontology-sync.default` | later | | none yet, 1 |
+| `ontology-sync.other-modes` | later | | none yet, 2 |
+| `ontology-sync.probe` | later | | none yet, 5 |
+| `ontology-sync.failures` | later | | none yet, 9 |
 | `shape-graphs.package` | done | `registry.sync_shape_graphs().run_on(&store)`, `.packages([…])`, `.force()`, `.drop_unregistered()` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 8 |
 | `shape-graphs.app` | done | `.app_graph("https://…").app_package("my-app")` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 5 |
 | `shape-graphs.shared` | done | `.target(GraphTarget::Shared("https://…".into()))`, or `LINKED_SHAPE_GRAPH` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 4 |
 | `shape-graphs.default` | done | `.target(GraphTarget::Default)`; by itself for a store without graph queries, `result.fallback` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 3 |
 | `shape-graphs.failures` | done | the error of the store | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 3 |
+| `routed-sync.ontologies` | later | | none yet, 8 |
 | `routed-sync.shapes` | done | `.run_routed()`, `.run_routed_on(&storage)`, `.routes(&storage)` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 8 |
-
-The syncs of ontologies are not there yet.
 
 ## Layer `catalogs`
 
@@ -214,4 +233,4 @@ The syncs of ontologies are not there yet.
 | `catalogs.queries` | done | `Select::from_shape(catalog.shape("https://…")?)` | `catalogs::catalogs_do_what_the_contract_says`, 9 |
 | `catalogs.kept` | done | a query keeps the shape it was made with | `catalogs::catalogs_do_what_the_contract_says`, 4 |
 | `catalogs.decode` | done | the same query, built with shapes of the catalog | `catalogs::catalogs_do_what_the_contract_says`, 5 |
-| `catalogs.routing` | done | by the shape itself, never by its IRI alone | `catalogs::catalogs_do_what_the_contract_says`, 4 |
+| `catalogs.routing` | done | by the IRI of the shape, or of the nearest one it extends | `catalogs::catalogs_do_what_the_contract_says`, 4 |

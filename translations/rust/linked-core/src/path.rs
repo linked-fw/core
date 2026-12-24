@@ -7,8 +7,9 @@
 //! #[property(path = "<https://example.org/knows>/<https://example.org/name>")]
 //! ```
 //!
-//! Prefixed names (`ex:knows/ex:name`) are paths as well. They stay as they are written, also when
-//! a shape is synced to a store, where they match no data.
+//! Prefixed names (`ex:knows/ex:name`) are paths as well. They are expanded with the prefixes that are
+//! [loaded](crate::Prefix::load) at the moment the shape is hashed, synced or written as Turtle; one
+//! with an unknown prefix is refused then.
 //!
 //! `path = ` also takes an expression, which sees what the file around it sees. Import the functions
 //! of this module to put a path together from constants and functions of your own:
@@ -157,10 +158,11 @@ impl Path {
         &self.0
     }
 
-    /// The path when it is one predicate, as it is written.
-    pub(crate) fn as_iri(&self) -> Option<&str> {
+    /// The IRI of the path when it is one predicate.
+    pub(crate) fn as_iri(&self) -> Option<Result<String, String>> {
         match &self.0 {
-            Step::Name(iri) | Step::Iri(iri) => Some(iri),
+            Step::Name(name) => Some(expand_term(name)),
+            Step::Iri(iri) => Some(Ok(iri.clone())),
             _ => None,
         }
     }

@@ -50,15 +50,16 @@ use syn::{parse_macro_input, DeriveInput};
 /// | `in = ["a", "b"]`, `has_value = …`, `default_value = …` | constants |
 /// | `pattern = "…"`, `pattern_flags = "i"` | a regular expression of ECMAScript, written plainly: `^a/b$` |
 /// | `min_length`, `max_length`, `min_inclusive`, `max_inclusive`, `min_exclusive`, `max_exclusive` | limits |
+/// | `language_in = ["nl", "en-GB"]`, `unique_lang` | the languages of texts, and that there is one text for each |
 /// | `equals`, `disjoint`, `less_than`, `less_than_or_equals` | another property, by its term |
 /// | `order`, `group`, `display_rank`, `display_hidden`, `sort_by` | how it is shown |
 /// | `deactivated` | declared and not checked |
 /// | `hides_method` | the field has the name of a method of a node on purpose; the method is `p.this().size()` |
-/// | `disallow` | the shape does without this inherited property (a `Vec` that no `max_count` limits is kept: give the inherited one a `max_count`) |
+/// | `disallow` | the shape does without this inherited property: it takes no value there |
 ///
-/// Name terms by the constants of an ontology (`linked_core::ontology!`), or write IRIs in full. A
-/// prefixed name in a string stays as it is written, so a shape with
-/// `path = "ex:name"` that is synced to a store matches no data.
+/// Name terms by the constants of an ontology (`linked_core::ontology!`), or write IRIs in full. The
+/// prefixed names in a string such as `path = "ex:name"` are expanded when the shape is hashed, synced or
+/// written as Turtle, so load the prefixes before that.
 ///
 /// A property that is declared again in an extending shape takes nothing over from the inherited
 /// one: repeat the pattern, lengths, ranges and `in` that should still hold.

@@ -33,10 +33,10 @@ pub enum Ast {
     Bool(bool),
     Date(DateTime),
     Node(String),
-    /// A context, or the property with this label read off it, and the node it stands for.
+    /// A context, or this property read off it, and the node it stands for.
     Context {
         name: String,
-        property: Option<String>,
+        property: Option<&'static PropertyMeta>,
         value: Option<String>,
     },
     Path(Segments, Scope),
@@ -114,8 +114,6 @@ pub struct Quantified {
     pub scope: Scope,
     /// The shape the members are read as.
     pub member: &'static ShapeMeta,
-    /// The member that the predicate is about.
-    pub member_scope: Scope,
     pub predicate: Ast,
     pub negated: bool,
     /// Conditions on the node the relation belongs to, folded from the left.
@@ -126,12 +124,12 @@ pub struct Quantified {
 impl Quantified {
     pub fn new(
         (path, scope): (Segments, Scope),
-        (member, member_scope): (&'static ShapeMeta, Scope),
+        member: &'static ShapeMeta,
         predicate: Ast,
         negated: bool,
     ) -> Self {
         let size = Size::around([predicate.size()]);
-        Quantified { path, scope, member, member_scope, predicate, negated, chain: Vec::new(), size }
+        Quantified { path, scope, member, predicate, negated, chain: Vec::new(), size }
     }
 
     /// The condition with one more link at its end.
@@ -182,10 +180,9 @@ impl Ast {
     pub fn negated(self) -> Ast {
         match self {
             Ast::Quantified(quantified) => {
-                let Quantified { path, scope, member, member_scope, predicate, negated, chain, .. } =
+                let Quantified { path, scope, member, predicate, negated, chain, .. } =
                     Arc::unwrap_or_clone(quantified);
-                let mut opposite =
-                    Quantified::new((path, scope), (member, member_scope), predicate, !negated);
+                let mut opposite = Quantified::new((path, scope), member, predicate, !negated);
                 for (logic, link) in chain {
                     let logic = if logic == Logic::And { Logic::Or } else { Logic::And };
                     let link = match link {
@@ -226,37 +223,18 @@ impl Ast {
         }
     }
 
-    /// Whether it holds the number of values of a property.
-    pub fn counts_a_path(&self) -> bool {
+    /// A path in it that starts at another node than this one. What is inside a condition on members
+    /// was looked at when that was made.
+    pub fn path_from_elsewhere(&self, own: Scope) -> Option<&Segments> {
         match self {
-            Ast::Call("count", args) => matches!(&args[..], [Ast::Path(path, _)] if !path.is_empty()),
-            Ast::Call(_, args) => args.iter().any(Ast::counts_a_path),
-            _ => false,
-        }
-    }
-
-    /// A path inside a condition on members that starts at another node than the member, and the
-    /// relation the members are of. The store reads such a path off the member.
-    pub fn outer_path(&self) -> Option<(&Segments, &Segments)> {
-        self.outer_path_among(None)
-    }
-
-    fn outer_path_among<'a>(
-        &'a self,
-        members: Option<(&'a Segments, Scope)>,
-    ) -> Option<(&'a Segments, &'a Segments)> {
-        let outer = |path: &'a Segments, scope: Scope| {
-            let (relation, member) = members?;
-            (scope != member && scope != Scope::INNERMOST).then_some((path, relation))
-        };
-        match self {
-            Ast::Path(path, scope) => outer(path, *scope),
-            Ast::Call(_, args) => args.iter().find_map(|arg| arg.outer_path_among(members)),
+            Ast::Path(path, scope) => (![own, Scope::INNERMOST].contains(scope)).then_some(path),
+            Ast::Call(_, args) => args.iter().find_map(|arg| arg.path_from_elsewhere(own)),
             Ast::Quantified(quantified) => {
-                let Quantified { path, scope, member_scope, predicate, chain, .. } = &**quantified;
-                outer(path, *scope)
-                    .or_else(|| predicate.outer_path_among(Some((path, *member_scope))))
-                    .or_else(|| chain.iter().find_map(|(_, link)| link.outer_path_among(members)))
+                let Quantified { path, scope, chain, .. } = &**quantified;
+                match [own, Scope::INNERMOST].contains(scope) {
+                    true => chain.iter().find_map(|(_, link)| link.path_from_elsewhere(own)),
+                    false => Some(path),
+                }
             }
             _ => None,
         }

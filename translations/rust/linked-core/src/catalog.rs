@@ -97,9 +97,10 @@ static CATALOGS: LazyLock<Mutex<HashMap<String, &'static Catalog>>> = LazyLock::
 impl ShapeCatalog {
     /// A catalog of these shapes. The name is for messages.
     ///
-    /// It fails for a shape that extends one the catalog lacks, or itself, for a path that is none,
-    /// and for a pattern that cannot be used. A relation to a shape the catalog lacks can be read and
-    /// written as nodes, and not be followed.
+    /// It fails for a shape that extends itself, for a path that is none, and for a pattern that cannot
+    /// be used. A relation to a shape the catalog lacks can be read and written as nodes, and not be
+    /// followed. A shape that extends one the catalog lacks has its own properties only, and the log
+    /// warns; its queries still go where those of that shape go.
     pub fn new(name: impl Into<String>, shapes: impl IntoIterator<Item = ShapeData>) -> Result<Self> {
         let built_in = Registry::default();
         let mut own: Vec<ShapeData> = Vec::new();
@@ -241,7 +242,12 @@ fn check_extends(own: &[ShapeData], places: &BTreeMap<String, usize>, built_in: 
                 break;
             }
             let Some(place) = places.get(parent) else {
-                problems.push(format!("{} extends {parent}, which the catalog lacks.", current.id));
+                if current.id == shape.id {
+                    log::warn!(
+                        "{} extends {parent}, which the catalog lacks: the properties it inherits are not known.",
+                        shape.id
+                    );
+                }
                 break;
             };
             current = &own[*place];

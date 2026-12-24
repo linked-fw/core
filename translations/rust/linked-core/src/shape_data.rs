@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use crate::ast::Ast;
 use crate::canonical::Canonical;
 use crate::error::{Error, Result};
+use crate::iri::expand_term;
 use crate::meta::{escape_pattern, Constant, NodeKind, PropertyMeta, ShapeMeta};
 use crate::mutation::{cells, Action, Change, Data, NodeData};
 use crate::ontologies::rdf;
@@ -11,7 +12,8 @@ use crate::shape::Shape;
 use crate::shapes::{NodeShape, PathList, PathNode, PropertyShape};
 
 /// A shape as plain data, for a shape that is not declared as a struct: it can be written as
-/// [Turtle](crate::Turtle) and [hashed](ShapeData::hash). IRIs are written as they are given.
+/// [Turtle](crate::Turtle) and [hashed](ShapeData::hash). IRIs are written as they are given, and the
+/// prefixed names of paths in full: load the prefixes first.
 ///
 /// `ShapeData::from(Person::shape())` gives that of a declared shape. It holds what is stored of
 /// a shape, also what a struct cannot declare, such as `severity`.
@@ -87,7 +89,7 @@ pub struct PropertyData {
     pub min_length: Option<u32>,
     pub max_length: Option<u32>,
     pub pattern: Option<String>,
-    /// How the pattern is matched, such as `i`. It is not stored: `flags` is.
+    /// How the pattern is matched, such as `i`. Without `flags`, those of `i`, `m` and `s` are stored.
     pub pattern_flags: Option<String>,
     pub has_value: Option<Constant>,
     pub default_value: Option<Constant>,
@@ -279,6 +281,8 @@ impl From<&PropertyMeta> for PropertyData {
             list: property.list,
             list_member_kind: property.list_member_kind,
             sort_by: details.sort_by,
+            language_in: details.language_in,
+            unique_lang: details.unique_lang,
             deactivated: property.deactivated.then_some(true).or(details.deactivated),
             ..PropertyData::new(property.label.as_str(), property.path.clone())
         }
@@ -390,20 +394,23 @@ impl ShapeData {
         let mut labels = BTreeSet::new();
         let properties = self.properties.iter().filter(|property| labels.insert(property.label.as_str()));
         let properties = properties.map(|property| property.to_node(&self.id).map(Data::Node));
-        let properties: Vec<_> = properties.collect::<Result<_>>()?;
+        let named = |error: Error| Error::shape(format!("The shape {} cannot be stored: {error}", self.id));
+        let properties: Vec<_> = properties.collect::<Result<_>>().map_err(named)?;
         out.put_all("properties", properties);
         if generated == Generated::Included {
-            out.put_any("generatedShapes", self.generated().map(Data::Node));
+            let generated = self.generated().map(|shape| shape.map(Data::Node));
+            out.put_any("generatedShapes", generated.collect::<Result<Vec<_>>>().map_err(named)?);
         }
         Ok(out.0)
     }
 
     /// The constraints that follow from `contains`: a node that is owned has one owner.
-    pub(crate) fn generated(&self) -> impl Iterator<Item = NodeData> + '_ {
+    pub(crate) fn generated(&self) -> impl Iterator<Item = Result<NodeData>> + '_ {
         self.owned().map(|(id, class, predicate)| {
+            let predicate = node(&predicate.map_err(Error::shape)?);
             let mut owners = Description::new::<PropertyShape>(Some(format!("{id}.owners")));
             owners.put("label", text("owners"));
-            owners.put("path", operator("inversePath", node(predicate)));
+            owners.put("path", operator("inversePath", predicate.clone()));
             let mut owner = Description::new::<NodeShape>(None);
             owner.put("class", node(class));
             owners.put("qualifiedValueShape", Data::Node(owner.0));
@@ -411,9 +418,9 @@ impl ShapeData {
 
             let mut out = Description::new::<NodeShape>(Some(id));
             out.put("generated", flag(true));
-            out.put_all("targetObjectsOf", [node(predicate)]);
+            out.put_all("targetObjectsOf", [predicate]);
             out.put_all("properties", [Data::Node(owners.0)]);
-            out.0
+            Ok(out.0)
         })
     }
 
@@ -425,14 +432,15 @@ impl ShapeData {
     /// For each owning property: the IRI of its constraint, the class of the owners, and the
     /// predicate. A path of several steps has no constraint, and neither has a shape without a
     /// class, because its owners have no name.
-    fn owned(&self) -> impl Iterator<Item = (String, &str, &str)> {
+    fn owned(&self) -> impl Iterator<Item = (String, &str, Result<String, String>)> {
         let class = filled(&self.target_class);
         self.properties
             .iter()
             .filter(|property| property.contains && property.value_shape.is_some())
             .filter_map(move |property| {
                 let id = format!("{}.{}.singleOwner", self.id, property.label);
-                Some((id, class?, property.path.as_iri().filter(|iri| !iri.is_empty())?))
+                let predicate = property.path.as_iri()?;
+                Some((id, class?, predicate))
             })
     }
 }
@@ -473,7 +481,11 @@ impl PropertyData {
         out.put_some("defaultValue", self.default_value.as_ref().map(constant));
         out.put_some("valueShape", self.value_shape.as_deref().map(node));
         out.put_some("contains", self.contains.then(|| flag(true)));
-        out.put_some("flags", filled(&self.flags).map(text));
+        let flags = self.flags.clone().or_else(|| {
+            let flags = self.pattern_flags.as_deref()?;
+            Some("ims".chars().filter(|flag| flags.contains(*flag)).collect())
+        });
+        out.put_some("flags", filled(&flags).map(text));
         let languages =
             |tags: &Vec<String>| list(format!("{id}.languageIn"), tags.iter().map(|tag| text(tag)));
         out.put_some("languageIn", self.language_in.as_ref().map(languages));
@@ -499,7 +511,8 @@ fn step(path: &Step) -> Result<Data> {
         return Err(Error::shape(problem));
     }
     Ok(match path {
-        Step::Name(iri) | Step::Iri(iri) => node(iri),
+        Step::Name(name) => node(&expand_term(name).map_err(Error::shape)?),
+        Step::Iri(iri) => node(iri),
         Step::Sequence(steps) => path_list(steps, |list| list)?,
         Step::Alternative(steps) => path_list(steps, |list| operator("alternativePath", list))?,
         Step::Inverse(inner) => operator("inversePath", step(inner)?),

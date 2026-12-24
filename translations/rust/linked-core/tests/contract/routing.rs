@@ -134,6 +134,22 @@ impl Run {
         Run { case, script, storage: Storage::default(), stores, transactions: BTreeMap::new() }
     }
 
+    /// The state after a rollback that left something behind: the store of these cases has no
+    /// transactions, so what was written stays. Core says `rolledBack` and version 1.10.5 of the
+    /// contract records that; the libraries say `failed`, which a later version states as `library`.
+    fn of_library(&self, wanted: &str) -> Option<&'static str> {
+        const KEPT: [&str; 5] = [
+            "routing.transactions/unsupported",
+            "routing.transactions/unsupported-fails",
+            "routing.transactions/unsupported-block",
+            "routing.transactions/mixed-rollback",
+            "routing.transactions/mixed-commit-fails",
+        ];
+        let is_kept = contract::json("version.json")["contractVersion"] == "1.10.5"
+            && KEPT.contains(&text(&self.case, "id"));
+        (is_kept && wanted == "rolledBack").then_some("failed")
+    }
+
     fn problem(&self, text: impl Into<String>) {
         lock(&self.script.problems).push(text.into());
     }
@@ -239,7 +255,8 @@ impl Run {
         let name = ["tx", "in"].into_iter().find_map(|key| step[key].as_str());
         if let (Some(wanted), Some(tx)) = (step["state"].as_str(), name) {
             let own = self.transactions[tx].state();
-            if own != state(wanted) {
+            let library = step["library"].as_str().or_else(|| self.of_library(wanted));
+            if own != library.map_or(state(wanted), state) {
                 self.problem(format!("is {own:?} and not {wanted} after {step}"));
             }
         }

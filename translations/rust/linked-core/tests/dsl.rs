@@ -132,12 +132,12 @@ fn a_condition_and_a_quantifier_go_in_either_order() {
 
 #[test]
 fn a_boolean_property_is_compared() {
-    // By itself it is no condition (see tests/refused); core writes it bare on the left of `&` and
-    // `|`, and behind `!`.
+    // By itself it is no condition (see tests/refused); the wire has it bare in `&`, `|`
+    // and `!`, and then writes that as a list.
     let compared = Person::query().where_(|p| p.name().equals("Moa") & p.retired().equals(true));
     assert_eq!(condition(compared), r#"{"name":"Moa","retired":true"#);
     let bare = Person::query().where_(|p| !p.retired());
-    assert_eq!(condition(bare), r#"{"not":{"@path":"retired""#);
+    assert_eq!(condition(bare), r#"["not",{"@path":"retired"}]"#);
 }
 
 #[test]
@@ -153,67 +153,59 @@ fn paths_stand_where_values_do() {
 fn a_filter_that_would_be_lost_is_refused() {
     let moas = |p: &PersonFields| p.friends().where_(|f| f.name().equals("Moa"));
     for text in [
-        refusal(Person::query().where_(|p| moas(&p).some(|f| f.height().gt(1)))),
         refusal(Person::query().where_(|p| moas(&p).name().equals("Kim"))),
+        refusal(Person::query().where_(|p| moas(&p).friends().some(|f| f.height().gt(1)))),
         refusal(Person::query().where_(|p| moas(&p).size().gt(1))),
         refusal(Person::select(|p| moas(&p).height().max())),
+        refusal(Person::select(|p| moas(&p).size() + 1)),
     ] {
         assert!(text.contains("friends") && text.contains("where_"), "{text}");
     }
 }
 
 #[test]
-fn a_filter_before_a_count_is_refused_where_core_has_no_case() {
-    let ada = |e: &EmployeeFields| e.friends().where_(|f| f.name().equals("Ada"));
-    // The one form of the contract: core counts all friends.
-    let counted = json(Employee::select(|e| ada(&e).size()));
-    assert!(counted.contains(r#""fields":[{"friends":{"aggregation":"count"}}]"#), "{counted}");
-    for text in [
-        refusal(Employee::select(|e| e.bonuses().where_(|b| b.gt(10)).size())),
-        refusal(Employee::select(|e| fields! { n: e.bonuses().where_(|b| b.gt(10)).size() })),
-        refusal(Employee::select(|e| ada(&e).friends().size())),
-        refusal(Employee::select(|e| ada(&e).partner().friends().size())),
-        refusal(Employee::select(|e| {
-            e.friends().select(|f| f.friends().where_(|g| g.height().gt(1)).friends().size())
-        })),
-        refusal(Employee::query().where_(|e| ada(&e).size().gt(1))),
-    ] {
-        assert!(text.contains("where_()") && text.contains("would be lost"), "{text}");
-    }
+fn a_filter_goes_with_what_follows_it() {
+    let moas = |p: &PersonFields| p.friends().where_(|f| f.name().equals("Moa"));
+    let same = |left: linked_core::Select<Person, _>, right| assert_eq!(json(left), json(right));
+    let all = Person::query;
+    same(
+        all().where_(|p| moas(&p).some(|f| f.height().gt(1))),
+        all().where_(|p| p.friends().some(|f| f.name().equals("Moa") & f.height().gt(1))),
+    );
+    same(
+        all().where_(|p| moas(&p).none(|f| f.height().gt(1))),
+        all().where_(|p| p.friends().none(|f| f.name().equals("Moa") & f.height().gt(1))),
+    );
+    let counted = json(Person::select(|p| moas(&p).friends().size()));
+    let filtered = r#""friends.friends":{"aggregation":"count","where":{"name":"Moa"},"whereIndex":0}"#;
+    assert!(counted.contains(filtered), "{counted}");
+    let card = Person::fields(|p| p.name());
+    let loaded = json(Person::select(|p| moas(&p).preload_for(&card)));
+    assert!(
+        loaded.contains(r#""friends":{"where":{"name":"Moa"},"whereIndex":0,"fields":["name"]}"#),
+        "{loaded}"
+    );
 }
 
 #[test]
-fn a_filter_before_a_preload_or_an_inner_sort_is_refused() {
-    let card = Person::fields(|p| p.name());
+fn a_filter_before_an_inner_sort_is_refused() {
     let moas = |p: &PersonFields| p.friends().where_(|f| f.name().equals("Moa"));
     let sorted = Person::select(|p| p.friends().select(|f| f.name()).order_by(|f| moas(&f).name()));
-    for text in [
-        refusal(Person::select(|p| moas(&p).preload_for(&card))),
-        refusal(Person::query().preload(|p| moas(&p), &card)),
-        refusal(sorted),
-    ] {
-        assert!(text.contains("where_()") && text.contains("would be lost"), "{text}");
-    }
+    let text = refusal(sorted);
+    assert!(text.contains("where_()") && text.contains("would be lost"), "{text}");
     // The wire has one label for the order of a sub-select.
     let far = Person::select(|p| p.friends().select(|f| f.name()).order_by(|f| f.partner().name()));
     assert!(refusal(far).contains("not by 'partner.name'"));
 }
 
 #[test]
-fn a_count_behind_a_property_is_refused() {
-    let of = Employee::query;
+fn a_count_is_a_number_like_any_other() {
     let query = Employee::select(|e| (e.height() * e.friends().size(), e.salary() - e.bonuses().size()));
-    let text = refusal(query);
-    assert!(text.contains("'height'") && text.contains("'salary'"), "{text}");
-    for text in [
-        refusal(of().where_(|e| e.salary().gt(e.friends().size()))),
-        refusal(of().where_(|e| e.salary().not_equals(e.friends().size()))),
-        refusal(of().where_(|e| e.bonuses().equals(e.friends().size()))),
-        refusal(Employee::select(|e| e.salary().default_to(e.friends().size()))),
-        refusal(of().order_by(|e| e.salary() / e.friends().size())),
-    ] {
-        assert!(text.contains("Put the count first"));
-    }
+    let two = json(query);
+    assert!(two.contains(r#"["*",{"@path":"height"},["count",{"@path":"friends"}]]"#), "{two}");
+    assert!(two.contains(r#"["-",{"@path":"salary"},["count",{"@path":"bonuses"}]]"#), "{two}");
+    let more = condition(Employee::query().where_(|e| e.salary().gt(e.friends().size())));
+    assert!(more.starts_with(r#"{"salary":{">":["count",{"@path":"friends"}]"#), "{more}");
 
     let sum = json(Employee::select(|e| e.friends().size() + e.salary()));
     assert!(sum.contains(r#"["+",["count",{"@path":"friends"}],{"@path":"salary"}]"#), "{sum}");
@@ -225,18 +217,11 @@ fn a_count_behind_a_property_is_refused() {
 }
 
 #[test]
-fn a_cast_below_several_nodes_is_not_computed_with() {
-    let best = Person::select(|p| p.partner().as_::<Employee>().salary() + 1);
-    assert!(json(best).contains(r#"["+",{"@path":"partner.salary"},1]"#));
-    let direct = Person::select(|p| p.friends().as_::<Employee>().salary().max());
-    assert!(json(direct).contains(r#"["max",{"@path":"friends.salary"}]"#));
-    for text in [
-        refusal(Person::select(|p| p.friends().friends().as_::<Employee>().salary().max())),
-        refusal(Person::select(|p| p.friends().partner().as_::<Employee>().bonuses().max())),
-        refusal(Person::query().order_by(|p| p.friends().partner().as_::<Employee>().salary().max() + 1)),
-    ] {
-        assert!(text.contains("through a cast to Employee"), "{text}");
-    }
+fn a_cast_is_computed_with() {
+    let best = json(Person::select(|p| p.partner().as_::<Employee>().salary() + 1));
+    assert!(best.contains(r#"["+",{"@path":"partner.as(Employee).salary"},1]"#), "{best}");
+    let far = json(Person::select(|p| p.friends().friends().as_::<Employee>().salary().max()));
+    assert!(far.contains(r#"["max",{"@path":"friends.friends.as(Employee).salary"}]"#), "{far}");
 }
 
 #[test]
@@ -321,9 +306,10 @@ fn a_property_is_replaced_or_edited() {
 }
 
 #[test]
-fn an_update_does_not_count() {
+fn an_update_counts() {
     let raise = Employee::update(|e| e.salary().set(e.bonuses().size() + e.salary())).for_all();
-    assert!(refusal(raise).contains("'salary' cannot be set to something computed from a count"));
+    let raise = json(raise);
+    assert!(raise.contains(r#""salary":["+",["count",{"@path":"bonuses"}],{"@path":"salary"}]"#), "{raise}");
 }
 
 #[test]
@@ -399,24 +385,18 @@ fn a_string_id_in_data_is_expanded_or_refused() {
     json(Person::create(|p| p.name().set("Moa")).with_id(iri("sid:moa")));
 }
 
-/// The receiver would have nothing to read the property off.
 #[test]
-fn a_property_of_a_context_needs_a_value() {
+fn a_property_of_a_context_needs_its_shape_only() {
     let user = Person::context("user");
-    let nobody = user.clone().with_value(None::<&str>);
-    for user in [&user, &nobody] {
-        for text in [
-            refusal(Person::query().where_(|p| p.name().equals(user.name()))),
-            refusal(Person::query().where_(|p| p.friends().some(|f| f.partner().one_of((user.partner(),))))),
-            refusal(Person::update(|p| p.name().set(user.name().ucase())).for_all()),
-        ] {
-            assert!(text.contains("The context \"user\" has no value"), "{text}");
-        }
-        json(Person::query().where_(|p| p.partner().equals(user)));
+    for user in [&user, &user.clone().with_value(None::<&str>), &user.clone().with_value("urn:moa")] {
+        let name = condition(Person::query().where_(|p| p.name().equals(user.name())));
+        assert!(name.contains(r#"{"@ctx":"user","@path":"name""#), "{name}");
+        let text = refusal(Person::query().where_(|p| p.name().equals(user.partner().name())));
+        assert!(text.contains("'partner.name' is more than one step away"), "{text}");
     }
-    let user = user.with_value("urn:moa");
-    let name = condition(Person::query().where_(|p| p.name().equals(user.name())));
-    assert!(name.contains(r#"{"@ctx":"user","@path":"name""#), "{name}");
+    // Selected, it is one value of each row.
+    let text = refusal(Person::select(|_| user.friends().size()));
+    assert!(text.contains("cannot be selected"), "{text}");
 }
 
 #[test]
@@ -458,7 +438,6 @@ fn a_change_has_one_target() {
     let update = || Person::update(|p| p.name().set("Mo"));
     for query in [
         update().for_("urn:moa").where_(|p| p.height().gt(1)),
-        update().for_all().where_(|p| p.height().gt(1)),
         update().where_(|p| p.height().gt(1)).for_all(),
         update().for_("urn:moa").for_all(),
         update().for_all().for_all(),
@@ -469,7 +448,15 @@ fn a_change_has_one_target() {
     let twice = Person::upsert(|p| p.name().set("Mo")).for_("urn:moa").for_("urn:mia");
     assert!(refusal(twice).contains("has one target"));
     assert!(refusal(Person::delete("urn:moa").where_(|p| p.height().gt(1))).contains("delete_where()"));
-    assert!(refusal(Person::delete_all().where_(|p| p.height().gt(1))).contains("delete_where()"));
+    // All, and of those the ones that fit, is a condition and nothing else.
+    assert_eq!(
+        json(update().for_all().where_(|p| p.height().gt(1))),
+        json(update().where_(|p| p.height().gt(1)))
+    );
+    assert_eq!(
+        json(Person::delete_all().where_(|p| p.height().gt(1))),
+        json(Person::delete_where(|p| p.height().gt(1)))
+    );
 }
 
 #[test]
@@ -650,13 +637,14 @@ fn a_pattern_that_could_run_without_end_is_refused() {
     assert!(problem.contains("could be matched without end"), "{problem}");
 }
 
-/// Core counts the friends of each person it finds, not those of the user.
 #[test]
-fn several_values_of_a_context_are_not_summed_up() {
+fn several_values_of_a_context_are_counted_and_not_summed_up() {
     let user = Employee::context("user").with_value("urn:moa");
+    let more = Person::query().where_(|p| p.friends().size().gt(user.bonuses().size()));
+    let count =
+        r#"[">",["count",{"@path":"friends"}],["count",{"@ctx":"user","@path":"as(Employee).bonuses"}]"#;
+    assert!(json(more).contains(count));
     for query in [
-        Person::query().where_(|_| user.friends().size().gt(1)),
-        Person::query().where_(|_| user.bonuses().size().gt(1)),
         Person::query().where_(|_| user.bonuses().max().gt(1)),
         Person::query().where_(|_| user.bonuses().min().gt(1)),
     ] {
@@ -664,14 +652,14 @@ fn several_values_of_a_context_are_not_summed_up() {
     }
 }
 
-/// The store would read the path off the friend and change other people than the query says.
+/// The store would read the path off the friend, and answer or change other people than the query says.
 #[test]
-fn a_path_of_an_outer_node_does_not_choose_what_is_changed() {
+fn a_path_of_an_outer_node_is_refused() {
     fn both<T: expr::Condition>(
         condition: impl Fn(<Person as Shape>::Fields<Person, One>) -> T,
-    ) -> [String; 3] {
-        assert!(Person::query().where_(&condition).to_json().is_ok(), "a select writes it as core does");
+    ) -> [String; 4] {
         [
+            refusal(Person::query().where_(&condition)),
             refusal(Person::delete_where(&condition)),
             refusal(Person::delete_where(|p| p.name().equals("x")).where_(&condition)),
             refusal(Person::update(|p| p.name().set("x")).where_(&condition)),
@@ -691,7 +679,7 @@ fn a_path_of_an_outer_node_does_not_choose_what_is_changed() {
         both(|p| !p.friends().some(|f| f.name().equals(p.name()))),
     ];
     for text in refused.iter().flatten() {
-        assert!(text.contains("The condition on the members of 'friends' uses"), "{text}");
+        assert!(text.contains("What is said about the members of 'friends' uses"), "{text}");
         assert!(text.contains("of an outer node") || text.contains("an outer node itself"), "{text}");
     }
     registry::register::<Person>().unwrap();

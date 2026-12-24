@@ -297,6 +297,8 @@ pub struct ShapeMeta {
     pub(crate) closed: Option<bool>,
     pub(crate) ignored_properties: Vec<String>,
     pub(crate) extends: Option<Link>,
+    /// The IRI of a parent that the catalog of the shape does not hold.
+    pub(crate) absent_parent: Option<String>,
     pub(crate) target_class: Option<String>,
     pub(crate) properties: Vec<PropertyMeta>,
     pub(crate) built_in: bool,
@@ -313,8 +315,6 @@ pub struct PropertyMeta {
     pub(crate) path: Path,
     pub(crate) min_count: Option<u32>,
     pub(crate) max_count: Option<u32>,
-    /// Whether this declaration says so, and not one that it narrows.
-    pub(crate) states_max_count: bool,
     pub(crate) node_kind: Option<NodeKind>,
     pub(crate) datatype: Option<String>,
     /// The Rust type of the field is a text.
@@ -354,6 +354,8 @@ pub(crate) struct Details {
     pub less_than: Option<String>,
     pub less_than_or_equals: Option<String>,
     pub sort_by: Option<Path>,
+    pub language_in: Option<Vec<String>>,
+    pub unique_lang: Option<bool>,
 }
 
 fn id_json(id: &str) -> Json {
@@ -579,13 +581,17 @@ fn override_problem(
 impl Details {
     /// A limit that no value of a field of this type is ever checked against.
     fn unfit(&self, value: &ValueSpec) -> Option<&'static str> {
-        let of_text = self.min_length.is_some() || self.max_length.is_some() || self.pattern.is_some();
+        let of_text = self.min_length.is_some()
+            || self.max_length.is_some()
+            || self.pattern.is_some()
+            || self.language_in.is_some()
+            || self.unique_lang.is_some();
         let bounds = [self.min_inclusive, self.max_inclusive, self.min_exclusive, self.max_exclusive];
         let of_number = bounds.iter().any(Option::is_some);
         let is_literal = value.node_kind == Some(NodeKind::Literal);
         match (value.text, is_literal && value.datatype.is_some()) {
             (false, true) if of_text => Some(
-                "min_length, max_length and pattern are about texts, and this field holds none: say \
+                "min_length, max_length, pattern, language_in and unique_lang are about texts, and this field holds none: say \
                  min_inclusive or max_inclusive, or make it a `String`.",
             ),
             (true, _) if of_number => Some(
@@ -697,6 +703,11 @@ impl PropertyMeta {
             "patternFlags",
             details.pattern.as_ref().filter(|p| !p.flags.is_empty()).map(|p| Json::string(&p.flags)),
         );
+        out.put_some(
+            "languageIn",
+            details.language_in.as_ref().map(|tags| Json::Array(tags.iter().map(Json::string).collect())),
+        );
+        out.put_some("uniqueLang", details.unique_lang.map(Json::Bool));
         out.put_some("hasValueConstraint", details.has_value.as_ref().map(Constant::to_json));
         out.put_some("defaultValue", details.default_value.as_ref().map(Constant::to_json));
         if !details.one_of.is_empty() {
@@ -759,6 +770,7 @@ impl ShapeMeta {
             closed: data.closed,
             ignored_properties: data.ignored_properties.clone(),
             extends: extends.and_then(|parent| find.find(parent)),
+            absent_parent: extends.filter(|parent| find.find(parent).is_none()).map(str::to_owned),
             target_class: data.target_class.clone(),
             properties: data
                 .properties
@@ -796,7 +808,6 @@ impl PropertyMeta {
             path: data.path.clone(),
             min_count: data.min_count,
             max_count: data.max_count,
-            states_max_count: data.max_count.is_some(),
             node_kind: data.node_kind,
             datatype: data.datatype.clone(),
             text: false,
@@ -829,6 +840,8 @@ impl PropertyMeta {
                 less_than: data.less_than.clone(),
                 less_than_or_equals: data.less_than_or_equals.clone(),
                 sort_by: data.sort_by.clone(),
+                language_in: data.language_in.clone(),
+                unique_lang: data.unique_lang,
             },
             regex,
         }
@@ -899,6 +912,7 @@ impl ShapeDef {
             closed: None,
             ignored_properties: Vec::new(),
             extends: None,
+            absent_parent: None,
             target_class: None,
             properties: Vec::new(),
             built_in: false,
@@ -1132,13 +1146,18 @@ impl PropertyDef {
         order: f64; display_rank: f64; display_hidden: bool;
         deactivated: bool; min_length: u32; max_length: u32; min_inclusive: f64; max_inclusive: f64;
         min_exclusive: f64; max_exclusive: f64; has_value: Constant; default_value: Constant;
-        sort_by: Path;
+        sort_by: Path; unique_lang: bool;
     }
 
     term_setters!(group equals disjoint less_than less_than_or_equals);
 
     pub fn pattern(mut self, source: &str, flags: &str) -> Self {
         self.details.pattern = Some(Pattern { source: escape_pattern(source), flags: sorted_flags(flags) });
+        self
+    }
+
+    pub fn language_in<T: Into<String>>(mut self, tags: impl IntoIterator<Item = T>) -> Self {
+        self.details.language_in = Some(tags.into_iter().map(Into::into).collect());
         self
     }
 
@@ -1156,10 +1175,8 @@ impl PropertyDef {
         if self.disallow {
             return match inherited {
                 Some(inherited) => {
-                    // Without a count of its own the property keeps what it has. The contract
-                    // has this from the TypeScript library, and the hash of a shape depends on it.
-                    let max_count = if inherited.states_max_count { Some(0) } else { inherited.max_count };
-                    let copy = PropertyMeta { id, owner: shape.this, max_count, ..inherited.clone() };
+                    let copy =
+                        PropertyMeta { id, owner: shape.this, max_count: Some(0), ..inherited.clone() };
                     (copy, problems)
                 }
                 None => {
@@ -1250,7 +1267,6 @@ impl PropertyDef {
             id,
             path: self.path,
             min_count: self.min_count.or(spec.min_count).or_else(|| inherited.and_then(|p| p.min_count)),
-            states_max_count: self.max_count.is_some() || (spec.max_count.is_some() && !spec.list),
             max_count: self.max_count.or(spec.max_count).or_else(|| inherited.and_then(|p| p.max_count)),
             node_kind: if spec.list {
                 None

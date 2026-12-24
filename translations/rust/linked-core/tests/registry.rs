@@ -163,3 +163,54 @@ fn deletes_by_name() {
     assert!(Delete::all_from_shape("urn:nothing").to_json().is_err());
     assert!(Select::from_shape(port).to_json().is_ok());
 }
+
+mod stored {
+    //! Shapes that no store takes.
+    use linked_core::{prelude::*, Prefix, Registry, ShapeData, Turtle};
+
+    #[derive(Shape)]
+    #[shape(package = "@example/stored", target_class = "https://example.org/Stored")]
+    struct Stored {
+        #[property(path = "stored:a/stored:b")]
+        name: Option<String>,
+        #[property(path = "stored:part", contains)]
+        parts: Vec<Stored>,
+    }
+
+    #[derive(Shape)]
+    #[shape(package = "@example/stored", target_class = "https://example.org/not one")]
+    struct Spaced {}
+
+    #[test]
+    fn a_prefix_is_looked_up_when_a_shape_is_stored() {
+        let data = || ShapeData::from(Stored::shape());
+        let error = data().hash().expect_err("no such prefix").to_string();
+        assert!(
+            error.contains(Stored::shape().id()) && error.contains("Unknown prefix \"stored\""),
+            "{error}"
+        );
+        assert!(Turtle::new().shapes([Stored::shape()]).is_err());
+        assert!(Turtle::new().single_owner_shapes([Stored::shape()]).is_err());
+        assert!(Stored::shape().property("name").unwrap().to_json().contains(r#"["stored:a","stored:b"]"#));
+
+        Prefix::add("stored", "https://example.org/stored/");
+        let one = data().hash().expect("a hash");
+        let text = Turtle::new().single_owner_shapes([Stored::shape()]).expect("text").expect("a constraint");
+        assert!(text.contains("<https://example.org/stored/part>"), "{text}");
+        Prefix::add("stored", "https://example.org/other/");
+        assert_ne!(data().hash().expect("a hash"), one);
+        Prefix::delete("stored");
+    }
+
+    /// Nothing is sent for a shape that cannot be written, so what is stored stays.
+    #[test]
+    fn a_shape_that_cannot_be_written_is_not_deleted_first() {
+        let sync = Registry::new().with::<(Spaced,)>().sync_shapes().force();
+        let tasks = sync.plan().expect("a plan").into_tasks();
+        let task = tasks.iter().find(|task| task.shape() == Spaced::shape().id()).expect("a task");
+        let error = task.requests().expect_err("a refusal").to_string();
+        assert!(error.contains(Spaced::shape().id()), "{error}");
+        let others = tasks.iter().filter(|other| other.shape() != task.shape());
+        others.for_each(|other| assert_eq!(other.requests().expect("two queries").len(), 2));
+    }
+}

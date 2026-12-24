@@ -1,12 +1,12 @@
-use linked_core::{prelude::*, Context, Select};
+use linked_core::{prelude::*, Select};
 
-use super::entity;
+use super::{entity, user};
 use crate::shapes::*;
 use crate::suite::Feature;
 
 pub fn context(t: &mut Feature) {
     let names: fn() -> Select<Person, Option<String>> = || Person::select(|p| p.name());
-    let user: Context<Person> = Person::context("user");
+    let user = user();
     let known = user.clone().with_value(entity("p3"));
     t.case("subject", names().for_(&user));
     t.case("subject-set", names().for_(&known));
@@ -20,7 +20,6 @@ pub fn context(t: &mut Feature) {
     t.case("where-some", names().where_(|p| p.friends().some(|f| f.equals(&user))));
     t.case("one-of", names().where_(|p| p.best_friend().one_of((&user, entity("p2")))));
     t.case("path", names().where_(|p| p.name().equals(known.name())));
-    // The wire keeps only the last step of such a path.
     t.case("path-nested", names().where_(|p| p.name().equals(known.best_friend().name())));
     t.case(
         "path-other-shape",
@@ -53,4 +52,13 @@ pub fn context(t: &mut Feature) {
     t.case("remove-then-changed", removed());
     t.case("remove-then-set", removed());
     t.case("add-set", Person::update(|p| p.friends().add(&known)).for_(entity("p1")));
+
+    let worker = Employee::context("user").with_value(entity("p3"));
+    t.case("path-override", names().where_(|p| p.name().equals(worker.name())));
+    t.case("path-argument", Article::select(|a| a.title()).where_(|a| a.title().contains(known.name())));
+    t.case("path-field", Person::select(|p| fields! { mine: p.name(), theirs: known.name() }));
+    t.case("path-field-other-shape", Article::select(|a| fields! { title: a.title(), theirs: known.name() }));
+    t.case("quantifier", names().where_(|_| known.friends().some(|f| f.name().equals("Moa"))));
+    t.case("subjects-unset", names().for_all((&user, entity("p1"))));
+    t.case("remove-unset", Person::update(|p| p.friends().remove(&user)).for_(entity("p1")));
 }

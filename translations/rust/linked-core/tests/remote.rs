@@ -499,7 +499,7 @@ async fn an_empty_answer_is_not_a_node_that_is_missing() {
     let empty = Server::start(|_| Reply::json(200, ""));
     let store = RemoteDataset::new(&empty.url);
     let error = Person::query().for_("urn:a").exec_on(&store).await.expect_err("no answer").to_string();
-    assert!(error.ends_with("answered readQuery with nothing"), "{error}");
+    assert!(error.ends_with("answered readQuery with an empty body"), "{error}");
     let null = Server::start(|_| Reply::json(200, "null"));
     let none = Person::query().for_("urn:a").exec_on(&RemoteDataset::new(&null.url)).await.expect("read");
     assert!(none.is_none());
@@ -553,7 +553,7 @@ async fn contexts_are_sent_as_their_nodes() {
     assert_eq!(Person::query().for_(&nobody).count().exec_on(&store).await.expect("a count"), 0);
     let unset = |error: ExecError| {
         let error = error.to_string();
-        assert!(error.contains("\"user\" has no value"), "{error}");
+        assert!(error.contains("Query context \"user\" is not set"), "{error}");
     };
     unset(of_nobody().count().exec_on(&store).await.expect_err("no value"));
     unset(of_nobody().exists().exec_on(&store).await.expect_err("no value"));
@@ -567,7 +567,7 @@ async fn contexts_are_sent_as_their_nodes() {
     let by_name = Person::query().where_(|p| p.name().equals(user.name()));
     let error = by_name.exec_on(&store).await.expect_err("not known there").to_string();
     assert!(
-        error.contains("\"name\" of the context \"user\"") && error.contains("read the value first"),
+        error.contains("\"name\" of the query context \"user\"") && error.contains("Read the value first"),
         "{error}"
     );
     assert!(server.received().is_empty());
@@ -715,5 +715,7 @@ async fn a_create_with_an_id_is_answered_with_that_id() {
     let create = |id: &'static str| Person::create(|p| p.name().set("Moa")).with_id(id);
     create("https://example.org/data").exec_on(&store).await.expect("a node");
     let error = create("https://example.org/moa").exec_on(&store).await.expect_err("another node");
-    assert!(matches!(error, ExecError::Answer(_)), "{error}");
+    assert!(error.to_string().contains("answered createQuery wrongly"), "{error}");
+    let ExecError::Dataset(error) = error else { panic!("no error of the server: {error}") };
+    assert!(store.may_have_happened(&error));
 }

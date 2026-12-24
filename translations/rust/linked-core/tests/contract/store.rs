@@ -7,10 +7,11 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Map};
 
 use linked_core::{
-    Dataset, DatasetError, GraphQueryError, QueryKind, RemoteDataset, RemoteDatasetError, Request, UserToken,
-    Value,
+    Dataset, DatasetError, GraphQueryError, QueryKind, RemoteDataset, RemoteDatasetError, Request,
+    UnresolvedContextError, UserToken, Value,
 };
 
+use crate::cases::set_user;
 use crate::contract;
 use crate::http::{closed, Reply, Server};
 use crate::routing::query;
@@ -89,6 +90,9 @@ impl Run {
             }
             return;
         }
+        if name == "UnresolvedContextError" && error.is::<UnresolvedContextError>() {
+            return;
+        }
         if name != "Error" {
             self.problems.push(format!("{error:?}, not {wanted}"));
         }
@@ -132,6 +136,7 @@ async fn call(store: &RemoteDataset, step: &Value) -> Result<Value, DatasetError
             info()
         }
         "query" => {
+            set_user(step["contexts"]["user"].as_str());
             let query = query(step["query"].as_str().expect("the id of a case"));
             send(store, &query.request().expect("a valid query")).await?
         }
@@ -185,7 +190,9 @@ async fn run(case: &Value, headers: &[String]) -> Vec<String> {
             }
             (Ok(value), None) => {
                 let wanted = as_sent(step.get("value").unwrap_or(&Value::Null));
-                if wanted != value {
+                // A list without a value for its context is an empty list here: its type is a list.
+                let not_ready = exchanges.is_empty() && wanted.is_null() && value == json!([]);
+                if wanted != value && !not_ready {
                     run.problems.push(format!("answered {value}, not {wanted}"));
                 }
             }

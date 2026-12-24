@@ -225,6 +225,29 @@ pub struct Request {
     answered: Option<Value>,
 }
 
+/// A query was not sent, because a [`Context`](crate::Context) in it has no value: give it one with
+/// [`with_value`](crate::Context::with_value). A select is not an error then, and finds nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnresolvedContextError {
+    #[cfg_attr(not(feature = "remote"), allow(dead_code))]
+    name: String,
+}
+
+impl UnresolvedContextError {
+    /// The name of the context.
+    pub fn context(&self) -> &str {
+        &self.name
+    }
+}
+
+impl fmt::Display for UnresolvedContextError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Query context \"{}\" is not set and could not be resolved at lowering time.", self.name)
+    }
+}
+
+impl std::error::Error for UnresolvedContextError {}
+
 /// A query whose contexts were looked at.
 #[doc(hidden)]
 #[derive(Debug)]
@@ -285,19 +308,23 @@ impl Request {
                 let text = json.to_text();
                 Ok(Filled::With(Box::new(Request { json, text, existence: None, ..self.clone() })))
             }
-            Err(Unfilled::NoValue(_)) if self.kind == QueryKind::Select => {
-                let one = self.entry("one") == Some(&Json::Bool(true));
-                Ok(Filled::Answer(if one { Value::Null } else { Value::Array(Vec::new()) }))
-            }
-            Err(Unfilled::NoValue(name)) => Err(format!(
-                "The context \"{name}\" has no value, so the query was not sent: give it with_value()."
-            )
-            .into()),
             Err(Unfilled::Property(name, property)) => Err(format!(
-                "\"{property}\" of the context \"{name}\" cannot be sent to a data server, which does not know \
-                 the context: read the value first and use that."
+                "RemoteDataset: this query reads \"{property}\" of the query context \"{name}\", which the data \
+                 server cannot do: its contexts are its own. Read the value first and use it in the query."
             )
             .into()),
+            Err(Unfilled::NoValue(name)) => {
+                let about_it = matches!(self.entry("subject"), Some(Json::Context { value: None, .. }));
+                match self.kind {
+                    QueryKind::Select if self.entry("one") == Some(&Json::Bool(true)) => {
+                        Ok(Filled::Answer(Value::Null))
+                    }
+                    QueryKind::Select => Ok(Filled::Answer(Value::Array(Vec::new()))),
+                    QueryKind::Count if about_it => Ok(Filled::Answer(0.into())),
+                    QueryKind::Ask if about_it => Ok(Filled::Answer(false.into())),
+                    _ => Err(UnresolvedContextError { name }.into()),
+                }
+            }
         }
     }
 
@@ -358,11 +385,20 @@ impl Request {
         let asked = match self.kind {
             QueryKind::Select => self.text_of("subject"),
             QueryKind::Update | QueryKind::Upsert => self.text_of("targetId"),
-            QueryKind::Create => self.own_id(),
             _ => None,
         };
-        let answered = answer.get("id").and_then(Value::as_str);
-        match (asked, answered) {
+        Self::check_id(asked, answer)
+    }
+
+    /// Refuses the answer to a create that gives its node an id, when it is about another node.
+    #[cfg(feature = "remote")]
+    pub(crate) fn check_created(&self, answer: &Value) -> Result<(), Misfit> {
+        let asked = if self.kind == QueryKind::Create { self.own_id() } else { None };
+        Self::check_id(asked, answer)
+    }
+
+    fn check_id(asked: Option<&str>, answer: &Value) -> Result<(), Misfit> {
+        match (asked, answer.get("id").and_then(Value::as_str)) {
             (Some(asked), Some(answered)) if asked != answered => {
                 Err(Misfit::new(format!("is <{answered}>, and the query is about <{asked}>")).inside("id"))
             }
@@ -371,6 +407,7 @@ impl Request {
     }
 
     /// The id that a create gives its node.
+    #[cfg(feature = "remote")]
     fn own_id(&self) -> Option<&str> {
         let Some(Json::Object(data)) = self.entry("data") else { return None };
         match &data.iter().find(|(key, _)| key == "__id")?.1 {

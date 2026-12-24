@@ -1,6 +1,6 @@
 use linked_core::{expr, fields, prelude::*, Select};
 
-use super::{day, entity};
+use super::{day, entity, user};
 use crate::shapes::*;
 use crate::suite::Feature;
 
@@ -163,6 +163,7 @@ pub fn group_by(t: &mut Feature) {
             .order_by(["last"])
             .limit(10),
     );
+    t.case("context", hobbies().where_(|p| p.best_friend().equals(user())).group_by(["hobby"]));
 }
 
 pub fn group_by_refusals(t: &mut Feature) {

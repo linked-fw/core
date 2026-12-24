@@ -214,9 +214,15 @@ fn lost(known: &[RawField], field: &RawField, shape: &'static ShapeMeta) -> Opti
     let what = match field.item {
         Item::Computed(_) => "computed value",
         Item::Sub(..) => "sub-select",
-        Item::Path(_) | Item::Count(_) => return None,
+        Item::Count(_) => "filter before a count",
+        Item::Path(_) => return None,
     };
-    let json = |field: &RawField| Encoder::default().fields(std::slice::from_ref(field), shape).to_text();
+    let counts = matches!(field.item, Item::Count(_));
+    let json = |field: &RawField| {
+        // Another name for the same count loses nothing.
+        let field = RawField { name: field.name.clone().filter(|_| !counts), item: field.item.clone() };
+        Encoder::default().fields(std::slice::from_ref(&field), shape).to_text()
+    };
     let wanted = json(field);
     (!known.iter().any(|known| json(known) == wanted)).then(|| {
         format!("A set of fields has one {what} for each path, and this one would be lost: {wanted}. Select them together.")

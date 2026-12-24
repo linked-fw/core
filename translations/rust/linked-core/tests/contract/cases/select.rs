@@ -1,5 +1,5 @@
 use linked_core::ontologies::graphs;
-use linked_core::{fields, prelude::*, Dynamic, Field, Select};
+use linked_core::{fields, prelude::*, Dynamic, Field, Many, Select};
 
 use super::entity;
 use crate::shapes::*;
@@ -132,6 +132,11 @@ pub fn select_subselect(t: &mut Feature) {
         "subclass",
         Employee::select(|e| e.best_friend().select(|b| fields! { name: b.name(), dept: b.department() })),
     );
+    t.case("outer-path", Person::select(|p| p.friends().select(|f| (f.name(), p.name()))));
+    t.case(
+        "outer-computed",
+        Person::select(|p| p.friends().select(|f| f.name().concat(p.name()).named("both"))),
+    );
 }
 
 pub fn select_class_relation(t: &mut Feature) {
@@ -224,6 +229,25 @@ pub fn select_inline_filter(t: &mut Feature) {
         }),
     );
     t.no_compile("not-a-condition", "a text property is no condition");
+    let moas = |friends: <Person as Shape>::Fields<Person, Many>| friends.where_(|f| f.name().equals("Moa"));
+    t.case(
+        "count-named",
+        Person::select(|p| fields! { all: p.friends().size(), moas: moas(p.friends()).size() }),
+    );
+    t.case("count-second-segment", Person::select(|p| moas(p.best_friend().friends()).size()));
+    t.case("count-first-segment", Person::select(|p| moas(p.friends()).friends().size()));
+    t.case(
+        "count-subselect",
+        Person::select(|p| {
+            p.friends().select(|f| fields! { name: f.name(), moas: moas(f.friends()).size() })
+        }),
+    );
+    t.case(
+        "boolean-property",
+        Person::select(|p| p.friends().where_(|f| f.is_real_person() & f.name().equals("Moa")).name()),
+    );
+    t.case("outer-path", Person::select(|p| p.friends().where_(|f| f.name().equals(p.name())).name()));
+    t.case("computed", Person::select(|p| p.hobby().where_(|h| h.equals("Go")).strlen().named("len")));
 }
 
 pub fn select_size(t: &mut Feature) {
@@ -283,6 +307,12 @@ pub fn select_nested_paging(t: &mut Feature) {
         }),
     );
     t.case("zero", Person::select(|p| p.friends().select(|f| f.name()).limit(0)));
+    t.case(
+        "order-path",
+        Person::select(|p| p.friends().select(|f| f.name()).order_by(|f| f.best_friend().name())),
+    );
+    t.case("order-outer", Person::select(|p| p.friends().select(|f| f.name()).order_by(|_| p.name())));
+    t.no_compile("limit-negative", "a limit is a u64");
 }
 
 pub fn select_cast(t: &mut Feature) {
@@ -365,6 +395,10 @@ pub fn select_preload(t: &mut Feature) {
             .select(|p| p.name()),
     );
     t.case("builder-alone", Person::query().preload(|p| p.best_friend(), &card));
+    t.case(
+        "filtered",
+        Person::select(|p| p.friends().where_(|f| f.hobby().equals("Chess")).preload_for(&card)),
+    );
 }
 
 pub fn select_target(t: &mut Feature) {
@@ -412,6 +446,9 @@ pub fn select_paging(t: &mut Feature) {
     t.case("both", names().offset(20).limit(10));
     t.case("zero", names().limit(0).offset(0));
     t.case("last-wins", names().limit(10).limit(3));
+    t.no_compile("limit-negative", "a limit is a u64");
+    t.no_compile("limit-fraction", "a limit is a u64");
+    t.no_compile("offset-negative", "an offset is a u64");
 }
 
 pub fn select_sort(t: &mut Feature) {
@@ -471,6 +508,8 @@ pub fn select_minus(t: &mut Feature) {
         "several",
         names().minus_shape::<Employee>().minus(|p| p.hobby().equals("Chess")).minus(|p| p.friends()),
     );
+    t.case("filtered-path", names().minus(|p| p.friends().where_(|f| f.hobby().equals("Go"))));
+    t.case("size", names().minus(|p| p.friends().size().gt(1)));
 }
 
 pub fn select_graphs(t: &mut Feature) {
@@ -512,8 +551,6 @@ pub fn select_builder(t: &mut Feature) {
     );
     t.case("fieldset", Person::query().select_fields(Person::fields(|p| (p.name(), p.friends().name()))));
     t.case("replaced", names().select(|p| p.hobby()));
-    // Two filters add up here. In core the second takes the place of the first.
-    t.case("where-replaced", names().where_(|p| p.hobby().equals("Chess")));
     t.case(
         "everything",
         names()
@@ -529,6 +566,19 @@ pub fn select_builder(t: &mut Feature) {
     t.case("unknown-label", Person::query().select_fields(["nope"]));
     t.case("unknown-property", Select::from_shape(person).select(|p| p.value("nope")));
     t.case("unknown-nested", Select::from_shape(person).select(|p| p.node("bestFriend").value("nope")));
+    let moa = || names().where_(|p| p.name().equals("Moa"));
+    t.case("where-replaced", moa().where_(|p| p.hobby().equals("Chess")));
+    t.case(
+        "where-three",
+        moa().where_(|p| p.hobby().equals("Chess")).where_(|p| p.birth_date().is_defined()),
+    );
+    t.case("where-or", moa().where_(|p| p.hobby().equals("Chess") | p.hobby().equals("Go")));
+    t.case(
+        "where-quantifier",
+        names()
+            .where_(|p| p.name().equals("Semmy"))
+            .where_(|p| p.friends().some(|f| f.name().equals("Jinx"))),
+    );
 }
 
 pub fn select_combinations(t: &mut Feature) {
@@ -628,4 +678,6 @@ pub fn transactions(t: &mut Feature) {
     t.case("same-again", names().in_transaction("t-1").in_transaction("t-1"));
     t.case("other-id", names().in_transaction("t-1").in_transaction("t-2"));
     t.case("empty-id", names().in_transaction(""));
+    t.case("step-after", names().in_transaction("t-1").limit(3));
+    t.case("target-after", Person::update(|p| p.name().set("Moa")).in_transaction("t-1").for_(entity("p1")));
 }

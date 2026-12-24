@@ -19,16 +19,13 @@ pub(crate) enum Mode {
     Partial,
 }
 
-/// Descriptions inside descriptions are checked this deep.
-const DEPTH: u32 = 10;
-
 pub(crate) fn check(shape: &'static ShapeMeta, changes: &[Change], mode: Mode) -> Vec<String> {
     let mut problems = Vec::new();
-    node(shape, changes, mode, DEPTH, &mut problems);
+    node(shape, changes, mode, &mut problems);
     problems
 }
 
-fn node(shape: &'static ShapeMeta, changes: &[Change], mode: Mode, depth: u32, problems: &mut Vec<String>) {
+fn node(shape: &'static ShapeMeta, changes: &[Change], mode: Mode, problems: &mut Vec<String>) {
     let given: Vec<_> = changes
         .iter()
         .filter_map(|change| Some((changed_property(change, shape).ok()?, &change.action)))
@@ -49,20 +46,24 @@ fn node(shape: &'static ShapeMeta, changes: &[Change], mode: Mode, depth: u32, p
     }
     for (property, action) in given {
         if !property.deactivated {
-            self::property(property, action, mode, depth, problems);
+            self::property(property, action, mode, problems);
         }
     }
 }
 
-fn property(
-    property: &'static PropertyMeta,
-    action: &Action,
-    mode: Mode,
-    depth: u32,
-    problems: &mut Vec<String>,
-) {
+fn property(property: &'static PropertyMeta, action: &Action, mode: Mode, problems: &mut Vec<String>) {
     let label = property.label();
     let least = property.min_count().unwrap_or(0);
+    let adds = match action {
+        Action::Unset { .. } => false,
+        Action::Edit { add, .. } => add.as_ref().is_some_and(|values| !values.is_empty()),
+        Action::Set(Data::List(values)) => !values.is_empty(),
+        Action::Set(_) => true,
+    };
+    if adds && property.max_count() == Some(0) {
+        problems.push(format!("Property '{label}' is disallowed here: it takes no value."));
+        return;
+    }
     let values: &[Data] = match action {
         Action::Unset { forced: true } => return,
         Action::Unset { forced: false } => {
@@ -109,8 +110,8 @@ fn property(
         if let Some(problem) = one_value(property, value) {
             problems.push(format!("Property '{label}' {problem}"));
         } else if let Data::Node(description) = value {
-            if description.reference().is_none() && depth > 0 {
-                node(description.shape, &description.changes, mode, depth - 1, problems);
+            if description.reference().is_none() {
+                node(description.shape, &description.changes, mode, problems);
             }
         }
     }
@@ -216,7 +217,16 @@ fn datatype_problem(datatype: &str, value: &Ast) -> Option<String> {
         () if is(&[xsd::decimal, xsd::float, xsd::double]) => {
             (matches!(value, Ast::Number(number) if number.is_finite()), "a number")
         }
-        () if is(&[xsd::date, xsd::dateTime]) => (matches!(value, Ast::Date(_)), "a date"),
+        () if is(&[xsd::date]) => match value {
+            // Which day it is depends on where one stands.
+            Ast::Date(moment) if !moment.is_midnight() => {
+                return Some(format!(
+                    "expects xsd:date (a day), but was given the moment {moment}. Give a `Date`."
+                ));
+            }
+            value => (matches!(value, Ast::Date(_)), "a date"),
+        },
+        () if is(&[xsd::dateTime]) => (matches!(value, Ast::Date(_)), "a date"),
         () if is(&[xsd::time]) => {
             let time = |text: &str| TIME.as_ref().is_some_and(|time| time.find(text).is_some());
             (

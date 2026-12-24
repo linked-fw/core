@@ -123,7 +123,6 @@ fn shapes_that_cannot_be_used_are_refused() {
             "\"closed\" of https://acme.example/shape/Task: expected true",
         ),
         (json!({"id": TASK, "extends": {"id": TASK}}), "extends itself"),
-        (json!({"id": TASK, "extends": {"id": "urn:none"}}), "extends urn:none, which the catalog lacks"),
         (with(json!({"path": "schema:name"})), "a property has no \"label\""),
         (with(json!({"label": "a"})), "the property \"a\" has no \"path\""),
         (with(json!({"label": "a", "path": {"id": "https://x.example/a> ; <b"}})), "not safe to write"),
@@ -215,4 +214,31 @@ fn a_shape_from_a_file_has_limits() {
         let error = chain(20_000, turned).expect_err("too long").to_string();
         assert!(error.contains("extends more than 100 shapes") && error.len() < 500, "{error}");
     }
+}
+
+/// A parent that the catalog does not hold is no shape there, and still says where its queries go.
+#[test]
+fn a_shape_goes_to_the_store_of_a_parent_the_catalog_does_not_hold() {
+    let shape = |id: &str, parent: Option<&str>| {
+        let mut shape = ShapeData::new(id);
+        shape.extends = parent.map(str::to_owned);
+        shape
+    };
+    let (student, junior) = ("https://acme.example/shape/Student", "https://acme.example/shape/Junior");
+    let shapes =
+        [shape(student, Some(Registered::shape().id())), shape(junior, Some(student)), shape(TASK, None)];
+    let catalog = ShapeCatalog::new("students", shapes).expect("a catalog");
+    let named = |name: &str| {
+        let mut store = support::Fake::new(|_, _| Ok(Value::Null));
+        store.name = name.to_owned();
+        store
+    };
+    let storage = Storage::default();
+    storage.set_default_dataset(named("default"));
+    storage.set_dataset_for_shapes::<Registered>(named("people"));
+    let store = |id: &str| {
+        let shape = catalog.shape(id).expect("a shape");
+        storage.get_dataset_for_shape_class(shape).expect("a store").name()
+    };
+    assert_eq!([student, junior, TASK].map(store), ["people", "people", "default"]);
 }

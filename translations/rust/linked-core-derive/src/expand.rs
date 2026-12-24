@@ -148,7 +148,7 @@ fn combine(problems: &mut Option<Error>, problem: Error) {
 
 impl Property {
     fn read(field: &Field, krate: &TokenStream) -> Result<Self> {
-        const KEYS: [&str; 35] = [
+        const KEYS: [&str; 37] = [
             "path",
             "label",
             "name",
@@ -165,6 +165,8 @@ impl Property {
             "default_value",
             "pattern",
             "pattern_flags",
+            "language_in",
+            "unique_lang",
             "min_length",
             "max_length",
             "min_inclusive",
@@ -256,7 +258,7 @@ impl Property {
                     let contains = setting.flag()?;
                     calls.push(quote!(.contains(#contains)));
                 }
-                "display_hidden" | "deactivated" => {
+                "display_hidden" | "deactivated" | "unique_lang" => {
                     let value = setting.flag()?;
                     calls.push(quote!(.#key(#value)));
                 }
@@ -268,6 +270,10 @@ impl Property {
                 "in" => {
                     let items = setting.list()?;
                     calls.push(quote!(#(.one_of(#items))*));
+                }
+                "language_in" => {
+                    let tags = setting.list()?;
+                    calls.push(quote!(.language_in([#(#tags),*])));
                 }
                 "sort_by" => {
                     let path = read_path(setting, krate)?;
