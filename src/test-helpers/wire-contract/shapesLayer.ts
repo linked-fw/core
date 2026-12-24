@@ -46,11 +46,8 @@ export const layerFixtures = [Person, Employee, Pet, Dog, Metric, ...contractSha
   (shape) => shape !== (Notice as unknown),
 ) as unknown as ShapeClass[];
 
-/**
- * Run `fn` while exactly the built-in shapes and `fixtures` are registered, in this order: the
- * process has registered more, in the order its modules happened to load.
- */
-export async function withRegistered<T>(fixtures: readonly ShapeClass[], fn: () => T | Promise<T>): Promise<T> {
+/** Register exactly the built-in shapes and `fixtures`, in this order; the answer puts back what was there. */
+function replaceRegistered(fixtures: readonly ShapeClass[]): () => void {
   const classes = getAllShapeClasses();
   const shapes = getAllNodeShapes() as Map<string, NodeShapeData>;
   const before = {classes: [...classes], shapes: [...shapes]};
@@ -60,12 +57,33 @@ export async function withRegistered<T>(fixtures: readonly ShapeClass[], fn: () 
     for (const cls of entries) addNodeShapeToShapeClass(cls.shape, cls);
   };
   register([...allBuiltInShapes, ...fixtures]);
-  try {
-    return await fn();
-  } finally {
+  return () => {
     register([]);
     for (const [iri, cls] of before.classes) if (cls?.shape?.id === iri) addNodeShapeToShapeClass(cls.shape, cls);
     for (const [, shape] of before.shapes) registerNodeShape(shape);
+  };
+}
+
+/**
+ * Run `fn` while exactly the built-in shapes and `fixtures` are registered, in this order: the
+ * process has registered more, in the order its modules happened to load.
+ */
+export async function withRegistered<T>(fixtures: readonly ShapeClass[], fn: () => T | Promise<T>): Promise<T> {
+  const restore = replaceRegistered(fixtures);
+  try {
+    return await fn();
+  } finally {
+    restore();
+  }
+}
+
+/** The same for a call that answers at once. */
+export function withRegisteredNow<T>(fixtures: readonly ShapeClass[], fn: () => T): T {
+  const restore = replaceRegistered(fixtures);
+  try {
+    return fn();
+  } finally {
+    restore();
   }
 }
 

@@ -82,7 +82,17 @@ describe('the wire contract', () => {
       [...plan, ...tasks.flatMap(({exchanges}) => exchanges)].map(({wire}) => ({id, wire})),
     );
     expect(synced.length).toBeGreaterThan(0);
-    const wrong = [...contract.results.filter(({wire}) => wire !== undefined), ...synced]
+    // What the other layers send, wherever it stands in a case. A `{token}` stands for letters and digits.
+    const sent = [...contract.files].filter(([path]) => /^cases\/(routing|sync|catalogs)\//.test(path)).flatMap(([path, content]) => {
+      const wires: {id: string; wire: string}[] = [];
+      JSON.parse(content, (key, value) => {
+        if (key === 'wire') wires.push({id: path, wire: value.replaceAll('{token}', 'abc')});
+        return value;
+      });
+      return wires;
+    });
+    expect(sent.length).toBeGreaterThan(300);
+    const wrong = [...contract.results.filter(({wire}) => wire !== undefined), ...synced, ...sent]
       .flatMap(({id, wire}) => schemaErrors(schema, JSON.parse(wire)).map((error) => `${id}: ${error}`));
     expect(wrong).toEqual([]);
     const select = {v: WIRE_VERSION, shape: 'urn:s'};

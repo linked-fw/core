@@ -1,0 +1,438 @@
+{
+  "feature": "config.variables",
+  "title": "Variables of the environment in a text",
+  "cases": [
+    {
+      "id": "config.variables/variable",
+      "title": "a variable",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "${STORE_URL}",
+              "token": "${STORE_TOKEN}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "https://data.example.org",
+              "token": "secret-1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/within",
+      "title": "within a text, and several in one",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "${STORE_URL}/a/${DB2_URL}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "https://data.example.org/a/https://db2.example.org"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/default",
+      "title": "a default for a variable that is not set",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "${MISSING:-http://localhost:3000}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "http://localhost:3000"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/default-unused",
+      "title": "the variable goes before the default",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "${STORE_URL:-http://localhost:3000}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "https://data.example.org"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/empty",
+      "title": "an empty variable is as one that is not set",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "token": "${EMPTY:-none}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "token": "none"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/empty-default",
+      "title": "an empty default",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "token": "${MISSING:-}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "token": ""
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/default-characters",
+      "title": "a default holds anything but `}`",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "${MISSING:-a:-b ${x}",
+              "other": "${MISSING:-$1}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "a:-b ${x",
+              "other": "$1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/missing",
+      "title": "not set and no default",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "token": "${MISSING}"
+            }
+          }
+        }
+      },
+      "error": {
+        "message": "Required env var \"MISSING\" is not set and has no default (referenced in datasets config)"
+      }
+    },
+    {
+      "id": "config.variables/missing-empty",
+      "title": "empty and no default",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "token": "${EMPTY}"
+            }
+          }
+        }
+      },
+      "error": {
+        "message": "Required env var \"EMPTY\" is not set and has no default (referenced in datasets config)"
+      }
+    },
+    {
+      "id": "config.variables/not-a-variable",
+      "title": "what does not look like one stays",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "a": "${lower}",
+              "b": "$STORE_URL",
+              "c": "${STORE-URL}",
+              "d": "${STORE_URL",
+              "e": "${}",
+              "f": "${STORE_URL:default}",
+              "g": "${ STORE_URL }"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "a": "${lower}",
+              "b": "$STORE_URL",
+              "c": "${STORE-URL}",
+              "d": "${STORE_URL",
+              "e": "${}",
+              "f": "${STORE_URL:default}",
+              "g": "${ STORE_URL }"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/once",
+      "title": "a value is not read again",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org",
+        "A": "${STORE_TOKEN}"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "token": "${A}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "token": "${STORE_TOKEN}"
+            }
+          }
+        }
+      },
+      "note": "The value of `A` is `${STORE_TOKEN}`."
+    },
+    {
+      "id": "config.variables/not-in-keys",
+      "title": "only in values, not in keys",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "${STORE_URL}": "x"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "${STORE_URL}": "x"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/in-lists",
+      "title": "in lists and nested objects",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org"
+      },
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "hosts": [
+                "${STORE_URL}",
+                {
+                  "url": "${DB2_URL}"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "hosts": [
+                "https://data.example.org",
+                {
+                  "url": "https://db2.example.org"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.variables/in-store",
+      "title": "in the name of the store and in other sections",
+      "env": {
+        "STORE_URL": "https://data.example.org",
+        "STORE_TOKEN": "secret-1",
+        "EMPTY": "",
+        "DB2_URL": "https://db2.example.org",
+        "STORE_CLASS": "@_linked/server/shapes/quadstores/RemoteDataset"
+      },
+      "file": {
+        "name": "${STORE_TOKEN}",
+        "datasets": {
+          "main": {
+            "store": "${STORE_CLASS}"
+          }
+        }
+      },
+      "result": {
+        "name": "secret-1",
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {}
+          }
+        }
+      }
+    }
+  ]
+}

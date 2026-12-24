@@ -1,0 +1,246 @@
+{
+  "feature": "turtle.data",
+  "title": "What a data file is made of",
+  "cases": [
+    {
+      "id": "turtle.data/triple",
+      "title": "names with a prefix",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird rdfs:subClassOf ex:Animal .\n"
+      ],
+      "hash": "3a44ea463aa71230b71ad11570a0f0402b0c0f7d44aada663ae607c25c94f10b",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/Animal> .\n",
+      "subClassOf": [
+        {
+          "s": "https://example.org/ont/Bird",
+          "o": "https://example.org/ont/Animal"
+        }
+      ]
+    },
+    {
+      "id": "turtle.data/a",
+      "title": "`a` is `rdf:type`",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird a owl:Class .\n"
+      ],
+      "hash": "9d1e26f556ce0113aed04d12cae3b9ecd693c7400a4f134066803704d8b58c5e",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/lists",
+      "title": "`;` and `,`, also a `;` too many",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird a owl:Class ;\n  rdfs:subClassOf ex:Animal , ex:Thing ;\n  .\n"
+      ],
+      "hash": "fe1f4c409cc6f656c9b1a2402d0ca75c36c69bae92d2b0c041422d5e098535d8",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/Animal> .\n<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/Thing> .\n",
+      "subClassOf": [
+        {
+          "s": "https://example.org/ont/Bird",
+          "o": "https://example.org/ont/Animal"
+        },
+        {
+          "s": "https://example.org/ont/Bird",
+          "o": "https://example.org/ont/Thing"
+        }
+      ]
+    },
+    {
+      "id": "turtle.data/iri",
+      "title": "full IRIs",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#seeAlso> <https://example.org/a?b=c#d> .\n"
+      ],
+      "hash": "e98aded4c60ed20830335bcb3a5f9c7c89fdf66d2a052b7b047efcd4e87568c0",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#seeAlso> <https://example.org/a?b=c#d> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/namespace",
+      "title": "a name that is only the prefix",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex: a owl:Ontology .\n"
+      ],
+      "hash": "ee13528b1e03cf01f58a87f8624ea13481d7e5c9c33a12db74168a9467b0d29a",
+      "nTriples": "<https://example.org/ont/> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/text",
+      "title": "texts, with and without a language",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird rdfs:label \"Bird\" , \"Bird\"@en , \"Vogel\"@nl-BE .\n"
+      ],
+      "hash": "b5b3b7f9fc4e10c56df875c3cba27780a52ac726da2259e982a08428895e1677",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#label> \"Bird\" .\n<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#label> \"Bird\"@en .\n<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#label> \"Vogel\"@nl-be .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/language-case",
+      "title": "the language of a text is written in small letters",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird rdfs:label \"Bird\"@en-GB .\n"
+      ],
+      "hash": "37d71cefd0d4ec67fc5ca7bc7048fdaa37872758cad7d37621410172fb528cce",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#label> \"Bird\"@en-gb .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/escapes",
+      "title": "escapes in a text",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird rdfs:comment \"a \\\"b\\\" \\\\ c\\nd\\te\\rf\" .\n"
+      ],
+      "hash": "5e4ee3bbf3b335c6fc58aad19b9beba565686011b03b437f646f134710d4f424",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#comment> \"a \\\"b\\\" \\\\ c\\nd\\te\\rf\" .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/unicode",
+      "title": "letters outside ASCII, as they are and escaped",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird rdfs:label \"Zoë 鳥 😀 \\u00e9 \\U0001F600\" .\n"
+      ],
+      "hash": "35da7f434304809d3b1d7e1c86de0af7c4a715548ef53a3fa8ce301e14c8c91b",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#label> \"Zoë 鳥 😀 é 😀\" .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/long",
+      "title": "a text over several lines",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird rdfs:comment \"\"\"one \"two\"\nthree\"\"\" .\n"
+      ],
+      "hash": "0d874ccc8c7abb55ee8f938fc59d3c497e7f841f5e121230babe5fb7746557d4",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#comment> \"one \\\"two\\\"\\nthree\" .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/datatype",
+      "title": "values with a datatype",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird ex:since \"2020-01-01\"^^xsd:date ; ex:code \"a\"^^xsd:string .\n"
+      ],
+      "hash": "0515bb99a9af8e3b59913278e8e513e2498a2915522f58ab6d8879f3bc6ec354",
+      "nTriples": "<https://example.org/ont/Bird> <https://example.org/ont/since> \"2020-01-01\"^^<http://www.w3.org/2001/XMLSchema#date> .\n<https://example.org/ont/Bird> <https://example.org/ont/code> \"a\" .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/numbers",
+      "title": "numbers and booleans",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird ex:legs 2 ; ex:ratio -1.50 ; ex:mass 1.0e3 ; ex:flies true .\n"
+      ],
+      "hash": "a45180042dcd158edd2d48a18fd35c83d35cb956516054dfc7aa9b262519f7af",
+      "nTriples": "<https://example.org/ont/Bird> <https://example.org/ont/legs> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/ont/Bird> <https://example.org/ont/ratio> \"-1.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> .\n<https://example.org/ont/Bird> <https://example.org/ont/mass> \"1.0e3\"^^<http://www.w3.org/2001/XMLSchema#double> .\n<https://example.org/ont/Bird> <https://example.org/ont/flies> \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/comments",
+      "title": "comments and white space",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n# birds\nex:Bird   a # its class\n\towl:Class . # done\n"
+      ],
+      "hash": "aa252f85d7f09228bc928982a4bd7e61f040c6ce224492b16eb00f360a1aadaa",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/repeated",
+      "title": "a triple that is there twice counts once",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird a owl:Class .\nex:Bird a owl:Class .\n"
+      ],
+      "hash": "041f2fa583b1b2fa0118b632b5103a37cb7ae82d9a4db60d989099091b02f9cc",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/empty",
+      "title": "an empty file",
+      "files": [
+        ""
+      ],
+      "hash": "ac3acf64e20ad2cfc6c498255f3c165376d7b20b7cafe759845329dd7588def6",
+      "nTriples": "",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/several-files",
+      "title": "several files are one graph, in their order",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\nex:B a owl:Class .\n",
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\nex:A a owl:Class . ex:B a owl:Class .\n"
+      ],
+      "hash": "160711bab8b9c87448eedb2fd390e18e8330f53f722a0733e0a4c4cedc126ebf",
+      "nTriples": "<https://example.org/ont/B> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://example.org/ont/A> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/own-prefixes",
+      "title": "each file has its own prefixes",
+      "files": [
+        "@prefix a: <urn:one:> .\na:x a a:y .\n",
+        "@prefix a: <urn:two:> .\na:x a a:y .\n"
+      ],
+      "hash": "ce951f105250978584a74c1722b904bb018e5c61f31200dc9c53b0243f7082ab",
+      "nTriples": "<urn:one:x> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:one:y> .\n<urn:two:x> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:two:y> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/carriage-returns",
+      "title": "lines that end in CR LF: another hash, the same triples",
+      "files": [
+        "@prefix a: <urn:one:> .\r\na:x a a:y .\r\n"
+      ],
+      "hash": "945e06e698c16b1afd7049de27d4dede267857cc90911514ae5447f7dcdfdbbf",
+      "nTriples": "<urn:one:x> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:one:y> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.data/core",
+      "title": "core's own data file",
+      "files": [
+        "@prefix core: <https://linked.cm/ont/core/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n@prefix dcterms: <http://purl.org/dc/terms/> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix schema: <http://schema.org/> .\n@prefix sd: <http://www.w3.org/ns/sparql-service-description#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix vann: <http://purl.org/vocab/vann/> .\n\ncore:\n    a owl:Ontology ;\n    dcterms:description \"The framework vocabulary of @_linked/core: package and shape metadata, containment, display hints and sync records.\"@en ;\n    dcterms:title \"Linked core\"@en ;\n    owl:versionInfo \"2.37.0\" ;\n    vann:preferredNamespacePrefix \"core\" ;\n    vann:preferredNamespaceUri \"https://linked.cm/ont/core/\" .\n\ncore:AssetPackage\n    a owl:Class ;\n    rdfs:comment \"A package that holds assets (files such as images, documents and data an app uses), with no ontology of its own.\"@en ;\n    rdfs:label \"asset package\"@en ;\n    rdfs:subClassOf core:Package .\n\ncore:Component\n    a owl:Class ;\n    rdfs:comment \"A linked component a package exports from its components index: a piece of UI code with a linked query, indexed by its export name, start shape and query.\"@en ;\n    rdfs:label \"component\"@en .\n\ncore:ComponentsGraph\n    a owl:Class ;\n    rdfs:comment \"A named graph holding one package's component index (the components.ttl its build writes) at one version or branch.\"@en ;\n    rdfs:label \"components graph\"@en ;\n    rdfs:subClassOf sd:NamedGraph .\n\ncore:DraftGraph\n    a owl:Class ;\n    rdfs:comment \"A named graph of drafts a dataset owns, under its data root; it never feeds the class hierarchy.\"@en ;\n    rdfs:label \"draft graph\"@en ;\n    rdfs:subClassOf sd:NamedGraph .\n\ncore:OntologyGraph\n    a owl:Class ;\n    rdfs:comment \"A named graph holding one package's whole ontology data, at {package IRI}/graph/ontology; it feeds the class hierarchy.\"@en ;\n    rdfs:label \"ontology graph\"@en ;\n    rdfs:subClassOf sd:NamedGraph .\n\ncore:OntologyPackage\n    a owl:Class ;\n    rdfs:comment \"A package that holds an ontology (its Turtle data and term module), and may carry shapes for its own terms.\"@en ;\n    rdfs:label \"ontology package\"@en ;\n    rdfs:subClassOf core:Package .\n\ncore:OntologyStatus\n    a owl:Class ;\n    rdfs:comment \"The stage an ontology is at in its life: a draft, ready for review, or published.\"@en ;\n    rdfs:label \"ontology status\"@en .\n\ncore:OntologySync\n    a owl:Class ;\n    rdfs:comment \"The record the 'default' graph mode of ontology sync keeps in the default graph: the combined hash of the ontology it last wrote there.\"@en ;\n    rdfs:label \"ontology sync\"@en .\n\ncore:Package\n    a owl:Class ;\n    rdfs:comment \"A Linked package as core's package registry records it (getPackageMetadata), typed so on the package's metadata node. A Linked package is an npm package.\"@en ;\n    rdfs:label \"package\"@en ;\n    rdfs:subClassOf <https://linked.cm/ont/npm/Package> .\n\ncore:Draft\n    a owl:NamedIndividual, core:OntologyStatus ;\n    rdfs:comment \"The status of an ontology that is being written and is not yet ready for review.\"@en ;\n    rdfs:label \"draft\"@en .\n\ncore:PathNode\n    a owl:Class ;\n    rdfs:comment \"An operator node of a SHACL property path that is not a plain predicate or sequence, such as an inverse, alternative or repeated path.\"@en ;\n    rdfs:label \"path node\"@en .\n\ncore:Published\n    a owl:NamedIndividual, core:OntologyStatus ;\n    rdfs:comment \"The status of an ontology that has been published for others to use.\"@en ;\n    rdfs:label \"published\"@en .\n\ncore:ReadyForReview\n    a owl:NamedIndividual, core:OntologyStatus ;\n    rdfs:comment \"The status of an ontology its authors consider complete and ready to be reviewed.\"@en ;\n    rdfs:label \"ready for review\"@en .\n\ncore:SetComponent\n    a owl:Class ;\n    rdfs:comment \"A linked component that renders a set of nodes (made by linkedSetComponent) rather than one.\"@en ;\n    rdfs:label \"set component\"@en ;\n    rdfs:subClassOf core:Component .\n\ncore:ShapeClass\n    a owl:Class ;\n    rdfs:comment \"The class of shape classes, from core's earlier package metadata model.\"@en ;\n    rdfs:label \"shape class\"@en .\n\ncore:ShapesGraph\n    a owl:Class ;\n    rdfs:comment \"A named graph holding one package's shapes, at {package IRI}/graph/shapes.\"@en ;\n    rdfs:label \"shapes graph\"@en ;\n    rdfs:subClassOf sd:NamedGraph .\n\ncore:commit\n    a owl:DatatypeProperty ;\n    rdfs:comment \"The commit (40 hex) a named graph's content was built from, recorded in the graph registry; a components graph of a package branch carries it.\"@en ;\n    rdfs:label \"commit\"@en ;\n    rdfs:range xsd:string .\n\ncore:contains\n    a owl:DatatypeProperty ;\n    rdfs:comment \"Marks a property shape whose subject owns its values (composition), so the owned walk follows it and deleting the subject deletes them.\"@en ;\n    rdfs:label \"contains\"@en .\n\ncore:contentHash\n    a owl:DatatypeProperty ;\n    rdfs:comment \"The SHA-256 (hex) of a named graph's content as last written, recorded in the graph registry.\"@en ;\n    rdfs:label \"content hash\"@en ;\n    rdfs:range xsd:string .\n\ncore:definesComponent\n    a owl:ObjectProperty ;\n    rdfs:comment \"Links a package to a linked component it exports from its components index.\"@en ;\n    rdfs:domain core:Package ;\n    rdfs:label \"defines component\"@en ;\n    rdfs:range core:Component .\n\ncore:definesShape\n    a owl:ObjectProperty ;\n    rdfs:comment \"Links a package to a shape it defines, from core's earlier package metadata model.\"@en ;\n    rdfs:label \"defines shape\"@en .\n\ncore:dependent\n    a owl:DatatypeProperty ;\n    rdfs:comment \"A deprecated node-shape flag that has no effect and is only kept so older shapes still load.\"@en ;\n    rdfs:label \"dependent\"@en .\n\ncore:displayHidden\n    a owl:DatatypeProperty ;\n    rdfs:comment \"Removes a property from generic rendering without changing its cardinality or meaning.\"@en ;\n    rdfs:label \"display hidden\"@en .\n\ncore:displayRank\n    a owl:DatatypeProperty ;\n    rdfs:comment \"The rank of a property among its shape's properties for display, lower meaning more important, from which every truncated view derives.\"@en ;\n    rdfs:label \"display rank\"@en .\n\ncore:editInline\n    a owl:DatatypeProperty ;\n    rdfs:comment \"Marks a property whose value is edited inline rather than on its own page.\"@en ;\n    rdfs:label \"edit inline\"@en .\n\ncore:exportName\n    a owl:DatatypeProperty ;\n    rdfs:comment \"The name a package's components index exports a component under (the smallest, when it exports it under several).\"@en ;\n    rdfs:domain core:Component ;\n    rdfs:label \"export name\"@en ;\n    rdfs:range xsd:string .\n\ncore:feedsHierarchy\n    a owl:DatatypeProperty ;\n    rdfs:comment \"Whether a named graph's rdfs:subClassOf triples feed the store's class hierarchy, recorded in the graph registry.\"@en ;\n    rdfs:label \"feeds hierarchy\"@en ;\n    rdfs:range xsd:boolean .\n\ncore:generated\n    a owl:DatatypeProperty ;\n    rdfs:comment \"Marks a node shape that core generated at sync time from another shape's code, so catalog readers skip it.\"@en ;\n    rdfs:label \"generated\"@en .\n\ncore:generatedShape\n    a owl:ObjectProperty ;\n    rdfs:comment \"Links a node shape to a shape core generated from it at sync time (the single-owner constraint of a contains property), which it owns.\"@en ;\n    rdfs:label \"generated shape\"@en .\n\ncore:isExtending\n    a owl:ObjectProperty ;\n    rdfs:comment \"Links a node shape to the node shape its shape class extends, a pointer core keeps beside the flat copy of inherited property shapes.\"@en ;\n    rdfs:label \"extends\"@en .\n\ncore:module\n    a owl:ObjectProperty ;\n    rdfs:comment \"Links a package to a module it contains, from core's earlier package metadata model.\"@en ;\n    rdfs:label \"module\"@en .\n\ncore:ontologyHash\n    a owl:DatatypeProperty ;\n    rdfs:comment \"The combined content hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph.\"@en ;\n    rdfs:label \"ontology hash\"@en .\n\ncore:package\n    a owl:DatatypeProperty ;\n    rdfs:comment \"The npm name of the package a named graph belongs to, recorded in the graph registry.\"@en ;\n    rdfs:label \"package\"@en ;\n    rdfs:range xsd:string .\n\ncore:packageHash\n    a owl:DatatypeProperty ;\n    rdfs:comment \"One package's part of a shared ontology or shape graph, recorded in the graph registry: the package's npm name, a space, and the SHA-256 (hex) of its data.\"@en ;\n    rdfs:label \"package hash\"@en ;\n    rdfs:range xsd:string .\n\ncore:query\n    a owl:DatatypeProperty ;\n    rdfs:comment \"A component's linked query in the query wire format (QueryBuilder.toJSON), as canonical JSON.\"@en ;\n    rdfs:domain core:Component ;\n    rdfs:label \"query\"@en ;\n    rdfs:range rdf:JSON .\n\ncore:queryShape\n    a owl:ObjectProperty ;\n    rdfs:comment \"The node shape a component's linked query selects from.\"@en ;\n    rdfs:domain core:Component ;\n    rdfs:label \"query shape\"@en ;\n    rdfs:range sh:NodeShape .\n\ncore:shapeHash\n    a owl:DatatypeProperty ;\n    rdfs:comment \"The content hash of everything shape sync wrote for a node shape, so a later sync can skip an unchanged shape.\"@en ;\n    rdfs:label \"shape hash\"@en .\n\ncore:sharedTargetClass\n    a owl:DatatypeProperty ;\n    rdfs:comment \"Marks a node shape that shares its target class on purpose, so the shape check does not report it as borrowing another shape's class.\"@en ;\n    rdfs:label \"shared target class\"@en .\n\ncore:startShape\n    a owl:ObjectProperty ;\n    rdfs:comment \"The node shape of the node a component starts from (its source), which a builder matches when it offers the component.\"@en ;\n    rdfs:domain core:Component ;\n    rdfs:label \"start shape\"@en ;\n    rdfs:range sh:NodeShape .\n\ncore:usesShapeClass\n    a owl:ObjectProperty ;\n    rdfs:comment \"Links a node to the shape class it uses, from core's earlier package metadata model.\"@en ;\n    rdfs:label \"uses shape class\"@en .\n\ncore:version\n    a owl:DatatypeProperty ;\n    rdfs:comment \"The version of the package whose data a named graph holds, recorded in the graph registry.\"@en ;\n    rdfs:label \"version\"@en ;\n    rdfs:range xsd:string .\n"
+      ],
+      "hash": "8858c69d12f70214edf57366caff2d6154da38453a9b36a47576200e741193aa",
+      "nTriples": "<https://linked.cm/ont/core/> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .\n<https://linked.cm/ont/core/> <http://purl.org/dc/terms/description> \"The framework vocabulary of @_linked/core: package and shape metadata, containment, display hints and sync records.\"@en .\n<https://linked.cm/ont/core/> <http://purl.org/dc/terms/title> \"Linked core\"@en .\n<https://linked.cm/ont/core/> <http://www.w3.org/2002/07/owl#versionInfo> \"2.37.0\" .\n<https://linked.cm/ont/core/> <http://purl.org/vocab/vann/preferredNamespacePrefix> \"core\" .\n<https://linked.cm/ont/core/> <http://purl.org/vocab/vann/preferredNamespaceUri> \"https://linked.cm/ont/core/\" .\n<https://linked.cm/ont/core/AssetPackage> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/AssetPackage> <http://www.w3.org/2000/01/rdf-schema#comment> \"A package that holds assets (files such as images, documents and data an app uses), with no ontology of its own.\"@en .\n<https://linked.cm/ont/core/AssetPackage> <http://www.w3.org/2000/01/rdf-schema#label> \"asset package\"@en .\n<https://linked.cm/ont/core/AssetPackage> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://linked.cm/ont/core/Package> .\n<https://linked.cm/ont/core/Component> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/Component> <http://www.w3.org/2000/01/rdf-schema#comment> \"A linked component a package exports from its components index: a piece of UI code with a linked query, indexed by its export name, start shape and query.\"@en .\n<https://linked.cm/ont/core/Component> <http://www.w3.org/2000/01/rdf-schema#label> \"component\"@en .\n<https://linked.cm/ont/core/ComponentsGraph> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/ComponentsGraph> <http://www.w3.org/2000/01/rdf-schema#comment> \"A named graph holding one package's component index (the components.ttl its build writes) at one version or branch.\"@en .\n<https://linked.cm/ont/core/ComponentsGraph> <http://www.w3.org/2000/01/rdf-schema#label> \"components graph\"@en .\n<https://linked.cm/ont/core/ComponentsGraph> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\n<https://linked.cm/ont/core/DraftGraph> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/DraftGraph> <http://www.w3.org/2000/01/rdf-schema#comment> \"A named graph of drafts a dataset owns, under its data root; it never feeds the class hierarchy.\"@en .\n<https://linked.cm/ont/core/DraftGraph> <http://www.w3.org/2000/01/rdf-schema#label> \"draft graph\"@en .\n<https://linked.cm/ont/core/DraftGraph> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\n<https://linked.cm/ont/core/OntologyGraph> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/OntologyGraph> <http://www.w3.org/2000/01/rdf-schema#comment> \"A named graph holding one package's whole ontology data, at {package IRI}/graph/ontology; it feeds the class hierarchy.\"@en .\n<https://linked.cm/ont/core/OntologyGraph> <http://www.w3.org/2000/01/rdf-schema#label> \"ontology graph\"@en .\n<https://linked.cm/ont/core/OntologyGraph> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\n<https://linked.cm/ont/core/OntologyPackage> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/OntologyPackage> <http://www.w3.org/2000/01/rdf-schema#comment> \"A package that holds an ontology (its Turtle data and term module), and may carry shapes for its own terms.\"@en .\n<https://linked.cm/ont/core/OntologyPackage> <http://www.w3.org/2000/01/rdf-schema#label> \"ontology package\"@en .\n<https://linked.cm/ont/core/OntologyPackage> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://linked.cm/ont/core/Package> .\n<https://linked.cm/ont/core/OntologyStatus> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/OntologyStatus> <http://www.w3.org/2000/01/rdf-schema#comment> \"The stage an ontology is at in its life: a draft, ready for review, or published.\"@en .\n<https://linked.cm/ont/core/OntologyStatus> <http://www.w3.org/2000/01/rdf-schema#label> \"ontology status\"@en .\n<https://linked.cm/ont/core/OntologySync> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/OntologySync> <http://www.w3.org/2000/01/rdf-schema#comment> \"The record the 'default' graph mode of ontology sync keeps in the default graph: the combined hash of the ontology it last wrote there.\"@en .\n<https://linked.cm/ont/core/OntologySync> <http://www.w3.org/2000/01/rdf-schema#label> \"ontology sync\"@en .\n<https://linked.cm/ont/core/Package> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/Package> <http://www.w3.org/2000/01/rdf-schema#comment> \"A Linked package as core's package registry records it (getPackageMetadata), typed so on the package's metadata node. A Linked package is an npm package.\"@en .\n<https://linked.cm/ont/core/Package> <http://www.w3.org/2000/01/rdf-schema#label> \"package\"@en .\n<https://linked.cm/ont/core/Package> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://linked.cm/ont/npm/Package> .\n<https://linked.cm/ont/core/Draft> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#NamedIndividual> .\n<https://linked.cm/ont/core/Draft> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/OntologyStatus> .\n<https://linked.cm/ont/core/Draft> <http://www.w3.org/2000/01/rdf-schema#comment> \"The status of an ontology that is being written and is not yet ready for review.\"@en .\n<https://linked.cm/ont/core/Draft> <http://www.w3.org/2000/01/rdf-schema#label> \"draft\"@en .\n<https://linked.cm/ont/core/PathNode> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/PathNode> <http://www.w3.org/2000/01/rdf-schema#comment> \"An operator node of a SHACL property path that is not a plain predicate or sequence, such as an inverse, alternative or repeated path.\"@en .\n<https://linked.cm/ont/core/PathNode> <http://www.w3.org/2000/01/rdf-schema#label> \"path node\"@en .\n<https://linked.cm/ont/core/Published> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#NamedIndividual> .\n<https://linked.cm/ont/core/Published> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/OntologyStatus> .\n<https://linked.cm/ont/core/Published> <http://www.w3.org/2000/01/rdf-schema#comment> \"The status of an ontology that has been published for others to use.\"@en .\n<https://linked.cm/ont/core/Published> <http://www.w3.org/2000/01/rdf-schema#label> \"published\"@en .\n<https://linked.cm/ont/core/ReadyForReview> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#NamedIndividual> .\n<https://linked.cm/ont/core/ReadyForReview> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/OntologyStatus> .\n<https://linked.cm/ont/core/ReadyForReview> <http://www.w3.org/2000/01/rdf-schema#comment> \"The status of an ontology its authors consider complete and ready to be reviewed.\"@en .\n<https://linked.cm/ont/core/ReadyForReview> <http://www.w3.org/2000/01/rdf-schema#label> \"ready for review\"@en .\n<https://linked.cm/ont/core/SetComponent> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/SetComponent> <http://www.w3.org/2000/01/rdf-schema#comment> \"A linked component that renders a set of nodes (made by linkedSetComponent) rather than one.\"@en .\n<https://linked.cm/ont/core/SetComponent> <http://www.w3.org/2000/01/rdf-schema#label> \"set component\"@en .\n<https://linked.cm/ont/core/SetComponent> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://linked.cm/ont/core/Component> .\n<https://linked.cm/ont/core/ShapeClass> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/ShapeClass> <http://www.w3.org/2000/01/rdf-schema#comment> \"The class of shape classes, from core's earlier package metadata model.\"@en .\n<https://linked.cm/ont/core/ShapeClass> <http://www.w3.org/2000/01/rdf-schema#label> \"shape class\"@en .\n<https://linked.cm/ont/core/ShapesGraph> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n<https://linked.cm/ont/core/ShapesGraph> <http://www.w3.org/2000/01/rdf-schema#comment> \"A named graph holding one package's shapes, at {package IRI}/graph/shapes.\"@en .\n<https://linked.cm/ont/core/ShapesGraph> <http://www.w3.org/2000/01/rdf-schema#label> \"shapes graph\"@en .\n<https://linked.cm/ont/core/ShapesGraph> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\n<https://linked.cm/ont/core/commit> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/commit> <http://www.w3.org/2000/01/rdf-schema#comment> \"The commit (40 hex) a named graph's content was built from, recorded in the graph registry; a components graph of a package branch carries it.\"@en .\n<https://linked.cm/ont/core/commit> <http://www.w3.org/2000/01/rdf-schema#label> \"commit\"@en .\n<https://linked.cm/ont/core/commit> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .\n<https://linked.cm/ont/core/contains> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/contains> <http://www.w3.org/2000/01/rdf-schema#comment> \"Marks a property shape whose subject owns its values (composition), so the owned walk follows it and deleting the subject deletes them.\"@en .\n<https://linked.cm/ont/core/contains> <http://www.w3.org/2000/01/rdf-schema#label> \"contains\"@en .\n<https://linked.cm/ont/core/contentHash> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/contentHash> <http://www.w3.org/2000/01/rdf-schema#comment> \"The SHA-256 (hex) of a named graph's content as last written, recorded in the graph registry.\"@en .\n<https://linked.cm/ont/core/contentHash> <http://www.w3.org/2000/01/rdf-schema#label> \"content hash\"@en .\n<https://linked.cm/ont/core/contentHash> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .\n<https://linked.cm/ont/core/definesComponent> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .\n<https://linked.cm/ont/core/definesComponent> <http://www.w3.org/2000/01/rdf-schema#comment> \"Links a package to a linked component it exports from its components index.\"@en .\n<https://linked.cm/ont/core/definesComponent> <http://www.w3.org/2000/01/rdf-schema#domain> <https://linked.cm/ont/core/Package> .\n<https://linked.cm/ont/core/definesComponent> <http://www.w3.org/2000/01/rdf-schema#label> \"defines component\"@en .\n<https://linked.cm/ont/core/definesComponent> <http://www.w3.org/2000/01/rdf-schema#range> <https://linked.cm/ont/core/Component> .\n<https://linked.cm/ont/core/definesShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .\n<https://linked.cm/ont/core/definesShape> <http://www.w3.org/2000/01/rdf-schema#comment> \"Links a package to a shape it defines, from core's earlier package metadata model.\"@en .\n<https://linked.cm/ont/core/definesShape> <http://www.w3.org/2000/01/rdf-schema#label> \"defines shape\"@en .\n<https://linked.cm/ont/core/dependent> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/dependent> <http://www.w3.org/2000/01/rdf-schema#comment> \"A deprecated node-shape flag that has no effect and is only kept so older shapes still load.\"@en .\n<https://linked.cm/ont/core/dependent> <http://www.w3.org/2000/01/rdf-schema#label> \"dependent\"@en .\n<https://linked.cm/ont/core/displayHidden> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/displayHidden> <http://www.w3.org/2000/01/rdf-schema#comment> \"Removes a property from generic rendering without changing its cardinality or meaning.\"@en .\n<https://linked.cm/ont/core/displayHidden> <http://www.w3.org/2000/01/rdf-schema#label> \"display hidden\"@en .\n<https://linked.cm/ont/core/displayRank> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/displayRank> <http://www.w3.org/2000/01/rdf-schema#comment> \"The rank of a property among its shape's properties for display, lower meaning more important, from which every truncated view derives.\"@en .\n<https://linked.cm/ont/core/displayRank> <http://www.w3.org/2000/01/rdf-schema#label> \"display rank\"@en .\n<https://linked.cm/ont/core/editInline> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/editInline> <http://www.w3.org/2000/01/rdf-schema#comment> \"Marks a property whose value is edited inline rather than on its own page.\"@en .\n<https://linked.cm/ont/core/editInline> <http://www.w3.org/2000/01/rdf-schema#label> \"edit inline\"@en .\n<https://linked.cm/ont/core/exportName> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/exportName> <http://www.w3.org/2000/01/rdf-schema#comment> \"The name a package's components index exports a component under (the smallest, when it exports it under several).\"@en .\n<https://linked.cm/ont/core/exportName> <http://www.w3.org/2000/01/rdf-schema#domain> <https://linked.cm/ont/core/Component> .\n<https://linked.cm/ont/core/exportName> <http://www.w3.org/2000/01/rdf-schema#label> \"export name\"@en .\n<https://linked.cm/ont/core/exportName> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .\n<https://linked.cm/ont/core/feedsHierarchy> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/feedsHierarchy> <http://www.w3.org/2000/01/rdf-schema#comment> \"Whether a named graph's rdfs:subClassOf triples feed the store's class hierarchy, recorded in the graph registry.\"@en .\n<https://linked.cm/ont/core/feedsHierarchy> <http://www.w3.org/2000/01/rdf-schema#label> \"feeds hierarchy\"@en .\n<https://linked.cm/ont/core/feedsHierarchy> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#boolean> .\n<https://linked.cm/ont/core/generated> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/generated> <http://www.w3.org/2000/01/rdf-schema#comment> \"Marks a node shape that core generated at sync time from another shape's code, so catalog readers skip it.\"@en .\n<https://linked.cm/ont/core/generated> <http://www.w3.org/2000/01/rdf-schema#label> \"generated\"@en .\n<https://linked.cm/ont/core/generatedShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .\n<https://linked.cm/ont/core/generatedShape> <http://www.w3.org/2000/01/rdf-schema#comment> \"Links a node shape to a shape core generated from it at sync time (the single-owner constraint of a contains property), which it owns.\"@en .\n<https://linked.cm/ont/core/generatedShape> <http://www.w3.org/2000/01/rdf-schema#label> \"generated shape\"@en .\n<https://linked.cm/ont/core/isExtending> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .\n<https://linked.cm/ont/core/isExtending> <http://www.w3.org/2000/01/rdf-schema#comment> \"Links a node shape to the node shape its shape class extends, a pointer core keeps beside the flat copy of inherited property shapes.\"@en .\n<https://linked.cm/ont/core/isExtending> <http://www.w3.org/2000/01/rdf-schema#label> \"extends\"@en .\n<https://linked.cm/ont/core/module> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .\n<https://linked.cm/ont/core/module> <http://www.w3.org/2000/01/rdf-schema#comment> \"Links a package to a module it contains, from core's earlier package metadata model.\"@en .\n<https://linked.cm/ont/core/module> <http://www.w3.org/2000/01/rdf-schema#label> \"module\"@en .\n<https://linked.cm/ont/core/ontologyHash> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/ontologyHash> <http://www.w3.org/2000/01/rdf-schema#comment> \"The combined content hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph.\"@en .\n<https://linked.cm/ont/core/ontologyHash> <http://www.w3.org/2000/01/rdf-schema#label> \"ontology hash\"@en .\n<https://linked.cm/ont/core/package> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/package> <http://www.w3.org/2000/01/rdf-schema#comment> \"The npm name of the package a named graph belongs to, recorded in the graph registry.\"@en .\n<https://linked.cm/ont/core/package> <http://www.w3.org/2000/01/rdf-schema#label> \"package\"@en .\n<https://linked.cm/ont/core/package> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .\n<https://linked.cm/ont/core/packageHash> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/packageHash> <http://www.w3.org/2000/01/rdf-schema#comment> \"One package's part of a shared ontology or shape graph, recorded in the graph registry: the package's npm name, a space, and the SHA-256 (hex) of its data.\"@en .\n<https://linked.cm/ont/core/packageHash> <http://www.w3.org/2000/01/rdf-schema#label> \"package hash\"@en .\n<https://linked.cm/ont/core/packageHash> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .\n<https://linked.cm/ont/core/query> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/query> <http://www.w3.org/2000/01/rdf-schema#comment> \"A component's linked query in the query wire format (QueryBuilder.toJSON), as canonical JSON.\"@en .\n<https://linked.cm/ont/core/query> <http://www.w3.org/2000/01/rdf-schema#domain> <https://linked.cm/ont/core/Component> .\n<https://linked.cm/ont/core/query> <http://www.w3.org/2000/01/rdf-schema#label> \"query\"@en .\n<https://linked.cm/ont/core/query> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .\n<https://linked.cm/ont/core/queryShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .\n<https://linked.cm/ont/core/queryShape> <http://www.w3.org/2000/01/rdf-schema#comment> \"The node shape a component's linked query selects from.\"@en .\n<https://linked.cm/ont/core/queryShape> <http://www.w3.org/2000/01/rdf-schema#domain> <https://linked.cm/ont/core/Component> .\n<https://linked.cm/ont/core/queryShape> <http://www.w3.org/2000/01/rdf-schema#label> \"query shape\"@en .\n<https://linked.cm/ont/core/queryShape> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/ns/shacl#NodeShape> .\n<https://linked.cm/ont/core/shapeHash> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/shapeHash> <http://www.w3.org/2000/01/rdf-schema#comment> \"The content hash of everything shape sync wrote for a node shape, so a later sync can skip an unchanged shape.\"@en .\n<https://linked.cm/ont/core/shapeHash> <http://www.w3.org/2000/01/rdf-schema#label> \"shape hash\"@en .\n<https://linked.cm/ont/core/sharedTargetClass> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/sharedTargetClass> <http://www.w3.org/2000/01/rdf-schema#comment> \"Marks a node shape that shares its target class on purpose, so the shape check does not report it as borrowing another shape's class.\"@en .\n<https://linked.cm/ont/core/sharedTargetClass> <http://www.w3.org/2000/01/rdf-schema#label> \"shared target class\"@en .\n<https://linked.cm/ont/core/startShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .\n<https://linked.cm/ont/core/startShape> <http://www.w3.org/2000/01/rdf-schema#comment> \"The node shape of the node a component starts from (its source), which a builder matches when it offers the component.\"@en .\n<https://linked.cm/ont/core/startShape> <http://www.w3.org/2000/01/rdf-schema#domain> <https://linked.cm/ont/core/Component> .\n<https://linked.cm/ont/core/startShape> <http://www.w3.org/2000/01/rdf-schema#label> \"start shape\"@en .\n<https://linked.cm/ont/core/startShape> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/ns/shacl#NodeShape> .\n<https://linked.cm/ont/core/usesShapeClass> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .\n<https://linked.cm/ont/core/usesShapeClass> <http://www.w3.org/2000/01/rdf-schema#comment> \"Links a node to the shape class it uses, from core's earlier package metadata model.\"@en .\n<https://linked.cm/ont/core/usesShapeClass> <http://www.w3.org/2000/01/rdf-schema#label> \"uses shape class\"@en .\n<https://linked.cm/ont/core/version> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .\n<https://linked.cm/ont/core/version> <http://www.w3.org/2000/01/rdf-schema#comment> \"The version of the package whose data a named graph holds, recorded in the graph registry.\"@en .\n<https://linked.cm/ont/core/version> <http://www.w3.org/2000/01/rdf-schema#label> \"version\"@en .\n<https://linked.cm/ont/core/version> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .\n",
+      "subClassOf": [
+        {
+          "s": "https://linked.cm/ont/core/AssetPackage",
+          "o": "https://linked.cm/ont/core/Package"
+        },
+        {
+          "s": "https://linked.cm/ont/core/ComponentsGraph",
+          "o": "http://www.w3.org/ns/sparql-service-description#NamedGraph"
+        },
+        {
+          "s": "https://linked.cm/ont/core/DraftGraph",
+          "o": "http://www.w3.org/ns/sparql-service-description#NamedGraph"
+        },
+        {
+          "s": "https://linked.cm/ont/core/OntologyGraph",
+          "o": "http://www.w3.org/ns/sparql-service-description#NamedGraph"
+        },
+        {
+          "s": "https://linked.cm/ont/core/OntologyPackage",
+          "o": "https://linked.cm/ont/core/Package"
+        },
+        {
+          "s": "https://linked.cm/ont/core/Package",
+          "o": "https://linked.cm/ont/npm/Package"
+        },
+        {
+          "s": "https://linked.cm/ont/core/SetComponent",
+          "o": "https://linked.cm/ont/core/Component"
+        },
+        {
+          "s": "https://linked.cm/ont/core/ShapesGraph",
+          "o": "http://www.w3.org/ns/sparql-service-description#NamedGraph"
+        }
+      ],
+      "note": "The file is `data/core.ttl`."
+    }
+  ]
+}

@@ -1,0 +1,1309 @@
+{
+  "feature": "routed-sync.ontologies",
+  "title": "Ontologies along the routing",
+  "cases": [
+    {
+      "id": "routed-sync.ontologies/one-store",
+      "title": "one store gets all",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "routed": {
+        "default": "a",
+        "pins": {}
+      },
+      "goesTo": {
+        "shapes": {
+          "@_linked/core": [
+            "a"
+          ]
+        },
+        "ontologies": {
+          "@example/birds": [
+            "a"
+          ]
+        },
+        "appShapes": [
+          "a"
+        ],
+        "stores": [
+          "a"
+        ]
+      },
+      "stores": {
+        "a": {},
+        "b": {}
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\",\"feedsHierarchy\":false},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/named> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Named> .\\n<https://linked.cm/ont/core/inferenceProbe/{token}/default> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Default> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\"},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/Named> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "answer": true
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/birds/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/birds\",\"sources\":[\"data/birds.ttl\"]},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://example.org/ont/birds/Finch> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/birds/Bird> .\\n<https://example.org/ont/birds/Owl> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/birds/Bird> .\\n\"},\"contentHash\":\"6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/birds/graph/ontology",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "targets": [
+              {
+                "dataset": "Store \"a\"",
+                "result": {
+                  "written": [
+                    "@example/birds"
+                  ],
+                  "skipped": [],
+                  "pruned": [],
+                  "target": "package"
+                }
+              }
+            ],
+            "pruned": [],
+            "leftovers": [],
+            "failed": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "routed-sync.ontologies/by-target-class",
+      "title": "an ontology goes where a shape for one of its classes goes, and to the store of core",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/Field_Notes",
+          "name": "field",
+          "namespace": "https://example.org/field/",
+          "files": {
+            "../data/field.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/field/> .\n:SubTopic rdfs:subClassOf :Topic .\n"
+          }
+        },
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "registered": [
+        "Topic"
+      ],
+      "routed": {
+        "default": "a",
+        "pins": {
+          "b": [
+            "Topic"
+          ]
+        }
+      },
+      "goesTo": {
+        "shapes": {
+          "@_linked/core": [
+            "a"
+          ],
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ]
+        },
+        "ontologies": {
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ],
+          "@example/birds": [
+            "a"
+          ]
+        },
+        "appShapes": [
+          "a"
+        ],
+        "stores": [
+          "a",
+          "b"
+        ]
+      },
+      "stores": {
+        "a": {},
+        "b": {}
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\",\"feedsHierarchy\":false},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/named> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Named> .\\n<https://linked.cm/ont/core/inferenceProbe/{token}/default> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Default> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\"},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/Named> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "answer": true
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/Field_Notes\",\"sources\":[\"data/field.ttl\"]},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://example.org/field/SubTopic> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/field/Topic> .\\n\"},\"contentHash\":\"6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/field-notes/graph/ontology",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/birds/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/birds\",\"sources\":[\"data/birds.ttl\"]},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://example.org/ont/birds/Finch> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/birds/Bird> .\\n<https://example.org/ont/birds/Owl> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/birds/Bird> .\\n\"},\"contentHash\":\"6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/birds/graph/ontology",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\",\"feedsHierarchy\":false},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/named> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Named> .\\n<https://linked.cm/ont/core/inferenceProbe/{token}/default> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Default> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\"},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/Named> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "answer": true
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/Field_Notes\",\"sources\":[\"data/field.ttl\"]},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://example.org/field/SubTopic> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/field/Topic> .\\n\"},\"contentHash\":\"6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/field-notes/graph/ontology",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "targets": [
+              {
+                "dataset": "Store \"a\"",
+                "result": {
+                  "written": [
+                    "@example/Field_Notes",
+                    "@example/birds"
+                  ],
+                  "skipped": [],
+                  "pruned": [],
+                  "target": "package"
+                }
+              },
+              {
+                "dataset": "Store \"b\"",
+                "result": {
+                  "written": [
+                    "@example/Field_Notes"
+                  ],
+                  "skipped": [],
+                  "pruned": [],
+                  "target": "package"
+                }
+              }
+            ],
+            "pruned": [],
+            "leftovers": [],
+            "failed": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "routed-sync.ontologies/no-default",
+      "title": "without a default store nothing goes anywhere",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/Field_Notes",
+          "name": "field",
+          "namespace": "https://example.org/field/",
+          "files": {
+            "../data/field.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/field/> .\n:SubTopic rdfs:subClassOf :Topic .\n"
+          }
+        }
+      ],
+      "registered": [
+        "Topic"
+      ],
+      "routed": {
+        "default": null,
+        "pins": {
+          "b": [
+            "Topic"
+          ]
+        }
+      },
+      "goesTo": {
+        "shapes": {},
+        "ontologies": {},
+        "appShapes": [],
+        "stores": [
+          "b"
+        ]
+      },
+      "stores": {
+        "a": {},
+        "b": {}
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "targets": [],
+            "pruned": [],
+            "leftovers": [],
+            "failed": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "routed-sync.ontologies/one-fails",
+      "title": "a store that fails does not stop the others",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/Field_Notes",
+          "name": "field",
+          "namespace": "https://example.org/field/",
+          "files": {
+            "../data/field.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/field/> .\n:SubTopic rdfs:subClassOf :Topic .\n"
+          }
+        }
+      ],
+      "registered": [
+        "Topic"
+      ],
+      "routed": {
+        "default": "a",
+        "pins": {
+          "b": [
+            "Topic"
+          ]
+        }
+      },
+      "goesTo": {
+        "shapes": {
+          "@_linked/core": [
+            "a"
+          ],
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ]
+        },
+        "ontologies": {
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ]
+        },
+        "appShapes": [
+          "a"
+        ],
+        "stores": [
+          "a",
+          "b"
+        ]
+      },
+      "stores": {
+        "a": {
+          "fails": {
+            "0": {
+              "message": "out of order"
+            }
+          }
+        },
+        "b": {}
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "fails": {
+                "message": "out of order"
+              }
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\",\"feedsHierarchy\":false},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/named> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Named> .\\n<https://linked.cm/ont/core/inferenceProbe/{token}/default> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Default> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\"},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/Named> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "answer": true
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/Field_Notes\",\"sources\":[\"data/field.ttl\"]},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://example.org/field/SubTopic> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/field/Topic> .\\n\"},\"contentHash\":\"6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/field-notes/graph/ontology",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "targets": [
+              {
+                "dataset": "Store \"b\"",
+                "result": {
+                  "written": [
+                    "@example/Field_Notes"
+                  ],
+                  "skipped": [],
+                  "pruned": [],
+                  "target": "package"
+                }
+              }
+            ],
+            "pruned": [],
+            "leftovers": [],
+            "failed": [
+              {
+                "dataset": "Store \"a\"",
+                "error": "Error while executing query: Error: out of order.\n\nQuery related to this error: {\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "routed-sync.ontologies/default-too",
+      "title": "every ontology goes to the default store too, whatever is routed elsewhere",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/Field_Notes",
+          "name": "field",
+          "namespace": "https://example.org/field/",
+          "files": {
+            "../data/field.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/field/> .\n:SubTopic rdfs:subClassOf :Topic .\n"
+          }
+        }
+      ],
+      "registered": [
+        "Topic"
+      ],
+      "routed": {
+        "default": "a",
+        "pins": {
+          "b": [
+            "Topic",
+            "OntologyGraph"
+          ]
+        }
+      },
+      "goesTo": {
+        "shapes": {
+          "@_linked/core": [
+            "a",
+            "b"
+          ],
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ]
+        },
+        "ontologies": {
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ]
+        },
+        "appShapes": [
+          "a"
+        ],
+        "stores": [
+          "a",
+          "b"
+        ]
+      },
+      "stores": {
+        "a": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/field-notes/graph/ontology",
+              "package": "@example/Field_Notes",
+              "contentHash": "6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d"
+            }
+          ]
+        },
+        "b": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/field-notes/graph/ontology",
+              "package": "@example/Field_Notes",
+              "contentHash": "6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/ontology",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d"
+                }
+              ]
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/ontology",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d"
+                }
+              ]
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/ontology",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d"
+                }
+              ]
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/ontology",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "targets": [
+              {
+                "dataset": "Store \"a\"",
+                "result": {
+                  "written": [],
+                  "skipped": [
+                    "@example/Field_Notes"
+                  ],
+                  "pruned": [],
+                  "target": "package"
+                }
+              },
+              {
+                "dataset": "Store \"b\"",
+                "result": {
+                  "written": [],
+                  "skipped": [
+                    "@example/Field_Notes"
+                  ],
+                  "pruned": [],
+                  "target": "package"
+                }
+              }
+            ],
+            "pruned": [],
+            "leftovers": [],
+            "failed": []
+          }
+        }
+      ],
+      "note": "It goes where the shapes for its terms go (those with the target class `rdfs:Class` and the like). Core has none, and then that is the default store."
+    },
+    {
+      "id": "routed-sync.ontologies/leftover",
+      "title": "in another store it stays, and is reported",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "registered": [
+        "Topic"
+      ],
+      "routed": {
+        "default": "a",
+        "pins": {
+          "b": [
+            "Topic"
+          ]
+        }
+      },
+      "goesTo": {
+        "shapes": {
+          "@_linked/core": [
+            "a"
+          ],
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ]
+        },
+        "ontologies": {
+          "@example/birds": [
+            "a"
+          ]
+        },
+        "appShapes": [
+          "a"
+        ],
+        "stores": [
+          "a",
+          "b"
+        ]
+      },
+      "stores": {
+        "a": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            }
+          ]
+        },
+        "b": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                }
+              ]
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                }
+              ]
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "targets": [
+              {
+                "dataset": "Store \"a\"",
+                "result": {
+                  "written": [],
+                  "skipped": [
+                    "@example/birds"
+                  ],
+                  "pruned": [],
+                  "target": "package"
+                }
+              }
+            ],
+            "pruned": [],
+            "leftovers": [
+              {
+                "dataset": "Store \"b\"",
+                "package": "@example/birds",
+                "graph": "https://linked.cm/pkg/birds/graph/ontology"
+              }
+            ],
+            "failed": []
+          },
+          "warnings": [
+            "[sync] Routing no longer sends these ontology graphs to the dataset that holds them, and the sync drops such graphs only in the default dataset: <https://linked.cm/pkg/birds/graph/ontology> (@example/birds) in Store \"b\". Drop them by hand once no other app reads them there."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "routed-sync.ontologies/no-prune",
+      "title": "unless `prune` is off",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "registered": [
+        "Topic"
+      ],
+      "routed": {
+        "default": "a",
+        "pins": {
+          "b": [
+            "Topic"
+          ]
+        }
+      },
+      "goesTo": {
+        "shapes": {
+          "@_linked/core": [
+            "a"
+          ],
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ]
+        },
+        "ontologies": {
+          "@example/birds": [
+            "a"
+          ]
+        },
+        "appShapes": [
+          "a"
+        ],
+        "stores": [
+          "a",
+          "b"
+        ]
+      },
+      "stores": {
+        "a": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            }
+          ]
+        },
+        "b": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "prune": false
+          },
+          "exchanges": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                }
+              ]
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "targets": [
+              {
+                "dataset": "Store \"a\"",
+                "result": {
+                  "written": [],
+                  "skipped": [
+                    "@example/birds"
+                  ],
+                  "pruned": [],
+                  "target": "package"
+                }
+              }
+            ],
+            "pruned": [],
+            "leftovers": [],
+            "failed": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "routed-sync.ontologies/shared",
+      "title": "a shared graph in each store, with its own packages",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/Field_Notes",
+          "name": "field",
+          "namespace": "https://example.org/field/",
+          "files": {
+            "../data/field.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/field/> .\n:SubTopic rdfs:subClassOf :Topic .\n"
+          }
+        },
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "registered": [
+        "Topic"
+      ],
+      "targets": {
+        "ontologyGraph": "https://example.org/graph/ontology"
+      },
+      "routed": {
+        "default": "a",
+        "pins": {
+          "b": [
+            "Topic"
+          ]
+        }
+      },
+      "goesTo": {
+        "shapes": {
+          "@_linked/core": [
+            "a"
+          ],
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ]
+        },
+        "ontologies": {
+          "@example/Field_Notes": [
+            "a",
+            "b"
+          ],
+          "@example/birds": [
+            "a"
+          ]
+        },
+        "appShapes": [
+          "a"
+        ],
+        "stores": [
+          "a",
+          "b"
+        ]
+      },
+      "stores": {
+        "a": {},
+        "b": {}
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "answer": []
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\",\"feedsHierarchy\":false},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/named> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Named> .\\n<https://linked.cm/ont/core/inferenceProbe/{token}/default> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Default> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\"},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/Named> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "answer": true
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "a",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://example.org/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"sources\":[\"@example/Field_Notes/data/field.ttl\",\"@example/birds/data/birds.ttl\"],\"packageHashes\":[\"@example/Field_Notes 6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d\",\"@example/birds 6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9\"]},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://example.org/field/SubTopic> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/field/Topic> .\\n<https://example.org/ont/birds/Finch> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/birds/Bird> .\\n<https://example.org/ont/birds/Owl> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/birds/Bird> .\\n\"},\"contentHash\":\"0fe6b4825380d26fb1e5704d5a6aca53b9899152cc8a0c13d722d3effc6791a0\"}",
+              "answer": {
+                "graph": "https://example.org/graph/ontology",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "answer": []
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\",\"feedsHierarchy\":false},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/named> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Named> .\\n<https://linked.cm/ont/core/inferenceProbe/{token}/default> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://linked.cm/ont/core/inferenceProbe/{token}/Default> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@_linked/inference-probe\"},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://linked.cm/ont/core/inferenceProbe/{token}/Named> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\"}}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "answer": true
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/graph/import/linked-inference-probe-{token}-data",
+                "changed": true
+              }
+            },
+            {
+              "store": "b",
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://example.org/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"sources\":[\"@example/Field_Notes/data/field.ttl\"],\"packageHashes\":[\"@example/Field_Notes 6522ecfcbde5916d036625e3fe180b6407dd1dcd7ef2d296fb638072ec31554d\"]},\"content\":{\"mediaType\":\"application/n-triples\",\"text\":\"<https://example.org/field/SubTopic> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/field/Topic> .\\n\"},\"contentHash\":\"54058becd72704c8c031ed8e2db68503228aed36efa0444c14bedcb74cb2869a\"}",
+              "answer": {
+                "graph": "https://example.org/graph/ontology",
+                "changed": true
+              }
+            }
+          ],
+          "result": {
+            "targets": [
+              {
+                "dataset": "Store \"a\"",
+                "result": {
+                  "written": [
+                    "@example/Field_Notes",
+                    "@example/birds"
+                  ],
+                  "skipped": [],
+                  "pruned": [],
+                  "target": "https://example.org/graph/ontology"
+                }
+              },
+              {
+                "dataset": "Store \"b\"",
+                "result": {
+                  "written": [
+                    "@example/Field_Notes"
+                  ],
+                  "skipped": [],
+                  "pruned": [],
+                  "target": "https://example.org/graph/ontology"
+                }
+              }
+            ],
+            "pruned": [],
+            "leftovers": [],
+            "failed": []
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,473 @@
+{
+  "feature": "shape-graphs.package",
+  "title": "Shapes, each package in a graph of its own",
+  "cases": [
+    {
+      "id": "shape-graphs.package/new",
+      "title": "a new package",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {}
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"@example/Field_Notes\",\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\"},\"contentHash\":\"d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/field-notes/graph/shapes",
+                "changed": true
+              }
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [
+              "@example/Field_Notes"
+            ],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "target": "package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.package/unchanged",
+      "title": "the same hash: nothing is written",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {
+          "shapeGraphs": [
+            {
+              "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+              "package": "@example/Field_Notes",
+              "contentHash": "d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107"
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/Field_Notes"
+            ],
+            "pruned": [],
+            "cleaned": 0,
+            "target": "package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.package/changed",
+      "title": "another hash: the whole graph is replaced",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {
+          "shapeGraphs": [
+            {
+              "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+              "package": "@example/Field_Notes",
+              "contentHash": "old-hash"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "old-hash"
+                }
+              ]
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_replace\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\"},\"contentHash\":\"d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/field-notes/graph/shapes",
+                "changed": true
+              }
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [
+              "@example/Field_Notes"
+            ],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "target": "package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.package/force",
+      "title": "written though unchanged",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {
+          "shapeGraphs": [
+            {
+              "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+              "package": "@example/Field_Notes",
+              "contentHash": "d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes"
+            ],
+            "force": true
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107"
+                }
+              ]
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_replace\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\"},\"contentHash\":\"d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/field-notes/graph/shapes",
+                "changed": true
+              }
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [
+              "@example/Field_Notes"
+            ],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "target": "package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.package/every-package",
+      "title": "every package, core's own shapes too",
+      "sync": "shapes",
+      "registered": [
+        "Topic",
+        "Part"
+      ],
+      "stores": {
+        "main": {}
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/core/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"@_linked/core\",\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/core/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:ComponentsGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's component index graph. (graph registry, components graph)\\\" ;\\n  sh:property :ComponentsGraph.commit ;\\n  sh:property :ComponentsGraph.package ;\\n  sh:property :ComponentsGraph.version ;\\n  sh:targetClass core:ComponentsGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:ComponentsGraph.commit\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"commit\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:commit .\\n\\n:ComponentsGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:ComponentsGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\\n:DraftGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a draft graph a dataset owns. (graph registry, draft graph)\\\" ;\\n  sh:targetClass core:DraftGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:List\\n  a sh:NodeShape ;\\n  sh:property :List.first ;\\n  sh:property :List.rest ;\\n  sh:targetClass rdf:List .\\n\\n:List.first\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"first\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path rdf:first .\\n\\n:List.rest\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"rest\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:rest ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NamedGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)\\\" ;\\n  sh:property :NamedGraph.attributedTo ;\\n  sh:property :NamedGraph.contentHash ;\\n  sh:property :NamedGraph.feedsHierarchy ;\\n  sh:property :NamedGraph.modified ;\\n  sh:property :NamedGraph.name ;\\n  sh:property :NamedGraph.sources ;\\n  sh:targetClass <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\\n:NamedGraph.attributedTo\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"attributedTo\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <http://www.w3.org/ns/prov#wasAttributedTo> .\\n\\n:NamedGraph.contentHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"contentHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:contentHash .\\n\\n:NamedGraph.feedsHierarchy\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"feedsHierarchy\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:feedsHierarchy .\\n\\n:NamedGraph.modified\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"modified\\\" ;\\n  sh:datatype xsd:dateTime ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <http://purl.org/dc/terms/modified> .\\n\\n:NamedGraph.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <http://www.w3.org/ns/sparql-service-description#name> .\\n\\n:NamedGraph.sources\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sources\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <http://purl.org/dc/terms/source> .\\n\\n:NodeShape\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL NodeShape; defines constraints for a class of RDF nodes. Links to multiple PropertyShapes. (schema, constraint, class validation)\\\" ;\\n  sh:property :NodeShape.andShapes ;\\n  sh:property :NodeShape.class ;\\n  sh:property :NodeShape.closed ;\\n  sh:property :NodeShape.deactivated ;\\n  sh:property :NodeShape.dependent ;\\n  sh:property :NodeShape.description ;\\n  sh:property :NodeShape.extends ;\\n  sh:property :NodeShape.generated ;\\n  sh:property :NodeShape.generatedShapes ;\\n  sh:property :NodeShape.ignoredProperties ;\\n  sh:property :NodeShape.message ;\\n  sh:property :NodeShape.name ;\\n  sh:property :NodeShape.notShape ;\\n  sh:property :NodeShape.orShapes ;\\n  sh:property :NodeShape.properties ;\\n  sh:property :NodeShape.severity ;\\n  sh:property :NodeShape.shapeHash ;\\n  sh:property :NodeShape.sharedTargetClass ;\\n  sh:property :NodeShape.targetClass ;\\n  sh:property :NodeShape.targetNode ;\\n  sh:property :NodeShape.targetObjectsOf ;\\n  sh:property :NodeShape.targetSubjectsOf ;\\n  sh:property :NodeShape.type ;\\n  sh:property :NodeShape.xoneShapes ;\\n  sh:targetClass sh:NodeShape .\\n\\n:NodeShape.andShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"andShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:and .\\n\\n:NodeShape.class\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"class\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:class .\\n\\n:NodeShape.closed\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"closed\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:closed .\\n\\n:NodeShape.deactivated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"deactivated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:deactivated .\\n\\n:NodeShape.dependent\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"dependent\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:dependent .\\n\\n:NodeShape.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:comment .\\n\\n:NodeShape.extends\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"extends\\\" ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path core:isExtending .\\n\\n:NodeShape.generated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"generated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:generated .\\n\\n:NodeShape.generatedShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"generatedShapes\\\" ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path core:generatedShape ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.ignoredProperties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"ignoredProperties\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:path sh:ignoredProperties ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.message\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"message\\\" ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:message .\\n\\n:NodeShape.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:name .\\n\\n:NodeShape.notShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"notShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:not .\\n\\n:NodeShape.orShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"orShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:or .\\n\\n:NodeShape.properties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"properties\\\" ;\\n  sh:node :PropertyShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:property ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.severity\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"severity\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:severity .\\n\\n:NodeShape.shapeHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"shapeHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:shapeHash .\\n\\n:NodeShape.sharedTargetClass\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sharedTargetClass\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:sharedTargetClass .\\n\\n:NodeShape.targetClass\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetClass\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetClass .\\n\\n:NodeShape.targetNode\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetNode\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetNode .\\n\\n:NodeShape.targetObjectsOf\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetObjectsOf\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetObjectsOf .\\n\\n:NodeShape.targetSubjectsOf\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetSubjectsOf\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetSubjectsOf .\\n\\n:NodeShape.type\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"type\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:type .\\n\\n:NodeShape.xoneShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"xoneShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:xone .\\n\\n:OntologyGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's ontology graph. (graph registry, ontology graph)\\\" ;\\n  sh:property :OntologyGraph.package ;\\n  sh:property :OntologyGraph.packageHashes ;\\n  sh:property :OntologyGraph.version ;\\n  sh:targetClass core:OntologyGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:OntologyGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:OntologyGraph.packageHashes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"packageHashes\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:packageHash .\\n\\n:OntologyGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\\n:OntologySync\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The combined hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph. (ontology sync)\\\" ;\\n  sh:property :OntologySync.ontologyHash ;\\n  sh:targetClass core:OntologySync .\\n\\n:OntologySync.ontologyHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"ontologyHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:ontologyHash .\\n\\n:PathList\\n  a sh:NodeShape ;\\n  sh:property :PathList.first ;\\n  sh:property :PathList.rest ;\\n  sh:targetClass rdf:List ;\\n  core:sharedTargetClass \\\"true\\\"^^xsd:boolean .\\n\\n:PathList.first\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"first\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path rdf:first .\\n\\n:PathList.rest\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"rest\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PathList ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path rdf:rest ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PathNode\\n  a sh:NodeShape ;\\n  sh:property :PathNode.alternativePath ;\\n  sh:property :PathNode.inversePath ;\\n  sh:property :PathNode.oneOrMorePath ;\\n  sh:property :PathNode.zeroOrMorePath ;\\n  sh:property :PathNode.zeroOrOnePath ;\\n  sh:targetClass core:PathNode .\\n\\n:PathNode.alternativePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"alternativePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PathList ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:alternativePath ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PathNode.inversePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"inversePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:inversePath .\\n\\n:PathNode.oneOrMorePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"oneOrMorePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:oneOrMorePath .\\n\\n:PathNode.zeroOrMorePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"zeroOrMorePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:zeroOrMorePath .\\n\\n:PathNode.zeroOrOnePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"zeroOrOnePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:zeroOrOnePath .\\n\\n:PropertyGroup\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)\\\" ;\\n  sh:property :PropertyGroup.description ;\\n  sh:property :PropertyGroup.order ;\\n  sh:targetClass sh:PropertyGroup .\\n\\n:PropertyGroup.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:comment .\\n\\n:PropertyGroup.order\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"order\\\" ;\\n  sh:datatype xsd:decimal ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:order .\\n\\n:PropertyShape\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)\\\" ;\\n  sh:property :PropertyShape.class ;\\n  sh:property :PropertyShape.contains ;\\n  sh:property :PropertyShape.datatype ;\\n  sh:property :PropertyShape.deactivated ;\\n  sh:property :PropertyShape.defaultValue ;\\n  sh:property :PropertyShape.description ;\\n  sh:property :PropertyShape.disjoint ;\\n  sh:property :PropertyShape.displayHidden ;\\n  sh:property :PropertyShape.displayRank ;\\n  sh:property :PropertyShape.equalsConstraint ;\\n  sh:property :PropertyShape.flags ;\\n  sh:property :PropertyShape.group ;\\n  sh:property :PropertyShape.hasValue ;\\n  sh:property :PropertyShape.in ;\\n  sh:property :PropertyShape.languageIn ;\\n  sh:property :PropertyShape.lessThan ;\\n  sh:property :PropertyShape.lessThanOrEquals ;\\n  sh:property :PropertyShape.maxCount ;\\n  sh:property :PropertyShape.maxExclusive ;\\n  sh:property :PropertyShape.maxInclusive ;\\n  sh:property :PropertyShape.maxLength ;\\n  sh:property :PropertyShape.message ;\\n  sh:property :PropertyShape.minCount ;\\n  sh:property :PropertyShape.minExclusive ;\\n  sh:property :PropertyShape.minInclusive ;\\n  sh:property :PropertyShape.minLength ;\\n  sh:property :PropertyShape.name ;\\n  sh:property :PropertyShape.nodeKind ;\\n  sh:property :PropertyShape.order ;\\n  sh:property :PropertyShape.path ;\\n  sh:property :PropertyShape.pattern ;\\n  sh:property :PropertyShape.properties ;\\n  sh:property :PropertyShape.qualifiedMaxCount ;\\n  sh:property :PropertyShape.qualifiedMinCount ;\\n  sh:property :PropertyShape.qualifiedValueShape ;\\n  sh:property :PropertyShape.severity ;\\n  sh:property :PropertyShape.uniqueLang ;\\n  sh:property :PropertyShape.valueShape ;\\n  sh:targetClass sh:PropertyShape .\\n\\n:PropertyShape.class\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"class\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:class .\\n\\n:PropertyShape.contains\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"contains\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:contains .\\n\\n:PropertyShape.datatype\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"datatype\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:datatype .\\n\\n:PropertyShape.deactivated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"deactivated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:deactivated .\\n\\n:PropertyShape.defaultValue\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"defaultValue\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path sh:defaultValue .\\n\\n:PropertyShape.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:description .\\n\\n:PropertyShape.disjoint\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"disjoint\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:disjoint .\\n\\n:PropertyShape.displayHidden\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"displayHidden\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:displayHidden .\\n\\n:PropertyShape.displayRank\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"displayRank\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:displayRank .\\n\\n:PropertyShape.equalsConstraint\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"equalsConstraint\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:equals .\\n\\n:PropertyShape.flags\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"flags\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:flags .\\n\\n:PropertyShape.group\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"group\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PropertyGroup ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:group .\\n\\n:PropertyShape.hasValue\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"hasValue\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path sh:hasValue .\\n\\n:PropertyShape.in\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"in\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:path sh:in ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.languageIn\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"languageIn\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:languageIn ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.lessThan\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"lessThan\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:lessThan .\\n\\n:PropertyShape.lessThanOrEquals\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"lessThanOrEquals\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:lessThanOrEquals .\\n\\n:PropertyShape.maxCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxCount .\\n\\n:PropertyShape.maxExclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxExclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxExclusive .\\n\\n:PropertyShape.maxInclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxInclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxInclusive .\\n\\n:PropertyShape.maxLength\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxLength\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxLength .\\n\\n:PropertyShape.message\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"message\\\" ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:message .\\n\\n:PropertyShape.minCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minCount .\\n\\n:PropertyShape.minExclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minExclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minExclusive .\\n\\n:PropertyShape.minInclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minInclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minInclusive .\\n\\n:PropertyShape.minLength\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minLength\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minLength .\\n\\n:PropertyShape.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:name .\\n\\n:PropertyShape.nodeKind\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"nodeKind\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:nodeKind .\\n\\n:PropertyShape.order\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"order\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:order .\\n\\n:PropertyShape.path\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"path\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:path .\\n\\n:PropertyShape.pattern\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"pattern\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:pattern .\\n\\n:PropertyShape.properties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"properties\\\" ;\\n  sh:node :PropertyShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:property ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.qualifiedMaxCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedMaxCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:qualifiedMaxCount .\\n\\n:PropertyShape.qualifiedMinCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedMinCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:qualifiedMinCount .\\n\\n:PropertyShape.qualifiedValueShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedValueShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:qualifiedValueShape .\\n\\n:PropertyShape.severity\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"severity\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:severity .\\n\\n:PropertyShape.uniqueLang\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"uniqueLang\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:uniqueLang .\\n\\n:PropertyShape.valueShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"valueShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:node .\\n\\n:Shape\\n  a sh:NodeShape ;\\n  sh:property :Shape.label ;\\n  sh:property :Shape.type .\\n\\n:Shape.label\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"label\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:label .\\n\\n:Shape.type\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"type\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:type .\\n\\n:ShapesGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's shapes graph. (graph registry, shapes graph)\\\" ;\\n  sh:property :ShapesGraph.package ;\\n  sh:property :ShapesGraph.packageHashes ;\\n  sh:property :ShapesGraph.version ;\\n  sh:targetClass core:ShapesGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:ShapesGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:ShapesGraph.packageHashes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"packageHashes\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:packageHash .\\n\\n:ShapesGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\"},\"contentHash\":\"544b01c110161f93f981539ecfbe116272261c942674571e3399582a4302336c\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/core/graph/shapes",
+                "changed": true
+              }
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"@example/Field_Notes\",\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\"},\"contentHash\":\"d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/field-notes/graph/shapes",
+                "changed": true
+              }
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://acme.example.org/pkg/acme-inventory/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"acme.inventory\",\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://acme.example.org/shape/acme-inventory/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Part\\n  a sh:NodeShape ;\\n  sh:property :Part.sku .\\n\\n:Part.sku\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sku\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/sku> .\\n\"},\"contentHash\":\"51e86ddf98eeee66b453de30f4005b98f67d1331153d22e997d46f810e881d52\"}",
+              "answer": {
+                "graph": "https://acme.example.org/pkg/acme-inventory/graph/shapes",
+                "changed": true
+              }
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/field-notes/Topic\",\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [
+              "@_linked/core",
+              "@example/Field_Notes",
+              "acme.inventory"
+            ],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "target": "package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.package/left-in-default",
+      "title": "shapes an earlier sync left in the default graph are removed",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {
+          "shapeGraphs": [
+            {
+              "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+              "package": "@example/Field_Notes",
+              "contentHash": "d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107"
+            }
+          ],
+          "defaultGraphShapes": [
+            {
+              "id": "https://linked.cm/shape/field-notes/Topic",
+              "shapeHash": "old-hash"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107"
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/shape/field-notes/Topic",
+                  "shapeHash": "old-hash"
+                }
+              ]
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/field-notes/Topic\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/field-notes/Topic"
+                  }
+                ],
+                "count": 1
+              }
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/Field_Notes"
+            ],
+            "pruned": [],
+            "cleaned": 1,
+            "target": "package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.package/orphans",
+      "title": "`all` drops the graphs of packages that are gone",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {
+          "shapeGraphs": [
+            {
+              "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+              "package": "@example/Field_Notes",
+              "contentHash": "d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107"
+            },
+            {
+              "id": "https://linked.cm/pkg/old/graph/shapes",
+              "package": "@example/old",
+              "contentHash": "old-hash"
+            },
+            {
+              "id": "https://data.example.org/graph/shapes",
+              "package": "@example/older",
+              "contentHash": "old-hash"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "orphanScope": "all"
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/field-notes/graph/shapes",
+                  "package": "@example/Field_Notes",
+                  "contentHash": "d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107"
+                },
+                {
+                  "id": "https://linked.cm/pkg/old/graph/shapes",
+                  "package": "@example/old",
+                  "contentHash": "old-hash"
+                },
+                {
+                  "id": "https://data.example.org/graph/shapes",
+                  "package": "@example/older",
+                  "contentHash": "old-hash"
+                }
+              ]
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/core/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"@_linked/core\",\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/core/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:ComponentsGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's component index graph. (graph registry, components graph)\\\" ;\\n  sh:property :ComponentsGraph.commit ;\\n  sh:property :ComponentsGraph.package ;\\n  sh:property :ComponentsGraph.version ;\\n  sh:targetClass core:ComponentsGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:ComponentsGraph.commit\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"commit\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:commit .\\n\\n:ComponentsGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:ComponentsGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\\n:DraftGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a draft graph a dataset owns. (graph registry, draft graph)\\\" ;\\n  sh:targetClass core:DraftGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:List\\n  a sh:NodeShape ;\\n  sh:property :List.first ;\\n  sh:property :List.rest ;\\n  sh:targetClass rdf:List .\\n\\n:List.first\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"first\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path rdf:first .\\n\\n:List.rest\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"rest\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:rest ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NamedGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)\\\" ;\\n  sh:property :NamedGraph.attributedTo ;\\n  sh:property :NamedGraph.contentHash ;\\n  sh:property :NamedGraph.feedsHierarchy ;\\n  sh:property :NamedGraph.modified ;\\n  sh:property :NamedGraph.name ;\\n  sh:property :NamedGraph.sources ;\\n  sh:targetClass <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\\n:NamedGraph.attributedTo\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"attributedTo\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <http://www.w3.org/ns/prov#wasAttributedTo> .\\n\\n:NamedGraph.contentHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"contentHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:contentHash .\\n\\n:NamedGraph.feedsHierarchy\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"feedsHierarchy\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:feedsHierarchy .\\n\\n:NamedGraph.modified\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"modified\\\" ;\\n  sh:datatype xsd:dateTime ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <http://purl.org/dc/terms/modified> .\\n\\n:NamedGraph.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <http://www.w3.org/ns/sparql-service-description#name> .\\n\\n:NamedGraph.sources\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sources\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <http://purl.org/dc/terms/source> .\\n\\n:NodeShape\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL NodeShape; defines constraints for a class of RDF nodes. Links to multiple PropertyShapes. (schema, constraint, class validation)\\\" ;\\n  sh:property :NodeShape.andShapes ;\\n  sh:property :NodeShape.class ;\\n  sh:property :NodeShape.closed ;\\n  sh:property :NodeShape.deactivated ;\\n  sh:property :NodeShape.dependent ;\\n  sh:property :NodeShape.description ;\\n  sh:property :NodeShape.extends ;\\n  sh:property :NodeShape.generated ;\\n  sh:property :NodeShape.generatedShapes ;\\n  sh:property :NodeShape.ignoredProperties ;\\n  sh:property :NodeShape.message ;\\n  sh:property :NodeShape.name ;\\n  sh:property :NodeShape.notShape ;\\n  sh:property :NodeShape.orShapes ;\\n  sh:property :NodeShape.properties ;\\n  sh:property :NodeShape.severity ;\\n  sh:property :NodeShape.shapeHash ;\\n  sh:property :NodeShape.sharedTargetClass ;\\n  sh:property :NodeShape.targetClass ;\\n  sh:property :NodeShape.targetNode ;\\n  sh:property :NodeShape.targetObjectsOf ;\\n  sh:property :NodeShape.targetSubjectsOf ;\\n  sh:property :NodeShape.type ;\\n  sh:property :NodeShape.xoneShapes ;\\n  sh:targetClass sh:NodeShape .\\n\\n:NodeShape.andShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"andShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:and .\\n\\n:NodeShape.class\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"class\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:class .\\n\\n:NodeShape.closed\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"closed\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:closed .\\n\\n:NodeShape.deactivated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"deactivated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:deactivated .\\n\\n:NodeShape.dependent\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"dependent\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:dependent .\\n\\n:NodeShape.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:comment .\\n\\n:NodeShape.extends\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"extends\\\" ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path core:isExtending .\\n\\n:NodeShape.generated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"generated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:generated .\\n\\n:NodeShape.generatedShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"generatedShapes\\\" ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path core:generatedShape ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.ignoredProperties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"ignoredProperties\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:path sh:ignoredProperties ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.message\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"message\\\" ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:message .\\n\\n:NodeShape.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:name .\\n\\n:NodeShape.notShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"notShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:not .\\n\\n:NodeShape.orShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"orShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:or .\\n\\n:NodeShape.properties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"properties\\\" ;\\n  sh:node :PropertyShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:property ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.severity\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"severity\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:severity .\\n\\n:NodeShape.shapeHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"shapeHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:shapeHash .\\n\\n:NodeShape.sharedTargetClass\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sharedTargetClass\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:sharedTargetClass .\\n\\n:NodeShape.targetClass\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetClass\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetClass .\\n\\n:NodeShape.targetNode\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetNode\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetNode .\\n\\n:NodeShape.targetObjectsOf\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetObjectsOf\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetObjectsOf .\\n\\n:NodeShape.targetSubjectsOf\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetSubjectsOf\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetSubjectsOf .\\n\\n:NodeShape.type\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"type\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:type .\\n\\n:NodeShape.xoneShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"xoneShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:xone .\\n\\n:OntologyGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's ontology graph. (graph registry, ontology graph)\\\" ;\\n  sh:property :OntologyGraph.package ;\\n  sh:property :OntologyGraph.packageHashes ;\\n  sh:property :OntologyGraph.version ;\\n  sh:targetClass core:OntologyGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:OntologyGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:OntologyGraph.packageHashes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"packageHashes\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:packageHash .\\n\\n:OntologyGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\\n:OntologySync\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The combined hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph. (ontology sync)\\\" ;\\n  sh:property :OntologySync.ontologyHash ;\\n  sh:targetClass core:OntologySync .\\n\\n:OntologySync.ontologyHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"ontologyHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:ontologyHash .\\n\\n:PathList\\n  a sh:NodeShape ;\\n  sh:property :PathList.first ;\\n  sh:property :PathList.rest ;\\n  sh:targetClass rdf:List ;\\n  core:sharedTargetClass \\\"true\\\"^^xsd:boolean .\\n\\n:PathList.first\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"first\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path rdf:first .\\n\\n:PathList.rest\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"rest\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PathList ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path rdf:rest ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PathNode\\n  a sh:NodeShape ;\\n  sh:property :PathNode.alternativePath ;\\n  sh:property :PathNode.inversePath ;\\n  sh:property :PathNode.oneOrMorePath ;\\n  sh:property :PathNode.zeroOrMorePath ;\\n  sh:property :PathNode.zeroOrOnePath ;\\n  sh:targetClass core:PathNode .\\n\\n:PathNode.alternativePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"alternativePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PathList ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:alternativePath ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PathNode.inversePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"inversePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:inversePath .\\n\\n:PathNode.oneOrMorePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"oneOrMorePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:oneOrMorePath .\\n\\n:PathNode.zeroOrMorePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"zeroOrMorePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:zeroOrMorePath .\\n\\n:PathNode.zeroOrOnePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"zeroOrOnePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:zeroOrOnePath .\\n\\n:PropertyGroup\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)\\\" ;\\n  sh:property :PropertyGroup.description ;\\n  sh:property :PropertyGroup.order ;\\n  sh:targetClass sh:PropertyGroup .\\n\\n:PropertyGroup.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:comment .\\n\\n:PropertyGroup.order\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"order\\\" ;\\n  sh:datatype xsd:decimal ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:order .\\n\\n:PropertyShape\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)\\\" ;\\n  sh:property :PropertyShape.class ;\\n  sh:property :PropertyShape.contains ;\\n  sh:property :PropertyShape.datatype ;\\n  sh:property :PropertyShape.deactivated ;\\n  sh:property :PropertyShape.defaultValue ;\\n  sh:property :PropertyShape.description ;\\n  sh:property :PropertyShape.disjoint ;\\n  sh:property :PropertyShape.displayHidden ;\\n  sh:property :PropertyShape.displayRank ;\\n  sh:property :PropertyShape.equalsConstraint ;\\n  sh:property :PropertyShape.flags ;\\n  sh:property :PropertyShape.group ;\\n  sh:property :PropertyShape.hasValue ;\\n  sh:property :PropertyShape.in ;\\n  sh:property :PropertyShape.languageIn ;\\n  sh:property :PropertyShape.lessThan ;\\n  sh:property :PropertyShape.lessThanOrEquals ;\\n  sh:property :PropertyShape.maxCount ;\\n  sh:property :PropertyShape.maxExclusive ;\\n  sh:property :PropertyShape.maxInclusive ;\\n  sh:property :PropertyShape.maxLength ;\\n  sh:property :PropertyShape.message ;\\n  sh:property :PropertyShape.minCount ;\\n  sh:property :PropertyShape.minExclusive ;\\n  sh:property :PropertyShape.minInclusive ;\\n  sh:property :PropertyShape.minLength ;\\n  sh:property :PropertyShape.name ;\\n  sh:property :PropertyShape.nodeKind ;\\n  sh:property :PropertyShape.order ;\\n  sh:property :PropertyShape.path ;\\n  sh:property :PropertyShape.pattern ;\\n  sh:property :PropertyShape.properties ;\\n  sh:property :PropertyShape.qualifiedMaxCount ;\\n  sh:property :PropertyShape.qualifiedMinCount ;\\n  sh:property :PropertyShape.qualifiedValueShape ;\\n  sh:property :PropertyShape.severity ;\\n  sh:property :PropertyShape.uniqueLang ;\\n  sh:property :PropertyShape.valueShape ;\\n  sh:targetClass sh:PropertyShape .\\n\\n:PropertyShape.class\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"class\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:class .\\n\\n:PropertyShape.contains\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"contains\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:contains .\\n\\n:PropertyShape.datatype\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"datatype\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:datatype .\\n\\n:PropertyShape.deactivated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"deactivated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:deactivated .\\n\\n:PropertyShape.defaultValue\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"defaultValue\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path sh:defaultValue .\\n\\n:PropertyShape.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:description .\\n\\n:PropertyShape.disjoint\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"disjoint\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:disjoint .\\n\\n:PropertyShape.displayHidden\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"displayHidden\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:displayHidden .\\n\\n:PropertyShape.displayRank\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"displayRank\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:displayRank .\\n\\n:PropertyShape.equalsConstraint\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"equalsConstraint\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:equals .\\n\\n:PropertyShape.flags\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"flags\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:flags .\\n\\n:PropertyShape.group\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"group\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PropertyGroup ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:group .\\n\\n:PropertyShape.hasValue\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"hasValue\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path sh:hasValue .\\n\\n:PropertyShape.in\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"in\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:path sh:in ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.languageIn\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"languageIn\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:languageIn ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.lessThan\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"lessThan\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:lessThan .\\n\\n:PropertyShape.lessThanOrEquals\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"lessThanOrEquals\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:lessThanOrEquals .\\n\\n:PropertyShape.maxCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxCount .\\n\\n:PropertyShape.maxExclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxExclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxExclusive .\\n\\n:PropertyShape.maxInclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxInclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxInclusive .\\n\\n:PropertyShape.maxLength\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxLength\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxLength .\\n\\n:PropertyShape.message\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"message\\\" ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:message .\\n\\n:PropertyShape.minCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minCount .\\n\\n:PropertyShape.minExclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minExclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minExclusive .\\n\\n:PropertyShape.minInclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minInclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minInclusive .\\n\\n:PropertyShape.minLength\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minLength\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minLength .\\n\\n:PropertyShape.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:name .\\n\\n:PropertyShape.nodeKind\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"nodeKind\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:nodeKind .\\n\\n:PropertyShape.order\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"order\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:order .\\n\\n:PropertyShape.path\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"path\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:path .\\n\\n:PropertyShape.pattern\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"pattern\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:pattern .\\n\\n:PropertyShape.properties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"properties\\\" ;\\n  sh:node :PropertyShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:property ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.qualifiedMaxCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedMaxCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:qualifiedMaxCount .\\n\\n:PropertyShape.qualifiedMinCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedMinCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:qualifiedMinCount .\\n\\n:PropertyShape.qualifiedValueShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedValueShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:qualifiedValueShape .\\n\\n:PropertyShape.severity\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"severity\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:severity .\\n\\n:PropertyShape.uniqueLang\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"uniqueLang\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:uniqueLang .\\n\\n:PropertyShape.valueShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"valueShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:node .\\n\\n:Shape\\n  a sh:NodeShape ;\\n  sh:property :Shape.label ;\\n  sh:property :Shape.type .\\n\\n:Shape.label\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"label\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:label .\\n\\n:Shape.type\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"type\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:type .\\n\\n:ShapesGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's shapes graph. (graph registry, shapes graph)\\\" ;\\n  sh:property :ShapesGraph.package ;\\n  sh:property :ShapesGraph.packageHashes ;\\n  sh:property :ShapesGraph.version ;\\n  sh:targetClass core:ShapesGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:ShapesGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:ShapesGraph.packageHashes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"packageHashes\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:packageHash .\\n\\n:ShapesGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\"},\"contentHash\":\"544b01c110161f93f981539ecfbe116272261c942674571e3399582a4302336c\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/core/graph/shapes",
+                "changed": true
+              }
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/pkg/old/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/old/graph/shapes",
+                "changed": true
+              }
+            }
+          ],
+          "result": {
+            "written": [
+              "@_linked/core"
+            ],
+            "skipped": [
+              "@example/Field_Notes"
+            ],
+            "pruned": [
+              "@example/old"
+            ],
+            "cleaned": 0,
+            "target": "package"
+          }
+        }
+      ],
+      "note": "The second one is no graph of a package but of an app, and stays. Without `packages` every package is synced."
+    }
+  ]
+}

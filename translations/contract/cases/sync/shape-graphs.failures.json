@@ -1,0 +1,132 @@
+{
+  "feature": "shape-graphs.failures",
+  "title": "What goes wrong",
+  "cases": [
+    {
+      "id": "shape-graphs.failures/read-fails",
+      "title": "the store cannot be read",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {
+          "fails": {
+            "0": {
+              "message": "out of order"
+            }
+          }
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "fails": {
+                "message": "out of order"
+              }
+            }
+          ],
+          "error": {
+            "message": "Error while executing query: Error: out of order.\n\nQuery related to this error: {\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.failures/write-fails",
+      "title": "a write fails: the sync ends there",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {
+          "fails": {
+            "1": {
+              "message": "out of order"
+            }
+          }
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"@example/Field_Notes\",\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\"},\"contentHash\":\"d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\"}",
+              "fails": {
+                "message": "out of order"
+              }
+            }
+          ],
+          "error": {
+            "message": "out of order"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.failures/exists",
+      "title": "a graph that is there without a record is an error here",
+      "sync": "shapes",
+      "registered": [
+        "Topic"
+      ],
+      "stores": {
+        "main": {
+          "fails": {
+            "1": {
+              "code": "graph-exists",
+              "message": "The graph exists."
+            }
+          }
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/field-notes/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"@example/Field_Notes\",\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\"},\"contentHash\":\"d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\"}",
+              "fails": {
+                "code": "graph-exists",
+                "message": "The graph exists."
+              }
+            }
+          ],
+          "error": {
+            "message": "The graph exists."
+          }
+        }
+      ]
+    }
+  ]
+}

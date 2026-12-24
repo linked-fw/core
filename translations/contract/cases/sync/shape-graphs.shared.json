@@ -1,0 +1,290 @@
+{
+  "feature": "shape-graphs.shared",
+  "title": "One shared graph",
+  "cases": [
+    {
+      "id": "shape-graphs.shared/new",
+      "title": "a new graph",
+      "sync": "shapes",
+      "registered": [
+        "Section",
+        "Topic",
+        "Part"
+      ],
+      "targets": {
+        "shapeGraph": "https://example.org/graph/shapes"
+      },
+      "stores": {
+        "main": {}
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes",
+              "acme.inventory"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/field-notes/Section\",\"https://linked.cm/shape/field-notes/Topic\",\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://example.org/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"sources\":[\"@example/Field_Notes/data/shapes.ttl\",\"acme.inventory/data/shapes.ttl\"],\"packageHashes\":[\"@example/Field_Notes 7517172e5eea04d43e9809ca5695f0f57b10327578acc43a41f267492718fccb\",\"acme.inventory 51e86ddf98eeee66b453de30f4005b98f67d1331153d22e997d46f810e881d52\"]},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Section\\n  a sh:NodeShape ;\\n  sh:property :Section.heading ;\\n  sh:property :Section.position ;\\n  sh:property :Section.subsections ;\\n  sh:targetClass <https://example.org/field/Section> ;\\n  core:dependent \\\"true\\\"^^xsd:boolean .\\n\\n:Section.heading\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"heading\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:minCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/heading> .\\n\\n:Section.position\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"position\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/position> .\\n\\n:Section.subsections\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"subsections\\\" ;\\n  sh:node :Section ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/subsection> ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\\n@prefix : <https://acme.example.org/shape/acme-inventory/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Part\\n  a sh:NodeShape ;\\n  sh:property :Part.sku .\\n\\n:Part.sku\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sku\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/sku> .\\n\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n<https://linked.cm/shape/core/List>\\n  core:generatedShape <https://linked.cm/shape/core/List.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/List.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/NodeShape>\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners> ;\\n  sh:targetObjectsOf core:generatedShape ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath core:generatedShape ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:ignoredProperties ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:ignoredProperties ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/PathList>\\n  core:generatedShape <https://linked.cm/shape/core/PathList.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathList.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/PathNode>\\n  core:generatedShape <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:alternativePath ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:alternativePath ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class core:PathNode ] .\\n\\n<https://linked.cm/shape/core/PropertyShape>\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.in.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:in ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:in ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:languageIn ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:languageIn ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/field-notes/Section>\\n  core:generatedShape <https://linked.cm/shape/field-notes/Section.subsections.singleOwner> .\\n\\n<https://linked.cm/shape/field-notes/Section.subsections.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/field-notes/Section.subsections.singleOwner.owners> ;\\n  sh:targetObjectsOf <https://example.org/field/subsection> ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/field-notes/Section.subsections.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath <https://example.org/field/subsection> ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class <https://example.org/field/Section> ] .\\n\"},\"contentHash\":\"83dccf290ccdd2ba3863044b92d2d6cacdf80484186344f8fed175999d82c38c\"}",
+              "answer": {
+                "graph": "https://example.org/graph/shapes",
+                "changed": true
+              }
+            }
+          ],
+          "result": {
+            "written": [
+              "@example/Field_Notes",
+              "acme.inventory"
+            ],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "target": "https://example.org/graph/shapes"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.shared/unchanged",
+      "title": "nothing changed",
+      "sync": "shapes",
+      "registered": [
+        "Topic",
+        "Part"
+      ],
+      "targets": {
+        "shapeGraph": "https://example.org/graph/shapes"
+      },
+      "stores": {
+        "main": {
+          "shapeGraphs": [
+            {
+              "id": "https://example.org/graph/shapes",
+              "contentHash": "c7b647dfd31b94ca3b5c94e3c9c06ba400436cfe4ca13e1700ebc2f5f9a7f1cd",
+              "packageHashes": []
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes",
+              "acme.inventory"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://example.org/graph/shapes",
+                  "contentHash": "c7b647dfd31b94ca3b5c94e3c9c06ba400436cfe4ca13e1700ebc2f5f9a7f1cd",
+                  "packageHashes": []
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/field-notes/Topic\",\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/Field_Notes",
+              "acme.inventory"
+            ],
+            "pruned": [],
+            "cleaned": 0,
+            "target": "https://example.org/graph/shapes"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.shared/changed",
+      "title": "one package changed: all is written",
+      "sync": "shapes",
+      "registered": [
+        "Topic",
+        "Part"
+      ],
+      "targets": {
+        "shapeGraph": "https://example.org/graph/shapes"
+      },
+      "stores": {
+        "main": {
+          "shapeGraphs": [
+            {
+              "id": "https://example.org/graph/shapes",
+              "contentHash": "old-hash",
+              "packageHashes": [
+                "@example/Field_Notes a",
+                "@example/old b"
+              ]
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes",
+              "acme.inventory"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://example.org/graph/shapes",
+                  "contentHash": "old-hash",
+                  "packageHashes": [
+                    "@example/Field_Notes a",
+                    "@example/old b"
+                  ]
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/field-notes/Topic\",\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_replace\",\"graph\":\"https://example.org/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"sources\":[\"@example/Field_Notes/data/shapes.ttl\",\"acme.inventory/data/shapes.ttl\"],\"packageHashes\":[\"@example/Field_Notes d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\",\"acme.inventory 51e86ddf98eeee66b453de30f4005b98f67d1331153d22e997d46f810e881d52\"]},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\\n@prefix : <https://acme.example.org/shape/acme-inventory/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Part\\n  a sh:NodeShape ;\\n  sh:property :Part.sku .\\n\\n:Part.sku\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sku\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/sku> .\\n\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n<https://linked.cm/shape/core/List>\\n  core:generatedShape <https://linked.cm/shape/core/List.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/List.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/NodeShape>\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners> ;\\n  sh:targetObjectsOf core:generatedShape ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath core:generatedShape ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:ignoredProperties ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:ignoredProperties ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/PathList>\\n  core:generatedShape <https://linked.cm/shape/core/PathList.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathList.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/PathNode>\\n  core:generatedShape <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:alternativePath ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:alternativePath ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class core:PathNode ] .\\n\\n<https://linked.cm/shape/core/PropertyShape>\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.in.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:in ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:in ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:languageIn ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:languageIn ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\"},\"contentHash\":\"c7b647dfd31b94ca3b5c94e3c9c06ba400436cfe4ca13e1700ebc2f5f9a7f1cd\"}",
+              "answer": {
+                "graph": "https://example.org/graph/shapes",
+                "changed": true
+              }
+            }
+          ],
+          "result": {
+            "written": [
+              "@example/Field_Notes",
+              "acme.inventory"
+            ],
+            "skipped": [],
+            "pruned": [
+              "@example/old"
+            ],
+            "cleaned": 0,
+            "target": "https://example.org/graph/shapes"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.shared/exists",
+      "title": "the graph is there without a record: dropped and made",
+      "sync": "shapes",
+      "registered": [
+        "Topic",
+        "Part"
+      ],
+      "targets": {
+        "shapeGraph": "https://example.org/graph/shapes"
+      },
+      "stores": {
+        "main": {
+          "fails": {
+            "2": {
+              "code": "graph-exists",
+              "message": "The graph exists."
+            },
+            "3": {
+              "code": "graph-not-registered",
+              "message": "The graph has no record."
+            }
+          }
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "packages": [
+              "@example/Field_Notes",
+              "acme.inventory"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/field-notes/Topic\",\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://example.org/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"sources\":[\"@example/Field_Notes/data/shapes.ttl\",\"acme.inventory/data/shapes.ttl\"],\"packageHashes\":[\"@example/Field_Notes d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\",\"acme.inventory 51e86ddf98eeee66b453de30f4005b98f67d1331153d22e997d46f810e881d52\"]},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\\n@prefix : <https://acme.example.org/shape/acme-inventory/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Part\\n  a sh:NodeShape ;\\n  sh:property :Part.sku .\\n\\n:Part.sku\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sku\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/sku> .\\n\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n<https://linked.cm/shape/core/List>\\n  core:generatedShape <https://linked.cm/shape/core/List.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/List.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/NodeShape>\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners> ;\\n  sh:targetObjectsOf core:generatedShape ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath core:generatedShape ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:ignoredProperties ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:ignoredProperties ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/PathList>\\n  core:generatedShape <https://linked.cm/shape/core/PathList.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathList.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/PathNode>\\n  core:generatedShape <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:alternativePath ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:alternativePath ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class core:PathNode ] .\\n\\n<https://linked.cm/shape/core/PropertyShape>\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.in.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:in ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:in ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:languageIn ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:languageIn ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\"},\"contentHash\":\"c7b647dfd31b94ca3b5c94e3c9c06ba400436cfe4ca13e1700ebc2f5f9a7f1cd\"}",
+              "fails": {
+                "code": "graph-exists",
+                "message": "The graph exists."
+              }
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_replace\",\"graph\":\"https://example.org/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"sources\":[\"@example/Field_Notes/data/shapes.ttl\",\"acme.inventory/data/shapes.ttl\"],\"packageHashes\":[\"@example/Field_Notes d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\",\"acme.inventory 51e86ddf98eeee66b453de30f4005b98f67d1331153d22e997d46f810e881d52\"]},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\\n@prefix : <https://acme.example.org/shape/acme-inventory/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Part\\n  a sh:NodeShape ;\\n  sh:property :Part.sku .\\n\\n:Part.sku\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sku\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/sku> .\\n\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n<https://linked.cm/shape/core/List>\\n  core:generatedShape <https://linked.cm/shape/core/List.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/List.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/NodeShape>\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners> ;\\n  sh:targetObjectsOf core:generatedShape ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath core:generatedShape ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:ignoredProperties ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:ignoredProperties ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/PathList>\\n  core:generatedShape <https://linked.cm/shape/core/PathList.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathList.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/PathNode>\\n  core:generatedShape <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:alternativePath ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:alternativePath ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class core:PathNode ] .\\n\\n<https://linked.cm/shape/core/PropertyShape>\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.in.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:in ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:in ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:languageIn ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:languageIn ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\"},\"contentHash\":\"c7b647dfd31b94ca3b5c94e3c9c06ba400436cfe4ca13e1700ebc2f5f9a7f1cd\"}",
+              "fails": {
+                "code": "graph-not-registered",
+                "message": "The graph has no record."
+              }
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://example.org/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\"}",
+              "answer": {
+                "graph": "https://example.org/graph/shapes",
+                "changed": true
+              }
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://example.org/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"sources\":[\"@example/Field_Notes/data/shapes.ttl\",\"acme.inventory/data/shapes.ttl\"],\"packageHashes\":[\"@example/Field_Notes d8498b15775cf692721ac8a5d5e676214886fe0184a91e2feaaecbf09f809107\",\"acme.inventory 51e86ddf98eeee66b453de30f4005b98f67d1331153d22e997d46f810e881d52\"]},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/field-notes/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Topic\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A subject a note is about.\\\" ;\\n  sh:property :Topic.broader ;\\n  sh:property :Topic.name ;\\n  sh:targetClass <https://example.org/field/Topic> .\\n\\n:Topic.broader\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"broader\\\" ;\\n  sh:node :Topic ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <https://example.org/field/broader> .\\n\\n:Topic.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/topicName> .\\n\\n@prefix : <https://acme.example.org/shape/acme-inventory/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:Part\\n  a sh:NodeShape ;\\n  sh:property :Part.sku .\\n\\n:Part.sku\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sku\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <https://example.org/field/sku> .\\n\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n<https://linked.cm/shape/core/List>\\n  core:generatedShape <https://linked.cm/shape/core/List.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/List.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/List.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/NodeShape>\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/NodeShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners> ;\\n  sh:targetObjectsOf core:generatedShape ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath core:generatedShape ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:ignoredProperties ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:ignoredProperties ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:NodeShape ] .\\n\\n<https://linked.cm/shape/core/PathList>\\n  core:generatedShape <https://linked.cm/shape/core/PathList.rest.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathList.rest.singleOwner.owners> ;\\n  sh:targetObjectsOf rdf:rest ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathList.rest.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath rdf:rest ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class rdf:List ] .\\n\\n<https://linked.cm/shape/core/PathNode>\\n  core:generatedShape <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner> .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:alternativePath ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:alternativePath ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class core:PathNode ] .\\n\\n<https://linked.cm/shape/core/PropertyShape>\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.in.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner> ;\\n  core:generatedShape <https://linked.cm/shape/core/PropertyShape.properties.singleOwner> .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:in ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:in ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:languageIn ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:languageIn ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner>\\n  a sh:NodeShape ;\\n  sh:property <https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners> ;\\n  sh:targetObjectsOf sh:property ;\\n  core:generated \\\"true\\\"^^xsd:boolean .\\n\\n<https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners>\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"owners\\\" ;\\n  sh:path [ sh:inversePath sh:property ] ;\\n  sh:qualifiedMaxCount \\\"1\\\"^^xsd:integer ;\\n  sh:qualifiedValueShape [ sh:class sh:PropertyShape ] .\\n\"},\"contentHash\":\"c7b647dfd31b94ca3b5c94e3c9c06ba400436cfe4ca13e1700ebc2f5f9a7f1cd\"}",
+              "answer": {
+                "graph": "https://example.org/graph/shapes",
+                "changed": true
+              }
+            }
+          ],
+          "result": {
+            "written": [
+              "@example/Field_Notes",
+              "acme.inventory"
+            ],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "target": "https://example.org/graph/shapes"
+          }
+        }
+      ]
+    }
+  ]
+}

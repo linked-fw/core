@@ -2655,6 +2655,387 @@
         "routing.transactions/block-failed",
         "routing.transactions/block-ended"
       ]
+    },
+    {
+      "id": "config.file",
+      "layer": "config",
+      "title": "The file that names the stores",
+      "cases": [
+        "config.file/one",
+        "config.file/several",
+        "config.file/no-stores",
+        "config.file/without-config",
+        "config.file/other-keys",
+        "config.file/any-config",
+        "config.file/comments",
+        "config.file/comment-variable"
+      ]
+    },
+    {
+      "id": "config.variables",
+      "layer": "config",
+      "title": "Variables of the environment in a text",
+      "cases": [
+        "config.variables/variable",
+        "config.variables/within",
+        "config.variables/default",
+        "config.variables/default-unused",
+        "config.variables/empty",
+        "config.variables/empty-default",
+        "config.variables/default-characters",
+        "config.variables/missing",
+        "config.variables/missing-empty",
+        "config.variables/not-a-variable",
+        "config.variables/once",
+        "config.variables/not-in-keys",
+        "config.variables/in-lists",
+        "config.variables/in-store"
+      ]
+    },
+    {
+      "id": "config.refused",
+      "layer": "config",
+      "title": "A file that is refused",
+      "cases": [
+        "config.refused/null",
+        "config.refused/list",
+        "config.refused/text",
+        "config.refused/no-datasets",
+        "config.refused/datasets-list",
+        "config.refused/datasets-null",
+        "config.refused/store-text",
+        "config.refused/store-list",
+        "config.refused/no-store",
+        "config.refused/empty-store",
+        "config.refused/store-number",
+        "config.refused/config-text",
+        "config.refused/config-list",
+        "config.refused/config-null",
+        "config.refused/second",
+        "config.refused/variable-first"
+      ]
+    },
+    {
+      "id": "config.graph-targets",
+      "layer": "config",
+      "title": "Where ontologies and shapes go: `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`",
+      "cases": [
+        "config.graph-targets/unset",
+        "config.graph-targets/empty",
+        "config.graph-targets/package",
+        "config.graph-targets/default",
+        "config.graph-targets/shared",
+        "config.graph-targets/one",
+        "config.graph-targets/both-default",
+        "config.graph-targets/same",
+        "config.graph-targets/word",
+        "config.graph-targets/case",
+        "config.graph-targets/space",
+        "config.graph-targets/portable",
+        "config.graph-targets/store-name",
+        "config.graph-targets/package-graph"
+      ]
+    },
+    {
+      "id": "turtle.data",
+      "layer": "turtle",
+      "title": "What a data file is made of",
+      "cases": [
+        "turtle.data/triple",
+        "turtle.data/a",
+        "turtle.data/lists",
+        "turtle.data/iri",
+        "turtle.data/namespace",
+        "turtle.data/text",
+        "turtle.data/language-case",
+        "turtle.data/escapes",
+        "turtle.data/unicode",
+        "turtle.data/long",
+        "turtle.data/datatype",
+        "turtle.data/numbers",
+        "turtle.data/comments",
+        "turtle.data/repeated",
+        "turtle.data/empty",
+        "turtle.data/several-files",
+        "turtle.data/own-prefixes",
+        "turtle.data/carriage-returns",
+        "turtle.data/core"
+      ]
+    },
+    {
+      "id": "turtle.blank-nodes",
+      "layer": "turtle",
+      "title": "Nodes without a name",
+      "cases": [
+        "turtle.blank-nodes/restriction",
+        "turtle.blank-nodes/collection",
+        "turtle.blank-nodes/empty-collection",
+        "turtle.blank-nodes/label",
+        "turtle.blank-nodes/label-two-files"
+      ]
+    },
+    {
+      "id": "turtle.other",
+      "layer": "turtle",
+      "title": "The rest of Turtle",
+      "cases": [
+        "turtle.other/sparql-prefix",
+        "turtle.other/base",
+        "turtle.other/single-quotes",
+        "turtle.other/local-names",
+        "turtle.other/graph"
+      ]
+    },
+    {
+      "id": "turtle.refused",
+      "layer": "turtle",
+      "title": "A file that is no Turtle",
+      "cases": [
+        "turtle.refused/no-dot",
+        "turtle.refused/unknown-prefix",
+        "turtle.refused/open-text",
+        "turtle.refused/second-file"
+      ]
+    },
+    {
+      "id": "ontology-sync.package",
+      "layer": "sync",
+      "title": "Ontologies, each package in a graph of its own",
+      "cases": [
+        "ontology-sync.package/new",
+        "ontology-sync.package/several",
+        "ontology-sync.package/unchanged",
+        "ontology-sync.package/changed",
+        "ontology-sync.package/force",
+        "ontology-sync.package/record-without-hash",
+        "ontology-sync.package/two-ontologies",
+        "ontology-sync.package/without-data",
+        "ontology-sync.package/nothing",
+        "ontology-sync.package/packages",
+        "ontology-sync.package/packages-unknown",
+        "ontology-sync.package/tried-once",
+        "ontology-sync.package/core"
+      ]
+    },
+    {
+      "id": "ontology-sync.orphans",
+      "layer": "sync",
+      "title": "Graphs of packages that are gone",
+      "cases": [
+        "ontology-sync.orphans/kept",
+        "ontology-sync.orphans/all",
+        "ontology-sync.orphans/without-package",
+        "ontology-sync.orphans/unreadable",
+        "ontology-sync.orphans/with-packages"
+      ]
+    },
+    {
+      "id": "ontology-sync.shared",
+      "layer": "sync",
+      "title": "One shared graph",
+      "cases": [
+        "ontology-sync.shared/new",
+        "ontology-sync.shared/unchanged",
+        "ontology-sync.shared/changed",
+        "ontology-sync.shared/gone",
+        "ontology-sync.shared/packages",
+        "ontology-sync.shared/unreadable"
+      ]
+    },
+    {
+      "id": "ontology-sync.default",
+      "layer": "sync",
+      "title": "The default graph",
+      "cases": [
+        "ontology-sync.default/refused"
+      ]
+    },
+    {
+      "id": "ontology-sync.other-modes",
+      "layer": "sync",
+      "title": "What another mode left is reported, never moved",
+      "cases": [
+        "ontology-sync.other-modes/package",
+        "ontology-sync.other-modes/shared"
+      ]
+    },
+    {
+      "id": "ontology-sync.probe",
+      "layer": "sync",
+      "title": "What a store infers from",
+      "cases": [
+        "ontology-sync.probe/default-graph",
+        "ontology-sync.probe/none",
+        "ontology-sync.probe/data-root",
+        "ontology-sync.probe/left-behind",
+        "ontology-sync.probe/fails"
+      ]
+    },
+    {
+      "id": "ontology-sync.failures",
+      "layer": "sync",
+      "title": "What goes wrong",
+      "cases": [
+        "ontology-sync.failures/no-method",
+        "ontology-sync.failures/refused",
+        "ontology-sync.failures/refused-shared",
+        "ontology-sync.failures/unreadable",
+        "ontology-sync.failures/no-turtle",
+        "ontology-sync.failures/read-fails",
+        "ontology-sync.failures/write-fails",
+        "ontology-sync.failures/exists",
+        "ontology-sync.failures/exists-unregistered"
+      ]
+    },
+    {
+      "id": "shape-graphs.package",
+      "layer": "sync",
+      "title": "Shapes, each package in a graph of its own",
+      "cases": [
+        "shape-graphs.package/new",
+        "shape-graphs.package/unchanged",
+        "shape-graphs.package/changed",
+        "shape-graphs.package/force",
+        "shape-graphs.package/every-package",
+        "shape-graphs.package/left-in-default",
+        "shape-graphs.package/orphans"
+      ]
+    },
+    {
+      "id": "shape-graphs.app",
+      "layer": "sync",
+      "title": "The graph of the app, with the shapes made for `contains`",
+      "cases": [
+        "shape-graphs.app/new",
+        "shape-graphs.app/without-package",
+        "shape-graphs.app/core-only",
+        "shape-graphs.app/changed",
+        "shape-graphs.app/unchanged"
+      ]
+    },
+    {
+      "id": "shape-graphs.shared",
+      "layer": "sync",
+      "title": "One shared graph",
+      "cases": [
+        "shape-graphs.shared/new",
+        "shape-graphs.shared/unchanged",
+        "shape-graphs.shared/changed",
+        "shape-graphs.shared/exists"
+      ]
+    },
+    {
+      "id": "shape-graphs.default",
+      "layer": "sync",
+      "title": "The default graph: the shape sync of the layer `shapes`",
+      "cases": [
+        "shape-graphs.default/mode",
+        "shape-graphs.default/no-method",
+        "shape-graphs.default/refused"
+      ]
+    },
+    {
+      "id": "shape-graphs.failures",
+      "layer": "sync",
+      "title": "What goes wrong",
+      "cases": [
+        "shape-graphs.failures/read-fails",
+        "shape-graphs.failures/write-fails",
+        "shape-graphs.failures/exists"
+      ]
+    },
+    {
+      "id": "routed-sync.ontologies",
+      "layer": "sync",
+      "title": "Ontologies along the routing",
+      "cases": [
+        "routed-sync.ontologies/one-store",
+        "routed-sync.ontologies/by-target-class",
+        "routed-sync.ontologies/no-default",
+        "routed-sync.ontologies/one-fails",
+        "routed-sync.ontologies/default-too",
+        "routed-sync.ontologies/leftover",
+        "routed-sync.ontologies/no-prune",
+        "routed-sync.ontologies/shared"
+      ]
+    },
+    {
+      "id": "routed-sync.shapes",
+      "layer": "sync",
+      "title": "Shapes along the routing",
+      "cases": [
+        "routed-sync.shapes/one-store",
+        "routed-sync.shapes/pinned",
+        "routed-sync.shapes/shapes-elsewhere",
+        "routed-sync.shapes/prune-default",
+        "routed-sync.shapes/leftover",
+        "routed-sync.shapes/app",
+        "routed-sync.shapes/unwritable",
+        "routed-sync.shapes/one-fails"
+      ]
+    },
+    {
+      "id": "catalogs.contents",
+      "layer": "catalogs",
+      "title": "What a catalog holds",
+      "cases": [
+        "catalogs.contents/built-in",
+        "catalogs.contents/properties",
+        "catalogs.contents/inherited",
+        "catalogs.contents/built-in-given",
+        "catalogs.contents/given-twice",
+        "catalogs.contents/register"
+      ]
+    },
+    {
+      "id": "catalogs.queries",
+      "layer": "catalogs",
+      "title": "Queries made in a catalog",
+      "cases": [
+        "catalogs.queries/select",
+        "catalogs.queries/nested",
+        "catalogs.queries/inherited",
+        "catalogs.queries/registered",
+        "catalogs.queries/unregistered",
+        "catalogs.queries/same-iri",
+        "catalogs.queries/where",
+        "catalogs.queries/create",
+        "catalogs.queries/update"
+      ]
+    },
+    {
+      "id": "catalogs.kept",
+      "layer": "catalogs",
+      "title": "A query keeps the catalog it was made in",
+      "cases": [
+        "catalogs.kept/outside",
+        "catalogs.kept/goes-on",
+        "catalogs.kept/nested",
+        "catalogs.kept/fails"
+      ]
+    },
+    {
+      "id": "catalogs.decode",
+      "layer": "catalogs",
+      "title": "Reading JSON with a catalog",
+      "cases": [
+        "catalogs.decode/given",
+        "catalogs.decode/registry",
+        "catalogs.decode/active",
+        "catalogs.decode/unknown-shape",
+        "catalogs.decode/writes"
+      ]
+    },
+    {
+      "id": "catalogs.routing",
+      "layer": "catalogs",
+      "title": "The store of a query made in a catalog",
+      "cases": [
+        "catalogs.routing/default",
+        "catalogs.routing/built-in",
+        "catalogs.routing/same-iri",
+        "catalogs.routing/extends"
+      ]
     }
   ]
 }

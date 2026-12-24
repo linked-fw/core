@@ -17,12 +17,19 @@ import {addNodeShapeToShapeClass} from '../../utils/ShapeClass';
 import {Dog, Employee, Metric, PathNode, Person, Pet} from '../query-fixtures';
 import {dslCaseFiles, shapesCaseFiles} from './cases/index';
 import {Extended, moreShapes, separateShapes} from './moreShapes';
+import {catalogFeatures} from './cases/catalogs';
+import {configFeatures} from './cases/config';
+import {graphSyncFeatures} from './cases/graphSync';
 import {ontologyFeatures} from './cases/ontologies';
 import {resultFeatures, seedQueries} from './cases/results';
 import {routingFeatures} from './cases/routing';
 import {storeFeatures} from './cases/store';
+import {CORE_DATA, turtleFeatures} from './cases/turtleReader';
+import {runCatalogCase} from './catalogs';
+import {runConfigCase} from './config';
 import {corpusOf} from './decode';
 import type {DataFeature} from './define';
+import {runGraphSyncCase} from './graphSync';
 import {ontologiesDocument, runOntologyCase} from './ontologies';
 import {runResultCase} from './results';
 import {runRoutingCase} from './routing';
@@ -38,6 +45,7 @@ import {
 } from './shapesLayer';
 import {readClassSources} from './source';
 import {runStoreCase, STATED_HEADERS, STORE_SOURCE} from './store';
+import {runTurtleCase} from './turtleReader';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
@@ -45,7 +53,7 @@ export const CONTRACT_REVISION = 4;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
-const LAYERS = ['dsl', 'shapes', 'ontologies', 'results', 'store', 'routing'] as const;
+const LAYERS = ['dsl', 'shapes', 'ontologies', 'results', 'store', 'routing', 'config', 'turtle', 'sync', 'catalogs'] as const;
 type Layer = (typeof LAYERS)[number];
 
 /** Shapes every library ships itself, since core does. */
@@ -254,6 +262,7 @@ export async function generateContract(): Promise<GeneratedContract> {
   const seed = seedQueries();
   files.set('ontologies.json', jsonFile(ontologiesDocument()));
   files.set('results-data.json', jsonFile({creates: seed}));
+  files.set('data/core.ttl', CORE_DATA);
   files.set('store.json', jsonFile({source: STORE_SOURCE, headers: STATED_HEADERS}));
   const generated: Record<Layer, GeneratedFeature<{id: string}>[]> = {
     dsl,
@@ -262,8 +271,12 @@ export async function generateContract(): Promise<GeneratedContract> {
     results: await runFeatures(dataFiles(resultFeatures), (id, definition) => runResultCase(id, definition, corpus, seed)),
     store: await runFeatures(dataFiles(storeFeatures), (id, definition) => runStoreCase(id, definition, corpus)),
     routing: await runFeatures(dataFiles(routingFeatures), (id, definition) => runRoutingCase(id, definition, corpus)),
+    config: await runFeatures(dataFiles(configFeatures), runConfigCase),
+    turtle: await runFeatures(dataFiles(turtleFeatures), runTurtleCase),
+    sync: await runFeatures(dataFiles(graphSyncFeatures()), runGraphSyncCase),
+    catalogs: await runFeatures(dataFiles(catalogFeatures), runCatalogCase),
   };
-  // The router's cases take the place of the recorder.
+  // The cases of the router, the syncs and the catalogs take the place of the recorder.
   installRecorder();
   for (const layer of LAYERS) {
     const seen = new Set<string>();

@@ -1,0 +1,542 @@
+{
+  "feature": "shape-graphs.default",
+  "title": "The default graph: the shape sync of the layer `shapes`",
+  "cases": [
+    {
+      "id": "shape-graphs.default/mode",
+      "title": "because the app says so",
+      "sync": "shapes",
+      "registered": [],
+      "targets": {
+        "shapeGraph": "default"
+      },
+      "stores": {
+        "main": {}
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": []
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/Shape\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/Shape"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/Shape\",\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/Shape.label\",\"path\":{\"@id\":\"http://www.w3.org/2000/01/rdf-schema#label\"},\"label\":\"label\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/Shape.type\",\"path\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#type\"},\"label\":\"type\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}}]},\"shapeHash\":\"0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/NodeShape\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/NodeShape"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/NodeShape\",\"targetClass\":{\"@id\":\"http://www.w3.org/ns/shacl#NodeShape\"},\"description\":\"Represents a SHACL NodeShape; defines constraints for a class of RDF nodes. Links to multiple PropertyShapes. (schema, constraint, class validation)\",\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/NodeShape.properties\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#property\"},\"label\":\"properties\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/PropertyShape\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/core/NodeShape.description\",\"path\":{\"@id\":\"http://www.w3.org/2000/01/rdf-schema#comment\"},\"label\":\"description\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.type\",\"path\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#type\"},\"label\":\"type\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.targetClass\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#targetClass\"},\"label\":\"targetClass\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.targetNode\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#targetNode\"},\"label\":\"targetNode\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.extends\",\"path\":{\"@id\":\"https://linked.cm/ont/core/isExtending\"},\"label\":\"extends\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/NodeShape\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.closed\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#closed\"},\"label\":\"closed\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.ignoredProperties\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#ignoredProperties\"},\"label\":\"ignoredProperties\",\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/List\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/core/NodeShape.dependent\",\"path\":{\"@id\":\"https://linked.cm/ont/core/dependent\"},\"label\":\"dependent\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.sharedTargetClass\",\"path\":{\"@id\":\"https://linked.cm/ont/core/sharedTargetClass\"},\"label\":\"sharedTargetClass\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.targetObjectsOf\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#targetObjectsOf\"},\"label\":\"targetObjectsOf\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.generated\",\"path\":{\"@id\":\"https://linked.cm/ont/core/generated\"},\"label\":\"generated\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.generatedShapes\",\"path\":{\"@id\":\"https://linked.cm/ont/core/generatedShape\"},\"label\":\"generatedShapes\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/NodeShape\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/core/NodeShape.shapeHash\",\"path\":{\"@id\":\"https://linked.cm/ont/core/shapeHash\"},\"label\":\"shapeHash\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.class\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#class\"},\"label\":\"class\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.orShapes\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#or\"},\"label\":\"orShapes\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.name\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#name\"},\"label\":\"name\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.targetSubjectsOf\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#targetSubjectsOf\"},\"label\":\"targetSubjectsOf\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.deactivated\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#deactivated\"},\"label\":\"deactivated\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.message\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#message\"},\"label\":\"message\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.severity\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#severity\"},\"label\":\"severity\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.andShapes\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#and\"},\"label\":\"andShapes\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.xoneShapes\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#xone\"},\"label\":\"xoneShapes\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NodeShape.notShape\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#not\"},\"label\":\"notShape\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/NodeShape\"}}]},\"generatedShapes\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/NodeShape.properties.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"http://www.w3.org/ns/shacl#property\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/NodeShape.properties.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"http://www.w3.org/ns/shacl#property\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"http://www.w3.org/ns/shacl#NodeShape\"}},\"qualifiedMaxCount\":1}]}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"http://www.w3.org/ns/shacl#ignoredProperties\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/NodeShape.ignoredProperties.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"http://www.w3.org/ns/shacl#ignoredProperties\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"http://www.w3.org/ns/shacl#NodeShape\"}},\"qualifiedMaxCount\":1}]}},{\"__id\":\"https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"https://linked.cm/ont/core/generatedShape\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/NodeShape.generatedShapes.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"https://linked.cm/ont/core/generatedShape\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"http://www.w3.org/ns/shacl#NodeShape\"}},\"qualifiedMaxCount\":1}]}}]},\"shapeHash\":\"4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/PropertyShape\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/PropertyShape"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/PropertyShape\",\"targetClass\":{\"@id\":\"http://www.w3.org/ns/shacl#PropertyShape\"},\"description\":\"Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)\",\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PropertyShape.path\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#path\"},\"label\":\"path\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.valueShape\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#node\"},\"label\":\"valueShape\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/NodeShape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.nodeKind\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#nodeKind\"},\"label\":\"nodeKind\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.datatype\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#datatype\"},\"label\":\"datatype\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.maxCount\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#maxCount\"},\"label\":\"maxCount\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.minCount\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#minCount\"},\"label\":\"minCount\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.name\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#name\"},\"label\":\"name\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.description\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#description\"},\"label\":\"description\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.class\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#class\"},\"label\":\"class\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.in\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#in\"},\"label\":\"in\",\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/List\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.equalsConstraint\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#equals\"},\"label\":\"equalsConstraint\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.disjoint\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#disjoint\"},\"label\":\"disjoint\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.lessThan\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#lessThan\"},\"label\":\"lessThan\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.lessThanOrEquals\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#lessThanOrEquals\"},\"label\":\"lessThanOrEquals\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.hasValue\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#hasValue\"},\"label\":\"hasValue\",\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.defaultValue\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#defaultValue\"},\"label\":\"defaultValue\",\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.minInclusive\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#minInclusive\"},\"label\":\"minInclusive\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.maxInclusive\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#maxInclusive\"},\"label\":\"maxInclusive\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.minExclusive\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#minExclusive\"},\"label\":\"minExclusive\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.maxExclusive\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#maxExclusive\"},\"label\":\"maxExclusive\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.minLength\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#minLength\"},\"label\":\"minLength\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.maxLength\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#maxLength\"},\"label\":\"maxLength\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.pattern\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#pattern\"},\"label\":\"pattern\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.order\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#order\"},\"label\":\"order\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.group\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#group\"},\"label\":\"group\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/PropertyGroup\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.displayRank\",\"path\":{\"@id\":\"https://linked.cm/ont/core/displayRank\"},\"label\":\"displayRank\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.displayHidden\",\"path\":{\"@id\":\"https://linked.cm/ont/core/displayHidden\"},\"label\":\"displayHidden\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.contains\",\"path\":{\"@id\":\"https://linked.cm/ont/core/contains\"},\"label\":\"contains\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.qualifiedValueShape\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#qualifiedValueShape\"},\"label\":\"qualifiedValueShape\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/NodeShape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.qualifiedMaxCount\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#qualifiedMaxCount\"},\"label\":\"qualifiedMaxCount\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.deactivated\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#deactivated\"},\"label\":\"deactivated\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.message\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#message\"},\"label\":\"message\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.severity\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#severity\"},\"label\":\"severity\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/Shape\"}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.flags\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#flags\"},\"label\":\"flags\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.languageIn\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#languageIn\"},\"label\":\"languageIn\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/List\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.uniqueLang\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#uniqueLang\"},\"label\":\"uniqueLang\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.qualifiedMinCount\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#qualifiedMinCount\"},\"label\":\"qualifiedMinCount\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.properties\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#property\"},\"label\":\"properties\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/PropertyShape\"},\"contains\":true}]},\"generatedShapes\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PropertyShape.in.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"http://www.w3.org/ns/shacl#in\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PropertyShape.in.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"http://www.w3.org/ns/shacl#in\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"http://www.w3.org/ns/shacl#PropertyShape\"}},\"qualifiedMaxCount\":1}]}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"http://www.w3.org/ns/shacl#languageIn\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PropertyShape.languageIn.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"http://www.w3.org/ns/shacl#languageIn\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"http://www.w3.org/ns/shacl#PropertyShape\"}},\"qualifiedMaxCount\":1}]}},{\"__id\":\"https://linked.cm/shape/core/PropertyShape.properties.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"http://www.w3.org/ns/shacl#property\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PropertyShape.properties.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"http://www.w3.org/ns/shacl#property\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"http://www.w3.org/ns/shacl#PropertyShape\"}},\"qualifiedMaxCount\":1}]}}]},\"shapeHash\":\"fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/List\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/List"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/List\",\"targetClass\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#List\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/List.first\",\"path\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#first\"},\"label\":\"first\",\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/List.rest\",\"path\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest\"},\"label\":\"rest\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/List\"},\"contains\":true}]},\"generatedShapes\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/List.rest.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/List.rest.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#List\"}},\"qualifiedMaxCount\":1}]}}]},\"shapeHash\":\"f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/PathNode\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/PathNode"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/PathNode\",\"targetClass\":{\"@id\":\"https://linked.cm/ont/core/PathNode\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PathNode.inversePath\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#inversePath\"},\"label\":\"inversePath\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PathNode.alternativePath\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#alternativePath\"},\"label\":\"alternativePath\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/PathList\"},\"contains\":true},{\"__id\":\"https://linked.cm/shape/core/PathNode.zeroOrMorePath\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#zeroOrMorePath\"},\"label\":\"zeroOrMorePath\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PathNode.oneOrMorePath\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#oneOrMorePath\"},\"label\":\"oneOrMorePath\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PathNode.zeroOrOnePath\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#zeroOrOnePath\"},\"label\":\"zeroOrOnePath\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1}]},\"generatedShapes\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PathNode.alternativePath.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"http://www.w3.org/ns/shacl#alternativePath\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PathNode.alternativePath.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"http://www.w3.org/ns/shacl#alternativePath\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"https://linked.cm/ont/core/PathNode\"}},\"qualifiedMaxCount\":1}]}}]},\"shapeHash\":\"d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/PathList\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/PathList"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/PathList\",\"targetClass\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#List\"},\"sharedTargetClass\":true,\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PathList.first\",\"path\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#first\"},\"label\":\"first\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PathList.rest\",\"path\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest\"},\"label\":\"rest\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#BlankNodeOrIRI\"},\"maxCount\":1,\"valueShape\":{\"@id\":\"https://linked.cm/shape/core/PathList\"},\"contains\":true}]},\"generatedShapes\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PathList.rest.singleOwner\",\"generated\":true,\"targetObjectsOf\":{\"@list\":[{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest\"}]},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PathList.rest.singleOwner.owners\",\"label\":\"owners\",\"path\":{\"__shape\":\"https://linked.cm/shape/core/PathNode\",\"inversePath\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#rest\"}},\"qualifiedValueShape\":{\"class\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#List\"}},\"qualifiedMaxCount\":1}]}}]},\"shapeHash\":\"0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/PropertyGroup\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/PropertyGroup"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/PropertyGroup\",\"targetClass\":{\"@id\":\"http://www.w3.org/ns/shacl#PropertyGroup\"},\"description\":\"Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)\",\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/PropertyGroup.description\",\"path\":{\"@id\":\"http://www.w3.org/2000/01/rdf-schema#comment\"},\"label\":\"description\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/PropertyGroup.order\",\"path\":{\"@id\":\"http://www.w3.org/ns/shacl#order\"},\"label\":\"order\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#decimal\"},\"maxCount\":1}]},\"shapeHash\":\"a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/OntologySync\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/OntologySync"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/OntologySync\",\"targetClass\":{\"@id\":\"https://linked.cm/ont/core/OntologySync\"},\"description\":\"The combined hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph. (ontology sync)\",\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/OntologySync.ontologyHash\",\"path\":{\"@id\":\"https://linked.cm/ont/core/ontologyHash\"},\"label\":\"ontologyHash\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1}]},\"shapeHash\":\"689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/NamedGraph\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/NamedGraph"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/NamedGraph\",\"targetClass\":{\"@id\":\"http://www.w3.org/ns/sparql-service-description#NamedGraph\"},\"description\":\"A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)\",\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/NamedGraph.name\",\"path\":{\"@id\":\"http://www.w3.org/ns/sparql-service-description#name\"},\"label\":\"name\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NamedGraph.contentHash\",\"path\":{\"@id\":\"https://linked.cm/ont/core/contentHash\"},\"label\":\"contentHash\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NamedGraph.feedsHierarchy\",\"path\":{\"@id\":\"https://linked.cm/ont/core/feedsHierarchy\"},\"label\":\"feedsHierarchy\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#boolean\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NamedGraph.modified\",\"path\":{\"@id\":\"http://purl.org/dc/terms/modified\"},\"label\":\"modified\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#dateTime\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/NamedGraph.sources\",\"path\":{\"@id\":\"http://purl.org/dc/terms/source\"},\"label\":\"sources\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"}},{\"__id\":\"https://linked.cm/shape/core/NamedGraph.attributedTo\",\"path\":{\"@id\":\"http://www.w3.org/ns/prov#wasAttributedTo\"},\"label\":\"attributedTo\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#IRI\"},\"maxCount\":1}]},\"shapeHash\":\"b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/OntologyGraph\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/OntologyGraph"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/OntologyGraph\",\"targetClass\":{\"@id\":\"https://linked.cm/ont/core/OntologyGraph\"},\"description\":\"The registry record of a package's ontology graph. (graph registry, ontology graph)\",\"extends\":{\"@id\":\"https://linked.cm/shape/core/NamedGraph\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/OntologyGraph.package\",\"path\":{\"@id\":\"https://linked.cm/ont/core/package\"},\"label\":\"package\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/OntologyGraph.version\",\"path\":{\"@id\":\"https://linked.cm/ont/core/version\"},\"label\":\"version\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/OntologyGraph.packageHashes\",\"path\":{\"@id\":\"https://linked.cm/ont/core/packageHash\"},\"label\":\"packageHashes\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"}}]},\"shapeHash\":\"b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/ShapesGraph\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/ShapesGraph"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/ShapesGraph\",\"targetClass\":{\"@id\":\"https://linked.cm/ont/core/ShapesGraph\"},\"description\":\"The registry record of a package's shapes graph. (graph registry, shapes graph)\",\"extends\":{\"@id\":\"https://linked.cm/shape/core/NamedGraph\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/ShapesGraph.package\",\"path\":{\"@id\":\"https://linked.cm/ont/core/package\"},\"label\":\"package\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/ShapesGraph.version\",\"path\":{\"@id\":\"https://linked.cm/ont/core/version\"},\"label\":\"version\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/ShapesGraph.packageHashes\",\"path\":{\"@id\":\"https://linked.cm/ont/core/packageHash\"},\"label\":\"packageHashes\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"}}]},\"shapeHash\":\"2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/ComponentsGraph\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/ComponentsGraph"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/ComponentsGraph\",\"targetClass\":{\"@id\":\"https://linked.cm/ont/core/ComponentsGraph\"},\"description\":\"The registry record of a package's component index graph. (graph registry, components graph)\",\"extends\":{\"@id\":\"https://linked.cm/shape/core/NamedGraph\"},\"properties\":{\"@list\":[{\"__id\":\"https://linked.cm/shape/core/ComponentsGraph.package\",\"path\":{\"@id\":\"https://linked.cm/ont/core/package\"},\"label\":\"package\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/ComponentsGraph.version\",\"path\":{\"@id\":\"https://linked.cm/ont/core/version\"},\"label\":\"version\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1},{\"__id\":\"https://linked.cm/shape/core/ComponentsGraph.commit\",\"path\":{\"@id\":\"https://linked.cm/ont/core/commit\"},\"label\":\"commit\",\"nodeKind\":{\"@id\":\"http://www.w3.org/ns/shacl#Literal\"},\"datatype\":{\"@id\":\"http://www.w3.org/2001/XMLSchema#string\"},\"maxCount\":1}]},\"shapeHash\":\"8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4\"}}"
+            },
+            {
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"mode\":\"ids\",\"ids\":[\"https://linked.cm/shape/core/DraftGraph\"],\"keepIncoming\":true}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "https://linked.cm/shape/core/DraftGraph"
+                  }
+                ],
+                "count": 1
+              }
+            },
+            {
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"data\":{\"__id\":\"https://linked.cm/shape/core/DraftGraph\",\"targetClass\":{\"@id\":\"https://linked.cm/ont/core/DraftGraph\"},\"description\":\"The registry record of a draft graph a dataset owns. (graph registry, draft graph)\",\"extends\":{\"@id\":\"https://linked.cm/shape/core/NamedGraph\"},\"properties\":{\"@list\":[]},\"shapeHash\":\"92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826\"}}"
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "defaultGraph": 13,
+            "target": "default"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.default/no-method",
+      "title": "because the store has no graph queries",
+      "sync": "shapes",
+      "registered": [],
+      "stores": {
+        "main": {
+          "graphQueries": "missing",
+          "defaultGraphShapes": [
+            {
+              "id": "https://linked.cm/shape/core/Shape",
+              "shapeHash": "0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"
+            },
+            {
+              "id": "https://linked.cm/shape/core/NodeShape",
+              "shapeHash": "4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"
+            },
+            {
+              "id": "https://linked.cm/shape/core/PropertyShape",
+              "shapeHash": "fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"
+            },
+            {
+              "id": "https://linked.cm/shape/core/List",
+              "shapeHash": "f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"
+            },
+            {
+              "id": "https://linked.cm/shape/core/PathNode",
+              "shapeHash": "d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"
+            },
+            {
+              "id": "https://linked.cm/shape/core/PathList",
+              "shapeHash": "0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"
+            },
+            {
+              "id": "https://linked.cm/shape/core/PropertyGroup",
+              "shapeHash": "a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"
+            },
+            {
+              "id": "https://linked.cm/shape/core/OntologySync",
+              "shapeHash": "689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"
+            },
+            {
+              "id": "https://linked.cm/shape/core/NamedGraph",
+              "shapeHash": "b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"
+            },
+            {
+              "id": "https://linked.cm/shape/core/OntologyGraph",
+              "shapeHash": "b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"
+            },
+            {
+              "id": "https://linked.cm/shape/core/ShapesGraph",
+              "shapeHash": "2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"
+            },
+            {
+              "id": "https://linked.cm/shape/core/ComponentsGraph",
+              "shapeHash": "8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"
+            },
+            {
+              "id": "https://linked.cm/shape/core/DraftGraph",
+              "shapeHash": "92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/shape/core/Shape",
+                  "shapeHash": "0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/NodeShape",
+                  "shapeHash": "4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/PropertyShape",
+                  "shapeHash": "fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/List",
+                  "shapeHash": "f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/PathNode",
+                  "shapeHash": "d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/PathList",
+                  "shapeHash": "0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/PropertyGroup",
+                  "shapeHash": "a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/OntologySync",
+                  "shapeHash": "689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/NamedGraph",
+                  "shapeHash": "b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/OntologyGraph",
+                  "shapeHash": "b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/ShapesGraph",
+                  "shapeHash": "2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/ComponentsGraph",
+                  "shapeHash": "8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/DraftGraph",
+                  "shapeHash": "92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "defaultGraph": 0,
+            "target": "package",
+            "fallback": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "shape-graphs.default/refused",
+      "title": "because the store refuses the first one",
+      "sync": "shapes",
+      "registered": [],
+      "stores": {
+        "main": {
+          "graphQueries": "refused",
+          "defaultGraphShapes": [
+            {
+              "id": "https://linked.cm/shape/core/Shape",
+              "shapeHash": "0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"
+            },
+            {
+              "id": "https://linked.cm/shape/core/NodeShape",
+              "shapeHash": "4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"
+            },
+            {
+              "id": "https://linked.cm/shape/core/PropertyShape",
+              "shapeHash": "fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"
+            },
+            {
+              "id": "https://linked.cm/shape/core/List",
+              "shapeHash": "f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"
+            },
+            {
+              "id": "https://linked.cm/shape/core/PathNode",
+              "shapeHash": "d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"
+            },
+            {
+              "id": "https://linked.cm/shape/core/PathList",
+              "shapeHash": "0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"
+            },
+            {
+              "id": "https://linked.cm/shape/core/PropertyGroup",
+              "shapeHash": "a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"
+            },
+            {
+              "id": "https://linked.cm/shape/core/OntologySync",
+              "shapeHash": "689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"
+            },
+            {
+              "id": "https://linked.cm/shape/core/NamedGraph",
+              "shapeHash": "b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"
+            },
+            {
+              "id": "https://linked.cm/shape/core/OntologyGraph",
+              "shapeHash": "b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"
+            },
+            {
+              "id": "https://linked.cm/shape/core/ShapesGraph",
+              "shapeHash": "2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"
+            },
+            {
+              "id": "https://linked.cm/shape/core/ComponentsGraph",
+              "shapeHash": "8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"
+            },
+            {
+              "id": "https://linked.cm/shape/core/DraftGraph",
+              "shapeHash": "92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_create\",\"graph\":\"https://linked.cm/pkg/core/graph/shapes\",\"recordClass\":\"https://linked.cm/ont/core/ShapesGraph\",\"record\":{\"package\":\"@_linked/core\",\"sources\":\"data/shapes.ttl\"},\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"@prefix : <https://linked.cm/shape/core/> .\\n@prefix core: <https://linked.cm/ont/core/> .\\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\\n@prefix sh: <http://www.w3.org/ns/shacl#> .\\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\\n\\n:ComponentsGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's component index graph. (graph registry, components graph)\\\" ;\\n  sh:property :ComponentsGraph.commit ;\\n  sh:property :ComponentsGraph.package ;\\n  sh:property :ComponentsGraph.version ;\\n  sh:targetClass core:ComponentsGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:ComponentsGraph.commit\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"commit\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:commit .\\n\\n:ComponentsGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:ComponentsGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\\n:DraftGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a draft graph a dataset owns. (graph registry, draft graph)\\\" ;\\n  sh:targetClass core:DraftGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:List\\n  a sh:NodeShape ;\\n  sh:property :List.first ;\\n  sh:property :List.rest ;\\n  sh:targetClass rdf:List .\\n\\n:List.first\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"first\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path rdf:first .\\n\\n:List.rest\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"rest\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:rest ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NamedGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"A named graph's record in the graph registry: name, content hash, load time, sources, who it is attributed to, whether it feeds the class hierarchy. (graph registry, named graph)\\\" ;\\n  sh:property :NamedGraph.attributedTo ;\\n  sh:property :NamedGraph.contentHash ;\\n  sh:property :NamedGraph.feedsHierarchy ;\\n  sh:property :NamedGraph.modified ;\\n  sh:property :NamedGraph.name ;\\n  sh:property :NamedGraph.sources ;\\n  sh:targetClass <http://www.w3.org/ns/sparql-service-description#NamedGraph> .\\n\\n:NamedGraph.attributedTo\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"attributedTo\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <http://www.w3.org/ns/prov#wasAttributedTo> .\\n\\n:NamedGraph.contentHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"contentHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:contentHash .\\n\\n:NamedGraph.feedsHierarchy\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"feedsHierarchy\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:feedsHierarchy .\\n\\n:NamedGraph.modified\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"modified\\\" ;\\n  sh:datatype xsd:dateTime ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <http://purl.org/dc/terms/modified> .\\n\\n:NamedGraph.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path <http://www.w3.org/ns/sparql-service-description#name> .\\n\\n:NamedGraph.sources\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sources\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path <http://purl.org/dc/terms/source> .\\n\\n:NodeShape\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL NodeShape; defines constraints for a class of RDF nodes. Links to multiple PropertyShapes. (schema, constraint, class validation)\\\" ;\\n  sh:property :NodeShape.andShapes ;\\n  sh:property :NodeShape.class ;\\n  sh:property :NodeShape.closed ;\\n  sh:property :NodeShape.deactivated ;\\n  sh:property :NodeShape.dependent ;\\n  sh:property :NodeShape.description ;\\n  sh:property :NodeShape.extends ;\\n  sh:property :NodeShape.generated ;\\n  sh:property :NodeShape.generatedShapes ;\\n  sh:property :NodeShape.ignoredProperties ;\\n  sh:property :NodeShape.message ;\\n  sh:property :NodeShape.name ;\\n  sh:property :NodeShape.notShape ;\\n  sh:property :NodeShape.orShapes ;\\n  sh:property :NodeShape.properties ;\\n  sh:property :NodeShape.severity ;\\n  sh:property :NodeShape.shapeHash ;\\n  sh:property :NodeShape.sharedTargetClass ;\\n  sh:property :NodeShape.targetClass ;\\n  sh:property :NodeShape.targetNode ;\\n  sh:property :NodeShape.targetObjectsOf ;\\n  sh:property :NodeShape.targetSubjectsOf ;\\n  sh:property :NodeShape.type ;\\n  sh:property :NodeShape.xoneShapes ;\\n  sh:targetClass sh:NodeShape .\\n\\n:NodeShape.andShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"andShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:and .\\n\\n:NodeShape.class\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"class\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:class .\\n\\n:NodeShape.closed\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"closed\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:closed .\\n\\n:NodeShape.deactivated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"deactivated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:deactivated .\\n\\n:NodeShape.dependent\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"dependent\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:dependent .\\n\\n:NodeShape.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:comment .\\n\\n:NodeShape.extends\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"extends\\\" ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path core:isExtending .\\n\\n:NodeShape.generated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"generated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:generated .\\n\\n:NodeShape.generatedShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"generatedShapes\\\" ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path core:generatedShape ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.ignoredProperties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"ignoredProperties\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:path sh:ignoredProperties ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.message\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"message\\\" ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:message .\\n\\n:NodeShape.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:name .\\n\\n:NodeShape.notShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"notShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:not .\\n\\n:NodeShape.orShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"orShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:or .\\n\\n:NodeShape.properties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"properties\\\" ;\\n  sh:node :PropertyShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:property ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:NodeShape.severity\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"severity\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:severity .\\n\\n:NodeShape.shapeHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"shapeHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:shapeHash .\\n\\n:NodeShape.sharedTargetClass\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"sharedTargetClass\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:sharedTargetClass .\\n\\n:NodeShape.targetClass\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetClass\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetClass .\\n\\n:NodeShape.targetNode\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetNode\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetNode .\\n\\n:NodeShape.targetObjectsOf\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetObjectsOf\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetObjectsOf .\\n\\n:NodeShape.targetSubjectsOf\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"targetSubjectsOf\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:targetSubjectsOf .\\n\\n:NodeShape.type\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"type\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:type .\\n\\n:NodeShape.xoneShapes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"xoneShapes\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:xone .\\n\\n:OntologyGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's ontology graph. (graph registry, ontology graph)\\\" ;\\n  sh:property :OntologyGraph.package ;\\n  sh:property :OntologyGraph.packageHashes ;\\n  sh:property :OntologyGraph.version ;\\n  sh:targetClass core:OntologyGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:OntologyGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:OntologyGraph.packageHashes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"packageHashes\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:packageHash .\\n\\n:OntologyGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\\n:OntologySync\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The combined hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph. (ontology sync)\\\" ;\\n  sh:property :OntologySync.ontologyHash ;\\n  sh:targetClass core:OntologySync .\\n\\n:OntologySync.ontologyHash\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"ontologyHash\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:ontologyHash .\\n\\n:PathList\\n  a sh:NodeShape ;\\n  sh:property :PathList.first ;\\n  sh:property :PathList.rest ;\\n  sh:targetClass rdf:List ;\\n  core:sharedTargetClass \\\"true\\\"^^xsd:boolean .\\n\\n:PathList.first\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"first\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path rdf:first .\\n\\n:PathList.rest\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"rest\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PathList ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path rdf:rest ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PathNode\\n  a sh:NodeShape ;\\n  sh:property :PathNode.alternativePath ;\\n  sh:property :PathNode.inversePath ;\\n  sh:property :PathNode.oneOrMorePath ;\\n  sh:property :PathNode.zeroOrMorePath ;\\n  sh:property :PathNode.zeroOrOnePath ;\\n  sh:targetClass core:PathNode .\\n\\n:PathNode.alternativePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"alternativePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PathList ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:alternativePath ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PathNode.inversePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"inversePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:inversePath .\\n\\n:PathNode.oneOrMorePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"oneOrMorePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:oneOrMorePath .\\n\\n:PathNode.zeroOrMorePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"zeroOrMorePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:zeroOrMorePath .\\n\\n:PathNode.zeroOrOnePath\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"zeroOrOnePath\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:zeroOrOnePath .\\n\\n:PropertyGroup\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL PropertyGroup: a labelled, ordered section of a shape that property shapes join through sh:group. (form section, grouping)\\\" ;\\n  sh:property :PropertyGroup.description ;\\n  sh:property :PropertyGroup.order ;\\n  sh:targetClass sh:PropertyGroup .\\n\\n:PropertyGroup.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:comment .\\n\\n:PropertyGroup.order\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"order\\\" ;\\n  sh:datatype xsd:decimal ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:order .\\n\\n:PropertyShape\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)\\\" ;\\n  sh:property :PropertyShape.class ;\\n  sh:property :PropertyShape.contains ;\\n  sh:property :PropertyShape.datatype ;\\n  sh:property :PropertyShape.deactivated ;\\n  sh:property :PropertyShape.defaultValue ;\\n  sh:property :PropertyShape.description ;\\n  sh:property :PropertyShape.disjoint ;\\n  sh:property :PropertyShape.displayHidden ;\\n  sh:property :PropertyShape.displayRank ;\\n  sh:property :PropertyShape.equalsConstraint ;\\n  sh:property :PropertyShape.flags ;\\n  sh:property :PropertyShape.group ;\\n  sh:property :PropertyShape.hasValue ;\\n  sh:property :PropertyShape.in ;\\n  sh:property :PropertyShape.languageIn ;\\n  sh:property :PropertyShape.lessThan ;\\n  sh:property :PropertyShape.lessThanOrEquals ;\\n  sh:property :PropertyShape.maxCount ;\\n  sh:property :PropertyShape.maxExclusive ;\\n  sh:property :PropertyShape.maxInclusive ;\\n  sh:property :PropertyShape.maxLength ;\\n  sh:property :PropertyShape.message ;\\n  sh:property :PropertyShape.minCount ;\\n  sh:property :PropertyShape.minExclusive ;\\n  sh:property :PropertyShape.minInclusive ;\\n  sh:property :PropertyShape.minLength ;\\n  sh:property :PropertyShape.name ;\\n  sh:property :PropertyShape.nodeKind ;\\n  sh:property :PropertyShape.order ;\\n  sh:property :PropertyShape.path ;\\n  sh:property :PropertyShape.pattern ;\\n  sh:property :PropertyShape.properties ;\\n  sh:property :PropertyShape.qualifiedMaxCount ;\\n  sh:property :PropertyShape.qualifiedMinCount ;\\n  sh:property :PropertyShape.qualifiedValueShape ;\\n  sh:property :PropertyShape.severity ;\\n  sh:property :PropertyShape.uniqueLang ;\\n  sh:property :PropertyShape.valueShape ;\\n  sh:targetClass sh:PropertyShape .\\n\\n:PropertyShape.class\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"class\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:class .\\n\\n:PropertyShape.contains\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"contains\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:contains .\\n\\n:PropertyShape.datatype\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"datatype\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:datatype .\\n\\n:PropertyShape.deactivated\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"deactivated\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:deactivated .\\n\\n:PropertyShape.defaultValue\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"defaultValue\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path sh:defaultValue .\\n\\n:PropertyShape.description\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"description\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:description .\\n\\n:PropertyShape.disjoint\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"disjoint\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:disjoint .\\n\\n:PropertyShape.displayHidden\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"displayHidden\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:displayHidden .\\n\\n:PropertyShape.displayRank\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"displayRank\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:displayRank .\\n\\n:PropertyShape.equalsConstraint\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"equalsConstraint\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:equals .\\n\\n:PropertyShape.flags\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"flags\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:flags .\\n\\n:PropertyShape.group\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"group\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :PropertyGroup ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:group .\\n\\n:PropertyShape.hasValue\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"hasValue\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:path sh:hasValue .\\n\\n:PropertyShape.in\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"in\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:path sh:in ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.languageIn\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"languageIn\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :List ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:languageIn ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.lessThan\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"lessThan\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:lessThan .\\n\\n:PropertyShape.lessThanOrEquals\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"lessThanOrEquals\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:lessThanOrEquals .\\n\\n:PropertyShape.maxCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxCount .\\n\\n:PropertyShape.maxExclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxExclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxExclusive .\\n\\n:PropertyShape.maxInclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxInclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxInclusive .\\n\\n:PropertyShape.maxLength\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"maxLength\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:maxLength .\\n\\n:PropertyShape.message\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"message\\\" ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:message .\\n\\n:PropertyShape.minCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minCount .\\n\\n:PropertyShape.minExclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minExclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minExclusive .\\n\\n:PropertyShape.minInclusive\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minInclusive\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minInclusive .\\n\\n:PropertyShape.minLength\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"minLength\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:minLength .\\n\\n:PropertyShape.name\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"name\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:name .\\n\\n:PropertyShape.nodeKind\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"nodeKind\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:nodeKind .\\n\\n:PropertyShape.order\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"order\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:order .\\n\\n:PropertyShape.path\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"path\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:path .\\n\\n:PropertyShape.pattern\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"pattern\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:pattern .\\n\\n:PropertyShape.properties\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"properties\\\" ;\\n  sh:node :PropertyShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:property ;\\n  core:contains \\\"true\\\"^^xsd:boolean .\\n\\n:PropertyShape.qualifiedMaxCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedMaxCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:qualifiedMaxCount .\\n\\n:PropertyShape.qualifiedMinCount\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedMinCount\\\" ;\\n  sh:datatype xsd:integer ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:qualifiedMinCount .\\n\\n:PropertyShape.qualifiedValueShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"qualifiedValueShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:BlankNodeOrIRI ;\\n  sh:path sh:qualifiedValueShape .\\n\\n:PropertyShape.severity\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"severity\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:severity .\\n\\n:PropertyShape.uniqueLang\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"uniqueLang\\\" ;\\n  sh:datatype xsd:boolean ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path sh:uniqueLang .\\n\\n:PropertyShape.valueShape\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"valueShape\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:node :NodeShape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path sh:node .\\n\\n:Shape\\n  a sh:NodeShape ;\\n  sh:property :Shape.label ;\\n  sh:property :Shape.type .\\n\\n:Shape.label\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"label\\\" ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path rdfs:label .\\n\\n:Shape.type\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"type\\\" ;\\n  sh:node :Shape ;\\n  sh:nodeKind sh:IRI ;\\n  sh:path rdf:type .\\n\\n:ShapesGraph\\n  a sh:NodeShape ;\\n  rdfs:comment \\\"The registry record of a package's shapes graph. (graph registry, shapes graph)\\\" ;\\n  sh:property :ShapesGraph.package ;\\n  sh:property :ShapesGraph.packageHashes ;\\n  sh:property :ShapesGraph.version ;\\n  sh:targetClass core:ShapesGraph ;\\n  core:isExtending :NamedGraph .\\n\\n:ShapesGraph.package\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"package\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:package .\\n\\n:ShapesGraph.packageHashes\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"packageHashes\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:packageHash .\\n\\n:ShapesGraph.version\\n  a sh:PropertyShape ;\\n  rdfs:label \\\"version\\\" ;\\n  sh:datatype xsd:string ;\\n  sh:maxCount \\\"1\\\"^^xsd:integer ;\\n  sh:nodeKind sh:Literal ;\\n  sh:path core:version .\\n\"},\"contentHash\":\"544b01c110161f93f981539ecfbe116272261c942674571e3399582a4302336c\"}",
+              "fails": {
+                "code": "unsupported-query-kind",
+                "message": "This store has no graph queries."
+              }
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/shape/core/Shape",
+                  "shapeHash": "0c6badfcc73240553dcd7a9ff778feabff7d7e130b453bd51f2388ac5944fe8e"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/NodeShape",
+                  "shapeHash": "4dc25f80a2f7e5e286ae333d6de1ec7a578057c07883f1808e68ec9b846cce1c"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/PropertyShape",
+                  "shapeHash": "fbc05aa954002a4bb6c44e624c7c5c34b11b3d4147eb2c6132ecd1ad65312a25"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/List",
+                  "shapeHash": "f6c230ee33ff9e9fc8674c9930a5b2c255166b490aa56aafd99f9e4b0e3b55b1"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/PathNode",
+                  "shapeHash": "d79010bcd369130e3c48f8d00cff3e58111963ad4745de430aaeabd30a0fbdff"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/PathList",
+                  "shapeHash": "0977450056d34dcc3bd75014407830c46b030076ae065a541adc91849ff2863c"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/PropertyGroup",
+                  "shapeHash": "a280459a6d413d847c938bd8297bae87989fae1436c2cf7dbc4f8631bdc309fd"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/OntologySync",
+                  "shapeHash": "689487a7b7cb81182c8bfc46b71442c21e21f9d6a2345494f2b46f8988483a98"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/NamedGraph",
+                  "shapeHash": "b0dd48d5d5beb1eacc608dc9147b8030cd58bfc469527411e9c3d693d3038174"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/OntologyGraph",
+                  "shapeHash": "b583ccf9cdf1b7ab2c1c04ab99fa09d568457f063dd919b8e79b08ba5c9685e8"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/ShapesGraph",
+                  "shapeHash": "2824274b7408f955379e12f484e401f7ce7ed0387d5af89b8ddb0949595716f2"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/ComponentsGraph",
+                  "shapeHash": "8feeada849eb6ef27d5c240916297bb23e4c770b04584948b0845f61432a2da4"
+                },
+                {
+                  "id": "https://linked.cm/shape/core/DraftGraph",
+                  "shapeHash": "92a7e7340ca5bfdcee4a1a4d36b423c4a1aa4502d59553ede6145da686cf2826"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [],
+            "pruned": [],
+            "cleaned": 0,
+            "defaultGraph": 0,
+            "target": "package",
+            "fallback": true
+          }
+        }
+      ]
+    }
+  ]
+}

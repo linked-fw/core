@@ -1,0 +1,141 @@
+/** The `catalogs` layer: one IRI with other properties in each catalog and in the registry. */
+import {NodeShape} from '../../../shapes/SHACL';
+import {Shape} from '../../../shapes/Shape';
+import type {NodeShapeWire} from '../../../shapes/nodeShapeWire';
+import {Person, Pet} from '../../query-fixtures';
+import type {CatalogCaseDefinition, CatalogStep} from '../catalogs';
+import {type DataFeature, dataFeature} from '../define';
+import {Topic} from '../shapes';
+
+const EX = 'https://example.org/catalog/';
+const LITERAL = 'http://www.w3.org/ns/shacl#Literal';
+const XSD = 'http://www.w3.org/2001/XMLSchema#';
+
+type Property = {relation?: string; many?: true; contains?: true; datatype?: string};
+
+const shape = (iri: string, properties: Record<string, Property>, more: Partial<NodeShapeWire> = {}): NodeShapeWire => {
+  const label = iri.slice(iri.lastIndexOf('/') + 1);
+  return {
+    id: iri,
+    label,
+    targetClass: {id: `${EX}${label}`},
+    propertyShapes: Object.entries(properties).map(([name, {relation, many, contains, datatype}]) => ({
+      id: `${iri}.${name}`,
+      label: name,
+      path: {id: `${EX}${label.toLowerCase()}/${name}`},
+      ...(!many && {maxCount: 1}),
+      ...(relation ? {valueShape: {id: relation}} : {nodeKind: {id: LITERAL}}),
+      ...(datatype && {datatype: {id: `${XSD}${datatype}`}}),
+      ...(contains && {contains: true}),
+    })),
+    ...more,
+  };
+};
+
+const TASK = `${EX}shape/Task`;
+const PROJECT = `${EX}shape/Project`;
+const URGENT = `${EX}shape/UrgentTask`;
+const PERSON = Person.shape.id;
+
+/** Two states of one project: `Task` has other properties in each. */
+const main = [
+  shape(TASK, {title: {}, done: {datatype: 'boolean'}, assignee: {relation: PERSON}, blockedBy: {relation: TASK, many: true}}),
+  shape(PERSON, {name: {}, team: {}}),
+];
+const draft = [shape(TASK, {title: {}, priority: {datatype: 'integer'}}), shape(URGENT, {deadline: {datatype: 'date'}}, {extends: {id: TASK}})];
+const both = {main, draft};
+const project = [
+  shape(PROJECT, {name: {}, tasks: {relation: TASK, many: true, contains: true}}),
+  shape(TASK, {title: {}}),
+];
+
+const one = 'https://data.example.org/1';
+const select = (scope: string | null, iri: string, ...fields: string[]): CatalogStep => ({in: scope, do: 'select', shape: iri, fields});
+const decode = (scope: string | null, wire: object, given?: {with: string | null}): CatalogStep => ({in: scope, do: 'decode', wire: JSON.stringify({v: '1.10', ...wire}), ...given});
+const TITLE = {shape: TASK, fields: ['title']};
+const PRIORITY = {shape: TASK, fields: ['priority']};
+const send = (step: CatalogStep): CatalogStep => ({...step, send: true}) as CatalogStep;
+
+const catalogs = (id: string, title: string, given: Record<string, NodeShapeWire[]>, steps: CatalogStep[], more: Partial<CatalogCaseDefinition> = {}): CatalogCaseDefinition =>
+  ({id, title, catalogs: given, steps, ...more});
+
+export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
+  dataFeature('catalogs.contents', 'What a catalog holds', [
+    catalogs('built-in', "core's own shapes and the given ones, no registered ones", {draft, empty: []}, [
+      {in: 'draft', do: 'shapes'}, {in: 'empty', do: 'shapes'}, {in: 'draft', do: 'shape', shape: PERSON}, {in: null, do: 'shape', shape: TASK},
+    ]),
+    catalogs('properties', 'one IRI, other properties', both, [
+      {in: 'main', do: 'shape', shape: TASK}, {in: 'draft', do: 'shape', shape: TASK}, {in: 'main', do: 'shape', shape: PERSON}, {in: null, do: 'shape', shape: PERSON},
+    ]),
+    catalogs('inherited', 'the properties of a superclass, and those of `Shape`', both, [{in: 'draft', do: 'shape', shape: URGENT}]),
+    catalogs('built-in-given', "a given shape with the IRI of one of core's is ignored", {own: [shape(Shape.shape.id, {other: {}}), shape(NodeShape.shape.id, {other: {}}), ...draft]}, [
+      {in: 'own', do: 'shape', shape: Shape.shape.id}, {in: 'own', do: 'shape', shape: NodeShape.shape.id},
+    ]),
+    catalogs('given-twice', 'of two with one IRI the last counts', {twice: [shape(TASK, {first: {}}), shape(TASK, {second: {}})]}, [{in: 'twice', do: 'shape', shape: TASK}]),
+    catalogs('register', 'registering inside a catalog is refused', both, [{in: 'main', do: 'register', shape: `${EX}shape/New`}]),
+  ]),
+  dataFeature('catalogs.queries', 'Queries made in a catalog', [
+    catalogs('select', 'a select; a property of the other catalog is refused', both, [
+      select('main', TASK, 'title', 'done'), select('draft', TASK, 'title', 'priority'), select('draft', TASK, 'done'), select('main', TASK, 'priority'),
+    ]),
+    catalogs('nested', 'through a relation', both, [select('main', TASK, 'assignee.team', 'blockedBy.title'), select('main', TASK, 'assignee.hobby')]),
+    catalogs('inherited', 'properties of a superclass', both, [select('draft', URGENT, 'title', 'deadline', 'label')]),
+    catalogs('registered', 'a registered shape the catalog lacks is unknown in it', both, [select('main', Pet.shape.id, 'bestFriend'), select(null, Pet.shape.id, 'bestFriend')]),
+    catalogs('unregistered', 'a shape of a catalog is unknown outside', both, [select(null, TASK, 'title')]),
+    catalogs('same-iri', "a registered shape's IRI: the catalog's own properties", both, [
+      select('main', PERSON, 'name', 'team'), select(null, PERSON, 'name', 'hobby'), select('main', PERSON, 'hobby'), select(null, PERSON, 'team'),
+    ]),
+    catalogs('where', 'a condition', both, [
+      {in: 'main', do: 'select', shape: TASK, fields: ['title'], where: {path: 'assignee.name', equals: 'Moa'}},
+      {in: 'main', do: 'count', shape: TASK, where: {path: 'title', equals: 'x'}},
+      {in: 'draft', do: 'select', shape: TASK, fields: ['title'], where: {path: 'assignee.name', equals: 'Moa'}},
+    ]),
+    catalogs('create', 'a create: the properties of the catalog decide', {...both, project}, [
+      {in: 'main', do: 'create', shape: TASK, data: {title: 'a', done: true, assignee: {id: one}}},
+      {in: 'draft', do: 'create', shape: TASK, data: {title: 'a', priority: 1}},
+      {in: 'draft', do: 'create', shape: TASK, data: {title: 'a', done: true}},
+      {in: 'project', do: 'create', shape: PROJECT, data: {name: 'p', tasks: [{title: 'a'}, {id: one}]}},
+    ]),
+    catalogs('update', 'an update and a delete', both, [
+      {in: 'draft', do: 'update', shape: TASK, data: {priority: 2}, for: one},
+      {in: 'main', do: 'update', shape: TASK, data: {priority: 2}, for: one},
+      {in: 'draft', do: 'delete', shape: TASK, ids: [one]},
+    ]),
+  ]),
+  dataFeature('catalogs.kept', 'A query keeps the catalog it was made in', [
+    catalogs('outside', 'made in a catalog, written outside it or in another', both, [
+      {in: 'draft', do: 'select', shape: TASK, fields: ['priority'], then: null},
+      {in: 'draft', do: 'select', shape: TASK, fields: ['priority'], then: 'main'},
+      {in: 'draft', do: 'create', shape: TASK, data: {priority: 1}, then: 'main'},
+      {in: null, do: 'select', shape: PERSON, fields: ['hobby'], then: 'main'},
+    ]),
+    catalogs('goes-on', 'a query that goes on later', both, [
+      select('main', TASK, 'title', 'done'), {in: 'draft', do: 'limit', from: 0, limit: 5}, {in: null, do: 'limit', from: 1, limit: 6},
+    ]),
+    catalogs('nested', 'scopes in scopes: the inner one counts, `null` is the registry', both, [
+      {in: null, do: 'active'},
+      {in: 'main', do: 'nest', steps: [{in: 'draft', do: 'active'}, {in: null, do: 'active'}, {in: 'main', do: 'active'}, select('draft', TASK, 'priority'), select(null, PERSON, 'hobby')]},
+      {in: null, do: 'active'},
+    ]),
+    catalogs('fails', 'a scope ends with an error too', both, [select('draft', TASK, 'done'), {in: null, do: 'active'}, select('main', TASK, 'done')]),
+  ]),
+  dataFeature('catalogs.decode', 'Reading JSON with a catalog', [
+    catalogs('given', 'the JSON names no catalog: the reader gives it', both, [
+      decode(null, PRIORITY, {with: 'draft'}), decode(null, PRIORITY, {with: 'main'}), decode(null, TITLE, {with: 'main'}), decode(null, TITLE, {with: 'draft'}),
+    ]),
+    catalogs('registry', 'the registry can be asked for inside a catalog', both, [decode('main', TITLE, {with: null}), decode('main', {shape: PERSON, fields: ['hobby']}, {with: null})]),
+    catalogs('active', 'without one it is the active catalog', both, [decode('draft', PRIORITY), decode('main', PRIORITY), decode(null, PRIORITY)]),
+    catalogs('unknown-shape', 'a shape the catalog lacks', both, [decode('main', {shape: Pet.shape.id, fields: ['bestFriend']}), decode(null, {shape: Pet.shape.id, fields: ['bestFriend']}, {with: 'draft'})]),
+    catalogs('writes', 'writes too', both, [
+      decode(null, {op: 'create', shape: TASK, data: {priority: 1}}, {with: 'draft'}),
+      decode(null, {op: 'create', shape: TASK, data: {priority: 1}}, {with: 'main'}),
+      decode(null, {op: 'delete', shape: TASK, mode: 'ids', ids: [one]}, {with: 'draft'}),
+    ]),
+  ]),
+  dataFeature('catalogs.routing', 'The store of a query made in a catalog', [
+    catalogs('default', 'the default store; the store works outside the catalog', both, [send(select('main', TASK, 'title')), send({in: 'draft', do: 'select', shape: TASK, fields: ['priority'], then: 'main'}), send({in: 'draft', do: 'create', shape: TASK, data: {priority: 1}})]),
+    catalogs('built-in', "core's own shapes keep their store", both, [send(select('main', NodeShape.shape.id, 'targetClass')), send(select(null, NodeShape.shape.id, 'targetClass'))], {pinned: {[NodeShape.shape.id]: 'shapes'}}),
+    catalogs('same-iri', 'the store of a registered shape is not that of a shape of a catalog with its IRI', both, [send(select(null, PERSON, 'name')), send(select('main', PERSON, 'name'))], {pinned: {[PERSON]: 'people'}}),
+    catalogs('extends', 'nor that of one that extends it', {own: [shape(PERSON, {name: {}}), shape(URGENT, {deadline: {}}, {extends: {id: PERSON}})]}, [send(select('own', URGENT, 'deadline'))], {pinned: {[PERSON]: 'people', [(Topic as unknown as typeof Shape).shape.id]: 'topics'}}),
+  ]),
+];

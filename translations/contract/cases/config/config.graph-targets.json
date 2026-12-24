@@ -1,0 +1,150 @@
+{
+  "feature": "config.graph-targets",
+  "title": "Where ontologies and shapes go: `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`",
+  "cases": [
+    {
+      "id": "config.graph-targets/unset",
+      "title": "not set: nothing stated, so `package` for both",
+      "env": {},
+      "result": {}
+    },
+    {
+      "id": "config.graph-targets/empty",
+      "title": "empty is not set",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "",
+        "LINKED_SHAPE_GRAPH": ""
+      },
+      "result": {}
+    },
+    {
+      "id": "config.graph-targets/package",
+      "title": "`package`",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "package",
+        "LINKED_SHAPE_GRAPH": "package"
+      },
+      "result": {
+        "ontologyGraph": "package",
+        "shapeGraph": "package"
+      }
+    },
+    {
+      "id": "config.graph-targets/default",
+      "title": "`default`",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "default",
+        "LINKED_SHAPE_GRAPH": "default"
+      },
+      "result": {
+        "ontologyGraph": "default",
+        "shapeGraph": "default"
+      }
+    },
+    {
+      "id": "config.graph-targets/shared",
+      "title": "the IRI of one shared graph",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "https://example.org/graph/ontology",
+        "LINKED_SHAPE_GRAPH": "urn:graph:shapes"
+      },
+      "result": {
+        "ontologyGraph": "https://example.org/graph/ontology",
+        "shapeGraph": "urn:graph:shapes"
+      }
+    },
+    {
+      "id": "config.graph-targets/one",
+      "title": "only one of them",
+      "env": {
+        "LINKED_SHAPE_GRAPH": "default"
+      },
+      "result": {
+        "shapeGraph": "default"
+      }
+    },
+    {
+      "id": "config.graph-targets/both-default",
+      "title": "both `default` is no clash",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "default",
+        "LINKED_SHAPE_GRAPH": "default"
+      },
+      "result": {
+        "ontologyGraph": "default",
+        "shapeGraph": "default"
+      }
+    },
+    {
+      "id": "config.graph-targets/same",
+      "title": "one shared graph for both",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "urn:graph:all",
+        "LINKED_SHAPE_GRAPH": "urn:graph:all"
+      },
+      "error": {
+        "message": "ontologyGraph and shapeGraph both name <urn:graph:all>: the ontology data and the shapes each need a graph of their own (each is rebuilt whole)."
+      }
+    },
+    {
+      "id": "config.graph-targets/word",
+      "title": "another word",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "shared"
+      },
+      "error": {
+        "message": "Invalid ontologyGraph \"shared\" (from env LINKED_ONTOLOGY_GRAPH): expected 'package' (one graph per package, the default), 'default' (the default graph) or the absolute IRI of one shared graph."
+      }
+    },
+    {
+      "id": "config.graph-targets/case",
+      "title": "the words are lower case",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "Package"
+      },
+      "error": {
+        "message": "Invalid ontologyGraph \"Package\" (from env LINKED_ONTOLOGY_GRAPH): expected 'package' (one graph per package, the default), 'default' (the default graph) or the absolute IRI of one shared graph."
+      }
+    },
+    {
+      "id": "config.graph-targets/space",
+      "title": "an IRI with a space",
+      "env": {
+        "LINKED_SHAPE_GRAPH": "https://example.org/a b"
+      },
+      "error": {
+        "message": "Invalid shapeGraph \"https://example.org/a b\" (from env LINKED_SHAPE_GRAPH): expected 'package' (one graph per package, the default), 'default' (the default graph) or the absolute IRI of one shared graph."
+      }
+    },
+    {
+      "id": "config.graph-targets/portable",
+      "title": "a portable graph name",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "https://linked.cm/pkg/core/graph/all-ontologies"
+      },
+      "error": {
+        "message": "Invalid ontologyGraph <https://linked.cm/pkg/core/graph/all-ontologies> (from env LINKED_ONTOLOGY_GRAPH): that name stands for graphs the store resolves itself and cannot be written; name a graph of its own."
+      }
+    },
+    {
+      "id": "config.graph-targets/store-name",
+      "title": "a name of a store itself",
+      "env": {
+        "LINKED_ONTOLOGY_GRAPH": "urn:x-arq:UnionGraph"
+      },
+      "error": {
+        "message": "Invalid ontologyGraph <urn:x-arq:UnionGraph> (from env LINKED_ONTOLOGY_GRAPH): that name stands for graphs the store resolves itself and cannot be written; name a graph of its own."
+      }
+    },
+    {
+      "id": "config.graph-targets/package-graph",
+      "title": "the own graph of a package",
+      "env": {
+        "LINKED_SHAPE_GRAPH": "https://linked.cm/pkg/core/graph/shapes"
+      },
+      "error": {
+        "message": "Invalid shapeGraph <https://linked.cm/pkg/core/graph/shapes> (from env LINKED_SHAPE_GRAPH): that is the name of a package's own graph in the 'package' mode; name a shared graph of its own."
+      }
+    }
+  ]
+}

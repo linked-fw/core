@@ -1,0 +1,224 @@
+{
+  "feature": "config.refused",
+  "title": "A file that is refused",
+  "cases": [
+    {
+      "id": "config.refused/null",
+      "title": "nothing",
+      "env": {},
+      "file": null,
+      "error": {
+        "message": "Invalid datasets config: expected a top-level JSON object"
+      }
+    },
+    {
+      "id": "config.refused/list",
+      "title": "a list",
+      "env": {},
+      "file": [],
+      "error": {
+        "message": "Invalid datasets config: expected a top-level JSON object"
+      }
+    },
+    {
+      "id": "config.refused/text",
+      "title": "a text",
+      "env": {},
+      "file": "datasets",
+      "error": {
+        "message": "Invalid datasets config: expected a top-level JSON object"
+      }
+    },
+    {
+      "id": "config.refused/no-datasets",
+      "title": "no `datasets`",
+      "env": {},
+      "file": {},
+      "error": {
+        "message": "Invalid datasets config: missing or malformed \"datasets\" section"
+      }
+    },
+    {
+      "id": "config.refused/datasets-list",
+      "title": "`datasets` is a list",
+      "env": {},
+      "file": {
+        "datasets": [
+          {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset"
+          }
+        ]
+      },
+      "error": {
+        "message": "Invalid datasets config: missing or malformed \"datasets\" section"
+      }
+    },
+    {
+      "id": "config.refused/datasets-null",
+      "title": "`datasets` is `null`",
+      "env": {},
+      "file": {
+        "datasets": null
+      },
+      "error": {
+        "message": "Invalid datasets config: missing or malformed \"datasets\" section"
+      }
+    },
+    {
+      "id": "config.refused/store-text",
+      "title": "a store that is a text",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": "@_linked/server/shapes/quadstores/RemoteDataset"
+        }
+      },
+      "error": {
+        "message": "Invalid datasets config: alias \"main\" must be an object"
+      }
+    },
+    {
+      "id": "config.refused/store-list",
+      "title": "a store that is a list",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": []
+        }
+      },
+      "error": {
+        "message": "Invalid datasets config: alias \"main\" must be an object"
+      }
+    },
+    {
+      "id": "config.refused/no-store",
+      "title": "no `store`",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "config": {}
+          }
+        }
+      },
+      "error": {
+        "message": "Invalid datasets config: alias \"main\" is missing a string \"store\" (npm import path)"
+      }
+    },
+    {
+      "id": "config.refused/empty-store",
+      "title": "an empty `store`",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": ""
+          }
+        }
+      },
+      "error": {
+        "message": "Invalid datasets config: alias \"main\" is missing a string \"store\" (npm import path)"
+      }
+    },
+    {
+      "id": "config.refused/store-number",
+      "title": "`store` is no text",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": 1
+          }
+        }
+      },
+      "error": {
+        "message": "Invalid datasets config: alias \"main\" is missing a string \"store\" (npm import path)"
+      }
+    },
+    {
+      "id": "config.refused/config-text",
+      "title": "`config` is a text",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": "x"
+          }
+        }
+      },
+      "error": {
+        "message": "Invalid datasets config: alias \"main\" \"config\" must be an object if present"
+      }
+    },
+    {
+      "id": "config.refused/config-list",
+      "title": "`config` is a list",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": []
+          }
+        }
+      },
+      "error": {
+        "message": "Invalid datasets config: alias \"main\" \"config\" must be an object if present"
+      }
+    },
+    {
+      "id": "config.refused/config-null",
+      "title": "`config` is `null`: core lets it through",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": null
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": null
+          }
+        }
+      },
+      "note": "An oversight of core. A library may refuse it, or take it as an empty object."
+    },
+    {
+      "id": "config.refused/second",
+      "title": "the first wrong store is named",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset"
+          },
+          "other": {
+            "store": ""
+          },
+          "third": null
+        }
+      },
+      "error": {
+        "message": "Invalid datasets config: alias \"other\" is missing a string \"store\" (npm import path)"
+      }
+    },
+    {
+      "id": "config.refused/variable-first",
+      "title": "variables are read before the file is checked",
+      "env": {},
+      "file": {
+        "datasets": [],
+        "name": "${MISSING}"
+      },
+      "error": {
+        "message": "Required env var \"MISSING\" is not set and has no default (referenced in datasets config)"
+      }
+    }
+  ]
+}
