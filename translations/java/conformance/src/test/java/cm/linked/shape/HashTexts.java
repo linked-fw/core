@@ -1,6 +1,7 @@
 package cm.linked.shape;
 
 import cm.linked.shacl.NodeShape_;
+import cm.linked.wire.CreatedData;
 import cm.linked.wire.MutationModel.Data;
 
 /** Lets the tests see the text that {@link ShapeHash} hashes. */
@@ -12,9 +13,7 @@ public final class HashTexts {
     public static String[] of(ShapeSource shape) {
         String iri = shape.definition().id();
         return new String[] {
-            ShapeHash.text(
-                    iri,
-                    NodeShape_.create(ShapeData.complete(shape.definition())).data()),
+            ShapeHash.text(iri, CreatedData.of(NodeShape_.create(ShapeData.complete(shape.definition())))),
             ShapeHash.of(shape)
         };
     }

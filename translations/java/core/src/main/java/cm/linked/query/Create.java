@@ -1,11 +1,16 @@
 package cm.linked.query;
 
 import cm.linked.shape.ShapeDefinition;
+import cm.linked.wire.CreatedData;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.MutationModel;
 
 /** Creates one node, with the nodes described inside it. */
 public final class Create implements Query {
+
+    static {
+        CreatedData.readWith(create -> ((Create) create).mutation.data());
+    }
 
     private final MutationModel mutation;
 
@@ -24,12 +29,6 @@ public final class Create implements Query {
 
     private Create(MutationModel mutation) {
         this.mutation = mutation;
-    }
-
-    /** What is written, after it was checked: for code that stores or prints it in another form. */
-    @SuppressWarnings("exports")
-    public MutationModel.Data.Description data() {
-        return mutation.data();
     }
 
     /** The same query inside a transaction. */
