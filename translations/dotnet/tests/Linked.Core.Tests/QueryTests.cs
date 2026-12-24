@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Text.RegularExpressions;
@@ -138,6 +140,17 @@ public class QueryTests
         Refuses(() => Graph.Patch<DraftGraph>("urn:graph:d"), "needs triples");
         Refuses(() => Graph.Patch<DraftGraph>("urn:graph:d").Insert(add).Insert(add), "one text to insert");
         Refuses(() => Graph.Update<DraftGraph>("urn:graph:d", _ => new DraftGraph { AttributedTo = null }).Replace(add).Insert(add), "replaced already");
+    }
+
+    [Fact]
+    public void Sets_without_an_order_are_sorted()
+    {
+        var names = new[] { "c", "a", "b" };
+        const string Sorted = """{"name":{"oneOf":["a","b","c"]}}""";
+        var (frozen, immutable, once) = (names.ToFrozenSet(), names.ToImmutableHashSet(), names.Where(n => n != ""));
+        Expect(p => frozen.Contains(p.Name!), Sorted);
+        Expect(p => immutable.Contains(p.Name!), Sorted);
+        Expect(p => once.Contains(p.Name!), """{"name":{"oneOf":["c","a","b"]}}""");
     }
 
     [Fact]

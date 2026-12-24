@@ -313,6 +313,7 @@ Two shapes with the same IRI are refused, when they are registered.
 - `DateTime.UtcNow` is the time at which the query is built, `Expr.Now()` the time at which it runs. A `DateTime` without a kind is read as UTC.
 - Numbers travel as doubles. A `long` that a double cannot hold is refused, not rounded; a `decimal` keeps the 15 to 17 digits of a double.
 - A property that a subclass hides with `[Disallowed]` keeps its other options in the metadata, with a `MaxCount` of 0.
+- A query of thousands of nested conditions is refused, as the stack has an end. Give a list instead: `names.Contains(p.Name)`.
 - Shapes and expressions are read by reflection. The library is not annotated for trimming or native AOT; do not trim it.
 
 ## Testing

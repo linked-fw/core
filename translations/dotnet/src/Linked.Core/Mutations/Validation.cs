@@ -6,8 +6,6 @@ namespace Linked;
 /// <summary>Checks data against its shape, before it is written (SPEC section 14).</summary>
 internal sealed partial class Validation
 {
-    private const int MaxDepth = 10;
-
     private readonly List<string> _errors = [];
     private readonly bool _isComplete;
 
@@ -19,15 +17,16 @@ internal sealed partial class Validation
     public static void Check(DescriptionTerm data, ShapeMetadata shape, bool isComplete)
     {
         var validation = new Validation(isComplete);
-        validation.CheckNode(data, shape, 0);
+        validation.CheckNode(data, shape);
         if (validation._errors.Count > 0)
         {
             throw new ShapeValidationException(validation._errors);
         }
     }
 
-    private void CheckNode(DescriptionTerm node, ShapeMetadata shape, int depth)
+    private void CheckNode(DescriptionTerm node, ShapeMetadata shape)
     {
+        Depth.Check();
         if (_isComplete)
         {
             foreach (var property in shape.AllProperties.Where(p => p.MinCount > 0 && p.Deactivated != true && node.Properties.All(given => given.Key != p.Label)))
@@ -44,11 +43,11 @@ internal sealed partial class Validation
                 continue;
             }
 
-            CheckProperty(property, value, depth);
+            CheckProperty(property, value);
         }
     }
 
-    private void CheckProperty(PropertyMetadata property, Term value, int depth)
+    private void CheckProperty(PropertyMetadata property, Term value)
     {
         if (property.List)
         {
@@ -102,11 +101,11 @@ internal sealed partial class Validation
 
         foreach (var node in values.OfType<DescriptionTerm>())
         {
-            CheckNested(property, node, depth);
+            CheckNested(property, node);
         }
     }
 
-    private void CheckNested(PropertyMetadata property, DescriptionTerm node, int depth)
+    private void CheckNested(PropertyMetadata property, DescriptionTerm node)
     {
         if (property.ValueShapeType is { } type && node.Shape is { } given && !given.IsOrExtends(Shapes.Get(type)))
         {
@@ -119,13 +118,9 @@ internal sealed partial class Validation
         {
             _errors.Add($"The value of '{property.Label}' needs a shape, because the property declares none: new NodeData(typeof(…)) {{ … }}.");
         }
-        else if (depth < MaxDepth)
-        {
-            CheckNode(node, shape, depth + 1);
-        }
         else
         {
-            _errors.Add($"The value of '{property.Label}' is nested too deep: at most {MaxDepth} levels.");
+            CheckNode(node, shape);
         }
     }
 

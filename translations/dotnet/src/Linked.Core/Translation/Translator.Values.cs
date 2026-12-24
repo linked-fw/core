@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq.Expressions;
@@ -128,7 +129,8 @@ internal static class Values
             case SetChange change:
                 return new SetChangeTerm(Items(change.Add), Items(change.Remove));
             case IEnumerable list:
-                return new ListTerm([.. list.Cast<object?>().Select(item => ToTerm(item, around))]);
+                var items = list.Cast<object?>().Select(item => ToTerm(item, around));
+                return new ListTerm([.. IsHashed(list) ? items.OrderBy(TextToSortBy, StringComparer.Ordinal) : items]);
             default:
                 return Numbers.TryRead(value, out var number)
                     ? new LiteralTerm(number)
@@ -138,6 +140,32 @@ internal static class Values
         ImmutableArray<Term>? Items(object? values) => values is null ? null
             : ToTerm(values, around) is ListTerm list ? list.Items
             : [ToTerm(values, around)];
+    }
+
+    /// <summary>Whether a set gives its members in another order in each process, so that a query would not be the same twice.</summary>
+    private static bool IsHashed(IEnumerable list)
+    {
+        for (var type = list.GetType(); type is not null; type = type.BaseType)
+        {
+            if (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(ImmutableHashSet<>) || type.GetGenericTypeDefinition() == typeof(FrozenSet<>)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string TextToSortBy(Term item)
+    {
+        if (item is not (LiteralTerm or DateTerm or ReferenceTerm))
+        {
+            throw new QueryException("A set without an order can hold plain values and references only. Use a list.");
+        }
+
+        var json = new JsonWriter();
+        TermEncoder.Value(json, item, null);
+        return json.ToString();
     }
 
     /// <summary>Describes a node by the values its instance holds. An absent value and an empty list say nothing.</summary>

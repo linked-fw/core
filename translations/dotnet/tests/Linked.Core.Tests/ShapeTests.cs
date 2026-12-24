@@ -46,6 +46,22 @@ public class ShapeTests
         Assert.Contains("[Shape", Assert.Throws<ShapeException>(() => Shapes.Get<Undeclared>()).Message, StringComparison.Ordinal);
 
     [Fact]
+    public void Names_that_would_be_confused_are_refused()
+    {
+        Assert.Contains("'a' twice", Assert.Throws<ShapeException>(() => Shapes.Get<Twice>()).Message, StringComparison.Ordinal);
+        Assert.Contains("another name", Assert.Throws<ShapeException>(() => Shapes.Get<HidesId>()).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_property_can_be_named_like_a_method_of_LINQ()
+    {
+        var json = Linked<LinqNames>.Where(n => n.Count > 1 && n.Where == "a" && n.Select!.Value == 2 && n.Contains.Any(c => c.Count == 3)).ToJson();
+        Assert.EndsWith(
+            """where":{"and":[{"contains.some":{"count":3}},{"and":[{"count":{">":1},"where":"a"},{"select.value":2}]}]}}""",
+            json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Shapes_are_found_by_IRI() => Assert.Same(Shapes.Get<Person>(), Shapes.Get("https://linked.cm/shape/core/Person"));
 
     [Fact]
@@ -57,6 +73,42 @@ public class ShapeTests
     }
 
     internal sealed class Undeclared : Shape;
+
+    [Shape(Package = Packages.FieldNotes)]
+    internal sealed class Twice : Shape
+    {
+        [Property(Ns.Props + "t1")]
+        public string? A { get; set; }
+
+        [Property(Ns.Props + "t2", Label = "a")]
+        public string? B { get; set; }
+    }
+
+    [Shape(Package = Packages.FieldNotes)]
+    internal sealed class HidesId : Shape
+    {
+        [Property(Ns.Props + "t3")]
+        public new string? Id { get; set; }
+    }
+
+    [Shape(Package = Packages.FieldNotes)]
+    internal sealed class LinqNames : Shape
+    {
+        [Property(Ns.Props + "l1")]
+        public int Count { get; set; }
+
+        [Property(Ns.Props + "l2")]
+        public string? Where { get; set; }
+
+        [Property(Ns.Props + "l3")]
+        public LinqNames? Select { get; set; }
+
+        [Property(Ns.Props + "l4")]
+        public int? Value { get; set; }
+
+        [Property(Ns.Props + "l5")]
+        public IReadOnlyList<LinqNames> Contains { get; set; } = [];
+    }
 
     [Shape(Ns.Types + "Everyday", Package = Packages.Core)]
     internal sealed class Everyday : Shape

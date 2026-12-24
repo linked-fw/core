@@ -56,6 +56,21 @@ public class ShapeToolTests
         Assert.Throws<ShapeException>(() => ShapeTurtle.Write([new NodeData("urn:s") { { "label", "a\ud800b" } }]));
 
     [Fact]
+    public void A_path_can_be_as_long_as_it_needs()
+    {
+        // Every step is a list cell within the one before.
+        var path = PathCell(20);
+        var shape = new NodeData("urn:s") { { "properties", new[] { new NodeData("urn:s.a") { { "path", path }, { "label", "a" } } } } };
+        Assert.Contains("(" + string.Concat(Enumerable.Repeat(" <urn:p>", 20)) + " )", ShapeTurtle.Write([shape]), StringComparison.Ordinal);
+
+        static object PathCell(int steps) => new NodeData(typeof(List))
+        {
+            { "first", Node.Ref("urn:p") },
+            { "rest", steps == 1 ? Node.Ref("http://www.w3.org/1999/02/22-rdf-syntax-ns#nil") : PathCell(steps - 1) },
+        };
+    }
+
+    [Fact]
     public async Task Without_shapes_there_is_nothing_to_sync()
     {
         var dataset = new RecordingDataset();

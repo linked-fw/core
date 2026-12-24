@@ -35,6 +35,12 @@ internal static class ShapeReader
                 continue;
             }
 
+            if (member.Name == nameof(Shape.Id))
+            {
+                // In a query, Id is the node itself.
+                throw new ShapeException($"{identity.Type.Name}.Id hides the IRI of the node. Give the C# property another name; its Label can be \"id\".");
+            }
+
             var label = LabelOf(member);
             CheckLabel(label);
             if (properties.Any(p => p.Label == label))
