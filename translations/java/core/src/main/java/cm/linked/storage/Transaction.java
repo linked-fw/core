@@ -227,7 +227,7 @@ public final class Transaction implements AutoCloseable {
                     state = done == 0 && kept.isEmpty() ? State.UNKNOWN : State.FAILED;
                     throw new CommitException(
                             "Whether the transaction was committed in " + LinkedStorage.name(started.get(done))
-                                    + " is not known: " + e.getMessage()
+                                    + " is not known: " + sentence(e)
                                     + " Read what it wrote before you do it again."
                                     + (done == 0
                                             ? ""
@@ -243,7 +243,7 @@ public final class Transaction implements AutoCloseable {
                 throw new CommitException(
                         "The transaction was committed in "
                                 + String.join(", ", LinkedStorage.names(started.subList(0, done))) + " and failed in "
-                                + LinkedStorage.name(started.get(done)) + ": " + e.getMessage()
+                                + LinkedStorage.name(started.get(done)) + ": " + sentence(e)
                                 + " The datasets together were not atomic.",
                         e,
                         false);
@@ -297,7 +297,8 @@ public final class Transaction implements AutoCloseable {
                                 + (kept.isEmpty()
                                         ? "Nothing it wrote was committed."
                                         : "What it wrote before that in " + String.join(", ", LinkedStorage.names(kept))
-                                                + " stays, as that has no transactions."),
+                                                + " stays, as that has no transactions.")
+                                + firstError(),
                         failure,
                         unknown);
             }
@@ -350,8 +351,21 @@ public final class Transaction implements AutoCloseable {
                                         + " stays, as that has no transactions");
             }
             throw new TransactionEndedException(
-                    "This transaction " + how + ", so " + consequence + ".", failure, mayHaveBeenDone);
+                    "This transaction " + how + ", so " + consequence + "." + firstError(), failure, mayHaveBeenDone);
         }
+    }
+
+    private String firstError() {
+        return failure == null ? "" : " The first error was: " + sentence(failure);
+    }
+
+    /** What an exception says, with a full stop. */
+    private static String sentence(RuntimeException problem) {
+        String said = problem.getMessage() == null ? "" : problem.getMessage().strip();
+        if (said.isEmpty()) {
+            return problem.getClass().getSimpleName() + ".";
+        }
+        return said.matches("(?s).*[.!?]") ? said : said + ".";
     }
 
     /** How far it is. */

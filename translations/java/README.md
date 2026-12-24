@@ -522,7 +522,10 @@ with a transaction of its own.
 - **Do not forget `tx`.** `exec()` inside the block is not part of the transaction. The log warns about it when it is on the
   same thread.
 - **A write that fails or is refused ends the transaction**, also when your code catches the exception: `commit()` then throws,
-  and nothing is kept. That is why wrong data is an error in `exec`, and not where you describe it.
+  and nothing is kept. That is why wrong data, or a wrong condition of an update or delete, is an error in `exec`, and not
+  where you describe it.
+- **A mistake in a read does not**, such as `null` in the condition of a select: it is refused while the query is built,
+  before the transaction has it. When your code catches that exception, the transaction goes on and can commit.
 - **In a dataset without transactions the queries run at once** and stay, also when a later one fails. A warning says so
   the first time, and after a rollback `state()` is `FAILED`, not `ROLLED_BACK`, when a write stayed. Whether a server has
   them is what its `ping` says.

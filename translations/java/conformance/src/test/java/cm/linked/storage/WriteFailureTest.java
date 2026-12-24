@@ -113,6 +113,49 @@ class WriteFailureTest {
     }
 
     @Test
+    void saysWhatTheFirstErrorWas() {
+        try (TestServer server = server(true, CREATED, new Answer(200, Map.of(), ""))) {
+            LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
+            Transaction refused = LinkedStorage.begin();
+            String first = assertThrows(RuntimeException.class, () -> Person_.create(p -> p.set("none", 1))
+                            .exec(refused))
+                    .getMessage();
+            for (Executable next : new Executable[] {
+                refused::commit,
+                () -> create(refused),
+                () -> LinkedStorage.transaction(
+                        tx -> assertThrows(RuntimeException.class, () -> Person_.create(p -> p.set("none", 1))
+                                .exec(tx)))
+            }) {
+                String said =
+                        assertThrows(TransactionEndedException.class, next).getMessage();
+                assertTrue(said.contains(". The first error was: " + first), said);
+            }
+            Transaction unknown = LinkedStorage.begin();
+            create(unknown);
+            String said = assertThrows(CommitException.class, unknown::commit).getMessage();
+            assertTrue(said.contains("with an empty body. Read what it wrote"), said);
+        }
+    }
+
+    /** The transaction has not seen the query yet. */
+    @Test
+    void goesOnAfterAReadThatCannotBeBuilt() {
+        try (TestServer server = server(true, CREATED, DONE)) {
+            LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
+            LinkedStorage.transaction(tx -> {
+                create(tx);
+                assertThrows(RuntimeException.class, () -> Person_.select()
+                        .where(p -> p.name.eq((String) null))
+                        .exec(tx));
+                assertEquals(Transaction.State.OPEN, tx.state());
+            });
+            assertTrue(
+                    server.requests.stream().anyMatch(request -> request.path().endsWith("commit")));
+        }
+    }
+
+    @Test
     void isNotSaidOfARead() {
         try (TestServer server = server(false, PAGE, DONE)) {
             RemoteDataset dataset = new RemoteDataset(server.url());
