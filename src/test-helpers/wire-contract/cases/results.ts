@@ -76,7 +76,6 @@ const madeUp = (
 ): ResultCaseDefinition => ({id, title, query, authored, note});
 
 const NAME_LOST = 'The name in the query is not in the answer: core names a relation by its property.';
-const LOCAL_DAY = 'The node has the day 2024-02-29. Midnight of it two hours east of Greenwich is 2024-02-28 in UTC, so nothing matches.';
 const LIBRARY_RULE = 'A rule of the libraries. Core hands the answer on as it is.';
 
 const row = (id: string, fields: object) => ({id: at(id), ...fields});
@@ -134,7 +133,6 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('for-all-no-match', 'a subject that is not there has no row', 'select.target/several-strings'),
     result('one', '`.one` of a sorted select', 'select.target/one-filtered'),
     result('none', 'no match is an empty list', 'select.combinations/named-where-mixed'),
-    result('local-day', 'a day given as a local time matches the day before', 'where.equals/date-only-local', LOCAL_DAY),
     result('sorted', 'sorted rows keep the order of the answer', 'select.sort/descending'),
   ]),
   dataFeature('results.grouped', 'Grouped rows', [
@@ -174,7 +172,6 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
   ]),
   dataFeature('results.writes', 'What a write answers', [
     result('create', 'the new node: its id and the fields as they were given', 'create/with-id'),
-    result('create-local-day', 'a day given as a local time: the instant comes back, the store keeps the day before', 'values.dates/date-only-local', 'Stored is `"2024-12-30"^^xsd:date`.'),
     result('create-prefixed', 'nested nodes, and ids as they were written', 'create/prefixed-ids'),
     result('update', 'the fields that were given', 'update/several'),
     result('update-date', 'a date comes back as it was given', 'update/date'),

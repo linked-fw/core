@@ -71,15 +71,6 @@
       "reference": true
     },
     {
-      "id": "results.rows/local-day",
-      "title": "a day given as a local time matches the day before",
-      "query": "where.equals/date-only-local",
-      "answer": "[]",
-      "value": [],
-      "reference": true,
-      "note": "The node has the day 2024-02-29. Midnight of it two hours east of Greenwich is 2024-02-28 in UTC, so nothing matches."
-    },
-    {
       "id": "results.rows/sorted",
       "title": "sorted rows keep the order of the answer",
       "query": "select.sort/descending",

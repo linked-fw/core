@@ -28,7 +28,8 @@
       "title": "an xsd:date property: the time of day stays",
       "kind": "select",
       "ts": "Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-12-31T14:30:00Z')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"joinedOn\":{\"@date\":\"2024-12-31T14:30:00.000Z\"}}}"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"joinedOn\":{\"@date\":\"2024-12-31T14:30:00.000Z\"}}}",
+      "untyped": true
     },
     {
       "id": "where.equals/string",
@@ -78,13 +79,6 @@
       "kind": "select",
       "ts": "Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2020-06-15')))",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"joinedOn\":{\"@date\":\"2020-06-15T00:00:00.000Z\"}}}"
-    },
-    {
-      "id": "where.equals/date-only-local",
-      "title": "an xsd:date given as a local midnight asks for the day before",
-      "kind": "select",
-      "ts": "Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-02-29T00:00:00+02:00')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"joinedOn\":{\"@date\":\"2024-02-28T22:00:00.000Z\"}}}"
     },
     {
       "id": "where.equals/node",

@@ -12,7 +12,7 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | Layer | SPEC | Features | Cases | Where the outcome comes from |
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
-| `results` | 26 | 10 | 116 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
+| `results` | 26 | 10 | 114 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
 | `routing` | 27 | 8 | 69 | core's `LinkedStorage` and `Transaction`, on recording stores |
 | `store` | 28 | 8 | 87 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
@@ -20,7 +20,7 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
 | `catalogs` | 33 | 5 | 28 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` keeps its 1174 cases unchanged and has two more, for a day given in local time; `shapes` has two more (177), for a shape given as data with empty texts, empty lists, false marks and noughts.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` keeps its 1174 cases unchanged; `shapes` has two more (177), for a shape given as data with empty texts, empty lists, false marks and noughts.
 
 The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version was not raised: that follows when the core fixes are in.
 
@@ -43,6 +43,7 @@ The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime
 15. **Grouping, `min` and `max` go through the store of a data server.** It always lists `ask`, `groupBy`, `min` and `max`, by the owner's decision, and the server refuses what its own store lacks (501, `unsupported-query-feature`). The generator fails when the store lists anything else. `transactions` waits for `ping`. Everything is upgraded together, so there are no rules for older servers.
 16. **The reference server takes ids the client chose**, where the real one answers 403: tests need known ids. SPEC and its README say so.
 17. **The reference server runs core's SPARQL store on `oxigraph`**, so that example apps work on it; `--store memory` keeps `InMemoryDataset` for transactions. An app gives its shapes and data as files. It gives a node the classes above its own itself, since the engine infers nothing and core counts on a store that does.
+18. **An `xsd:date` is a calendar day in the libraries**: midnight UTC of it on the wire. An instant for such a property is refused or gives the day of its own zone. The two `dsl` cases that write a time of day there show what JavaScript does and have `untyped: true`.
 
 ## Checks
 

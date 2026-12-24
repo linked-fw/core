@@ -1,6 +1,6 @@
 import {getQueryContext, setQueryContext} from '../../../queries/QueryContext';
 import {Expr} from '../../../expressions/Expr';
-import {feature, refused, wire} from '../define';
+import {feature, refused, untyped, wire} from '../define';
 import {Article, Dog, Employee, entity, field, Metric, Notice, PathNode, Person, Pet, PressReleaseShape, Topic} from './common';
 
 const EITHER_ORDER =
@@ -11,9 +11,9 @@ export const whereFeatures = [
     wire('literal-by-node-kind', 'a property that says only `sh:Literal`: text', () => Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals('x'))),
     wire('literal-by-node-kind-number', 'or a number', () => Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals(3))),
     wire('literal-by-node-kind-set', 'several of them: no quantifier', () => Notice.select((n) => n.digits).where((n) => (n.remarks as any).equals('x'))),
-    wire('date-with-time', 'an xsd:date property: the time of day stays', () =>
+    untyped(wire('date-with-time', 'an xsd:date property: the time of day stays', () =>
       Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-12-31T14:30:00Z'))),
-    ),
+    )),
     wire('string', 'a string', () => Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))),
     wire('integer', 'an integer', () => Metric.select((m) => m.count).where((m) => m.count.equals(42))),
     wire('decimal', 'a decimal', () => Metric.select((m) => m.score).where((m) => m.score.equals(1.5))),
@@ -24,9 +24,6 @@ export const whereFeatures = [
     ),
     wire('date', 'an xsd:date property still writes the full timestamp', () =>
       Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2020-06-15'))),
-    ),
-    wire('date-only-local', 'an xsd:date given as a local midnight asks for the day before', () =>
-      Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-02-29T00:00:00+02:00'))),
     ),
     wire('node', 'a node', () => Person.select((p) => p.name).where((p) => p.bestFriend.equals(entity('p3')))),
     wire('subject', 'the subject: the empty path', () => Person.select((p) => p.name).where((p) => p.equals(entity('p1')))),

@@ -14,21 +14,6 @@
       "reference": true
     },
     {
-      "id": "results.writes/create-local-day",
-      "title": "a day given as a local time: the instant comes back, the store keeps the day before",
-      "query": "values.dates/date-only-local",
-      "answer": "{\"id\":\"linked://tmp/entities/m3\",\"joinedOn\":{\"__dt\":\"2024-12-30T22:00:00.000Z\"}}",
-      "value": {
-        "id": "linked://tmp/entities/m3",
-        "joinedOn": {
-          "@type": "xsd:dateTime",
-          "@value": "2024-12-30T22:00:00.000Z"
-        }
-      },
-      "reference": true,
-      "note": "Stored is `\"2024-12-30\"^^xsd:date`."
-    },
-    {
       "id": "results.writes/create-prefixed",
       "title": "nested nodes, and ids as they were written",
       "query": "create/prefixed-ids",

@@ -11,6 +11,7 @@ export interface CaseDefinition {
   title: string;
   run: () => unknown;
   note?: string;
+  untyped?: true;
 }
 
 export interface FeatureDefinition {
@@ -38,6 +39,9 @@ export const wire = (id: string, title: string, run: () => unknown, note?: strin
   run,
   note,
 });
+
+/** The same call, which a library of a typed language may leave out: only a value without a type of its own can be given so. */
+export const untyped = (definition: CaseDefinition): CaseDefinition => ({...definition, untyped: true});
 
 /** A terminal call (`.exists()`, `.count()`, `.exec()`): the expected output is the envelope it sends. */
 export const sent = (id: string, title: string, run: () => PromiseLike<unknown>, note?: string): CaseDefinition => ({

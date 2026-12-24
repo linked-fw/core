@@ -136,7 +136,7 @@ Registering for this layer:
 | `sync` | `sync` (`ontologies` or `shapes`), the registrations (`ontologies` with their files, `registered` shapes), `targets` (the graph modes), `stores` with what they hold, `routed` and `goesTo`, and `runs`, one after the other: `options`, `exchanges` (`store` when routed; `answer` or `fails`), `result` or `error`, `warnings` |
 | `catalogs` | `catalogs` by name, `pinned` shapes with a store of their own, and `steps`: `in` which catalog (none: the registry), what to `do` (`shapes`, `shape` and `active` look into it, `decode` reads JSON, `with` another catalog), `then` what happens later and where, and `value` (of `shape`: each label with the property it stands for, that of the nearest shape), `wire`, `store` or `error` |
 
-- **`untyped: true`**: only a language without types can write this call (a text where a list belongs, a missing argument). A library may leave such a case out by this flag, without a reason of its own.
+- **`untyped: true`**: only a language without types can write this call (a text where a list belongs, a missing argument, a time of day for an `xsd:date`). A library may leave such a case out by this flag, without a reason of its own.
 - **Placeholders**: `{base}` is the address of the test server, `{closed}` an address where nothing listens, `{token}` a random token of lowercase letters and digits, the same within a run.
 - **Headers**: names are in small letters. A request must have those that are stated, with these values. Of the headers listed in `store.json`, one that is not stated must not be sent. Others are free.
 - A message that depends on the platform is recorded as `messageStart` only.

@@ -24,6 +24,8 @@ export interface CaseResult {
   undecodable?: string;
   error?: {name: string; message: string; when: 'build' | 'serialize' | 'send'};
   note?: string;
+  /** A library may leave the case out. */
+  untyped?: true;
 }
 
 type Json = Record<string, unknown>;
@@ -117,6 +119,7 @@ export async function runCase(id: string, definition: CaseDefinition, ts: string
       result.undecodable = (error as Error).message;
     }
     if (definition.note) result.note = definition.note;
+    if (definition.untyped) result.untyped = true;
     return result;
   } finally {
     for (const name of CONTEXT_NAMES) setQueryContext(name, null);

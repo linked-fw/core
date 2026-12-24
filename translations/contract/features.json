@@ -618,7 +618,6 @@
         "where.equals/boolean-false",
         "where.equals/date-time",
         "where.equals/date",
-        "where.equals/date-only-local",
         "where.equals/node",
         "where.equals/subject",
         "where.equals/nested",
@@ -1167,7 +1166,6 @@
         "values.dates/early-year",
         "values.dates/date-only-datatype",
         "values.dates/date-only-with-time",
-        "values.dates/date-only-local",
         "values.dates/time"
       ]
     },
@@ -2326,7 +2324,6 @@
         "results.rows/for-all-no-match",
         "results.rows/one",
         "results.rows/none",
-        "results.rows/local-day",
         "results.rows/sorted"
       ]
     },
@@ -2386,7 +2383,6 @@
       "title": "What a write answers",
       "cases": [
         "results.writes/create",
-        "results.writes/create-local-day",
         "results.writes/create-prefixed",
         "results.writes/update",
         "results.writes/update-date",
