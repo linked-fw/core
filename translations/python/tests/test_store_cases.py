@@ -185,7 +185,8 @@ class Play:
         # The same words, but for the name of the class before them.
         message = error.get("message", "").removeprefix("RemoteDataset: ")
         is_unknown = isinstance(found, DatasetError) and found.outcome_unknown
-        assert is_unknown or step.get("library") != "unknown"
+        # What becomes of a commit is in the case, not in the error of the store.
+        assert is_unknown is (step.get("library") == "unknown")
         if "http" in message and "This dataset" not in message and "without a tr" not in message:
             assert str(found) == message + "; it may have been carried out" * is_unknown
         start = error.get("messageStart", "").removeprefix("RemoteDataset: ")

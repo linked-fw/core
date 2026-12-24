@@ -7,7 +7,7 @@ from typing import Any
 
 from fixtures.field_notes import Article, Route, Section, Topic
 from fixtures.inventory import Part
-from fixtures.shapes_layer import SHAPES, Crate, SubTopic, Trail
+from fixtures.shapes_layer import SHAPES, Crate, NativeTypes, SubTopic, Trail
 from linked import (
     Node,
     PropertyInfo,
@@ -32,7 +32,7 @@ cases(
     {
         name_of(shape): lambda shape=shape: shapes_to_turtle([shape], prefixes=FIELD)
         for shape in SHAPES
-        if shape not in (Article.__base__, Route)
+        if shape not in (Article.__base__, NativeTypes, Route)
     }
     | {"Entry": lambda: shapes_to_turtle([Article.__base__], prefixes=FIELD)},  # type: ignore[list-item]
 )

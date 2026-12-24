@@ -118,7 +118,9 @@ class Play:
             else:
                 result = action(step)
                 if "value" in step:
-                    assert result == step["value"]
+                    # Many nodes are a list here, also when the query waits for a context.
+                    waits = any("unset" in call for call in step["sent"])
+                    assert result == ([] if waits else step["value"])
         assert not self.expected
         # A warning of the case is one here, though in other words.
         assert not step.get("warnings") or warned

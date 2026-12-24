@@ -120,6 +120,12 @@ def by_hobby() -> Select[Any, Any]:
     return Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()})
 
 
+def by_real() -> GroupedSelect:
+    return Person.select(lambda p: {"real": p.is_real_person, "last": p.birth_date.max()}).group_by(
+        "real"
+    )
+
+
 def last_birth() -> Select[Any, Any]:
     return Person.select(lambda p: {"hobby": p.hobby, "last": p.birth_date.max()})
 
@@ -134,6 +140,32 @@ cases(
         "count": lambda: Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()}).group_by(
             "hobby"
         ),
+        "missing-values": lambda: Person.select(
+            lambda p: {
+                "real": p.is_real_person,
+                "n": Expr.count(),
+                "first": p.birth_date.min(),
+                "last": p.birth_date.max(),
+                "hobbies": p.hobby.count_distinct(),
+                "nicks": p.nick_names.size(),
+            }
+        ).group_by("real"),
+        "two-paths": lambda: Person.select(
+            lambda p: {
+                "kind": p.types(),
+                "n": Expr.count(),
+                "friends": p.friends.size(),
+                "nicks": p.nick_names.size(),
+                "hobbies": p.hobby.count_distinct(),
+                "last": p.birth_date.max(),
+            }
+        ).group_by("kind"),
+        "having-missing": lambda: by_real().having("last", lambda last: last.gt(date(1980, 1, 1))),
+        "having-missing-not": lambda: by_real().having(
+            "last", lambda last: last.gt(date(1987, 1, 1)).not_()
+        ),
+        "order-missing": lambda: by_real().order_by("last"),
+        "order-missing-descending": lambda: by_real().order_by("last", "DESC"),
         "two-keys": lambda: Person.select(
             lambda p: {"hobby": p.hobby, "real": p.is_real_person, "n": Expr.count()}
         ).group_by("real", "hobby"),

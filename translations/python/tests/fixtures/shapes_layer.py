@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -116,6 +116,18 @@ class Patterns(Shape, target_class=field.Patterns):
         path=field.lineEndEscaped, pattern="a\\\nb\\\\\n"
     )
     empty: Many[str] = literal_property(path=field.empty, pattern="")
+
+
+class NativeTypes(Shape, target_class=field.NativeTypes):
+    whole: One[int] = literal_property(path=field.whole)
+    wholes: Many[int] = literal_property(path=field.wholes)
+    binary: One[float] = literal_property(path=field.binary)
+    exact: One[Decimal] = literal_property(path=field.exact)
+    flag: One[bool] = literal_property(path=field.flag)
+    day: One[date] = literal_property(path=field.day)
+    moment: One[datetime] = literal_property(path=field.moment)
+    text: One[str] = literal_property(path=field.text)
+    named: One[int] = literal_property(path=field.named, datatype=xsd.long)
 
 
 class Unsealed(Shape, target_class=field.Unsealed):
@@ -281,6 +293,7 @@ ALL: dict[str, type[Shape]] = {
         *(SubTopic, IndexCard, Trail, Specimen, Crate),
         *(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank),
         Translated,
+        NativeTypes,
     )
 }
 #: The shapes that cases have one by one.

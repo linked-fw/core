@@ -219,6 +219,9 @@ cases(
                 lambda p: p.name.equals(get_query_context("user", Employee).name)
             )
         ),
+        "update-computed": lambda: as_user(
+            lambda: Person.update(lambda p: {"name": person().name.ucase()}).for_(entity.p1)
+        ),
         "path-argument": lambda: as_user(
             lambda: Article.select(lambda p: p.title).where(
                 lambda p: p.title.contains(person().name)
