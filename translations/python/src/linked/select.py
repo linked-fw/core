@@ -490,5 +490,10 @@ def _sort_key(key: object, node: Relation, descending: bool) -> m.SortKey:
                 "order_by() cannot sort by an aggregate (.size(), .min(), .max(), "
                 ".count_distinct()); group first, then sort the groups"
             )
+        if isinstance(expression, m.ContextRef):
+            raise QueryError(
+                f"order_by() cannot sort by {expression.path or 'the node'} of a context, which is "
+                "the same for every node"
+            )
         return m.SortKey(expression, descending)
     raise QueryError(f"order_by() sorts by properties and expressions of p, got {brief(key)}")

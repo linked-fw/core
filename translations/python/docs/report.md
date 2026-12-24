@@ -173,7 +173,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 | An update of many nodes gives `None` | Core gives a node with an empty id. |
 | After `change()` the attribute of the relation is an error, and `person["knows"]` is what was added and removed | The attribute is typed as a sequence of what the relation holds, which is not known. |
 | A node that was read as another shape is refused in a relation | `Person.create(knows=[dog])` is a mistake. A node read as something more general is taken, and so is `Node(iri)`. |
-| Awaited queries run in threads of the library, not in those of asyncio | In those another request may have left its user in a `threading.local`, which `headers` would read. |
+| An awaited query runs in a new thread, not in one that asyncio has used before | In those another request may have left its user in a `threading.local`, which `headers` would read. |
 | `await query.exec_async(tx)` | `await query` has no place for a transaction, and `exec(tx)` would hold up the event loop. |
 | A select through a `RemoteDataset` that waits for a context gives `None` for one node, and `[]` for several | Core gives null for both. A list is what the caller has a type for. |
 | `count()`, `exists()` and `group_by()` after `in_transaction()` are refused | They make another query, and whether it is of the transaction would not show. |

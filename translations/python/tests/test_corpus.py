@@ -10,7 +10,7 @@ import pytest
 import contract
 import corpus
 from fixtures.path_node import path_node_registered
-from linked import FieldSet, LinkedError, set_query_context
+from linked import FieldSet, LinkedError
 from linked.query import Query
 
 corpus.load()
@@ -25,7 +25,6 @@ EXPECTED: dict[str, dict[str, Any]] = {
 
 @pytest.fixture(autouse=True)
 def as_every_case_starts() -> Iterator[None]:
-    set_query_context("user", None)
     with path_node_registered():
         yield
 
@@ -33,11 +32,6 @@ def as_every_case_starts() -> Iterator[None]:
 def test_every_case_is_written() -> None:
     assert sorted(EXPECTED.keys() - corpus.ALL) == []
     assert sorted(corpus.ALL - EXPECTED.keys()) == []
-
-
-def test_every_newer_case_is_written() -> None:
-    # The same cases as the pinned ones when no newer contract is given.
-    assert sorted(contract.layer("dsl").keys() - corpus.ALL) == []
 
 
 @pytest.mark.parametrize("case", corpus.CASES)

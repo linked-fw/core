@@ -45,6 +45,10 @@ QUERIES: dict[str, tuple[Callable[[], Any], str]] = {
     "a string for a node": (lambda: p.best_friend.equals("x"), r"write Node\('x'\)"),
     "a node question of a set": (lambda: p.friends.is_defined(), r"is_defined\(\) .*\.some\(\)"),
     "one of, of a set": (lambda: p.friends.one_of([entity.p1]), r"one_of\(\) has no single answer"),
+    "a sort by a context": (
+        lambda: Person.select().order_by(lambda p: get_query_context("user", Person).name),
+        "same for every node",
+    ),
     "a string as a list": (lambda: p.name.one_of("Moa"), "takes a list of values"),
     "an order of a set": (lambda: m.scores > 1, "holds several values"),
     "a method of a set": (lambda: p.nick_names.ucase(), r"has no \.ucase"),

@@ -11,7 +11,6 @@ from contextlib import AbstractContextManager, nullcontext
 from contextvars import Context, ContextVar, copy_context
 from pathlib import Path
 from typing import Any, NamedTuple, TypeVar
-from weakref import WeakKeyDictionary
 
 ResultT = TypeVar("ResultT")
 
@@ -50,16 +49,15 @@ def warn(message: str) -> None:
     )
 
 
-#: Threads that only do this library's work. In those of asyncio other code may have left the
-#: `threading.local` of another user, which a hook such as `headers` would read.
-_threads: WeakKeyDictionary[asyncio.AbstractEventLoop, ThreadPoolExecutor] = WeakKeyDictionary()
-
-
 def _start(function: Callable[[], ResultT], context: Context) -> asyncio.Future[ResultT]:
-    loop = asyncio.get_running_loop()
-    if loop not in _threads:
-        _threads[loop] = ThreadPoolExecutor(thread_name_prefix="linked")
-    return loop.run_in_executor(_threads[loop], context.run, function)
+    def in_new_thread() -> ResultT:
+        # The threads of asyncio are used again, and may still have the `threading.local` of another
+        # user, which a hook such as `headers` would read.
+        with ThreadPoolExecutor(1, thread_name_prefix="linked") as thread:
+            return thread.submit(context.run, function).result()
+
+    # In its executor, as `asyncio.run()` waits for that one before it ends.
+    return asyncio.get_running_loop().run_in_executor(None, in_new_thread)
 
 
 def _context_of(caller: _Caller) -> Context:
