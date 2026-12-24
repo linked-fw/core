@@ -133,8 +133,8 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 | Run | Tests |
 | --- | --- |
-| Pinned contract 1.10.4 | 1988 passed; the cases of the new layers are skipped |
-| The newer contract, with the cases of the new layers | 2428 passed, 1 failed (see the open points) |
+| Pinned contract 1.10.4 | 1989 passed; the cases of the new layers are skipped |
+| The newer contract, with the cases of the new layers | 2429 passed, 1 failed (see the open points) |
 
 | Cases of contract 1.10.4 | Count |
 | --- | --- |
