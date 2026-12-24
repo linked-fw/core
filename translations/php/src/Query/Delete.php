@@ -49,30 +49,30 @@ class Delete extends Query
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape<T>                      $shape    a shape class, or a shape found with {@see Shapes}
-     * @param NodeReference|ContextNode<covariant Shape>|string ...$nodes
+     * @param class-string<T>|NodeShape<T>                                                                              $shape a shape class, or a shape found with {@see Shapes}; the IRI of one will do as well
+     * @param NodeReference|ContextNode<covariant Shape>|string|list<NodeReference|ContextNode<covariant Shape>|string> $nodes
      *
      * @return self<T, DeleteResult>
      */
-    public static function of(string|NodeShape $shape, NodeReference|ContextNode|string ...$nodes): self
+    public static function of(string|NodeShape $shape, NodeReference|ContextNode|string|array $nodes = []): self
     {
         /** @var self<T, DeleteResult> $delete */
         $delete = new self(Members::shape($shape));
 
-        return $delete->nodes(...$nodes);
+        return $delete->nodes($nodes);
     }
 
     /**
-     * These nodes.
+     * This node, or these.
      *
-     * @param NodeReference|ContextNode<covariant Shape>|string ...$nodes
+     * @param NodeReference|ContextNode<covariant Shape>|string|list<NodeReference|ContextNode<covariant Shape>|string> $nodes
      */
-    public function nodes(NodeReference|ContextNode|string ...$nodes): static
+    public function nodes(NodeReference|ContextNode|string|array $nodes): static
     {
         $this->refuseBoth($this->where !== null);
         $this->refuseSecond();
         $next = clone $this;
-        $next->ids = array_map(Ids::toDelete(...), array_values($nodes));
+        $next->ids = array_map(Ids::toDelete(...), \is_array($nodes) ? $nodes : [$nodes]);
 
         return $next;
     }
@@ -126,7 +126,7 @@ class Delete extends Query
     public function exec(Dataset|Transaction|null $to = null): DeleteResult|GraphResult
     {
         // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
-        return DeleteResult::of($this->send($to));
+        return DeleteResult::of($this->send($to), $this->ids === [] ? null : array_map(static fn(NodeId|ContextId $node) => $node instanceof NodeId ? $node->id : QueryContext::idOf($node->name) ?? $node->name, $this->ids));
     }
 
     public function shape(): ?NodeShape
@@ -161,7 +161,7 @@ class Delete extends Query
     private function refuseSecond(): void
     {
         if ($this->ids !== [] || $this->isAll) {
-            throw new QueryException('This query already says which nodes to delete; a second time would replace that. Name all of them at once: delete($a, $b).');
+            throw new QueryException('This query already says which nodes to delete; a second time would replace that. Name all of them at once: delete([$a, $b]).');
         }
     }
 

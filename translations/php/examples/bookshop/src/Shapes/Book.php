@@ -13,7 +13,7 @@ use Linked\Ontology\Xsd;
 use Linked\Shape;
 
 #[LinkedShape(targetClass: Shop::Book, description: 'A book the shop sells')]
-final class Book extends Shape
+class Book extends Shape
 {
     /** The type says that there is one, and that it is required. */
     #[LiteralProperty(path: Shop::title, minLength: 1, maxLength: 120)]

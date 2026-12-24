@@ -17,6 +17,7 @@ enum Shop: string implements Term
     public const NS = 'https://bookshop.example/ont/';
 
     // Classes
+    case AudioBook = self::NS . 'AudioBook';
     case Author = self::NS . 'Author';
     case Book = self::NS . 'Book';
     case Chapter = self::NS . 'Chapter';
@@ -29,11 +30,13 @@ enum Shop: string implements Term
     case email = self::NS . 'email';
     case genre = self::NS . 'genre';
     case isbn = self::NS . 'isbn';
+    case minutes = self::NS . 'minutes';
     case name = self::NS . 'name';
     case pages = self::NS . 'pages';
     case price = self::NS . 'price';
     case published = self::NS . 'published';
     case title = self::NS . 'title';
+    case tracks = self::NS . 'tracks';
     case website = self::NS . 'website';
     case wishes = self::NS . 'wishes';
 

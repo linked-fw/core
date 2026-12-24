@@ -69,7 +69,7 @@ final class RowShape
     public function read(mixed $answer, string $where = ''): Row
     {
         if (!\is_array($answer) || array_is_list($answer) && $answer !== []) {
-            throw Values::misfit($answer, 'a node', $where === '' ? 'the answer' : rtrim($where, '.'));
+            throw Values::misfit($answer, 'a node', rtrim($where, '.'));
         }
         $id = $answer['id'] ?? null;
 
@@ -79,7 +79,12 @@ final class RowShape
     /** One row of a grouped select. */
     public function readGroup(mixed $answer): Row
     {
-        return \is_array($answer) ? $this->fill($answer, '', []) : throw Values::misfit($answer, 'a row', 'the answer');
+        if ($answer instanceof \stdClass) {
+            // Without a value for any of its fields.
+            $answer = (array) $answer;
+        }
+
+        return \is_array($answer) ? $this->fill($answer, '', []) : throw Values::misfit($answer, 'a row', '');
     }
 
     /**

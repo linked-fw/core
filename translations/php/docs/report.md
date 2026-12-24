@@ -23,6 +23,7 @@ enum Shop: string implements Term
     public const NS = 'https://bookshop.example/ont/';
 
     // Classes
+    case AudioBook = self::NS . 'AudioBook';
     case Author = self::NS . 'Author';
     case Book = self::NS . 'Book';
 ```
@@ -32,7 +33,7 @@ A shape is a class. Its types and attributes say what its nodes look like and wh
 ```php
 // examples/bookshop/src/Shapes/Book.php
 #[LinkedShape(targetClass: Shop::Book, description: 'A book the shop sells')]
-final class Book extends Shape
+class Book extends Shape
 {
     /** The type says that there is one, and that it is required. */
     #[LiteralProperty(path: Shop::title, minLength: 1, maxLength: 120)]
@@ -74,7 +75,7 @@ Shapes::discover(__DIR__ . '/src/Shapes', namespace: 'Bookshop\Shapes');
 // Where it is kept: books and authors in one store, customers in another.
 $stores = DatasetsConfig::fromFile(__DIR__ . '/datasets.json')->loadStores();
 LinkedStorage::setDefaultDataset($stores['books']);
-LinkedStorage::setDatasetForShapes($stores['customers'], Customer::class);
+LinkedStorage::setDatasetForShapes($stores['customers'], [Customer::class]);
 ```
 
 A query is a chain of closures. Its answer has the fields that were selected, with their types:
@@ -182,7 +183,6 @@ PHP 8.2 or later; no dependencies.
 
 ### Where it differs from core
 
-- **A second `where()` adds a condition**, on selects, updates and deletes. In core it replaces the first.
 - **It refuses where core loses something without a word**: a target and a filter on one update or delete, a filter that core drops, a node or a count in a place where core writes `{}` or only its path, a step after `inTransaction()`. All of them are listed under "Refused here only".
 - **It writes a few queries that core's builder cannot.** They are listed under "Beyond core"; core reads each of them and writes the same JSON again.
 - **`exec()` waits for the answer**, as PHP does. There are no live queries.
@@ -208,12 +208,16 @@ The five queries of the example were read by core, which wrote the same JSON aga
 
 Cases that are not in the contract were written in TypeScript and in PHP and compared:
 
-- 307 queries and shapes made for a review, with shapes that no fixture has: 226 give the same, 51 are refused by both, 23 are beyond core and 6 are refused here only. One differs, because it has two `where()`.
+- 307 queries and shapes made for a review, with shapes that no fixture has: 226 give the same, 51 are refused by both, 23 are beyond core and 6 are refused here only. One differs, because core then kept only the last of two `where()`.
 - 128 queries on contexts, casts, filters and the arguments of every kind of method: nothing but equal results, queries beyond core and refusals from the list below.
 - 114 more queries that combine features, and 5 difficult shapes with their hashes, Turtle and syncs: the same, but for the order of the built-in shapes, which in core follows the order in which its modules load; PHP has that of the contract.
 - 96 more on boolean properties alone, casts and counts in computed values, filters before a count and steps in a transaction: equal results, refusals, or queries from the list beyond core.
 - 106 more on contexts that change while a query is written, on properties of which only the node kind is known, on `having()` and on casts before an empty selection: the same.
 - 410,000 generated patterns, half of the later 200,000 with the flag `u`, each against texts, in Node and in PHP: what is stored is always the same, and what matches is the same but for the differences under "Limits".
+
+### What a data server does not take
+
+The README says it where one reads how to write: a create with an IRI of one's own is answered with 403, an update of a node that is not there gives a row all the same, a change of many nodes does not say how many, and a write or a commit without an answer has an unknown outcome.
 
 ## Details
 
@@ -255,7 +259,7 @@ Core's builder fails on these or has no way to say them. Core's own reader takes
 
 ### Refused here only
 
-Core writes something for each of these, but not what was asked. The message says what to write instead.
+Core writes something for each of these, but not what was asked. The message says what to write instead. Two of them are in cases of the contract, `where.quantifiers/outer-path` and `select.inline-filter/count`, so `toJson()` writes those as core does, and they are refused when they are sent.
 
 | Query | What core writes |
 | --- | --- |
@@ -265,7 +269,7 @@ Core writes something for each of these, but not what was asked. The message say
 | Two computed fields, or one path with and without a filter, put together with `add()` or `merge()` | the first |
 | A relation or a node as the argument of a computed value, `Expr.concat(p.bestFriend, 'x')` | `{}` |
 | A count as an argument, `m.count.gt(p.scores.size())` | the path, which compares with the values |
-| A count further on than a filter, `friends.where(…).friends.size()`; a filter right before the count is written, as the contract has it | the count without the filter |
+| A count of what a filter leaves, `friends.where(…).size()`, or of what comes after it | the count without the filter |
 | Arithmetic with a count that goes through a cast, `pets.as(Dog).size().plus(1)` | the path without its cast |
 | A step after `inTransaction()`, or `toCount()` and the like | the query without its transaction (only `groupBy()` keeps it) |
 | An empty name for a field | the field without a name |
@@ -275,7 +279,7 @@ Core writes something for each of these, but not what was asked. The message say
 | `orderBy()` on a sub-select by a property further on, or by a filtered one | the last name of the path |
 | `oneOf(['x'])` on a relation, and `having()` with a literal on a key that is one | a literal, which no node is; core's `equals('x')` is refused too |
 | A context without a value in `forAll()`, or in `remove` when the query is written as JSON | `null`; in `forAll()` its id, when it has a value by then |
-| A property of the outer node in `some`, `every` or `none`, in the condition of an update or a delete (a select writes it, as `where.quantifiers/outer-path` has it) | the property of the related node, which changes other nodes |
+| A property of the outer node in `some`, `every`, `none`, or in the condition, the fields or the order of related nodes | the property of the related node |
 | The outer node in `oneOf()` inside such a condition | the related node itself |
 | Two different fields with one name, of which one was given it | both |
 | A negative `limit` or `offset` | the number, which a store refuses |
@@ -309,7 +313,7 @@ Core writes something for each of these, but not what was asked. The message say
 | 3 | Shapes | Where a shape's IRI comes from | A package registered for a namespace, or named on the shape | Always written out | Matches core's packages |
 | 4 | Select | List and map are one type | A list has no names, string keys are names, a mix is refused | Name the rest `0`, `1` | A field called `0` is never meant |
 | 5 | Select | Closure or strings | Closures only. Names from outside go through `FieldSet` and `$node->{$name}` | Also `where('age', '>=', 18)` | One form, that of core; PHPStan and editors know what is in it |
-| 6 | Conditions | `where()` twice | Adds; there is no `andWhere()`, and no `orWhere()` | Replace, as in core | The rule for every translation. After two conditions, an `orWhere()` could mean two things; `->or(…)` inside the closure means one |
+| 6 | Conditions | `where()` twice | Adds; there is no `andWhere()`, and no `orWhere()` | Replace the first | The rule for every translation. After two conditions, an `orWhere()` could mean two things; `->or(…)` inside the closure means one |
 | 7 | Conditions | Quantifiers come first on the wire | Written in either order, in `and()`, `or()` and a second `where()` | Refuse the other order | The rule for every translation; the meaning is the same |
 | 8 | Conditions | A string where a node is meant | A string is a literal, a node is `Node`; `for()` and `delete()` take both | Guess from the prefix | A guess would write another query without a word |
 | 9 | Ids | Prefixed names | Expanded where core expands them. A new node, a graph or a term of a triple is written as given; `Node::of('ex:moa')` expands | Expand everywhere | The same bytes as core for the same text |
@@ -329,7 +333,7 @@ Core writes something for each of these, but not what was asked. The message say
 | 23 | Sync | The answers to writes | Not read | Decode them like others | A store may answer a write with anything |
 | 24 | Sync | Shapes of one's own as data | `Shacl\NodeShape::node([…])`, with the labels of the metamodel | A second form with the names of the metadata | One vocabulary for what is stored |
 | 25 | Contexts | When a context is read | As the contract has it: in `for()` and `forAll()` at the call, where `for()` keeps the name when there is no value; in `remove` when the query is written as JSON | All at the call | The same bytes as core, also when the context changes in between |
-| 26 | Contexts | They are static, and a worker lives long | `QueryContext::with([…], fn)`, and `clear()` | A context object to pass along | A query needs none anywhere; the README warns of workers and coroutines |
+| 26 | Contexts | They are static, and a worker lives long | `QueryContext::with('user', $user, Person::class, fn)`, and `clear()` | A context object to pass along | A query needs none anywhere; the README warns of workers and coroutines |
 | 27 | Mutations | A second target: `for(a)->for(b)`, `for(a)->forAll()`, `delete(a)->all()` | Refused, as in the other translations. The cases `update/last-target-wins`, `update.bulk/one-after-one`, `/all-after-one` and `/one-after-where` are met by the query that results | The last one counts, as in core | Forgetting a target can change every node |
 | 28 | Fields | Names that are whole numbers | Written first, in ascending order, as JavaScript does | Refuse | The same bytes for the same names |
 | 29 | Shapes | What a `pattern` means | What it means in JavaScript, translated for PCRE | PCRE's own meaning | Data that core takes must not be refused here |
@@ -381,6 +385,15 @@ Core writes something for each of these, but not what was asked. The message say
 | 75 | Syncs | `dropOrphans` with only the built-in shapes registered | Refused | Drop all | The same rule as for `ShapeSync` |
 | 76 | Syncs | Text of a package from a file it was built with (`turtleFor`) | Always made from the shapes | Take it from the caller | No PHP package is built with one, and the text is the same |
 | 77 | Syncs | A data server that refuses a shape by itself | A `ShapeException` that names the sync to use, with the error of the server | The error of the server alone | "keepIncoming" says nothing to who did not write it |
+| 78 | Dates | The day of an `xsd:date` | The day and the time on the clock of the value's own zone, written as if in UTC; read back as that day | Convert to UTC; cut off the time | A day must not move with the zone of the server. The contract says that a time of day is never cut off |
+| 79 | Data server | Connections | A new one for each request | Keep them open | curl sends a request again when an open one turns out to be closed, and a write would be done twice |
+| 80 | Data server | A write or a commit without an answer | `outcomeUnknown` on the exception, `TransactionState::Unknown` | Call it failed, or rolled back | Nobody knows it, and who repeats it may do it twice |
+| 81 | Queries | A query that was never sent | Reading a field, `json_encode()` and a loop throw; PHPStan reports a query that is a statement of its own | Send it when it is read | Sending has to be visible |
+| 82 | Queries | What the JSON cannot say but a case of the contract has | `toJson()` writes it, `exec()` refuses it | Refuse both, or send it | The bytes stay those of core, and nobody gets a wrong answer |
+| 83 | Answers | Another node than the one asked for | An error, but not for a create with a chosen IRI | Check that too | The contract has cases where a server answers a create with an IRI of its own |
+| 84 | Answers | `$count` of a change of many nodes that the server does not count | 0, and the README says so | `null` | The contract has it so |
+| 85 | Transactions | Warnings where a framework makes exceptions of them | Shown once, never thrown out of a transaction; `warnings()` has them each time | Let them be thrown | Half of the work would be done, and only the first time |
+| 86 | Example | Its servers | `server.php` in its folder, with fixed answers | Docker and a real store | One command, and nothing to install |
 
 ### Limits
 

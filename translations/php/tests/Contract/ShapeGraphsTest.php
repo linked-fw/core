@@ -84,7 +84,7 @@ final class ShapeGraphsTest extends TestCase
         Shapes::with(array_map(Fixtures::named(...), $case['registered']), function () use ($case, $stores): void {
             LinkedStorage::setDefaultDataset($stores[$case['routed']['default'] ?? ''] ?? null);
             foreach ($case['routed']['pins'] ?? [] as $name => $shapes) {
-                LinkedStorage::setDatasetForShapes($stores[$name], ...array_map(self::shape(...), $shapes));
+                LinkedStorage::setDatasetForShapes($stores[$name], array_map(self::shape(...), $shapes));
             }
             foreach ($case['runs'] as $run) {
                 $this->exchanges->expected = array_map(static fn(array $sent) => ['store' => 'main', ...$sent], $run['exchanges']);

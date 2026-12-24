@@ -39,27 +39,25 @@ final class QueryContext
     }
 
     /**
-     * Runs a function in which the names stand for these nodes, and puts back what there was before.
+     * Runs a function in which a name stands for a node, as after {@see set()}, and puts back what there was before.
      *
      * ```php
-     * QueryContext::with(['user' => [$user, Person::class]], fn () => $kernel->handle($request));
+     * QueryContext::with('user', $user, Person::class, fn() => $kernel->handle($request));
      * ```
      *
      * @template T
      *
-     * @param array<string, NodeReference|string|array{NodeReference|string, class-string<Shape>|NodeShape}> $nodes by name; as a pair, with
-     *                                                                                                              what the node is
-     * @param \Closure(): T                                                                                  $run
+     * @param NodeReference|string               $node  a string is the IRI, exactly as given
+     * @param class-string<Shape>|NodeShape|null $shape what the node is, to read its properties in queries; null when none are read
+     * @param \Closure(): T                      $run
      *
      * @return T
      */
-    public static function with(array $nodes, \Closure $run): mixed
+    public static function with(string $name, NodeReference|string $node, string|NodeShape|null $shape, \Closure $run): mixed
     {
         $before = self::$nodes;
         try {
-            foreach ($nodes as $name => $node) {
-                self::set((string) $name, ...\is_array($node) ? $node : [$node]);
-            }
+            self::set($name, $node, $shape);
 
             return $run();
         } finally {

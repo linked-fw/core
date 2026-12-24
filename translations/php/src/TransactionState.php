@@ -11,4 +11,6 @@ enum TransactionState: string
     case RolledBack = 'rolledBack';
     /** Committed in some datasets, and not in others. */
     case Failed = 'failed';
+    /** The commit was sent and not answered: what the transaction wrote is there, or it is not. */
+    case Unknown = 'unknown';
 }

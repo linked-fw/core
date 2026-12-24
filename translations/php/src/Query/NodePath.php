@@ -79,7 +79,7 @@ abstract class NodePath implements Operand, Selectable
      */
     public function select(\Closure|FieldSet $fields): SubSelect
     {
-        return new SubSelect($this->queryPath, new Selection($this->queryShape, Fields::from($fields, $this->queryShape)));
+        return new SubSelect($this->queryPath, new Selection($this->queryShape, Fields::ofRelated($fields, $this->queryShape, $this->method('select'))));
     }
 
     /**

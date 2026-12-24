@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Result;
 
 use Linked\Meta\NodeShape;
+use Linked\Model\NodeId;
 use Linked\Model\SelectQuery;
 use Linked\Shape;
 
@@ -19,11 +20,15 @@ final class RowReader
     public static function select(SelectQuery $query, mixed $answer): Row|array|null
     {
         $shape = RowShape::of($query->shape, [...($query->fields ?? []), ...$query->preloads]);
-        if ($query->isOne) {
-            return $answer === null ? null : $shape->read($answer);
-        }
+        $asked = array_map(static fn(NodeId $node) => $node->id, $query->subject instanceof NodeId ? [$query->subject] : $query->subjects);
+        $read = static function (mixed $row) use ($shape, $asked): Row {
+            $row = $shape->read($row);
+            $asked === [] || Values::asked($asked, $row, 'id');
 
-        return array_map(static fn(mixed $row) => $shape->read($row), self::rows($answer));
+            return $row;
+        };
+
+        return $query->isOne ? ($answer === null ? null : $read($answer)) : array_map($read, self::rows($answer));
     }
 
     /** @return list<Row<Shape>> */
@@ -38,13 +43,17 @@ final class RowReader
      * @template TShape of Shape
      *
      * @param NodeShape<TShape> $shape
+     * @param string|null       $asked the node the query named
      *
      * @return Row<TShape>
      */
-    public static function written(NodeShape $shape, mixed $answer): Row
+    public static function written(NodeShape $shape, mixed $answer, ?string $asked): Row
     {
+        $row = self::ofWritten($shape, $answer, '');
+        $asked === null || Values::asked([$asked], $row, 'id');
+
         /** @var Row<TShape> */
-        return self::ofWritten($shape, $answer, '');
+        return $row;
     }
 
     /** The node of a mutation, or one that was made with it. It has what the answer has, under the names of the shape. */
@@ -67,6 +76,6 @@ final class RowReader
     /** @return list<mixed> */
     private static function rows(mixed $answer): array
     {
-        return \is_array($answer) && array_is_list($answer) ? $answer : throw Values::misfit($answer, 'a list of rows', 'the answer');
+        return \is_array($answer) && array_is_list($answer) ? $answer : throw Values::misfit($answer, 'a list of rows', '');
     }
 }

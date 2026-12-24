@@ -40,7 +40,7 @@ class Create extends Query
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}
+     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}; the IRI of one will do as well
      *
      * @return self<T, Row<T>>
      */
@@ -85,7 +85,7 @@ class Create extends Query
     public function exec(Dataset|Transaction|null $to = null): Row|GraphResult
     {
         // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
-        return RowReader::written($this->shape, $this->send($to));
+        return RowReader::written($this->shape, $this->send($to), null);
     }
 
     public function shape(): ?NodeShape

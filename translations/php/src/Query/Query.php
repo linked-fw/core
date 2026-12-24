@@ -19,7 +19,7 @@ use Linked\Transaction;
  *
  * @implements \IteratorAggregate<never, never>
  */
-abstract class Query implements \IteratorAggregate
+abstract class Query implements \IteratorAggregate, \JsonSerializable
 {
     use ExplainsMistakes;
 
@@ -50,6 +50,23 @@ abstract class Query implements \IteratorAggregate
         $query->transaction = $id;
 
         return $query;
+    }
+
+    /** A query is not its answer: in the response of a web application it would be an empty one. */
+    final public function jsonSerialize(): never
+    {
+        throw new QueryException('This is a query, not its answer. Send it first: ->exec(). For its own JSON, use ->toJson().');
+    }
+
+    public function __get(string $name): never
+    {
+        throw new QueryException(\sprintf('This is a query, not its answer, so it has no "%s". Send it first: ->exec().', $name));
+    }
+
+    /** For `$query->name ?? …`, which would pass over the mistake. */
+    public function __isset(string $name): never
+    {
+        $this->__get($name);
     }
 
     /** @internal */
@@ -106,12 +123,21 @@ abstract class Query implements \IteratorAggregate
      */
     final public function send(Dataset|Transaction|null $to): mixed
     {
+        $this->refuseWrongAnswer();
+
         return match (true) {
             $to instanceof Transaction => $to->send($this),
             $to instanceof Dataset => Dispatch::to($to, $this),
             default => LinkedStorage::send($this),
         };
     }
+
+    /**
+     * Throws for a query of which the JSON does not say what it asks.
+     *
+     * @internal
+     */
+    protected function refuseWrongAnswer(): void {}
 
     /** Another query, in the transaction that this one is in. */
     final protected function sharingTransaction(self $query): self

@@ -66,7 +66,9 @@ final class CurlTransport implements Transport
         $error = curl_error($handle);
         $status = curl_getinfo($handle, \CURLINFO_RESPONSE_CODE);
         if ($isDone === false) {
-            throw new TransportException($isTooLong ? \sprintf('the answer is longer than %d bytes', $this->maxBytes) : $error);
+            throw $isTooLong
+                ? new TransportException(\sprintf('the answer is longer than %d bytes', $this->maxBytes))
+                : new TransportException($error, wasSent: curl_getinfo($handle, \CURLINFO_PRETRANSFER_TIME) > 0, brokeOff: $status > 0);
         }
 
         return new Response($status, $answer, $reason);

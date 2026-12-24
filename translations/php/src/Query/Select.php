@@ -45,7 +45,7 @@ final class Select extends Query
      *
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape<T> $shape
+     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}; the IRI of one will do as well
      *
      * @return self<T, list<Row<T>>>
      */

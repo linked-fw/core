@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked;
 
 use Linked\Exception\QueryException;
+use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\TransactionEndedException;
 use Linked\Query\Query;
 
@@ -29,6 +30,9 @@ final class Transaction
     /** @var array<int, array{Dataset, string|null}> each dataset with the id of its transaction, if it has one */
     private array $reached = [];
 
+    /** @var list<string> */
+    private array $warnings = [];
+
     /** @internal */
     public function __construct() {}
 
@@ -43,6 +47,17 @@ final class Transaction
         return $this->failure;
     }
 
+    /**
+     * In what this one is less than a transaction. PHP gives these as warnings too, that of a dataset without
+     * transactions once; a framework that makes exceptions of warnings does not show them.
+     *
+     * @return list<string>
+     */
+    public function warnings(): array
+    {
+        return $this->warnings;
+    }
+
     public function commit(): void
     {
         $this->refuseEnded('commit it');
@@ -53,11 +68,18 @@ final class Transaction
                 $dataset->commit($id);
             } catch (\Throwable $error) {
                 $this->failure = $error;
-                $this->state = $committed === [] ? TransactionState::RolledBack : TransactionState::Failed;
-                self::rollbackIn(\array_slice($open, \count($committed)));
+                $isUnknown = $error instanceof RemoteDatasetException && $error->outcomeUnknown;
+                $this->state = match (true) {
+                    $isUnknown => TransactionState::Unknown,
+                    $committed === [] => TransactionState::RolledBack,
+                    default => TransactionState::Failed,
+                };
+                $this->rollbackIn(\array_slice($open, \count($committed) + ($isUnknown ? 1 : 0)));
 
                 throw $committed === [] ? $error : new QueryException(\sprintf(
-                    'The transaction was committed in %s and failed in %s: %s. The datasets together were not atomic.',
+                    $isUnknown
+                        ? 'The transaction was committed in %s, and it is not known whether it was in %s: %s. The datasets together were not atomic.'
+                        : 'The transaction was committed in %s and failed in %s: %s. The datasets together were not atomic.',
                     implode(', ', $committed),
                     Dispatch::nameOf($dataset),
                     rtrim($error->getMessage(), '.'),
@@ -76,7 +98,7 @@ final class Transaction
         }
         $this->refuseEnded('roll it back');
         $this->state = TransactionState::RolledBack;
-        self::rollbackIn($this->open());
+        $this->rollbackIn($this->open());
     }
 
     public function begin(): never
@@ -97,7 +119,7 @@ final class Transaction
         } catch (\Throwable $error) {
             $this->failure = $error;
             $this->state = TransactionState::RolledBack;
-            self::rollbackIn($this->open());
+            $this->rollbackIn($this->open());
 
             throw $error;
         }
@@ -111,24 +133,24 @@ final class Transaction
             return $this->reached[$key][1];
         }
         $others = array_map(static fn(array $reached) => Dispatch::nameOf($reached[0]), $this->reached);
-        $id = self::holdsTransactions($dataset) ? $dataset->beginTransaction() : null;
+        $id = $this->holdsTransactions($dataset) ? $dataset->beginTransaction() : null;
         if ($id === '') {
             throw new QueryException(\sprintf('%s opened a transaction without an id.', Dispatch::nameOf($dataset)));
         }
         $this->reached[$key] = [$dataset, $id];
         if ($others !== []) {
-            trigger_error(\sprintf(
+            $this->warn(\sprintf(
                 'This transaction now reaches %s as well as %s. Each has a transaction of its own, and together they are not atomic.',
                 Dispatch::nameOf($dataset),
                 implode(', ', $others),
-            ), \E_USER_WARNING);
+            ));
         }
 
         return $id;
     }
 
     /** @phpstan-assert-if-true TransactionDataset $dataset */
-    private static function holdsTransactions(Dataset $dataset): bool
+    private function holdsTransactions(Dataset $dataset): bool
     {
         if ($dataset instanceof TransactionDataset) {
             $dataset->init();
@@ -136,11 +158,9 @@ final class Transaction
                 return true;
             }
         }
-        self::$warned ??= new \WeakMap();
-        if (!isset(self::$warned[$dataset])) {
-            self::$warned[$dataset] = true;
-            trigger_error(\sprintf('%s does not support transactions. The queries of this one run on it directly, and what they write is not atomic.', Dispatch::nameOf($dataset)), \E_USER_WARNING);
-        }
+        $warned = self::$warned ??= new \WeakMap();
+        $this->warn(\sprintf('%s does not support transactions. The queries of this one run on it directly, and what they write is not atomic.', Dispatch::nameOf($dataset)), isset($warned[$dataset]));
+        $warned[$dataset] = true;
 
         return false;
     }
@@ -159,24 +179,21 @@ final class Transaction
     }
 
     /** @param list<array{TransactionDataset, string}> $open */
-    private static function rollbackIn(array $open): void
+    private function rollbackIn(array $open): void
     {
         foreach ($open as [$dataset, $id]) {
             try {
                 $dataset->rollback($id);
             } catch (\Throwable $error) {
-                self::mention(\sprintf('%s did not roll back transaction %s, which expires there instead: %s', Dispatch::nameOf($dataset), $id, $error->getMessage()));
+                $this->warn(\sprintf('%s did not roll back transaction %s, which expires there instead: %s', Dispatch::nameOf($dataset), $id, $error->getMessage()));
             }
         }
     }
 
-    /** A warning on the way out of a failure. A handler that makes exceptions of warnings must not hide that one. */
-    private static function mention(string $warning): void
+    private function warn(string $warning, bool $isKnown = false): void
     {
-        try {
-            trigger_error($warning, \E_USER_WARNING);
-        } catch (\Throwable) {
-        }
+        $this->warnings[] = $warning;
+        $isKnown || Warnings::say($warning);
     }
 
     private function refuseEnded(string $what): void
@@ -185,6 +202,7 @@ final class Transaction
             throw new TransactionEndedException(\sprintf('This transaction %s; you cannot %s.', match (true) {
                 $this->state === TransactionState::Committed => 'was committed',
                 $this->state === TransactionState::Failed => 'failed to commit in every dataset',
+                $this->state === TransactionState::Unknown => 'ended without an answer to its commit, so it is not known whether it was committed',
                 $this->failure !== null => \sprintf('was rolled back after a failure (%s)', $this->failure->getMessage()),
                 default => 'was rolled back',
             }, $what), previous: $this->failure);

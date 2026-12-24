@@ -108,8 +108,10 @@ final class ContextTest extends TestCase
     {
         QueryContext::set('user', 'urn:outer');
         $inside = QueryContext::with(
-            ['user' => ['urn:inner', Person::class], 'team' => 'urn:team'],
-            static fn() => [QueryContext::idOf('user'), QueryContext::idOf('team'), QueryContext::get('user')->toShape()?->class],
+            'user',
+            'urn:inner',
+            Person::class,
+            static fn() => QueryContext::with('team', 'urn:team', null, static fn() => [QueryContext::idOf('user'), QueryContext::idOf('team'), QueryContext::get('user')->toShape()?->class]),
         );
 
         self::assertSame(['urn:inner', 'urn:team', Person::class], $inside);
@@ -122,7 +124,7 @@ final class ContextTest extends TestCase
     {
         $this->expectException(\DomainException::class);
         try {
-            QueryContext::with(['user' => 'urn:inner'], static function (): void {
+            QueryContext::with('user', 'urn:inner', null, static function (): void {
                 throw new \DomainException();
             });
         } finally {

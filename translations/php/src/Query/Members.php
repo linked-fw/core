@@ -72,13 +72,17 @@ final class Members
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape<T> $shape
+     * @param class-string<T>|NodeShape<T> $shape a string with a colon is the IRI of a registered shape
      *
      * @return NodeShape<T>
      */
     public static function shape(string|NodeShape $shape): NodeShape
     {
-        return \is_string($shape) ? Shapes::of($shape) : $shape;
+        return match (true) {
+            $shape instanceof NodeShape => $shape,
+            str_contains($shape, ':') => Shapes::byIri($shape),
+            default => Shapes::of($shape),
+        };
     }
 
     /**

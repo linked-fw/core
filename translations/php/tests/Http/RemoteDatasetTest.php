@@ -12,7 +12,10 @@ use Linked\Exception\ResultException;
 use Linked\Http\CurlTransport;
 use Linked\Http\Psr18Transport;
 use Linked\LinkedStorage;
+use Linked\Query\Select;
 use Linked\RemoteDataset;
+use Linked\Shapes;
+use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -57,7 +60,7 @@ final class RemoteDatasetTest extends TestCase
     {
         $metrics = new Server();
         LinkedStorage::setDefaultDataset(new RemoteDataset($this->server->url(), 'token-of-people'));
-        LinkedStorage::setDatasetForShapes(new RemoteDataset($metrics->url(), 'token-of-metrics'), Metric::class);
+        LinkedStorage::setDatasetForShapes(new RemoteDataset($metrics->url(), 'token-of-metrics'), [Metric::class]);
         $this->server->answer(['status' => 200, 'body' => '[]']);
         $metrics->answer(['status' => 200, 'body' => '4']);
 
@@ -233,7 +236,7 @@ final class RemoteDatasetTest extends TestCase
             new RemoteDataset($url);
             self::fail('It was accepted.');
         } catch (\InvalidArgumentException $error) {
-            self::assertStringNotContainsString('hidden', $error->getMessage());
+            self::assertStringNotContainsString('hidden', $error->getMessage() . print_r($error->getTrace()[0], true));
         }
     }
 
@@ -252,6 +255,80 @@ final class RemoteDatasetTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         new RemoteDataset('https://data.example.org', "a\r\nX-Admin: 1");
+    }
+
+    #[Test]
+    public function several_shapes_can_be_given_one_dataset(): void
+    {
+        LinkedStorage::setDefaultDataset(new RecordingDataset());
+        LinkedStorage::setDatasetForShapes($both = new RecordingDataset(), [Metric::class, Person::class]);
+        Metric::selectAll()->exec();
+        Select::of(Shapes::iriOf(Person::class))->exec(); // @phpstan-ignore argument.type, argument.templateType (an IRI has no class to infer)
+
+        self::assertCount(2, $both->sent);
+    }
+
+    #[Test]
+    public function what_the_headers_are_given_is_not_repeated(): void
+    {
+        $dataset = new RemoteDataset($this->server->url(), headers: static fn() => ['X-Linked-User-Token' => 'DPoP user-secret', 'DPoP' => 'proof-secret', 'X-Session' => 'session-secret']);
+        $echo = 'got DPoP user-secret, user-secret, proof-secret and session-secret';
+        $this->server->answer(['status' => 500, 'body' => json_encode(['error' => $echo, 'code' => 'session-secret'], \JSON_THROW_ON_ERROR)], ['status' => 502, 'body' => $echo]);
+        for ($i = 0; $i < 2; ++$i) {
+            try {
+                Person::selectAll()->exec($dataset);
+                self::fail('It was answered.');
+            } catch (RemoteDatasetException $error) {
+                $text = $error . $error->errorCode . $error->detail . print_r($dataset, true);
+                foreach (['user-secret', 'proof-secret', 'session-secret'] as $secret) {
+                    self::assertStringNotContainsString($secret, $text);
+                }
+                self::assertStringContainsString('got ***, ***, *** and ***', $error->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    #[DataProvider('wrongHeaders')]
+    public function a_mistake_in_the_headers_is_named_before_anything_is_sent(mixed $headers, string $says): void
+    {
+        /** @var array<string, string> $headers it is not, on purpose */
+        $dataset = new RemoteDataset($this->server->url(), headers: static fn() => $headers);
+        $this->server->answer();
+        try {
+            Person::count($dataset);
+            self::fail('It was sent.');
+        } catch (QueryException $error) {
+            self::assertStringContainsString($says, $error->getMessage());
+            self::assertStringContainsString('was not sent', $error->getMessage());
+        }
+        self::assertSame([], $this->server->requests());
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function wrongHeaders(): iterable
+    {
+        yield 'a text' => ['X-User: moa', 'it gave string'];
+        yield 'a number' => [['X-User' => 7], '"X-User" is int'];
+        yield 'no value' => [['X-User' => null], '"X-User" is null'];
+        yield 'a list' => [['X-User: moa'], '"0" is no name'];
+        yield 'a wrong name' => [['X User' => 'moa'], 'HTTP does not allow'];
+    }
+
+    #[Test]
+    public function the_message_says_why_json_cannot_be_read(): void
+    {
+        $dataset = new RemoteDataset($this->server->url());
+        $deep = str_repeat('[', 600) . str_repeat(']', 600);
+        foreach (['<html>' => 'a body that is not JSON', $deep => 'Maximum stack depth exceeded', '["\ud800"]' => 'surrogate'] as $body => $says) {
+            $this->server->answer(['status' => 200, 'body' => $body]);
+            try {
+                Person::selectAll()->exec($dataset);
+                self::fail('It was read.');
+            } catch (RemoteDatasetException $error) {
+                self::assertStringContainsString($says, $error->getMessage());
+            }
+        }
     }
 
     #[Test]

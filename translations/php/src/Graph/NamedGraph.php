@@ -99,9 +99,9 @@ class NamedGraph extends Shape
      *
      * @return GraphDelete<static>
      */
-    final public static function delete(NodeReference|ContextNode|string ...$nodes): GraphDelete
+    final public static function delete(NodeReference|ContextNode|string|array $nodes): GraphDelete
     {
-        return (new GraphDelete(Shapes::of(static::class)))->nodes(...$nodes);
+        return (new GraphDelete(Shapes::of(static::class)))->nodes($nodes);
     }
 
     /** The triples in a graph. */

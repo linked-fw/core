@@ -73,7 +73,7 @@ final class Many extends NodePath
 
         $member = Path::ofMember();
         $met = Callbacks::condition($condition, new One($member, $this->queryShape), $method);
-        OuterPaths::find($met, $member, $method);
+        OuterPaths::refuseIn($met, $member, $method);
 
         return new self($this->queryPath->filtered($met), $this->queryShape);
     }

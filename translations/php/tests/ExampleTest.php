@@ -74,6 +74,37 @@ final class ExampleTest extends TestCase
         self::assertSame(1, self::program($environment, 'sync-shapes.php')[2]);
     }
 
+    #[Test]
+    public function itRunsAgainstTheServersInItsFolder(): void
+    {
+        $server = proc_open([\PHP_BINARY, \dirname(__DIR__) . '/examples/bookshop/server.php', '0', '0'], [1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($server);
+        try {
+            [$books, $customers] = array_map(static fn() => explode(' ', trim((string) fgets($pipes[1])))[1] ?? '', [0, 1]);
+            $environment = ['BOOKS_URL' => $books, 'CUSTOMERS_URL' => $customers, 'LINKED_SHAPE_GRAPH' => ''];
+            [$output, $errors, $status] = self::program($environment);
+            self::assertSame(['', 0], [$errors, $status]);
+            $report = (string) file_get_contents(\dirname(__DIR__) . '/docs/report.md');
+            foreach (\array_slice(explode("\n", trim($output)), 1) as $line) {
+                self::assertStringContainsString("\n$line\n", $report);
+            }
+            self::assertSame(["RemoteDataset $books: wrote @_linked/core, bookshop\nRemoteDataset $customers: wrote bookshop\n", '', 0], self::program($environment, 'sync-shapes.php'));
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+        }
+    }
+
+    #[Test]
+    public function withoutAServerItSaysHowToStartOne(): void
+    {
+        [$output, $errors, $status] = self::program(['BOOKS_URL' => Server::closed()]);
+
+        self::assertSame(['', 1], [$output, $status]);
+        self::assertStringContainsString('php examples/bookshop/server.php', $errors);
+        self::assertStringNotContainsString('Stack trace', $errors);
+    }
+
     /**
      * @param array<string, string> $environment
      *

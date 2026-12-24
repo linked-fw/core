@@ -6,10 +6,13 @@ namespace Linked\Query;
 
 use Linked\Exception\QueryException;
 use Linked\Model\Chain;
+use Linked\Model\ComputedField;
 use Linked\Model\Condition;
 use Linked\Model\Count;
+use Linked\Model\Field;
 use Linked\Model\Operation;
 use Linked\Model\Path;
+use Linked\Model\PathField;
 use Linked\Model\Quantifier;
 
 /**
@@ -22,8 +25,12 @@ use Linked\Model\Quantifier;
  */
 final class OuterPaths
 {
-    /** The first of them. Another node as a value is refused, as core does. */
-    public static function find(Condition $condition, Path $member, string $method): ?Path
+    /**
+     * The first of them. Another node as a value is refused, as core does.
+     *
+     * @param bool $mayCountAll whether `Expr::count()` can be in it
+     */
+    public static function find(Condition $condition, Path $member, string $method, bool $mayCountAll = false): ?Path
     {
         $outer = null;
         $open = [$condition];
@@ -31,6 +38,10 @@ final class OuterPaths
             $next = array_pop($open);
             if ($next instanceof Operation) {
                 foreach ($next->arguments as $index => $argument) {
+                    if ($mayCountAll && $next->name === 'count' && $argument instanceof Path && $argument->segments === []) {
+                        // Expr::count() starts at no node in particular.
+                        continue;
+                    }
                     if ($index > 0 && $argument instanceof Path && $argument->member !== $member->member) {
                         self::refuseNode($argument, $method);
                     }
@@ -51,13 +62,36 @@ final class OuterPaths
         return $outer;
     }
 
+    /** For a filter, a selection or an order of related nodes. */
+    public static function refuseIn(Condition|Field $what, Path $member, string $method): void
+    {
+        $outer = match (true) {
+            $what instanceof Condition => self::find($what, $member, $method),
+            $what instanceof ComputedField => self::find($what->value, $member, $method, mayCountAll: true),
+            $what instanceof PathField && $what->path->member !== $member->member => $what->path,
+            default => null,
+        };
+        if ($outer !== null) {
+            throw new QueryException(\sprintf(
+                '%s cannot use %s: in a query on the wire, what is asked of related nodes only knows those nodes.',
+                $method,
+                self::name($outer),
+            ));
+        }
+    }
+
+    private static function name(Path $path): string
+    {
+        return $path->segments === [] ? 'the node outside it' : \sprintf('"%s" of the node outside it', $path->labels());
+    }
+
     public static function refuseNode(Path $path, string $method): void
     {
         if ($path->last()?->isRelation() !== false) {
             throw new QueryException(\sprintf(
                 '%s cannot compare with %s: in a query on the wire, a condition on related nodes only knows those nodes.',
                 $method,
-                $path->segments === [] ? 'the node outside it' : \sprintf('"%s" of the node outside it', $path->labels()),
+                self::name($path),
             ));
         }
     }

@@ -178,10 +178,32 @@ final class Fields
         return new PathField(new Path([...$relation->segments, ...$field->path->segments]));
     }
 
-    /** @return list<Value> paths and computed values */
-    public static function sortKeys(\Closure $given, NodeShape $shape): array
+    /**
+     * What a closure selects of related nodes.
+     *
+     * @param \Closure|FieldSet<covariant Shape> $given
+     *
+     * @return list<Field>
+     */
+    public static function ofRelated(\Closure|FieldSet $given, NodeShape $shape, string $method): array
     {
-        $keys = $given(new One(new Path(), $shape));
+        if ($given instanceof FieldSet) {
+            return self::from($given, $shape);
+        }
+        $member = Path::ofMember();
+        $selected = $given(new One($member, $shape));
+        $fields = self::refuseSameNames(self::ofResult($selected), $shape);
+        foreach ($selected instanceof FieldSet ? [] : $fields as $field) {
+            OuterPaths::refuseIn($field, $member, $method);
+        }
+
+        return $fields;
+    }
+
+    /** @return list<Value> paths and computed values */
+    public static function sortKeys(\Closure $given, NodeShape $shape, Path $start = new Path()): array
+    {
+        $keys = $given(new One($start, $shape));
 
         return array_map(static function (mixed $key): Value {
             $value = $key instanceof Operand && $key instanceof Selectable ? $key->toValue() : null;

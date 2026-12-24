@@ -12,6 +12,7 @@ use Linked\Exception\RemoteDatasetUnreachableException;
 use Linked\Http\CurlTransport;
 use Linked\Http\Transport;
 use Linked\Http\TransportException;
+use Linked\Json\JsonReader;
 use Linked\Query\Create;
 use Linked\Query\Delete;
 use Linked\Query\Query;
@@ -25,7 +26,7 @@ use Linked\Query\Upsert;
  *     $people = new RemoteDataset('https://people.example.org', token: getenv('PEOPLE_TOKEN'));
  *
  * An application can have several. Each request is sent once: nothing is tried again, and no redirect is
- * followed. The token is in no message, dump or stack trace.
+ * followed. The token, and what `headers` gives, is in no message, dump or stack trace.
  */
 final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringable
 {
@@ -38,6 +39,11 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
 
     /** Statuses with which a ping says that there is no data server. */
     private const NOT_THERE = [404, 501, 502, 503, 504];
+
+    private const WRITES = ['createQuery', 'updateQuery', 'deleteQuery', 'graphQuery', 'commit'];
+
+    /** Statuses with which something between says that it got no answer from the server. */
+    private const BETWEEN = [502, 504];
 
     private const GRAPH_REFUSALS = ['unsupported-query-kind', 'graph-not-registered', 'graph-name-read-only', 'graph-exists', 'graph-not-routed'];
 
@@ -55,6 +61,7 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
      *                                                                               the signed-in user. When it fails, the request goes without them, with a warning.
      */
     public function __construct(
+        #[\SensitiveParameter]
         string $url,
         #[\SensitiveParameter]
         ?string $token = null,
@@ -206,88 +213,121 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
             throw new RemoteDatasetUnreachableException(\sprintf('RemoteDataset: no data server url is set (the configured url is empty); cannot %s', $method), '', 0);
         }
         $url = $this->url . '/call/' . self::PACKAGE . '/' . $method;
+        [$headers, $secrets] = $this->headersFor($url);
+        $isWrite = \in_array($method, self::WRITES, true);
         try {
-            $response = $this->transport->post($url, $this->headersFor($url), '{"args":[' . implode(',', $arguments) . ']}');
+            $response = $this->transport->post($url, $headers, '{"args":[' . implode(',', $arguments) . ']}');
         } catch (TransportException $error) {
-            throw new RemoteDatasetUnreachableException($this->withoutToken(\sprintf('RemoteDataset: cannot reach the data server at %s (%s): %s', $this->url, $method, $error->getMessage())), $this->url, 0);
+            $isUnknown = $isWrite && $error->wasSent;
+
+            throw new RemoteDatasetUnreachableException(\sprintf(
+                $error->brokeOff ? 'RemoteDataset: the answer of the data server at %s broke off (%s): %s%s' : 'RemoteDataset: cannot reach the data server at %s (%s): %s%s',
+                $this->url,
+                $method,
+                self::hiding($secrets, $error->getMessage()),
+                $isUnknown ? '. It may have been carried out all the same.' : '',
+            ), $this->url, 0, outcomeUnknown: $isUnknown);
         }
-        [$isJson, $answer] = self::decode($response->body);
+        [$answer, $problem] = self::decode($response->body);
+        $isUnknown = $isWrite && (\in_array($response->status, self::BETWEEN, true) || $response->status < 300);
         if ($response->status >= 200 && $response->status < 300) {
-            if ($isJson || $response->body === '' && $method !== 'ping') {
+            if ($problem === null || $response->body === '' && $method !== 'ping') {
                 return $answer;
             }
-            $message = \sprintf('RemoteDataset: the data server at %s answered %s with a body that is not JSON', $this->url, $method);
+            $message = \sprintf('RemoteDataset: the data server at %s answered %s with %s', $this->url, $method, $problem);
 
             throw $method === 'ping'
                 ? new RemoteDatasetUnreachableException($message, $this->url, $response->status)
-                : new RemoteDatasetException($message, $this->url, $response->status);
+                : new RemoteDatasetException($message, $this->url, $response->status, outcomeUnknown: $isUnknown);
         }
-        $code = \is_array($answer) && \is_string($answer['code'] ?? null) ? $this->withoutToken($answer['code']) : null;
-        $detail = match (true) {
-            \is_array($answer) && \is_string($answer['error'] ?? null) => $answer['error'],
-            \is_string($answer) && $answer !== '' => $answer,
-            default => $response->reason,
-        };
-        $message = $this->withoutToken(\sprintf(
+        $code = \is_array($answer) && \is_string($answer['code'] ?? null) ? self::hiding($secrets, $answer['code']) : null;
+        $detail = \is_array($answer) && \is_string($answer['error'] ?? null) ? self::hiding($secrets, $answer['error']) : null;
+        $words = $detail ?? self::hiding($secrets, \is_string($answer) && $answer !== '' ? $answer : $response->reason);
+        $message = \sprintf(
             'RemoteDataset: the data server at %s answered %s with %d%s%s',
             $this->url,
             $method,
             $response->status,
             $code === null ? '' : " ($code)",
-            $detail === '' ? '' : ': ' . $detail,
-        ));
+            $words === '' ? '' : ': ' . $words,
+        );
         $class = match (true) {
             $response->status === 401 || $response->status === 403 => RemoteDatasetUnauthorizedException::class,
-            $method === 'ping' && (!$isJson || \in_array($response->status, self::NOT_THERE, true)) => RemoteDatasetUnreachableException::class,
+            $method === 'ping' && ($problem !== null || \in_array($response->status, self::NOT_THERE, true)) => RemoteDatasetUnreachableException::class,
             default => RemoteDatasetException::class,
         };
 
-        throw new $class($message, $this->url, $response->status, $code);
+        throw new $class($message, $this->url, $response->status, $code, $detail, $isUnknown);
     }
 
-    /** @return array<string, string> */
+    /** @return array{array<string, string>, list<string>} the headers, and what in them is not to be repeated */
     private function headersFor(string $url): array
     {
         $headers = ['Content-Type' => 'application/json', 'Accept' => 'application/json'];
         $token = $this->token->getValue();
+        $secrets = [];
         if (\is_string($token) && $token !== '') {
             $headers['Authorization'] = 'Bearer ' . $token;
+            $secrets[] = $token;
         }
         if ($this->headers === null) {
-            return $headers;
+            return [$headers, $secrets];
         }
         try {
-            $more = ($this->headers)('POST', $url) ?? [];
+            $more = ($this->headers)('POST', $url);
         } catch (\Throwable $error) {
-            trigger_error(\sprintf('The headers for a request to %s could not be made (%s). It goes without them.', $this, $error::class), \E_USER_WARNING);
+            Warnings::say(\sprintf('The headers for a request to %s could not be made (%s). It goes without them.', $this, $error::class));
 
-            return $headers;
+            return [$headers, $secrets];
         }
-        foreach ($more as $name => $value) {
-            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/D', $name) !== 1 || preg_match('/[\r\n\0]/', $value) === 1) {
-                throw new QueryException('A header for a data server has a name or a value that HTTP does not allow. The request was not sent.');
-            }
+        $given = [];
+        foreach (self::checked($more) as $name => $value) {
+            $given[strtolower($name)] = $value;
+            // A token behind the word for its kind too: `DPoP …`.
+            array_push($secrets, $value, ...explode(' ', $value));
         }
-
-        $given = array_change_key_case($more);
         if (isset($given['x-linked-user-token']) !== isset($given['dpop'])) {
-            trigger_error(\sprintf('The headers for a request to %s have a user token without its proof (DPoP), or the other way round. It goes without both.', $this), \E_USER_WARNING);
+            Warnings::say(\sprintf('The headers for a request to %s have a user token without its proof (DPoP), or the other way round. It goes without both.', $this));
             unset($given['x-linked-user-token'], $given['dpop']);
         }
 
-        return [...array_diff_ukey($headers, $given, strcasecmp(...)), ...$given];
+        return [[...array_diff_ukey($headers, $given, strcasecmp(...)), ...$given], $secrets];
     }
 
-    /** @return array{bool, mixed} whether it is JSON, and what it says; else the text */
+    /**
+     * What the function for the headers gave, when a request can have it.
+     *
+     * @return array<string, string>
+     */
+    private static function checked(mixed $headers): array
+    {
+        if ($headers !== null && !\is_array($headers)) {
+            throw new QueryException(\sprintf('The function for the headers of a data server gives an array of texts by name, or null for none; it gave %s. The request was not sent.', get_debug_type($headers)));
+        }
+        $checked = [];
+        foreach ($headers ?? [] as $name => $value) {
+            if (!\is_string($name) || !\is_string($value)) {
+                throw new QueryException(\sprintf('A header for a data server is a text with a name, [\'X-Request-Id\' => \'7\']; "%s" is %s. The request was not sent.', $name, \is_string($name) ? get_debug_type($value) : 'no name'));
+            }
+            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/D', $name) !== 1 || preg_match('/[\r\n\0]/', $value) === 1) {
+                throw new QueryException('A header for a data server has a name or a value that HTTP does not allow. The request was not sent.');
+            }
+            $checked[$name] = $value;
+        }
+
+        return $checked;
+    }
+
+    /** @return array{mixed, string|null} what it says, or the text and what is wrong with it */
     private static function decode(string $body): array
     {
         if ($body === '') {
-            return [false, null];
+            return [null, 'a body that is not JSON'];
         }
         try {
-            return [true, json_decode($body, true, flags: \JSON_THROW_ON_ERROR)];
-        } catch (\JsonException) {
-            return [false, $body];
+            return [JsonReader::read($body), null];
+        } catch (\JsonException $error) {
+            return [$body, $error->getCode() === \JSON_ERROR_SYNTAX ? 'a body that is not JSON' : \sprintf('JSON that PHP does not read (%s)', $error->getMessage())];
         }
     }
 
@@ -300,11 +340,16 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
         return ['kind' => $query['kind'], 'graph' => $query['graph']];
     }
 
-    /** For a server that repeats what it was sent. */
-    private function withoutToken(string $text): string
+    /**
+     * For a server that repeats what it was sent.
+     *
+     * @param list<string> $secrets
+     */
+    private static function hiding(array $secrets, string $text): string
     {
-        $token = $this->token->getValue();
-        $text = \is_string($token) && $token !== '' ? str_replace($token, '***', $text) : $text;
+        // Something shorter guards nothing, and is part of many words.
+        $secrets = array_filter($secrets, static fn(string $secret) => \strlen($secret) >= 4);
+        $text = strtr($text, array_fill_keys($secrets, '***'));
 
         return \strlen($text) > 2000 ? preg_replace('/[\xC0-\xFF][\x80-\xBF]*$/D', '', substr($text, 0, 2000)) . '…' : $text;
     }

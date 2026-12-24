@@ -25,7 +25,9 @@ final class AskQuery extends Query
     /** @internal */
     public function __construct(SelectQuery $select)
     {
-        $this->query = $select;
+        $this->query = clone $select;
+        $this->query->fields = $this->query->orderBy = null;
+        $this->query->preloads = [];
     }
 
     /**
@@ -43,7 +45,14 @@ final class AskQuery extends Query
         if ($this->query->hasNoSubject()) {
             return false;
         }
-        return $this->send($to) === true;
+
+        return self::read($this->send($to));
+    }
+
+    /** @internal */
+    public static function read(mixed $answer): bool
+    {
+        return \is_bool($answer) ? $answer : throw new ResultException(\sprintf('A question is answered with true or false. The dataset answered %s.', get_debug_type($answer)));
     }
 
     public function shape(): ?NodeShape

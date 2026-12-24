@@ -145,6 +145,23 @@ final class OntologyTest extends TestCase
 
     #[Test]
     #[RunInSeparateProcess]
+    public function a_suggested_prefix_is_not_a_loaded_one(): void
+    {
+        $suggested = array_column(Package::suggestedPrefixes(), 'namespace', 'prefix');
+        self::assertArrayHasKey('core', $suggested);
+        Prefix::clear();
+        try {
+            Prefix::toFull('core:Dataset');
+            self::fail('It was loaded.');
+        } catch (UnknownPrefixException $error) {
+            self::assertStringContainsString("Prefix::add('core', '{$suggested['core']}')", $error->getMessage());
+        }
+        Prefix::load($suggested);
+        self::assertSame($suggested['core'] . 'Dataset', Prefix::toFull('core:Dataset'));
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
     public function prefixes_are_those_that_were_loaded(): void
     {
         Prefix::load(['a' => 'https://a.org/', 'also' => 'https://a.org/', '' => 'https://empty.org/']);

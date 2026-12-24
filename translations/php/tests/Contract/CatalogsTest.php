@@ -79,7 +79,7 @@ final class CatalogsTest extends TestCase
             LinkedStorage::setDefaultDataset($stores['default']);
             foreach ($case['pinned'] ?? [] as $shape => $name) {
                 $stores[$name] ??= new RecordingDataset();
-                LinkedStorage::setDatasetForShapes($stores[$name], Shapes::byIri($shape)->class ?? self::fail());
+                LinkedStorage::setDatasetForShapes($stores[$name], [Shapes::byIri($shape)->class ?? self::fail()]);
             }
             $this->steps($case['steps'] ?? [], $stores);
         });
@@ -146,7 +146,7 @@ final class CatalogsTest extends TestCase
             'count' => self::counted(self::where($step, Select::of($shape()))),
             'create' => Create::of($shape())->set($data),
             'update' => Update::of($shape())->set($data)->for($step['for'] ?? ''),
-            'delete' => Delete::of($shape(), ...$step['ids'] ?? []),
+            'delete' => Delete::of($shape(), $step['ids'] ?? []),
             default => self::fail('Unknown step: ' . $step['do']),
         };
         if (($step['send'] ?? false) && $query instanceof Query) {

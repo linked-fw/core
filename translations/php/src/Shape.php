@@ -109,15 +109,15 @@ abstract class Shape
     }
 
     /**
-     * Deletes nodes. On `Shape` itself: whatever their type.
+     * Deletes a node, or all of a list. On `Shape` itself: whatever their type.
      *
-     * @param NodeReference|ContextNode<covariant Shape>|string ...$nodes
+     * @param NodeReference|ContextNode<covariant Shape>|string|list<NodeReference|ContextNode<covariant Shape>|string> $nodes
      *
      * @return Delete<static, DeleteResult>
      */
-    public static function delete(NodeReference|ContextNode|string ...$nodes): Delete
+    public static function delete(NodeReference|ContextNode|string|array $nodes): Delete
     {
-        return Delete::of(static::class, ...$nodes);
+        return Delete::of(static::class, $nodes);
     }
 
     /**

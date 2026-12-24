@@ -33,7 +33,7 @@ final class MistakesTest extends TestCase
     public function the_message_helps(\Closure $mistake, string ...$says): void
     {
         try {
-            QueryContext::with(['user' => ['urn:user', Person::class]], static fn(): mixed => $mistake());
+            QueryContext::with('user', 'urn:user', Person::class, static fn(): mixed => $mistake());
         } catch (LinkedException $error) {
             foreach ($says as $part) {
                 self::assertStringContainsString($part, $error->getMessage());
@@ -56,6 +56,8 @@ final class MistakesTest extends TestCase
         yield 'a property of a class relation' => [static fn() => Article::select(static fn($a) => self::read($a->topics, 'name')), '->as(Topic::class)'];
         yield 'a name returned from the closure' => [static fn() => Person::select(static fn($p) => 'name'), 'Return $p->name'];
         yield 'some fields named and some not' => [static fn() => Person::select(static fn($p) => [$p->name, 'n' => $p->friends->size()]), 'Name them all, or none'];
+        yield 'the name another library has' => [static fn() => Person::select(static fn($p) => self::call($p->name, 'eq', 'Moa')), 'Write equals().'];
+        yield 'a long name of core' => [static fn() => Metric::select(static fn($m) => self::call($m->count, 'greaterThan', 1)), 'Write gt().'];
         yield 'writing in a query' => [static fn() => Person::select(static function ($p) {
             self::write($p);
             return $p->name;

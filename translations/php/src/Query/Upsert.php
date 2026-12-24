@@ -9,7 +9,7 @@ use Linked\Encoding\MutationEncoder;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
-use Linked\Node;
+use Linked\Model\NodeId;
 use Linked\NodeReference;
 use Linked\Result\Row;
 use Linked\Result\RowReader;
@@ -30,7 +30,7 @@ final class Upsert extends Query
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}
+     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}; the IRI of one will do as well
      *
      * @return self<T>
      */
@@ -62,7 +62,7 @@ final class Upsert extends Query
      */
     public function exec(Dataset|Transaction|null $to = null): Row
     {
-        return RowReader::written($this->shape, $this->send($to));
+        return RowReader::written($this->shape, $this->send($to), $this->target instanceof NodeId ? $this->target->id : null);
     }
 
     public function shape(): NodeShape

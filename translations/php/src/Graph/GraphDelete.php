@@ -26,10 +26,10 @@ final class GraphDelete extends Delete
 {
     use WholeGraph;
 
-    /** @param NodeReference|ContextNode<covariant Shape>|string ...$nodes the graph; a string is its name exactly as given */
-    public function nodes(NodeReference|ContextNode|string ...$nodes): static
+    /** @param NodeReference|ContextNode<covariant Shape>|string|list<NodeReference|ContextNode<covariant Shape>|string> $nodes the graph; a string is its name exactly as given */
+    public function nodes(NodeReference|ContextNode|string|array $nodes): static
     {
-        return parent::nodes(...array_map(static fn(NodeReference|ContextNode|string $node) => \is_string($node) ? new Node($node) : $node, $nodes));
+        return \is_array($nodes) ? self::refuse() : parent::nodes(\is_string($nodes) ? new Node($nodes) : $nodes);
     }
 
     public function all(): never

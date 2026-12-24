@@ -16,7 +16,7 @@ use Linked\Query\Triples;
  * Which dataset the queries of which shape go to. Said once, where the application starts:
  *
  *     LinkedStorage::setDefaultDataset($people);
- *     LinkedStorage::setDatasetForShapes($library, Book::class);
+ *     LinkedStorage::setDatasetForShapes($library, [Book::class, Author::class]);
  *
  * It belongs to the process, so in a worker that serves many requests it stays from one to the next. Do not
  * change it for one request: give `exec($dataset)` the dataset instead. {@see reset()} forgets everything.
@@ -47,9 +47,9 @@ final class LinkedStorage
     /**
      * The dataset for these shapes and those that extend them.
      *
-     * @param class-string<Shape> ...$shapes
+     * @param list<class-string<Shape>> $shapes
      */
-    public static function setDatasetForShapes(Dataset $dataset, string ...$shapes): void
+    public static function setDatasetForShapes(Dataset $dataset, array $shapes): void
     {
         // All are read before any is set, so that a class that is no shape is refused as a whole.
         $classes = array_map(static fn(string $shape) => Shapes::of($shape)->class ?? $shape, $shapes);
@@ -197,7 +197,7 @@ final class LinkedStorage
     private static function askAny(AskQuery $query): bool
     {
         foreach (self::all() as $dataset) {
-            if (Dispatch::to($dataset, $query) === true) {
+            if (AskQuery::read(Dispatch::to($dataset, $query))) {
                 return true;
             }
         }

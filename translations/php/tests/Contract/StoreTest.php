@@ -28,8 +28,8 @@ use PHPUnit\Framework\TestCase;
  *
  * @phpstan-type Step array{
  *     call: string, query?: string, args?: list<string>, together?: int, supports: list<string>, value?: mixed, nothing?: bool,
- *     exchanges: list<array{request: array{method: string, path: string, headers: array<string, string>, body: string}, answer: Answer}>,
- *     error?: array{name: string, message?: string, messageStart?: string, url?: string, status?: int, code?: string, graph?: string},
+ *     exchanges: list<array{request: array{method: string, path: string, headers: array<string, string>, body: string}, answer: Answer|array{status: int, body: string, cut: true}}>,
+ *     error?: array{name: string, message?: string, messageStart?: string, url?: string, status?: int, code?: string, detail?: string, graph?: string},
  * }
  */
 final class StoreTest extends TestCase
@@ -84,7 +84,11 @@ final class StoreTest extends TestCase
             foreach ($case['steps'] as $step) {
                 /** @var Step $step */
                 $step = self::placed($step, $places);
-                $server->answer(...array_column($step['exchanges'], 'answer'));
+                $server->answer(...array_map(
+                    // One that is cut off promises more than it has.
+                    static fn(array|string $answer) => \is_array($answer) && isset($answer['cut']) ? ['status' => $answer['status'], 'body' => $answer['body'], 'length' => \strlen($answer['body']) + 10] : $answer,
+                    array_column($step['exchanges'], 'answer'),
+                ));
                 $this->step($dataset, $step);
                 $sent = array_map(static fn(array $request) => [
                     'method' => $request['method'],
@@ -123,6 +127,7 @@ final class StoreTest extends TestCase
                 self::assertStringStartsWith(($step['error']['messageStart'] ?? '?') . ': ', $error->getMessage());
             }
             if ($error instanceof RemoteDatasetException) {
+                self::assertSame($step['error']['detail'] ?? $error->detail, $error->detail);
                 self::assertSame([$step['error']['url'] ?? null, $step['error']['status'] ?? null, $step['error']['code'] ?? null], [$error->url, $error->status, $error->errorCode]);
             }
             if ($error instanceof GraphQueryException) {

@@ -26,6 +26,12 @@ trait ReadsNodes
         });
     }
 
+    /** @internal */
+    protected function refuseWrongAnswer(): void
+    {
+        Unsaid::refuse($this->query);
+    }
+
     /** @param \Closure(SelectQuery): void $change */
     private function with(\Closure $change): static
     {

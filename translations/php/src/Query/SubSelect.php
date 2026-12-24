@@ -53,7 +53,9 @@ final class SubSelect implements Selectable
     {
         $direction = Direction::of($direction);
         $keys = [];
-        foreach (Fields::sortKeys($properties, $this->selection->shape) as $key) {
+        $member = Path::ofMember();
+        foreach (Fields::sortKeys($properties, $this->selection->shape, $member) as $key) {
+            OuterPaths::refuseIn($key, $member, 'orderBy() on ' . $this->describe());
             if (!$key instanceof Path || \count($key->segments) !== 1 || $key->filter !== null) {
                 throw new QueryException('orderBy() on a sub-select sorts by properties of its own nodes: not by those of nodes further on, a filtered one, a computed value or the node itself.');
             }

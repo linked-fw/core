@@ -6,10 +6,19 @@ use Bookshop\Shapes\Book;
 use Bookshop\Shapes\Chapter;
 use Bookshop\Shapes\Customer;
 use Bookshop\Shop;
+use Linked\Exception\RemoteDatasetUnreachableException;
 use Linked\Exception\ValidationException;
 use Linked\Node;
 
 require __DIR__ . '/bootstrap.php';
+
+set_exception_handler(static function (Throwable $error): never {
+    fwrite(STDERR, $error->getMessage() . "\n");
+    if ($error instanceof RemoteDatasetUnreachableException) {
+        fwrite(STDERR, "Start the servers of the example first, in another terminal: php examples/bookshop/server.php\n");
+    }
+    exit(1);
+});
 
 // A write: an author of its own, and two chapters.
 $book = Book::create([

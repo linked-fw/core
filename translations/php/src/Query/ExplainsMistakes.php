@@ -26,13 +26,28 @@ trait ExplainsMistakes
             }
         }
 
-        throw new QueryException(\sprintf('%s has no method %s(). It has: %s.%s', ucfirst($this->describe()), $method, $available === [] ? 'none' : implode(', ', $available), $this->advise($method)));
+        throw new QueryException(\sprintf('%s has no method %s(). It has: %s.%s', ucfirst($this->describe()), $method, $available === [] ? 'none' : implode(', ', $available), $this->otherName($method) ?? $this->advise($method)));
     }
+
+    /** The names that other libraries have for the methods here; core has the long ones as well. */
+    private const OTHER_NAMES = [
+        'eq' => 'equals', 'is' => 'equals', 'neq' => 'notEquals', 'ne' => 'notEquals', 'in' => 'oneOf', 'notIn' => 'notOneOf',
+        'greaterThan' => 'gt', 'greaterThanOrEqual' => 'gte', 'lessThan' => 'lt', 'lessThanOrEqual' => 'lte',
+        'count' => 'size', 'length' => 'strlen', 'toUpper' => 'ucase', 'toLower' => 'lcase', 'like' => 'matches',
+        'isNull' => 'isNotDefined', 'isNotNull' => 'isDefined', 'any' => 'some', 'all' => 'every',
+    ];
 
     /** How else to do what a method that is not there was meant for; starts with a space. */
     protected function advise(string $method): string
     {
         return '';
+    }
+
+    private function otherName(string $method): ?string
+    {
+        $other = self::OTHER_NAMES[$method] ?? null;
+
+        return $other !== null && method_exists($this, $other) ? \sprintf(' Write %s().', $other) : null;
     }
 
     /** @internal */

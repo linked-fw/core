@@ -11,7 +11,9 @@ use Psr\Http\Message\StreamFactoryInterface;
 
 /**
  * HTTP with a PSR-18 client of the application. Its timeouts, its proxy and its certificates are what you set
- * on it. Turn off redirects and retries: a client that follows a redirect would send the token along.
+ * on it. Turn off redirects and retries, also
+ * those for a connection that breaks: a client that follows a redirect sends the token along, and one that tries
+ * again may write twice.
  */
 final readonly class Psr18Transport implements Transport
 {
@@ -27,13 +29,16 @@ final readonly class Psr18Transport implements Transport
         foreach ($headers as $name => $value) {
             $request = $request->withHeader($name, $value);
         }
+        // What is thrown is not passed on as the previous one: it holds the request, and that has the token.
         try {
             $response = $this->client->sendRequest($request);
-
-            return new Response($response->getStatusCode(), (string) $response->getBody(), $response->getReasonPhrase());
         } catch (ClientExceptionInterface|\RuntimeException $error) {
-            // Not as the previous one: it holds the request, and that has the token.
             throw new TransportException($error->getMessage());
+        }
+        try {
+            return new Response($response->getStatusCode(), (string) $response->getBody(), $response->getReasonPhrase());
+        } catch (\RuntimeException $error) {
+            throw new TransportException($error->getMessage(), brokeOff: true);
         }
     }
 }

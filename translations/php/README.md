@@ -22,10 +22,10 @@ $rows = Book::select(fn($b) => [
 - [Install](#install)
 - [An application](#an-application): vocabulary, shapes, stores
 - [Shapes](#shapes)
-- [Selecting](#selecting)
+- [Query examples](#query-examples), in the order of [core's](https://github.com/linked-fw/core#query-examples)
 - [Answers](#answers)
-- [Creating, updating, deleting](#creating-updating-deleting)
-- [Stores](#stores): routing, the configuration file, transactions, workers, tests
+- [What a data server does differently](#what-a-data-server-does-differently)
+- [Stores](#stores): routing, the configuration file, workers, tests
 - [Contexts, field sets, names known at run time](#contexts-field-sets-names-known-at-run-time)
 - [Shape catalogs](#shape-catalogs)
 - [Graphs and triples](#graphs-and-triples)
@@ -47,8 +47,16 @@ composer require linked-fw/core:@dev
 
 ## An application
 
-[`examples/bookshop`](examples/bookshop) is one that runs. It starts with the **vocabulary**, an enum with a case for each
-term:
+[`examples/bookshop`](examples/bookshop) is one that runs. It brings two small servers that always give the same answers, so
+start those, and in another terminal the program:
+
+```bash
+composer install
+php examples/bookshop/server.php    # prints every query it gets; Ctrl-C stops it
+php examples/bookshop/run.php
+```
+
+With `BOOKS_URL` and `CUSTOMERS_URL` it asks servers of yours. It starts with the **vocabulary**, an enum with a case for each term:
 
 ```php
 // examples/bookshop/src/Shop.php
@@ -60,6 +68,7 @@ enum Shop: string implements Term
     public const NS = 'https://bookshop.example/ont/';
 
     // Classes
+    case AudioBook = self::NS . 'AudioBook';
     case Author = self::NS . 'Author';
     case Book = self::NS . 'Book';
 ```
@@ -73,7 +82,7 @@ A **shape** is a class, in a file of its own. Its properties say what its nodes 
 ```php
 // examples/bookshop/src/Shapes/Book.php
 #[LinkedShape(targetClass: Shop::Book, description: 'A book the shop sells')]
-final class Book extends Shape
+class Book extends Shape
 {
     /** The type says that there is one, and that it is required. */
     #[LiteralProperty(path: Shop::title, minLength: 1, maxLength: 120)]
@@ -115,7 +124,7 @@ Shapes::discover(__DIR__ . '/src/Shapes', namespace: 'Bookshop\Shapes');
 // Where it is kept: books and authors in one store, customers in another.
 $stores = DatasetsConfig::fromFile(__DIR__ . '/datasets.json')->loadStores();
 LinkedStorage::setDefaultDataset($stores['books']);
-LinkedStorage::setDatasetForShapes($stores['customers'], Customer::class);
+LinkedStorage::setDatasetForShapes($stores['customers'], [Customer::class]);
 ```
 
 From then on a query finds its store by its shape. `->toJson()` shows what is sent:
@@ -134,6 +143,28 @@ echo Book::select(fn($b) => [$b->title, $b->author->name])->where(fn($b) => $b->
   "fields": ["title", "author.name"],
   "where": {"price": {"<=": 20}}
 }
+```
+
+### Prefixes
+
+A name with a prefix (`shop:Travel`) can stand wherever a query takes an IRI, once the prefix is loaded. The
+`suggestedPrefix` of an ontology is only that, a suggestion: two packages may suggest the same one, so the application
+decides, in one place.
+
+```php
+use Linked\Package;
+use Linked\Prefix;
+
+Prefix::load(['shop' => Shop::NS, 'foaf' => 'http://xmlns.com/foaf/0.1/']);
+
+// Or what the packages suggest.
+Prefix::load(array_column(Package::suggestedPrefixes(), 'namespace', 'prefix'));
+
+echo Prefix::toFull('shop:Travel'), ' ', Prefix::toPrefixed(Shop::Travel->iri());
+```
+
+```text
+https://bookshop.example/ont/Travel shop:Travel
 ```
 
 ## Shapes
@@ -175,110 +206,226 @@ still differ in this: what a group matched in an earlier round of a repetition s
 the pattern has a lookbehind whose length varies, which PCRE cannot run; and a pattern that takes more steps than
 `pcre.backtrack_limit` is an error.
 
-## Selecting
+## Query examples
 
-The closure gets one node of the shape. Return a property, a list of them, or an array with names:
+The closure gets one node of the shape. Every step gives a new query, and the one it was called on stays what it was, so a
+query can be kept and built on. **`->exec()` sends it.** Without that nothing happens: a query is no answer yet, so reading
+a field of it, looping over it or giving it to `json_encode()` is an error that says so.
+
+### Basic selection
 
 ```php
 Book::select(fn($b) => $b->title);
-Book::select(fn($b) => [$b->title, $b->author->name]);
-Book::select(fn($b) => ['name' => $b->title, 'chapterCount' => $b->chapters->size()]);
+Book::select(fn($b) => [$b->title, $b->published, $b->genre]);
 Book::selectAll();
+```
 
-// Related nodes: filtered, and with a selection, an order and a limit of their own.
-Book::select(fn($b) => $b->chapters
-    ->where(fn($c) => $c->pages->gte(20))
-    ->select(fn($c) => [$c->title, $c->pages])
-    ->orderBy(fn($c) => $c->pages, 'DESC')
-    ->limit(3));
+### One node
 
-Book::select(fn($b) => $b->title)->for('https://bookshop.example/data/book/1');          // one node
-Book::select(fn($b) => $b->title)->forAll(['https://bookshop.example/data/book/1']);     // these
-Book::select(fn($b) => $b->title)->orderBy(fn($b) => $b->price, 'DESC')->limit(10)->offset(20);
-Book::select(fn($b) => $b->title)->minus(fn($b) => $b->genre->equals(Shop::Poetry));     // but not those
+```php
+Book::select(fn($b) => $b->title)->for('https://bookshop.example/data/book/1');        // a row, or null
+Book::select(fn($b) => $b->title)->forAll(['https://bookshop.example/data/book/1']);   // these
 ```
 
 **An empty list of nodes reads all of them.** `forAll([])` is the same as `forAll()`, as in core. When the list
 comes from elsewhere, look first whether there is anything in it.
 
-Every step gives a new query. The one it was called on stays what it was, so a query can be kept and built on.
+### Several paths, also through other nodes
 
-### Conditions
+```php
+Book::select(fn($b) => [$b->title, $b->author->name, $b->author->website]);
+```
+
+### Related nodes
+
+They can have a selection, a condition, an order and a limit of their own:
+
+```php
+Book::select(fn($b) => $b->chapters->select(fn($c) => $c->title));
+Book::select(fn($b) => [$b->title, $b->chapters->selectAll()]);
+Book::select(fn($b) => $b->chapters
+    ->where(fn($c) => $c->pages->gte(20))
+    ->select(fn($c) => [$c->title, $c->pages])
+    ->orderBy(fn($c) => $c->pages, 'DESC')
+    ->limit(3));
+```
+
+### Where
+
+```php
+$titles = Book::select(fn($b) => $b->title);
+
+$titles->where(fn($b) => $b->author->name->equals('Moa Berg'));
+$titles->where(fn($b) => $b->genre->equals(Shop::Travel));
+$titles->where(fn($b) => $b->genre->oneOf([Shop::Travel, Shop::Poetry]));
+$titles->where(fn($b) => $b->price->isDefined());
+$titles->where(fn($b) => $b->title->matches('^north', 'i'));
+$titles->where(fn($b) => $b->published->lt(new \DateTimeImmutable('2020-01-01')));
+```
+
+A boolean property is compared like any other: `$b->inPrint->equals(true)`. A plain string is a literal, also where a node is
+meant: in data and conditions a node is a `Node` or a term. Where only a node can stand, as in `for()` and `delete()`, a
+string is its IRI or prefixed name.
+
+### And, or, not
+
+```php
+$titles->where(fn($b) => $b->price->gte(10)->and($b->price->lt(20)));
+$titles->where(fn($b) => $b->price->lt(5)->or($b->price->isNotDefined()));
+$titles->where(fn($b) => $b->author->name->equals('Moa Berg')->not());
+
+// Every where() adds a condition, and a node has to meet them all.
+$titles->where(fn($b) => $b->price->gte(10))->where(fn($b) => $b->price->lt(20));
+```
+
+### Some, every, none
+
+```php
+$titles->where(fn($b) => $b->chapters->title->equals('Harbour'));                      // some chapter has it
+$titles->where(fn($b) => $b->chapters->some(fn($c) => $c->title->equals('Harbour')));  // the same
+$titles->where(fn($b) => $b->chapters->every(fn($c) => $c->pages->gt(5))->and($b->price->gt(10)));
+$titles->where(fn($b) => $b->chapters->none(fn($c) => $c->pages->gt(100)));
+```
+
+A property of the outer node cannot stand inside a condition on related nodes: the JSON has no way to say it, and a store would
+read `$b->chapters->some(fn($c) => $c->title->equals($b->title))` as chapters whose title is *their own* title. Such a query is
+refused, a select at the latest when it is sent.
+
+### Counting
+
+How many nodes there are, whether there is one, and how many values each has:
+
+```php
+Book::count();
+Book::exists('https://bookshop.example/data/book/1');
+$titles->where(fn($b) => $b->price->lt(5))->count();
+$titles->where(fn($b) => $b->price->lt(5))->exists();
+
+Book::select(fn($b) => ['title' => $b->title, 'chapters' => $b->chapters->size()]);
+```
+
+`count()` and `exists()` send the query and give a number and a boolean. To have them as a query, for its JSON or to send
+later, there are `toCount()` and `toAsk()`.
+
+### Grouping and aggregates
 
 ```php
 use Linked\Query\Expr;
 
-$titles = Book::select(fn($b) => $b->title);
-
-$titles->where(fn($b) => $b->price->gte(10))->where(fn($b) => $b->price->lt(20));
-$titles->where(fn($b) => $b->price->lt(5)->or($b->price->isNotDefined()));
-$titles->where(fn($b) => $b->author->name->equals('Moa Berg')->not());
-$titles->where(fn($b) => $b->title->startsWith('North')->and($b->published->year()->oneOf([2023, 2024])));
-
-// some, every, none: a condition on related nodes.
-$titles->where(fn($b) => $b->chapters->some(fn($c) => $c->title->equals('Harbour')));
-$titles->where(fn($b) => $b->chapters->every(fn($c) => $c->pages->gt(5))->and($b->price->gt(10)));
+Book::select(fn($b) => ['genre' => $b->genre, 'books' => Expr::count(), 'authors' => $b->author->countDistinct(), 'dearest' => $b->price->max()])
+    ->groupBy('genre')
+    ->having('books', fn($books) => $books->gt(1))
+    ->orderBy('books', 'DESC')
+    ->limit(10);
 ```
 
-Every `where()` adds a condition, and a node has to meet them all; so it is on updates and deletes. (In core a
-second `where()` replaces the first.) An "or" is written inside one: `->or(…)`. A boolean property is compared like any other:
-`$b->inPrint->equals(true)`.
+Every field is a key or an aggregate: `Expr::count()`, `countDistinct()`, `size()`, `min()`, `max()`. A data server groups when
+its own store can. When it cannot, the exception has what it says.
 
-A common mistake is a property of the outer node inside a condition on related nodes. The JSON has no way to say it, and
-every property in there is read as one of the related node:
-`$b->chapters->some(fn($c) => $c->title->equals($b->title))` finds chapters whose title is *their own* title. A select
-writes this as core does. An update or a delete refuses it, since it would change other nodes.
+### Types of a node
 
-### Expressions
+```php
+Book::select(fn($b) => [$b->title, $b->type()]);
+Book::select(fn($b) => $b->title)->where(fn($b) => $b->type()->equals(Shop::AudioBook));
+Book::select(fn($b) => ['kind' => $b->type(), 'n' => Expr::count()])->groupBy('kind');
+```
 
-Each datatype has its own methods, and the result of one can go on in the next. They work in a selection, a condition, an
-order and an update.
+### Names for fields, and computed ones
 
 ```php
 Book::select(fn($b) => [
+    'name' => $b->title,
+    'isCheap' => $b->price->lt(10),
     'shout' => $b->title->ucase()->concat('!'),
     'year' => $b->published->year(),
     'withTax' => $b->price->times(1.09)->round(),
     'price' => $b->price->defaultTo(0),
-    'shelf' => Expr::ifThen($b->price->lt(10), 'bargains', 'new'),
-])->orderBy(fn($b) => $b->title->strlen());
+]);
+Book::select(fn($b) => $b->title)->where(fn($b) => $b->title->strlen()->gt(5));
 ```
 
-### Grouping
+The result of a method has methods itself, and all of them work in a selection, a condition, an order and an update:
+
+| On | Methods |
+| --- | --- |
+| a number | `plus`, `minus`, `times`, `divide`, `abs`, `round`, `ceil`, `floor`, `power` |
+| a string | `concat`, `contains`, `startsWith`, `endsWith`, `substr`, `before`, `after`, `replace`, `matches`, `ucase`, `lcase`, `strlen`, `encodeForUri` |
+| a date | `year`, `month`, `day`, `hours`, `minutes`, `seconds`, `timezone`, `tz` |
+| a condition | `and`, `or`, `not` |
+| any of these | `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `defaultTo`, `min`, `max`, `countDistinct`, `str`, `iri`, `isIri`, `isBlank`, `isLiteral`, `isNumeric`, `lang`, `datatype`, `md5`, `sha256`, `sha512` |
+| a node | `equals`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `str`, `isIri`, `isBlank`, `countDistinct`, `type`, `as`, `select`, `selectAll`, `preloadFor` |
+| many values | `size`, `some`, `every`, `none`, `where` |
+
+### Expr
+
+What belongs to no property in particular:
 
 ```php
-Book::select(fn($b) => ['genre' => $b->genre, 'books' => Expr::count(), 'dearest' => $b->price->max()])
-    ->groupBy('genre')
-    ->having('books', fn($books) => $books->gt(1))
-    ->orderBy('books', 'DESC');
+Book::update(['published' => Expr::now()])->for('https://bookshop.example/data/book/1');
+Book::select(fn($b) => ['shelf' => Expr::ifThen($b->price->lt(10), 'bargains', 'new')]);
+Book::select(fn($b) => ['from' => Expr::firstDefined($b->author->website->str(), $b->author->name, 'unknown')]);
 ```
 
-A data server groups when its own store can. When it cannot, the exception has what it says.
-
-## Answers
-
-`exec()` sends the query, waits, and gives rows. Each has `id` and the fields that were selected, with the types of the
-shape: a decimal is a `float`, a date a `DateTimeImmutable` (in UTC when the store names no zone), a relation another row, a property with many
-values a list.
+### A narrower shape
 
 ```php
-foreach (Book::select(fn($b) => [$b->title, $b->price, $b->author->name])->exec() as $book) {
-    echo $book->title, ' ', $book->price ?? 'not for sale', ' ', $book->author?->name, "\n";
+use Bookshop\Shapes\AudioBook;
+
+Customer::select(fn($c) => $c->wishes->as(AudioBook::class)->minutes);
+```
+
+### Minus
+
+```php
+$titles->minus(AudioBook::class);                                  // that are no audio books
+$titles->minus(fn($b) => $b->genre);                               // that have no genre
+$titles->minus(fn($b) => [$b->genre, $b->price]);                  // that do not have both
+$titles->minus(fn($b) => $b->genre->equals(Shop::Poetry));         // that are not poetry
+```
+
+### Sorting, limiting, one
+
+```php
+$titles->orderBy(fn($b) => $b->price, 'DESC')->limit(10)->offset(20);
+$titles->orderBy(fn($b) => [$b->title->strlen(), $b->title]);
+$titles->one();   // the first, or null
+```
+
+### Contexts
+
+```php
+use Linked\Query\QueryContext;
+
+QueryContext::with(
+    'customer',
+    'https://bookshop.example/customer/7',
+    Customer::class,
+    fn() => Customer::select(fn($c) => $c->wishes)->for(QueryContext::get('customer'))->exec(),
+);
+```
+
+[More about them](#contexts-field-sets-names-known-at-run-time) below.
+
+### Preload
+
+What shows a book can say which fields it needs. One query then reads those for the whole page:
+
+```php
+use Linked\Query\Component;
+use Linked\Query\FieldSet;
+
+final class BookCard implements Component
+{
+    public static function query(): FieldSet
+    {
+        return FieldSet::for(Book::class, ['title', 'author.name']);
+    }
 }
 
-$book = Book::select(fn($b) => $b->title)->for('https://bookshop.example/data/book/1')->exec();   // a row, or null
-$cheap = Book::select(fn($b) => $b->title)->where(fn($b) => $b->price->lt(5));
-$cheap->count();
-$cheap->exists();
+Customer::select(fn($c) => [$c->name, $c->wishes->preloadFor(BookCard::class)]);
 ```
 
-A field that has no value is `null`, or an empty list. **A field that was not selected is an error**, not `null`:
-`$book->price` on the second query above throws and says which fields there are. So does an answer with a value that does
-not fit the shape: it names the field. `toArray()` and `json_encode()` give a row as plain data.
-
-To have a count or a question as a query, for its JSON or to send it later, there are `toCount()` and `toAsk()`.
-
-## Creating, updating, deleting
+### Create
 
 ```php
 use Linked\Node;
@@ -293,18 +440,7 @@ Book::create([
     'author' => new Node('https://bookshop.example/data/author/moa'),     // one that is there
     'chapters' => [['title' => 'Harbour', 'pages' => 12]],                // a new one, of the shape of the property
 ])->withId($book)->exec();
-
-Book::update(['price' => 12.5, 'published' => null])->for($book)->exec();  // null clears
-Book::update(['chapters' => ['add' => ['title' => 'Epilogue']]])->for($book)->exec();
-Book::update(fn($b) => ['price' => $b->price->times(0.9)])->where(fn($b) => $b->price->gt(50))->exec();
-Author::upsert(['name' => 'Moa Berg'])->for('https://bookshop.example/data/author/moa')->exec();
-
-Book::delete($book)->exec();
-Book::deleteWhere(fn($b) => $b->published->lt(new \DateTimeImmutable('1900-01-01')))->exec();
 ```
-
-An update, an upsert and a delete are told once which nodes they are for: a second `for()` or `forAll()`, or a `where()`
-beside one, is an error, since forgetting either could change far more than was meant.
 
 Data is checked against the shape before anything is sent. A `ValidationException` has everything that is wrong with it in
 `$violations`:
@@ -324,8 +460,94 @@ Book.title must be at least 1 character(s) long, not 0.
 Book.isbn must match /^97[89][0-9]{10}$/; "12-34" does not.
 ```
 
-A plain string is a literal, also where a node is meant: in data and conditions a node is a `Node` or a term. Where only a node
-can stand, as in `for()` and `delete()`, a string is its IRI or prefixed name.
+Of a property with the datatype `xsd:date`, the day is the one that the `DateTimeInterface` shows in its own time zone, and an
+answer has that day again. Every other date is a moment, written in UTC.
+
+### Update
+
+```php
+Book::update(['price' => 12.5, 'published' => null])->for($book)->exec();             // null clears
+Book::update(fn($b) => ['price' => $b->price->times(0.9)])->for($book)->exec();       // computed from what is there
+Book::update(['price' => 5.0])->where(fn($b) => $b->price->lt(5))->exec();
+Book::update(['genre' => Shop::Fiction])->forAll()->exec();                           // every book
+
+// A property with many values: all of them, or what is added and removed.
+Book::update(['chapters' => [['title' => 'Harbour'], ['title' => 'Epilogue']]])->for($book)->exec();
+Customer::update(['wishes' => ['add' => $book, 'remove' => new Node('urn:book:2')]])
+    ->for('https://bookshop.example/customer/7')->exec();
+
+// An ordered list (`list: true`) is written as a whole.
+AudioBook::update(['tracks' => ['Harbour', 'Open sea']])->for($book)->exec();
+
+// An update, or a new node when it is not there.
+Author::upsert(['name' => 'Moa Berg'])->for('https://bookshop.example/data/author/moa')->exec();
+```
+
+### Delete
+
+```php
+use Linked\Shape;
+
+Book::delete($book)->exec();
+Book::delete([$book, 'https://bookshop.example/data/book/2'])->exec();
+Book::deleteWhere(fn($b) => $b->published->lt(new \DateTimeImmutable('1900-01-01')))->exec();
+Customer::deleteAll()->exec();
+
+Shape::delete('https://bookshop.example/data/old')->exec();   // whatever it is
+```
+
+An update, an upsert and a delete are told once which nodes they are for: a second `for()` or `forAll()`, or a `where()`
+beside one, is an error, since forgetting either could change far more than was meant.
+
+### Transactions
+
+```php
+use Linked\LinkedStorage;
+use Linked\Transaction;
+
+LinkedStorage::transaction(function (Transaction $transaction) use ($book) {
+    Book::update(['price' => 10.0])->for($book)->exec($transaction);
+    Author::update(['name' => 'Moa Lind'])->for('https://bookshop.example/data/author/moa')->exec($transaction);
+});
+```
+
+It is committed when the function returns and rolled back when it throws. `LinkedStorage::begin()` gives one to end yourself.
+
+- Over several stores each has its own, and one may fail to commit after another has: the exception says so.
+- A store that has no transactions carries out each query at once, and nothing can be rolled back there. That is a warning
+  (`E_USER_WARNING`), and `$transaction->warnings()` has it too.
+- When the connection breaks during the commit, nobody knows whether it was done. Then `$transaction->state()` is
+  `TransactionState::Unknown`: read the data again before you repeat anything.
+
+## Answers
+
+`exec()` sends the query, waits, and gives rows. Each has `id` and the fields that were selected, with the types of the
+shape: a decimal is a `float`, a date a `DateTimeImmutable` (in UTC when the store names no zone), a relation another row, a
+property with many values a list.
+
+```php
+foreach (Book::select(fn($b) => [$b->title, $b->price, $b->author->name, $b->genre])->exec() as $row) {
+    echo $row->title, ' ', $row->price ?? 'not for sale', ' ', $row->author?->name, "\n";
+    if ($row->genre?->id === Shop::Travel->iri()) {
+        echo "take it with you\n";
+    }
+}
+```
+
+A field that has no value is `null`, or an empty list. **A field that was not selected is an error**, not `null`:
+`$row->isbn` above throws and says which fields there are. So does an answer that does not fit the query, like a text for a
+number, no list where there has to be one, or another node than the one asked for: it names the field. `toArray()` and
+`json_encode()` give a row as plain data.
+
+## What a data server does differently
+
+- **It chooses the IRI of a new node.** A create with `withId()` is answered with 403, unless the server is set up to take it.
+- **An update of a node that is not there** changes nothing, and still gives a row with what was sent. Ask `Book::exists($node)`
+  when it matters.
+- **An update or delete of many nodes** does not say which they were. `$count` of `deleteWhere()` and `deleteAll()` is 0 when the
+  server does not say how many.
+- **A write without an answer may have been carried out.** When the connection breaks after the query was sent, or a gateway
+  gives up waiting (502, 504), the exception has `$outcomeUnknown` set to true and says so. Look before you send it again.
 
 ## Stores
 
@@ -336,16 +558,21 @@ has one, or else to the default one. `exec($dataset)` sends it somewhere else.
 
 ```php
 use Linked\Http\CurlTransport;
-use Linked\LinkedStorage;
 use Linked\RemoteDataset;
 
 $server = new RemoteDataset('https://data.bookshop.example', token: 'secret', transport: new CurlTransport(timeout: 10));
 ```
 
-It verifies TLS, follows no redirects and never sends a query twice. The token is left out of every message and dump. With
-`headers:`, a function, the headers of the user who is signed in go along with each query. To use your own HTTP client,
-give it `new Psr18Transport($client, $requests, $streams)`. A server that cannot be reached, one that does not
-let you in and one that refuses the query each have an exception of their own, below `RemoteDatasetException`.
+It verifies TLS and follows no redirects. With `headers:`, a function, the headers of the user who is signed in go along with
+each query. The token and these headers are left out of every message and dump.
+
+Each query is sent once, on a connection of its own: a client that keeps connections open sends a request again when one of them
+turns out to be closed, and a write would then be done twice. To use your own HTTP client, give it
+`new Psr18Transport($client, $requests, $streams)`, and turn off that it tries again.
+
+A server that cannot be reached, one that does not let you in and one that refuses the query each have an exception of their
+own, below `RemoteDatasetException`. `$detail` is what the server said, and `$outcomeUnknown` is true for a write that
+[may have been carried out](#what-a-data-server-does-differently).
 
 A store of your own implements `Dataset`: four methods that get a query, and `supports()`, which says what it can do. A query
 that needs something else is refused before it is sent.
@@ -382,20 +609,6 @@ $stores = DatasetsConfig::parse('{"datasets": {"main": {"store": "acme/archive",
     ->loadStores(['acme/archive' => fn(array $config) => new RecordingDataset()]);
 ```
 
-### Transactions
-
-```php
-use Linked\Transaction;
-
-LinkedStorage::transaction(function (Transaction $transaction) use ($book) {
-    Book::update(['price' => 10.0])->for($book)->exec($transaction);
-    Author::update(['name' => 'Moa Lind'])->for('https://bookshop.example/data/author/moa')->exec($transaction);
-});
-```
-
-It is committed when the function returns and rolled back when it throws. Over several stores each has its own, and one may
-fail to commit after another has: the exception says so. `LinkedStorage::begin()` gives one to end yourself.
-
 ### Workers
 
 With PHP-FPM all of this lasts for one request. A worker (FrankenPHP, RoadRunner, Swoole, a queue) serves many in one process.
@@ -421,14 +634,14 @@ North by Ferry
 ## Contexts, field sets, names known at run time
 
 ```php
-use Linked\Query\FieldSet;
-use Linked\Query\QueryContext;
 use Linked\Query\Select;
 use Linked\Shapes;
 
 // A node that the place where the query runs knows by name, and what it is for as long as a function runs.
 QueryContext::with(
-    ['customer' => ['https://bookshop.example/customer/7', Customer::class]],
+    'customer',
+    'https://bookshop.example/customer/7',
+    Customer::class,
     fn() => Customer::select(fn($c) => $c->wishes)->for(QueryContext::get('customer'))->exec(),
 );
 
@@ -530,6 +743,7 @@ $turtle = ShapeTurtle::ofPackage('bookshop', ['shop' => Shop::NS]);
 ```
 
 ```text
+AudioBook: minutes, tracks, title, isbn, price, published, author, genre, chapters, label, type
 Author: name, website, label, type
 Book: title, isbn, price, published, author, genre, chapters, label, type
 Chapter: title, pages, label, type
@@ -599,7 +813,9 @@ them. In tests, `Shapes::with([Book::class], fn() => …)` runs something with o
 ## PHPStan and editors
 
 The [PHPStan](https://phpstan.org) extension knows what everything in a closure and in a row is: `$b->titel`,
-`$b->published->ucase()` and `$row->price->format('Y')` are errors. With `phpstan/extension-installer` it works at once; without
+`$b->published->ucase()` and `$row->price->format('Y')` are errors, and so is a query that is
+written down and never sent. It does not know the values: a name in a string, as in `FieldSet::for(Book::class, ['titel'])`, is
+found when the program runs. With `phpstan/extension-installer` it works at once; without
 it, add this to `phpstan.neon`:
 
 ```yaml

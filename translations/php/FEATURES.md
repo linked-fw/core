@@ -62,7 +62,7 @@ in `and()` and `or()`.
 | where.terms | done | `$p->isIri()`, `$p->bestFriend->isBlank()`, `$p->str()->startsWith('https://')` | [cases](tests/Corpus/cases/where.terms.php) |
 | where.size | done | `$p->friends->size()->gt(2)` | [cases](tests/Corpus/cases/where.size.php) |
 | where.special-labels | done | `$p->label`, `$p->type`, `$m->count` | [cases](tests/Corpus/cases/where.special-labels.php) |
-| context | done | `QueryContext::get('user', Person::class)`, set with `QueryContext::set('user', $node)`, or for one request with `QueryContext::with(['user' => $node], $run)` | [cases](tests/Corpus/cases/context.php) |
+| context | done | `QueryContext::get('user', Person::class)`, set with `QueryContext::set('user', $node)`, or for one request with `QueryContext::with('user', $node, Person::class, $run)` | [cases](tests/Corpus/cases/context.php) |
 | expr.arithmetic | done | `$m->count->plus(1)->times(2)`, `->round()`, `->power(3)` | [cases](tests/Corpus/cases/expr.arithmetic.php), [refused](tests/Corpus/refused/expr.arithmetic.php) |
 | expr.compare | done | `['isMoa' => $p->name->equals('Moa')]` | [cases](tests/Corpus/cases/expr.compare.php) |
 | expr.string | done | `$p->name->concat('!')`, `->substr(1, 3)`, `->matches('^S', 'i')`, `->ucase()`, `->strlen()` | [cases](tests/Corpus/cases/expr.string.php), [refused](tests/Corpus/refused/expr.string.php) |
@@ -86,7 +86,7 @@ in `and()` and `or()`.
 | update.expression | done | `Dog::update(fn($d) => ['guardDogLevel' => $d->guardDogLevel->plus(1)])` | [cases](tests/Corpus/cases/update.expression.php) |
 | update.bulk | done | `Person::update([…])->where(fn($p) => $p->hobby->equals('Chess'))`, `->forAll()` | [cases](tests/Corpus/cases/update.bulk.php) |
 | upsert | done | `Person::upsert(['name' => 'Moa'])->for($node)` | [cases](tests/Corpus/cases/upsert.php), [refused](tests/Corpus/refused/upsert.php) |
-| delete | done | `Person::delete($a, $b)`, `Person::deleteWhere(fn($p) => …)`, `Person::deleteAll()` | [cases](tests/Corpus/cases/delete.php), [refused](tests/Corpus/refused/delete.php) |
+| delete | done | `Person::delete([$a, $b])`, `Person::deleteWhere(fn($p) => …)`, `Person::deleteAll()` | [cases](tests/Corpus/cases/delete.php), [refused](tests/Corpus/refused/delete.php) |
 | delete.shapeless | done | `Shape::delete($node)` | [cases](tests/Corpus/cases/delete.shapeless.php), [refused](tests/Corpus/refused/delete.shapeless.php) |
 | validation | done | a `ValidationException` with every violation, as soon as the data is given | [cases](tests/Corpus/cases/validation.php), [refused](tests/Corpus/refused/validation.php) |
 | validation.patterns | done | a `pattern:` means what it means in JavaScript, with the flags `i`, `m`, `s` and `u` | [cases](tests/Corpus/cases/validation.patterns.php), [refused](tests/Corpus/refused/validation.patterns.php) |
@@ -157,7 +157,7 @@ These have no cases in version 1.10.4 of the contract; its next version has them
 | What becomes of an answer | exceptions below `RemoteDatasetException` | [A data server](tests/Contract/StoreTest.php) |
 | Transactions | `LinkedStorage::transaction(…)` | [A data server](tests/Contract/StoreTest.php) |
 | The token of the signed-in user | `new RemoteDataset($url, headers: fn($method, $url) => […])` | [A data server](tests/Contract/StoreTest.php) |
-| The store of a shape | `LinkedStorage::setDefaultDataset($a)`, `LinkedStorage::setDatasetForShapes($b, Customer::class)` | [Routing](tests/Contract/RoutingTest.php) |
+| The store of a shape | `LinkedStorage::setDefaultDataset($a)`, `LinkedStorage::setDatasetForShapes($b, [Customer::class])` | [Routing](tests/Contract/RoutingTest.php) |
 | Queries without a shape | `Shape::exists($node)`, `Shape::delete($node)->exec($dataset)` | [Routing](tests/Contract/RoutingTest.php) |
 | What a store must list before it is sent | `Dataset::supports()`; a `QueryException` before anything is sent | [Routing](tests/Contract/RoutingTest.php) |
 | Ask, and stores that do not know it | as in core | [Routing](tests/Contract/RoutingTest.php) |

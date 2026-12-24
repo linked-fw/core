@@ -70,4 +70,4 @@ assertType('Linked\Query\ContextNode<Linked\Tests\Fixtures\People\Person>', Quer
 assertType('Linked\Query\DateExpression', QueryContext::get('user', Person::class)->birthDate);
 assertType('Linked\Query\ContextNodes<Linked\Tests\Fixtures\People\Person>', QueryContext::get('user', Person::class)->friends);
 assertType('Linked\Query\ContextLiterals', QueryContext::get('user', Person::class)->nickNames);
-assertType('1', QueryContext::with(['user' => ['urn:a', Person::class]], fn() => 1));
+assertType('1', QueryContext::with('user', 'urn:a', Person::class, fn() => 1));

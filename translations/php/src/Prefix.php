@@ -84,7 +84,13 @@ final class Prefix
             return $name;
         }
 
-        return (self::$namespaces[$prefix] ?? throw new UnknownPrefixException($prefix, $name)) . $local;
+        return (self::$namespaces[$prefix] ?? throw new UnknownPrefixException($prefix, $name, self::suggested($prefix))) . $local;
+    }
+
+    /** The namespace that a registered ontology suggests the prefix for. */
+    private static function suggested(string $prefix): ?string
+    {
+        return array_column(Package::suggestedPrefixes(), 'namespace', 'prefix')[$prefix] ?? null;
     }
 
     /** The prefixed name of an IRI, or null when no prefix fits or the rest cannot stand behind one. */

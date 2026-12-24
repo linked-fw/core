@@ -6,6 +6,7 @@ namespace Linked\Result;
 
 use Linked\Exception\ResultException;
 use Linked\Node;
+use Linked\Prefix;
 
 /**
  * Reads single values of an answer, and trusts none of them.
@@ -45,15 +46,29 @@ final class Values
         throw self::misfit($value, 'a date', $field);
     }
 
+    /**
+     * The node that an answer is about, when it is one of those the query named. A name that is no IRI, like that of a
+     * blank node, may come back as another.
+     *
+     * @param list<string> $asked
+     */
+    public static function asked(array $asked, Node|Row $given, string $field): void
+    {
+        if (!\in_array($given->iri(), $asked, true) && array_filter($asked, static fn(string $id) => !Prefix::isFullIri($id)) === []) {
+            throw self::misfit($given->iri(), \count($asked) === 1 ? "the node that was asked for (\"$asked[0]\")" : 'one of the nodes that were asked for', $field);
+        }
+    }
+
     public static function misfit(mixed $value, string $expected, string $field): ResultException
     {
         $shown = match (true) {
             \is_string($value) => \strlen($value) > 60 ? 'a text of ' . \strlen($value) . ' bytes' : json_encode($value, \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES),
             \is_scalar($value) => var_export($value, true),
             \is_array($value) => array_is_list($value) ? 'a list' : 'an object',
+            $value instanceof \stdClass => 'an object',
             default => 'null',
         };
 
-        return new ResultException(\sprintf('The answer does not fit the query: "%s" has to be %s, and is %s.', $field, $expected, $shown), $field);
+        return new ResultException(\sprintf('The answer does not fit the query: %s has to be %s, and is %s.', $field === '' ? 'it' : "\"$field\"", $expected, $shown), $field);
     }
 }

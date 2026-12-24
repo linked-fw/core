@@ -51,6 +51,10 @@ final class Property
             $property = $value->arguments[0]->segments[array_key_last($value->arguments[0]->segments) ?? 0] ?? null;
         }
 
+        if ($value instanceof Operation && $value->name === 'count') {
+            return self::count(...);
+        }
+
         return self::orNull(isset($property)
             ? static fn(mixed $value, string $field) => self::typed($property, $value, $field)
             : static fn(mixed $value, string $field) => self::literal($computed->type, $value, $field));
@@ -129,11 +133,11 @@ final class Property
     {
         return match ($type) {
             LiteralType::String => \is_string($value) ? $value : throw Values::misfit($value, 'a text', $field),
-            LiteralType::Number => \is_int($value) || \is_float($value) ? $value : throw Values::misfit($value, 'a number', $field),
+            LiteralType::Number => \is_int($value) || \is_float($value) && is_finite($value) ? $value : throw Values::misfit($value, 'a number', $field),
             LiteralType::Boolean => \is_bool($value) ? $value : throw Values::misfit($value, 'true or false', $field),
             LiteralType::Date => Values::date($value, $field),
             LiteralType::Any => match (true) {
-                \is_scalar($value) => $value,
+                \is_scalar($value) && $value !== \INF && $value !== -\INF => $value,
                 \is_array($value) && isset($value['id']) => Values::node($value, $field),
                 default => Values::date($value, $field),
             },

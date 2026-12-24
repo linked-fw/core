@@ -11,6 +11,7 @@ use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Condition as ModelCondition;
 use Linked\Model\Conditions;
+use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Node;
 use Linked\NodeReference;
@@ -40,7 +41,7 @@ class Update extends Query
     /**
      * @template T of Shape
      *
-     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}
+     * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}; the IRI of one will do as well
      *
      * @return self<T, Row<T>|null>
      */
@@ -101,7 +102,7 @@ class Update extends Query
         $answer = $this->send($to);
 
         // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
-        return $this->target === null ? null : RowReader::written($this->shape, $answer);
+        return $this->target === null ? null : RowReader::written($this->shape, $answer, $this->target instanceof NodeId ? $this->target->id : null);
     }
 
     public function shape(): ?NodeShape

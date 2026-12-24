@@ -136,7 +136,7 @@ final class RoutingTest extends TestCase
 
         return match ($step['do']) {
             'default' => self::nothing(static fn() => LinkedStorage::setDefaultDataset($store)),
-            'pin' => self::nothing(static fn() => LinkedStorage::setDatasetForShapes($store ?? self::fail(), ...array_map(self::shape(...), $step['shapes'] ?? []))),
+            'pin' => self::nothing(static fn() => LinkedStorage::setDatasetForShapes($store ?? self::fail(), array_map(self::shape(...), $step['shapes'] ?? []))),
             'unpin' => self::nothing(static fn() => LinkedStorage::unsetDatasetForShape($shape ?? self::fail())),
             'stores' => array_map($this->nameOf(...), LinkedStorage::getDatasets()),
             'storeOf' => $this->nameOf(LinkedStorage::getDatasetForShapeClass($shape ?? self::fail())),
