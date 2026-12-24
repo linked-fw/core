@@ -722,3 +722,29 @@ fn two_fields_do_not_share_a_name() {
     Person::select(|p| fields! { height: p.name(), name: p.height() }).to_json().unwrap();
     Person::select(|p| (p.name(), p.name(), p.name().len(), p.height() + 1)).to_json().unwrap();
 }
+
+#[test]
+fn letters_fold_into_ascii_with_either_unicode_flag() {
+    #[derive(Shape)]
+    struct Folds {
+        #[property(path = "https://example.org/a", pattern = r"^\w[\w\-]k\b", pattern_flags = "iv")]
+        a: Option<String>,
+        #[property(path = "https://example.org/b", pattern = r"^\w$", pattern_flags = "u")]
+        b: Option<String>,
+        #[property(path = "https://example.org/c", pattern = r"^\w$", pattern_flags = "i")]
+        c: Option<String>,
+    }
+    for text in ["\u{17f}-k", "s\u{212a}\u{212a}"] {
+        assert!(Folds::create(|f| f.a().set(text)).to_json().is_ok(), "{text}");
+    }
+    assert!(Folds::create(|f| f.a().set("sk\u{212a}\u{17f}")).to_json().is_err());
+    assert!(Folds::create(|f| f.b().set("\u{212a}")).to_json().is_err());
+    assert!(Folds::create(|f| f.c().set("\u{212a}")).to_json().is_err());
+}
+
+#[test]
+fn an_empty_content_hash_is_none() {
+    use linked_core::{graph::Content, DraftGraph, GraphShape};
+    let query = || DraftGraph::replace_content("urn:d", Content::turtle(""));
+    assert_eq!(json(query().with_content_hash("")), json(query()));
+}

@@ -53,23 +53,35 @@ pub mod names {
 pub struct Content {
     media_type: &'static str,
     text: String,
+    text_first: bool,
 }
 
 impl Content {
     /// Text in Turtle.
     pub fn turtle(text: impl Into<String>) -> Self {
-        Content { media_type: "text/turtle", text: text.into() }
+        Content { media_type: "text/turtle", text: text.into(), text_first: false }
     }
 
     /// Text in N-Triples.
     pub fn n_triples(text: impl Into<String>) -> Self {
-        Content { media_type: "application/n-triples", text: text.into() }
+        Content { media_type: "application/n-triples", text: text.into(), text_first: false }
+    }
+
+    /// Writes the text before its media type, for a query that has to equal one of another library
+    /// byte for byte. It means the same.
+    pub fn text_first(self) -> Self {
+        Content { text_first: true, ..self }
     }
 
     fn to_json(&self) -> Json {
+        let mut parts = [("mediaType", self.media_type), ("text", &self.text)];
+        if self.text_first {
+            parts.reverse();
+        }
         let mut out = Object::new();
-        out.put("mediaType", Json::string(self.media_type));
-        out.put("text", Json::string(&self.text));
+        for (key, value) in parts {
+            out.put(key, Json::string(value));
+        }
         out.into_json()
     }
 }
@@ -246,9 +258,10 @@ macro_rules! records {
                 self
             }
 
-            /// The hash of the content, when it is known already; the store computes it otherwise.
+            /// The hash of the content, when it is known already; the store computes it otherwise,
+            /// and for an empty one.
             pub fn with_content_hash(mut self, hash: impl Into<String>) -> Self {
-                self.draft.content_hash = Some(hash.into());
+                self.draft.content_hash = Some(hash.into()).filter(|hash| !hash.is_empty());
                 self
             }
         }

@@ -4,6 +4,9 @@
 //! never equals one inside it. The engine folds cases as Unicode does, so that `[k]` would match the
 //! Kelvin sign. A pattern is therefore written out with the cases of its characters, `[kK]` for `k`,
 //! and needs no flag.
+//!
+//! With the flag `u` too, the engine folds cases as JavaScript does, except that it leaves the long s
+//! and the Kelvin sign out of `\w`.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -66,6 +69,47 @@ pub(crate) fn written_out(source: &str) -> Option<String> {
         rest = &rest[length..];
     }
     Some(out)
+}
+
+/// The letters outside ASCII that are equal to one inside it, as members of a class.
+const FOLDED: &str = r"\u017f\u212a";
+
+/// A pattern with the flags `i` and `u`, or `i` and `v`, in which `\w`, `\W`, `\b` and `\B` count the
+/// [`FOLDED`] letters. `nested` says that a class can hold classes, which is so with `v`. The pattern
+/// has to be a valid one.
+pub(crate) fn with_folded_words(source: &str, nested: bool) -> String {
+    let word = format!(r"[\w{FOLDED}]");
+    let other = r"\u0000-\/:-@\[-\^`\{-\u017e\u0180-\u2129\u212b-\u{10ffff}";
+    let mut out = String::new();
+    let mut depth = 0;
+    let mut chars = source.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            match c {
+                '[' if depth == 0 || nested => depth += 1,
+                ']' if depth > 0 => depth -= 1,
+                _ => {}
+            }
+            out.push(c);
+            continue;
+        }
+        let Some(escaped) = chars.next() else { break };
+        match escaped {
+            'w' if depth > 0 && !nested => out.push_str(&word[1..word.len() - 1]),
+            'w' => out.push_str(&word),
+            'W' if depth > 0 && !nested => out.push_str(other),
+            'W' => out.push_str(&format!("[{other}]")),
+            'b' if depth == 0 => out.push_str(&format!("(?:(?<={word})(?!{word})|(?<!{word})(?={word}))")),
+            'B' if depth == 0 => out.push_str(&format!("(?:(?<={word})(?={word})|(?<!{word})(?!{word}))")),
+            _ => {
+                out.extend(['\\', escaped]);
+                if escaped == 'c' {
+                    out.extend(chars.next());
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The character and those equal to it.
@@ -157,6 +201,28 @@ mod tests {
         assert_eq!(matched("^[^ks]$", "kK\u{212a}\u{17f}1"), "\u{212a}\u{17f}1");
         assert_eq!(matched(r"^[\]k]$", "]K\u{212a}"), "]K");
         assert_eq!(matched(r"^(?<letter>\W)$", texts), "\u{212a}\u{17f}åÅ\u{212b}ß\u{1e9e}ıİµμ");
+    }
+
+    /// The answers are those of JavaScript.
+    #[test]
+    fn a_word_has_the_letters_that_fold_into_ascii() {
+        for (pattern, texts, found) in [
+            (r"^\w$", "sS\u{17f}\u{212a}é-", "sS\u{17f}\u{212a}"),
+            (r"^\W$", "sS\u{17f}\u{212a}é-", "é-"),
+            (r"^[\w\-]$", "s\u{17f}é-", "s\u{17f}-"),
+            (r"^[^\w]$", "s\u{17f}é-", "é-"),
+            (r"^[\W1]$", "s1\u{17f}é-", "1é-"),
+            (r"^[^\W]$", "s1\u{17f}é-", "s1\u{17f}"),
+            (r"^\\w?$", "\\w", "\\"),
+            (r"\b", "s\u{17f}é", "s\u{17f}"),
+            (r"\B", "s\u{17f}é", "é"),
+        ] {
+            for (flags, nested) in [("iu", false), ("iuv", true)] {
+                let regex = Regex::with_flags(&with_folded_words(pattern, nested), flags).expect("a pattern");
+                let is_found = |c: &char| regex.find(c.encode_utf8(&mut [0; 4])).is_some();
+                assert_eq!(texts.chars().filter(is_found).collect::<String>(), found, "{pattern} {flags}");
+            }
+        }
     }
 
     #[test]

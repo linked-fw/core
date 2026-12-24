@@ -24,7 +24,7 @@ let json = Person::select(|p| (p.name(), p.friends().name()))
 - Everything core can ask or write: selects, sub-selects, computed fields, grouping, counts, creates, updates, upserts, deletes, triples, named graphs, field sets, contexts, and shapes known only at run time.
 - Shapes as data: list the registered shapes and find them by IRI, class or package; write them as SHACL in Turtle; sync them to a store, which writes only those whose hash changed. Sync works through the one trait that sends queries, or step by step without `async`; no runtime is forced on you.
 - One crate to add, with one dependency besides its derive (`regress`, for patterns with the rules of JavaScript). No `unsafe`. Rust 1.88 or later.
-- All 1,323 cases of contract 1.10.3 are covered, queries and shapes; one of them holds a string that Rust cannot. `FEATURES.md` has the list.
+- All 1,349 cases of contract 1.10.4 are covered, queries and shapes; one of them holds a string that Rust cannot. `FEATURES.md` has the list.
 - Three things differ from TypeScript on purpose. A second `.filter()` adds a condition, where core replaces the first. Any other second target of an update or delete is refused. And what core would lose without a word, such as a filter in some places, is an error that says how to write it instead.
 - Not in this change: an HTTP client and typed answers.
 
@@ -36,16 +36,16 @@ To try it: `cd translations/rust && cargo test --all-features`.
 
 | | |
 | --- | --- |
-| Contract | 1.10.3, digest pinned in `contract.lock.json` |
-| Query cases with JSON | 987: 986 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode) |
-| Refused query cases | 164: 116 errors of `to_json()`, 46 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
-| Shapes cases | 172: 155 identical, 17 refused (16 at run time, 1 does not compile) |
+| Contract | 1.10.4, digest pinned in `contract.lock.json` |
+| Query cases with JSON | 1,007: 1,006 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode) |
+| Refused query cases | 167: 119 errors of `to_json()`, 46 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
+| Shapes cases | 175: 158 identical, 17 refused (16 at run time, 1 does not compile) |
 | Features | 104 of 104 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
 Besides the corpus, an independent reviewer wrote 262 queries and shape checks against shapes of their own. 207 give the bytes of core, 19 are refused by both, and 16 do not compile here. 10 are refused here only: a count as an operand, a filter or an empty name that core would lose, empty ids, a fractional `order`. 8 are what core's builder cannot express, listed below, and 2 clear a required property, which core writes for `undefined` and refuses for `null`. None gives other bytes than core. Two of them name a node by a string that is no IRI, `"x"`, which is refused now; they are counted as written with `iri("x")`.
 
-Patterns were compared with JavaScript on 20,000 random expressions and 240,000 texts, with the characters where the flag `i` is peculiar.
+Patterns were compared with JavaScript on 20,000 random expressions and 240,000 texts, with the characters where the flag `i` is peculiar. A second comparison tried every pair of 43 parts such as `\w`, `[^\W]` and `\b` with the flags `i`, `u`, `iu` and `iv` on 423 texts. Besides the limits named below it left a lookbehind of `\W` together with `\B`, which misses a match before a character above U+FFFF.
 
 The shapes layer was compared with core on 35,000 random shapes with odd values (empty and non-ASCII texts, IRIs that Turtle cannot shorten, large and negative numbers, nested paths): Turtle, generated constraints and hash were equal, or both refused. That found two mistakes, now fixed: of two properties with one label the first counts, and an empty IRI is written where core writes it. A sync of four declared shapes against a store with changed, unchanged and orphaned shapes sent the same queries as core; the built-in shapes come in the order of the contract, which core only has when its modules are loaded in that order.
 
@@ -101,6 +101,9 @@ The shapes layer was compared with core on 35,000 random shapes with odd values 
 | 38 ⚠ | conditions | a path of an outer node inside `any`, `all` or `none` is read off the member (`where.quantifiers/outer-path`), so an update or a delete touches other nodes than it says | core's bytes in a select, with a warning in the README; refused in the condition of an update or a delete, also at run time shapes and at any depth | core's bytes everywhere | a wrong delete cannot be undone. Every closure's node has a number that its paths carry until the query is written |
 | 39 | selections | two fields with one name in the result, `(p.name().named("x"), p.age().named("x"))`, or a name that another field has as its property: one value is lost | refused, naming both; the same property twice without a name stays, as in `select.fields/duplicate` | leave it | K-g 2: core's named fields are the keys of an object, which cannot repeat |
 | 40 | contexts | a property of a context without a value, `user.name()` | refused, as in core | written by name | the receiver knows neither the node nor its shape |
+| 41 | sync | only the built-in shapes are registered | refused with `Orphans::All` alone, which would delete every other shape; the other scopes delete nothing and do what core does | refuse every sync | the same rule in every library |
+| 42 | graphs | the contract writes `text` before `mediaType` when the caller does | `Content::turtle(…).text_first()` | not expressible | every envelope of the contract can be made |
+| 43 | patterns | with `i` and `u`, the engine leaves U+017F and U+212A out of `\w`, and with `v` folds nothing beyond ASCII | `\w`, `\W`, `\b` and `\B` are written out, and `v` is compiled with `u` | another engine | the same data as core |
 
 ### Beyond core
 
@@ -132,6 +135,7 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 - A property of a context, `user.name()`, is looked up by the reader of core on the shape of the query, not on that of the context, so a server may refuse the query or read another property when the two differ. The README says so.
 - A pattern that repeats a part that can be empty inside another repeat is refused (decision 35). Of 66,428 random patterns with nested repeats, 35,783 are refused, and none of the others ran away on seven short texts under a limit of 600 MB.
 - A pattern such as `(a+)+$` takes exponential time on a value that does not fit, as it does in JavaScript. The engine has no limit of steps to stop it.
+- With the flag `i` and one of `u` and `v`, a property class that is about case, such as `\p{Lu}`, takes the listed characters only; JavaScript takes their other case too, so data that core accepts can be refused. `[A-Z]`, `\w` and `\p{L}` are right.
 - With the flag `i`, a pattern that refers back to a group compares by the case folding of the engine (decision 34), so it can accept a few characters that core refuses.
 - Queries nest at most `MAX_DEPTH` levels (decision 26), measured on a stack of 2 MB.
 

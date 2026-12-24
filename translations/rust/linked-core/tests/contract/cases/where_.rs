@@ -66,6 +66,10 @@ pub fn where_compare(t: &mut Feature) {
     t.case("less-than-or-equal", counts().filter(|m| m.counted().le(1)));
     t.case("date", names().filter(|p| p.birth_date().gt(millennium)));
     t.case("string", names().filter(|p| p.name().lt("M")));
+    t.case("string-gt", names().filter(|p| p.name().gt("M")));
+    t.case("string-gte", names().filter(|p| p.name().ge("M")));
+    t.case("string-lte", names().filter(|p| p.name().le("M")));
+    t.case("date-gte", names().filter(|p| p.birth_date().ge(millennium)));
     t.case("path", counts().filter(|m| m.score().gt(m.rating())));
     t.case("nested", names().filter(|p| p.best_friend().birth_date().le(millennium)));
     t.case("range", counts().filter(|m| m.counted().ge(1) & m.counted().lt(10)));

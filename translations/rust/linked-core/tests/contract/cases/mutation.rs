@@ -356,6 +356,11 @@ pub fn validation_patterns(t: &mut Feature) {
     t.case("letter", Notice::create(|n| n.letter().set("S")));
     t.case("letter-kelvin", Notice::create(|n| n.letter().set("\u{212a}")));
     t.case("letter-long-s", Notice::create(|n| n.letter().set("\u{17f}")));
+    t.case("folded-long-s", Notice::create(|n| n.folded().set("\u{17f}")));
+    t.case("folded-kelvin", Notice::create(|n| n.folded().set("\u{212a}")));
+    t.case("folded-other", Notice::create(|n| n.folded().set("\u{e9}")));
+    t.case("edge-long-s", Notice::create(|n| n.edge().set("\u{17f}x")));
+    t.case("edge-other", Notice::create(|n| n.edge().set("\u{e9}x")));
     t.case("line", Notice::create(|n| n.line().set("no\u{2028}ok")));
     t.case("line-other", Notice::create(|n| n.line().set("nok")));
 }

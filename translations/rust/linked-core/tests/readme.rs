@@ -248,6 +248,14 @@ mod in_a_store {
     }
 
     #[test]
+    fn what_a_sync_covers() {
+        use linked_core::registry;
+        for shape in registry::shapes().iter().filter(|shape| !shape.is_built_in()) {
+            println!("{}", shape.id());
+        }
+    }
+
+    #[test]
     fn step_by_step() -> Result<(), linked_core::Error> {
         use linked_core::registry;
         registry::register::<Person>()?;

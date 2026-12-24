@@ -158,10 +158,11 @@ impl ShapeSync {
         self.registry.check()?;
         let Some(iri) = &self.only else {
             let shapes = self.registry.shapes();
-            if shapes.iter().all(|shape| shape.is_built_in()) {
+            if self.orphans == Orphans::All && shapes.iter().all(|shape| shape.is_built_in()) {
                 return Err(Error::shape(
-                    "No shape of this program is registered, only those of the library itself: register yours \
-                     with registry::register::<…>() before the sync.",
+                    "No shape of this program is registered, only those of the library itself, so Orphans::All \
+                     would delete every other shape of the store: register yours with registry::register::<…>() \
+                     before the sync.",
                 ));
             }
             return Ok(shapes.iter().copied().filter(|shape| shape.published_in().is_some()).collect());

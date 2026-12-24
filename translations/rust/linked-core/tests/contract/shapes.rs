@@ -292,6 +292,11 @@ pub struct Notice {
     dashed: Option<String>,
     #[property(path = field("letter"), pattern = "^[ks]$", pattern_flags = "i")]
     letter: Option<String>,
+    /// Has the long s and the Kelvin sign.
+    #[property(path = field("folded"), pattern = r"^\w$", pattern_flags = "iu")]
+    folded: Option<String>,
+    #[property(path = field("edge"), pattern = r"\bx", pattern_flags = "iu")]
+    edge: Option<String>,
     #[property(path = field("line"), pattern = "^ok$", pattern_flags = "m")]
     line: Option<String>,
     #[property(path = field("entry"))]

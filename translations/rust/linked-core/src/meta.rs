@@ -4,7 +4,7 @@ use crate::builtin;
 use crate::date::{Date, DateTime};
 use crate::empty_loops::never_ends;
 use crate::error::{Error, ErrorKind};
-use crate::ignore_case::written_out;
+use crate::ignore_case::{with_folded_words, written_out};
 use crate::iri::{expand_term, xsd, Iri};
 use crate::json::Json;
 use crate::package::Package;
@@ -198,13 +198,22 @@ impl Pattern {
         }
         // These say how to search and what to report, not what matches.
         let flags: String = self.flags.chars().filter(|flag| !"dgy".contains(*flag)).collect();
-        let written_out = (flags.contains('i') && !flags.contains(['u', 'v']))
-            .then(|| written_out(&self.source))
-            .flatten()
-            .map(|source| regress::Regex::with_flags(&source, flags.replace('i', "").as_str()));
-        written_out
-            .unwrap_or_else(|| regress::Regex::with_flags(&self.source, flags.as_str()))
-            .map_err(|error| format!("the pattern /{}/ is not a regular expression: {error}", self.source))
+        let compile = |source: &str, flags: &str| {
+            regress::Regex::with_flags(source, flags).map_err(|error| {
+                format!("the pattern /{}/ is not a regular expression: {error}", self.source)
+            })
+        };
+        let as_given = || compile(&self.source, &flags);
+        if !flags.contains('i') {
+            as_given()
+        } else if flags.contains(['u', 'v']) {
+            as_given()?;
+            // The engine folds beyond ASCII only when it is told `u`, also with `v`.
+            compile(&with_folded_words(&self.source, flags.contains('v')), &format!("{flags}u"))
+        } else {
+            written_out(&self.source)
+                .map_or_else(as_given, |source| compile(&source, &flags.replace('i', "")))
+        }
     }
 }
 
@@ -717,7 +726,7 @@ impl ShapeDef {
     }
 
     pub fn description(mut self, text: impl Into<String>) -> Self {
-        self.0.description = Some(text.into());
+        self.0.description = Some(text.into()).filter(|text| !text.is_empty());
         self
     }
 
@@ -880,6 +889,16 @@ impl PropertyDef {
         self
     }
 
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.details.name = Some(name.into()).filter(|name| !name.is_empty());
+        self
+    }
+
+    pub fn description(mut self, text: impl Into<String>) -> Self {
+        self.details.description = Some(text.into()).filter(|text| !text.is_empty());
+        self
+    }
+
     pub fn contains(mut self, contains: bool) -> Self {
         self.contains = Some(contains);
         self
@@ -891,7 +910,7 @@ impl PropertyDef {
     }
 
     setters! {
-        name: String; description: String; order: f64; display_rank: f64; display_hidden: bool;
+        order: f64; display_rank: f64; display_hidden: bool;
         deactivated: bool; min_length: u32; max_length: u32; min_inclusive: f64; max_inclusive: f64;
         min_exclusive: f64; max_exclusive: f64; has_value: Constant; default_value: Constant;
         sort_by: Path;

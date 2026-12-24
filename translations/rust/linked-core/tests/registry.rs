@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 
 use linked_core::prelude::*;
-use linked_core::{registry, Dynamic, Registry, Resource, Select, ShapeData, Turtle};
+use linked_core::{registry, Dynamic, Orphans, Registry, Resource, Select, ShapeData, Turtle};
 
 mod harbour {
     use super::*;
@@ -75,10 +75,17 @@ fn the_registry_of_a_program() {
     let refused = calls().to_json().expect_err("a refusal").to_string();
     assert!(refused.contains("no registered shape describes that class"), "{refused}");
 
-    // Nothing but the shapes of the library: a sync would write only those.
-    let refused = registry::current().sync_shapes().plan().expect_err("a refusal").to_string();
-    assert!(refused.contains("No shape of this program is registered"), "{refused}");
-    assert!(Registry::new().sync_shapes().force().plan().is_err());
+    // Nothing but the shapes of the library: a sync writes those, and may not delete all others.
+    let sync = || registry::current().sync_shapes();
+    for sync in [sync().orphans(Orphans::All), sync().orphans(Orphans::All).force()] {
+        let refused = sync.plan().expect_err("a refusal").to_string();
+        assert!(refused.contains("No shape of this program is registered"), "{refused}");
+    }
+    assert!(sync().plan().is_ok());
+    assert!(sync().orphans(Orphans::OwnedNamespaces).plan().is_ok());
+    let mut plan = sync().orphans(Orphans::OwnedNamespaces).force().plan().expect("a plan");
+    plan.answer(r#"[{"id":"https://linked.cm/shape/core/Gone"},{"id":"https://example.org/Gone"}]"#).unwrap();
+    assert!(plan.into_tasks().iter().all(|task| !task.shape().ends_with("Gone")));
 
     // One of two shapes for a class: a cast to the forgotten one says so.
     registry::register::<Berth>().expect("a shape");

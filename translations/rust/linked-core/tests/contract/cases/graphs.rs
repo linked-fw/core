@@ -34,6 +34,16 @@ pub fn triples_terms(t: &mut Feature) {
         "objects-predicate",
         Triples::to_any_of([field("A"), field("B")]).with_predicate(field("topic")).from_graph("urn:graph:a"),
     );
+    t.case("objects-alone", Triples::to_any_of([field("A"), field("B")]));
+    t.case("objects-predicate-alone", Triples::to_any_of([field("A")]).with_predicate(field("topic")));
+    let none = || Vec::<linked_core::Iri>::new();
+    t.case("objects-none", Triples::to_any_of(none()).from_graph("urn:graph:a"));
+    t.case("predicates-none", Triples::of_any_predicate(none()).from_graph("urn:graph:a"));
+    t.case(
+        "predicates-to-node",
+        Triples::to_object(entity("p1")).with_any_predicate([field("a"), field("b")]),
+    );
+    t.case("predicates-alone", Triples::of_any_predicate([field("a")]));
     t.case("predicates", Triples::of_any_predicate([field("a"), field("b")]).from_graph("urn:graph:a"));
     t.case("predicates-node", Triples::of_subject(entity("p1")).with_any_predicate([field("a"), field("b")]));
     // A list of terms has no page, so there is no limit to drop.
@@ -108,6 +118,10 @@ pub fn graph_queries(t: &mut Feature) {
     t.case("patch-delete-first", patch(Patch::delete(two()).and_insert(one())));
     t.case("patch-delete-first-sent", patch(Patch::delete(two()).and_insert(one())));
     t.case("patch-delete", patch(Patch::delete(two())));
+    let text_first = || Content::turtle("<urn:a> <urn:b> 1 .").text_first();
+    t.case("replace-text-first", DraftGraph::replace_content("urn:graph:d", text_first()));
+    t.case("replace-text-first-sent", DraftGraph::replace_content("urn:graph:d", text_first()));
+    t.case("patch-text-first", patch(Patch::insert(text_first())));
     let each = "a graph is created, changed and deleted by name; its shape has no other mutations";
     t.no_compile("upsert", each);
     t.no_compile("delete-all", each);

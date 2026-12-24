@@ -180,6 +180,18 @@ pub struct Reopened {
     stated: Vec<String>,
 }
 
+/// Empty texts, which count as values and not as descriptions.
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("Blank"), description = "")]
+pub struct Blank {
+    #[property(path = field("defaults"), default = "")]
+    defaults: Vec<String>,
+    #[property(path = field("has"), has_value = "")]
+    has: Vec<String>,
+    #[property(path = field("texts"), name = "", description = "")]
+    texts: Vec<String>,
+}
+
 fn shape(local: &str) -> String {
     format!("https://linked.cm/shape/field-notes/{local}")
 }
@@ -229,5 +241,5 @@ pub fn registry() -> Registry {
 
 /// Those, and the shapes that only a few cases have.
 pub fn every_shape() -> Registry {
-    registry().with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened)>()
+    registry().with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank)>()
 }

@@ -231,7 +231,7 @@ let package = Turtle::new().package(&registry::current(), "@example/people")?;
 let hash = ShapeData::from(Person::shape()).hash()?;
 ```
 
-A sync writes the registered shapes to a store as data. It is an error when the program has registered none. It reads the stored hashes first and gives a task for each shape that changed:
+A sync writes the registered shapes to a store as data. It reads the stored hashes first and gives a task for each shape that changed:
 
 ```rust
 for task in registry::current().sync_shapes().tasks(&store).await? {
@@ -241,6 +241,14 @@ for task in registry::current().sync_shapes().tasks(&store).await? {
 ```
 
 `sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::OwnedNamespaces)` or `Orphans::All` says otherwise. **Those delete data.** A shape that this program did not register looks like one that is gone: `Orphans::All` is for the only program that writes shapes to the store, with every shape registered, and `Orphans::OwnedNamespaces` still deletes the rest of a package that is registered in part.
+
+To see what a sync covers, list `registry::shapes()`: those are its shapes, with the built-in ones, and every other shape of the store is an orphan. With only the built-in shapes registered, `Orphans::All` is refused, and `OwnedNamespaces` deletes nothing.
+
+```rust
+for shape in registry::shapes().iter().filter(|shape| !shape.is_built_in()) {
+    println!("{}", shape.id());
+}
+```
 
 Without `async`, `plan()` gives the queries to send, and takes the answers:
 

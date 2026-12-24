@@ -10,6 +10,9 @@ pub fn context(t: &mut Feature) {
     let known = user.clone().with_value(entity("p3"));
     t.case("subject", names().for_node(&user));
     t.case("subject-set", names().for_node(&known));
+    let null = || names().for_node(None::<&str>);
+    t.case("subject-after-null", null().for_node(&user));
+    t.case("subject-set-after-null", null().for_node(&known));
     t.case("where", names().filter(|p| p.best_friend().eq(&user)));
     t.case("where-set", names().filter(|p| p.best_friend().eq(&known)));
     t.case("where-subject", names().filter(|p| p.eq(&user)));
@@ -19,6 +22,7 @@ pub fn context(t: &mut Feature) {
     t.case("path", names().filter(|p| p.name().eq(known.name())));
     // The wire keeps only the last step of such a path.
     t.case("path-nested", names().filter(|p| p.name().eq(known.best_friend().name())));
+    t.case("path-other-shape", Article::select(|a| a.title()).filter(|a| a.author().name().eq(known.name())));
     t.case("minus", names().minus(|p| p.eq(&user)));
     t.case("inline-filter", Person::select(|p| p.friends().filter(|f| f.best_friend().eq(&user)).name()));
     t.case("update-target", Person::update(|p| p.hobby().set("Chess")).for_node(&user));

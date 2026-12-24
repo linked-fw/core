@@ -32,6 +32,7 @@ pub fn turtle_shapes(t: &mut Feature) {
     one("Sealed", Sealed::shape());
     one("Resealed", Resealed::shape());
     one("Reopened", Reopened::shape());
+    one("Blank", Blank::shape());
     t.turtle("Extended", with_field().shapes([extended()]));
 }
 

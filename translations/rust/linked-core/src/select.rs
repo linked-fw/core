@@ -630,7 +630,11 @@ impl<S> Select<S> {
         self.data.one = true;
         match node.into().0 {
             IdSource::Nobody => self.data.nobody = true,
-            IdSource::Context { name, value: None } => self.data.subject = Some(Subject::Context(name)),
+            // Core forgets an earlier nobody here, and for no other node.
+            IdSource::Context { name, value: None } => {
+                self.data.nobody = false;
+                self.data.subject = Some(Subject::Context(name));
+            }
             source => {
                 let id = read_id(source);
                 self.data.subject = self.check(id).map(Subject::Id);

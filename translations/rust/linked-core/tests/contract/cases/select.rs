@@ -378,6 +378,8 @@ pub fn select_target(t: &mut Feature) {
     t.case("one", names().one());
     t.case("one-filtered", names().filter(|p| p.eq(entity("p1"))).one());
     t.case("one-after-limit", names().limit(5).one());
+    t.case("limit-after-one", names().one().limit(5));
+    t.case("all-after-first", names().limit(5).one().for_all());
     let (p1, p2) = (|| entity("p1"), || entity("p2"));
     let nobody = None::<&str>;
     t.case("null-after-one", names().for_node(p1()).for_node(nobody));
