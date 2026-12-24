@@ -44,7 +44,7 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     private const WRITES = ['createQuery', 'updateQuery', 'deleteQuery', 'graphQuery', 'commit'];
 
     /** Statuses with which something between says that it got no answer from the server. */
-    private const BETWEEN = [502, 504];
+    private const BETWEEN = [408, 502, 504, 524];
 
     private const OF_THE_CONNECTION = ['host', 'content-length', 'transfer-encoding', 'connection', 'expect', 'te', 'trailer', 'upgrade'];
 
@@ -140,22 +140,22 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
         }
 
         // Null says that there is no such node; an empty body says nothing.
-        return $this->call('readQuery', $query->toJson(), needsBody: true);
+        return $this->call('readQuery', $query->toJsonWithNodes(), needsBody: true);
     }
 
     public function createQuery(Create $query): mixed
     {
-        return $this->call('createQuery', $query->toJson());
+        return $this->call('createQuery', $query->toJsonWithNodes());
     }
 
     public function updateQuery(Update|Upsert $query): mixed
     {
-        return $this->call('updateQuery', $query->toJson());
+        return $this->call('updateQuery', $query->toJsonWithNodes());
     }
 
     public function deleteQuery(Delete $query): mixed
     {
-        return $this->call('deleteQuery', $query->toJson());
+        return $this->call('deleteQuery', $query->toJsonWithNodes());
     }
 
     public function graphQuery(Query $query): mixed

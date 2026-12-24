@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Linked\Http;
 
-use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -40,17 +39,17 @@ final readonly class Psr18Transport implements Transport
         foreach ($headers as $name => $value) {
             $request = $request->withHeader($name, $value);
         }
-        // What is thrown is not passed on as the previous one: it holds the request, and that has the token.
+        // Whatever is thrown, also by a client that is cancelled, does not say how far the request came. It is not passed on as the previous one: it holds the request, and that has the token.
         try {
             $response = $this->client->sendRequest($request);
-        } catch (ClientExceptionInterface|\RuntimeException $error) {
+        } catch (\Exception $error) {
             throw new TransportException($error->getMessage());
         }
         try {
             return new Response($response->getStatusCode(), $this->read($response->getBody()), $response->getReasonPhrase());
         } catch (TransportException $error) {
             throw $error;
-        } catch (\RuntimeException $error) {
+        } catch (\Exception $error) {
             throw new TransportException($error->getMessage(), brokeOff: true);
         }
     }

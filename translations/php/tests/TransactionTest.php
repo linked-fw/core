@@ -8,17 +8,22 @@ use Linked\Exception\QueryException;
 use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\RemoteDatasetUnreachableException;
 use Linked\Exception\TransactionEndedException;
+use Linked\Http\Psr18Transport;
 use Linked\LinkedStorage;
 use Linked\RemoteDataset;
 use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
+use Linked\Tests\Fixtures\Suspending;
 use Linked\Tests\Http\Server;
 use Linked\Transaction;
 use Linked\TransactionState;
+use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestInterface;
 
 /** Transactions where something goes wrong. What the contract has of them is in RoutingTest. */
 final class TransactionTest extends TestCase
@@ -152,6 +157,8 @@ final class TransactionTest extends TestCase
     {
         yield 'no answer' => ['closed'];
         yield 'a gateway that waited too long' => [['status' => 504, 'body' => 'Gateway Timeout']];
+        yield 'a server that waited too long' => [['status' => 408, 'body' => '{"error":"Request Timeout"}']];
+        yield 'a gateway of another kind' => [['status' => 524, 'body' => '{"error":"A timeout occurred"}']];
         yield 'an answer that ends in its headers' => ['closed-in-headers'];
         yield 'an answer without a body' => [['status' => 200, 'body' => '']];
         yield 'a failure that is not of the data server' => [['status' => 503, 'body' => '<html>']];
@@ -216,6 +223,118 @@ final class TransactionTest extends TestCase
                 self::assertSame($isUnknown, $error->outcomeUnknown, $error->getMessage());
                 self::assertSame($isUnknown, str_contains($error->getMessage(), 'may have been carried out'));
             }
+        }
+    }
+
+    #[Test]
+    public function a_query_in_a_fiber_that_is_dropped_is_not_committed_without(): void
+    {
+        LinkedStorage::setDefaultDataset($dataset = new Suspending());
+        $transaction = LinkedStorage::begin();
+        $fiber = new \Fiber(static fn() => Person::create(['name' => 'Moa'])->exec($transaction));
+        $fiber->start();
+        try {
+            $transaction->commit();
+            self::fail('It was committed.');
+        } catch (QueryException $error) {
+            self::assertStringContainsString('has no answer yet', $error->getMessage());
+        }
+        self::assertSame(TransactionState::Open, $transaction->state());
+
+        unset($fiber);
+        gc_collect_cycles();
+        self::assertSame(TransactionState::RolledBack, $transaction->state());
+        self::assertSame(['begin', 'create', 'rollback'], $dataset->calls);
+        $this->expectException(TransactionEndedException::class);
+        $this->expectExceptionMessage('given up before its answer');
+        $transaction->commit();
+    }
+
+    #[Test]
+    public function a_function_in_a_fiber_that_is_dropped_is_rolled_back(): void
+    {
+        LinkedStorage::setDefaultDataset($dataset = new Suspending());
+        $fiber = new \Fiber(static fn() => LinkedStorage::transaction(static function (Transaction $transaction): void {
+            Person::update(['name' => 'Moa'])->forAll()->exec($transaction);
+            \Fiber::suspend();
+        }));
+        $fiber->start();
+        unset($fiber);
+        gc_collect_cycles();
+
+        self::assertSame(['begin', 'update', 'rollback'], $dataset->calls);
+    }
+
+    #[Test]
+    public function a_function_that_does_not_wait_for_a_query_is_rolled_back(): void
+    {
+        LinkedStorage::setDefaultDataset($dataset = new Suspending());
+        $fiber = null;
+        try {
+            LinkedStorage::transaction(static function (Transaction $transaction) use (&$fiber): void {
+                $fiber = new \Fiber(static fn() => Person::create(['name' => 'Moa'])->exec($transaction));
+                $fiber->start();
+            });
+            self::fail('It was committed.');
+        } catch (QueryException $error) {
+            self::assertStringContainsString('has no answer yet', $error->getMessage());
+        }
+        self::assertSame(['begin', 'create', 'rollback'], $dataset->calls);
+    }
+
+    #[Test]
+    public function a_commit_that_is_given_up_is_unknown(): void
+    {
+        LinkedStorage::setDefaultDataset(new Suspending(waitsForCommit: true));
+        $transaction = LinkedStorage::begin();
+        Person::update(['name' => 'Moa'])->forAll()->exec($transaction);
+        $fiber = new \Fiber($transaction->commit(...));
+        $fiber->start();
+        unset($fiber);
+        gc_collect_cycles();
+        self::assertSame(TransactionState::Unknown, $transaction->state());
+    }
+
+    #[Test]
+    public function a_commit_with_a_client_that_is_cancelled_is_unknown(): void
+    {
+        $factory = new Psr17Factory();
+        $client = $this->createStub(ClientInterface::class);
+        $client->method('sendRequest')->willReturnCallback(static fn(RequestInterface $request) => match (basename($request->getUri()->getPath())) {
+            'ping' => $factory->createResponse()->withBody($factory->createStream(self::PING['body'])),
+            'beginTransaction' => $factory->createResponse()->withBody($factory->createStream(self::BEGUN['body'])),
+            'createQuery' => $factory->createResponse()->withBody($factory->createStream(self::MADE['body'])),
+            default => throw new \Exception('The operation was cancelled'),
+        });
+        LinkedStorage::setDefaultDataset(new RemoteDataset('https://data.example.org', transport: new Psr18Transport($client, $factory, $factory)));
+        $transaction = LinkedStorage::begin();
+        Person::create(['name' => 'Moa'])->exec($transaction);
+        try {
+            $transaction->commit();
+            self::fail('It was committed.');
+        } catch (RemoteDatasetException $error) {
+            self::assertStringContainsString('cancelled', $error->getMessage());
+        }
+        self::assertSame(TransactionState::Unknown, $transaction->state());
+    }
+
+    #[Test]
+    public function a_rollback_that_did_not_arrive_is_not_called_done(): void
+    {
+        $server = new Server();
+        LinkedStorage::setDefaultDataset(new RemoteDataset($server->url()));
+        $server->answer(self::PING, self::BEGUN, self::MADE, 'closed');
+        $transaction = LinkedStorage::begin();
+        Person::create(['name' => 'Moa'])->exec($transaction);
+        @$transaction->rollback();
+
+        self::assertCount(1, $transaction->warnings());
+        try {
+            $transaction->commit();
+            self::fail('It was committed.');
+        } catch (TransactionEndedException $error) {
+            self::assertStringContainsString("RemoteDataset {$server->url()} did not confirm the rollback", $error->getMessage());
+            self::assertStringNotContainsString('was rolled back', $error->getMessage());
         }
     }
 

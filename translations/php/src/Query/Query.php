@@ -6,6 +6,7 @@ namespace Linked\Query;
 
 use Linked\Dataset;
 use Linked\Dispatch;
+use Linked\Encoding\Contexts;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Json\JsonWriter;
@@ -28,10 +29,25 @@ abstract class Query implements \IteratorAggregate, \JsonSerializable
     /** The query as DSL-JSON, ready to send. */
     final public function toJson(): string
     {
-        return JsonWriter::write(new JsonObject([
+        return JsonWriter::write($this->envelope());
+    }
+
+    /**
+     * The query as DSL-JSON with the nodes that its contexts have now, for a place that does not know them.
+     *
+     * @internal
+     */
+    final public function toJsonWithNodes(): string
+    {
+        return JsonWriter::write(Contexts::filled($this->envelope()));
+    }
+
+    private function envelope(): JsonObject
+    {
+        return new JsonObject([
             ...$this->encode()->members,
             ...($this->transaction === null ? [] : ['txId' => $this->transaction]),
-        ]));
+        ]);
     }
 
     /** The query as part of a transaction that is open in the dataset. This comes last: a finished query is sent in one. */

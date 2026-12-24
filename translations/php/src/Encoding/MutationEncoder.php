@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Encoding;
 
-use Linked\Exception\QueryException;
+use Linked\Exception\UnresolvedContextException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Cleared;
@@ -122,9 +122,6 @@ final class MutationEncoder
     /** The wire takes only ids here, so a context is what it is by now, not when the query was made. */
     private static function removed(NodeId|ContextId $node): string
     {
-        return $node instanceof NodeId ? $node->id : QueryContext::idOf($node->name) ?? throw new QueryException(\sprintf(
-            '`remove` needs the node itself, and the context "%s" has no value. Set it before the query is sent: QueryContext::set(\'%1$s\', …).',
-            $node->name,
-        ));
+        return $node instanceof NodeId ? $node->id : QueryContext::idOf($node->name) ?? throw new UnresolvedContextException($node->name, '`remove`');
     }
 }

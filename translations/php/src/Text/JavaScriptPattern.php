@@ -56,6 +56,10 @@ final class JavaScriptPattern
     ];
     private const PROPERTIES = ['Any', 'ASCII', 'Alphabetic', 'Alpha', 'White_Space', 'Emoji', 'Emoji_Presentation', 'Extended_Pictographic', 'ID_Start', 'ID_Continue'];
 
+    /** A pattern can come from the data of others, so it is not read without end. */
+    private const MOST_CHARACTERS = 5000;
+    private const DEEPEST = 100;
+
     /** The most PCRE can repeat. */
     private const MOST_REPEATS = 65535;
 
@@ -71,6 +75,7 @@ final class JavaScriptPattern
     private array $names = [];
 
     private int $groups = 0;
+    private int $depth = 0;
     private bool $looksBehind = false;
     private readonly string $expression;
     private readonly bool $isUnicode;
@@ -81,6 +86,9 @@ final class JavaScriptPattern
     private function __construct(private readonly string $source, string $flags)
     {
         $flags = self::flags($flags);
+        if (\strlen($source) > 4 * self::MOST_CHARACTERS || preg_match_all('/./su', $source) > self::MOST_CHARACTERS) {
+            throw new ShapeException(\sprintf('A pattern has %d characters at most; this one is longer.', self::MOST_CHARACTERS));
+        }
         $this->isUnicode = str_contains($flags, 'u');
         $this->isCaseless = str_contains($flags, 'i');
         $characters = preg_split('//u', $source, -1, \PREG_SPLIT_NO_EMPTY);
@@ -218,9 +226,13 @@ final class JavaScriptPattern
             }
             $flags = str_replace(str_split($matches[3] ?? ''), '', $flags . ($matches[2] ?? ''));
         }
+        if (++$this->depth > self::DEEPEST) {
+            throw $this->error(\sprintf('its groups are more than %d deep', self::DEEPEST));
+        }
         $isCaseless = $this->isCaseless;
         $inside = $this->alternatives($flags);
         $this->isCaseless = $isCaseless;
+        --$this->depth;
         if ($this->peek() !== ')') {
             throw $this->error('a "(" is not closed');
         }
@@ -604,7 +616,7 @@ final class JavaScriptPattern
 
     private function findGroups(): void
     {
-        preg_match_all('/\\\\.|\[(?:\\\\.|[^\]\\\\])*\]|\((?!\?)|\(\?<(?![=!])([^>]*)>/su', $this->source, $matches, \PREG_SET_ORDER);
+        preg_match_all('/\\\\.|\[(?:\\\\.|[^\]\\\\])*+\]|\((?!\?)|\(\?<(?![=!])([^>]*)>/su', $this->source, $matches, \PREG_SET_ORDER);
         foreach ($matches as $match) {
             if ($match[0][0] !== '(') {
                 continue;

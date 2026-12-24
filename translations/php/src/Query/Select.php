@@ -7,6 +7,7 @@ namespace Linked\Query;
 use Linked\Dataset;
 use Linked\Encoding\SelectEncoder;
 use Linked\Exception\QueryException;
+use Linked\Exception\UnresolvedContextException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Conditions;
@@ -268,7 +269,8 @@ final class Select extends Query
     }
 
     /**
-     * The answer: a list of rows, or for one node its row or null. For null, or a context without a value, nothing is sent.
+     * The answer: a list of rows, or for one node its row or null. For null, or a context without a value, nothing is sent:
+     * the answer is null then, or an empty list.
      *
      * @return TResult
      */
@@ -314,7 +316,12 @@ final class Select extends Query
     /** @internal */
     public function sendTo(Dataset $dataset): mixed
     {
-        return $dataset->readQuery($this);
+        try {
+            return $dataset->readQuery($this);
+        } catch (UnresolvedContextException) {
+            // As for a node of a context without a value: there is nothing to ask yet.
+            return $this->query->isOne ? null : [];
+        }
     }
 
     /** @return list<QueryFeature> */

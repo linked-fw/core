@@ -45,6 +45,73 @@ composer config repositories.linked path ../core/translations/php
 composer require linked-fw/core:@dev
 ```
 
+This is a whole program, in one file beside the folder `vendor`. The store in it answers with what it is given; put a
+[`RemoteDataset`](#stores) in its place to ask a data server:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Library;
+
+use Linked\Attribute\LinkedShape;
+use Linked\Attribute\LiteralProperty;
+use Linked\Attribute\ObjectProperty;
+use Linked\Attribute\Ontology;
+use Linked\LinkedStorage;
+use Linked\Ontology\Term;
+use Linked\Ontology\Terms;
+use Linked\Ontology\Xsd;
+use Linked\Package;
+use Linked\Shape;
+use Linked\Shapes;
+use Linked\Testing\RecordingDataset;
+
+require __DIR__ . '/vendor/autoload.php';
+
+#[Ontology(suggestedPrefix: 'lib')]
+enum Lib: string implements Term
+{
+    use Terms;
+
+    public const NS = 'https://library.example/ont/';
+
+    case Book = self::NS . 'Book';
+    case title = self::NS . 'title';
+    case pages = self::NS . 'pages';
+    case sequelOf = self::NS . 'sequelOf';
+}
+
+#[LinkedShape(targetClass: Lib::Book)]
+class Book extends Shape
+{
+    #[LiteralProperty(path: Lib::title, minLength: 1, maxLength: 120)]
+    public string $title;
+
+    #[LiteralProperty(path: Lib::pages, datatype: Xsd::integer, minInclusive: 1)]
+    public ?int $pages;
+
+    #[ObjectProperty(path: Lib::sequelOf)]
+    public ?Book $sequelOf;
+}
+
+Package::register('library', namespace: 'Library')->registerOntologies([Lib::class]);
+Shapes::register(Book::class);
+LinkedStorage::setDefaultDataset(new RecordingDataset('[{"id": "urn:book:1", "title": "North by Ferry", "pages": 210}]'));
+
+$thick = Book::select(fn($b) => [$b->title, $b->pages])->where(fn($b) => $b->pages->gte(200));
+foreach ($thick->exec() as $book) {
+    echo $book->title, ', ', $book->pages, " pages\n";
+}
+echo $thick->toJson();
+```
+
+```text
+North by Ferry, 210 pages
+{"v":"1.10","shape":"https://linked.cm/shape/library/Book","fields":["title","pages"],"where":{"pages":{">=":200}}}
+```
+
 ## An application
 
 [`examples/bookshop`](examples/bookshop) is one that runs. It brings two small servers that always give the same answers, so
@@ -204,7 +271,7 @@ to agree on it: `\s` includes the no-break space, `$` is only the very end, `\d`
 two characters unless there is `patternFlags: 'u'`. Write it without delimiters: `'^a/b$'`. PHP and JavaScript
 still differ in this: what a group matched in an earlier round of a repetition stays known; a value is not checked when
 the pattern has a lookbehind whose length varies, which PCRE cannot run; and a pattern that takes more steps than
-`pcre.backtrack_limit` is an error.
+`pcre.backtrack_limit` is an error. A pattern has 5000 characters at most, and groups 100 deep.
 
 ## Query examples
 
@@ -568,12 +635,20 @@ number, no list where there has to be one, or another node than the one asked fo
 - **An update or delete of many nodes** does not say which they were. `$count` of `deleteWhere()` and `deleteAll()` is 0 when the
   server does not say how many.
 - **A write without an answer may have been carried out.** When the connection breaks after the query was sent, or a gateway
-  gives up waiting (502, 504), the exception has `$outcomeUnknown` set to true and says so. Look before you send it again.
+  gives up waiting (408, 502, 504, 524), the exception has `$outcomeUnknown` set to true and says so. Look before you send it again.
 
 ## Stores
 
 A store is a `Dataset`. `LinkedStorage` sends each query to that of its shape, or of the nearest shape it extends that
 has one, or else to the default one. `exec($dataset)` sends it somewhere else.
+
+**A query is answered by one store.** Of a relation to nodes that are kept in another one, it can read the IRIs only: here
+`$customer->wishes->title` would be `null`, also for a title that every book has. Read those with a query of their own:
+
+```php
+$wishes = Customer::select(fn($c) => $c->wishes)->for('https://bookshop.example/customer/7')->exec()->wishes ?? [];
+$titles = $wishes === [] ? [] : Book::select(fn($b) => $b->title)->forAll($wishes)->exec();
+```
 
 `RemoteDataset` is the client of a data server of `@_linked/server`:
 
@@ -683,9 +758,15 @@ foreach ($filters as $name => $value) {
 }
 ```
 
-In conditions and data a query holds the name of a context, and whoever runs it fills in the node. `for()` and `forAll()`
+In conditions and data a query holds the name of a context, and `toJson()` shows that. A `RemoteDataset` puts in the node that
+the context has when it sends the query, because a data server does not know the contexts of who asks. `for()` and `forAll()`
 take the node that the context has when you write the query; `for()` holds the name when there is none yet. `remove`
 takes the node that the context has when the query is sent.
+
+A context without a value sends nothing. A select then answers `null` or an empty list, as there is nobody to ask about yet;
+`count()`, `exists()` and every write throw an `UnresolvedContextException`, with the name in `$contextName`.
+In a transaction such a query changes nothing, and the transaction stays open. `forAll()` with such a context is refused when
+you write it.
 
 `with()` puts back what there was before, also after an exception, so give each request or job its own. `QueryContext::set()`
 sets a context for the whole process: in a worker the user of one request would still be there in the next, unless
@@ -693,7 +774,8 @@ sets a context for the whole process: in a worker the user of one request would 
 itself instead of a context.
 
 A property of a context (`QueryContext::get('customer')->name`) can be compared with once the context has a value and a
-shape. Do this only when the query is for the same shape as the context: the JSON does not say what shape it has,
+shape, in a dataset that reads it there. A data server cannot, so `RemoteDataset` refuses such a query: read the value first,
+with a query of its own, and compare with that. Elsewhere, do this only when the query is for the same shape as the context: the JSON does not say what shape it has,
 and core, which reads it, looks the property up on the shape that is queried.
 
 ## Shape catalogs

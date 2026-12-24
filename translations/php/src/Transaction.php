@@ -7,6 +7,7 @@ namespace Linked;
 use Linked\Exception\QueryException;
 use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\TransactionEndedException;
+use Linked\Exception\UnresolvedContextException;
 use Linked\Query\Query;
 use Linked\Text\Printable;
 
@@ -18,7 +19,8 @@ use Linked\Text\Printable;
  * Each dataset it reaches has a transaction of its own. One that has none runs the queries directly, and with
  * two datasets the whole is not atomic; of both PHP gives a warning.
  *
- * A query that fails rolls everything back.
+ * A query that fails rolls everything back. One with a context that has no value yet was not sent, and leaves the
+ * transaction open.
  */
 final class Transaction
 {
@@ -35,6 +37,12 @@ final class Transaction
     private array $warnings = [];
 
     private bool $hasNoticed = false;
+
+    /** How many of its queries have no answer yet: with fibers there can be some when another part goes on. */
+    private int $waiting = 0;
+
+    /** @var list<string> the datasets that did not carry out the rollback */
+    private array $notRolledBack = [];
 
     /** @internal */
     public function __construct() {}
@@ -64,9 +72,14 @@ final class Transaction
     public function commit(): void
     {
         $this->refuseEnded('commit it');
+        if ($this->waiting > 0) {
+            throw new QueryException('A query of this transaction has no answer yet. Wait for that before you commit it.');
+        }
         $open = $this->open();
         $committed = [];
         foreach ($open as [$dataset, $id]) {
+            // What it is when the commit is given up half way, by a fiber that is dropped.
+            $this->state = $committed === [] ? TransactionState::Unknown : TransactionState::Failed;
             try {
                 $dataset->commit($id);
             } catch (\Throwable $error) {
@@ -114,17 +127,32 @@ final class Transaction
     {
         $this->refuseEnded('run a query in it');
         $query->refuseTransaction();
+        $isSettled = false;
+        ++$this->waiting;
         try {
             $dataset = LinkedStorage::datasetFor($query);
             $id = $this->reach($dataset);
+            $answer = Dispatch::to($dataset, $id === null ? $query : $query->inTransaction($id));
+            $isSettled = true;
 
-            return Dispatch::to($dataset, $id === null ? $query : $query->inTransaction($id));
-        } catch (\Throwable $error) {
-            $this->failure = $error;
-            $this->state = TransactionState::RolledBack;
-            $this->rollbackIn($this->open());
+            return $answer;
+        } catch (UnresolvedContextException $error) {
+            // Nothing was sent, so there is nothing to undo, and it can be sent again with a value.
+            $isSettled = true;
 
             throw $error;
+        } catch (\Throwable $error) {
+            $this->failure ??= $error;
+
+            throw $error;
+        } finally {
+            --$this->waiting;
+            // Also when it runs in a fiber that is dropped, where no `catch` is reached.
+            if (!$isSettled && $this->state === TransactionState::Open) {
+                $this->failure ??= new QueryException('a query was given up before its answer');
+                $this->state = TransactionState::RolledBack;
+                $this->rollbackIn($this->open());
+            }
         }
     }
 
@@ -188,17 +216,22 @@ final class Transaction
             try {
                 $dataset->rollback($id);
             } catch (\Throwable $error) {
+                $this->notRolledBack[] = Dispatch::nameOf($dataset);
                 $this->warn(\sprintf('%s did not roll back transaction %s, which expires there instead: %s', Dispatch::nameOf($dataset), Printable::of($id), $error->getMessage()));
             }
         }
     }
 
-    /** What a rollback did: nothing, where a dataset has no transactions. */
+    /** What a rollback did: nothing, where a dataset has no transactions, and nothing yet where it did not arrive. */
     private function undone(): string
     {
         $kept = array_filter($this->reached, static fn(array $reached) => $reached[1] === null);
 
-        return $kept === [] ? 'was rolled back' : \sprintf('ended without a commit, and what it wrote to %s stays', implode(', ', array_map(static fn(array $reached) => Dispatch::nameOf($reached[0]), $kept)));
+        return match (true) {
+            $kept !== [] => \sprintf('ended without a commit, and what it wrote to %s stays', implode(', ', array_map(static fn(array $reached) => Dispatch::nameOf($reached[0]), $kept))),
+            $this->notRolledBack !== [] => \sprintf('ended without a commit, and %s did not confirm the rollback: it is undone there when it expires', implode(', ', $this->notRolledBack)),
+            default => 'was rolled back',
+        };
     }
 
     private function warn(string $warning, bool $isKnown = false): void

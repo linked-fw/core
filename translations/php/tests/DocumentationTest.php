@@ -47,6 +47,8 @@ final class DocumentationTest extends TestCase
         foreach (self::blocks($document) as [$language, $code]) {
             if ($language === 'php' && preg_match('~^// (examples/\S+)\n(.*)$~Ds', $code, $match) === 1) {
                 self::assertStringContainsString($match[2], (string) file_get_contents(self::path($match[1])), 'It is not in ' . $match[1]);
+            } elseif (str_starts_with($code, '<?php')) {
+                $printed = self::runAlone($code);
             } elseif ($language === 'php') {
                 preg_match_all('/^use [^;(]+;$/m', $code, $uses);
                 $imports .= implode("\n", $uses[0]) . "\n";
@@ -102,6 +104,26 @@ final class DocumentationTest extends TestCase
 
         /** @var array<string, mixed> $variables */
         return [$printed, $variables];
+    }
+
+    /** A whole program, run in a folder of its own that has the library as Composer puts it. */
+    private static function runAlone(string $code): string
+    {
+        $folder = sys_get_temp_dir() . '/linked-readme-' . bin2hex(random_bytes(6));
+        mkdir($folder);
+        symlink(self::path('vendor'), $folder . '/vendor');
+        file_put_contents($folder . '/program.php', $code);
+        try {
+            $process = proc_open([\PHP_BINARY, $folder . '/program.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            self::assertIsResource($process);
+            [$output, $errors] = [stream_get_contents($pipes[1]), stream_get_contents($pipes[2])];
+            self::assertSame(['', 0], [$errors, proc_close($process)], (string) $output);
+        } finally {
+            array_map(unlink(...), [$folder . '/program.php', $folder . '/vendor']);
+            rmdir($folder);
+        }
+
+        return (string) $output;
     }
 
     /** @return list<array{string, string}> the language and the text of each block */

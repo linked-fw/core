@@ -198,9 +198,9 @@ PHP 8.2 or later; no dependencies.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `Tests: 1945, Assertions: 4084, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
+- PHPUnit: `Tests: 1978, Assertions: 4201, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
 
-The same tests against the next version of the contract (commit `01516a5`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2345 of the 2351 tests pass. The other six wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
+The same tests against the next version of the contract (commit `01516a5`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2378 of the 2384 tests pass. The other six wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
 
 A run against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
 
@@ -404,6 +404,11 @@ Core writes something for each of these, but not what was asked. The message say
 | 92 | Transactions | A query without the transaction, inside the function of `transaction()` | Sent, with a warning once; not when it names a dataset | Refuse it, or take it in | It may be meant, for a log that has to stay; PHP can tell where it runs, also in a fiber |
 | 93 | Data server | Redirects of a client of the application | Turned off in that of Symfony; for others the README says so | Refuse unknown clients | PSR-18 has no way to ask |
 | 94 | Conditions | An empty text as an IRI | Refused, also to delete or change | Send it | It is a value that is missing |
+| 95 | Contexts | Where the node of a context comes from with a data server | `RemoteDataset` puts it in when it sends; `toJson()` and other datasets keep the name | Send the name | The server does not know the contexts of who asks, and refuses the name |
+| 96 | Contexts | A select with a context without a value in a condition | Nothing is sent; `null` for one node, and an empty list for several, where core gives `null` for both. Counts, questions and writes throw, as in core, and an open transaction stays open | `null` for a list | The type of the answer is a list, and an empty one says as much |
+| 97 | Transactions | A fiber that is dropped, or a commit while a query has no answer | Dropped in a query: rolled back. Dropped in the commit: unknown; so is a commit that an HTTP client gave up with any exception. The commit is refused until every query has its answer | Leave it to who writes the fibers | The rest would be committed without that query, and nobody told |
+| 98 | Transactions | A rollback that does not arrive | The state is `RolledBack`, and every message says which store did not confirm it | A state of its own | The states are those of the contract |
+| 99 | Shapes | A pattern from data | At most 5000 characters, and groups 100 deep | No limit | PCRE reads no more than about that, and a shape can come from a store |
 
 ### Limits
 
@@ -414,6 +419,7 @@ Core writes something for each of these, but not what was asked. The message say
 - The syncs were compared with core's by their queries, and not run against a store that has named graphs. Shape by shape, a data server refuses it.
 - After a sync shape by shape, shapes are left in the default graph. `ShapeGraphs` removes them, but a data server does not take that: the graphs are written, and then it fails, saying so. A program with direct access to the store has to run it once.
 - PHPStan does not know the properties of a shape from a catalog or of one that is looked up by its IRI.
-- A relation to a shape that is kept in another store gives the IRIs of its nodes only; no query goes to two stores for one row.
+- A relation to a shape that is kept in another store gives the IRIs of its nodes only; no query goes to two stores for one row. A property of those nodes is `null` then, also one that is required; the README shows the second query.
+- `exit()` inside the function of a transaction sends no rollback: PHP runs no `finally` then. The transaction expires in the store.
 - Patterns still differ from JavaScript in this: what a group matched in an earlier round of a repetition stays known; a value is not checked when the pattern has a lookbehind whose length varies, which PCRE cannot run; more steps than `pcre.backtrack_limit` are an error; letters that are newer than the Unicode version of PCRE have no upper case for the flag `i`. With the flag `u`, Node also finds an empty match inside an emoji, and `\p{…}` takes general categories, scripts and ten other properties; any other is refused when the shape is read.
 - PHP's `count()` and string interpolation of a property give PHP's own `TypeError` and `Error`, without advice.

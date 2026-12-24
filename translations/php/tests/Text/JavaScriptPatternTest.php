@@ -107,6 +107,34 @@ final class JavaScriptPatternTest extends TestCase
         yield ['\u{110000}', 'u'];
     }
 
+    /** Shapes at run time come from data, so their patterns can be anything. */
+    #[Test]
+    public function a_pattern_that_is_too_much_is_refused_at_once(): void
+    {
+        $started = microtime(true);
+        foreach ([str_repeat('a', 5_000_000), str_repeat('(', 2000) . str_repeat(')', 2000), str_repeat('(?:', 1600), '((((a{1000}){1000}){1000}){1000}){1000}', str_repeat('[', 5000)] as $pattern) {
+            try {
+                JavaScriptPattern::of($pattern);
+                self::fail('It was read: ' . substr($pattern, 0, 20));
+            } catch (ShapeException) {
+            }
+        }
+        try {
+            JavaScriptPattern::of('^(a+)+$')->matches(str_repeat('a', 5000) . '!');
+            self::fail('It was matched.');
+        } catch (ShapeException $error) {
+            self::assertStringContainsString('too many steps', $error->getMessage());
+        }
+        self::assertLessThan(5.0, microtime(true) - $started);
+    }
+
+    #[Test]
+    public function long_and_nested_patterns_still_work(): void
+    {
+        self::assertTrue(JavaScriptPattern::of('^(a)[' . str_repeat('bc', 2400) . ']\1$')->matches('aba'));
+        self::assertTrue(JavaScriptPattern::of('^' . str_repeat('(', 100) . 'a' . str_repeat(')', 100) . '$')->matches('a'));
+    }
+
     #[Test]
     #[DataProvider('sources')]
     public function it_is_stored_as_the_source_of_a_regexp(string $pattern, string $source): void

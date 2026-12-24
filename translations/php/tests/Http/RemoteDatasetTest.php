@@ -205,6 +205,25 @@ final class RemoteDatasetTest extends TestCase
     }
 
     #[Test]
+    public function a_secret_is_hidden_before_a_long_message_is_cut(): void
+    {
+        $words = str_repeat('x', 1995) . self::TOKEN;
+        $this->server->answer(
+            ['status' => 400, 'body' => json_encode(['error' => $words, 'code' => 'bad ' . self::TOKEN], \JSON_THROW_ON_ERROR)],
+            ['status' => 502, 'body' => json_encode($words, \JSON_THROW_ON_ERROR)],
+        );
+        foreach ([1, 2] as $_) {
+            try {
+                Person::count(new RemoteDataset($this->server->url(), self::TOKEN));
+                self::fail('It was answered.');
+            } catch (RemoteDatasetException $error) {
+                self::assertStringContainsString('x***', $error->getMessage());
+                self::assertStringNotContainsString('secr', $error->getMessage() . $error->detail . $error->errorCode);
+            }
+        }
+    }
+
+    #[Test]
     public function an_answer_can_be_too_long(): void
     {
         $this->server->answer(['status' => 200, 'body' => '"' . str_repeat('x', 5000) . '"']);

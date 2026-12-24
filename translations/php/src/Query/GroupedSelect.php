@@ -7,6 +7,7 @@ namespace Linked\Query;
 use Linked\Dataset;
 use Linked\Encoding\SelectEncoder;
 use Linked\Exception\QueryException;
+use Linked\Exception\UnresolvedContextException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\ComputedField;
@@ -112,7 +113,11 @@ final class GroupedSelect extends Query
     /** @internal */
     public function sendTo(Dataset $dataset): mixed
     {
-        return $dataset->readQuery($this);
+        try {
+            return $dataset->readQuery($this);
+        } catch (UnresolvedContextException) {
+            return [];
+        }
     }
 
     /** @return list<QueryFeature> */

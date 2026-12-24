@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Exception\QueryException;
+use Linked\Exception\UnresolvedContextException;
 use Linked\Model\ContextId;
 use Linked\Model\NodeId;
 use Linked\Node;
@@ -58,11 +59,7 @@ final class Ids
     {
         $id = $context->id ?? QueryContext::idOf($context->name);
 
-        return $id !== null ? new NodeId($id) : throw new QueryException(\sprintf(
-            '%s needs the node itself, and the context "%s" has no value. Set it first: QueryContext::set(\'%2$s\', …).',
-            $method,
-            $context->name,
-        ));
+        return $id !== null ? new NodeId($id) : throw new UnresolvedContextException($context->name, $method);
     }
 
     /**

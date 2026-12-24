@@ -9,13 +9,14 @@ use Linked\Meta\NodeShape;
 use Linked\Model\ContextId;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\RemoteDataset;
 use Linked\Shape;
 
 /**
  * Nodes that queries call by a name, such as the user who is signed in.
  *
- * In conditions and data a query holds the name, so it can be written before the node is known, and be sent
- * to a place that has its own node by that name. `for()` and `forAll()` hold the node that
+ * In conditions and data a query holds the name, so it can be written before the node is known. A
+ * {@see RemoteDataset} puts in the node that the context has when it sends the query. `for()` and `forAll()` hold the node that
  * the context was when they got it, `for()` the name while there was none. `remove` takes the node that the
  * context is when the query is sent.
  *
