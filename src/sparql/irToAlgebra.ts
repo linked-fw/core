@@ -2090,7 +2090,7 @@ function processExpressionForProperties(
       if (!registry.has(ctxKey, expr.property)) {
         const varName = registry.getOrCreate(ctxKey, expr.property);
         const triple = tripleOf(
-          iriTerm(contextIri),
+          {kind: 'iri', value: contextIri, context: true},
           resolvePropertyPredicateTerm(expr.property),
           varTerm(varName),
         );
@@ -3298,7 +3298,7 @@ function readsWithSubject(subject: MutationSubjectGraph, set: readonly string[])
  */
 function readLinkedNodesInTheirGraphs(
   plan: SparqlDeleteInsertPlan,
-  query: Parameters<typeof mutationTraversals>[0] & {id?: string},
+  query: Parameters<typeof mutationTraversals>[0],
   subjectAliases: readonly string[],
   options: SparqlCompileOptions | undefined,
 ): SparqlDeleteInsertPlan {
@@ -3308,8 +3308,7 @@ function readLinkedNodesInTheirGraphs(
   const subjectGraph = planSubjectGraph(plan);
   // A query context's node may be of any shape, so it is read wherever the routing writes, as in a select.
   const everywhere = options.routing.allGraphs();
-  const contexts = readsWithSubject(subjectGraph, everywhere) ? []
-    : contextIrisIn(query).filter((iri) => iri !== query.id);
+  const contexts = readsWithSubject(subjectGraph, everywhere) ? [] : contextIrisIn(query);
   const elsewhere = (variable: string): boolean => {
     const set = linked.get(variable);
     return set !== undefined && !readsWithSubject(subjectGraph, set);

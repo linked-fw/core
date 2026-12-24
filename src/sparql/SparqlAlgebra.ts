@@ -2,7 +2,8 @@
 
 export type SparqlTerm =
   | {kind: 'variable'; name: string}
-  | {kind: 'iri'; value: string}
+  /** `context`: the node of a query context, whose properties a write reads in graphs of their own, also when it is the target. */
+  | {kind: 'iri'; value: string; context?: true}
   /** A blank node, `_:label`. Only ever written into INSERT DATA (see `generateNodeDataTriples`). */
   | {kind: 'blank'; label: string}
   | {kind: 'literal'; value: string; datatype?: string; language?: string}

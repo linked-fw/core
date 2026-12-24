@@ -346,4 +346,55 @@ describe('a condition with a property of a query context, on a store with shape 
     await P.delete().where((p: any) => p.friends[quantifier]((f: any) => f.name.equals(reader().name))).exec(routed);
     expect(['ann', 'bob'].map(nameless)).toEqual([annIsDeleted, true]);
   });
+
+  describe('whose node is itself written', () => {
+    // Moa has a type and a hobby in the graph the write runs in; her name stands in the other one only.
+    beforeEach(() => {
+      const write = (property: string, object: ReturnType<typeof namedNode> | ReturnType<typeof literal>) =>
+        routed.store.add(quad(namedNode(node('moa').id), namedNode(property), object, namedNode(PEOPLE)));
+      const type = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+      for (const typed of routed.store.match(namedNode(node('moa').id), namedNode(type), null, null)) routed.store.delete(typed);
+      write(type, namedNode(PERSON));
+      write(`${PROP}hobby`, literal('Old'));
+    });
+    const hobbies = (id: string) =>
+      routed.store.match(namedNode(node(id).id), namedNode(`${PROP}hobby`), null, null).map((q) => `${short(q.graph.value)}: ${q.object.value}`);
+    const loudly = () => P.update(() => ({hobby: reader().name.ucase()}));
+
+    test.each([
+      ['by id', () => loudly().for(node('moa')), false],
+      ['by a query context', () => loudly().for(reader()), false],
+      ['of all', () => loudly().forAll(), true],
+      ['by a condition', () => loudly().where((p: any) => p.hobby.equals('Old').or(p.name.equals('Moa'))), true],
+      ['by a condition on the context', () => loudly().where((p: any) => p.hobby.equals('Old').and(reader().name.equals('Moa'))), false],
+    ] as [string, () => any, boolean][])('an update %s writes the value it reads there', async (_name, update, annToo) => {
+      await update().exec(routed);
+      expect(hobbies('moa')).toEqual(['people: MOA']);
+      expect(hobbies('ann')).toEqual(annToo ? ['people: MOA'] : []);
+    });
+
+    test('an update by id of a shape stored in one graph', async () => {
+      const employee = (Employee as any).targetClass.id;
+      const eve = namedNode(node('eve').id);
+      const type = namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type');
+      routed.store.add(quad(eve, type, namedNode(employee), namedNode(STAFF)));
+      routed.store.add(quad(eve, namedNode(`${PROP}hobby`), literal('Old'), namedNode(STAFF)));
+      routed.store.add(quad(eve, namedNode(`${PROP}name`), literal('Eve'), namedNode(PEOPLE)));
+      setQueryContext('reader126', node('eve'), Person);
+      await (Employee as any).update(() => ({hobby: reader().name.ucase()})).for(node('eve')).exec(routed);
+      expect(hobbies('eve')).toEqual(['staff: EVE']);
+    });
+
+    test('a value read of the target and one of the context, which are one node', async () => {
+      await P.update((p: any) => ({hobby: p.hobby.concat(reader().name)})).for(node('moa')).exec(routed);
+      expect(hobbies('moa')).toEqual(['people: OldMoa']);
+    });
+
+    test('a delete by a condition reads the context there too', async () => {
+      await P.delete().where((p: any) => p.hobby.equals('Old').and(reader().name.equals('Other'))).exec(routed);
+      expect(hobbies('moa')).toEqual(['people: Old']);
+      await P.delete().where((p: any) => p.hobby.equals('Old').and(reader().name.equals('Moa'))).exec(routed);
+      expect(hobbies('moa')).toEqual([]);
+    });
+  });
 });
