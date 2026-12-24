@@ -1819,6 +1819,9 @@ Override behavior:
   must be the inherited one or a sub-shape of it, `contains` may not be dropped
   (`contains: false`), and the path may not change. A new label whose path an inherited property
   already declares is refused too (redeclare it under the inherited label).
+- A value the parent requires cannot be taken away: `@disallowProperty`, or a `maxCount` below the `minCount`
+  of any shape it extends, throws too, since no data would conform to both. Make the property optional in
+  the parent, or do not extend that shape. An optional property can be disallowed (`maxCount: 0`).
 - A narrower `class` needs the class hierarchy, so the shape check (`checkShapeHierarchy`, run by
   `linked build`) reports an override whose `class` is not the inherited class or a subclass of it
   as an `override-not-tightened` error.

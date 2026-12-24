@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 178 suites passed, 19 skipped; 3205 tests passed, 630 skipped, 0 failed (`main`: 162 and
+- `npm test`: 179 suites passed, 19 skipped; 3214 tests passed, 630 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -155,8 +155,13 @@ contexts are allowed.
 
 All four change stored data, and share `SHAPE_HASH_VERSION` 6.
 
-A property that is required in the parent and disallowed in the sub-shape can never conform. That was so
-already when `maxCount` was stated.
+#### Disallowing a required property
+
+A property that is required in the parent and disallowed in the sub-shape can never conform, since the parent's shape applies to the same
+node. A sub-shape may only narrow, so this throws when the shape is declared, as any other widening does (`tightenOnly.ts`). So does an
+override with a `maxCount` below the `minCount` of any shape it extends. The error names the least specific shape that requires the
+property. A shape known only as data is registered with a warning, and `checkShapeHierarchy` reports it. A second decorator on the
+same accessor is compared with the parent as well; it was merged unchecked, so it could widen anything.
 
 A shape that cannot be written (an unknown prefix, a negated path) is now named in the error, since one of
 them stops the whole plan of `syncShapes`.
@@ -441,10 +446,7 @@ Seen while fixing; none of them gives a wrong answer that is new.
     does not. As on `main`. The same holds for an inline filter and a field on the property it reads. The README says so.
 12. A count inside a quantifier is slow on an engine that evaluates each sub-select on its own (oxigraph). Such an engine needs the
     count joined once outside the EXISTS, which Jena needs the other way round.
-13. `@disallowProperty` on a property the parent requires keeps the parent's `minCount`, so no data conforms. Dropping it would let
-    `validate` and a create pass, but the parent shape applies to the same node, so `validateByClass` and any SHACL engine would still refuse
-    the data. It would also change hashes and contract cases. The better fix is a warning when the shape is declared, and making the
-    property optional in the parent.
+13. Resolved: a sub-shape cannot disallow what its parent requires (see "Disallowing a required property").
 14. `forAll([])` on a select, count or ask reads every instance, as on `main`, and the wire has no form for "none of them". An empty list
     should read nobody.
 15. An `exists_expr` whose `member` is the outer node drops every `shape_scan` of that node when its filter needs a property of it. The
