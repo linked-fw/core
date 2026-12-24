@@ -9,7 +9,7 @@ use crate::builtin::{self, Resource};
 use crate::depth::one_deeper;
 use crate::expr::kind::{Bool, Number, Text};
 use crate::expr::{Condition, Expr, Operand, Operands};
-use crate::iri::{IdSource, Iri, NodeId, NodeIds};
+use crate::iri::{IdSource, NodeId, NodeIds};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::registry;
 use crate::seal::Seal;
@@ -43,11 +43,18 @@ pub struct PathFilter {
     pub(crate) condition: Ast,
 }
 
+/// The context that a path starts at.
+#[derive(Clone, Debug)]
+pub(crate) struct Origin {
+    name: String,
+    has_value: bool,
+}
+
 /// A path as it is being walked.
 #[derive(Clone, Debug)]
 pub struct Trail {
-    /// The name of the context the path starts at, instead of the subject.
-    pub(crate) context: Option<String>,
+    /// The context the path starts at, instead of the subject.
+    pub(crate) context: Option<Origin>,
     pub(crate) path: Segments,
     /// The node the path starts at.
     pub(crate) scope: Scope,
@@ -80,7 +87,14 @@ impl Trail {
             return Ast::Invalid(problem);
         }
         match &self.context {
-            Some(name) => Ast::Context(name.clone(), self.path.last().map(|property| property.label.clone())),
+            Some(Origin { name, has_value }) => match self.path.last() {
+                Some(_) if !has_value => Ast::Invalid(format!(
+                    "The context \"{name}\" has no value, and its property '{}' is read off one: give it \
+                     with_value().",
+                    self.labels()
+                )),
+                last => Ast::Context(name.clone(), last.map(|property| property.label.clone())),
+            },
             None => Ast::Path(self.path.clone(), self.scope),
         }
     }
@@ -523,19 +537,21 @@ impl<T> ListProp<T> {
 /// #     #[property(path = "https://example.org/name")] name: Option<String>,
 /// #     #[property(path = "https://example.org/bestFriend")] best_friend: Option<Box<Person>>,
 /// # }
-/// let user = Person::context("user");
+/// let user = Person::context("user").with_value("https://example.org/moa");
 /// let query = Person::select(|p| p.name()).filter(|p| p.best_friend().eq(&user) | p.name().eq(user.name()));
 /// # query.to_json().unwrap();
 /// ```
 ///
 /// Of a path with several steps, `user.best_friend().name()`, the wire keeps the last one, so the
-/// receiver reads `name` off the user. Compare with the context or with a property of its own.
+/// receiver reads `name` off the user. It looks the property up on the shape that the query is
+/// about, not on that of the context: when the two shapes differ, it may refuse the query or read
+/// another property. Compare with the context itself where that is possible.
 ///
 /// A context that already has a value ([`with_value`](Context::with_value)) gives its IRI where
 /// one node is read or updated, and its name everywhere else.
 pub struct Context<S: Shape = Resource> {
     name: String,
-    value: Option<String>,
+    value: Option<Result<String, String>>,
     fields: S::Fields<S, One>,
 }
 
@@ -554,15 +570,22 @@ impl<S: Shape> std::fmt::Debug for Context<S> {
 impl<S: Shape> Context<S> {
     /// The context with this name.
     pub fn new(name: impl Into<String>) -> Self {
-        let name = name.into();
-        let trail = Trail { context: Some(name.clone()), ..Trail::subject(S::shape()) };
-        Context { name, value: None, fields: Handle::wrap(Node::new(trail)) }
+        Context::of(name.into(), None)
     }
 
-    /// The same context, with the node it stands for now.
-    pub fn with_value(mut self, node: impl Into<Iri>) -> Self {
-        self.value = Some(node.into().into());
-        self
+    fn of(name: String, value: Option<Result<String, String>>) -> Self {
+        let origin = Origin { name: name.clone(), has_value: value.is_some() };
+        let trail = Trail { context: Some(origin), ..Trail::subject(S::shape()) };
+        Context { name, value, fields: Handle::wrap(Node::new(trail)) }
+    }
+
+    /// The same context, with the node it stands for now. `None` stands for no node.
+    pub fn with_value(self, node: impl Into<NodeId>) -> Self {
+        let value = match node.into().0 {
+            IdSource::Nobody | IdSource::Context { value: None, .. } => None,
+            source => Some(crate::select::read_id(source)),
+        };
+        Context::of(self.name, value)
     }
 
     pub(crate) fn marker(&self) -> Ast {
@@ -570,7 +593,8 @@ impl<S: Shape> Context<S> {
     }
 }
 
-/// The properties of the node, to compare with: `f.name().eq(user.name())`.
+/// The properties of the node, to compare with: `f.name().eq(user.name())`. That needs a context
+/// [with a value](Context::with_value).
 impl<S: Shape> Deref for Context<S> {
     type Target = S::Fields<S, One>;
     fn deref(&self) -> &Self::Target {

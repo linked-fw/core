@@ -708,9 +708,11 @@ pub(crate) fn narrow(known: Option<Ast>, condition: Ast) -> Ast {
 
 pub(crate) fn read_id(source: IdSource) -> Result<String, String> {
     match source {
+        IdSource::Text(text) => crate::iri::whole(text),
         IdSource::Exact(iri) if iri.is_empty() => Err("The id of a node cannot be empty.".to_owned()),
         IdSource::Prefixed(name) => crate::iri::expand(&name),
-        IdSource::Exact(iri) | IdSource::Context { value: Some(iri), .. } => Ok(iri),
+        IdSource::Exact(iri) => Ok(iri),
+        IdSource::Context { value: Some(value), .. } => value,
         IdSource::Context { name, value: None } => Err(format!(
             "The context \"{name}\" has no value yet, and a list of nodes needs one: give it with_value()."
         )),

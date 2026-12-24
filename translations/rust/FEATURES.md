@@ -80,7 +80,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `update` | done | `Person::update(\|p\| p.hobby().unset()).for_node("https://…/moa")` | `mutation::update`, 26 |
 | `update.set-change` | done | `p.friends().add(…)`, `p.friends().remove(…)` | `mutation::update_set_change`, 10 |
 | `update.expression` | done | `m.count().set(m.count() + 1)` | `mutation::update_expression`, 10 |
-| `update.bulk` | done | `.for_all()`, `.filter(\|p\| …)`; a second `filter` adds | `mutation::update_bulk`, 8 |
+| `update.bulk` | done | `.for_all()`, `.filter(\|p\| …)`; a second `filter` adds, any other second target is refused | `mutation::update_bulk`, 8 |
 | `upsert` | done | `Person::upsert(…).for_node("https://…/moa")` | `mutation::upsert`, 8 |
 | `delete` | done | `Person::delete(["https://…/a", "https://…/b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 15 |
 | `delete.shapeless` | done | `Resource::delete("https://…/a")`; by the name of a shape `Delete::from_iri`, `where_from_iri`, `all_from_iri` | `mutation::delete_shapeless`, 7 |
@@ -104,6 +104,8 @@ What the contract asks of a library, and how it reads here. The rows are those o
 
 Of the 164 cases that the contract refuses, 116 are errors of `to_json()` here and 46 do not compile: `linked-core/tests/refused` shows each of those with what the compiler says. The other two, `where.quantifier-logic/condition-first` and `condition-first-or`, work and give the JSON of the quantifier first.
 
+A second target on an update is refused here, where in core the last one counts. The cases `update/last-target-wins`, `update.bulk/one-after-one`, `all-after-one` and `one-after-where` are met by the query that results. The cases `context/path` and `path-nested` have a context with a value, as in the contract; without one they are refused. `update/plain-id` has the id `p1`, which is written `iri("p1")`: a string has to be a whole IRI.
+
 ## Layer `shapes`
 
 `registry` is a `Registry`: `registry::current()` is that of the program.
@@ -124,7 +126,7 @@ Of the 164 cases that the contract refuses, 116 are errors of `to_json()` here a
 | `shape-sync.data` | done | what a task sends: `task.run(&store)`, `task.requests()` | `sync::shape_sync_data`, 11 |
 | `shape-sync.one` | done | `registry.sync_shape(Person::shape().id())`, then `.tasks(&store)`, or `.plan()` without a store | `sync::shape_sync_one`, 8 |
 | `shape-sync.all` | done | `registry.sync_shapes()`, `.force()` | `sync::shape_sync_all`, 7 |
-| `shape-sync.orphans` | done | `.orphans(Orphans::DeleteInOwnNamespaces)`, `DeleteAll`, `Keep` | `sync::shape_sync_orphans`, 5 |
+| `shape-sync.orphans` | done | `.orphans(Orphans::OwnedNamespaces)`, `Orphans::All`, `Keep` | `sync::shape_sync_orphans`, 5 |
 | `shape-sync.failures` | done | errors of `tasks`, `plan` and each task | `sync::shape_sync_failures`, 14 |
 
 Each of the 172 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.

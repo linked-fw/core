@@ -48,9 +48,9 @@ pub fn shape_sync_all(t: &mut Feature) {
 }
 
 pub fn shape_sync_orphans(t: &mut Feature) {
-    let all = |registry: &Registry| registry.sync_shapes().orphans(Orphans::DeleteAll);
+    let all = |registry: &Registry| registry.sync_shapes().orphans(Orphans::All);
     t.sync("all", all);
-    t.sync("owned", |registry| registry.sync_shapes().orphans(Orphans::DeleteInOwnNamespaces));
+    t.sync("owned", |registry| registry.sync_shapes().orphans(Orphans::OwnedNamespaces));
     t.sync("none", |registry| registry.sync_shapes().orphans(Orphans::Keep));
     t.sync("after-writes", all);
     t.sync("force", |registry| all(registry).force());

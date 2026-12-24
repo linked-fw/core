@@ -340,9 +340,9 @@ fn an_update_does_not_count() {
 }
 
 #[test]
-fn ids_are_written_as_given_and_a_prefix_only_when_asked() {
+fn an_iri_is_written_as_given_and_a_prefix_only_when_asked() {
     linked_core::register_prefix("dsl", "https://data.example.org/");
-    let query = json(Person::create(|p| p.name().set("Moa")).with_id("dsl:moa"));
+    let query = json(Person::create(|p| p.name().set("Moa")).with_id(iri("dsl:moa")));
     assert!(query.contains(r#""__id":"dsl:moa""#), "{query}");
     let queries = |id: linked_core::NodeId| {
         [
@@ -352,12 +352,61 @@ fn ids_are_written_as_given_and_a_prefix_only_when_asked() {
             json(Person::delete(id)),
         ]
     };
-    for query in queries("dsl:moa".into()) {
+    for query in queries(iri("dsl:moa").into()) {
         assert!(query.contains("\"dsl:moa\""), "{query}");
     }
     for query in queries(prefixed("dsl:moa")) {
         assert!(query.contains("\"https://data.example.org/moa\""), "{query}");
     }
+}
+
+#[test]
+fn a_string_id_is_a_whole_iri() {
+    linked_core::register_prefix("sid", "https://data.example.org/");
+    let create = || Person::create(|p| p.name().set("Moa"));
+    let update = || Person::update(|p| p.name().set("Moa"));
+    for (id, fix) in [("sid:moa", "prefixed(\"sid:moa\")"), ("moa", "has no scheme")] {
+        let user = Person::context("user").with_value(id);
+        for text in [
+            refusal(Person::get(id)),
+            refusal(Person::query().for_nodes(["urn:x", id])),
+            refusal(Person::exists(id)),
+            refusal(update().for_node(id)),
+            refusal(Person::upsert(|p| p.name().set("Moa")).for_node(id)),
+            refusal(Person::delete(id)),
+            refusal(Person::delete(vec![id.to_owned()])),
+            refusal(Resource::delete(id)),
+            refusal(create().with_id(id)),
+            refusal(Person::create(|p| {
+                (p.name().set("Moa"), p.partner().set(Person::node(|_| ()).with_id(id)))
+            })),
+            refusal(Person::update(|p| p.friends().remove(id)).for_all()),
+            refusal(Person::get(&user)),
+        ] {
+            assert!(text.contains(fix), "{text}");
+        }
+    }
+    assert!(json(Person::get("doi:10.1/x")).contains(r#""subject":"doi:10.1/x""#));
+}
+
+/// The receiver would have nothing to read the property off.
+#[test]
+fn a_property_of_a_context_needs_a_value() {
+    let user = Person::context("user");
+    let nobody = user.clone().with_value(None::<&str>);
+    for user in [&user, &nobody] {
+        for text in [
+            refusal(Person::query().filter(|p| p.name().eq(user.name()))),
+            refusal(Person::query().filter(|p| p.friends().any(|f| f.partner().is_in((user.partner(),))))),
+            refusal(Person::update(|p| p.name().set(user.name().to_uppercase())).for_all()),
+        ] {
+            assert!(text.contains("The context \"user\" has no value"), "{text}");
+        }
+        json(Person::query().filter(|p| p.partner().eq(user)));
+    }
+    let user = user.with_value("urn:moa");
+    let name = condition(Person::query().filter(|p| p.name().eq(user.name())));
+    assert!(name.contains(r#"{"@ctx":"user","@path":"name""#), "{name}");
 }
 
 #[test]
@@ -394,16 +443,22 @@ fn filters_add_up() {
 }
 
 #[test]
-fn a_target_and_a_condition_exclude_each_other() {
+fn a_change_has_one_target() {
     let update = || Person::update(|p| p.name().set("Mo"));
     for query in [
         update().for_node("urn:moa").filter(|p| p.height().gt(1)),
         update().filter(|p| p.height().gt(1)).for_node("urn:moa"),
         update().for_all().filter(|p| p.height().gt(1)),
         update().filter(|p| p.height().gt(1)).for_all(),
+        update().for_node("urn:moa").for_all(),
+        update().for_all().for_node("urn:moa"),
+        update().for_node("urn:moa").for_node("urn:mia"),
+        update().for_all().for_all(),
     ] {
-        assert!(refusal(query).contains("not two of them"));
+        assert!(refusal(query).contains("has one target"));
     }
+    let twice = Person::upsert(|p| p.name().set("Mo")).for_node("urn:moa").for_node("urn:mia");
+    assert!(refusal(twice).contains("has one target"));
     assert!(refusal(Person::delete("urn:moa").filter(|p| p.height().gt(1))).contains("delete_where()"));
     assert!(refusal(Person::delete_all().filter(|p| p.height().gt(1))).contains("delete_where()"));
 }
@@ -648,7 +703,7 @@ fn a_condition_on_the_members_alone_chooses_what_is_changed() {
         .to_json()
         .unwrap();
     Person::delete_where(|p| p.friends().eq(iri("urn:x"))).to_json().unwrap();
-    let user = Person::context("user");
+    let user = Person::context("user").with_value("urn:moa");
     Person::delete_where(|p| p.friends().any(|f| f.name().eq(user.name()))).to_json().unwrap();
 }
 

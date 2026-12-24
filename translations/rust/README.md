@@ -142,7 +142,7 @@ A boolean property is compared like any other: `p.active().eq(true)`. A count st
 
 `Triples` reads statements without a shape, `FieldSet` keeps selections to reuse, and `preload` takes over what a component needs.
 
-A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other, and a query keeps the value it was given. Compare with the context or with a property of its own: of a longer path, such as `user.best_friend().name()`, the wire keeps the last step only, and the receiver reads `name` off the user.
+A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other, and a query keeps the value it was given. Compare with the context itself where you can. A property of its own, `user.name()`, needs a context with a value, and the receiver looks it up on the shape that the query is about, not on that of the context: in `Author::query().filter(|a| a.name().eq(user.name()))`, where the user is a `Person`, it may refuse the query or read another property. Of a longer path, such as `user.best_friend().name()`, the wire keeps the last step only, and the receiver reads `name` off the user.
 
 A property of the type `Anything` can hold a node or a literal: compare it as a node, or through `literal()`, as in `n.source().literal().eq("a book")`.
 
@@ -171,9 +171,9 @@ Person::upsert(|p| p.name().set("Moa")).for_node("https://example.org/moa");
 Person::delete_where(|p| p.visits().lt(1));
 ```
 
-An update or a delete has a target or a condition. With both it is refused, whichever comes first, so that a condition is never lost; in TypeScript core the later one counts.
+An update, an upsert or a delete has one target: a node, all of them, or a condition. A second one is refused, also a second `for_node`, so that none is lost without a word; in TypeScript core the later one counts. Only conditions add up.
 
-Ids are written as they are given, in targets, conditions and data. `prefixed("ex:moa")` makes the full IRI, with a prefix that you gave to `register_prefix`.
+An id given as a string is a whole IRI. `prefixed("ex:moa")` makes the full IRI, with a prefix that you gave to `register_prefix`; the string `"ex:moa"` alone is refused then, and so is `"moa"`. `iri("…")` is written as it is given, for a store with other ids.
 
 Named graphs with their content are shapes too: `DraftGraph::create("urn:draft").with_content(Content::turtle("…"))`.
 
@@ -240,7 +240,7 @@ for task in registry::current().sync_shapes().tasks(&store).await? {
 }
 ```
 
-`sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::DeleteInOwnNamespaces)` or `DeleteAll` says otherwise. **Those delete data.** A shape that this program did not register looks like one that is gone: `DeleteAll` is for the only program that writes shapes to the store, with every shape registered, and `DeleteInOwnNamespaces` still deletes the rest of a package that is registered in part.
+`sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::OwnedNamespaces)` or `Orphans::All` says otherwise. **Those delete data.** A shape that this program did not register looks like one that is gone: `Orphans::All` is for the only program that writes shapes to the store, with every shape registered, and `Orphans::OwnedNamespaces` still deletes the rest of a package that is registered in part.
 
 Without `async`, `plan()` gives the queries to send, and takes the answers:
 

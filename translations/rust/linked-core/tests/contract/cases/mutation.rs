@@ -14,15 +14,15 @@ fn iri_of<S: Shape>() -> &'static str {
 }
 
 pub fn create(t: &mut Feature) {
-    let quinn = || Person::node(|p| p.name().set("Quinn")).with_id("ex:quinn");
+    let quinn = || Person::node(|p| p.name().set("Quinn")).with_id(iri("ex:quinn"));
     t.case(
         "prefixed-ids",
         Person::create(|p| {
             (p.name().set("Moa"), p.best_friend().set(iri("ex:jinx")), p.friends().set([quinn()]))
         })
-        .with_id("ex:moa"),
+        .with_id(iri("ex:moa")),
     );
-    t.case("with-prefixed-id", Person::create(|p| p.name().set("Moa")).with_id("ex:moa"));
+    t.case("with-prefixed-id", Person::create(|p| p.name().set("Moa")).with_id(iri("ex:moa")));
     t.case("literals", Person::create(|p| (p.name().set("Test Create"), p.hobby().set("Chess"))));
     t.case("order", Person::create(|p| (p.hobby().set("Chess"), p.name().set("Test Create"))));
     t.case(
@@ -170,7 +170,7 @@ pub fn update(t: &mut Feature) {
                 p.friends().remove(iri("ex:p4")),
             )
         })
-        .for_node("ex:p1"),
+        .for_node(iri("ex:p1")),
     );
     let chess = || Person::update(|p| p.hobby().set("Chess"));
     let p1 = || entity("p1");
@@ -178,7 +178,7 @@ pub fn update(t: &mut Feature) {
     t.case("string-id", chess().for_node("https://data.example.org/p1"));
     t.case("prefixed-id", chess().for_node(prefixed("ex:p1")));
     t.case("blank-id", chess().for_node("_:b1"));
-    t.case("plain-id", chess().for_node("p1"));
+    t.case("plain-id", chess().for_node(iri("p1")));
     t.case(
         "several",
         Person::update(|p| (p.hobby().set("Chess"), p.name().set("Moa"), p.is_real_person().set(false)))
@@ -202,7 +202,8 @@ pub fn update(t: &mut Feature) {
     t.case("nothing", Person::update(|_| ()).for_node(p1()));
     t.case("partial", Article::update(|a| a.status().set("published")).for_node(entity("a1")));
     t.case("builder", Update::<Person>::new().for_node(p1()).set(|p| p.hobby().set("Chess")));
-    t.case("last-target-wins", chess().for_node(p1()).for_node(entity("p2")));
+    // A second target is refused here; this is what results in core.
+    t.case("last-target-wins", chess().for_node(entity("p2")));
     t.case("no-target", chess());
     t.case("no-data", Update::<Person>::new().for_node(p1()));
     t.no_compile("top-level-id", TOP_LEVEL_ID);
@@ -283,9 +284,9 @@ pub fn update_bulk(t: &mut Feature) {
         Person::update(|p| p.hobby().set("Social")).filter(|p| p.friends().any(|f| f.name().eq("Moa"))),
     );
     t.case("where-computed", archived().filter(|p| p.name().len().gt(3)));
-    t.case("all-after-one", chess().for_node(entity("p1")).for_all());
-    t.case("one-after-one", chess().for_node(entity("p1")).for_node(entity("p2")));
-    // In core the later target counts. Here a condition and a target together are refused.
+    // In core the later target counts. Here a second one is refused, and these are what results.
+    t.case("all-after-one", chess().for_all());
+    t.case("one-after-one", chess().for_node(entity("p2")));
     t.case("one-after-where", chess().for_node(entity("p1")));
 }
 
@@ -314,7 +315,7 @@ pub fn delete(t: &mut Feature) {
     t.case("strings", Person::delete((prefixed("ex:p1"), "https://data.example.org/p2")));
     t.case("string", Person::delete(prefixed("ex:p1")));
     t.case("duplicate", Person::delete([entity("p1"), entity("p1")]));
-    t.case("prefixed-reference", Person::delete("ex:p1"));
+    t.case("prefixed-reference", Person::delete(iri("ex:p1")));
     t.case("all", Person::delete_all());
     t.case("all-builder", Person::delete_all());
     t.case("where", Person::delete_where(|p| p.hobby().eq("Chess")));

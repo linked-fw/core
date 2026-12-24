@@ -25,7 +25,7 @@ let json = Person::select(|p| (p.name(), p.friends().name()))
 - Shapes as data: list the registered shapes and find them by IRI, class or package; write them as SHACL in Turtle; sync them to a store, which writes only those whose hash changed. Sync works through the one trait that sends queries, or step by step without `async`; no runtime is forced on you.
 - One crate to add, with one dependency besides its derive (`regress`, for patterns with the rules of JavaScript). No `unsafe`. Rust 1.88 or later.
 - All 1,323 cases of contract 1.10.3 are covered, queries and shapes; one of them holds a string that Rust cannot. `FEATURES.md` has the list.
-- Two things differ from TypeScript on purpose. A second `.filter()` adds a condition, where core replaces the first. And what core would lose without a word, such as a filter in some places, is an error that says how to write it instead.
+- Three things differ from TypeScript on purpose. A second `.filter()` adds a condition, where core replaces the first. Any other second target of an update or delete is refused. And what core would lose without a word, such as a filter in some places, is an error that says how to write it instead.
 - Not in this change: an HTTP client and typed answers.
 
 To try it: `cd translations/rust && cargo test --all-features`.
@@ -43,7 +43,7 @@ To try it: `cd translations/rust && cargo test --all-features`.
 | Features | 104 of 104 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
-Besides the corpus, an independent reviewer wrote 262 queries and shape checks against shapes of their own. 207 give the bytes of core, 19 are refused by both, and 16 do not compile here. 10 are refused here only: a count as an operand, a filter or an empty name that core would lose, empty ids, a fractional `order`. 8 are what core's builder cannot express, listed below, and 2 clear a required property, which core writes for `undefined` and refuses for `null`. None gives other bytes than core.
+Besides the corpus, an independent reviewer wrote 262 queries and shape checks against shapes of their own. 207 give the bytes of core, 19 are refused by both, and 16 do not compile here. 10 are refused here only: a count as an operand, a filter or an empty name that core would lose, empty ids, a fractional `order`. 8 are what core's builder cannot express, listed below, and 2 clear a required property, which core writes for `undefined` and refuses for `null`. None gives other bytes than core. Two of them name a node by a string that is no IRI, `"x"`, which is refused now; they are counted as written with `iri("x")`.
 
 Patterns were compared with JavaScript on 20,000 random expressions and 240,000 texts, with the characters where the flag `i` is peculiar.
 
@@ -75,12 +75,12 @@ The shapes layer was compared with core on 35,000 random shapes with odd values 
 | 12 | merged field sets | core keeps one computed value or sub-select per path and drops the others | refused when what is dropped differs | core's bytes | K-g 2 |
 | 13 | set and add at once | an object cannot have both in core | refused | the last wins | silent loss of data |
 | 14 | boolean property alone | `filter(\|p\| p.retired())` | does not compile; the message says `.eq(true)` | written as `retired = true` | core refuses it, and the contract asks to |
-| 15 | ids | prefixes | written as given everywhere; `prefixed()` expands | expanded in targets | rule K-g 1 |
+| 15 | ids | prefixes | an `Iri` is written as given; a string has to be a whole IRI, and one without a scheme or with a registered prefix is refused, in every place that takes an id; `prefixed()` expands | expand strings in targets, as core | nobody means `ex:moa` as an id once the prefix is registered |
 | 16 | reserved names | a property called `filter` or `count` hides the method | an error of the derive; `label` keeps the name on the wire, `hides_method` accepts it | the property wins in silence | the mistake shows far from its cause |
 | 17 | compiler | oldest version | 1.88 | 1.85 for the library alone | the tests run on it with all features |
 | 18 | compiler messages | they differ between versions | tested on one, 1.97.0 | on all | a new compiler must not break the build |
 | 19 ⚠ | filters | a second `.filter()` | adds, joined with and, written as core writes one `a.and(b)` | replaces, as core | what users of iterators and diesel expect; a lost filter is worst on a delete. The case of the contract about replacing is written as the query that results |
-| 20 ⚠ | update, delete | a target and a condition | refused, whichever comes first | the last wins, as core | the one that is dropped could widen a delete |
+| 20 ⚠ | update, upsert, delete | two targets: a condition and a node, two nodes, a node and all | refused, whichever comes first; two conditions add up | the last wins, as core | the one that is dropped could change or delete far more |
 | 21 | names | a property or field called `0` or `12` | refused | written | JavaScript moves such keys to the front of an object, so core cannot write the same bytes |
 | 22 | sync | async or blocking | a plan that sends nothing, and a thin async loop on it | a second, blocking trait | one trait to implement, and no runtime is forced |
 | 23 | sync | an answer that is no list of rows | an error, and nothing is written | taken as empty | it would rewrite the whole store, and an error page of a proxy must not count as one |
@@ -100,6 +100,7 @@ The shapes layer was compared with core on 35,000 random shapes with odd values 
 | 37 | depth | a function that calls itself inside closures, `any` in `any`, fills the stack before anything is built | closures of queries nest `MAX_DEPTH` deep, counted for each thread; the next one is not called | leave it | the same error as for other deep input |
 | 38 ⚠ | conditions | a path of an outer node inside `any`, `all` or `none` is read off the member (`where.quantifiers/outer-path`), so an update or a delete touches other nodes than it says | core's bytes in a select, with a warning in the README; refused in the condition of an update or a delete, also at run time shapes and at any depth | core's bytes everywhere | a wrong delete cannot be undone. Every closure's node has a number that its paths carry until the query is written |
 | 39 | selections | two fields with one name in the result, `(p.name().named("x"), p.age().named("x"))`, or a name that another field has as its property: one value is lost | refused, naming both; the same property twice without a name stays, as in `select.fields/duplicate` | leave it | K-g 2: core's named fields are the keys of an object, which cannot repeat |
+| 40 | contexts | a property of a context without a value, `user.name()` | refused, as in core | written by name | the receiver knows neither the node nor its shape |
 
 ### Beyond core
 
@@ -128,6 +129,7 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 
 ### Known limits
 
+- A property of a context, `user.name()`, is looked up by the reader of core on the shape of the query, not on that of the context, so a server may refuse the query or read another property when the two differ. The README says so.
 - A pattern that repeats a part that can be empty inside another repeat is refused (decision 35). Of 66,428 random patterns with nested repeats, 35,783 are refused, and none of the others ran away on seven short texts under a limit of 600 MB.
 - A pattern such as `(a+)+$` takes exponential time on a value that does not fit, as it does in JavaScript. The engine has no limit of steps to stop it.
 - With the flag `i`, a pattern that refers back to a group compares by the case folding of the engine (decision 34), so it can accept a few characters that core refuses.

@@ -13,7 +13,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::expr::{Assignable, Condition, Expr, Operand};
 use crate::field_type::ValueType;
 use crate::handle::{Cardinality, Context, ListProp, Many, Node, One, Prop, Trail};
-use crate::iri::{IdSource, Iri, NodeId, NodeIds};
+use crate::iri::{iri, IdSource, Iri, NodeId, NodeIds};
 use crate::json::{Json, Object};
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::query::{impl_query, Transaction};
@@ -439,13 +439,19 @@ impl NodeData {
     }
 
     pub(crate) fn empty(shape: &'static ShapeMeta, id: Option<String>) -> Self {
-        NodeData { shape, id: id.map(NodeId::from), changes: Vec::new(), problem: None, depth: 1 }
+        NodeData {
+            shape,
+            id: id.map(|id| Iri::from(id).into()),
+            changes: Vec::new(),
+            problem: None,
+            depth: 1,
+        }
     }
 
     /// The id, unless it is a context or has a prefix to expand.
     pub(crate) fn exact_id(&self) -> Option<String> {
         match &self.id.as_ref()?.0 {
-            IdSource::Exact(id) => Some(id.clone()),
+            IdSource::Exact(id) | IdSource::Text(id) => Some(id.clone()),
             _ => None,
         }
     }
@@ -961,22 +967,21 @@ impl<S> Upsert<S> {
 }
 
 impl Draft {
-    /// Conditions add up, and the last of other targets counts. A target beside a condition is a
-    /// mistake that could change the wrong nodes.
+    /// Conditions add up. Any other second target is a mistake that could change the wrong nodes.
     fn aim(&mut self, target: Target) {
         self.target = Some(match (self.target.take(), target) {
             (Some(Target::Where(known)), Target::Where(condition)) => {
                 Target::Where(narrow(Some(known), condition))
             }
-            (Some(Target::Where(_)), other) | (Some(other), Target::Where(_)) => {
+            (Some(known), _) => {
                 self.problems.push(
-                    "An update is for the nodes that meet a condition, or for named ones, or for all: use filter(), \
-                     for_node() or for_all(), and not two of them."
+                    "An update or upsert has one target: the nodes that meet a condition, one node, or all. Call one of \
+                     filter(), for_node() and for_all(), and the last two only once."
                         .to_owned(),
                 );
-                other
+                known
             }
-            (_, target) => target,
+            (None, target) => target,
         });
     }
 
@@ -1093,7 +1098,7 @@ impl Delete<Dynamic> {
 impl<S: Shape> Delete<S> {
     /// Deletes a node that is written again right after: links to it stay.
     pub(crate) fn to_replace(node: &str) -> Self {
-        Delete::new(Some(S::shape()), Which::Ids { ids: node.into_ids(Seal), keep_incoming: true })
+        Delete::new(Some(S::shape()), Which::Ids { ids: iri(node).into_ids(Seal), keep_incoming: true })
     }
 
     /// Deletes only the nodes that also meet this condition, besides that of

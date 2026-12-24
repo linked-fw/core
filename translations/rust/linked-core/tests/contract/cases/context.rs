@@ -16,9 +16,9 @@ pub fn context(t: &mut Feature) {
     t.case("where-set-relation", names().filter(|p| p.friends().eq(&user)));
     t.case("where-some", names().filter(|p| p.friends().any(|f| f.eq(&user))));
     t.case("one-of", names().filter(|p| p.best_friend().is_in((&user, entity("p2")))));
-    t.case("path", names().filter(|p| p.name().eq(user.name())));
+    t.case("path", names().filter(|p| p.name().eq(known.name())));
     // The wire keeps only the last step of such a path.
-    t.case("path-nested", names().filter(|p| p.name().eq(user.best_friend().name())));
+    t.case("path-nested", names().filter(|p| p.name().eq(known.best_friend().name())));
     t.case("minus", names().minus(|p| p.eq(&user)));
     t.case("inline-filter", Person::select(|p| p.friends().filter(|f| f.best_friend().eq(&user)).name()));
     t.case("update-target", Person::update(|p| p.hobby().set("Chess")).for_node(&user));

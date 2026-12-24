@@ -367,7 +367,7 @@ pub fn select_target(t: &mut Feature) {
     t.case("string", names().for_node("https://data.example.org/p1"));
     t.case("prefixed", names().for_node(prefixed("ex:p1")));
     t.case("scheme", names().for_node("urn:person:p1"));
-    t.case("reference-not-expanded", names().for_node("ex:p1"));
+    t.case("reference-not-expanded", names().for_node(linked_core::iri("ex:p1")));
     t.case("null", names().for_node(None::<&str>));
     t.case("several", names().for_nodes([entity("p1"), entity("p2")]));
     t.case("several-strings", names().for_nodes((prefixed("ex:p1"), entity("p2"))));

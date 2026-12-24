@@ -6,7 +6,8 @@ use std::sync::{LazyLock, RwLock};
 /// The IRI of a node, written as it is given: a prefix in it is not expanded. Use
 /// [`prefixed`] for that.
 ///
-/// Where only an id fits, a plain string works too: `for_node("https://…")`.
+/// Where only an id fits, a plain string works too: `for_node("https://…")`. The string has to be a
+/// whole IRI; this type also names a node that has another kind of id.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Iri(String);
 
@@ -87,9 +88,9 @@ pub fn register_prefix(prefix: impl Into<String>, namespace: impl Into<String>) 
     prefixes.insert(prefix.into(), namespace.into());
 }
 
-/// The id that a name with a [registered](register_prefix) prefix stands for. A plain string is
-/// written as it is given; this is how to have a prefix expanded. A full IRI stays as it is, and
-/// an unknown prefix is an error of `to_json()`.
+/// The id that a name with a [registered](register_prefix) prefix stands for. A plain string
+/// with such a prefix is refused as an id; this is how to have it expanded. A full IRI stays as it
+/// is, and an unknown prefix is an error of `to_json()`.
 ///
 /// ```
 /// # use linked_core::prelude::*;
@@ -137,6 +138,27 @@ pub(crate) fn expand(text: &str) -> Result<String, String> {
     }
 }
 
+/// A string given as an id, unless it was meant as a prefixed name or is no IRI at all.
+pub(crate) fn whole(text: String) -> Result<String, String> {
+    if text.is_empty() {
+        return Err("The id of a node cannot be empty.".to_owned());
+    }
+    if is_full(&text) {
+        return Ok(text);
+    }
+    match text.split_once(':') {
+        None => Err(format!(
+            "The id \"{text}\" has no scheme: write the full IRI, prefixed(\"…:{text}\") for a name with a \
+             registered prefix, or iri(\"{text}\") if the store has exactly this id."
+        )),
+        Some((prefix, _)) if namespace_of(prefix).is_some() => Err(format!(
+            "The id \"{text}\" starts with the registered prefix \"{prefix}\": write prefixed(\"{text}\") for the \
+             full IRI, or iri(\"{text}\") if the store has exactly this id."
+        )),
+        Some(_) => Ok(text),
+    }
+}
+
 /// The IRI a shape declaration names, where the well-known prefixes work without registration.
 pub(crate) fn expand_term(text: &str) -> Result<String, String> {
     if !is_full(text) {
@@ -171,8 +193,8 @@ fn is_js_space(c: char) -> bool {
     (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
 }
 
-/// The id of a node wherever a query asks for one: a string or an [`Iri`], which are written as
-/// they are given, a [`prefixed`] name, a [`Context`](crate::Context), or an `Option` of those.
+/// The id of a node wherever a query asks for one: a string that is a whole IRI, an [`Iri`],
+/// which is written as it is given, a [`prefixed`] name, a [`Context`](crate::Context), or an `Option` of those.
 ///
 /// All of them convert by themselves, so a call reads `for_node("https://…")` or `for_node(&moa)`.
 #[derive(Clone, Debug)]
@@ -180,32 +202,34 @@ pub struct NodeId(pub(crate) IdSource);
 
 #[derive(Clone, Debug)]
 pub(crate) enum IdSource {
+    /// A plain string: a whole IRI.
+    Text(String),
     /// Written as given.
     Exact(String),
     /// To be expanded.
     Prefixed(String),
     Context {
         name: String,
-        value: Option<String>,
+        value: Option<Result<String, String>>,
     },
     Nobody,
 }
 
 impl From<&str> for NodeId {
     fn from(text: &str) -> Self {
-        NodeId(IdSource::Exact(text.to_owned()))
+        NodeId(IdSource::Text(text.to_owned()))
     }
 }
 
 impl From<String> for NodeId {
     fn from(text: String) -> Self {
-        NodeId(IdSource::Exact(text))
+        NodeId(IdSource::Text(text))
     }
 }
 
 impl From<&String> for NodeId {
     fn from(text: &String) -> Self {
-        NodeId(IdSource::Exact(text.clone()))
+        NodeId(IdSource::Text(text.clone()))
     }
 }
 
@@ -379,6 +403,17 @@ mod tests {
         assert!(expand("t2:a").unwrap_err().contains("\"t2\""));
         assert!(expand("p1").is_err());
         assert_eq!(expand_term("xsd:string").unwrap(), xsd::STRING);
+    }
+
+    #[test]
+    fn a_plain_id_is_a_whole_iri() {
+        register_prefix("t3", "https://t3.example/");
+        for good in ["https://x/a b", "urn:x", "linked://x", "doi:10/x", "_:b1"] {
+            assert_eq!(whole(good.to_owned()).as_deref(), Ok(good));
+        }
+        assert!(whole("t3:a".to_owned()).unwrap_err().contains("prefixed(\"t3:a\")"));
+        assert!(whole("p1".to_owned()).unwrap_err().contains("no scheme"));
+        assert!(whole(String::new()).is_err());
     }
 
     #[test]

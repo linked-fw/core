@@ -61,10 +61,10 @@ pub enum Orphans {
     Keep,
     /// Those with an IRI in the namespace of a registered shape are deleted. Right when the
     /// program registers every shape of each package it has a shape of.
-    DeleteInOwnNamespaces,
+    OwnedNamespaces,
     /// All of them are deleted. Right when the program registers every shape there is, and nothing
     /// else writes shapes to the store.
-    DeleteAll,
+    All,
 }
 
 /// A sync that is prepared: [`Registry::sync_shapes`] or [`Registry::sync_shape`] makes it.
@@ -257,7 +257,7 @@ impl SyncPlan {
                     .filter(|shape| !shape.is_built_in())
                     .map(|shape| namespace(shape.id()))
                     .collect();
-                let all = self.orphans == Orphans::DeleteAll;
+                let all = self.orphans == Orphans::All;
                 let orphans = rows
                     .into_iter()
                     .map(|(id, _)| id)
