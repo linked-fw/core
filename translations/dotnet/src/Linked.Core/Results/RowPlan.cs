@@ -60,18 +60,23 @@ internal sealed class NodePlan(ShapeMetadata shape, Type type, bool isWhole) : R
     public static Shape Fill(JsonElement row, string id, Place place, ShapeMetadata shape, bool mustHaveAll)
     {
         var node = Create(shape.Type);
-        node.Id = id;
+        (node.Id, node.IsReference, node.HasValues) = (id, true, true);
         foreach (var property in shape.AllProperties)
         {
             // The two properties every node has are no C# members. A property a shape hides is still on the class.
             if (property.Member is { } member && (mustHaveAll || row.TryGetProperty(property.Label, out _)))
             {
                 var at = place.Field(property.Label);
-                Set(node, member, AnswerReader.Read(AnswerReader.Field(row, property.Label, place), member.PropertyType, at), at);
+                var value = AnswerReader.Field(row, property.Label, place);
+                Set(node, member, AnswerReader.Read(value, member.PropertyType, at, mustHaveAll ? null : Written), at);
             }
         }
 
         return node;
+
+        // The answer to a create has the nodes that were created with it, with their fields.
+        static Shape Written(JsonElement value, Type type, Place at) =>
+            Fill(value, AnswerReader.Id(value, at), at, Shapes.Get(type), mustHaveAll: false);
     }
 
     private static Shape Create(Type type)
@@ -188,7 +193,7 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
             $"`{source}` reads the node outside the sub-select, and the answer has it of the member. Select it beside the sub-select.",
         SubSelectTerm { Plan: { } inner } when inner.Problem is { } problem => problem,
         PathTerm { IsMany: true, IsKey: false } when !IsList && !isGrouped && type != typeof(object) =>
-            $"`{source}` can have several values in one row, and a {type.Name} holds one. Write a list: p.Friends.Select(f => f.Name).",
+            $"`{source}` can have several values in one row, and a {type.Name} holds one. Write a list: p.Friends.Each(f => f.Name).",
         _ => null,
     };
 
@@ -196,7 +201,8 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
     {
         if (isGrouped)
         {
-            return One(AnswerReader.Field(row, selected.Name!, place), place.Field(selected.Name!));
+            var name = NameInAnswer(selected.Name)!;
+            return One(AnswerReader.Field(row, name, place), place.Field(name));
         }
 
         switch (selected.Value)
@@ -207,18 +213,23 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
             case PathTerm path:
                 // A filter turns the relation into a step core goes through, and the name of the field is lost.
                 var isStep = path.Filter is { } filter && filter.Segment == path.Segments.Length - 1;
-                return Collect(Follow(row, path, isStep ? null : selected.Name, place), One);
+                return Collect(Follow(row, path, isStep ? null : NameInAnswer(selected.Name), place), One);
             case SubSelectTerm { Plan: { } plan } relation:
                 return Collect(Follow(row, relation.Path, null, place), (value, at) =>
-                    value.ValueKind == JsonValueKind.Null ? null : ReadRow(plan, value, at));
+                    value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined) ? ReadRow(plan, value, at)
+                        : ValueType.SetElement(type) is { } element ? AnswerReader.Collect([], type, element, at)
+                        : null);
             case CallTerm { IsSize: true, Arguments: [PathTerm counted] }:
-                return Value(selected.Name ?? counted.Last!.Label);
+                return Value(NameInAnswer(selected.Name) ?? counted.Last!.Label);
             default:
-                return Value(selected.Name ?? Computed);
+                return Value(NameInAnswer(selected.Name) ?? Computed);
         }
 
         object? Value(string name) => One(AnswerReader.Field(row, name, place), place.Field(name));
     }
+
+    /// <summary>Core reads a dot in a name as a step, and keeps what is after the last.</summary>
+    private static string? NameInAnswer(string? name) => name?[(name.LastIndexOf('.') + 1)..];
 
     private object? One(JsonElement value, Place place) => AnswerReader.Read(value, type, place);
 
@@ -229,7 +240,6 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
     private static (List<(JsonElement Value, Place Place)> Values, bool IsMany) Follow(JsonElement row, PathTerm path, string? name, Place place)
     {
         var values = new List<(JsonElement Value, Place Place)> { (row, place) };
-        var isMany = false;
         for (var i = 0; i < path.Segments.Length; i++)
         {
             var isLast = i == path.Segments.Length - 1;
@@ -238,31 +248,35 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
             foreach (var (node, at) in values.Where(v => v.Value.ValueKind != JsonValueKind.Null))
             {
                 var (value, there) = (AnswerReader.Field(node, key, at), at.Field(key));
-                if (value.ValueKind == JsonValueKind.Array && !(isLast && path.Last!.List))
+                if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined || path.Segments[i].List)
                 {
-                    isMany = true;
+                    next.Add((value, there));
+                }
+                else if (path.Segments[i].IsMany)
+                {
                     next.AddRange(AnswerReader.Items(value, there));
                 }
                 else
                 {
-                    next.Add((value, there));
+                    next.Add(value.ValueKind != JsonValueKind.Array ? (value, there) : throw there.Wrong("is a list, not one value."));
                 }
             }
 
             values = next;
         }
 
-        return (values, isMany);
+        return (values, path.Segments.Any(s => s is { IsMany: true, List: false }));
     }
 
     private object? Collect((List<(JsonElement Value, Place Place)> Values, bool IsMany) found, Func<JsonElement, Place, object?> read)
     {
-        var isWholeList = selected.Value is PathTerm { Last.List: true } path && !path.Segments.Take(path.Segments.Length - 1).Any(s => s.IsMany);
-        if (ValueType.SetElement(type) is { } element && !isWholeList)
+        if (found.IsMany && ValueType.SetElement(type) is { } element)
         {
+            // The lists of several nodes become one, as the type says.
+            var values = selected.Value is PathTerm { Last.List: true } ? found.Values.SelectMany(v => AnswerReader.Items(v.Value, v.Place)) : found.Values;
             var item = selected.Value is SubSelectTerm ? read : (value, at) => AnswerReader.Read(value, element, at);
             return AnswerReader.Collect(
-                found.Values.Where(v => v.Value.ValueKind != JsonValueKind.Null).Select(v => item(v.Value, v.Place)), type, element, Place.Answer);
+                values.Where(v => v.Value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)).Select(v => item(v.Value, v.Place)), type, element, Place.Answer);
         }
 
         return found switch

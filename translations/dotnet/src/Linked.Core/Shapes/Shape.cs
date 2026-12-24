@@ -27,6 +27,9 @@ public class Shape
     /// <summary>Set when the instance is only a reference: it holds no values to read.</summary>
     internal bool IsReference { get; set; }
 
+    /// <summary>Whether the values of the properties are those of the store. A plain reference does not know them.</summary>
+    internal bool HasValues { get; set; }
+
     /// <summary>
     /// The node with this IRI, so that a term of an ontology stands where a node is wanted: <c>Status = Notes.Published</c>. The
     /// IRI is taken as it is; a prefix is not expanded.

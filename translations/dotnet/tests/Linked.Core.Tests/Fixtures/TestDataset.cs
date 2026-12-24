@@ -21,7 +21,7 @@ internal abstract class TestDataset : IDataset
 
     public Task<JsonElement> DeleteQueryAsync(string query, CancellationToken cancellationToken = default) => AnswerAsync("deleteQuery", query, cancellationToken);
 
-    public Task<JsonElement> GraphQueryAsync(string query, CancellationToken cancellationToken = default) => AnswerAsync("graphQuery", query, cancellationToken);
+    public virtual Task<JsonElement> GraphQueryAsync(string query, CancellationToken cancellationToken = default) => AnswerAsync("graphQuery", query, cancellationToken);
 
     public async Task<string> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
         (await AnswerAsync("beginTransaction", "", cancellationToken)).GetString()!;

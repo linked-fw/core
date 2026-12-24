@@ -33,7 +33,7 @@ public interface IDataset
     /// <summary>Creates, changes or deletes a whole graph.</summary>
     /// <exception cref="GraphQueryException">The store refuses it. Without a method of its own, always.</exception>
     Task<JsonElement> GraphQueryAsync(string query, CancellationToken cancellationToken = default) => Task.FromException<JsonElement>(
-        new GraphQueryException(GraphQueryException.Unsupported, $"{GetType().Name} does not support queries of whole graphs."));
+        GraphQueryException.NotSupported(query, "it has no GraphQueryAsync of its own"));
 
     /// <summary>Begins a transaction. Called only on a store that supports <see cref="QueryFeatures.Transactions"/>, as the two below.</summary>
     /// <returns>The id its queries carry.</returns>

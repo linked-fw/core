@@ -166,7 +166,7 @@ internal static partial class Local
         {
             base.VisitMember(node);
             if (!Found && node.Expression is not null && node.Member.IsDefined(typeof(PropertyAttribute))
-                && Evaluate(node.Expression) is Shape { IsReference: true })
+                && Evaluate(node.Expression) is Shape { IsReference: true, HasValues: false })
             {
                 Found = true;
             }

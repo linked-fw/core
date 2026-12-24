@@ -101,6 +101,12 @@ public class GraphQueryException : DatasetException
 
     /// <summary>The graph the query is about.</summary>
     public string? Graph { get; }
+
+    internal static GraphQueryException NotSupported(string query, string reason, Exception? inner = null)
+    {
+        var graph = QueryText.Read(query, "graph");
+        return new(Unsupported, $"This dataset does not support graph queries ({QueryText.Read(query, "kind")} on <{graph}>): {reason}", graph, inner);
+    }
 }
 
 /// <summary>A transaction that was used after it ended.</summary>

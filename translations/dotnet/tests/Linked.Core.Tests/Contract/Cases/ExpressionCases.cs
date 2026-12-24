@@ -72,7 +72,7 @@ internal static class ExpressionCases
 
     public static readonly Feature ExprDateCases = new("expr.date")
     {
-        ["year"] = () => Person.Select(p => new { X = p.BirthDate!.Value.Year }),
+        ["year"] = () => Person.Select(p => new { X = (int?)p.BirthDate!.Value.Year }),
         ["month"] = () => Person.Select(p => new { X = p.BirthDate!.Value.Month }),
         ["day"] = () => Person.Select(p => new { X = p.BirthDate!.Value.Day }),
         ["hours"] = () => Person.Select(p => new { X = p.BirthDate!.Value.Hour }),
@@ -99,7 +99,7 @@ internal static class ExpressionCases
         ["str"] = () => Metric.Select(m => new { X = m.Count!.Value.ToString() }),
         ["str-node"] = () => Person.Select(p => new { X = p.Id!.ToString(), Y = p.BestFriend!.Id!.ToString() }),
         ["iri"] = () => Person.Select(p => new { X = Expr.Iri(p.Name) }),
-        ["is-iri"] = () => Person.Select(p => new { X = Expr.IsIri(p.Name), Y = Expr.IsIri(p), Z = Expr.IsIri(p.BestFriend) }),
+        ["is-iri"] = () => Person.Select(p => new { X = Expr.IsIri(p.Name), Y = Expr.IsIri(p), Z = (bool?)Expr.IsIri(p.BestFriend) }),
         ["is-blank"] = () => Person.Select(p => new { X = Expr.IsBlank(p.Name), Y = Expr.IsBlank(p), Z = Expr.IsBlank(p.BestFriend) }),
         ["is-literal"] = () => Person.Select(p => new { X = Expr.IsLiteral(p.Name) }),
         ["is-numeric"] = () => Metric.Select(m => new { X = Expr.IsNumeric(m.Count) }),

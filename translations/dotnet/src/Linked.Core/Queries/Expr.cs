@@ -102,9 +102,15 @@ public static class NodeExtensions
 
     /// <summary>
     /// Any member of the set, to go on with its properties: <c>p.Friends.Each().Name</c> is the names of all friends as one
-    /// field, and in a condition holds when some friend meets it.
+    /// field, and in a condition holds when some friend meets it. To read them, write <c>p.Friends.Each(f => f.Name)</c>.
     /// </summary>
     public static T Each<T>(this IEnumerable<T>? set) => throw Expr.Unusable();
+
+    /// <summary>
+    /// One value of each member of the set, as a list: <c>p.Friends.Each(f => f.Name)</c>. For lists of the members, use
+    /// <c>SelectMany</c>; for several values of each, <c>Select</c>.
+    /// </summary>
+    public static IReadOnlyList<TValue> Each<T, TValue>(this IEnumerable<T>? set, Func<T, TValue> value) => throw Expr.Unusable();
 
     // In this form the compiler tells p.BestFriend.Select(…) from Person.Select(…).
     /// <typeparam name="T">The shape.</typeparam>

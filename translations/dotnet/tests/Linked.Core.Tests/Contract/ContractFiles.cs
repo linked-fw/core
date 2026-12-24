@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -22,6 +23,11 @@ internal static class ContractFiles
         ? Path.GetFullPath(configured)
         : Path.GetFullPath(Path.Combine(Library, "..", "contract"));
 
+    private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, JsonElement>> LayerCases = new();
+
+    private static readonly string[] Roots =
+        [.. new[] { Root, Environment.GetEnvironmentVariable("LINKED_CONTRACT_NEXT") }.OfType<string>().Where(root => root.Length > 0)];
+
     /// <summary>The cases of the layer <c>dsl</c>: queries.</summary>
     public static IReadOnlyDictionary<string, ContractCase> Cases { get; } = ReadCases("dsl")
         .Select(c => new ContractCase(
@@ -35,6 +41,20 @@ internal static class ContractFiles
 
     /// <summary>Every case of both layers.</summary>
     public static IReadOnlyList<string> Ids { get; } = [.. Cases.Keys, .. ShapesCases.Keys];
+
+    /// <summary>
+    /// The cases of a layer the pinned contract may not have yet; <c>LINKED_CONTRACT_NEXT</c> names a folder that has it.
+    /// </summary>
+    public static IReadOnlyDictionary<string, JsonElement> Layer(string layer) => LayerCases.GetOrAdd(layer, name =>
+        Roots.Where(root => Directory.Exists(Path.Combine(root, "cases", name))).Select(root => ReadCases(name, root)).FirstOrDefault([])
+            .ToDictionary(c => c.GetProperty("id").GetString()!));
+
+    /// <summary>The ids of such a layer. xunit wants at least one: "none".</summary>
+    public static TheoryData<string> LayerIds(string layer) => [.. Layer(layer).Keys.DefaultIfEmpty("none")];
+
+    /// <summary>A file of the contract, pinned or next.</summary>
+    public static JsonElement? Find(string path) => Roots.Where(root => File.Exists(Path.Combine(root, path)))
+        .Select(root => (JsonElement?)Read(Path.Combine(root, path))).FirstOrDefault();
 
     /// <summary>The features of the layers, in the order of the contract.</summary>
     public static IReadOnlyList<(string Id, string Title)> Features { get; } =
@@ -62,8 +82,8 @@ internal static class ContractFiles
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    private static IEnumerable<JsonElement> ReadCases(string layer) =>
-        Directory.EnumerateFiles(Path.Combine(Root, "cases", layer), "*.json")
+    private static IEnumerable<JsonElement> ReadCases(string layer, string? root = null) =>
+        Directory.EnumerateFiles(Path.Combine(root ?? Root, "cases", layer), "*.json")
             .Order(StringComparer.Ordinal)
             .SelectMany(file => Read(file).GetProperty("cases").EnumerateArray());
 }

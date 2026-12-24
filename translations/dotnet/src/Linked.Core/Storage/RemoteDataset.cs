@@ -37,7 +37,7 @@ public sealed class RemoteDataset : IDataset
 
     private readonly object _gate = new();
     private readonly string? _token;
-    private Task<JsonElement>? _ping;
+    private Task? _ping;
 
     /// <summary>A dataset at an address.</summary>
     /// <param name="url">The address of the server: <c>https://data.example.org</c>. When it is empty, every query fails and says so.</param>
@@ -79,7 +79,7 @@ public sealed class RemoteDataset : IDataset
     /// </summary>
     public Func<Uri, CancellationToken, Task<UserToken?>>? UserToken { get; init; }
 
-    /// <summary>What the server said of itself: the answer to <see cref="InitAsync"/>. Null before that.</summary>
+    /// <summary>What the server said of itself when <see cref="InitAsync"/> asked. Null before that.</summary>
     public JsonElement? Info { get; private set; }
 
     /// <inheritdoc/>
@@ -94,7 +94,7 @@ public sealed class RemoteDataset : IDataset
     /// <exception cref="RemoteDatasetUnauthorizedException">The server refuses the token.</exception>
     public async Task InitAsync(CancellationToken cancellationToken = default)
     {
-        Task<JsonElement> ping;
+        Task ping;
         lock (_gate)
         {
             // Several callers share one request, so none of them cancels it.
@@ -108,8 +108,8 @@ public sealed class RemoteDataset : IDataset
     public Task<JsonElement> ReadQueryAsync(string query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return ReadText(query, "kind") is { } kind && kind.StartsWith("triples", StringComparison.Ordinal)
-            ? throw new DatasetException("RemoteDataset does not answer a read of triples: a data server has none.")
+        return QueryText.Read(query, "kind") is { } kind
+            ? throw new DatasetException($"RemoteDataset does not answer a {(kind == "triples_terms" ? "terms" : kind)} read: the data server's readQuery has none.")
             : PostAsync("readQuery", query, cancellationToken);
     }
 
@@ -131,13 +131,12 @@ public sealed class RemoteDataset : IDataset
         }
         catch (RemoteDatasetException error) when (error.Code is GraphQueryException.Unsupported or "graph-not-registered" or "graph-name-read-only" or "graph-exists")
         {
-            throw new GraphQueryException(error.Code, error.Message, ReadText(query, "graph"), error);
+            throw new GraphQueryException(error.Code, error.Message, QueryText.Read(query, "graph"), error);
         }
         catch (RemoteDatasetException error) when (error is { Code: null, Status: 404 or 501 })
         {
             // An older server, without the method.
-            throw new GraphQueryException(
-                GraphQueryException.Unsupported, $"This dataset does not support queries of whole graphs: {error.Message}", ReadText(query, "graph"), error);
+            throw GraphQueryException.NotSupported(query, error.Message, error);
         }
     }
 
@@ -163,21 +162,14 @@ public sealed class RemoteDataset : IDataset
 
     private static bool CanBeSent(string token) => token.All(c => c is > ' ' and <= '~');
 
-    private static string? ReadText(string query, string key)
-    {
-        using var json = JsonDocument.Parse(query, new JsonDocumentOptions { MaxDepth = 1024 });
-        return json.RootElement.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-    }
-
-    private async Task<JsonElement> PingAsync()
+    private async Task PingAsync()
     {
         await Task.Yield();
         var info = await PostAsync("ping", "", CancellationToken.None).ConfigureAwait(false);
         var holdsTransactions = info.ValueKind == JsonValueKind.Object && info.TryGetProperty("supports", out var list) && list.ValueKind == JsonValueKind.Array
             && list.EnumerateArray().Any(f => f.ValueKind == JsonValueKind.String && f.ValueEquals(QueryFeatures.Transactions));
         Supports = holdsTransactions ? [QueryFeatures.Ask, QueryFeatures.Transactions] : [QueryFeatures.Ask];
-        Info = info;
-        return info;
+        Info = info.ValueKind == JsonValueKind.Object ? info : JsonSerializer.SerializeToElement(new { });
     }
 
     private async Task<JsonElement> PostAsync(string method, string argument, CancellationToken cancellationToken)

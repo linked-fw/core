@@ -41,7 +41,7 @@ internal static class AnswerReader
     public static string Id(JsonElement row, Place place) =>
         row.ValueKind != JsonValueKind.Object ? throw place.Wrong($"is {Kind(row)}, not a node.")
         : row.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? Text(id, place.Field("id"))
-        : throw place.Wrong("has no \"id\".");
+        : throw place.Field("id").Wrong("is missing, and every node has one.");
 
     /// <summary>A field of a row. One that is not there has no value.</summary>
     public static JsonElement Field(JsonElement row, string name, Place place) =>
@@ -49,17 +49,21 @@ internal static class AnswerReader
         : row.TryGetProperty(name, out var value) ? value : default;
 
     /// <summary>Reads one value, or a list of them, as a C# type.</summary>
-    public static object? Read(JsonElement value, Type type, Place place)
+    /// <param name="value">The value.</param>
+    /// <param name="type">The type.</param>
+    /// <param name="place">Where it is.</param>
+    /// <param name="node">Makes a node that has more than an id; without it the rest is not looked at.</param>
+    public static object? Read(JsonElement value, Type type, Place place, Func<JsonElement, Type, Place, Shape>? node = null)
     {
         if (ValueType.SetElement(type) is { } element && type != typeof(Row))
         {
             var items = value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? []
-                : value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select((item, i) => Single(item, element, place.Item(i)))
+                : value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select((item, i) => Single(item, element, place.Item(i), node))
                 : throw place.Wrong($"is {Kind(value)}, not a list.");
             return Collect(items, type, element, place);
         }
 
-        return Single(value, type, place);
+        return Single(value, type, place, node);
     }
 
     /// <summary>Makes a list of the type the row wants.</summary>
@@ -119,7 +123,7 @@ internal static class AnswerReader
         _ => "null",
     };
 
-    private static object? Single(JsonElement value, Type type, Place place)
+    private static object? Single(JsonElement value, Type type, Place place, Func<JsonElement, Type, Place, Shape>? node = null)
     {
         var target = Nullable.GetUnderlyingType(type) ?? type;
         if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
@@ -137,7 +141,8 @@ internal static class AnswerReader
 
         if (typeof(Shape).IsAssignableFrom(target))
         {
-            return Reference(Id(value, place), target);
+            var id = Id(value, place);
+            return node is not null && value.EnumerateObject().Skip(1).Any() ? node(value, target, place) : Reference(id, target);
         }
 
         if (Moment(value) is { } moment)

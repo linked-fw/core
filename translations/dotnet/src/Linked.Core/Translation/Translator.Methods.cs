@@ -207,7 +207,11 @@ internal sealed partial class Translator
         switch (call.Method.Name)
         {
             case nameof(NodeExtensions.Each):
-                return receiver;
+                return call.Arguments.Count == 1 ? receiver
+                    : receiver is not PathTerm { IsNode: true } ? throw Unsupported(call, "it goes on from a relation.")
+                    : ValueType.SetElement(call.Method.ReturnType.GetGenericArguments()[0]) is not null
+                    ? throw Unsupported(call, "it would be a list of lists. Use SelectMany, which gives one.")
+                    : Inner(Lambda(call.Arguments[1]), receiver).Translate(Lambda(call.Arguments[1]).Body);
             case nameof(NodeExtensions.Types):
                 return receiver is PathTerm { IsNode: true } node
                     ? node.Append(PropertyMetadata.Types)
