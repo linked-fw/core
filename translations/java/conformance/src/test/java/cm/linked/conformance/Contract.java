@@ -67,9 +67,23 @@ final class Contract {
      * LINKED_CONTRACT_NEXT_DIR} names. Without that variable the tests of these areas do not run.
      */
     static List<JsonNode> nextCases(String area) {
+        return raw(nextFolder(), area);
+    }
+
+    /** A file of the contract that the pinned one does not have yet. */
+    static JsonNode next(String file) {
+        return read(nextFolder().resolve(file));
+    }
+
+    private static Path nextFolder() {
         String folder = System.getenv("LINKED_CONTRACT_NEXT_DIR");
         Assumptions.assumeTrue(folder != null, "LINKED_CONTRACT_NEXT_DIR is not set");
-        return raw(Path.of(folder), area);
+        return Path.of(folder);
+    }
+
+    /** Maps, lists and texts as JSON. */
+    static JsonNode tree(Object value) {
+        return JSON.valueToTree(value);
     }
 
     private static List<JsonNode> raw(Path contract, String area) {
