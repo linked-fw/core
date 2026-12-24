@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import keyword
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -62,8 +63,11 @@ def register(
 ) -> None:
     """Checks all of them before it registers one."""
     found: dict[str, OntologyRegistration] = {}
+    where = f"register_ontologies() of {package_name}"
+    if isinstance(ontologies, (OntologyDeclaration, str, Mapping)):
+        raise ShapeError(f"{where}: a list of ontology declarations is needed")
     for declared in ontologies:
-        name, where = declared.name, f"register_ontologies() of {package_name}"
+        name = declared.name
         if not isinstance(name, str) or not _NAME.fullmatch(name):
             raise ShapeError(
                 f"{where}: {name!r} is not a valid ontology name; it has lowercase letters and "
@@ -104,3 +108,24 @@ def suggested_prefixes() -> tuple[SuggestedPrefix, ...]:
         for entry in _registered.values()
         if entry.suggested_prefix
     )
+
+
+def term_names(terms: Iterable[str]) -> dict[str, str]:
+    """The name of the constant for each term of an ontology, for a program that writes ontology
+    modules: `3DModel` becomes `_3DModel`, `ISO639-2` becomes `ISO639_2`, `class` becomes `class_`.
+
+    Two terms that get one name are refused.
+    """
+    found: dict[str, str] = {}
+    for term in terms:
+        name = "".join(char if ("a" + char).isidentifier() else "_" for char in term)
+        if name[:1] in tuple("0123456789"):
+            name = "_" + name
+        elif not name[:1].isidentifier():
+            name = "_" + name[1:]
+        if keyword.iskeyword(name):
+            name += "_"
+        if name in found:
+            raise ShapeError(f"the terms {found[name]!r} and {term!r} both get the name {name}")
+        found[name] = term
+    return {term: name for name, term in found.items()}

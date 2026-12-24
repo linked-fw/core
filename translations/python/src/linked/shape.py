@@ -365,6 +365,8 @@ class _Description:
 
     _id: str | None
     _values: dict[str, Any]
+    #: Of a node that was read, everything that was read; `None` for one that is described.
+    _read: dict[str, Any] | None
 
 
 class Shape(_Description, metaclass=ShapeMeta):
@@ -391,6 +393,7 @@ class Shape(_Description, metaclass=ShapeMeta):
         def __init__(self, /, **values: Any) -> None:
             self._id = None
             self._values = {}
+            self._read = None
             shape = type(self).__shape__
             for name, value in values.items():
                 if name != "id" and name not in shape.by_attribute:
@@ -434,9 +437,19 @@ class Shape(_Description, metaclass=ShapeMeta):
         )
         _declare(cls, options)
 
+    def __getitem__(self, name: str) -> Any:
+        """Of a node that was read, a field by the name it has in the answer, such as that of a
+        computed one: `person["friends"]` for `p.friends.size()`."""
+        fields = self._values if self._read is None else self._read
+        if name not in fields:
+            raise KeyError(name)
+        return fields[name]
+
     def __repr__(self) -> str:
+        fields = self._read or self._values
+        fields = {label: value for label, value in fields.items() if label != "id"}
         values = [] if self._id is None else [f"id={self._id!r}"]
-        values += (f"{label}={value!r}" for label, value in self._values.items())
+        values += (f"{label}={value!r}" for label, value in fields.items())
         return f"{type(self).__name__}({', '.join(values)})"
 
 

@@ -29,7 +29,7 @@ from typing import (
 
 from . import registry
 from ._values import listed
-from .errors import ShapeError
+from .errors import ShapeError, UnknownPropertyError
 from .metadata import LIST_SHAPE, PropertyInfo, ShapeInfo, Term
 from .nodes import Node
 from .ontologies import shacl, xsd
@@ -174,6 +174,11 @@ class Property:
     def __get__(self, instance: Shape | None, owner: type[Shape]) -> Any:
         if instance is None:
             raise AttributeError(self.attribute)  # the class explains
+        if self.label not in instance._values and instance._read is not None:
+            raise UnknownPropertyError(
+                f"{self.attribute} was not read of this {owner.__name__}; add it to the fields: "
+                f".select(lambda p: [p.{self.attribute}, ...])"
+            )
         return instance._values.get(self.label)
 
     def __set__(self, instance: Shape, value: Any) -> None:
@@ -377,12 +382,6 @@ class Declared:
         return of if isinstance(of, type) else object
 
     @property
-    def python_type(self) -> type:
-        """What kind of expression the property is; `float` for a mix of numbers."""
-        is_number = set(self.value_types) <= {int, float, Decimal}
-        return float if is_number else self.value_type
-
-    @property
     def shape(self) -> type[Shape] | None:
         """The shape of the values, when the annotation names one."""
         from .shape import Shape
@@ -395,6 +394,14 @@ class Declared:
         if len(kinds) == 1:
             return kinds.pop()
         return _MIXED_KINDS.get(frozenset(kinds))
+
+
+def _python_type(declared: Declared, datatype: Node | None) -> type:
+    """What one value is read as. Of a mix of numbers, the one of the datatype, or `float`."""
+    types = declared.value_types
+    if len(types) == 1 or not set(types) <= {int, float, Decimal}:
+        return declared.value_type
+    return next((type_ for type_ in types if _DATATYPES[type_] == datatype), float)
 
 
 def _is_value_type(value_type: object) -> bool:
@@ -489,7 +496,7 @@ def property_info(
         path=path,
         states_max_count=not is_list and given.get("max_count") is not None,
         attribute=property_.attribute,
-        python_type=declared.python_type,
+        python_type=_python_type(declared, given.get("datatype")),
         **{**given, **kind},
     )
     if inherited is None:

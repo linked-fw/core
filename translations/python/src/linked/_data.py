@@ -177,7 +177,7 @@ class _Reader:
         return constant(value)
 
     def _described(self, prop: PropertyInfo, value: Shape) -> m.Value:
-        if value.id is not None and not value._values:
+        if value.id is not None and (value._read is not None or not value._values):
             return m.NodeRef(value.id)
         shape = type(value).__iri__
         if prop.value_shape and not registry.is_sub_shape(shape, prop.value_shape):

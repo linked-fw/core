@@ -17,6 +17,7 @@ from typing import (
 
 from . import _model as m
 from . import registry
+from ._answers import read_one, read_rows
 from ._fields import fields_of, is_property, refuse_other
 from ._values import listed
 from .errors import QueryError, refuses_deep
@@ -80,27 +81,34 @@ Preloadable: TypeAlias = "Component | type[Component] | Select[Any, Any] | Field
 class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]):
     """What selects of many nodes and of one node have in common."""
 
-    __slots__ = ("_preloaded", "_relation")
+    __slots__ = ("_named", "_preloaded", "_relation")
     _model: m.SelectQuery
     _relation: Relation | None
     _preloaded: bool
+    #: Whether the fields were given as a dict, which makes the rows dicts too.
+    _named: bool
 
     def _with(self, **changes: Any) -> Self:
         copy = super()._with(**changes)
         copy._relation, copy._preloaded = self._relation, self._preloaded
+        copy._named = self._named
         return copy
 
     def _as(self, kind: type[SelectT], **changes: Any) -> SelectT:
         """This query with changes, read as one node or as several."""
         select = self._with(**changes)
-        return kind._make(select._model, select._relation, select._preloaded)
+        return kind._make(select._model, select._relation, select._preloaded, select._named)
 
     @classmethod
     def _make(
-        cls, model: m.SelectQuery, relation: Relation | None = None, preloaded: bool = False
+        cls,
+        model: m.SelectQuery,
+        relation: Relation | None = None,
+        preloaded: bool = False,
+        named: bool = False,
     ) -> Self:
         select = cls(model)
-        select._relation, select._preloaded = relation, preloaded
+        select._relation, select._preloaded, select._named = relation, preloaded, named
         return select
 
     def _as_field(self, name: str | None) -> m.PathField:
@@ -265,8 +273,19 @@ class Select(SelectBase[list[RowT], ShapeT_co, RowT], Generic[ShapeT_co, RowT]):
     def _of_shape(cls, shape: str, fields: Any = None) -> Select[Any, Any]:
         """No `fields` is a select of nothing in particular, which the wire tells from an empty
         one."""
-        found = None if fields is None else fields_of(shape, fields)
-        return cls._make(m.SelectQuery(shape, found))
+        query = cls._make(m.SelectQuery(shape))
+        return query if fields is None else query._reading(shape, fields)
+
+    def _reading(self, shape: str, fields: Any) -> Self:
+        given: list[object] = []
+        if callable(fields) and not isinstance(fields, type):
+            fields = _noting(fields, given)
+        select = self._with(fields=fields_of(shape, fields))
+        select._named = any(isinstance(result, Mapping) for result in given)
+        return select
+
+    def _read(self, answer: Any) -> list[RowT]:
+        return read_rows(self._model, answer, named=self._named)
 
     @classmethod
     def _of_relation(cls, relation: Relation, fields: Any) -> Select[Any, Any]:
@@ -285,7 +304,7 @@ class Select(SelectBase[list[RowT], ShapeT_co, RowT], Generic[ShapeT_co, RowT]):
     ) -> Select[ShapeT_co, ShapeT_co]: ...
     def select(self, fields: Any, /) -> Any:
         """Reads these fields instead."""
-        return self._with(fields=fields_of(self._refuse_nested("select"), fields))
+        return self._reading(self._refuse_nested("select"), fields)
 
     def select_all(self) -> Select[ShapeT_co, ShapeT_co]:
         """Reads every property."""
@@ -304,6 +323,9 @@ class SelectOne(SelectBase["RowT | None", ShapeT_co, RowT], Generic[ShapeT_co, R
     """Reads fields of one node: the result is that node, or `None`."""
 
     __slots__ = ()
+
+    def _read(self, answer: Any) -> Any:
+        return read_one(self._model, answer, named=self._named)
 
     def group_by(self, *names: str) -> GroupedSelect:
         """Does not exist for one node."""
@@ -327,11 +349,27 @@ class CountQuery(_Tally[int]):
 
     __slots__ = ()
 
+    def _read(self, answer: Any) -> int:
+        return int(answer)
+
 
 class AskQuery(_Tally[bool]):
     """Whether there is any such node."""
 
     __slots__ = ()
+
+    def _read(self, answer: Any) -> bool:
+        return bool(answer)
+
+
+def _noting(function: Callable[[Any], Any], results: list[object]) -> Callable[[Any], Any]:
+    """The function, that also notes what it gave."""
+
+    def noting(node: Any) -> Any:
+        results.append(function(node))
+        return results[-1]
+
+    return noting
 
 
 def _node(scope: str) -> Any:

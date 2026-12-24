@@ -23,6 +23,14 @@ class DeleteResult:
 
 
 @dataclass(frozen=True, slots=True)
+class GraphResult:
+    """What a query of a whole graph did. `changed` is false when it was so already."""
+
+    graph: Node
+    changed: bool
+
+
+@dataclass(frozen=True, slots=True)
 class LiteralTerm:
     """A literal as a triple has it: its text, not a Python value."""
 

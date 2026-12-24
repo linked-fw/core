@@ -16,16 +16,22 @@ query.to_json()
 ```
 """
 
-from . import aio, metamodel, ontologies, paths
+from . import metamodel, ontologies, paths
 from ._encode import VERSION as WIRE_VERSION
 from ._hash import shape_hash
 from ._turtle import package_to_turtle, shapes_to_turtle, single_owner_turtle
+from .dataset import Dataset, Feature
 from .errors import (
+    AnswerError,
+    DatasetError,
+    GraphQueryError,
     LinkedError,
     QueryError,
     ShapeError,
+    TransactionEndedError,
     UnknownPrefixError,
     UnknownPropertyError,
+    UnresolvedContextError,
     ValidationError,
 )
 from .fieldset import FieldSet
@@ -55,7 +61,7 @@ from .properties import (
     literal_property,
     object_property,
 )
-from .query import Dataset, Query
+from .query import Query
 from .query_context import Context, get_query_context, set_query_context, use_query_context
 from .registry import (
     Package,
@@ -68,8 +74,17 @@ from .registry import (
     sub_shapes,
     super_shapes,
 )
+from .remote import (
+    RemoteDataset,
+    RemoteDatasetError,
+    RemoteDatasetUnauthorizedError,
+    RemoteDatasetUnreachableError,
+)
+from .results import DeleteResult, GraphResult, LiteralTerm, Row, Triple
 from .shape import Shape
+from .storage import LinkedStorage
 from .sync import SyncTask, plan_sync, sync_shape, sync_shapes
+from .transaction import Transaction
 from .triples import TriplesBuilder
 
 __version__ = "0.1.0"
@@ -77,15 +92,23 @@ __version__ = "0.1.0"
 __all__ = [
     "UNSET",
     "WIRE_VERSION",
+    "AnswerError",
     "ComponentsGraph",
     "Content",
     "Context",
     "Dataset",
+    "DatasetError",
+    "DeleteResult",
     "DraftGraph",
     "Expr",
+    "Feature",
     "FieldSet",
+    "GraphQueryError",
+    "GraphResult",
     "LinkedError",
+    "LinkedStorage",
     "List",
+    "LiteralTerm",
     "Many",
     "NamedGraph",
     "Node",
@@ -98,16 +121,24 @@ __all__ = [
     "PropertyInfo",
     "Query",
     "QueryError",
+    "RemoteDataset",
+    "RemoteDatasetError",
+    "RemoteDatasetUnauthorizedError",
+    "RemoteDatasetUnreachableError",
+    "Row",
     "Shape",
     "ShapeError",
     "ShapeInfo",
     "ShapesGraph",
     "SyncTask",
+    "Transaction",
+    "TransactionEndedError",
+    "Triple",
     "TriplesBuilder",
     "UnknownPrefixError",
     "UnknownPropertyError",
+    "UnresolvedContextError",
     "ValidationError",
-    "aio",
     "change",
     "create_name_space",
     "disallowed",

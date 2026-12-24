@@ -1,4 +1,4 @@
-"""The errors this library raises for wrong input."""
+"""The errors this library raises."""
 
 from __future__ import annotations
 
@@ -38,6 +38,38 @@ class UnknownPrefixError(QueryError):
             else (f"{value!r} is neither an IRI nor a prefixed name")
         )
         super().__init__(f"{known}; add the prefix with Prefix.load(), or write the full IRI")
+
+
+class DatasetError(LinkedError):
+    """A query cannot run where it should."""
+
+
+class UnresolvedContextError(DatasetError):
+    """A query needs a node by name, and none is set for it where the query runs."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        super().__init__(
+            f"no node is set for the context {name!r}; run the query within "
+            "use_query_context(...), or set it with set_query_context()"
+        )
+
+
+class AnswerError(LinkedError, ValueError):
+    """What a store answered does not fit the query."""
+
+
+class TransactionEndedError(DatasetError):
+    """The transaction is over."""
+
+
+class GraphQueryError(DatasetError):
+    """A store refused to create, change or drop a named graph; `code` says why."""
+
+    def __init__(self, code: str, message: str, graph: str | None = None) -> None:
+        self.code = code
+        self.graph = graph
+        super().__init__(message)
 
 
 class ValidationError(LinkedError, ValueError):

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import replace
-from typing import Self
+from typing import Any, Self
 
 from . import _model as m
+from ._answers import read_rows
 from ._values import listed
 from .errors import QueryError, refuses_deep
 from .expressions import Predicate, TermExpr, condition_model, condition_on
@@ -25,6 +26,9 @@ class GroupedSelect(Transactional[list[Row]]):
 
     __slots__ = ()
     _model: m.SelectQuery
+
+    def _read(self, answer: Any) -> list[Row]:
+        return read_rows(self._model, answer, named=True)
 
     @classmethod
     def _of(cls, query: m.SelectQuery, keys: tuple[str, ...]) -> GroupedSelect:

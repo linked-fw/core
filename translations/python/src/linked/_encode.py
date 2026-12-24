@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from . import _model as m
 from . import registry
@@ -279,7 +279,7 @@ def _select(query: m.SelectQuery) -> _Object:
     scope = query.shape
     assert scope is not None
     fields = (*(query.fields or ()), *query.preloads)
-    used = _extremes(query)
+    used = extremes(query)
     grouping = query.grouping
     requires: _Object = {"op": "select", "requires": [*(["groupBy"] if grouping else []), *used]}
 
@@ -312,14 +312,15 @@ def _select(query: m.SelectQuery) -> _Object:
     return result | _transaction(query.transaction)
 
 
-def _extremes(query: m.SelectQuery) -> list[str]:
+def extremes(query: m.SelectQuery) -> list[Literal["min", "max"]]:
     """`min` and `max`, as far as fields and `where` use them. What components ask for and
     filters inside paths do not count."""
     expressions = list(_computed(query.fields or ()))
     if query.where is not None:
         expressions += m.expressions_of(query.where)
     names = {name for expression in expressions for name in m.aggregates_in(expression)}
-    return [name for name in ("min", "max") if name in names]
+    order: tuple[Literal["min", "max"], ...] = ("min", "max")
+    return [name for name in order if name in names]
 
 
 def _computed(fields: Iterable[m.Field]) -> Iterator[m.Expression]:

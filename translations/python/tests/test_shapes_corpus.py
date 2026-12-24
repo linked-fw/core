@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import importlib
 import pkgutil
 from collections.abc import Iterable
@@ -20,11 +19,11 @@ from linked import (
     PropertyInfo,
     Shape,
     ShapeInfo,
-    aio,
     plan_sync,
     sync_shape,
 )
 from linked._hash import hash_of, hashed_text
+from stores import Stub, routing
 
 for module in pkgutil.iter_modules(shapes_corpus.__path__, "shapes_corpus."):
     importlib.import_module(module.name)
@@ -86,7 +85,7 @@ class StoreError(Exception):
     pass
 
 
-class Store:
+class Store(Stub):
     """Gives the answers of a case, to exactly the queries that the case has."""
 
     def __init__(self) -> None:
@@ -95,23 +94,17 @@ class Store:
     def expect(self, exchanges: Iterable[dict[str, Any]]) -> None:
         self.expected = list(exchanges)
 
-    def send(self, envelope: str, /) -> Any:
-        assert self.expected, envelope
+    def answer(self, wire: str) -> Any:
+        assert self.expected, wire
         exchange = self.expected.pop(0)
-        assert envelope == exchange["wire"]
+        assert wire == exchange["wire"]
         if "fails" in exchange:
             raise StoreError(exchange["fails"])
         return exchange.get("answer")
 
 
-class AsyncStore(Store):
-    async def send(self, envelope: str, /) -> Any:
-        await asyncio.sleep(0)
-        return super().send(envelope)
-
-
 class Sync:
-    """Syncs with a store that waits for the answer."""
+    """Syncs with a store that is named."""
 
     store = Store()
 
@@ -122,17 +115,14 @@ class Sync:
         return [task.run for task in plan_sync(self.store, **options)]
 
 
-class AsyncSync(Sync):
-    """The same with an asynchronous store."""
-
-    store = AsyncStore()
+class RoutedSync(Sync):
+    """The same with the store that `LinkedStorage` has for `NodeShape`."""
 
     def one(self, shape: Any, **options: Any) -> Any:
-        return lambda: asyncio.run(aio.sync_shape(shape, self.store, **options))
+        return lambda: sync_shape(shape, **options)
 
     def all(self, **options: Any) -> Any:
-        tasks = asyncio.run(aio.plan_sync(self.store, **options))
-        return [lambda task=task: asyncio.run(task.run()) for task in tasks]
+        return [task.run for task in plan_sync(**options)]
 
 
 def as_list(planned: Any) -> list[Any]:
@@ -144,12 +134,12 @@ def run_all(planned: Any) -> None:
         run()
 
 
-@pytest.mark.parametrize("kind", [Sync, AsyncSync])
+@pytest.mark.parametrize("kind", [Sync, RoutedSync])
 @pytest.mark.parametrize("id_", [id_ for id_ in EXPECTED if IS_SYNC[id_]])
 def test_sync(id_: str, kind: type[Sync]) -> None:
     expected, call = EXPECTED[id_], shapes_corpus.CASES[id_]
     sync = kind()
-    with registered(fixtures_of(id_)):
+    with registered(fixtures_of(id_)), routing(sync.store):
         sync.store.expect(expected.get("plan", ()))
         if "error" in expected:
             with pytest.raises((LinkedError, StoreError)):

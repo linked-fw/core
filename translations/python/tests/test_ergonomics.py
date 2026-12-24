@@ -37,6 +37,7 @@ from linked.expressions import (
     StrExpr,
     TermExpr,
 )
+from stores import Stub
 
 p, metric = node(Person), node(Metric)
 
@@ -335,13 +336,15 @@ def test_a_set_change_without_changes() -> None:
 # --- running
 
 
-class Recorder:
+class Recorder(Stub):
     def __init__(self) -> None:
         self.sent: list[str] = []
 
-    def send(self, envelope: str, /) -> int:
-        self.sent.append(envelope)
-        return len(self.sent)
+    def answer(self, wire: str) -> Any:
+        self.sent.append(wire)
+        return [[], True, {"id": "ex:moa", "name": "Moa"}, {"deleted": [], "count": 0}][
+            len(self.sent) - 1
+        ]
 
 
 def test_a_dataset_gets_the_wire_json() -> None:
@@ -352,7 +355,9 @@ def test_a_dataset_gets_the_wire_json() -> None:
         Person.create(name="Moa"),
         Shape.delete(entity.p1),
     ]
-    assert [query.run(store) for query in queries] == [1, 2, 3, 4]
+    results: list[Any] = [query.exec(store) for query in queries]
+    rows, exists, moa, gone = results
+    assert (rows, exists, moa.id, moa.name, gone.count) == ([], True, "ex:moa", "Moa", 0)
     assert store.sent == [query.to_json() for query in queries]
 
 

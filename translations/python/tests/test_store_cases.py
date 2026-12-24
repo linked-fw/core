@@ -1,0 +1,160 @@
+"""The contract's cases of the store: each request and answer, over real HTTP."""
+
+from __future__ import annotations
+
+import json
+import warnings
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+import pytest
+
+import contract
+import corpus
+from data_server import DataServer, Request, closed_url, data_server
+from linked import (
+    GraphQueryError,
+    LinkedError,
+    RemoteDataset,
+    RemoteDatasetError,
+    RemoteDatasetUnauthorizedError,
+    RemoteDatasetUnreachableError,
+)
+
+CASES = contract.layer("store")
+HEADERS = contract.layer_file("store.json").get("headers", [])
+ERRORS = {
+    error.__name__: error
+    for error in (
+        GraphQueryError,
+        RemoteDatasetError,
+        RemoteDatasetUnauthorizedError,
+        RemoteDatasetUnreachableError,
+    )
+}
+METHODS = {
+    "readQuery": "read_query",
+    "createQuery": "create_query",
+    "updateQuery": "update_query",
+    "deleteQuery": "delete_query",
+    "graphQuery": "graph_query",
+}
+
+
+class Play:
+    def __init__(self, server: DataServer, case: dict[str, Any]) -> None:
+        self.names = {"{base}": server.url, "{closed}": closed_url()}
+        self.server = server
+        self.expected: list[dict[str, Any]] = []
+        self.wrong: list[str] = []
+        server.answer = self.answer
+        config = self.filled(case["config"])
+        self.store = RemoteDataset(
+            config["url"],
+            config.get("token"),
+            headers=self.user_token(case.get("userToken")),
+            forward_user_token=config.get("forwardUserToken") not in (False, "false"),
+        )
+
+    def filled(self, value: Any) -> Any:
+        text = json.dumps(value)
+        for name, url in self.names.items():
+            text = text.replace(name, url)
+        return json.loads(text)
+
+    def user_token(self, given: dict[str, Any] | None) -> Any:
+        def headers(url: str) -> Any:
+            assert given is not None
+            assert url.startswith(self.names["{base}"])
+            if given.get("throws"):
+                raise OSError("no key")
+            return given["answers"] if given["context"] == "http" else None
+
+        return headers if given else None
+
+    def answer(self, request: Request) -> Any:
+        """Notes what is wrong, since an error in the server is not one of the test."""
+        if not self.expected:
+            self.wrong.append(f"not expected: {request.line}")
+            return None
+        exchange = self.expected.pop(0)
+        wanted, answer = exchange["request"], exchange["answer"]
+        got = {
+            "line": request.line,
+            "headers": {name: request.headers.get(name) for name in HEADERS},
+            "body": request.body.decode(),
+        }
+        want = {
+            "line": f"{wanted['method']} {wanted['path']} HTTP/1.1",
+            "headers": {name: wanted["headers"].get(name) for name in HEADERS},
+            "body": wanted["body"],
+        }
+        if got != want:
+            self.wrong.append(f"{got} is not {want}")
+        if answer == "closed":
+            return None
+        return answer["status"], answer.get("headers", {}), answer.get("body", "").encode()
+
+    def call(self, step: dict[str, Any]) -> Any:
+        store = self.store
+        match step["call"]:
+            case "query":
+                query = corpus.CASES[step["query"]]()
+                method = f"{query._kind}_query"
+                return getattr(store, method)(query)
+            case "init":
+                together = step.get("together", 1)
+                with ThreadPoolExecutor(together) as pool:
+                    first, *others = [pool.submit(store.init).result for _ in range(together)]
+                    value = first()
+                    assert all(other() == value for other in others)
+                assert store.info == value
+                return value
+            case "beginTransaction":
+                return store.begin_transaction()
+            case "commit":
+                return store.commit(*step["args"])
+            case "rollback":
+                return store.rollback(*step["args"])
+        raise AssertionError(step["call"])
+
+    def step(self, step: dict[str, Any]) -> None:
+        self.expected = self.filled(step.get("exchanges", []))
+        if "error" in step:
+            self.fails(self.filled(step["error"]), step)
+        else:
+            assert self.call(step) == step.get("value")
+        assert not self.wrong
+        assert not self.expected
+        assert list(self.store.supports) == step["supports"]
+
+    def fails(self, error: dict[str, Any], step: dict[str, Any]) -> None:
+        with pytest.raises(ERRORS.get(error["name"], LinkedError)) as raised:
+            self.call(step)
+        found = raised.value
+        if error["name"] in ERRORS:
+            assert type(found) is ERRORS[error["name"]]
+        for name in ("url", "status", "graph"):
+            if name in error:
+                assert getattr(found, name) == error[name]
+        if error["name"] != "Error":
+            assert getattr(found, "code", None) == error.get("code")
+        if "cause" in error:
+            assert type(found.__cause__).__name__ == error["cause"]["name"]
+            assert getattr(found.__cause__, "status", None) == error["cause"]["status"]
+        # The same words, but for the name of the class before them.
+        message = error.get("message", "").removeprefix("RemoteDataset: ")
+        if "http" in message and "This dataset" not in message and "without a tr" not in message:
+            assert str(found) == message
+        start = error.get("messageStart", "").removeprefix("RemoteDataset: ")
+        assert str(found).startswith(start)
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_store(case: str) -> None:
+    with data_server() as server, warnings.catch_warnings():
+        # A hook that fails gives a warning, see test_remote.py.
+        warnings.simplefilter("ignore")
+        play = Play(server, CASES[case])
+        for step in CASES[case]["steps"]:
+            play.step(step)

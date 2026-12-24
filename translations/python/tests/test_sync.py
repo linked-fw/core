@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Iterator
 from typing import Any
@@ -13,15 +12,15 @@ from fixtures.field_notes import Route, Section, Topic
 from fixtures.shapes_layer import registered
 from linked import (
     QueryError,
-    aio,
     plan_sync,
     shape_hash,
     sync_shape,
     sync_shapes,
 )
+from stores import Stub
 
 
-class Store:
+class Store(Stub):
     """Keeps the hashes of the shapes it gets."""
 
     def __init__(self) -> None:
@@ -29,8 +28,8 @@ class Store:
         self.refuses = ""
         self.writes = 0
 
-    def send(self, envelope: str, /) -> Any:
-        query = json.loads(envelope)
+    def answer(self, wire: str) -> Any:
+        query = json.loads(wire)
         if "op" not in query:
             ids = query.get("subjects", self.hashes)
             return [{"id": id_, "shapeHash": self.hashes.get(id_)} for id_ in ids]
@@ -44,11 +43,6 @@ class Store:
             raise OSError("disk full")
         self.hashes[id_] = query["data"]["shapeHash"]
         return None
-
-
-class AsyncStore(Store):
-    async def send(self, envelope: str, /) -> Any:
-        return super().send(envelope)
 
 
 @pytest.fixture(autouse=True)
@@ -91,24 +85,17 @@ def test_orphans_are_reported() -> None:
         plan_sync(store, orphans="ownedNamespaces")  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("kind", [Store, AsyncStore])
-def test_failures_are_gathered(kind: type[Store]) -> None:
-    store = kind()
+def test_failures_are_gathered() -> None:
+    store = Store()
     store.refuses = Topic.__iri__
-
-    def sync() -> list[str]:
-        if isinstance(store, AsyncStore):
-            return asyncio.run(aio.sync_shapes(store))
-        return sync_shapes(store)
-
     with pytest.raises(ExceptionGroup, match="some shapes were not synced") as failed:
-        sync()
+        sync_shapes(store)
     (error,) = failed.value.exceptions
     assert isinstance(error, OSError)
     assert error.__notes__ == [f"while syncing the shape <{Topic.__iri__}>"]
     assert Section.__iri__ in store.hashes
     store.refuses = ""
-    assert sync() == [Topic.__iri__]
+    assert sync_shapes(store) == [Topic.__iri__]
 
 
 def test_a_shape_that_cannot_be_written_stops_a_sync_before_it_writes() -> None:
@@ -119,8 +106,3 @@ def test_a_shape_that_cannot_be_written_stops_a_sync_before_it_writes() -> None:
         with pytest.raises(TypeError, match="SHACL has no form"):
             sync_shape(Route, store)
     assert store.writes == 0
-
-
-def test_an_asynchronous_dataset_is_told_apart() -> None:
-    with pytest.raises(QueryError, match=r"linked\.aio"):
-        sync_shapes(AsyncStore())

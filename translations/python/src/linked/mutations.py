@@ -8,6 +8,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, Final, Generic, Literal, Self, TypeAlias, TypeVar
 
 from . import _model as m
+from ._answers import read_deleted, read_written
 from ._data import is_many, read_data
 from ._values import listed
 from .errors import QueryError
@@ -70,6 +71,10 @@ class Create(Transactional[ShapeT_co], Generic[ShapeT_co]):
 
     __slots__ = ()
     _model: m.CreateQuery
+    _kind = "create"
+
+    def _read(self, answer: Any) -> Any:
+        return read_written(self._model.data, self._model.shape, answer)
 
     @classmethod
     def _of(cls, data: ShapeT) -> Create[ShapeT]:
@@ -84,6 +89,10 @@ class Create(Transactional[ShapeT_co], Generic[ShapeT_co]):
 class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
     __slots__ = ()
     _model: m.UpdateQuery
+    _kind = "update"
+
+    def _read(self, answer: Any) -> Any:
+        return read_written(self._model.data, self._model.shape, answer)
 
     @classmethod
     def _of(cls, data: Shape) -> Self:
@@ -115,6 +124,15 @@ class Update(_ToOneNode["ShapeT_co | None", ShapeT_co], Generic[ShapeT_co]):
     """
 
     __slots__ = ()
+
+    def _read(self, answer: Any) -> Any:
+        if answer is None:
+            return None
+        data = self._model.data
+        if isinstance(self._model.target, (m.Where, m.Everything)):
+            # Which nodes it was is not told, so there is no node with these values.
+            data = replace(data, values=())
+        return read_written(data, self._model.shape, answer)
 
     def where(self, condition: Callable[[type[ShapeT_co]], Predicate]) -> Self:
         """Every node that meets the condition. Conditions add up, as with `.and_()`."""
@@ -151,6 +169,10 @@ class Delete(Transactional[DeleteResult], Generic[ShapeT_co]):
 
     __slots__ = ()
     _model: m.DeleteQuery
+    _kind = "delete"
+
+    def _read(self, answer: Any) -> DeleteResult:
+        return read_deleted(answer)
 
     @classmethod
     def _nodes(cls, shape: str | None, nodes: Target | Iterable[Target]) -> Delete[Any]:

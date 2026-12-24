@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from typing import Self, TypeAlias
+from typing import Any, Self, TypeAlias
 
 from . import _model as m
+from ._answers import read_triples
 from ._values import listed
 from .errors import QueryError
 from .nodes import Node, graph_iris, is_absolute_iri
@@ -74,11 +75,9 @@ class TriplesBuilder(Query[list[Triple]]):
             raise QueryError(f"limit() of a triples read takes a whole number above 0, got {count}")
         return self._with(limit=count)
 
-    def exists(self) -> TriplesBuilder | TermsRead:
+    def exists(self) -> TriplesExist:
         """Asks whether there is any such triple."""
-        if self._has_list():
-            return self.which_exist()
-        return self._with(limit=1)
+        return TriplesExist((self.which_exist() if self._has_list() else self.limit(1))._model)
 
     def which_exist(self) -> TermsRead:
         """Asks which of the listed objects or predicates occur."""
@@ -97,6 +96,9 @@ class TriplesBuilder(Query[list[Triple]]):
         self._check()
         return super().to_json()
 
+    def _read(self, answer: Any) -> list[Triple]:
+        return read_triples(answer)
+
     def _has_list(self) -> bool:
         return self._model.objects is not None or self._model.predicates is not None
 
@@ -109,11 +111,23 @@ class TriplesBuilder(Query[list[Triple]]):
             raise QueryError("a read without a node reads whole graphs; name them with .from_()")
 
 
+class TriplesExist(Query[bool]):
+    """Whether there is any such triple."""
+
+    __slots__ = ()
+
+    def _read(self, answer: Any) -> bool:
+        return bool(answer)
+
+
 class TermsRead(Query[list[Node]]):
     """Which of a list of terms occur."""
 
     __slots__ = ()
     _model: m.TermsQuery
+
+    def _read(self, answer: Any) -> list[Node]:
+        return [Node(term) for term in answer]
 
 
 def _term(term: Node | str, position: str) -> str:

@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any, NoReturn, Self, TypedDict, Unpack, get_args
 
 from . import _model as m
+from ._answers import read_graph_result
 from ._data import read_data
 from ._json import Json
 from .errors import QueryError
@@ -21,6 +22,7 @@ from .ontologies import graphs, linked_core, prov, sd, xsd
 from .properties import Many, One, literal_property, object_property
 from .query import Query
 from .registry import CORE_PACKAGE, Package, package_named
+from .results import GraphResult
 from .shape import Shape
 from .triples import TriplesBuilder
 
@@ -53,11 +55,15 @@ class Patch(TypedDict, total=False):
     delete: Content | ContentData | None
 
 
-class GraphWrite(Query[None]):
+class GraphWrite(Query[GraphResult]):
     """Creates, changes or deletes a named graph."""
 
     __slots__ = ()
     _model: m.GraphQuery
+    _kind = "graph"
+
+    def _read(self, answer: Any) -> GraphResult:
+        return read_graph_result(answer)
 
     def with_content(
         self, content: Content | ContentData, *, content_hash: str | None = None
@@ -80,11 +86,15 @@ class GraphUpdate:
         return GraphPatch(replace(self._model, graph=_writable(graph)))
 
 
-class GraphPatch(Query[None]):
+class GraphPatch(Query[GraphResult]):
     """Changes the record of a named graph, and its content when asked to."""
 
     __slots__ = ()
     _model: m.GraphQuery
+    _kind = "graph"
+
+    def _read(self, answer: Any) -> GraphResult:
+        return read_graph_result(answer)
 
     def replace_content(
         self, content: Content | ContentData, *, content_hash: str | None = None

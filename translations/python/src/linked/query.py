@@ -2,26 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Generator
 from dataclasses import replace
-from typing import Any, Generic, NoReturn, Protocol, Self, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, NoReturn, Self, TypeVar
 
 from .errors import LinkedError, QueryError
 
-ResultT_co = TypeVar("ResultT_co", covariant=True)
+if TYPE_CHECKING:
+    from .dataset import Dataset
+    from .transaction import Transaction
+
 #: What a query gives when it runs.
 AnswerT_co = TypeVar("AnswerT_co", covariant=True)
-
-
-class Dataset(Protocol[ResultT_co]):
-    """Where queries run. Implement `send` for a store: it gets the query as wire JSON."""
-
-    def send(self, envelope: str, /) -> ResultT_co: ...
 
 
 class Query(Generic[AnswerT_co]):
     """A query. Queries never change: every method gives a new one."""
 
     __slots__ = ("_model",)
+    #: What a dataset does with it.
+    _kind: ClassVar[Literal["read", "create", "update", "delete", "graph"]] = "read"
 
     def __init__(self, model: Any) -> None:
         self._model = model
@@ -37,12 +38,24 @@ class Query(Generic[AnswerT_co]):
 
         return envelope(self._model)
 
-    def run(self, dataset: Dataset[ResultT_co]) -> ResultT_co:
-        """Sends the query. What comes back is up to the dataset."""
-        return dataset.send(self.to_json())
+    def exec(self, dataset: Dataset | Transaction | None = None) -> AnswerT_co:
+        """Runs the query and gives its result. It runs in the dataset that `LinkedStorage` has
+        for its shape, or in the dataset or transaction that is given."""
+        from .storage import execute
+
+        result: AnswerT_co = self._read(execute(self, dataset))
+        return result
+
+    def __await__(self) -> Generator[Any, None, AnswerT_co]:
+        """`await query` is `query.exec()` in a thread, with the context variables of the task."""
+        return asyncio.to_thread(self.exec).__await__()
+
+    def _read(self, answer: Any) -> Any:
+        """The result, of what the store answers."""
+        raise NotImplementedError
 
     def __bool__(self) -> NoReturn:
-        raise QueryError("a query has no truth value; run it, and look at what comes back")
+        raise QueryError("a query has no truth value; run it with .exec(), and look at the result")
 
     def __repr__(self) -> str:
         try:

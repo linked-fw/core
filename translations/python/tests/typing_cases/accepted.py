@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Literal, assert_type
 
 from linked import (
+    DeleteResult,
     Expr,
     FieldSet,
+    LinkedStorage,
     Many,
     Node,
     One,
     Ordered,
+    RemoteDataset,
     Shape,
-    aio,
+    Transaction,
     change,
     create_name_space,
     literal_property,
@@ -128,15 +132,21 @@ Person.update(name=None).for_("https://example.org/moa")
 Person.create(keywords=["a", "b"], homepage=Node("https://example.org/"))
 
 
-# A dataset that answers at once, and one that is awaited.
-class Store:
-    def send(self, envelope: str, /) -> object: ...
+# Running gives what the query says, at once or awaited.
+STORE = RemoteDataset("https://data.example.org")
 
 
-class AsyncStore:
-    async def send(self, envelope: str, /) -> object: ...
-
-
-async def sync() -> None:
-    assert_type(sync_shapes(Store()), list[str])
-    assert_type(await aio.sync_shapes(AsyncStore()), list[str])
+async def running() -> None:
+    assert_type(people.exec(), list[Person])
+    assert_type(await people, list[Person])
+    assert_type(people.exec(STORE)[0].friends, Sequence[Person])
+    assert_type(people.one().exec(), Person | None)
+    assert_type(people.count().exec(), int)
+    assert_type(await people.exists(), bool)
+    assert_type(Person.create(name="Moa").exec(), Person)
+    assert_type(Person.delete("https://example.org/moa").exec(), DeleteResult)
+    with LinkedStorage.transaction() as tx:
+        assert_type(Person.select(lambda p: {"name": p.name}).exec(tx), list[Row])
+    async with LinkedStorage.transaction() as tx:
+        assert_type(tx, Transaction)
+    assert_type(sync_shapes(STORE), list[str])

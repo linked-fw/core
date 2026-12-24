@@ -44,6 +44,7 @@ from linked import (
     use_query_context,
 )
 from linked.ontologies import shacl
+from stores import Stub
 
 __linked_package__ = "silent-mistakes"
 
@@ -60,11 +61,7 @@ def refused(message: str, *builds: Build) -> None:
 
 
 def unusable_store() -> Any:
-    class Store:
-        def send(self, _: str, /) -> None:
-            pytest.fail("nothing may be sent")
-
-    return Store()
+    return Stub()
 
 
 def where(condition: Any) -> str:
@@ -550,8 +547,8 @@ def test_a_sync_without_shapes_does_not_delete_all(sync: Any, force: bool) -> No
 
 @pytest.mark.parametrize("orphans", ["none", "owned_namespaces"])
 def test_a_sync_without_shapes_writes_the_built_in_ones(orphans: Any) -> None:
-    class Store:
-        def send(self, envelope: str, /) -> object:
+    class Store(Stub):
+        def answer(self, wire: str) -> object:
             return [{"id": "https://linked.cm/shape/core/Gone"}, {"id": "urn:other:Shape"}]
 
     with registered([]):

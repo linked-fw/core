@@ -11,9 +11,23 @@ from typing import Any
 
 from .nodes import Node
 from .ontologies import linked_core, rdf, rdfs, shacl, xsd
+from .ontology import OntologyDeclaration
 from .properties import Many, One, Ordered, linked_property, literal_property, object_property
-from .registry import CORE_PACKAGE
+from .registry import CORE_PACKAGE, package_named
 from .shape import Shape
+
+package_named(CORE_PACKAGE).register_ontologies(
+    [
+        OntologyDeclaration(
+            name="core",
+            namespace=linked_core.NAMESPACE,
+            terms=linked_core,
+            data=["data/core.ttl"],
+            suggested_prefix="core",
+        )
+    ],
+    __file__,
+)
 
 # The order of these classes is that of the contract: a sync writes them in this order.
 
