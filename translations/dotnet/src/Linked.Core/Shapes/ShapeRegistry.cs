@@ -219,7 +219,9 @@ public sealed class ShapeRegistry
         }
         catch (ReflectionTypeLoadException partial)
         {
-            return partial.Types.OfType<Type>();
+            // Without the types that are missing, a sync would take their shapes for deleted ones.
+            var reasons = partial.LoaderExceptions.OfType<Exception>().Select(e => e.Message).Distinct(StringComparer.Ordinal);
+            throw new ShapeException($"The shapes of {assembly.GetName().Name} cannot be listed, as part of it does not load: {string.Join(" ", reasons)}", partial);
         }
     }
 }

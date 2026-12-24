@@ -106,7 +106,7 @@ public sealed class GroupQuery<TKey, T>
     private GroupQuery<TKey, T> Sort(LambdaExpression key, bool descending, bool isFirst)
     {
         ArgumentNullException.ThrowIfNull(key);
-        var sort = new SortKey(Translator.Value(key, _group), descending);
+        var sort = new SortKey(Translator.SortKey(key, _group), descending);
         return new(_model, _group, _having, isFirst ? [sort] : _order.Add(sort));
     }
 }
@@ -175,7 +175,7 @@ public sealed class GroupedQuery<TRow> : TransactionalQuery
     private SortKey Key(LambdaExpression field, bool descending)
     {
         ArgumentNullException.ThrowIfNull(field);
-        return new SortKey(Translator.Value(field, Row), descending);
+        return new SortKey(Translator.SortKey(field, Row), descending);
     }
 
     private GroupedQuery<TRow> ThenOrder(SortKey key) =>

@@ -63,17 +63,11 @@ public static class Linked<T>
     /// </remarks>
     public static UpdateQuery<T> Update(Expression<Func<T, T>> changes) => new(WriteData.Update("update", Metadata, changes));
 
-    /// <summary>Changes the properties an instance has values for. Absent values and empty lists are left as they are in the store.</summary>
-    public static UpdateQuery<T> Update(T changes) => new(WriteData.Update("update", Metadata, Values.Describe(NotNull(changes))));
-
     /// <summary>Changes the properties in data known only when the program runs.</summary>
     public static UpdateQuery<T> Update(NodeData changes) => new(WriteData.Update("update", Metadata, Values.Describe(NotNull(changes))));
 
     /// <summary>Changes a node, or creates it when it does not exist.</summary>
     public static UpsertQuery Upsert(Expression<Func<T, T>> changes) => new(WriteData.Update("upsert", Metadata, changes));
-
-    /// <summary>Changes a node, or creates it when it does not exist, with the values an instance holds.</summary>
-    public static UpsertQuery Upsert(T changes) => new(WriteData.Update("upsert", Metadata, Values.Describe(NotNull(changes))));
 
     /// <summary>Changes a node, or creates it when it does not exist, with data known only when the program runs.</summary>
     public static UpsertQuery Upsert(NodeData changes) => new(WriteData.Update("upsert", Metadata, Values.Describe(NotNull(changes))));

@@ -142,6 +142,23 @@ internal static class Values
             : [ToTerm(values, around)];
     }
 
+    /// <summary>Whether <c>Contains</c> of this set finds more, or less, than what is equal.</summary>
+    public static bool ComparesInItsOwnWay(object? set)
+    {
+        if (set is null)
+        {
+            return false;
+        }
+
+        var type = set.GetType();
+        var comparer = (type.GetProperty("Comparer") ?? type.GetProperty("KeyComparer"))?.GetValue(set);
+        return comparer is not null && comparer != StringComparer.Ordinal
+            && ValueType.SetElement(type) is { } element
+            && comparer != Default(typeof(EqualityComparer<>), element) && !comparer.Equals(Default(typeof(Comparer<>), element));
+
+        static object? Default(Type comparers, Type element) => comparers.MakeGenericType(element).GetProperty("Default")!.GetValue(null);
+    }
+
     /// <summary>Whether a set gives its members in another order in each process, so that a query would not be the same twice.</summary>
     private static bool IsHashed(IEnumerable list)
     {
@@ -178,7 +195,7 @@ internal static class Values
             .Select(p => (p.Label, Value: p.Member?.GetValue(node)))
             .Where(p => p.Value is not null and not ICollection { Count: 0 })
             .Select(p => new KeyValuePair<string, Term>(p.Label, ToTerm(p.Value, around)));
-        return new DescriptionTerm(shape, node.Id, [.. properties]);
+        return new DescriptionTerm(shape, node.Id, [.. properties]) { IsObject = node is not List };
     }
 
     private static DescriptionTerm Describe(NodeData data, ImmutableStack<object> around)

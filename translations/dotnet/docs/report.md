@@ -56,9 +56,15 @@ To review, start with the [README](../README.md), then `Translation/Translator.c
 - **`Linked<Person>.Select(…)`** is the entry point. `Linked.Select<Person>` would bind to the namespace `Linked`.
 - **LINQ's meaning wins where it differs from TypeScript's.** Two `Where` calls must both hold (in TypeScript the second replaces the first). `Take` never widens an earlier `Take`, and `Skip` after `Take` stays within the page.
 - **Inference.** `string` is one value, `string?` at most one, a list any number. Attributes override.
-- **Data in two forms.** `Create(() => new Person { … })` sends what is written, in that order, with `null` as "clear". `Create(person)` reads an object: nulls and empty lists are left out, in the order of the properties.
+- **Data in two forms.** `Create(() => new Person { … })` sends what is written, in that order, with `null` as "clear". `Create(person)` reads an object: nulls and empty lists are left out, in the order of the properties. An update takes only the first form, or `NodeData`: an object cannot tell a `false` that was set from the one C# gave it, and would overwrite what is stored. The same goes for an object with an id among the values of an update.
 - **Ids.** A prefix is expanded only in the id a query is about, given as a string (`For`, `ForAll`, `Exists`, `Delete`), as in core. Everywhere else an id is written as given.
-- **Refused, with the fix in the message:** a boolean property alone as a condition where core refuses it (`p.Active && …` is accepted, `… && p.Active` is not), the size of a set anywhere but first in a calculation, the size of a filtered set of literals or of a set behind a filter, a set read as another shape inside a computed value, a set inside text, an empty field name, a target and a filter on one update, expressions too deep for the stack, whole-number division and casts that cut off a fraction, a `long` a double cannot hold, `NaN` and infinity (core writes `null`), a filter inside a condition or a size (core drops it), `Select(p => p.Id)` (core writes no field).
+- **The node outside a condition on members.** Core writes `p.Friends.Any(f => f.Name == p.Name)` with the name of the member twice. A select gives core's bytes, and the README warns. The condition of an update or a delete refuses every such path, and so does every query for the outer node itself, where core crashes or means the member.
+- **Refused when the query is built:** conditions, fields and sort keys are written once at that moment. Data is checked against the shape by `ToJson()`.
+- **A method of the program in a query runs once** for each query.
+- **`Take(5).Count()` counts everything**, as core does (`count/projection-dropped`); the README says so. A `Skip` that leaves nothing of the page, `One().Skip(1)`, is refused.
+- **Refused as only C# knows it:** order and arithmetic on an enum, a set with a comparer of its own, two fields that get one name.
+- **Refused in a shape:** `[Property]` on a property that is not public or is static, `[Shape]` on a generic class, and an assembly that loads only in part: without its other shapes, a sync that removes orphans would delete them from the store.
+- **Refused, with the fix in the message:** a boolean property alone as a condition where core refuses it (`p.Active && …` is accepted, `… && p.Active` is not), the size of a set anywhere but first in a calculation, a comparison or a text (after a constant it is fine), the size of a filtered set of literals or of a set behind a filter, a set read as another shape inside a computed value, a set inside text, an empty field name, a target and a filter on one update, expressions too deep for the stack, whole-number division and casts that cut off a fraction, a `long` a double cannot hold, `NaN` and infinity (core writes `null`), a filter inside a condition or a size (core drops it), `Select(p => p.Id)` (core writes no field).
 - **Time.** `DateTime.UtcNow` is read when the query is built; `Expr.Now()` is the store's clock. A `DateTime` without a kind is UTC.
 - **A sub-select sorts by one property of its own members**; the wire has no other form.
 - **Trimming and native AOT are not claimed**: shapes and expressions are read by reflection.
@@ -69,7 +75,7 @@ To review, start with the [README](../README.md), then `Translation/Translator.c
 - **Two shapes with one IRI are refused** when registered, by the names of both classes. `ShapeRegistry.Replace<T>()` is the deliberate way.
 - **A sync runs one step after the other** and stops at the first failure. `PlanShapeSyncAsync` gives the steps to an app that wants to go on. Cancelling between the delete and the create of a shape has no effect until the shape is written.
 - **A sync without registered shapes is an error**, as it nearly always means that `Shapes.Register` was forgotten.
-- **Patterns run as in JavaScript.** `JavaScriptPattern` rewrites them for .NET's engine, with the flags `i`, `m`, `s` and `u`. Of `\p{…}` only general categories are supported, by their short names; .NET has no table of scripts. Others are refused when the shape is read.
+- **Patterns run as in JavaScript.** `JavaScriptPattern` rewrites them for .NET's engine, with the flags `i`, `m`, `s` and `u`. Of `\p{…}` only general categories are supported, by their short names; .NET has no table of scripts. Others, as `\p{Script=Greek}`, are refused when the shape is read. One difference is left: a group in a repetition keeps what it matched in an earlier round, where JavaScript forgets it, so `/^(?:(a)|b)*\1$/` can answer differently.
 - **A property cannot be called `Id`** in C#, as that is the node. Its label can be `id`.
 - **A set without an order** (`ImmutableHashSet`, `FrozenSet`) is written sorted, as its own order changes from run to run.
 - **Nested data is checked at every depth.** Core stops checking after ten levels.
@@ -82,7 +88,10 @@ Core's builder cannot write these, but its `fromJSON` reads the JSON and encodes
 - `OrderBy(…).ThenByDescending(…)`: a direction per key, also in sub-selects
 - a text compared with a property that takes nodes and literals, `a.Sources.Contains("Archive")`
 - filters on sets of values, `p.NickNames.Where(n => n.Contains("a"))`
-- a relation compared with another or with the node itself, `p.BestFriend == p`
+- a relation compared with another or with the node itself, `p.BestFriend == p`; `p.Friends.Each() != x`
+- `?:` with a bare property as a result, `p.Active == true ? p.Name : "guest"`; `??` over three values or more; text that begins with a constant, `$"Hi {p.Name}"`
+- a function or a comparison of each value of a set: `p.NickNames.Each().ToUpper()`, `p.Scores.Each() > 3`, `list.Contains(p.NickNames.Each())`
+- a condition on a property of a subclass, `p.Pets.OfType<Dog>().Each().Height > 1`
 - sizes calculated with, `p.Friends.Count + 1`, or in text, `$"{p.Friends.Count} friends"`; `p.Friends.Any()`
 - an update value read from a path, `Hobby = p.BestFriend.Name`
 - in groups: functions of a key in the condition, aggregates of computed values, a field compared with a field
@@ -106,9 +115,11 @@ Each is a query core refuses as well. `NotExpressible.cs` has the C# and the com
 
 - The suite passes on .NET 8 and .NET 10. No warnings (they are errors), `dotnet format` clean.
 - 113 new queries, written in TypeScript and in C#, compared byte for byte. 108 are the same. Core refuses or crashes on three; the library refuses one that core writes, a size as a column of a grouped row. In the fifth both refuse, with different messages.
-- 8000 random conditions in two runs: 7424 give the same bytes as core. Core's builder refuses the other 576, and they come back unchanged through `fromJSON`.
-- 12,000 random patterns, 25 texts each, with every flag: the same answers as Node, and the same patterns refused. The tables of upper and lower case agree with Node's but for letters that Unicode 17 added.
-- 420 random shapes in six runs, with inheritance, long and nested paths, constraints and odd text: the Turtle, the generated constraints, the hash and the envelopes of a sync are the same for 405. One is refused by both. The other 14 have a property that core refuses, or inherit one, and were not compared. This found a limit of ten levels on nested data, which refused long paths; it is gone.
+- 12,000 random conditions in three runs: 11,137 give the same bytes as core. Core's builder refuses the other 863, and they come back unchanged through `fromJSON`.
+- 18,000 random patterns, 25 texts each, with every flag: the same answers as Node, and the same patterns refused. They have no captures that a later round of a repetition skips, and no `\p{Script=…}`, the two limits above. The tables of upper and lower case agree with Node's but for letters that Unicode 17 added.
+- An independent review compared 353 more queries and calls: 255 are the same and both refuse 37. The library refuses 16 that core writes, each with the reason. 42 are beyond core: 41 come back unchanged through `fromJSON`, and one was a slip in the script. In three the TypeScript that means the same is written another way: `title.concat(year.str())`, `notOneOf`, and `none` with `!=`.
+- 41 queries with a path of the outer node: 27 give the bytes of core, 14 are refused.
+- 490 random shapes in seven runs, with inheritance, long and nested paths, constraints and odd text: the Turtle, the generated constraints, the hash and the envelopes of a sync are the same for 475. One is refused by both. The other 14 have a property that core refuses, or inherit one, and were not compared. This found a limit of ten levels on nested data, which refused long paths; it is gone.
 - About 200,000 numbers and all 65,536 UTF-16 code units are written as `JSON.stringify` writes them.
 
 These comparisons were scripts, and are not in the repository.

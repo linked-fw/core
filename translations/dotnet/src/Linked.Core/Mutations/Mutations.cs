@@ -69,7 +69,7 @@ public sealed class UpdateQuery<T> : TransactionalQuery
     public UpdateQuery<T> Where(Expression<Func<T, bool>> condition)
     {
         ArgumentNullException.ThrowIfNull(condition);
-        var term = Translator.Condition(condition, _model.Shape)
+        var term = Translator.WriteCondition(condition, _model.Shape)
             ?? throw new QueryException("This condition holds for every node. To change them all, say so with ForAll().");
         RequireNoTarget(besides: _model.Where);
         return new(Open(_model) with { Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
@@ -149,6 +149,11 @@ public sealed class DeleteQuery : TransactionalQuery
     internal static DeleteQuery OfNodes(ShapeMetadata? shape, NodeId[] nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
+        if (Array.IndexOf(nodes, null) >= 0)
+        {
+            throw new QueryException("Delete got a null in the place of a node.");
+        }
+
         return nodes.Length == 0
             ? throw new QueryException("Delete needs at least one node. To delete them all, use DeleteAll().")
             : new(new DeleteModel(shape?.Type == typeof(Shape) ? null : shape) { Ids = [.. nodes.Select(n => n.ToTerm(Iris.ResolveTarget))] });
@@ -164,7 +169,7 @@ public sealed class DeleteQuery : TransactionalQuery
         ArgumentNullException.ThrowIfNull(condition);
         return new(new DeleteModel(WriteData.Writable(shape))
         {
-            Where = Translator.Condition(condition, shape)
+            Where = Translator.WriteCondition(condition, shape)
                 ?? throw new QueryException("This condition holds for every node. To delete them all, say so with DeleteAll()."),
         });
     }
@@ -183,9 +188,24 @@ internal static class WriteData
     }
 
     public static WriteModel Update(string operation, ShapeMetadata shape, DescriptionTerm data) =>
-        data.Id is null
-            ? new WriteModel(operation, shape, Checked(shape, data))
-            : throw new QueryException("The changes cannot hold an Id: name the node with For(node).");
+        data.Id is not null ? throw new QueryException("The changes cannot hold an Id: name the node with For(node).")
+        : Overwrites(data) is { } node ? throw new QueryException(
+            $"The changes hold <{node}> as an object, and would write all its values over what is stored. Refer to it, Node.Ref(…), and change it in an update of its own.")
+        : new WriteModel(operation, shape, Checked(shape, data));
+
+    /// <summary>The first existing node among the values that is given by an object: which of its values were set is not known.</summary>
+    private static string? Overwrites(Term value)
+    {
+        Depth.Check();
+        return value switch
+        {
+            DescriptionTerm { IsObject: true, Id: { } id } => id,
+            DescriptionTerm node => node.Properties.Select(p => Overwrites(p.Value)).FirstOrDefault(id => id is not null),
+            ListTerm list => list.Items.Select(Overwrites).FirstOrDefault(id => id is not null),
+            SetChangeTerm change => (change.Added ?? []).Select(Overwrites).FirstOrDefault(id => id is not null),
+            _ => null,
+        };
+    }
 
     public static DescriptionTerm Checked(ShapeMetadata shape, DescriptionTerm data) =>
         Writable(shape) == (data.Shape ?? shape)

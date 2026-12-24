@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Linked.Tests.Contract;
 
 /// <summary>One case of the contract: a query and the JSON it must give, or the fact that it is refused.</summary>
-internal sealed record ContractCase(string Id, string? Wire, string? Error);
+internal sealed record ContractCase(string Id, string? Wire, (string Name, string Message)? Error);
 
 /// <summary>The files of the wire contract. This is the only place that knows where they are.</summary>
 internal static class ContractFiles
@@ -27,7 +27,7 @@ internal static class ContractFiles
         .Select(c => new ContractCase(
             c.GetProperty("id").GetString()!,
             c.TryGetProperty("wire", out var wire) ? wire.GetString() : null,
-            c.TryGetProperty("error", out var error) ? error.GetProperty("message").GetString() : null))
+            c.TryGetProperty("error", out var error) ? (error.GetProperty("name").GetString()!, error.GetProperty("message").GetString()!) : null))
         .ToDictionary(c => c.Id);
 
     /// <summary>The cases of the layer <c>shapes</c>, which come in several forms (contract README).</summary>

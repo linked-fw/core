@@ -37,6 +37,12 @@ internal sealed record PathTerm(ImmutableArray<PropertyMetadata> Segments, Shape
     /// <summary>The key of a group: one value, also when the property has many.</summary>
     public bool IsKey { get; init; }
 
+    /// <summary>
+    /// Read from the node around a condition on members, or around a sub-select. The wire has no such thing: it writes the path
+    /// as one of the member (SPEC section 6).
+    /// </summary>
+    public bool IsOuter { get; init; }
+
     public bool IsNode => Shape is not null;
 
     public bool IsMany => !IsKey && Segments.Any(s => s.IsMany);
@@ -99,7 +105,11 @@ internal sealed record ListTerm(ImmutableArray<Term> Items) : Term;
 internal sealed record NothingTerm(bool IsExplicit) : Term;
 
 /// <summary>A node described by its properties.</summary>
-internal sealed record DescriptionTerm(ShapeMetadata? Shape, string? Id, ImmutableArray<KeyValuePair<string, Term>> Properties) : Term;
+internal sealed record DescriptionTerm(ShapeMetadata? Shape, string? Id, ImmutableArray<KeyValuePair<string, Term>> Properties) : Term
+{
+    /// <summary>Whether it was read from an object, which can hold values nobody set. Of a list, the library sets them all.</summary>
+    public bool IsObject { get; init; }
+}
 
 /// <summary>Values to add to and remove from a property; null when that part is not given.</summary>
 internal sealed record SetChangeTerm(ImmutableArray<Term>? Added, ImmutableArray<Term>? Removed) : Term
@@ -141,6 +151,45 @@ internal static class Terms
     public static Term NoFlag(Term condition) => condition is PathTerm { Last: { } flag }
         ? throw new QueryException($"The property '{flag.Label}' cannot be a condition on its own here. Compare it: == true.")
         : condition;
+
+    /// <summary>Refuses what core cannot write, or writes as something else, whichever way the call was written in C#.</summary>
+    public static void Check(CallTerm call)
+    {
+        var first = call.Arguments.IsEmpty ? null : call.Arguments[0];
+        foreach (var argument in call.Arguments.Skip(1))
+        {
+            // Core writes the path of the set, without the count. It has no text that begins with a constant or a size.
+            if (IsCount(argument) && !(call.Name == "CONCAT" && (first is LiteralTerm || IsCount(first))))
+            {
+                throw new QueryException(
+                    "the size of a set can only come first: write p.Friends.Count > p.Age, not p.Age < p.Friends.Count. Two sizes cannot be combined. " +
+                    "In a text, begin with it or with a constant, or select it as a field of its own.");
+            }
+
+            var isOuterValue = argument is PathTerm { IsOuter: true };
+            if (isOuterValue && !(argument is PathTerm { IsNode: true }
+                ? call.Name is "in" or "not-in"
+                : first is PathTerm { IsNode: false, IsMany: false } && call.Name is not ("in" or "not-in" or "IF")))
+            {
+                throw new QueryException(OuterNode);
+            }
+        }
+
+        // A choice between bare properties is an addition of this library, which must not start with a wrong node.
+        if (call.Arguments.Any(a => a is PathTerm { IsOuter: true, Segments.IsEmpty: true })
+            || (call.Name == "IF" && call.Arguments.Any(a => a is PathTerm) && Contains(call, IsOuter)))
+        {
+            throw new QueryException(OuterNode);
+        }
+    }
+
+    /// <summary>Why a value of the node outside cannot be used.</summary>
+    public const string OuterNode =
+        "it reads the node outside this condition, and the JSON cannot say so: there, every path starts at the member. Load both values, and compare them in your program.";
+
+    private static bool IsCount(Term? term) => term is CallTerm { IsSize: true } or CallTerm { Name: "STR", Arguments: [CallTerm { IsSize: true }] };
+
+    public static bool IsOuter(Term term) => term is PathTerm { IsOuter: true };
 
     public static bool IsAggregate(Term term) => term is CallTerm { Name: "count" or "min" or "max" };
 

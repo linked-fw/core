@@ -43,9 +43,13 @@ public class ContractTests(ITestOutputHelper output)
         else
         {
             var error = Assert.ThrowsAny<InvalidOperationException>(() => Corpus.Run(id));
+            var kind = expected.Error!.Value.Name == "ShapeValidationError" ? typeof(ShapeValidationException)
+                : id.StartsWith("shape.", StringComparison.Ordinal) ? typeof(ShapeException)
+                : null;
             Assert.True(
-                error is QueryException or ShapeException or ShapeValidationException,
+                kind is null ? error is QueryException or ShapeException or ShapeValidationException : error.GetType() == kind,
                 $"Core refuses this with \"{expected.Error}\"; here it fails with {error}");
+            Assert.Contains(Refusals.Texts.GetValueOrDefault(id, expected.Error.Value.Message), error.Message, StringComparison.Ordinal);
         }
     }
 

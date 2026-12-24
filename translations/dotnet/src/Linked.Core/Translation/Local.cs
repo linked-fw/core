@@ -10,6 +10,15 @@ namespace Linked;
 /// </summary>
 internal static partial class Local
 {
+    [ThreadStatic]
+    private static Memory? _memory;
+
+    /// <summary>
+    /// Until the result is disposed, what is evaluated is kept, so that a method of the program runs once however often the
+    /// translation looks at its call.
+    /// </summary>
+    public static IDisposable Remember() => _memory = new Memory(_memory);
+
     /// <summary>Whether the expression reads nothing of the query.</summary>
     public static bool IsLocal(Expression expression, IReadOnlyDictionary<ParameterExpression, Term> scope)
     {
@@ -28,10 +37,17 @@ internal static partial class Local
                 return field.GetValue(((ConstantExpression?)captured.Expression)?.Value);
         }
 
+        if (_memory?.Values.TryGetValue(expression, out var known) == true)
+        {
+            return known;
+        }
+
         try
         {
-            var body = Expression.Convert(expression, typeof(object));
-            return Expression.Lambda<Func<object?>>(body).Compile(preferInterpretation: true)();
+            var body = _memory is { Values.Count: > 0 } memory ? new Recall(memory).Visit(expression)! : expression;
+            var value = Expression.Lambda<Func<object?>>(Expression.Convert(body, typeof(object))).Compile(preferInterpretation: true)();
+            _memory?.Values.Add(expression, value);
+            return value;
         }
         catch (Exception error) when (error is not QueryException)
         {
@@ -40,11 +56,70 @@ internal static partial class Local
     }
 
     /// <summary>The expression as the developer wrote it, more or less: captured variables by their name.</summary>
-    public static string Show(Expression expression) => CompilerNames().Replace(expression.ToString(), "");
+    public static string Show(Expression expression)
+    {
+        try
+        {
+            // The runtime writes an expression recursively and without a limit.
+            new DepthLimit().Visit(expression);
+        }
+        catch (QueryException)
+        {
+            return "…";
+        }
 
-    /// <summary>The names the compiler gives to closures and anonymous types.</summary>
-    [GeneratedRegex(@"value\([^()]*\)\.|<>\w+(`\d+)?")]
+        return CompilerNames().Replace(new WithoutConversions().Visit(expression).ToString(), "$1");
+    }
+
+    /// <summary>What the compiler makes up for closures, anonymous types, initialisers and the variables of an async method.</summary>
+    [GeneratedRegex(@"Void Add\([^()]*\)|value\([^()]*\)\.|<>\w+(?:`\d+)?|<(\w+)>\d+__\d+")]
     private static partial Regex CompilerNames();
+
+    private sealed class Memory(Memory? outer) : IDisposable
+    {
+        public Dictionary<Expression, object?> Values { get; } = new(ReferenceEqualityComparer.Instance);
+
+        public void Dispose() => _memory = outer;
+    }
+
+    /// <summary>Puts values that are known in the place of what gave them.</summary>
+    private sealed class Recall(Memory memory) : ExpressionVisitor
+    {
+        public override Expression? Visit(Expression? node)
+        {
+            Depth.Check();
+            return node is not null && memory.Values.TryGetValue(node, out var value) ? Expression.Constant(value, node.Type) : base.Visit(node);
+        }
+    }
+
+    private sealed class DepthLimit : ExpressionVisitor
+    {
+        private int _depth;
+
+        public override Expression? Visit(Expression? node)
+        {
+            if (++_depth > 100)
+            {
+                throw new QueryException("The expression is too deep to show.");
+            }
+
+            base.Visit(node);
+            _depth--;
+            return node;
+        }
+    }
+
+    /// <summary>Leaves out the conversions of the compiler, by showing what they convert under its own name.</summary>
+    private sealed class WithoutConversions : ExpressionVisitor
+    {
+        protected override Expression VisitUnary(UnaryExpression node) => node.NodeType is ExpressionType.Convert or ExpressionType.ConvertChecked
+            ? Expression.Parameter(node.Type, Show(node.Operand))
+            : base.VisitUnary(node);
+
+        protected override Expression VisitMethodCall(MethodCallExpression node) => node is { Method.Name: "op_Implicit", Arguments: [var operand] }
+            ? Expression.Parameter(node.Type, Show(operand))
+            : base.VisitMethodCall(node);
+    }
 
     private sealed class QueryPartFinder(IReadOnlyDictionary<ParameterExpression, Term> scope) : ExpressionVisitor
     {

@@ -76,7 +76,9 @@ internal sealed record ShapeIdentity(Type Type, ShapeAttribute Attribute, string
         var attribute = type.GetCustomAttribute<ShapeAttribute>(inherit: false);
         if (attribute is null || !typeof(Shape).IsAssignableFrom(type) || type.ContainsGenericParameters)
         {
-            throw new ShapeException($"{type} is no shape: a shape is a class with [Shape(…)] that derives from Shape.");
+            throw new ShapeException(attribute is not null && type.ContainsGenericParameters
+                ? $"{type} cannot be a shape: a shape is one class with one IRI, and a generic class is many. Derive a class for each, and give those [Shape(…)]."
+                : $"{type} is no shape: a shape is a class with [Shape(…)] that derives from Shape.");
         }
 
         var package = PackageNames.For(type.Assembly, attribute.Package, type);

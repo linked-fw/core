@@ -8,6 +8,10 @@ internal sealed partial class Translator
     private Term Compare(string name, BinaryExpression binary)
     {
         var (left, right) = (binary.Left, binary.Right);
+        if (name is not ("=" or "!=") && (IsEnum(StripConversions(left)) || IsEnum(StripConversions(right))))
+        {
+            throw Unsupported(binary, EnumHasNoOrder);
+        }
 
         // a.CompareTo(b) > 0 and string.Compare(a, b) > 0 are how C# orders strings.
         if (ComparedStrings(left) is { } pair && Local.IsLocal(right, _scope) && Local.Evaluate(right) is 0)
@@ -80,6 +84,12 @@ internal sealed partial class Translator
         }
 
         var isSet = node.IsMany;
+        if (isSet && right is PathTerm)
+        {
+            // The comparison is written about a member, and so is every path in it.
+            throw Unsupported(expression, Terms.OuterNode);
+        }
+
         var equal = new CallTerm("=", isSet ? new PathTerm(shape) : node, AsNode(right));
         var condition = name == "=" ? equal : Terms.Not(equal);
         return isSet ? new QuantifierTerm(node, condition, negated: false) : condition;
@@ -94,9 +104,15 @@ internal sealed partial class Translator
         }
 
         members = [.. members];
+        if (members.Any(m => m is NothingTerm))
+        {
+            throw Unsupported(expression, "the list holds a null. Ask for it apart: list.Contains(p.Name) || p.Name == null.");
+        }
+
         value = members.All(IsNode) ? AsNodes(value) : value;
         return value switch
         {
+            PathTerm { Shape: not null, IsMany: true } when members.Any(m => m is PathTerm) => throw Unsupported(expression, Terms.OuterNode),
             PathTerm { Shape: { } shape } node when node.IsMany =>
                 new QuantifierTerm(node, CallTerm.Of(name, [new PathTerm(shape), .. members.Select(AsNode)]), negated: false),
             PathTerm { IsNode: true } => CallTerm.Of(name, [value, .. members.Select(AsNode)]),

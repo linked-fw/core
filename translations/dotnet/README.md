@@ -102,7 +102,7 @@ var same = (from p in Linked<Person>.All
 string json = adults.ToJson();
 ```
 
-A second `Where` adds a condition, as LINQ does; in TypeScript it replaces the first. Variables of your program are evaluated when the query is built. What a query cannot do is refused at that moment, with the part that is wrong: `p.Name.Trim()` *cannot be used in a query: of a string, a query has Length, ToUpper, …*
+A second `Where` adds a condition, as LINQ does; in TypeScript it replaces the first. Variables of your program are evaluated when the query is built. What a condition, a field or a sort key cannot do is refused at that moment, with the part that is wrong: `p.Name.Trim()` *cannot be used in a query: of a string, a query has Length, ToUpper, …*
 
 **Relations.** `Select` on a relation is a sub-select, which can be filtered, sorted and paged. `Each()` goes on with any member. `OfType` or a cast reads a subclass.
 
@@ -212,7 +212,7 @@ var delete = Linked<Person>.Delete("https://example.org/moa");
 var tidy = Linked<Person>.DeleteWhere(p => p.Active == false);
 ```
 
-Only what is written in the initialiser is sent; `null` clears a property. An object you have already works too, `Linked<Person>.Create(person)`: there, null and empty lists mean "not set".
+Only what is written in the initialiser is sent; `null` clears a property. A new node can also be an object you have, `Linked<Person>.Create(person)`: null and empty lists are left out, and a `bool` or `int` nobody set is sent as `false` or `0`. An update does not take an object, as it would write those over what is stored: name what changes, or use `NodeData`.
 
 An update has one target: `For`, `Where` or `ForAll`. (In TypeScript a second one replaces the first.) `ToJson()` checks the data against the shape and throws `ShapeValidationException` with every problem it finds.
 
@@ -302,6 +302,31 @@ foreach (var step in await dataset.PlanShapeSyncAsync(new() { Orphans = OrphanSc
 `Orphans` says what happens to stored shapes that this process does not know. They stay by default. `OwnedNamespaces` removes those of your packages, so register every assembly of a package first. `All` removes every other shape in the store: only for the one app that writes shapes there, with all of them registered.
 
 Two shapes with the same IRI are refused, when they are registered.
+
+## Common mistakes
+
+**The node outside a condition on members.** Within `Any`, `All` and the `Where` of a relation, the JSON has only paths of the member. `p.Name` is written as the *member's* name there:
+
+```csharp
+// Not "a friend with my name": every friend has its own name, so this finds everyone with a friend that has a name.
+var wrong = Linked<Person>.Where(p => p.Friends.Any(f => f.Name == p.Name));
+
+// Your name is a value of the program, or a context.
+var myName = "Moa";
+var right = Linked<Person>.Where(p => p.Friends.Any(f => f.Name == myName));
+```
+
+The TypeScript library writes the same, so a select is not refused. The condition of an update or a delete is, and so is the outer node itself: `p.Friends.Contains(p)`, `f => f == p.Spouse`. The fields of a sub-select follow the same rule: select `p.Name` beside it.
+
+**`Take` before `Count`.** `Linked<Person>.All.Take(5).Count()` counts all of them: a count has no page. The same holds for `Exists`. And `Where` after `Take` filters first, whatever the order in C#.
+
+**The order of an enum.** It is stored as text, so `p.Status > Status.Draft`, sorting by it and calculating with it are refused. `p.Get<string>("status")` reads the text, if its order will do.
+
+**Ignoring case.** A query compares exactly. A `HashSet` with a comparer of its own is refused; compare `p.Name.ToLower()` with a list in lower case.
+
+**Fractions of a millisecond.** The JSON has milliseconds. The rest of a `DateTime` is cut off without an error, so do not look up a time by equality.
+
+**Text your program makes first.** C# joins `1.5 + "x"` before the query sees it, in the culture of the thread: `1,5x` in many. In `p.Name + 1.5` the library writes the number, and it is always `1.5`.
 
 ## Good to know
 

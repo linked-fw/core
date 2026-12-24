@@ -52,6 +52,55 @@ public class ShapeTests
         Assert.Contains("another name", Assert.Throws<ShapeException>(() => Shapes.Get<HidesId>()).Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("private string? Secret { get; set; }")]
+    [InlineData("internal string? Secret { get; set; }")]
+    [InlineData("public static string? Secret { get; set; }")]
+    public void A_property_that_cannot_be_read_is_refused(string declaration)
+    {
+        var type = Compiled("[Shape] public class Holder : Shape { [Property(\"urn:x:secret\")] " + declaration + " }");
+        var error = Assert.Throws<ShapeException>(() => Shapes.Get(type));
+        Assert.Contains("Holder.Secret has [Property], but is no public property", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_generic_class_is_no_shape() => Assert.Contains(
+        "generic class is many",
+        Assert.Throws<ShapeException>(() => Shapes.Get(Compiled("[Shape] public class Holder<T> : Shape;"))).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void A_property_hidden_by_Disallowed_keeps_its_place()
+    {
+        var doctor = Compiled("""
+            [Shape("urn:x:Doctor")]
+            public class Doctor : Worker
+            {
+                [Property("urn:x:boss")] public string? Boss { get; set; }
+                [Disallowed] public new string? Skills { get; set; }
+                [Property("urn:x:field")] public string? Field { get; set; }
+            }
+
+            [Shape("urn:x:Worker")]
+            public class Worker : Shape
+            {
+                [Property("urn:x:skills")] public string? Skills { get; set; }
+                [Property("urn:x:name")] public string? Name { get; set; }
+            }
+            """);
+        var shape = Shapes.Get(doctor);
+        Assert.Equal(["boss", "skills", "field", "name", "label", "type"], shape.AllProperties.Select(p => p.Label));
+        Assert.EndsWith("""["boss","skills","field","name","label","type"]}""", Shapes.Open(shape.Id).SelectAll().ToJson(), StringComparison.Ordinal);
+        Assert.Equal(["boss", "skills", "field"], shape.Properties.Select(p => p.Label));
+    }
+
+    private static Type Compiled(string source)
+    {
+        var name = $"Declared{Guid.NewGuid():N}";
+        var (errors, assembly) = Compiler.Compile($"using Linked; [assembly: LinkedPackage(\"{name}\")]\n#pragma warning disable\n{source}", name);
+        Assert.Empty(errors);
+        return assembly!.GetTypes().First(t => t.IsPublic);
+    }
+
     [Fact]
     public void A_property_can_be_named_like_a_method_of_LINQ()
     {

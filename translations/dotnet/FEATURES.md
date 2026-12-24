@@ -2,7 +2,7 @@
 
 Every feature of the wire contract, how it reads in C#, and the tests that hold it to the contract. `FeaturesTests` checks this table against `features.json`: a feature that is missing here, or a status that the tests do not support, fails the suite.
 
-Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals of core that cannot be shown here, because the C# does not compile; [`NotExpressible.cs`](tests/Linked.Core.Tests/Contract/NotExpressible.cs) gives the reason for each. In the examples, `ex:…` stands for a full IRI.
+Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals of core that cannot be shown here, because the C# does not compile; [`NotExpressible.cs`](tests/Linked.Core.Tests/Contract/NotExpressible.cs) gives the reason for each. In the examples, `ex:…` stands for a full IRI. A query of the contract that core refuses must fail here with the message for that mistake ([`Refusals.cs`](tests/Linked.Core.Tests/Contract/Refusals.cs)).
 
 | Feature | Status | In C# | Cases | Tests |
 | --- | --- | --- | --- | --- |

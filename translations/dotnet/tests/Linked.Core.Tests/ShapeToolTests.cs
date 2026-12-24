@@ -24,6 +24,15 @@ public class ShapeToolTests
     }
 
     [Fact]
+    public void An_assembly_that_loads_in_part_is_refused()
+    {
+        // With only the types that load, a sync that removes orphans would delete the shapes of the others.
+        var error = Assert.Throws<ShapeException>(() => new ShapeRegistry().Add(new LoadsInPart()));
+        Assert.Contains("Halved", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Missing.Dependency", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Replacing_a_shape_keeps_its_place()
     {
         var registry = new ShapeRegistry();
@@ -126,5 +135,13 @@ public class ShapeToolTests
     private sealed class AnsweringDataset(string answer) : ILinkedDataset
     {
         public Task<string> SendAsync(string envelope, CancellationToken cancellationToken = default) => Task.FromResult(answer);
+    }
+
+    private sealed class LoadsInPart : Assembly
+    {
+        public override AssemblyName GetName() => new("Halved");
+
+        public override Type[] GetTypes() => throw new ReflectionTypeLoadException(
+            [typeof(Topic), null], [new FileNotFoundException("Could not load file or assembly 'Missing.Dependency'.")]);
     }
 }

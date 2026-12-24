@@ -9,22 +9,27 @@ namespace Linked;
 /// </summary>
 public static class LinkedContext
 {
-    private static readonly AsyncLocal<ImmutableDictionary<string, string>?> Values = new();
+    private static readonly AsyncLocal<ImmutableList<Scope>?> Open = new();
 
     /// <summary>Gives a context a value until the result is disposed.</summary>
     public static IDisposable Set(string name, NodeId node)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(node);
-        var before = Values.Value;
-        Values.Value = (before ?? ImmutableDictionary<string, string>.Empty).SetItem(name, node.ToIri(iri => iri));
-        return new Scope(before);
+        var scope = new Scope(name, node.ToIri(iri => iri));
+        Open.Value = (Open.Value ?? []).Add(scope);
+        return scope;
     }
 
-    internal static string? Find(string name) => Values.Value?.GetValueOrDefault(name);
+    internal static string? Find(string name) => Open.Value?.FindLast(scope => scope.Name == name)?.Id;
 
-    private sealed class Scope(ImmutableDictionary<string, string>? before) : IDisposable
+    /// <summary>A value while it holds. Scopes may end in any order, so each takes away its own value only.</summary>
+    private sealed class Scope(string name, string id) : IDisposable
     {
-        public void Dispose() => Values.Value = before;
+        public string Name { get; } = name;
+
+        public string Id { get; } = id;
+
+        public void Dispose() => Open.Value = Open.Value?.Remove(this);
     }
 }

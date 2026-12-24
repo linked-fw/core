@@ -16,20 +16,60 @@ internal sealed partial class Translator
     private Translator(ImmutableDictionary<ParameterExpression, Term> scope) => _scope = scope;
 
     /// <summary>Translates a condition. Null when it holds for every node, whatever its values.</summary>
-    public static Term? Condition(LambdaExpression lambda, ShapeMetadata shape) => Condition(lambda, new PathTerm(shape));
+    public static Term? Condition(LambdaExpression lambda, ShapeMetadata shape)
+    {
+        var condition = Condition(lambda, new PathTerm(shape));
+        if (condition is not null)
+        {
+            // Writing it once shows now what cannot be written, and not when the query is sent.
+            TermEncoder.Condition(new JsonWriter(), condition, shape);
+        }
 
-    public static Term? Condition(LambdaExpression lambda, Term argument) => Within(lambda, argument).ReadCondition(lambda);
+        return condition;
+    }
 
-    public static ImmutableArray<Field> Fields(LambdaExpression lambda, ShapeMetadata shape) => Fields(lambda, new PathTerm(shape));
+    public static Term? Condition(LambdaExpression lambda, Term argument)
+    {
+        using var session = Local.Remember();
+        return Within(lambda, argument).ReadCondition(lambda);
+    }
 
-    public static ImmutableArray<Field> Fields(LambdaExpression lambda, Term argument) => Within(lambda, argument).ReadFields(lambda.Body);
+    /// <summary>The condition of an update or a delete, where a path that means another node would change or remove far too much.</summary>
+    public static Term? WriteCondition(LambdaExpression lambda, ShapeMetadata shape)
+    {
+        var condition = Condition(lambda, shape);
+        return Terms.Contains(condition, Terms.IsOuter) ? throw Unsupported(lambda.Body, Terms.OuterNode) : condition;
+    }
+
+    public static ImmutableArray<Field> Fields(LambdaExpression lambda, ShapeMetadata shape)
+    {
+        var fields = Fields(lambda, new PathTerm(shape));
+        QueryEncoder.FieldSet(shape, fields);
+        return fields;
+    }
+
+    public static ImmutableArray<Field> Fields(LambdaExpression lambda, Term argument)
+    {
+        using var session = Local.Remember();
+        return Within(lambda, argument).ReadFields(lambda.Body);
+    }
 
     /// <summary>Translates one value, such as a sort or group key.</summary>
-    public static Term Value(LambdaExpression lambda, Term argument) => Within(lambda, argument).Translate(lambda.Body);
+    public static Term Value(LambdaExpression lambda, Term argument)
+    {
+        using var session = Local.Remember();
+        return Within(lambda, argument).Translate(lambda.Body);
+    }
+
+    /// <summary>Translates a sort key.</summary>
+    public static Term SortKey(LambdaExpression lambda, Term argument) => IsEnum(StripConversions(lambda.Body))
+        ? throw Unsupported(lambda.Body, EnumHasNoOrder)
+        : Value(lambda, argument);
 
     /// <summary>Translates the key of a group; one with several parts, <c>new { p.Hobby, p.Name }</c>, becomes a row of them.</summary>
     public static Term GroupKey(LambdaExpression lambda, ShapeMetadata shape)
     {
+        using var session = Local.Remember();
         var translator = Within(lambda, new PathTerm(shape));
         return lambda.Body is NewExpression { Members: { } members } parts
             ? new RowTerm([.. members.Select((m, i) => (ShapeReader.CamelCase(m.Name), translator.Translate(parts.Arguments[i])))])
@@ -39,6 +79,7 @@ internal sealed partial class Translator
     /// <summary>Translates the data of a create (no parameter) or an update (the node as it is).</summary>
     public static DescriptionTerm Data(LambdaExpression lambda, ShapeMetadata shape)
     {
+        using var session = Local.Remember();
         var translator = lambda.Parameters.Count == 0
             ? new Translator(ImmutableDictionary<ParameterExpression, Term>.Empty)
             : Within(lambda, new PathTerm(shape));
@@ -47,8 +88,11 @@ internal sealed partial class Translator
         {
             MemberInitExpression description => translator.Describe(description),
             ListInitExpression data when data.Type == typeof(NodeData) => translator.Describe(data),
+            NewExpression { Arguments.Count: 0 } empty when empty.Type == shape.Type => new DescriptionTerm(shape, null, []),
             _ when Local.IsLocal(body, translator._scope) => Local.Evaluate(body) switch
             {
+                // An object does not tell which of its values were set, and an update would write the others over what is stored.
+                Shape when lambda.Parameters.Count > 0 => throw Unsupported(body, $"name what changes: p => new {shape.Type.Name} {{ … }}."),
                 Shape node => Values.Describe(node),
                 NodeData data => Values.Describe(data),
                 _ => throw Unsupported(body, "it describes no node."),
@@ -61,6 +105,11 @@ internal sealed partial class Translator
         new(ImmutableDictionary<ParameterExpression, Term>.Empty.Add(lambda.Parameters[0], argument));
 
     private Translator Inner(LambdaExpression lambda, Term argument) => new(_scope.SetItem(lambda.Parameters[0], argument));
+
+    /// <summary>For a lambda whose paths start at a member: the nodes around it are outside now.</summary>
+    private Translator AtMember(LambdaExpression lambda, Term member) => new(_scope
+        .ToImmutableDictionary(known => known.Key, known => known.Value is PathTerm path ? path with { IsOuter = true } : known.Value)
+        .SetItem(lambda.Parameters[0], member));
 
     private Term? ReadCondition(LambdaExpression lambda)
     {
@@ -107,9 +156,22 @@ internal sealed partial class Translator
                 return ReadField(body, null) is { } field ? [field] : [];
         }
 
-        ImmutableArray<Field> Named(IEnumerable<(string Name, Expression Value)> fields) => fields.Any(f => f.Name.Length == 0)
-            ? throw Unsupported(body, "a field needs a name that is not empty.")
-            : [.. JavaScriptKeys.InOrder([.. fields], f => f.Name).Select(f => ReadField(f.Value, f.Name)).OfType<Field>()];
+        ImmutableArray<Field> Named(IEnumerable<(string Name, Expression Value)> fields)
+        {
+            var named = fields.ToArray();
+            if (Array.Exists(named, f => f.Name.Length == 0))
+            {
+                throw Unsupported(body, "a field needs a name that is not empty.");
+            }
+
+            if (named.GroupBy(f => f.Name).FirstOrDefault(same => same.Count() > 1) is { } twice)
+            {
+                throw Unsupported(body, $"{string.Join(" and ", twice.Select(f => Local.Show(f.Value)))} would both be '{twice.Key}' in the result. " +
+                    "Names are written in camel case; give one another name.");
+            }
+
+            return [.. JavaScriptKeys.InOrder(named, f => f.Name).Select(f => ReadField(f.Value, f.Name)).OfType<Field>()];
+        }
     }
 
     /// <summary>Reads one selected field; null for a <c>null</c>, which is left out.</summary>
@@ -130,6 +192,8 @@ internal sealed partial class Translator
         {
             case NothingTerm:
                 return null;
+            case PathTerm { IsOuter: true, Segments.IsEmpty: true }:
+                throw Unsupported(expression, "in a sub-select it would be written as the member. Select it beside the sub-select.");
             case SubSelectTerm { Fields: null }:
                 throw Unsupported(expression, "sorting and paging apply to a sub-select: end with .Select(…) or .SelectAll().");
             case CallTerm { IsSize: true } or PathTerm or SubSelectTerm:
@@ -158,6 +222,24 @@ internal sealed partial class Translator
     private Term Translate(Expression expression)
     {
         Depth.Check();
+        var term = Read(expression);
+        if ((term is CallTerm { Name: "not", Arguments: [CallTerm negated] } ? negated : term) is CallTerm call)
+        {
+            try
+            {
+                Terms.Check(call);
+            }
+            catch (QueryException error)
+            {
+                throw Unsupported(expression, error.Message);
+            }
+        }
+
+        return term;
+    }
+
+    private Term Read(Expression expression)
+    {
         if (expression is ParameterExpression parameter && _scope.TryGetValue(parameter, out var argument))
         {
             return argument;
@@ -225,6 +307,11 @@ internal sealed partial class Translator
             return new CallTerm("STRLEN", Text(receiver));
         }
 
+        if (receiver is ContextPathTerm or ContextTerm)
+        {
+            throw Unsupported(member, "of a context, a query compares properties as they are.");
+        }
+
         if (type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(DateOnly) || type == typeof(TimeOnly))
         {
             return name switch
@@ -256,6 +343,12 @@ internal sealed partial class Translator
 
     private static Term ReadProperty(Term receiver, string label, Expression expression, Type? declaring = null)
     {
+        if (receiver is ContextTerm or ContextPathTerm && LinkedContext.Find(((receiver as ContextTerm)?.Name ?? (receiver as ContextPathTerm)?.Name)!) is null)
+        {
+            // Without one, core does not know the shape and refuses it, and cannot read the JSON.
+            throw Unsupported(expression, "a property of a context can be read once the context has a value: LinkedContext.Set.");
+        }
+
         switch (receiver)
         {
             case PathTerm { Shape: { } shape } path:
@@ -339,7 +432,7 @@ internal sealed partial class Translator
         var test = Translate(conditional.Test);
         return test is LiteralTerm { Value: bool known }
             ? Translate(known ? conditional.IfTrue : conditional.IfFalse)
-            : Called("IF", conditional, test, NoNode(conditional.IfTrue), NoNode(conditional.IfFalse));
+            : Called("IF", conditional, test, Choice(conditional.IfTrue), Choice(conditional.IfFalse));
     }
 
     private Term Binary(BinaryExpression binary)
@@ -351,7 +444,7 @@ internal sealed partial class Translator
             case ExpressionType.OrElse or ExpressionType.Or when IsCondition(binary):
                 return Terms.Or(Translate(binary.Left), Translate(binary.Right));
             case ExpressionType.Coalesce:
-                return Called("COALESCE", binary, [NoNode(binary.Left), .. Alternatives(binary.Right)]);
+                return Called("COALESCE", binary, [Choice(binary.Left), .. Alternatives(binary.Right)]);
             case ExpressionType.Equal:
                 return Compare("=", binary);
             case ExpressionType.NotEqual:
@@ -384,12 +477,17 @@ internal sealed partial class Translator
 
         IEnumerable<Term> Alternatives(Expression right) =>
             StripConversions(right) is BinaryExpression { NodeType: ExpressionType.Coalesce } more
-                ? Alternatives(more.Right).Prepend(Translate(more.Left))
-                : [Translate(right)];
+                ? Alternatives(more.Right).Prepend(Choice(more.Left))
+                : [Choice(right)];
     }
 
     private CallTerm Arithmetic(string name, BinaryExpression binary)
     {
+        if (IsEnum(StripConversions(binary.Left)) || IsEnum(StripConversions(binary.Right)))
+        {
+            throw Unsupported(binary, "an enum is stored as its text, not as a number.");
+        }
+
         var type = Nullable.GetUnderlyingType(binary.Type) ?? binary.Type;
         return Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal
             ? Called(name, binary, Translate(binary.Left), Translate(binary.Right))
@@ -406,9 +504,12 @@ internal sealed partial class Translator
             : new CallTerm(name, arguments);
 
     /// <summary>A value to choose from. Core writes a relation in this place as an empty object (SPEC section 19).</summary>
-    private Term NoNode(Expression expression) => Translate(expression) is var term && term is PathTerm { IsNode: true }
-        ? throw Unsupported(expression, "a query cannot choose between nodes. Choose between their properties, or select both.")
-        : term;
+    private Term Choice(Expression expression) => Translate(expression) switch
+    {
+        PathTerm { IsNode: true } => throw Unsupported(expression, "a query cannot choose between nodes. Choose between their properties, or select both."),
+        NothingTerm => throw Unsupported(expression, "a query cannot give null for a value. Give a constant, or select both values."),
+        var term => term,
+    };
 
     /// <summary>The parts of <c>a + b + c</c>, from the left; every part that is no text is made one.</summary>
     private List<Term> Parts(Expression expression)
@@ -422,13 +523,18 @@ internal sealed partial class Translator
     private Term TextOf(Expression expression)
     {
         expression = StripConversions(expression);
-        if (expression.Type != typeof(string) && ValueType.SetElement(expression.Type) is not null && !Local.IsLocal(expression, _scope))
-        {
-            throw Unsupported(expression, "a set has no text. Select it, and join its values in the result.");
-        }
-
-        return AsText(Translate(expression), expression.Type);
+        return IsSet(expression)
+            ? throw Unsupported(expression, "a set has no text. Select it, and join its values in the result.")
+            : AsText(Translate(expression), expression.Type);
     }
+
+    private bool IsSet(Expression expression) =>
+        expression.Type != typeof(string) && ValueType.SetElement(expression.Type) is not null && !Local.IsLocal(expression, _scope);
+
+    private const string EnumHasNoOrder =
+        "an enum is stored as its text, which has another order. To use the order of the text, read it as one: p.Get<string>(\"status\").";
+
+    private static bool IsEnum(Expression expression) => (Nullable.GetUnderlyingType(expression.Type) ?? expression.Type).IsEnum;
 
     private static Term AsText(Term term, Type type) => term switch
     {

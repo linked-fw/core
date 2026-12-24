@@ -174,7 +174,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     private SelectQuery<T> Sort<TKey>(Expression<Func<T, TKey>> key, bool descending, bool isFirst)
     {
         ArgumentNullException.ThrowIfNull(key);
-        var term = Translator.Value(key, new PathTerm(_model.Shape));
+        var term = Translator.SortKey(key, new PathTerm(_model.Shape));
         if (Terms.Contains(term, Terms.IsAggregate))
         {
             throw new QueryException($"`{Local.Show(key.Body)}` cannot be sorted by: it is an aggregate. Group first, then sort the groups.");

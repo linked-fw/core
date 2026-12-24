@@ -59,7 +59,9 @@ internal sealed partial class Translator
 
         if (name == nameof(ToString) && call is { Object: { } value, Arguments.Count: 0 })
         {
-            return new CallTerm("STR", Translate(value));
+            return IsSet(value)
+                ? throw Unsupported(value, "a set has no text. Select it, and join its values in the result.")
+                : new CallTerm("STR", Translate(value));
         }
 
         if (declaring == typeof(Uri) && name == nameof(Uri.EscapeDataString))
@@ -102,6 +104,11 @@ internal sealed partial class Translator
         var set = StripSpan(parts[0]);
         if (Local.IsLocal(set, _scope))
         {
+            if (Values.ComparesInItsOwnWay(Local.Evaluate(set)))
+            {
+                throw Unsupported(call, "the set has a comparer of its own, and a query compares exactly. To ignore case, compare ToLower() with a list in lower case.");
+            }
+
             return OneOf("in", Translate(parts[1]), Members(set), call);
         }
 
@@ -136,7 +143,7 @@ internal sealed partial class Translator
             case nameof(Expr.Concat):
                 return CallTerm.Of("CONCAT", [.. AtLeastTwo(Items(arguments[0]).Select(TextOf))]);
             case nameof(Expr.FirstDefined):
-                return Called("COALESCE", call, [.. AtLeastTwo(Items(arguments[0]).Select(NoNode))]);
+                return Called("COALESCE", call, [.. AtLeastTwo(Items(arguments[0]).Select(Choice))]);
             case nameof(Expr.NotOneOf):
                 return OneOf("not-in", Translate(arguments[0]), Members(arguments[1]), call);
             case nameof(Expr.Where):
@@ -164,6 +171,11 @@ internal sealed partial class Translator
             _ => throw Unsupported(call, "it is unknown."),
         };
         var terms = arguments.Select(Translate).ToImmutableArray();
+        if (function is "STRBEFORE" or "STRAFTER" or "MD5" or "SHA256" or "SHA512")
+        {
+            terms = terms.SetItem(0, Text(terms[0]));
+        }
+
         RejectLists(call, [.. terms]);
         return new CallTerm(function, terms);
 
@@ -217,7 +229,7 @@ internal sealed partial class Translator
                 throw Unsupported(call, "it is unknown.");
         }
 
-        ImmutableArray<Field> Fields(LambdaExpression lambda, ShapeMetadata shape) => Inner(lambda, new PathTerm(shape)).ReadFields(lambda.Body);
+        ImmutableArray<Field> Fields(LambdaExpression lambda, ShapeMetadata shape) => AtMember(lambda, new PathTerm(shape)).ReadFields(lambda.Body);
 
         static ImmutableArray<Term> Combined(ImmutableArray<Term>? before, ImmutableArray<Term> more) => (before ?? []).AddRange(more);
     }
@@ -237,6 +249,11 @@ internal sealed partial class Translator
             && call.Method.GetGenericArguments()[0] == (ValueType.SetElement(call.Arguments[0].Type) ?? typeof(object)))
         {
             return receiver;
+        }
+
+        if (receiver is ListTerm)
+        {
+            throw Unsupported(call, "of a list of your own, a query has Contains: names.Contains(p.Name).");
         }
 
         if (receiver is GroupTerm or GroupValuesTerm)
@@ -261,6 +278,7 @@ internal sealed partial class Translator
             case nameof(Enumerable.Count) or nameof(Enumerable.LongCount) when lambda is null:
                 return Size(receiver, call);
             case nameof(Enumerable.Min) or nameof(Enumerable.Max):
+                RejectEnums(lambda?.Body, call);
                 var values = lambda is null ? receiver : Inner(lambda, receiver).Translate(lambda.Body);
                 return values is PathTerm { IsNode: false }
                     ? new CallTerm(name == nameof(Enumerable.Min) ? "min" : "max", values)
@@ -272,7 +290,7 @@ internal sealed partial class Translator
                     ? Inner(lambda, receiver).Translate(lambda.Body)
                     : throw Unsupported(call, "it goes on from a relation. Put sorting and paging after it.");
             case nameof(Enumerable.Select) when lambda is { Parameters.Count: 1 }:
-                return SubSelect(receiver, call, relation => Inner(lambda, new PathTerm(relation.Shape)).ReadFields(lambda.Body));
+                return SubSelect(receiver, call, relation => AtMember(lambda, new PathTerm(relation.Shape)).ReadFields(lambda.Body));
             case nameof(Enumerable.OrderBy) or nameof(Enumerable.OrderByDescending) or nameof(Enumerable.ThenBy) or nameof(Enumerable.ThenByDescending)
                 when lambda is not null && call.Arguments.Count == 2:
                 return Sort(receiver, lambda, call);
@@ -293,7 +311,7 @@ internal sealed partial class Translator
             case PathTerm { Filter: not null }:
                 throw Unsupported(call, "put the filter in the condition: p.Friends.Any(f => a && b).");
             case PathTerm { Shape: { } shape } relation:
-                var predicate = Inner(lambda, new PathTerm(shape)).ReadCondition(lambda)
+                var predicate = AtMember(lambda, new PathTerm(shape)).ReadCondition(lambda)
                     ?? throw Unsupported(call, "the condition is always true.");
                 // "Every one is active" cannot be told from "none is not active" later on, where core has another form.
                 return new QuantifierTerm(relation, every ? Terms.Not(Terms.NoFlag(predicate)) : predicate, negated: every);
@@ -312,7 +330,7 @@ internal sealed partial class Translator
             throw Unsupported(call, "filter a set before sorting, paging or selecting from it.");
         }
 
-        var condition = Inner(lambda, path.Shape is { } shape ? new PathTerm(shape) : new PathTerm([], null)).ReadCondition(lambda);
+        var condition = AtMember(lambda, path.Shape is { } shape ? new PathTerm(shape) : new PathTerm([], null)).ReadCondition(lambda);
         if (condition is null)
         {
             return path;
@@ -360,8 +378,9 @@ internal sealed partial class Translator
             throw Unsupported(call, "sort before selecting and paging.");
         }
 
-        var key = Inner(lambda, new PathTerm(relation.Shape)).Translate(lambda.Body);
-        if (key is not PathTerm { Segments.Length: 1, Filter: null, Last.List: false })
+        RejectEnums(lambda.Body, call);
+        var key = AtMember(lambda, new PathTerm(relation.Shape)).Translate(lambda.Body);
+        if (key is not PathTerm { Segments.Length: 1, Filter: null, Last.List: false, IsOuter: false })
         {
             // The wire keeps only the last label of a nested sort key (SPEC section 8), so a longer path would sort by
             // something else than what is written here.
@@ -383,6 +402,11 @@ internal sealed partial class Translator
     private Term OnGroup(Term receiver, MethodCallExpression call)
     {
         var lambda = call.Arguments.Count > 1 ? Lambda(call.Arguments[1]) : null;
+        if (call.Method.Name is nameof(Enumerable.Min) or nameof(Enumerable.Max))
+        {
+            RejectEnums(lambda?.Body, call);
+        }
+
         switch (receiver, call.Method.Name)
         {
             case (GroupTerm, nameof(Enumerable.Count) or nameof(Enumerable.LongCount)) when lambda is null:
@@ -550,8 +574,21 @@ internal sealed partial class Translator
         return CallTerm.Of(isMatch ? "REGEX" : "REPLACE", [.. arguments]);
     }
 
+    private static void RejectEnums(Expression? key, MethodCallExpression call)
+    {
+        if (IsEnum(key is null ? call : StripConversions(key)))
+        {
+            throw Unsupported(call, EnumHasNoOrder);
+        }
+    }
+
     private Term OnNumber(MethodCallExpression call)
     {
+        if (IsEnum(StripConversions(call.Arguments[0])))
+        {
+            throw Unsupported(call, "an enum is stored as its text, not as a number.");
+        }
+
         var term = Translate(call.Arguments[0]);
         switch (call.Method.Name)
         {

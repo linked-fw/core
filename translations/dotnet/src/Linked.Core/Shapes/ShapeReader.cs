@@ -18,6 +18,12 @@ internal static class ShapeReader
             return Root(identity);
         }
 
+        const BindingFlags unread = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        if (identity.Type.GetProperties(unread).FirstOrDefault(p => IsProperty(p) && p.GetMethod is not { IsPublic: true, IsStatic: false }) is { } hidden)
+        {
+            throw new ShapeException($"{identity.Type.Name}.{hidden.Name} has [Property], but is no public property of an object. Make it public, or take the attribute away.");
+        }
+
         var parent = Shapes.Get(identity.Type.BaseType!);
         var properties = new List<PropertyMetadata>();
 

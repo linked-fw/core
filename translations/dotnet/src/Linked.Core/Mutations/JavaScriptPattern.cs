@@ -10,7 +10,10 @@ namespace Linked;
 /// shape uses. The syntax is nearly .NET's, but <c>$</c>, <c>.</c>, <c>\d</c>, <c>\s</c>, <c>\w</c>, <c>\b</c>, a bracket in a character
 /// class, the flags <c>i</c> and <c>u</c>, and the escapes only one of them has mean something else.
 /// </summary>
-/// <remarks>One thing is left as .NET has it: a group inside a repetition keeps what it matched before.</remarks>
+/// <remarks>
+/// One thing is left as .NET has it: a group inside a repetition keeps what it matched in an earlier round, where JavaScript
+/// forgets it. It shows only with a reference such as <c>\1</c> to a group that a later round skipped.
+/// </remarks>
 internal static partial class JavaScriptPattern
 {
     // Only shapes have patterns, so this grows no further than they do.
@@ -350,6 +353,7 @@ internal static partial class JavaScriptPattern
                     return @"^$\.*+?()[]{}|/".Contains(c) || (inClass && c == '-')
                         ? c
                         : throw new ArgumentException($"with the flag u, \\{c} is no escape.");
+                case 'c' when inClass && _at < pattern.Length && (char.IsAsciiDigit(pattern[_at]) || pattern[_at] == '_'): return pattern[_at++] % 32;
                 case 'c':
                     _at--; // The backslash stands for itself.
                     return '\\';

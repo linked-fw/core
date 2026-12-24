@@ -6,10 +6,15 @@
     <Description>Declare SHACL shapes as C# classes and write linked-data queries in C# expressions; every query becomes DSL-JSON.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/linked-fw/core</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Authors>Semantu</Authors>
+    <Copyright>Copyright (c) 2026 Semantu</Copyright>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <InternalsVisibleTo Include="Linked.Core.Tests" />
   </ItemGroup>
 </Project>

@@ -16,10 +16,19 @@ public class MutationTests
     }
 
     [Fact]
-    public void Such_an_object_leaves_out_what_was_not_set()
+    public void An_update_sends_only_what_is_written()
     {
-        // An expression says what was written; an object cannot tell "null" from "never set".
-        Assert.EndsWith("""{"name":"Moa"},"targetId":"urn:moa"}""", Linked<Person>.Update(new Person { Name = "Moa" }).For("urn:moa").ToJson(), StringComparison.Ordinal);
+        // An object cannot tell a value that was set from the one C# gave it, and an update would write both over what is stored.
+        var moa = new Person { Name = "Moa" };
+        Assert.Contains("name what changes", Assert.Throws<QueryException>(() => Linked<Person>.Update(p => moa)).Message, StringComparison.Ordinal);
+        Assert.Contains("name what changes", Assert.Throws<QueryException>(() => Linked<Person>.Upsert(p => moa)).Message, StringComparison.Ordinal);
+
+        Assert.Contains("""data":{},"targetId""", Linked<Metric>.Update(m => new Metric()).For("urn:m").ToJson(), StringComparison.Ordinal);
+
+        var stored = new Person { Id = "urn:jinx", Name = "Jinx" };
+        Assert.Contains("<urn:jinx>", Assert.Throws<QueryException>(() => Linked<Person>.Update(p => new Person { BestFriend = stored })).Message, StringComparison.Ordinal);
+        Assert.Contains("<urn:jinx>", Assert.Throws<QueryException>(() => Linked<Person>.Update(p => new Person { Friends = p.Friends.Add(stored) })).Message, StringComparison.Ordinal);
+
         Assert.Contains("""{"name":"Moa","hobby":{"@unset":true}}""",
             Linked<Person>.Update(p => new Person { Name = "Moa", Hobby = null }).For("urn:moa").ToJson(), StringComparison.Ordinal);
     }

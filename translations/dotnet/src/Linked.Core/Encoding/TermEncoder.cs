@@ -191,6 +191,7 @@ internal static class TermEncoder
 
     private static void Quantifier(JsonWriter json, QuantifierTerm quantifier, ShapeMetadata shape)
     {
+        Depth.Check();
         if (!quantifier.Chain.IsEmpty)
         {
             var link = quantifier.Chain[^1];
