@@ -72,7 +72,7 @@ The owner added R8-R10 after the start of the round.
 | Step | What | Branch | Needs |
 |---|---|---|---|
 | C | Fix the main findings of backlog 121 in core, one PR to `main` | `fix/dsl-json-findings` | - |
-| K | Contract: `ontologies.json`, store and result cases, routing cases, a reference server; rebase on C; 1.11.0 | `claude/fervent-hamilton-wc7scp` | C for the rebase |
+| K | Contract: `ontologies.json`, store and result cases, routing cases, a reference server; rebase on C; 1.10.5 | `claude/fervent-hamilton-wc7scp` | C for the rebase |
 | L×5 | R1-R6, R8 and R10 in each library; R9 last | `translations/<lang>` | starts now; K to finish |
 | V | Independent review per library; all five against one live reference server | - | L |
 
@@ -92,3 +92,9 @@ Numbers go on from report 124 (1-19).
 | 25 | K | How to test five clients against the real thing | A reference server on core's `InMemoryDataset`, plus recorded cases | Mock servers per language | One truth, and no Fuseki |
 | 26 | Git | Fixing core needs a branch of its own | `fix/dsl-json-findings`, PR to `main`, #443 stacked on it | Put it in #443 | The owner asked for one PR below everything |
 | 27 | R8 | The config names a store by its npm path | That name maps to the library's `RemoteDataset`; others are registered in code | Load a class by the name in the file | One file for all languages, and a file never decides which code runs |
+| 28 | R5, contexts | The server refuses `{"@ctx": …}`, so no query with a context worked through `RemoteDataset` | The store fills in the caller's value when it sends, in core's store too (linked-fw/server PR 246) | Refuse before sending | The query works, and the server never uses its own user for the caller's |
+| 29 | Contract | Version after the core fixes | 1.10.5 | 1.11.0 | By rule it is the wire version plus a revision, and the wire stays 1.10 |
+| 30 | R5, transactions | The state after a rollback in a store without transactions, where a write was kept | `failed` in the libraries; core says `rolledBack` | Follow core | `rolledBack` would say that the write is gone |
+| 31 | R5, transactions | A commit with no clear answer | `unknown` in the libraries; core says `rolledBack` | Follow core | It may have been carried out |
+| 32 | C | A target together with a filter on a write, a filtered count in a condition, an outer path in a quantifier | Stay refused, with a clear message | New wire forms and a new wire version | The wire stays the same, and nothing is answered wrongly |
+| 33 | R1, .NET | Core's names or those of LINQ | LINQ's (`Any`, `All`, `Count`, `Take`) | Core's, or both | A C# developer expects them, and one name per thing is easier to learn |
