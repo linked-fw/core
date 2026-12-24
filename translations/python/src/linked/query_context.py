@@ -6,7 +6,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NoReturn, TypeVar
+from typing import TYPE_CHECKING, Any, NoReturn, TypeVar
 
 from . import _model as m
 from .errors import QueryError
@@ -43,13 +43,28 @@ class Context:
         )
 
     def __getitem__(self, path: ExprT) -> ExprT:
-        from .expressions import path_of
+        return self._read(path)  # type: ignore[no-any-return]
 
-        last = path_of(path).last
-        if last is None:
+    def _read(self, path: Any) -> Any:
+        from .expressions import ListExpr, NodeExpr, path_of
+        from .relations import Relation
+
+        read = path_of(path)
+        if read.last is None:
             raise QueryError(f"context({self.name!r})[...] takes a property, such as Person.name")
+        what = f"context({self.name!r})[{read.in_python()}]"
+        if getattr(path, "_filter", None) is not None:
+            raise QueryError(f"{what} would leave out the .where()")
         # The wire has room for one label only.
-        return type(path)(m.ContextRef(self.name, last.label))
+        property_ = m.ContextRef(self.name, read.last.label)
+        if isinstance(path, Relation) and read.is_single:
+            return NodeExpr(property_)
+        if isinstance(path, (Relation, ListExpr)):
+            raise QueryError(
+                f"{what} is several values, which a query cannot read of a context; "
+                f"start the query at that node, with .for_id(context({self.name!r}))"
+            )
+        return type(path)(property_)
 
 
 def context(name: str) -> Context:

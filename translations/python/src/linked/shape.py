@@ -87,6 +87,14 @@ class ShapeMeta(type):
                 raise AttributeError(name)
             raise unknown_property(cls.__shape__, name)
 
+        def __setattr__(cls, name: str, value: object) -> None:
+            if isinstance(value, Property):
+                raise ShapeError(
+                    f"{cls.__name__}.{name}: properties are declared inside the class; a later "
+                    "one would not be part of the shape"
+                )
+            super().__setattr__(name, value)
+
     # --- queries
 
     def select(cls, /, *fields: Any, **named: Any) -> Select:
@@ -411,6 +419,14 @@ def _read_shape(cls: type[Shape], anywhere: bool) -> ShapeInfo:
     parents = [base for base in cls.__bases__ if isinstance(base, ShapeMeta)]
     if len(parents) > 1:
         raise ShapeError(f"{cls.__name__} can extend one shape only")
+    for base in cls.__mro__:
+        if not isinstance(base, ShapeMeta):
+            for name, value in vars(base).items():
+                if isinstance(value, Property):
+                    raise ShapeError(
+                        f"{cls.__name__} would not get the property {name} of {base.__name__}, "
+                        f"which is no shape; declare it in {cls.__name__}"
+                    )
     parent = _info(parents[0], anywhere=anywhere) if parents else None
     is_child_of_root = parent is not None and parent.id == ROOT_SHAPE
     info = ShapeInfo(
@@ -434,8 +450,9 @@ def _read_properties(
     cls: type[Shape], info: ShapeInfo, parent: ShapeInfo | None, anywhere: bool
 ) -> Iterator[PropertyInfo]:
     annotations = _annotations(cls)
-    for name in annotations.keys() - vars(cls).keys():
-        if _is_property_annotation(annotations[name]):
+    for name in annotations:
+        given = isinstance(vars(cls).get(name), Property)
+        if not given and _is_property_annotation(annotations[name]):
             raise ShapeError(f"{cls.__name__}.{name} needs a declaration: = prop(...)")
     attributes: dict[str, str] = {}
     for name, declaration in vars(cls).items():

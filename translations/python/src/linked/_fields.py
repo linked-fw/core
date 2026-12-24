@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from . import _model as m
 from . import registry
 from ._json import in_order
-from .errors import QueryError, UnknownPropertyError
+from .errors import QueryError, UnknownPropertyError, refuses_deep
 from .expressions import Expr, ListExpr, LiteralSet, NumExpr, Quantifier, operand
 from .relations import Relation
 
@@ -29,9 +29,32 @@ def fields_of(scope: str, items: Iterable[Any], named: Mapping[str, Any]) -> tup
         else:
             fields.append(field_of(scope, item, None))
     fields += (field_of(scope, item, name) for name, item in in_order(named))
-    return tuple(fields)
+    return one_of_each_name(fields)
 
 
+def one_of_each_name(fields: Iterable[m.Field]) -> tuple[m.Field, ...]:
+    """Refuses a name given to a field when another one has it too: one of them would be lost."""
+    fields = tuple(fields)
+    having: dict[str | None, list[m.Field]] = {}
+    for field in fields:
+        having.setdefault(_result_name(field), []).append(field)
+    for name, same in having.items():
+        if name is not None and len(same) > 1 and any(field.name for field in same):
+            what = " and ".join(
+                field.path.in_python() if isinstance(field, m.PathField) else "a computed value"
+                for field in same
+            )
+            raise QueryError(f"the result would have {name!r} more than once: {what}")
+    return fields
+
+
+def _result_name(field: m.Field) -> str | None:
+    if field.name is None and isinstance(field, m.PathField) and field.path.steps:
+        return field.path.steps[0].prop.label
+    return field.name
+
+
+@refuses_deep
 def field_of(scope: str, item: object, name: str | None) -> m.Field:
     if name == "":
         raise QueryError("a field of the result needs a name that is not empty")

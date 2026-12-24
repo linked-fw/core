@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING, Any
 from . import _model as m
 from . import registry
 from ._encode import fieldset_json
-from ._fields import field_of, fields_of, nested_fields, path_by_labels
+from ._fields import field_of, fields_of, nested_fields, one_of_each_name, path_by_labels
 from ._json import in_order
 from ._values import listed
-from .errors import QueryError
+from .errors import QueryError, refuses_deep
 
 if TYPE_CHECKING:
     from .shape import Shape
@@ -34,7 +34,7 @@ class FieldSet:
     def _make(cls, shape: type[Shape], fields: Iterable[m.Field]) -> FieldSet:
         made = object.__new__(cls)
         made.shape = shape
-        made._fields = tuple(fields)
+        made._fields = one_of_each_name(fields)
         return made
 
     @classmethod
@@ -105,6 +105,7 @@ class FieldSet:
         return f"<FieldSet of {self.shape.__name__}: {', '.join(self.paths)}>"
 
 
+@refuses_deep
 def _entries(
     shape: type[Shape], items: Iterable[Any], named: Mapping[str, Any]
 ) -> tuple[m.Field, ...]:
@@ -118,10 +119,11 @@ def _entries(
             relation = path_by_labels(scope, label)
             if not isinstance(inner, FieldSet):
                 member = registry.shape_by_iri(relation.member_shape)
-                inner = FieldSet(member, *([inner] if isinstance(inner, str) else listed(inner)))
+                alone = isinstance(inner, (str, Mapping))
+                inner = FieldSet(member, *([inner] if alone else listed(inner)))
             fields += nested_fields(relation, inner)
     fields += (field_of(scope, item, name) for name, item in in_order(named))
-    return tuple(fields)
+    return one_of_each_name(fields)
 
 
 def _last_label(field: m.Field) -> str | None:

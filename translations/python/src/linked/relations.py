@@ -132,13 +132,17 @@ class Relation(Symbolic):
     def _quantified(self, name: str, condition: MemberCondition, negated: bool) -> Quantifier:
         self._needs_set(name)
         operand(self)  # refuses a filter
-        predicate = m.rooted_at(self._condition(condition), self._path.member_shape)
-        return Quantifier(m.Quantifier(self._path, predicate, negated))
+        written, reads_outer = self._condition(condition)
+        predicate = m.rooted_at(condition_model(written), self._path.member_shape)
+        return Quantifier(m.Quantifier(self._path, predicate, negated, reads_outer=reads_outer))
 
-    def _condition(self, condition: MemberCondition) -> m.Condition:
+    def _condition(self, condition: MemberCondition) -> tuple[Predicate, bool]:
+        """The condition, and whether it reads another node than the member."""
+        member = None
         if callable(condition):
-            condition = condition(Relation(m.Path(self._path.member_shape)))
-        return condition_model(condition)
+            member = object()
+            condition = condition(Relation(m.Path(self._path.member_shape, member=member)))
+        return condition, m.reads_outer(condition_model(condition), member)
 
     def _needs_set(self, name: str) -> None:
         if self._path.is_single:
@@ -156,8 +160,7 @@ class Relation(Symbolic):
     def where(self, condition: MemberCondition) -> Relation:
         """Reads only the members that meet the condition. For selected and sorted fields."""
         self._needs_set("where")
-        member = Relation(m.Path(self._path.member_shape))
-        predicate = condition(member) if callable(condition) else condition
+        predicate, _ = self._condition(condition)
         return Relation(self._path, filter_on(self._path, self._filter, predicate))
 
     # --- what to read of them

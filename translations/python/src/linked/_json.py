@@ -8,6 +8,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TypeAlias, TypeVar
 
+from .errors import QueryError
+
 Json: TypeAlias = "str | float | bool | Sequence[Json] | Mapping[str, Json] | None"
 ItemT = TypeVar("ItemT")
 
@@ -56,7 +58,8 @@ def _scalar(value: Json) -> str:
         return "true" if value else "false"
     if isinstance(value, (int, float)):
         return number(value)
-    assert isinstance(value, str)
+    if not isinstance(value, str):  # only when a caller goes against the types
+        raise QueryError(f"text is needed here, got {value!r}")
     return string(value)
 
 

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from . import _model as m
 from . import registry
 from ._patterns import matches
-from ._values import LITERAL_TYPES, constant, listed
+from ._values import LITERAL_TYPES, constant, listed, number
 from .errors import QueryError, ValidationError, refuses_deep
 from .expressions import Expr, LiteralSet, Quantifier, operand
 from .metadata import NODE_KINDS, PropertyInfo
@@ -229,7 +229,7 @@ _NUMBERS = (xsd.decimal, xsd.float, xsd.double)
 def _literal_problems(prop: PropertyInfo, value: Any) -> Iterator[str]:
     datatype = prop.datatype
     is_number = isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
-    is_finite = is_number and math.isfinite(value)
+    is_finite = is_number and (isinstance(value, int) or math.isfinite(value))
     if datatype == xsd.string and not isinstance(value, str):
         yield f"is text, got {value!r}"
     elif datatype == xsd.boolean and not isinstance(value, bool):
@@ -248,14 +248,16 @@ def _literal_problems(prop: PropertyInfo, value: Any) -> Iterator[str]:
         yield from _text_problems(prop, value)
 
 
-def _range_problems(prop: PropertyInfo, value: float | Decimal) -> Iterator[str]:
-    if prop.min_inclusive is not None and value < prop.min_inclusive:
+def _range_problems(prop: PropertyInfo, given: float | Decimal) -> Iterator[str]:
+    """Compares the numbers that are written: `Decimal("0.1")` and `0.1` are the same there."""
+    value = number(given)
+    if prop.min_inclusive is not None and value < number(prop.min_inclusive):
         yield f"must be at least {prop.min_inclusive}, got {value}"
-    if prop.max_inclusive is not None and value > prop.max_inclusive:
+    if prop.max_inclusive is not None and value > number(prop.max_inclusive):
         yield f"must be at most {prop.max_inclusive}, got {value}"
-    if prop.min_exclusive is not None and value <= prop.min_exclusive:
+    if prop.min_exclusive is not None and value <= number(prop.min_exclusive):
         yield f"must be above {prop.min_exclusive}, got {value}"
-    if prop.max_exclusive is not None and value >= prop.max_exclusive:
+    if prop.max_exclusive is not None and value >= number(prop.max_exclusive):
         yield f"must be below {prop.max_exclusive}, got {value}"
 
 
@@ -275,6 +277,12 @@ def _is_one_of(value: Any, allowed: tuple[Any, ...]) -> bool:
 
     if isinstance(value, Shape):
         value = None if value.id is None else Node(value.id)
+    value = _as_written(value)
     return any(
-        value == term and isinstance(value, bool) == isinstance(term, bool) for term in allowed
+        value == term and isinstance(value, bool) == isinstance(term, bool)
+        for term in map(_as_written, allowed)
     )
+
+
+def _as_written(value: Any) -> Any:
+    return number(value) if isinstance(value, (float, Decimal)) else value

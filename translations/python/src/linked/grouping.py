@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Self
 
 from . import _model as m
-from .errors import QueryError
+from .errors import QueryError, refuses_deep
 from .expressions import Condition, TermExpr, condition_model
 from .nodes import Node, graph_iris
 from .query import Transactional
@@ -46,6 +46,7 @@ class GroupedSelect(Transactional):
         assert self._model.grouping is not None
         return self._with(grouping=replace(self._model.grouping, **changes))  # type: ignore[arg-type]
 
+    @refuses_deep
     def having(self, condition: Condition | Callable[[Group], Condition]) -> Self:
         """Only groups that meet the condition, which uses the fields as they were selected, or by
         name: `.having(lambda group: group.n > 1)`.
@@ -108,6 +109,7 @@ def _check_uses_fields(condition: m.Expression, fields: list[m.Expression]) -> N
         _check_uses_fields(part, fields)
 
 
+@refuses_deep
 def _check_groupable(query: m.SelectQuery, keys: tuple[str, ...]) -> None:
     def refuse(problem: str) -> QueryError:
         return QueryError(f"group_by(): {problem}")

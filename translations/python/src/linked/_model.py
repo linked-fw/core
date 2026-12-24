@@ -7,7 +7,7 @@ from, so a path written on a class (`Person.name`) can be read from a sub-shape 
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal, TypeAlias
 
@@ -35,6 +35,8 @@ class Path:
     steps: tuple[Step, ...] = ()
     #: The shape the end of the path is read as, when `.as_()` says another than its own.
     cast: str | None = None
+    #: The member a function was called with, when the path starts at one: `lambda friend: ...`.
+    member: object | None = field(default=None, compare=False, repr=False)
 
     @property
     def last(self) -> PropertyInfo | None:
@@ -55,7 +57,7 @@ class Path:
         return self.last.value_shape or ROOT_SHAPE
 
     def child(self, prop: PropertyInfo) -> Path:
-        return Path(self.root, (*self.steps, Step(prop, self.cast)))
+        return Path(self.root, (*self.steps, Step(prop, self.cast)), member=self.member)
 
     def rooted_at(self, scope: str) -> Path:
         """The same labels followed from another shape, which must extend this path's root."""
@@ -163,12 +165,44 @@ class Quantifier:
     predicate: Condition
     negated: bool = False
     links: tuple[tuple[Literal["and", "or"], Condition], ...] = ()
+    #: Whether the condition reads another node than the member, which JSON cannot say.
+    reads_outer: bool = field(default=False, compare=False)
 
     def joined(self, operator: Literal["and", "or"], other: Condition) -> Quantifier:
         return replace(self, links=(*self.links, (operator, other)))
 
 
 Condition: TypeAlias = "Expression | Quantifier"
+
+
+def reads_outer(condition: Condition, member: object | None) -> bool:
+    """Whether a condition on this member has paths that start at another node.
+
+    `member` is `None` for a condition written with class attributes, which are always about the
+    member. Core has no JSON for a comparison with such another node, and that is refused.
+    """
+    found = False
+    todo: list[Condition] = [condition]
+    while todo:
+        part = todo.pop()
+        if isinstance(part, Quantifier):
+            found |= part.path.member is not member
+            todo += (link for _, link in part.links)
+            continue
+        if isinstance(part, PathValue):
+            found |= part.path.member is not member
+        if isinstance(part, Call) and part.name == "=":
+            paths = [arg.path for arg in part.args if isinstance(arg, PathValue)]
+            if len(paths) == 2 and any(
+                path.member is not member and (path.last is None or path.last.is_relation)
+                for path in paths
+            ):
+                raise QueryError(
+                    "a member cannot be compared with the node outside the condition or with a "
+                    "relation of it; the query would compare the member with itself"
+                )
+        todo += parts_of(part)
+    return found
 
 
 def both(left: Condition, right: Condition) -> Condition:
@@ -270,6 +304,14 @@ def reads_outside_aggregates(expression: Expression) -> bool:
     if isinstance(expression, Call) and expression.name in AGGREGATES:
         return False
     return any(reads_outside_aggregates(part) for part in parts_of(expression))
+
+
+def paths_in(expression: Expression) -> Iterator[Path]:
+    """The paths an expression reads."""
+    if isinstance(expression, PathValue):
+        yield expression.path
+    for part in parts_of(expression):
+        yield from paths_in(part)
 
 
 def parts_of(expression: Expression) -> tuple[Expression, ...]:
@@ -453,7 +495,23 @@ class Everything:
 
 @dataclass(frozen=True, slots=True)
 class Where:
+    """The nodes to change or delete."""
+
     condition: Condition
+
+    def __post_init__(self) -> None:
+        todo = [self.condition]
+        while todo:
+            part = todo.pop()
+            if not isinstance(part, Quantifier):
+                continue
+            if part.reads_outer:
+                raise QueryError(
+                    "the condition on the members reads another node, and the query would read "
+                    "the member instead: it could change or delete far too much. Inside a lambda "
+                    "use only its parameter"
+                )
+            todo += (part.predicate, *(link for _, link in part.links))
 
 
 @dataclass(frozen=True, slots=True)

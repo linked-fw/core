@@ -177,7 +177,10 @@ class Property:
 
     def __set__(self, instance: Shape, value: Any) -> None:
         # An iterator can be read once, and a description can be used in several queries.
-        instance._values[self.label] = tuple(value) if isinstance(value, Iterator) else value
+        # Of a list it has its own copy.
+        if isinstance(value, Iterator):
+            value = tuple(value)
+        instance._values[self.label] = value.copy() if isinstance(value, list) else value
 
 
 def prop(

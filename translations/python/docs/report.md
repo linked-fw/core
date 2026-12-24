@@ -30,7 +30,7 @@ Python 3.11 to 3.14, no dependencies, typed. Nothing is published, and this adds
 - `src/linked/` for shapes themselves: the registry, the shapes that shapes are stored with (`linked.metamodel`), Turtle, the hash, and syncing for datasets that answer at once and for asynchronous ones (`linked.aio`).
 - `tests/corpus/` and `tests/shapes_corpus/`: every case of the contract, written in this library. The suite fails when a case is missing.
 - `tests/test_silent_mistakes.py`: what would otherwise give another query than the one written.
-- `tests/`: metadata of all shapes, the contract lock, declarations, ergonomics, error messages, types, 102 combinations of features with core's own JSON, and 22 queries that only core's reader takes.
+- `tests/`: metadata of all shapes, the contract lock, declarations, ergonomics, error messages, types, 102 combinations of features with core's own JSON, and 21 queries that only core's reader takes.
 - `README.md` (its examples run as a test) and `FEATURES.md` (checked against `features.json`).
 - `.github/workflows/translations-python.yml`: tests, mypy, pyright and ruff on Python 3.11 to 3.14.
 
@@ -41,7 +41,7 @@ Python 3.11 to 3.14, no dependencies, typed. Nothing is published, and this adds
 
 ### Verification
 
-`pytest`: 1750 passed. `mypy` (strict) and `pyright`: no errors. `ruff check` and `ruff format --check`: clean. The workflow runs the same on four Python versions.
+`pytest`: 1760 passed. `mypy` (strict) and `pyright`: no errors. `ruff check` and `ruff format --check`: clean. The workflow runs the same on four Python versions.
 
 | Cases of contract 1.10.3 | Count |
 | --- | --- |
@@ -73,6 +73,9 @@ The 45 sync cases run twice, with a dataset that answers at once and with an asy
 - **`orphans="owned"`** is core's `ownedNamespaces`.
 - **Patterns have the meaning they have in JavaScript**, down to UTF-16 units. `_patterns.py` translates them, with its own comparison of upper and lower case for the flag `i`, since `re.IGNORECASE` takes the Kelvin sign for a `k`. 150,000 random patterns, tried on 888,000 texts, gave the answers of Node wherever Python can run them, but for one text: Node finds `\B` inside a character of two UTF-16 units, also with the flag `u`. The few it cannot (`\p{L}`, a lookbehind of varying length, a reference to a group that does not exist) accept every value, with a warning. The metadata, Turtle and hash have a pattern as JavaScript writes it.
 - **A group is tested by the value of a key** with `.having(lambda group: group.friend == node)`. A condition on a relation with several values would otherwise mean its members.
+- **Inside a condition on members a class attribute means the member.** Python cannot tell `Person.name` of the member from that of the outer node, and the README says what it means. In a `lambda` the two can be told apart. A path that is not of its parameter is written as core writes it in a select, refused in the condition of an update or delete, and refused everywhere when it would be compared with a node, where core fails. `Person.friends == Person.best_friend` is refused too: it read as a relation of the friend.
+- **A name in the result is there once.** Two fields that would have it, one of them named by hand, are refused.
+- **Properties that would be ignored are errors**: those of a base class that is no shape, those set after the class is made, and annotations without `prop(...)`.
 - **Contexts are read when core reads them**: in `for_id()` and `for_ids()` at the call, in `change(remove=...)` when the JSON is written, elsewhere by the store. They belong to a thread or task, and `use_context()` sets them for a block.
 - **What is easily mistaken fails loudly**: a query, relation, condition or context used as a truth value, a loop over one, a mapping or bytes as data.
 - **A name in an annotation means the shape of its own module**, also when that is declared later and another module, or the library, has a shape of the same name. Two candidates in other modules are an error that asks for an import.
@@ -111,14 +114,14 @@ Written for these checks only, and compared with what core itself gives:
 
 An independent review compared 376 more queries, hashes, Turtle texts and syncs. None gives other bytes. This library refuses 3 that core writes (a step after a transaction, a sort by nothing, removing a context without a node); the 29 that only this library writes are of the kinds under "Beyond core".
 
-They, and the contract's newer cases, found these mistakes, all fixed: comparisons that Python turned around, a filter written before a cast that was read as the cast shape, `x ** 1` as a sort key, `min` in a preloaded component that was written in `requires`, named fields such as `"10"` and `"2"` in the order written, patterns with `/` or line ends that were not escaped as in JavaScript, a filter lost before a `.size()` in a condition, values that a pattern with the flag `i` accepted and core does not, a context in `change(remove=...)` that was read too early, and properties of literals or blank nodes that were read as relations.
+They, and the contract's newer cases, found these mistakes, all fixed: comparisons that Python turned around, a filter written before a cast that was read as the cast shape, `x ** 1` as a sort key, `.max()` of a context's values that was read of the context and is read of the queried node by core, a `Decimal` refused at a bound it is equal to, `min` in a preloaded component that was written in `requires`, named fields such as `"10"` and `"2"` in the order written, patterns with `/` or line ends that were not escaped as in JavaScript, a filter lost before a `.size()` in a condition, values that a pattern with the flag `i` accepted and core does not, a context in `change(remove=...)` that was read too early, and properties of literals or blank nodes that were read as relations.
 
 ### Beyond core
 
-Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON of each and writes the same bytes again; 22 examples are in `tests/test_beyond_core.py`.
+Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON of each and writes the same bytes again; 21 examples are in `tests/test_beyond_core.py`.
 
 - Arithmetic and other number methods on `.size()`, and `.size()` as an operand of another computed value or size.
-- A property or relation as an argument of `fn.concat`, `fn.coalesce` and `fn.if_else`, and on the right of `==` for relations and sets.
+- A property or relation as an argument of `fn.concat`, `fn.coalesce` and `fn.if_else`, and on the right of `==` for a relation to one node.
 - A comparison compared with a boolean property; `.is_defined()` on an aggregate in `having()`.
 - A cast after a relation with several values: `Person.friends.first_pet.as_(Dog)`.
 - Labels nested deeper than one level in a `FieldSet` mapping.

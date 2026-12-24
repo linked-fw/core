@@ -33,10 +33,10 @@ def constant(value: Literal) -> Constant:
         return Constant(moment(value))
     if isinstance(value, (str, bool)):
         return Constant(value)
-    return Constant(_double(value))
+    return Constant(number(value))
 
 
-def _double(value: float | Decimal) -> float:
+def number(value: float | Decimal) -> float:
     """Numbers travel as doubles. One that a double cannot hold is refused, not rounded."""
     try:
         double = float(value)

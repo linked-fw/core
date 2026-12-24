@@ -113,8 +113,13 @@ Person.select(Person.friends.select(Person.name, pets=Person.pets.size()).order_
 Person.select(Person.pets.as_(Dog).guard_level)  # the pets that are read as dogs
 ```
 
-Conditions on members combine with others in any order; in the JSON they come first. Inside one,
-attributes belong to the member, never to the outer node.
+Conditions on members combine with others in any order; in the JSON they come first.
+
+**A common mistake:** inside `any`, `all`, `none` and `where`, a class attribute always means the
+member, never the node outside. `Person.friends.any(Person.name == Person.hobby)` finds friends whose
+name is their *own* hobby. No query can compare a member with the outer node. The parameter of an
+outer `lambda`, and a class attribute inside a `lambda`, mean the innermost member too; as that is
+rarely what was meant, they are refused in the condition of an update or delete.
 
 `.size()` right after `.where()` counts all members, as in core: the filter is not part of the count.
 

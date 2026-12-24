@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import operator
 import re
 import subprocess
 import sys
 from collections.abc import Callable
 from datetime import date
-from functools import reduce
+from decimal import Decimal
+from functools import partial, reduce
 from pathlib import Path
 from typing import Any
 
@@ -21,17 +23,21 @@ from linked import (
     DraftGraph,
     FieldSet,
     Namespace,
+    Node,
     One,
     QueryError,
     Shape,
     ShapeError,
     Triples,
+    ValidationError,
     change,
     context,
     fn,
     plan_sync,
     prop,
     rdf_list,
+    registry,
+    sh,
     shapes_to_turtle,
     sync_shapes,
     turtle,
@@ -48,6 +54,14 @@ def refused(message: str, *builds: Build) -> None:
     for build in builds:
         with pytest.raises((QueryError, ShapeError), match=message):
             build().to_json()
+
+
+def unusable_store() -> Any:
+    class Store:
+        def send(self, _: str, /) -> None:
+            pytest.fail("nothing may be sent")
+
+    return Store()
 
 
 def where(condition: Any) -> str:
@@ -115,6 +129,46 @@ def test_what_is_not_known_yet_is_no_python_text() -> None:
         Person.select().where(Person.name == f"{Person.hobby}!")
 
 
+def test_what_is_not_known_yet_is_no_name_and_no_id() -> None:
+    iri: Any = "urn:" + Person.name
+    builds: tuple[Build, ...] = (
+        lambda: Person.select().for_id(Node(iri)),
+        lambda: Person.select().where(Person.id == context(iri)),
+        lambda: Person.select().for_id(iri),
+        lambda: Person.select().for_ids([iri]),
+        lambda: Person.select().from_graphs(iri),
+        lambda: Person.select().in_transaction(iri),
+        lambda: Person.select(Person.name).group_by(iri),
+        lambda: Person.create(id=iri),
+        lambda: Person.create(name="a").with_id(iri),
+        lambda: Person.create(friends=[Person(id=iri)]),
+        lambda: Person.update(name="a").for_id(iri),
+        lambda: Person.delete(iri),
+        lambda: Person.exists(iri),
+        lambda: Triples.for_node(iri),
+        lambda: DraftGraph.delete(iri),
+        lambda: DraftGraph.replace_content("urn:g", turtle(iri)),
+        lambda: DraftGraph.replace_content("urn:g", turtle("a"), content_hash=iri),
+    )
+    for build in builds:
+        with pytest.raises(QueryError):
+            build().to_json()
+    with pytest.raises(TypeError):
+        Person.select(**{iri: Person.name})
+
+
+def test_one_name_for_two_fields() -> None:
+    refused(
+        "more than once: Person.name and Person.hobby",
+        lambda: Person.select(Person.name, name=Person.hobby),
+        lambda: Person.select(FieldSet(Person, x=Person.name), x=Person.hobby),
+        lambda: Person.select(FieldSet(Person, x=Person.name).add(x=Person.hobby)),
+        lambda: Person.select(
+            FieldSet.merge([FieldSet(Person, x=Person.name), FieldSet(Person, x=Person.hobby)])
+        ),
+    )
+
+
 # --- casts
 
 
@@ -153,6 +207,46 @@ def test_a_computed_value_loses_a_cast_only_where_core_does() -> None:
     assert "firstPet.as(Dog).guardDogLevel" in where(length > level)
 
 
+# --- members and the node outside
+
+
+def test_another_node_inside_a_condition_on_members() -> None:
+    outside: tuple[Any, ...] = (
+        Person.friends.any(lambda friend: friend.name == Person.hobby),
+        Person.friends.any(lambda friend: friend.friends.any(lambda one: one.name == friend.name)),
+        Person.friends.any(lambda friend: friend.friends.any(Person.name == friend.name)),
+        ~Person.friends.any(lambda friend: Person.friends.any(Person.name == "a")),
+        (Person.name == "a") & Person.friends.none(lambda friend: Person.name.contains("a")),
+    )
+    assert where(outside[0]) == '{"friends.some":{"name":{"@path":"hobby"}}}'
+    for condition in outside:
+        assert where(condition)
+        refused(
+            "reads another node",
+            partial(Person.update(name="a").where, condition),
+            partial(Person.delete_where, condition),
+            partial(Person.delete_where(Person.name == "b").where, condition),
+        )
+    inside: tuple[Any, ...] = (
+        Person.friends.any(Person.name == Person.hobby),
+        Person.friends.any(lambda friend: friend.name == friend.hobby),
+        Person.friends.any(lambda friend: friend.friends.any(Person.name == "a")),
+        Person.friends.all(lambda friend: friend.best_friend == friend.id),
+    )
+    for condition in inside:
+        assert Person.delete_where(condition).to_json()
+
+
+def test_a_member_is_not_compared_with_the_node_outside() -> None:
+    refused(
+        "cannot be compared",
+        lambda: Person.select().where(Person.friends.any(lambda one: one.id == Person.id)),
+        lambda: Person.select().where(Person.friends.any(lambda x: x.id == Person.best_friend.id)),
+        lambda: Person.select(Person.friends.where(lambda one: Person.best_friend == one.id)),
+        lambda: Person.select().where(Person.friends == Person.best_friend.id),
+    )
+
+
 # --- counts
 
 
@@ -178,7 +272,58 @@ def test_a_count_does_not_lose_a_filter() -> None:
     )
 
 
+# --- a node known by name
+
+
+def test_what_is_read_of_a_context_stays_with_it() -> None:
+    user = context("user")
+    several: tuple[Any, ...] = (Person.friends, Article.keywords)
+    refused("is several values", *(partial(user._read, values) for values in several))
+    names: Any = user._read(Person.nick_names)
+    refused("have no", names.size, names.max, names.min)
+    chess: Any = Person.friends.where(Person.hobby == "Chess").name
+    refused(r"leave out the \.where", lambda: user[chess])
+    # One node is read as one.
+    friend: Any = user._read(Person.best_friend)
+    assert where(friend == entity.a) == (
+        '["=",{"@ctx":"user","@path":"bestFriend"},{"@id":"linked://tmp/entities/a"}]'
+    )
+
+
 # --- values
+
+
+class Measured(Shape):
+    share: One[Any] = prop(ex.share, node_kind=sh.Literal, min_inclusive=0.1, max_inclusive=0.3)
+    step: One[Any] = prop(ex.step, node_kind=sh.Literal, in_=[0.1, 0.2])
+
+
+def test_numbers_are_checked_as_they_are_written() -> None:
+    for share in (0.1, Decimal("0.1"), 0.3, Decimal("0.3")):
+        assert Measured.create(share=share).to_json().endswith(f'"share":{share}}}}}')
+    for step in (0.1, Decimal("0.1"), 0.2, Decimal("0.2")):
+        assert Measured.create(step=step).to_json().endswith(f'"step":{step}}}}}')
+    with pytest.raises(ValidationError, match="at most"):
+        Measured.create(share=0.1 + 0.2)
+    refused(
+        "must be finite",
+        lambda: Measured.create(share=10**400),
+        lambda: Measured.create(share=Decimal("NaN")),
+    )
+
+
+def test_lists_are_copied_when_given() -> None:
+    names = ["a"]
+    person = Person(nick_names=names)
+    query = Person.create(friends=[person])
+    names.append("b")
+    assert '"nickNames":{"@list":["a"]}' in query.to_json()
+    assert '"nickNames":{"@list":["a"]}' in Person.create(friends=[person]).to_json()
+
+
+def test_a_field_set_in_a_field_set() -> None:
+    nested = FieldSet(Person, {"friends": {"bestFriend": ["name", "hobby"]}})
+    assert nested.paths == ("friends.bestFriend.name", "friends.bestFriend.hobby")
 
 
 def test_sets_have_no_order_to_write() -> None:
@@ -272,6 +417,39 @@ def test_two_attributes_need_two_labels() -> None:
             aB: One[str] = prop()  # noqa: N815
 
 
+def test_a_property_that_would_be_ignored() -> None:
+    class Plain:
+        code: One[str] = prop(ex.code)
+
+    with pytest.raises(ShapeError, match="which is no shape"):
+
+        class Mixed(Plain, Shape):
+            pass
+
+    with pytest.raises(ShapeError, match="needs a declaration"):
+
+        class Unfinished(Shape):
+            code: One[str] = ex.code  # type: ignore[assignment]
+
+    class Later(Shape):
+        pass
+
+    with pytest.raises(ShapeError, match="inside the class"):
+        Later.code = prop(ex.code)  # type: ignore[attr-defined]
+
+
+def test_a_sync_does_not_leave_out_what_it_cannot_read() -> None:
+    class Partly(Shape):
+        code: One[Missing] = prop(ex.code)  # type: ignore[name-defined]  # noqa: F821
+
+    try:
+        for orphans in ("none", "owned", "all"):
+            with pytest.raises(ShapeError, match="'Missing', which is not declared"):
+                sync_shapes(unusable_store(), orphans=orphans)
+    finally:
+        registry.restore(Partly.__iri__, None)
+
+
 def test_a_name_that_would_be_hidden() -> None:
     with pytest.raises(ShapeError, match="leading underscore"):
 
@@ -345,6 +523,35 @@ def test_long_and_deep_input() -> None:
 
     assert where(any_of(500)).count("birthDate") == 500
     refused("nested too deeply", lambda: Person.select().where(any_of(10_000)))
+
+
+def test_every_way_to_nest_too_deeply() -> None:
+    def deep(start: Any, step: Callable[[Any], Any]) -> Any:
+        return reduce(lambda inner, _: step(inner), range(2_000), start)
+
+    def any_in_any() -> Any:
+        return deep(Person.name == "a", lambda condition: Person.best_friend.friends.any(condition))
+
+    by_hobby = Person.select(hobby=Person.hobby, n=fn.count())
+    builds: tuple[Build, ...] = (
+        lambda: Person.select().where(deep(Person.name == "a", operator.invert)),
+        lambda: Person.select().where(any_in_any()),
+        lambda: Person.select().exclude(any_in_any()),
+        lambda: Person.delete_where(any_in_any()),
+        lambda: Person.select(deep(Person.name, lambda name: name + "a")),
+        lambda: Person.select().order_by(deep(Person.name, lambda name: name + "a")),
+        lambda: Person.update(name=deep(Person.name, lambda name: name + "a")).for_all(),
+        lambda: deep(by_hobby, lambda query: query.where(Person.name == "a")).group_by("hobby"),
+        lambda: by_hobby.group_by("hobby").having(deep(fn.count(), lambda n: n + 1) > 1),
+        lambda: Person.create(best_friend=deep(Person(), lambda one: Person(best_friend=one))),
+        lambda: deep(Person.best_friend.select(), Person.best_friend.select),
+        lambda: FieldSet(Person, deep(["name"], lambda inner: {"bestFriend": inner})),
+    )
+    for build in builds:
+        with pytest.raises(QueryError, match="nested too deeply"):
+            build().to_json()
+        with pytest.raises(QueryError, match="nested too deeply"):
+            repr(build())
 
 
 def test_a_query_shows_its_json() -> None:

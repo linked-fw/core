@@ -74,10 +74,6 @@ QUERIES: list[tuple[Callable[[], Any], str]] = [
         '{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"where":{"bestFriend":{"@path":"bestFriend.bestFriend"}}}',
     ),
     (
-        lambda: Person.select(Person.name).where(Person.friends == Person.best_friend.id),
-        '{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"where":{"friends.some":{"":{"@path":"bestFriend"}}}}',
-    ),
-    (
         lambda: Person.select((Person.name == "a") == Person.is_real_person),
         '{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":[{"value":["=",["=",{"@path":"name"},"a"],{"@path":"isRealPerson"}]}]}',
     ),

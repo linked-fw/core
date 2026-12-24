@@ -191,7 +191,12 @@ class NodeExpr(Expr):
         node = _node_operand(other, literal=isinstance(other, LITERAL_TYPES) and may_be_literal)
         if path is None or path.is_single:
             return Condition(m.Call("=", (operand(self), node)))
-        # A set equals a node when one of its members does.
+        # A set equals a node when one of its members does. A path would start at that member.
+        if any(m.paths_in(node)):
+            raise QueryError(
+                f"{path.in_python()} holds several nodes, and they cannot be compared with what "
+                "is read of the queried node; compare them with a Node or a context"
+            )
         operand(self)  # refuses a filter
         cast = path if path.last is TYPES else replace(path, cast=path.member_shape)
         itself = m.PathValue(m.Path(path.member_shape))
@@ -637,7 +642,8 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
         self._member = member or TermExpr
 
     def __repr__(self) -> str:
-        return f"<LiteralSet {path_of(self)}>"
+        what = self._expression.path if isinstance(self._expression, m.PathValue) else "..."
+        return f"<LiteralSet {what}>"
 
     __hash__ = object.__hash__
 
@@ -652,12 +658,22 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
 
     def size(self) -> NumExpr:
         """How many values there are."""
+        self._refuse_of_context("size")
         return size_of(self)
 
+    def _refuse_of_context(self, what: str) -> None:
+        if isinstance(self._expression, m.ContextRef):
+            # Core reads the values of the queried node here, not those of the context.
+            raise QueryError(
+                f"the values read of a context have no .{what}(); compare them with =="
+            )
+
     def min(self) -> ExprT_co:
+        self._refuse_of_context("min")
         return self._one().min()  # type: ignore[return-value]
 
     def max(self) -> ExprT_co:
+        self._refuse_of_context("max")
         return self._one().max()  # type: ignore[return-value]
 
     def where(self, condition: Callable[[ExprT_co], Predicate]) -> Self:
@@ -668,7 +684,7 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
 
     def _refuse(self, what: str) -> NoReturn:
         raise QueryError(
-            f"{path_of(self)} holds several values and has no {what}; it can be selected, "
+            f"{self!r} holds several values and has no {what}; it can be selected, "
             "compared with ==, and has .size(), .min(), .max() and .where(). For values reached "
             "through a relation, put the condition on its members with .any() or .all()"
         )
