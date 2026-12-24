@@ -60,6 +60,7 @@ To review, start with the [README](../README.md), then `Translation/Translator.c
 - **Ids.** A prefix is expanded only in the id a query is about, given as a string (`For`, `ForAll`, `Exists`, `Delete`), as in core. Everywhere else an id is written as given.
 - **The node outside a condition on members.** Core writes `p.Friends.Any(f => f.Name == p.Name)` with the name of the member twice. A select gives core's bytes, and the README warns. The condition of an update or a delete refuses every such path, and so does every query for the outer node itself, where core crashes or means the member.
 - **Refused when the query is built:** conditions, fields and sort keys are written once at that moment. Data is checked against the shape by `ToJson()`.
+- **The size, `Min` and `Max` of a set of a context are refused**: core writes them without the context, so they would read each node's own set.
 - **A method of the program in a query runs once** for each query.
 - **`Take(5).Count()` counts everything**, as core does (`count/projection-dropped`); the README says so. A `Skip` that leaves nothing of the page, `One().Skip(1)`, is refused.
 - **Refused as only C# knows it:** order and arithmetic on an enum, a set with a comparer of its own, two fields that get one name.

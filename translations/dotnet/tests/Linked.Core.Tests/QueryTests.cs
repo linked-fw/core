@@ -527,6 +527,35 @@ public class QueryTests
     }
 
     [Fact]
+    public void An_aggregate_of_a_context_is_refused_everywhere()
+    {
+        const string Reason = "lose the context";
+        using var user = LinkedContext.Set("counted", Node.Ref<Person>("urn:moa"));
+        using var metric = LinkedContext.Set("measured", Node.Ref<Metric>("urn:metric"));
+        Refuses(() => Linked<Person>.Where(p => Node.Context<Person>("counted").Friends.Count > 1), Reason);
+        Refuses(() => Linked<Person>.Where(p => Node.Context<Person>("counted").BestFriend!.Friends.Count > 1), Reason);
+        Refuses(() => Linked<Person>.Where(p => Node.Context<Person>("counted").NickNames.Any()), Reason);
+        Refuses(() => Linked<Person>.Where(p => Node.Context<Metric>("measured").Scores.Max() > 1), Reason);
+        Refuses(() => Linked<Person>.Where(p => Node.Context<Metric>("measured").Scores.Min() > 1), Reason);
+        Refuses(() => Linked<Person>.Where(p => Node.Context<Person>("counted").Friends.Max(f => f.BirthDate) > DateTime.UnixEpoch), Reason);
+        Refuses(() => Linked<Person>.DeleteWhere(p => Node.Context<Person>("counted").Friends.Count > 1), Reason);
+        Refuses(() => Linked<Person>.Select(p => new { N = Node.Context<Person>("counted").Friends.Count }), Reason);
+        Refuses(() => Linked<Person>.Select(p => new { N = Node.Context<Metric>("measured").Scores.Max() }), Reason);
+        Refuses(() => Linked<Person>.All.OrderBy(p => Node.Context<Person>("counted").Friends.Count), Reason);
+        Refuses(() => Linked<Metric>.Update(m => new Metric { Count = Node.Context<Person>("counted").Friends.Count }), Reason);
+        Refuses(() => Linked<Metric>.Update(m => new Metric { Score = Node.Context<Metric>("measured").Scores.Min() }), Reason);
+
+        var groups = Linked<Person>.All.GroupBy(p => p.Hobby);
+        Refuses(() => groups.Where(g => g.Count() > Node.Context<Person>("counted").Friends.Count).Select(g => new { g.Key }), Reason);
+        Refuses(() => groups.Where(g => Node.Context<Metric>("measured").Scores.Max() > 1).Select(g => new { g.Key }), Reason);
+        Refuses(() => groups.Select(g => new { g.Key, N = Node.Context<Person>("counted").Friends.Count }), Reason);
+        Refuses(() => groups.Select(g => new { g.Key }).OrderBy(r => Node.Context<Person>("counted").Friends.Count), Reason);
+
+        // A single value keeps its context.
+        ExpectFields(Linked<Person>.Select(p => new { N = Node.Context<Person>("counted").Name!.ToUpper() }), """[{"value":["UCASE",{"@ctx":"counted","@path":"name"}],"customKey":"n"}]""");
+    }
+
+    [Fact]
     public void After_One_there_is_nothing_to_skip()
     {
         Refuses(() => Linked<Person>.All.One().Skip(1), "Skip first");

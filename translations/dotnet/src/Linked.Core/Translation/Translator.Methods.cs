@@ -280,7 +280,8 @@ internal sealed partial class Translator
             case nameof(Enumerable.Min) or nameof(Enumerable.Max):
                 RejectEnums(lambda?.Body, call);
                 var values = lambda is null ? receiver : Inner(lambda, receiver).Translate(lambda.Body);
-                return values is PathTerm { IsNode: false }
+                return values is ContextPathTerm ? throw Unsupported(call, AggregateOfContext)
+                    : values is PathTerm { IsNode: false }
                     ? new CallTerm(name == nameof(Enumerable.Min) ? "min" : "max", values)
                     : throw Unsupported(call, "it needs a property with literals, such as p.Friends.Max(f => f.Age).");
             case nameof(Enumerable.OfType) or nameof(Enumerable.Cast):
@@ -345,8 +346,13 @@ internal sealed partial class Translator
         };
     }
 
+    /// <summary>Core writes <c>["count",{"@path":"friends"}]</c> there, without the context.</summary>
+    private const string AggregateOfContext =
+        "the JSON would lose the context, and read the set of each node instead. Ask for it in a query of its own: Linked<Person>.Select(p => p.Friends.Count).For(Node.Context(\"user\")).";
+
     private static CallTerm Size(Term receiver, Expression expression) => receiver switch
     {
+        ContextPathTerm => throw Unsupported(expression, AggregateOfContext),
         PathTerm { Last.List: true } => throw ListIsWhole(receiver, expression),
         PathTerm { Filter: { } filter } path when path.Shape is null || filter.Segment < path.Segments.Length - 1 =>
             throw Unsupported(expression, "the size would be written without the filter. Select the filtered values, and count the result."),
