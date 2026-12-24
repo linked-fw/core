@@ -1,21 +1,40 @@
 # The wire contract
 
-What every translation of core agrees on: the same query gives the same JSON, and the same shapes give the same Turtle, hash and sync, byte for byte. The TypeScript library writes these files; the other languages test against them. Nothing here depends on core's source, so the folder can move to a repository of its own.
+What every translation of core agrees on: the same query gives the same JSON, the same shapes give the same Turtle, hash and sync, byte for byte, and the same answer of a store gives the same result. The TypeScript library writes these files; the other languages test against them. Nothing here depends on core's source, so the folder can move to a repository of its own.
 
 | File | What it is |
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | How the encoder works, rule by rule |
 | `cases/dsl/<feature>.json` | Queries and the exact JSON core writes for them. The tests |
 | `cases/shapes/<feature>.json` | The registry, shapes as Turtle, their hash, and what a sync sends |
-| [`CASES.md`](CASES.md), [`CASES-SHAPES.md`](CASES-SHAPES.md) | The same cases per layer, indented for reading |
+| `cases/ontologies`, `results`, `store`, `routing`, `config`, `turtle`, `sync`, `catalogs` | The other layers, see below |
+| [`CASES.md`](CASES.md), [`CASES-SHAPES.md`](CASES-SHAPES.md) | The cases of `dsl` and `shapes`, indented for reading |
 | `features.json` | The features, in order, with their case ids. The checklist |
 | `shapes.json` | The shapes the cases use: metadata, and the TypeScript declaration |
-| `shapes-layer.json` | What the `shapes` layer needs beside it: the rest of the built-in shapes, more fixtures, a shape given as data, the order of registration |
+| `shapes-layer.json` | What the `shapes` layer needs beside it: the rest of the built-in shapes, more fixtures, shapes given as data, the order of registration |
+| `ontologies.json` | The vocabularies core has constants for, the portable graph names, the reserved words |
+| `results-data.json` | The data behind the cases of `results`: creates to send, and their N-Triples |
+| `store.json` | Which published store the cases of `store` were recorded from |
+| `data/core.ttl` | The data file of core's own ontology, to ship with a library that syncs ontologies |
+| [`server/`](server/README.md) | A server for tests that speaks the protocol of a data server |
 | `schema/dsl-json.schema.json` | JSON Schema of every envelope (it cannot state key order) |
 | [`COVERAGE.md`](COVERAGE.md) | Every public member of the TypeScript DSL, every shape function, and the cases that use it |
 | `version.json` | Wire version, contract version, digest |
 
-There are two layers, `dsl` (SPEC sections 1–19) and `shapes` (20–24): a folder under `cases/` and the `layer` of a feature in `features.json`. A suite reads the layers it implements and ignores the others. `shapes` builds on `dsl`.
+Each feature has a `layer`: the folder under `cases/`, and a field in `features.json`. A suite reads the layers it implements and ignores the others.
+
+| Layer | SPEC | What it states | Builds on |
+| --- | --- | --- | --- |
+| `dsl` | 1–19 | The JSON of a query | |
+| `shapes` | 20–24 | Registry, Turtle, hash, sync of shapes | `dsl` |
+| `ontologies` | 25 | Names of constants, registering, prefixes | |
+| `results` | 26 | The value of an answer | `dsl` |
+| `routing` | 27 | The store of a query, transactions | `dsl` |
+| `store` | 28 | The requests to a data server | `dsl` |
+| `config` | 29 | The file and the variables a server starts with | |
+| `turtle` | 30 | Turtle to N-Triples | |
+| `sync` | 31–32 | Whole graphs of ontologies and shapes, along the routing | `shapes`, `ontologies`, `routing`, `turtle` |
+| `catalogs` | 33 | Queries on shapes that are not registered | `shapes`, `routing` |
 
 ## Version and digest
 
@@ -36,6 +55,8 @@ In a shell, in this folder:
 find . -type f ! -name version.json ! -name '*.md' ! -path '*/.*' | sed 's|^\./||' | LC_ALL=C sort \
   | while read -r f; do printf '%s\n%s\n' "$f" "$(sha256sum < "$f" | cut -d' ' -f1)"; done | sha256sum
 ```
+
+So the digest pins what a program checks against: the cases, lists, schemas, data and `server/server.mjs`. The texts (`*.md`) are left out: a better sentence in SPEC changes no pin.
 
 `.gitattributes` keeps the line ends `\n` on every platform, which the digest needs.
 
@@ -100,6 +121,27 @@ Registering for this layer:
 - The fixture `PathNode` of `shapes.json` is not among them: its IRI is that of the built-in `PathNode` of `shapes-layer.json`. Keep the registries of the two layers apart, or register that fixture for its own cases only.
 - Some shapes are registered by their own cases only, as `registered` says: those of `shapes-layer.json#shapes` that are neither `builtIn` nor in `registered.fixtures`. `Notice` of `shapes.json` belongs to the `dsl` cases and is not registered here.
 
+### A case of the other layers
+
+`id`, `title` and `note` as above. A `query` is the id of a case of `dsl`: write that query with your DSL, and it has that case's `wire`. Messages in `error` are core's and need not match; whether there is an error must, and so must the fields this table names.
+
+| Layer | Keys |
+| --- | --- |
+| `ontologies` | `names` with `named`, or `clashes`: the constants, or the names that several terms get. `register`: calls in order, with `registered` and `suggested` after them and `error.call`, the index of the call that is refused. `prefixes`: the map to load (`before`: the one loaded earlier), `loaded` after it, and `calls` with `result` (`null`: none) or `unknownPrefix` |
+| `results` | `query`, `answer` (the text the store sends) and `value` (SPEC section 26). `misfit` instead of `value`: refused, naming that field. `reference`: the server in `server/` gives this answer. `authored`: a rule of the libraries, not of core |
+| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers, or `closed`), then `supports` after it, and `value` or `error` with its kind (`name`), `status` and `code`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once |
+| `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer` or `fails`. Then `value` or `error`, `warnings`, and the `state` of the transaction |
+| `config` | `env` and `file`, with `result` or `error`. For `config.graph-targets` only `env` |
+| `turtle` | `files`, with `nTriples`, `subClassOf` (the pairs for the hierarchy) and `hash`, or `refused` |
+| `sync` | `sync` (`ontologies` or `shapes`), the registrations (`ontologies` with their files, `registered` shapes), `targets` (the graph modes), `stores` with what they hold, `routed` and `goesTo`, and `runs`, one after the other: `options`, `exchanges` (`store` when routed; `answer` or `fails`), `result` or `error`, `warnings` |
+| `catalogs` | `catalogs` by name, `pinned` shapes with a store of their own, and `steps`: `in` which catalog (none: the registry), what to `do` (`shapes`, `shape` and `active` look into it, `decode` reads JSON, `with` another catalog), `then` what happens later and where, and `value`, `wire`, `store` or `error` |
+
+- **`untyped: true`**: only a language without types can write this call (a text where a list belongs, a missing argument). A library may leave such a case out by this flag, without a reason of its own.
+- **Placeholders**: `{base}` is the address of the test server, `{closed}` an address where nothing listens, `{token}` a random token of lowercase letters and digits, the same within a run.
+- **Headers**: names are in small letters. A request must have those that are stated, with these values. Of the headers listed in `store.json`, one that is not stated must not be sent. Others are free.
+- A message that depends on the platform is recorded as `messageStart` only.
+- `messageStart`, `message` and `warnings` are core's words. That there is a warning counts, its text does not.
+
 ### Names in `ts`
 
 | Name | Is |
@@ -114,7 +156,7 @@ Registering for this layer:
 | `getQueryContext('user')` | a context without a value, unless the case, or its `note`, calls `setQueryContext` |
 | `inTransaction(query, id)` | the query, to run in that transaction |
 | `SelectBuilder` (`QueryBuilder`), `CreateBuilder`, `UpdateBuilder`, `DeleteBuilder`, `AskBuilder`, `TriplesBuilder` | the builders behind `Person.select()` and the rest |
-| `Extended`, `fromWire` | the shape of `shapes-layer.json#data`; `fromWire` makes core's metadata of it |
+| `Extended`, `Sparse`, `fromWire` | the shapes of `shapes-layer.json#data`; `fromWire` makes core's metadata of them |
 | `FIELD`, `FIELD_PACKAGE`, `ACME_PACKAGE` | `https://example.org/field/`, `@example/Field_Notes`, `acme.inventory` |
 | `T` | `https://example.org/T` |
 | `ds` | the store of a sync case |
@@ -126,9 +168,10 @@ The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every ca
 
 The files are generated from core, in core's repository:
 
-- `npm run contract:update` runs every case through core and rewrites this folder (not the texts or the schema, which are written by hand). Run it after a change to the wire, and look at the diff: it is what the other languages will have to follow.
+- `npm run contract:update` runs every case through core and rewrites this folder (not `README.md`, `SPEC.md`, the schema and `server/`, which are written by hand). Run it after a change to the wire, and look at the diff: it is what the other languages will have to follow.
 - It runs without a store and never contacts one, whatever the environment says. It removes the case file of a feature that is gone, and leaves files it does not know, which `npm test` then reports.
 - `npm test` fails when the files differ from what core writes, when an envelope does not fit the schema, when a public member of the DSL or a shape function has no case, and when a sync writes metadata no case has.
+- The answers of `results` come from core's SPARQL store on an in-memory SPARQL engine, the requests of `store` from the published store kept in `src/test-helpers/wire-contract/published/`, whose hash is checked. Nothing leaves the machine.
 - Cases are in `src/test-helpers/wire-contract/cases/`, shapes in `src/test-helpers/wire-contract/shapes.ts`, `moreShapes.ts` (layer `shapes`) and `src/test-helpers/query-fixtures.ts`.
 - When a released contract changes and the wire version does not, raise `CONTRACT_REVISION` in `src/test-helpers/wire-contract/generate.ts`. A new wire version sets it back to 0.
 - Change `SPEC.md` with it. Then, in each language: implement, update `contract.lock.json`.

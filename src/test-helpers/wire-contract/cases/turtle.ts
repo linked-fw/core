@@ -1,7 +1,7 @@
 /** Shapes as Turtle, byte for byte. */
 import {packageShapesTurtle, shapesToTurtle, singleOwnerShapesTurtle} from '../../../shapes/shapesToTurtle';
 import {fromWire} from '../../../shapes/nodeShapeWire';
-import {Blank, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, SubTopic, Trail, Unsealed} from '../moreShapes';
+import {Blank, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Trail, Unsealed} from '../moreShapes';
 import {ACME_PACKAGE, Article, CONTRACT_PREFIXES, FIELD, FIELD_PACKAGE, Part, Route, Section, Topic} from '../shapes';
 import {fails, layerFixtures, turtle, feature, type LayerFeature} from '../shapesLayer';
 
@@ -20,6 +20,9 @@ export const turtleFeatures: LayerFeature[] = [
       ),
       turtle('Extended', 'a shape given as data, with the metadata no decorator sets', () => shapesToTurtle([fromWire(Extended)], {prefixes}), {
         ts: "shapesToTurtle([fromWire(Extended)], {prefixes: {field: 'https://example.org/field/'}})",
+      }),
+      turtle('Sparse', 'a shape given as data, with empty texts, empty lists, false marks and noughts', () => shapesToTurtle([fromWire(Sparse)], {prefixes}), {
+        ts: "shapesToTurtle([fromWire(Sparse)], {prefixes: {field: 'https://example.org/field/'}})",
       }),
       turtle('Patterns', 'patterns as `RegExp.source` writes them', () => shapesToTurtle([Patterns], {prefixes}), {
         registered: classes(Patterns),

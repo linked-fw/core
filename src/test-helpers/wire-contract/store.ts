@@ -1,7 +1,7 @@
 /** The `store` layer: what the published `RemoteDataset` sends to a data server, and what it makes of each answer. */
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {createServer, type IncomingMessage, type Server, STATUS_CODES} from 'node:http';
+import {createServer, type IncomingMessage, type Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {type Corpus, decode, methodOf, wireOf} from './decode';
 
@@ -193,6 +193,3 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
     await server.stop();
   }
 }
-
-/** The text a server gives a status without saying more; HTTP/2 has none. */
-export const statusText = (status: number): string => STATUS_CODES[status];

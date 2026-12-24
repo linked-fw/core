@@ -30,7 +30,7 @@ From JavaScript, `createReferenceServer({token, seed})` and `listen(server, port
 
 `InMemoryDataset` answers a part of what can be asked, and refuses the rest with status 501 rather than answer a part of it. Refused are:
 
-- fields of another node: paths of more than one step, sub-selects, `preloadFor`;
+- fields of another node: paths of more than one step, sub-selects, `preloadFor`; and properties with a complex path;
 - `.size()`, computed fields, and `min` and `max`;
 - filters on a field, and casts in one;
 - sorting;

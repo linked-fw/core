@@ -107,3 +107,42 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 59. **The graph builders do not check or order content.** `{text, mediaType}` keeps the caller's key order, also when sent, and `parseGraphQuery` turns it round (`graph-queries/replace-text-first`). An unknown media type and a patch without `insert` and `delete` are built without an error and refused only by the reader.
 60. **`syncShapes(ds, {orphanScope: 'all'})` with nothing but the built-in shapes registered deletes every other shape of the store.** A forgotten import is enough. The languages refuse it; core could too.
 61. **A shape sync deletes before it knows the create is valid** (`writeShape` in `src/shapes/syncShapes.ts`): the create data is hashed, the old shape deleted, and only then does the create validate its data. Data it refuses, such as a fractional `order`, leaves the store without the shape. Read from the code, not run. Build and validate the create first.
+
+## Found with results, stores, routing, syncs and catalogs
+
+Report 125 has the cases behind these. "Store" is `RemoteDataset` of `@_linked/server` 4.0.2.
+
+Answers:
+
+62. **Computed fields of a sub-select land on the root row, with one value for all members**: wrong answers without a word.
+63. **A computed field over a nested path drops the rows without that relation**, where a plain field gives `null`.
+64. **Queries that end in invalid SPARQL** (oxigraph refuses them): `expr.aggregates/arithmetic`, `-all`, `where.size/in-quantifier`, `select.fields/duplicate`, `update/plain-id`. `expr.fields/unnamed-list` fails on a duplicate key, and `expr.arithmetic/power-one` answers a list.
+65. **A change with `add` and `remove` answers `null`** for the field. The README and the types name `updatedTo`, `added` and `removed`; nothing writes them.
+66. **A bulk write says nothing of what it did**: an update of all or with a condition answers `{"id": ""}`, a delete `{"deleted": [], "count": 0}`. A delete by id counts what was asked for, not what existed.
+67. **The name of a sub-select or a filtered relation is not in the answer** (`results.labels/subselect`, `/filtered`), and of a name with a dot only the part after the last one is.
+68. **A create of a list property with one value answers that value, not a list** (`create/single-in-list`).
+69. `InMemoryDataset` finds instances of subclasses always, `SparqlDataset` only when its store infers them.
+
+Shapes, catalogs, prefixes:
+
+70. **`fromJSON` cannot follow a relation or a cast of a shape registered as data only** (`registerNodeShape`): there is no class to find. Inside a `ShapeCatalog` it can.
+71. **A shape of a catalog goes to the default store, although a registered shape with its IRI, or one it extends, has a store of its own** (`catalogs.routing/same-iri`, `/extends`). A host that pins shapes and serves drafts from a catalog reads the wrong store.
+72. **`select(['a.b'])` is refused** by the dynamic builder, for classes too, while a callback and the JSON take the path. The message blames a missing decorator.
+73. **`Prefix.toPrefixed` takes the first namespace that fits**; when the rest is no legal name it gives up, though a longer namespace further on would do (`prefixes.compact/overlap`).
+74. **`owl.DataProperty` is no term of OWL** (`src/ontologies/owl.ts`); the vocabulary has `owl:DatatypeProperty`.
+
+Syncs and configuration:
+
+75. **After a store has refused its first graph query, the ontology trial sends two more drops** (`ontology-sync.probe`).
+76. **In a routed sync every ontology also goes to the default store**, unless shapes for its terms are registered and routed. A package that lives in another store leaves a copy there (`routed-sync.ontologies/default-too`).
+77. `parseDatasetsConfig` lets `"config": null` through, though its message says it must be an object.
+78. A shape Turtle cannot express, such as a negated property set, ends the graph sync of all packages in that store, after some may have been written (`routed-sync.shapes/unwritable`). The shape sync refuses it before it writes.
+
+The store and the server:
+
+79. **A date from the store with a `url` is `{__dt: …}`, not a `Date`**: it reads with `JSON.parse`, where the form without a url uses `JSONParser`.
+80. **The server refuses a delete with `keepIncoming` (400)**, so `syncShapes` through it cannot replace a stored shape.
+81. `supports` of the store lacks `groupBy`, `min`, `max` and `shapelessDelete`, so these are always refused before they are sent, whatever the server can do.
+82. `graph-not-routed` of the server is not among the codes the store knows as a refusal; it arrives as an ordinary error.
+83. The store has no `replaceDefaultGraphTerms`, so the ontology mode `default` cannot work through a data server.
+84. An answer that breaks off while its body is read is not made a `RemoteDatasetUnreachableError`. Read from the code, not run.

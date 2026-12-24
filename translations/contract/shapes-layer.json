@@ -2144,6 +2144,91 @@
           "in": []
         }
       ]
+    },
+    {
+      "id": "https://linked.cm/shape/field-notes/Sparse",
+      "label": "Sparse",
+      "description": "",
+      "targetClass": {
+        "id": "https://example.org/field/Sparse"
+      },
+      "dependent": false,
+      "sharedTargetClass": false,
+      "closed": false,
+      "ignoredProperties": [],
+      "name": "",
+      "targetSubjectsOf": [],
+      "deactivated": false,
+      "message": [],
+      "andShapes": [],
+      "xoneShapes": [],
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Sparse.texts",
+          "label": "texts",
+          "path": {
+            "id": "https://example.org/field/texts"
+          },
+          "name": "",
+          "description": "",
+          "defaultValue": "",
+          "hasValueConstraint": "",
+          "pattern": "",
+          "patternFlags": "",
+          "flags": "",
+          "in": [
+            ""
+          ],
+          "languageIn": [
+            ""
+          ],
+          "message": [
+            ""
+          ]
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Sparse.lists",
+          "label": "lists",
+          "path": {
+            "id": "https://example.org/field/lists"
+          },
+          "in": [],
+          "languageIn": [],
+          "message": [],
+          "properties": []
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Sparse.marks",
+          "label": "marks",
+          "path": {
+            "id": "https://example.org/field/marks"
+          },
+          "displayHidden": false,
+          "contains": false,
+          "list": false,
+          "uniqueLang": false,
+          "deactivated": false,
+          "defaultValue": false,
+          "hasValueConstraint": false
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Sparse.counts",
+          "label": "counts",
+          "path": {
+            "id": "https://example.org/field/counts"
+          },
+          "minCount": 0,
+          "maxCount": 0,
+          "order": 0,
+          "displayRank": 0,
+          "minLength": 0,
+          "maxLength": 0,
+          "minInclusive": 0,
+          "maxInclusive": 0,
+          "qualifiedMinCount": 0,
+          "defaultValue": 0
+        }
+      ]
     }
   ]
 }

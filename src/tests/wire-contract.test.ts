@@ -76,6 +76,14 @@ describe('the wire contract', () => {
     expect(unknown).toEqual([]);
   });
 
+  test('gives every vocabulary the namespace of its terms', () => {
+    const {vocabularies} = JSON.parse(contract.files.get('ontologies.json'));
+    expect(vocabularies.length).toBeGreaterThan(7);
+    const wrong = vocabularies.flatMap(({name, namespace, terms}: {name: string; namespace: string; terms: {iri: string}[]}) =>
+      terms.filter(({iri}) => !/[/#]$/.test(namespace) || !iri.startsWith(namespace) || !/^[^/#]+$/.test(iri.slice(namespace.length))).map(({iri}) => `${name}: ${iri}`));
+    expect(wrong).toEqual([]);
+  });
+
   test('describes every envelope in its schema', () => {
     const schema = JSON.parse(readContractFile('schema/dsl-json.schema.json'));
     const synced = contract.shapeResults.flatMap(({id, plan = [], tasks = []}) =>

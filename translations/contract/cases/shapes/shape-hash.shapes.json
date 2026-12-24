@@ -87,6 +87,13 @@
       "hash": "592de3b5f6cb77f8141044c7355584cd48709cc43c278c8ed15110eb0c1b7097"
     },
     {
+      "id": "shape-hash.shapes/Sparse",
+      "title": "a shape given as data, with empty texts, empty lists, false marks and noughts",
+      "ts": "shapeSyncHash(buildNodeShapeData(fromWire(Sparse), Sparse.id), Sparse.id)",
+      "canonical": "linked-shape-sync/5\n{\"data\":{\"closed\":b:false,\"deactivated\":b:false,\"properties\":[{\"__id\":\"https://linked.cm/shape/field-notes/Sparse.counts\",\"defaultValue\":n:0,\"displayRank\":n:0,\"label\":\"counts\",\"maxCount\":n:0,\"maxInclusive\":n:0,\"maxLength\":n:0,\"minCount\":n:0,\"minInclusive\":n:0,\"minLength\":n:0,\"order\":n:0,\"path\":{\"id\":\"https://example.org/field/counts\"},\"qualifiedMinCount\":n:0},{\"__id\":\"https://linked.cm/shape/field-notes/Sparse.lists\",\"in\":(),\"label\":\"lists\",\"languageIn\":{\"id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"},\"path\":{\"id\":\"https://example.org/field/lists\"}},{\"__id\":\"https://linked.cm/shape/field-notes/Sparse.marks\",\"deactivated\":b:false,\"defaultValue\":b:false,\"displayHidden\":b:false,\"hasValue\":b:false,\"label\":\"marks\",\"path\":{\"id\":\"https://example.org/field/marks\"},\"uniqueLang\":b:false},{\"__id\":\"https://linked.cm/shape/field-notes/Sparse.texts\",\"defaultValue\":\"\",\"hasValue\":\"\",\"in\":(\"\"),\"label\":\"texts\",\"languageIn\":{\"__id\":\"https://linked.cm/shape/field-notes/Sparse.texts.languageIn.0\",\"first\":\"\",\"rest\":{\"id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"},\"shape\":c:\"https://linked.cm/shape/core/List\"},\"message\":[\"\"],\"path\":{\"id\":\"https://example.org/field/texts\"},\"pattern\":\"(?:)\"}],\"targetClass\":{\"id\":\"https://example.org/field/Sparse\"}},\"iri\":\"https://linked.cm/shape/field-notes/Sparse\"}",
+      "hash": "67cf6e1d89358795a98911b07033f2dac8da1b85bebbb5f14cc4be4e5ce1b708"
+    },
+    {
       "id": "shape-hash.shapes/Patterns",
       "title": "patterns are hashed as `RegExp.source` writes them",
       "ts": "shapeSyncHash(buildNodeShapeData(Patterns.shape, Patterns.shape.id), Patterns.shape.id)",

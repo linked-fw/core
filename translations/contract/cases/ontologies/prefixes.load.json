@@ -135,6 +135,7 @@
         "ex": 1
       },
       "calls": [],
+      "untyped": true,
       "loaded": {},
       "error": {
         "message": "Prefix.load: the namespace of \"ex\" must be a non-empty IRI string."

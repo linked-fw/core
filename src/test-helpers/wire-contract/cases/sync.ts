@@ -6,7 +6,7 @@ import {PathNode} from '../../../shapes/PathNode';
 import {Shape} from '../../../shapes/Shape';
 import {buildNodeShapeData, syncShape, syncShapes} from '../../../shapes/syncShapes';
 import {Person} from '../../query-fixtures';
-import {Blank, Clash, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, SubTopic, Unsealed} from '../moreShapes';
+import {Blank, Clash, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Unsealed} from '../moreShapes';
 import {Article, Part, Route, Section, Topic} from '../shapes';
 import {allBuiltInShapes, createDataOf, fails, hashes, layerFixtures, feature, type LayerFeature, syncs, upToDate} from '../shapesLayer';
 
@@ -51,6 +51,9 @@ export const syncFeatures: LayerFeature[] = [
       ),
       hashes('Extended', 'the shape given as data', () => ({iri: Extended.id, data: buildNodeShapeData(fromWire(Extended), Extended.id)}), {
         ts: 'shapeSyncHash(buildNodeShapeData(fromWire(Extended), Extended.id), Extended.id)',
+      }),
+      hashes('Sparse', 'a shape given as data, with empty texts, empty lists, false marks and noughts', () => ({iri: Sparse.id, data: buildNodeShapeData(fromWire(Sparse), Sparse.id)}), {
+        ts: 'shapeSyncHash(buildNodeShapeData(fromWire(Sparse), Sparse.id), Sparse.id)',
       }),
       hashes('Patterns', 'patterns are hashed as `RegExp.source` writes them', () => createDataOf(cls(Patterns)), {
         ...only(Patterns),

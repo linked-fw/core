@@ -1,18 +1,18 @@
 # Cases of the `shapes` layer
 
-Generated from core by `npm run contract:update`; do not edit. 175 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 177 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`registry.lookup`](#registrylookup) Registered shapes: all of them, and one by its IRI (6)
 - [`registry.inheritance`](#registryinheritance) Super-shapes and sub-shapes (9)
 - [`registry.target-class`](#registrytarget-class) Target classes and the shapes for a class (8)
 - [`registry.properties`](#registryproperties) The properties of a shape (8)
 - [`registry.packages`](#registrypackages) Shapes by package (6)
-- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (22)
+- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (23)
 - [`turtle.options`](#turtleoptions) Several shapes, prefixes, and what is refused (18)
 - [`turtle.single-owner`](#turtlesingle-owner) The generated single-owner constraints as Turtle (6)
 - [`turtle.packages`](#turtlepackages) The shapes of a package as Turtle (5)
 - [`shape-hash.values`](#shape-hashvalues) The canonical text of create data, by kind of value (11)
-- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (30)
+- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (31)
 - [`shape-sync.data`](#shape-syncdata) What a sync writes for every fixture shape (11)
 - [`shape-sync.one`](#shape-syncone) Syncing one shape (8)
 - [`shape-sync.all`](#shape-syncall) Syncing every registered shape (7)
@@ -2015,6 +2015,86 @@ shapesToTurtle([fromWire(Extended)], {prefixes: {field: 'https://example.org/fie
 <https://linked.cm/shape/field-notes/Extended.xone.0>
   a rdf:List ;
   rdf:first <https://linked.cm/shape/field-notes/Section> ;
+  rdf:rest rdf:nil .
+```
+
+#### `turtle.shapes/Sparse`
+
+A shape given as data, with empty texts, empty lists, false marks and noughts.
+
+```ts
+shapesToTurtle([fromWire(Sparse)], {prefixes: {field: 'https://example.org/field/'}})
+```
+
+```turtle
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix field: <https://example.org/field/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://linked.cm/shape/field-notes/Sparse>
+  a sh:NodeShape ;
+  sh:closed "false"^^xsd:boolean ;
+  sh:deactivated "false"^^xsd:boolean ;
+  sh:property <https://linked.cm/shape/field-notes/Sparse.counts> ;
+  sh:property <https://linked.cm/shape/field-notes/Sparse.lists> ;
+  sh:property <https://linked.cm/shape/field-notes/Sparse.marks> ;
+  sh:property <https://linked.cm/shape/field-notes/Sparse.texts> ;
+  sh:targetClass field:Sparse .
+
+<https://linked.cm/shape/field-notes/Sparse.counts>
+  a sh:PropertyShape ;
+  rdfs:label "counts" ;
+  sh:defaultValue "0"^^xsd:integer ;
+  sh:maxCount "0"^^xsd:integer ;
+  sh:maxInclusive "0"^^xsd:integer ;
+  sh:maxLength "0"^^xsd:integer ;
+  sh:minCount "0"^^xsd:integer ;
+  sh:minInclusive "0"^^xsd:integer ;
+  sh:minLength "0"^^xsd:integer ;
+  sh:order "0"^^xsd:integer ;
+  sh:path field:counts ;
+  sh:qualifiedMinCount "0"^^xsd:integer ;
+  core:displayRank "0"^^xsd:integer .
+
+<https://linked.cm/shape/field-notes/Sparse.lists>
+  a sh:PropertyShape ;
+  rdfs:label "lists" ;
+  sh:in rdf:nil ;
+  sh:languageIn rdf:nil ;
+  sh:path field:lists .
+
+<https://linked.cm/shape/field-notes/Sparse.marks>
+  a sh:PropertyShape ;
+  rdfs:label "marks" ;
+  sh:deactivated "false"^^xsd:boolean ;
+  sh:defaultValue "false"^^xsd:boolean ;
+  sh:hasValue "false"^^xsd:boolean ;
+  sh:path field:marks ;
+  sh:uniqueLang "false"^^xsd:boolean ;
+  core:displayHidden "false"^^xsd:boolean .
+
+<https://linked.cm/shape/field-notes/Sparse.texts>
+  a sh:PropertyShape ;
+  rdfs:label "texts" ;
+  sh:defaultValue "" ;
+  sh:hasValue "" ;
+  sh:in <https://linked.cm/shape/field-notes/Sparse.texts.in.0> ;
+  sh:languageIn <https://linked.cm/shape/field-notes/Sparse.texts.languageIn.0> ;
+  sh:message "" ;
+  sh:path field:texts ;
+  sh:pattern "(?:)" .
+
+<https://linked.cm/shape/field-notes/Sparse.texts.in.0>
+  a rdf:List ;
+  rdf:first "" ;
+  rdf:rest rdf:nil .
+
+<https://linked.cm/shape/field-notes/Sparse.texts.languageIn.0>
+  a rdf:List ;
+  rdf:first "" ;
   rdf:rest rdf:nil .
 ```
 
@@ -5092,6 +5172,21 @@ linked-shape-sync/5
 ```
 
 SHA-256: `592de3b5f6cb77f8141044c7355584cd48709cc43c278c8ed15110eb0c1b7097`
+
+#### `shape-hash.shapes/Sparse`
+
+A shape given as data, with empty texts, empty lists, false marks and noughts.
+
+```ts
+shapeSyncHash(buildNodeShapeData(fromWire(Sparse), Sparse.id), Sparse.id)
+```
+
+```text
+linked-shape-sync/5
+{"data":{"closed":b:false,"deactivated":b:false,"properties":[{"__id":"https://linked.cm/shape/field-notes/Sparse.counts","defaultValue":n:0,"displayRank":n:0,"label":"counts","maxCount":n:0,"maxInclusive":n:0,"maxLength":n:0,"minCount":n:0,"minInclusive":n:0,"minLength":n:0,"order":n:0,"path":{"id":"https://example.org/field/counts"},"qualifiedMinCount":n:0},{"__id":"https://linked.cm/shape/field-notes/Sparse.lists","in":(),"label":"lists","languageIn":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"path":{"id":"https://example.org/field/lists"}},{"__id":"https://linked.cm/shape/field-notes/Sparse.marks","deactivated":b:false,"defaultValue":b:false,"displayHidden":b:false,"hasValue":b:false,"label":"marks","path":{"id":"https://example.org/field/marks"},"uniqueLang":b:false},{"__id":"https://linked.cm/shape/field-notes/Sparse.texts","defaultValue":"","hasValue":"","in":(""),"label":"texts","languageIn":{"__id":"https://linked.cm/shape/field-notes/Sparse.texts.languageIn.0","first":"","rest":{"id":"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"},"shape":c:"https://linked.cm/shape/core/List"},"message":[""],"path":{"id":"https://example.org/field/texts"},"pattern":"(?:)"}],"targetClass":{"id":"https://example.org/field/Sparse"}},"iri":"https://linked.cm/shape/field-notes/Sparse"}
+```
+
+SHA-256: `67cf6e1d89358795a98911b07033f2dac8da1b85bebbb5f14cc4be4e5ce1b708`
 
 #### `shape-hash.shapes/Patterns`
 

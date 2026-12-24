@@ -41,13 +41,10 @@ function describeVocabulary(file: string, module: object, usualPrefix: string | 
       terms.set(name, value.id);
     }
   }
-  const registration = getRegisteredOntologies().find(({packageName, namespace}) =>
-    packageName === '@_linked/core' && [...terms.values()].every((iri) => iri.startsWith(namespace)),
-  );
-  const namespace = registration?.namespace ?? (module as {_ontologyResource?: {id: string}})._ontologyResource?.id;
-  if (!namespace) throw new Error(`${file} states no namespace.`);
-  const outside = [...terms].filter(([, iri]) => !iri.startsWith(namespace));
-  if (outside.length > 0) throw new Error(`${file} has terms outside ${namespace}: ${outside.join(', ')}`);
+  // The IRI of the ontology itself is no namespace: that of OWL has no `#`. The terms tell.
+  const [namespace, ...others] = new Set([...terms.values()].map((iri) => iri.replace(/[^/#]*$/, '')));
+  if (!namespace || others.length > 0) throw new Error(`${file} has no single namespace: ${[namespace, ...others].join(', ')}`);
+  const registration = getRegisteredOntologies().find((one) => one.packageName === '@_linked/core' && one.namespace === namespace);
   return {
     name: registration?.name ?? file,
     namespace,
@@ -83,7 +80,8 @@ export interface PrefixCall {
   value: string;
 }
 
-export type OntologyCaseDefinition = {id: string; title: string; note?: string} & (
+/** `untyped`: only a language without types can write the call, so a library may leave the case out. */
+export type OntologyCaseDefinition = {id: string; title: string; note?: string; untyped?: true} & (
   | {names: string[]}
   | {register: {package: string; ontologies: unknown; withoutBase?: true}[]}
   | {prefixes: Record<string, unknown>; before?: PrefixMap; calls: PrefixCall[]}

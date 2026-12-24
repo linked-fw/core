@@ -342,7 +342,7 @@ One entry per `.minus` call, in call order:
 
 `having(name, condition)` gives the callback the field's expression: a key is its **plain path**, whatever it holds, since a group has one value: a multi-valued relation, `$type` or a relation with only a `class` is `{"friends":{"@id":…}}`, never `.some` and never with a cast to `Shape`. A key takes a literal or a node. An aggregate is itself, `.size()` is `["count",{"@path":…}]`. A second `having` is joined with `and`. `orderBy` replaces. (`group-by`)
 
-What cannot be grouped, checked on `.groupBy()`: see `group-by.refusals`. Every field needs a name; a key is a plain path (not computed, aggregated, filtered, nested or a list); every other field is an aggregate that reads nothing outside its aggregates; no `for`, `one`, `orderBy` or `preload` before it; no aggregate in `where`.
+What cannot be grouped, checked on `.groupBy()`: see `group-by.refusals`. Every field needs a name; a key is a plain path, of one step or several (`group-by/nested-key`), not computed, aggregated or filtered, no nested select and no list; every other field is an aggregate that reads nothing outside its aggregates; no `for`, `one`, `orderBy` or `preload` before it; no aggregate in `where`.
 
 ## 12. Count and ask
 
@@ -419,7 +419,7 @@ For each property given (looked up by label, own first; the rules are those of t
     - `$` is the very end, not before a last line end; with the flag `m`, `^` and `$` are also at each of those four line ends.
     - Without the flag `u` the pattern reads UTF-16 units, so an emoji is two; with it, code points.
     - In a class, `-` beside `\d`, `\w` or `\s` is a plain `-`: `[\d-x]`.
-    - The flag `i` compares by simple upper case; without `u`, a character outside ASCII never equals one inside it (the Kelvin sign is no `k`).
+    - The flag `i` without `u` compares the upper case of each character, where one character stays one, and a character outside ASCII never equals one inside it (the Kelvin sign is no `k`). With `u` it compares by simple case folding, and the Kelvin sign is a `k`.
   - **in**: the same literal, or the same node id
 - nested descriptions are checked against their own shape, to depth 10.
 
@@ -648,7 +648,7 @@ Writes registered shapes to a store as DSL-JSON. The store is anything with thre
 
 Any may fail; the sync passes the failure on and sends nothing more for that shape.
 
-**Writing a shape** is two envelopes, one after the other: the delete `{"v","op":"delete","shape":<NodeShape>,"mode":"ids","ids":[<iri>],"keepIncoming":true}` and the create of the data of section 21, with the generated shapes, and `shapeHash` as last key. The delete cascades over everything the shape owns, so a removed property needs nothing else; `keepIncoming` keeps the links of other shapes to it. (`shape-sync.data`)
+**Writing a shape** is two envelopes, one after the other: the delete `{"v","op":"delete","shape":<NodeShape>,"mode":"ids","ids":[<iri>],"keepIncoming":true}` and the create of the data of section 21, with `__id` (the IRI) as first key, the generated shapes, and `shapeHash` as last key. Neither `__id` of the shape nor `shapeHash` is in the text that is hashed; the IRI is, beside the data (section 23). The delete cascades over everything the shape owns, so a removed property needs nothing else; `keepIncoming` keeps the links of other shapes to it. (`shape-sync.data`)
 
 **Answer an empty read with `[]`.** The hash read also takes `null`; the read of the orphan sweep (below) fails on it in core. A library may take `null` for both.
 
@@ -658,10 +658,10 @@ Any may fail; the sync passes the failure on and sends nothing more for that sha
 
 **All shapes** (`shape-sync.all`) gives a list of tasks to run, one per shape, so an app can show progress or go on after a failure:
 
-1. Take the registered shapes in order: the built-in ones, and those of any package but `@_linked/core`. (The fixtures `Person`, `Pet`, … claim core's package and are left out.)
+1. Take the registered shapes in order: the built-in ones, and those of any package but `@_linked/core`. A shape registered as data only, or without a package, is left out. (The fixtures `Person`, `Pet`, … claim core's package and are left out.)
 2. Refuse when a shape has the IRI of a generated constraint of another one.
 3. Unless forced, the hash read for all of them.
-4. A task for each shape whose hash is not the stored one. Computing the hashes already refuses a shape that cannot be written, so nothing is written then; forced, only its own task fails.
+4. A task for each shape whose hash is not the stored one. Computing the hashes already refuses a shape whose data cannot be built (a path SHACL has no form for), so nothing is written then; forced, only its own task fails. The hash does not check the values: core sends the delete, and only then refuses to create a shape with, say, a fractional `order`, which leaves the store without that shape. Build and check the create before you send the delete.
 5. With `orphanScope` other than `none` (the default): a second read, `{"v","shape":<NodeShape>,"graphs":[<default graph>]}`, and a task for each row, in the order of the answer, that is neither one of the shapes nor a generated constraint of one. It sends a delete **without** `keepIncoming`. With `ownedNamespaces` only for IRIs whose namespace (up to the last `/` or `#`) is that of a synced shape that is not built in. (`shape-sync.orphans`)
 
 **The sweep deletes data, so say this in your documentation.** "Not registered" only means that this process did not load the shape. `all` is right only for the one writer of a store, with every shape loaded. `ownedNamespaces` protects other packages, not the rest of a package this process loaded in part. Neither may be a default.
@@ -669,3 +669,279 @@ Any may fail; the sync passes the failure on and sends nothing more for that sha
 With nothing but the built-in shapes registered, `all` deletes every other stored shape, and `ownedNamespaces` deletes none, as no namespace is owned (`shape-sync.orphans/owned-built-in-only`). A library should refuse `all` then. That is a safeguard for its users, not something core does, so no case shows the envelopes; `ownedNamespaces` is not refused.
 
 A case lists `registered` (the fixtures after the built-in shapes), `plan` (the exchanges before there are tasks) and `tasks`; for one shape everything is in one task. Whether your library gives tasks, a stream or runs them itself is free. The envelopes and their order, when the tasks run one by one, are not.
+
+## 25. Ontologies and prefixes
+
+`ontologies.json` holds what a library ships as constants, generated from core: `vocabularies` (name, namespace, `suggestedPrefix`, and each term as `name`, the constant in core, and `iri`), `graphs` (the portable graph names of section 15) and `reserved` (below). `registered: true` marks the one vocabulary core registers as an ontology with a data file, `core`. Only that one states its prefix in core; for the others the usual one is given. The namespace and the last part of an IRI make the IRI of every term. (The IRI of the ontology itself can differ: that of OWL has no `#`.) Spell the constants as your language does; the IRIs are what counts.
+
+**The name of a term that is no identifier** (`ontologies.names`), for generated constants, over code points:
+
+1. A character that cannot stand in an identifier (Unicode `ID_Start` for the first, digits aside, `ID_Continue` for the others) becomes `_`.
+2. A digit at the start gets a `_` before it.
+3. A reserved word gets a `_` after it.
+4. Two terms with one name are refused, never renamed.
+
+`reserved` are the words of JavaScript. Use those of your own language: rule 3 is then the same, the names need not be.
+
+**Registering** (`ontologies.register`): a package gives a list of ontologies, each with `name`, `namespace`, `terms`, and optionally `data` (files) and `suggestedPrefix`. All are checked before the first is registered:
+
+- a name is `[a-z0-9]+([-_][a-z0-9]+)*`, to the very end of the text, and once in a call;
+- a namespace is not empty;
+- a suggested prefix is `[A-Za-z]([A-Za-z0-9_.-]*[A-Za-z0-9_-])?`;
+- `data`, when given, holds at least one file.
+
+The registry is keyed by package and name. The same key again replaces the ontology in its place. A suggested prefix is a suggestion: it is never loaded into the prefix map.
+
+**The prefix map** (`prefixes.*`) belongs to the app. Loading a map replaces the one before; a wrong entry refuses it and the old one stays. A prefix is as above, or empty. A namespace is a text that is not empty.
+
+- **Is it a full IRI?** Yes when it contains `://`, or when what stands before the first `:` is `http`, `https`, `urn`, `mailto`, `did`, `file` or `data`, in any case.
+- **Expanding**: a full IRI stays. Else the first `:` ends the prefix, and an unknown prefix is refused with an error that names it. A text without `:` is refused as a prefix too. An unknown name never passes for an IRI.
+- **Compacting** takes the first namespace, in the order of the map, that the IRI starts with, not the longest. Of two prefixes for one namespace the last is used, at the place of the first. The rest must be empty or `[A-Za-z0-9_:]([A-Za-z0-9_:.-]*[A-Za-z0-9_:-])?`; otherwise there is no prefixed name, also when a longer namespace further on would fit (`prefixes.compact/overlap`).
+
+## 26. Results
+
+What a library makes of the JSON a store answers. The cases (`results.*`) hold the text of an answer and the value it stands for. The answers come from core: its SPARQL store on the data of `results-data.json`.
+
+Values that JSON does not tell apart are written with their datatype, `{"@type": "xsd:decimal", "@value": "4.5"}`: `xsd:integer` for every whole-number datatype, `xsd:decimal`, `xsd:double`, `xsd:dateTime` (an instant, in UTC, as ISO text) and `xsd:date` (`YYYY-MM-DD`). Texts, booleans, `null`, lists and rows are plain. Compare by value, in the types your library uses: `4.50` and `4.5` are one decimal.
+
+### Rows
+
+- A select gives a list of rows, and `[]` without a match. With `.for` or `.one` it gives one row, or `null`.
+- A row has the `id` of its node and the fields. The field that names the node itself is `id` too.
+- **The key of a field** is its name, else the label of the last step of its path. A computed field without a name is `expr`, a `.size()` without one has the label of its property. Core loses the name of a sub-select and of a filtered relation, and answers under the label of the property; of a name with a dot it keeps the part after the last one (`results.labels`). Read the key core writes; a library that gives results under names of its own may still offer the one from the query.
+- **A path** gives rows in rows: `bestFriend.name` is `{"bestFriend": {"id", "name"}}`, and through a multi-valued property a list of such rows. A sub-select has the same form. A field and a path over the same relation give one key, with the rows.
+- **A relation** that is selected itself is `{"id"}`, or a list of them.
+- **No value** is `null` for a single value and `[]` for a multi-valued one. A filtered text that does not match is `null`.
+- An ordered list keeps its order and its repeats.
+- Grouped rows have no `id`: the keys and the aggregates, by name. A node as key is `{"id"}`.
+- **Order counts** for rows of a sorted select and for ordered lists. The order of all other rows and values, and that of the keys of a row, is not part of an answer.
+
+### What JSON loses
+
+| In the answer | It may have been | Restored by |
+| --- | --- | --- |
+| a number | integer, decimal or double | the `datatype` of the property |
+| a whole number above 2^53 | another one: core reads numbers as doubles before it writes them | nothing. Exact up to 9007199254740991 |
+| a decimal | one with more than about 17 digits | nothing |
+| `null` for a number | no value, or NaN or infinity | nothing |
+| `{"__dt": "…"}` | `xsd:date` or `xsd:dateTime` | the `datatype`: for a date take the day of the UTC instant |
+| the offset of a dateTime | `+02:00` | nothing: the instant is right, the offset is gone |
+| a text | a text with a language, a time (`xsd:time`), an IRI in a property that also takes texts | the `datatype` where there is one |
+| `null` | no value, or a field a filter emptied | nothing |
+
+A computed value has no property, so no declared datatype. Give it the type its function has (`YEAR` an integer, `CONTAINS` a boolean, `/` a decimal or double), or a plain number.
+
+**Dates.** The JSON of the data server has `{"__dt": "<ISO text>"}` for a date, not a text. The code that writes it is `sendJson` in `lib/esm/shapes/LinkedServer.js` of `@_linked/server` 4.0.2 (line 2276): `let jsonObject = JSONWriter.toJsObject(obj); res.json(jsonObject);`. `JSONWriter.toJsObject` is in `lib/esm/utils/JSONWriter.js` of `@_linked/server-utils` 2.1.1: `if (object instanceof Date) { return { __dt: object.toISOString() }; }`. Its counterpart is `lib/esm/utils/JSONParser.js` in the same package (line 83): an object with `__dt` becomes `new Date(object.__dt)`. A server that writes a date with a plain `JSON.stringify` gives the ISO text alone; read that as well (`results.lenient`).
+
+### What a library does with a wrong answer
+
+Core hands an answer on as it is. A typed library cannot, so two groups of cases state a rule of the libraries and not of core; they are marked `authored`:
+
+- `results.lenient`: a date as text, a key nobody asked for (ignored), a key that is missing (no value).
+- `results.misfits`: an answer that does not fit is an error that names the field in `misfit`, also in a nested row. Never convert, truncate or drop it silently.
+
+### Count, ask, writes
+
+- A count is a whole number from 0, an ask a boolean; anything else is refused (section 27).
+- **Create** answers the new row: its `id`, then the fields as they were given, nested nodes with their ids.
+- **Update and upsert** answer `{"id"}` with the fields that were given, as they were given: the values of the caller and not a new read. A field that was cleared is `null`; a computed one is `null`, since the new value is not read. A replaced list answers the new list. A change with `add` and `remove` answers `null` (core's README and types speak of `updatedTo`, `added` and `removed`; nothing writes them). The same answer comes for a node that is not there. An update of every node or with a condition answers `{"id": ""}`.
+- **Delete** answers `{"deleted": [{"id"}…], "count"}` with the ids that were asked for, whether or not they existed. A delete of every node or with a condition answers `{"deleted": [], "count": 0}`, whatever it deleted.
+
+So a write answer is an echo: say in your documentation that only a read tells what is in the store.
+
+## 27. Routing and transactions
+
+A library has a registry of stores: a default one, and stores for certain shapes. A store takes each query through one operation per kind (`readQuery`, `createQuery`, `updateQuery`, `deleteQuery`, `graphQuery`), lists in `supports` what else it can do, and may hold transactions.
+
+**The store of a query** is that of its shape (`routing.shapes`): the store the shape was given, else that of the nearest superclass that was given one, else the default. The last call for a shape counts. A shape can lose its store again; its subclasses keep theirs. The shapes of relations in the query do not matter: a query goes to one store. Without a store it is refused. A query sent to a named store goes there, whatever its shape. A read of nobody (section 7) is not sent and has its empty answer. An error of the store reaches the caller.
+
+**All stores** are the default one first, then the others in the order their shapes were given, each once.
+
+**Without a shape** (`routing.shapeless`):
+
+- An ask goes to all stores one after the other, until one says yes. An error ends it: it is not a no.
+- A delete goes to the only store there is. With several it is refused, unless it names one.
+- Triples and terms go to all stores one after the other. Triples are joined, up to `limit`; terms are given once each, in the order of the question, and no store is asked once all are found. With a record class they go to the store of that class of graphs. (`routing.triples`)
+- A whole-graph query goes to the store of the shape of its record class, else to the default one. A store without `graphQuery` refuses with `unsupported-query-kind`. (`routing.graphs`)
+
+**Before anything is sent**, a query that needs what the store does not list in `supports` is refused, and for a query to several stores each must list it: `groupBy`, `min`, `max`, `shapelessDelete`, `triples`, `triplesPattern`, `triplesTerms`, `transactions` (`routing.features`). `ask` is the exception: a store without it gets the select `{…,"limit":1}` of the same subject or condition, and a row in the answer is a yes; an ask without a shape has no such select and is refused (`routing.ask`).
+
+**Answers are checked**: a count that is no whole number from 0, or an ask that is no boolean, is refused, never converted. A `0` for "could not be reached" would pass for data. (`routing.count`, `routing.ask`)
+
+**Transactions** (`routing.transactions`):
+
+1. Beginning sends nothing. The first query for a store begins one there and takes its id; that query and the following for the store carry it as `txId`. An answer without an id is an error.
+2. Commit goes to the stores in the order they were reached, rollback to all. Without queries neither sends anything.
+3. A query that fails rolls back every store and ends the transaction. So does one that is refused for what its store does not list, or for want of a store. After that, queries and commit are refused with the first error in the message; a rollback does nothing.
+4. Four things are refused and leave it open: a query with a `txId` of its own, triples or terms, a whole-graph query, and a transaction within the transaction.
+5. When a commit fails, that store and the ones after it are rolled back. Those before it keep their writes: the state is then `failed` and the error says which committed. When none had, it is `rolledBack`.
+6. A store that cannot roll back is reported, not thrown.
+7. A store without `transactions` runs the queries at once, without `txId`: warn, once for each store. Warn also when a transaction reaches a second store, for the stores together are not atomic.
+8. Without a shape a query needs exactly one store.
+9. A function to run in a transaction: commit when it returns, roll back when it throws. When it returns although a query failed, raise that; when it ended the transaction itself, do nothing.
+
+The routes of shapes to graphs within a store (`{graph: …}` in core) are not covered: they act when a store writes its own query language.
+
+## 28. The store of a data server
+
+What the published `RemoteDataset` sends and makes of each answer (`store.*`; `store.json` names the exact file). A library with a store like it works with every server of `@_linked/server`.
+
+**The request.** `POST {url}/call/@_linked/server/<method>` with the body `{"args":[…]}` in UTF-8, `Content-Type: application/json` and `Accept: application/json`. With a token also `Authorization: Bearer <token>`.
+
+| Method | `args` | Answer |
+| --- | --- | --- |
+| `ping` | none | an object; `supports` may list `transactions` |
+| `readQuery` | a select, count or ask | section 26 |
+| `createQuery`, `updateQuery`, `deleteQuery` | that write; an upsert goes to `updateQuery` | section 26 |
+| `graphQuery` | the envelope of section 17 | `{"graph", "changed"}` |
+| `beginTransaction` | none | an id, as text |
+| `commit`, `rollback` | the id | nothing |
+
+- **Url and token**: white space around both is dropped, and so are slashes at the end of the url. Without a url nothing is sent: that is an "unreachable" error with status 0. An empty token is none.
+- **Nothing is sent twice.** A write that got no answer may have been carried out.
+- **A redirect is not followed**: the token belongs to this server and to no other. A 3xx is an ordinary error.
+- **`supports`** is `ask`, and `transactions` once a `ping` listed them; nothing else is taken from that list. Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the published store may expand them itself from the graph registry, which is an optimisation.
+- **`init`** sends `ping` and gives its object. A success is remembered, a failure is not, and two calls at once make one request. An answer of 200 that is no object counts as an empty one.
+
+**The answer**, in this order:
+
+| Answer | Outcome |
+| --- | --- |
+| none (no connection, cut off) | unreachable, status 0 |
+| 2xx with JSON, whatever its `Content-Type` | the value; `null` is a value |
+| 2xx, empty | no value |
+| 2xx, no JSON | an error |
+| `ping` with 2xx and no JSON, or empty | unreachable |
+| 401 or 403 | unauthorized |
+| `ping` with 404, 501, 502, 503 or 504, or another status without JSON | unreachable |
+| any other status | an error |
+
+These are three kinds of error: `RemoteDatasetError` and, below it, `…UnreachableError` and `…UnauthorizedError`. Each has the url, the status, and the `code` of a body `{"error": "…", "code": "…"}`. The message names the method, status, code, and `error`, else the text of the body, else the status text. HTTP/2 has no status text, so do not count on it. Never put the token in a message.
+
+**Whole-graph queries**: a failure with the code `unsupported-query-kind`, `graph-not-registered`, `graph-name-read-only` or `graph-exists` is a refusal of the graph query with that code. So is 404 or 501 without any code, as `unsupported-query-kind`: a server that does not know the method. (`store.graphs`)
+
+**The user** (`store.user-token`): a server that queries for a signed-in user adds `x-linked-user-token` and `DPoP`, both from a hook of the app, asked anew for every request since a proof is good for one. Not outside a request of a user, not when `forwardUserToken` is `false`, not when either is missing. When the hook fails, the query goes without them, with one warning. In a library this is a function that adds headers.
+
+**The server** (`lib/esm/backend.js`, `utils/queryPlane.js`, `utils/serverTransactions.js` of the same package). Failures are `{"error", "code"?}`:
+
+| Status | For |
+| --- | --- |
+| 400 | an envelope that does not decode or belongs to another method; triples and terms; a context reference (`@ctx`); a delete with `keepIncoming`; a graph query with a `txId`; `graph-name-read-only`, `graph-not-routed` |
+| 401 | no or a wrong token |
+| 403 | `transaction-not-yours` |
+| 409 | `transaction-unknown` (also an expired one), `graph-exists`, `graph-not-registered` |
+| 500 | anything unexpected, without its message |
+| 501 | `transactions-unsupported`, `unsupported-query-kind` |
+
+Two consequences. A delete with `keepIncoming` is refused, so the shape sync of section 24 cannot replace a shape through such a server; the syncs of sections 31 and 32 write whole graphs instead. And since the store lists neither `groupBy`, `min`, `max` nor `shapelessDelete`, those are always refused before they are sent.
+
+`server/` holds a server for tests that speaks this protocol.
+
+## 29. The file that names the stores
+
+`linked.backend.datasets.json`:
+
+```json
+{"datasets": {"main": {"store": "@_linked/server/shapes/quadstores/RemoteDataset", "config": {"url": "${DATA_URL}", "token": "${DATA_TOKEN:-}"}}}}
+```
+
+`parseDatasetsConfig` takes the JSON and the environment (`config.*`), and works in this order:
+
+1. What is no object is refused.
+2. At every depth, a key that starts with `_` is a comment and is dropped with all below it. In every other text, `${NAME}` becomes the variable and `${NAME:-default}` the default when the variable is not set or empty. `NAME` is `[A-Z0-9_]+`; the default is anything but `}`, and may be empty. What does not look like that stays. A value is not read again, and keys are not read. A variable that is not set or empty, without a default, is refused by name.
+3. `datasets` must be an object, each entry an object with a text `store` that is not empty, and `config`, when given, an object; without it, it becomes `{}`. The first wrong entry is named.
+
+Other sections and other keys stay. `config` belongs to the store: any JSON passes. (Core lets `"config": null` through; a library may refuse it.)
+
+**Making the stores** has no cases, since it depends on the language. In core `store` is a module to import. In a library it is a name: it maps `@_linked/server/shapes/quadstores/RemoteDataset` to its own store of section 28, and offers a way to register others in code. An unknown name is refused with the entry and the name in the message, and an error of a store gets the name of its entry. Do not load code by the name in the file: whoever can write the file would run code. Warn about `graphs` in an entry, and about `ontologyGraph` or `shapeGraph` in a `config`: nothing reads them there.
+
+**Where ontologies and shapes go** (`config.graph-targets`) is one setting of the process, from `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`:
+
+| Value | Meaning |
+| --- | --- |
+| not set, empty, `package` | a graph for each package |
+| `default` | the default graph |
+| an absolute IRI | one shared graph |
+
+Refused are: another word, an IRI with a character that cannot stand in `<…>`, a portable graph name, a name that starts with `urn:x-arq:`, the name of a package's own graph (`…/pkg/<slug>/graph/ontology` or `/shapes`), and one shared graph for both.
+
+## 30. Reading Turtle
+
+**What needs it.** Only the ontology sync, and in it only two things: the body of an ontology graph, which is sent as N-Triples (section 31), and the class hierarchy a library may keep in memory (`subClassOf` in the cases). Everything else works on the text of the files: the hash is over their bytes, so an unchanged ontology needs no reader. Shapes never need one: a library writes that Turtle itself (section 22).
+
+**What the data files use** is the feature `turtle.data`: `@prefix`, prefixed names and full IRIs, a name that is only a prefix (`ex:`), `a`, `;` and `,` (also a `;` too many), texts in `"…"` and `"""…"""` with escapes, `@language`, `^^` datatypes, numbers and booleans, comments, CR LF. Core's own file, `data/core.ttl`, uses less: no comments and no numbers. Nodes without a name (`[…]`, `(…)`, `_:x`; `turtle.blank-nodes`) are common in OWL. `turtle.other` is the rest of Turtle. With a complete parser of your platform, use that. A reader of your own must do `turtle.data` and `turtle.blank-nodes`, and refuse with an error what it does not know. Never skip it: a skipped triple is lost in the store.
+
+The rules:
+
+- Several files make one graph, in their order; a triple that is there twice counts once. Each file has its own prefixes and its own labels: `_:x` in two files is two nodes.
+- The result is N-Triples, one triple on a line, in the order of the text. IRIs are written out, texts escape `\`, `"`, line ends and tabs as the cases show, the language is in small letters, and `xsd:string` is left out.
+- Numbers keep their spelling: `-1.50` is `"-1.50"^^xsd:decimal`.
+- Labels of nodes without a name are free, but may not clash between files. The cases number them in the order of the text; do the same before you compare.
+- A file that is no Turtle is refused, and the whole package with it.
+
+The bytes of this text are part of the envelopes of section 31. A library whose parser gives the triples in another order writes the same graph, but not the same bytes; compare as a set of lines then, and say so.
+
+## 31. Syncing ontologies
+
+Writes the data files of registered packages to a store as whole graphs, each only when its hash changed. The cases (`ontology-sync.*`) hold the registrations with their files, the state of the store, the options, and each envelope in order with its answer.
+
+**The hash of a package** is the SHA-256, in lowercase hex, of `linked-ontology-sync/2\n` and the texts of its files, in the order of registration, joined with `\n`.
+
+**A run**, with a graph for each package:
+
+1. Read the files of all registered packages. One that cannot be read or parsed gives a warning; the package counts as `skipped` and its graph stays.
+2. Send the select of all `OntologyGraph` records (`package`, `contentHash`, `packageHashes`) and that of `OntologySync` (`ontologyHash`). Data another mode left there is reported in one warning, never moved or deleted.
+3. For each package with data, sorted by name (those of `packages`, when given): its graph is `{package IRI}/graph/ontology`. The same hash on the record means nothing to do, unless `force`.
+4. Before the first write, try what the store infers from (below).
+5. With a record, send `graph_replace` with the new `sources` and hash; without one, `graph_create` with `package` and `sources`. The content is `application/n-triples` (section 30). `sources` are the files without a leading `./` or `../`.
+6. With `orphanScope: 'all'`, and no `packages`: drop the graphs whose record names a package that is not registered, sorted by IRI. Never a shared graph.
+
+When a create answers `graph-exists`, send a replace; when that answers `graph-not-registered`, the graph holds data without a record: drop it as a `NamedGraph` and create it again. Any other failure ends the run. The answer is `written`, `skipped` and `pruned`, each sorted, and `target`. **The orphan sweep deletes data**; what section 24 says about it holds here too.
+
+**One shared graph** holds every package. Its hash is that of `linked-ontology-shared/1\n` and a line `{package} {hash}` for each package, sorted by name and joined with `\n`; the lines are kept as `packageHashes`, `sources` are `{package}/{file}`. One change rebuilds all of it, in the order of the names. `packages` only limits what is reported. When one package cannot be read nothing is written, for a rebuild would drop its terms.
+
+**The default graph** needs `replaceDefaultGraphTerms`, an operation of a SPARQL store that has no envelope. So a library that reaches its store with envelopes refuses this mode, as core does for such a store (`ontology-sync.default`). A store without graph queries is refused in the other two.
+
+**What the store infers from** (`ontology-sync.probe`): the ontologies are of use only when the store finds instances of subclasses through these graphs. Core tries it once per store, before the first write, and again after a failure:
+
+1. Read the `OntologyGraph` records with `modified`, and remove trials of `@_linked/inference-probe` older than five minutes.
+2. Create two graphs under `{data root}/graph/import/` and add a subclass in the default graph, all with names that contain a random token.
+3. Ask for an instance of the subclass from the graph; if there is none, for that from the default graph. Both asks read the graph with the instances.
+4. Remove everything again, also after a failure.
+
+The outcome changes no write, only whether there is a warning. In the cases the token stands as `{token}`: put any lowercase letters and digits there, the same throughout one run. A library may leave the trial out as an option, but not by default.
+
+## 32. Syncing shapes as graphs
+
+The same for shapes (`shape-graphs.*`): the Turtle of section 22 instead of the envelopes of section 24. It works through a data server, which section 24 does not.
+
+- **The graph of a package** is `{base}pkg/{slug}/graph/shapes`, its record a `ShapesGraph` with `package` and the source `data/shapes.ttl`. The content is the `text/turtle` of the package's shapes. The hash is that of `linked-shape-graph/1\n` and that text. Packages go in the order of registration.
+- **The graph of the app** (`appShapes`, with a graph name and optionally a package) holds the shapes made for `contains` (section 21), which depend on everything that is registered. The built-in shapes have such properties as well, so the graph is never empty in practice. Without `appShapes` those shapes are not written.
+- **Then the clean-up**: the hash read of section 24 for the shapes of these packages in the default graph, and for each row, sorted by IRI, a delete with `keepIncoming`. The graphs hold them now.
+- **`orphanScope: 'all'`** as in section 31; never the graph of the app.
+- **One shared graph**: the texts of the packages, sorted by name, and the shapes made for `contains` last, joined with `\n`. The hash is that of `linked-shape-graph-shared/1\n` and the lines `{package} {hash}`, then an empty line and the hash of those last shapes. `packages` names all the graph is to hold: a package left out leaves the graph. There is no clean-up, only a warning.
+- **The default graph** is the sync of section 24. It is also the way out when the store has no graph queries, or refuses the first with `unsupported-query-kind`; the answer then has `fallback`.
+- A graph that exists without a record is an error here for the graph of a package; the shared graph is replaced as in section 31.
+
+**Along the routing** (`routed-sync.*`): both syncs can run once for each store that should hold something.
+
+| Graph | Goes to |
+| --- | --- |
+| the shapes of a package | the stores of its shapes, and that of `NodeShape` and `PropertyShape` |
+| an ontology | the stores of its package's shapes, of each shape whose target class lies in one of its namespaces, and of the shapes that describe terms (target class `rdfs:Class`, `owl:Class`, `owl:Restriction`, `rdf:Property` and the three kinds of `owl:…Property`); without such shapes the default store |
+| the shapes made for `contains` | the stores of the shapes that own through such a property, their subclasses included, and that of `NodeShape` |
+
+The stores are run in the order of section 27, without a default store none is. One that fails is listed in `failed`, and the others go on. Then, with a graph for each package and unless `prune` is `false`, the records of every store are read again: the graph of a registered package that no longer goes to a store is dropped in the default store (`pruned`). In another store it stays and is reported (`leftovers`), since another app may use it there.
+
+## 33. Shape catalogs
+
+The registry holds one shape for an IRI. A host that serves several projects, or several versions of one, needs the same IRI with different properties side by side, so a query can work on a catalog instead (`catalogs.*`):
+
+- **A catalog** is made once from shapes as data (section 21) and never changes. It holds those and core's built-in shapes. The built-in ones always come from the library: a given shape with such an IRI is ignored. Of two with one IRI the last counts.
+- **It replaces the registry, whole.** A shape that is registered but not in the catalog is unknown in it; there is no falling back. Where both have an IRI, the catalog's properties count. Superclasses and the shapes of relations are looked up in the catalog too.
+- **A query keeps the catalog it was made in**, whatever is active when it is changed, written or sent. Scopes can stand in scopes, the innermost counts, and one can name the registry. A scope ends with an error as well.
+- **Nothing is registered within a catalog**; that is refused. The syncs read the registry and refuse to run in one.
+- **The JSON names no catalog**, only IRIs. Who reads an envelope says which catalog to use, or the registry; else the active one is taken.
+- **Routing** looks up the store in the catalog and calls it outside. A catalog holds data and no classes, so only core's built-in shapes have a store of their own there. A shape of a catalog goes to the default store, even when a registered shape has its IRI (`catalogs.routing`).
+
+How a catalog is chosen is up to the language: a scope, an argument, or a method of the catalog that starts a query. A scope must belong to the running thread **and** the running asynchronous task: a catalog that shows up in another request reads the wrong project's data. Core's scope is synchronous for that reason: what follows a wait is outside. Passing the catalog as a value is safest.

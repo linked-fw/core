@@ -16,7 +16,7 @@ import {Shape} from '../../shapes/Shape';
 import {addNodeShapeToShapeClass} from '../../utils/ShapeClass';
 import {Dog, Employee, Metric, PathNode, Person, Pet} from '../query-fixtures';
 import {dslCaseFiles, shapesCaseFiles} from './cases/index';
-import {Extended, moreShapes, separateShapes} from './moreShapes';
+import {Extended, Sparse, moreShapes, separateShapes} from './moreShapes';
 import {catalogFeatures} from './cases/catalogs';
 import {configFeatures} from './cases/config';
 import {graphSyncFeatures} from './cases/graphSync';
@@ -130,7 +130,7 @@ function shapesLayerDocument(): unknown {
       ...allBuiltInShapes.filter((cls) => !inShapesDocument.has(cls)).map((cls) => describeShape(cls)),
       ...[...moreShapes, ...separateShapes].map((cls) => describeShape(cls, sources)),
     ],
-    data: [Extended],
+    data: [Extended, Sparse],
   };
 }
 

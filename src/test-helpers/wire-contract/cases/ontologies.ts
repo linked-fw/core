@@ -22,6 +22,8 @@ const EX = {ex: 'https://example.org/'};
 const load = (id: string, title: string, prefixes: Record<string, unknown>, calls: PrefixCall[] = [], before?: Record<string, string>): OntologyCaseDefinition =>
   ({id, title, ...(before && {before}), prefixes, calls});
 
+const untyped = (definition: OntologyCaseDefinition): OntologyCaseDefinition => ({...definition, untyped: true});
+
 export const ontologyFeatures: DataFeature<OntologyCaseDefinition>[] = [
   dataFeature('ontologies.names', 'The name of a term that is no identifier', [
     names('plain', 'an identifier stays', 'Person', 'worksFor', '_hidden'),
@@ -51,8 +53,8 @@ export const ontologyFeatures: DataFeature<OntologyCaseDefinition>[] = [
       id: 'two-packages', title: 'two packages may use one name',
       register: [{package: '@example/two-a', ontologies: [birds]}, {package: '@example/two-b', ontologies: [birds]}],
     },
-    register('no-list', 'no list', birds),
-    register('no-name', 'no name', [{...birds, name: undefined}]),
+    untyped(register('no-list', 'no list', birds)),
+    untyped(register('no-name', 'no name', [{...birds, name: undefined}])),
     register('name-capital', 'a capital in the name', [{...birds, name: 'Birds'}]),
     register('name-double-hyphen', 'two hyphens in a row', [{...birds, name: 'my--birds'}]),
     register('name-newline', 'a line end after the name', [{...birds, name: 'birds\n'}]),
@@ -62,11 +64,11 @@ export const ontologyFeatures: DataFeature<OntologyCaseDefinition>[] = [
     register('prefix-empty', 'an empty suggested prefix', [{...birds, suggestedPrefix: ''}]),
     register('prefix-dot', 'a suggested prefix that ends in a dot', [{...birds, suggestedPrefix: 'b.'}]),
     register('data-empty', 'an empty list of data files', [{...birds, data: []}]),
-    register('data-text', 'data that is no list', [{...birds, data: 'birds.ttl'}]),
-    register('data-without-base', 'data files without the place they are relative to', [{...birds, data: ['birds.ttl']}], {
+    untyped(register('data-text', 'data that is no list', [{...birds, data: 'birds.ttl'}])),
+    untyped(register('data-without-base', 'data files without the place they are relative to', [{...birds, data: ['birds.ttl']}], {
       withoutBase: true,
       note: 'A language that knows the place itself (a resource of the package) has no such case.',
-    }),
+    })),
     register('second-wrong', 'one wrong ontology: none of the call is registered', [birds, {name: 'trees', namespace: ''}]),
   ]),
   dataFeature('prefixes.load', 'The prefix map', [
@@ -77,7 +79,7 @@ export const ontologyFeatures: DataFeature<OntologyCaseDefinition>[] = [
     load('underscore', 'a prefix that starts with `_`', {_a: 'https://example.org/'}),
     load('ends-with-dot', 'a prefix that ends in a dot', {'a.': 'https://example.org/'}),
     load('empty-namespace', 'an empty namespace', {ex: ''}),
-    load('namespace-number', 'a namespace that is no text', {ex: 1}),
+    untyped(load('namespace-number', 'a namespace that is no text', {ex: 1})),
   ]),
   dataFeature('prefixes.expand', 'From a prefixed name to an IRI', [
     load('expands', 'a prefixed name', EX, toFull('ex:Person', 'ex:', 'ex:a/b#c')),

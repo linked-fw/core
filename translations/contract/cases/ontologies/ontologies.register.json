@@ -342,6 +342,7 @@
           }
         }
       ],
+      "untyped": true,
       "registered": [],
       "suggested": [],
       "error": {
@@ -371,6 +372,7 @@
           ]
         }
       ],
+      "untyped": true,
       "registered": [],
       "suggested": [],
       "error": {
@@ -686,6 +688,7 @@
           ]
         }
       ],
+      "untyped": true,
       "registered": [],
       "suggested": [],
       "error": {
@@ -720,6 +723,7 @@
           "withoutBase": true
         }
       ],
+      "untyped": true,
       "registered": [],
       "suggested": [],
       "error": {
