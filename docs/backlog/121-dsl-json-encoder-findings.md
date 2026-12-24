@@ -154,3 +154,8 @@ Every query of the layer `dsl` ran once on `SparqlDataset` over `oxigraph`; `src
 85. **A property without a value changes the outcome of `not` and `every`.** `not(name = 'Moa' and hobby = 'Go')` leaves out a person without a hobby, though the name alone already makes it true (`where.logic/not-and`, `fixtures.queries/where-expr-not`); `where.logic/not-or` leaves the same person out. `InMemoryDataset` finds them in all three. And `every` counts a member without the property as fitting: `friends.every(isRealPerson = true)` and `friends.every(isRealPerson = false)` both hold for the same person.
 86. **A delete of all nodes of a shape leaves them in lists.** `references` still names a deleted person after `delete/all`; `InMemoryDataset` takes them out.
 87. **The path `rdf:rest*` of a list is written with the prefixes of the moment the module loads** (`REST_STAR` in `src/sparql/irToAlgebra.ts`). When a map with `rdf` is loaded before core and another without it later, every select of a list property is invalid SPARQL.
+
+Found while the rules for libraries were written:
+
+88. **An empty 200 passes for an answer.** `RemoteDataset` resolves `undefined`, so a select through it looks like no match (`store.answers/empty`), and a commit like a success.
+89. **A commit whose answer got lost is reported as `rolledBack`** (`src/utils/Transaction.ts`), also after a 502 or 504 of a gateway, though the server may have committed.

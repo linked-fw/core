@@ -774,7 +774,7 @@ A library has a registry of stores: a default one, and stores for certain shapes
 2. Commit goes to the stores in the order they were reached, rollback to all. Without queries neither sends anything.
 3. A query that fails rolls back every store and ends the transaction. So does one that is refused for what its store does not list, or for want of a store. After that, queries and commit are refused with the first error in the message; a rollback does nothing.
 4. Four things are refused and leave it open: a query with a `txId` of its own, triples or terms, a whole-graph query, and a transaction within the transaction.
-5. When a commit fails, that store and the ones after it are rolled back. Those before it keep their writes: the state is then `failed` and the error says which committed. When none had, it is `rolledBack`.
+5. When a commit fails, that store and the ones after it are rolled back. Those before it keep their writes: the state is then `failed` and the error says which committed. When none had, it is `rolledBack`. **A rule for libraries**: a commit without an answer of the server itself (none, one that breaks off, 502, 504, or a 200 that is not its JSON) has an unknown outcome, since the server may have committed. Say `unknown` then, never `rolledBack`, which is what core says; with earlier stores committed it is `failed`, and the error names the store whose outcome is unknown. Any other error answer is a refusal, as above. (`library` in `store.transactions`)
 6. A store that cannot roll back is reported, not thrown.
 7. A store without `transactions` runs the queries at once, without `txId`: warn, once for each store. Warn also when a transaction reaches a second store, for the stores together are not atomic.
 8. Without a shape a query needs exactly one store.
@@ -807,10 +807,10 @@ What the published `RemoteDataset` sends and makes of each answer (`store.*`; `s
 
 | Answer | Outcome |
 | --- | --- |
-| none (no connection, cut off) | unreachable, status 0 |
+| none (no connection, cut off, also within the headers) | unreachable, status 0 |
 | one that breaks off in its body, whatever its status | unreachable, status 0 (`store.answers/cut-off`) |
 | 2xx with JSON, whatever its `Content-Type` | the value, with each `{"__dt"}` in it as a date (section 26); `null` is a value |
-| 2xx, empty | no value |
+| 2xx, empty | an error for a read, since only `null` is no match, and for a commit an unknown outcome (section 27); no value for the rest. Core gives no value for a read too, a rule for libraries (`store.answers/empty`) |
 | 2xx, no JSON | an error |
 | `ping` with 2xx and no JSON, or empty | unreachable |
 | 401 or 403 | unauthorized |

@@ -49,6 +49,7 @@
         {
           "call": "query",
           "query": "select.fields/literal",
+          "library": "error",
           "exchanges": [
             {
               "request": {
@@ -59,6 +60,35 @@
                   "accept": "application/json"
                 },
                 "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "nothing": true
+        },
+        {
+          "call": "query",
+          "query": "ask/by-id",
+          "library": "error",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -101,7 +131,8 @@
           ],
           "nothing": true
         }
-      ]
+      ],
+      "note": "Core gives nothing for the reads, which looks like no match. A library fails: only `null` is no match."
     },
     {
       "id": "store.answers/no-json",
@@ -977,6 +1008,75 @@
         }
       ],
       "note": "The server has read the request, so it may have carried it out. Many HTTP clients send again on a connection they reused; turn that off."
+    },
+    {
+      "id": "store.answers/closed-in-headers",
+      "title": "the connection is cut within the headers of the answer",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": "closed-in-headers"
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "messageStart": "RemoteDataset: cannot reach the data server at {base} (readQuery)",
+            "url": "{base}",
+            "status": 0
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": "closed-in-headers"
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
+            "url": "{base}",
+            "status": 0
+          }
+        }
+      ]
     },
     {
       "id": "store.answers/cut-off",

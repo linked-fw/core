@@ -30,8 +30,8 @@ export const STORE_SUPPORTS = {always: ['ask', 'groupBy', 'min', 'max'], whenLis
 /** The headers the cases state. One that is not in a request must not be sent. */
 export const STATED_HEADERS = ['content-type', 'accept', 'authorization', 'x-linked-user-token', 'dpop'];
 
-/** What the server does with a request: an answer, `cut` when the connection ends after this much of the body, or `'closed'`, a connection cut before one. */
-export type Answer = {status: number; headers?: Record<string, string>; body?: string; cut?: true} | 'closed';
+/** What the server does with a request: an answer, `cut` when the connection ends after this much of the body, `'closed'`, a connection cut before one, or `'closed-in-headers'`, cut after the status and a part of the headers. */
+export type Answer = {status: number; headers?: Record<string, string>; body?: string; cut?: true} | 'closed' | 'closed-in-headers';
 
 export interface StoreStep {
   call: 'init' | 'query' | 'beginTransaction' | 'commit' | 'rollback';
@@ -42,6 +42,11 @@ export interface StoreStep {
   together?: number;
   /** The request comes on the connection of the step before. */
   reused?: true;
+  /**
+   * A rule for libraries: the call fails, though core gives a value (`error`); after a commit, what the transaction
+   * says of the store (`rolledBack`, or `unknown` where core says otherwise).
+   */
+  library?: 'error' | 'rolledBack' | 'unknown';
   answers: Answer[];
 }
 
@@ -112,6 +117,7 @@ class ScriptedServer {
     const headers = STATED_HEADERS.flatMap((name) => (request.headers[name] === undefined ? [] : [[name, String(request.headers[name])]]));
     this.exchanges.push({request: {method: request.method, path: request.url, headers: Object.fromEntries(headers), body}, answer});
     if (answer === undefined || answer === 'closed') return request.socket.destroy();
+    if (answer === 'closed-in-headers') return request.socket.end('HTTP/1.1 200 OK\r\nContent-Type: applica');
     const headersOfAnswer = {'content-type': 'application/json', ...answer.headers};
     if (answer.cut) {
       response.writeHead(answer.status, {...headersOfAnswer, 'content-length': Buffer.byteLength(answer.body) + 100});
@@ -198,7 +204,7 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
     const store = new RemoteDataset({...config, url: real(config.url)});
     const results: StoreStepResult[] = [];
     for (const {answers, ...step} of steps) {
-      server.answers = answers.map((answer) => (answer === 'closed' ? answer : {...answer, ...(answer.headers && {headers: JSON.parse(real(JSON.stringify(answer.headers)))})}));
+      server.answers = answers.map((answer) => (typeof answer === 'string' ? answer : {...answer, ...(answer.headers && {headers: JSON.parse(real(JSON.stringify(answer.headers)))})}));
       server.exchanges = [];
       const result: StoreStepResult = {...step, exchanges: [], supports: []};
       // The client gives a connection back to its pool a moment after the answer.

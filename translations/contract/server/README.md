@@ -16,10 +16,28 @@ Elsewhere, install `@_linked/core` and `oxigraph` where Node finds them from thi
 | `--port <n>` | The port. `0`, the default, takes a free one |
 | `--token <text>` | Every request must have `Authorization: Bearer <text>`. Without the option none is asked for |
 | `--seed` | Start with the data of `../results-data.json`, which the cases of the layer `results` ask about |
-| `--shapes <file>` | The shapes of an app, beside those of the contract: a JSON list of node shapes in their wire form (SPEC section 21, and `../shapes.json` with `label` for `name`), a date as `{"@date"}` |
+| `--shapes <file>` | The shapes of an app, beside those of the contract: a JSON list of node shapes in the form described below |
 | `--data <file>` | Start with this Turtle. A relation to the class above, `rdfs:subClassOf`, belongs in it |
 | `--store memory` | Core's `InMemoryDataset` instead: it has transactions, and answers fewer queries. The default is `sparql` |
 | `--until-stdin-closes` | Stop when the standard input ends, so that the server does not outlive the test run that started it |
+
+The file of `--shapes` has the form core's `toWire` (`@_linked/core/shapes/nodeShapeWire`) gives, not the data of a shape sync (SPEC section 21) and not Turtle. That is the form of `../shapes.json`, but the name of the shape is under `label`; `name`, `package`, `ts`, `labels` and `builtIn` are only in that file. References are `{"id": "<full IRI>"}`, `pattern` is the source text, and a date is `{"@date": "<ISO text>"}`:
+
+```json
+[{
+  "id": "https://app.example.org/shape/Book",
+  "label": "Book",
+  "targetClass": {"id": "https://app.example.org/Book"},
+  "propertyShapes": [{
+    "id": "https://app.example.org/shape/Book.title",
+    "label": "title",
+    "path": {"id": "https://app.example.org/title"},
+    "nodeKind": {"id": "http://www.w3.org/ns/shacl#Literal"},
+    "datatype": {"id": "http://www.w3.org/2001/XMLSchema#string"},
+    "maxCount": 1
+  }]
+}]
+```
 
 The first line it prints is its address, `http://127.0.0.1:<port>`: that is the `url` of a store. It listens on this machine only. It knows the shapes of `../shapes.json`, as data, and loads the prefixes there. (The fixture `PathNode` is not among them: it has the IRI of a shape of core, which keeps its own.)
 

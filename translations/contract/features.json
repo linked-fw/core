@@ -2547,6 +2547,7 @@
         "store.answers/redirect-ping",
         "store.answers/closed",
         "store.answers/closed-reused",
+        "store.answers/closed-in-headers",
         "store.answers/cut-off",
         "store.answers/cut-off-status",
         "store.answers/cut-off-ping",
@@ -2563,7 +2564,8 @@
         "store.transactions/before-ping",
         "store.transactions/no-id",
         "store.transactions/commit-refused",
-        "store.transactions/commit-lost"
+        "store.transactions/commit-lost",
+        "store.transactions/commit-unknown"
       ]
     },
     {

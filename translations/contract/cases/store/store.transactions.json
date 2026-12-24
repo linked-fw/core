@@ -389,6 +389,7 @@
           "args": [
             "t-1"
           ],
+          "library": "rolledBack",
           "exchanges": [
             {
               "request": {
@@ -420,6 +421,43 @@
             "code": "transaction-unknown",
             "detail": "Unknown transaction"
           }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "rolledBack",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 500,
+                "body": "{\"error\":\"internal server error\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 500: internal server error",
+            "url": "{base}",
+            "status": 500,
+            "detail": "internal server error"
+          }
         }
       ]
     },
@@ -435,6 +473,7 @@
           "args": [
             "t-1"
           ],
+          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -464,6 +503,199 @@
         }
       ],
       "note": "The transaction may or may not be written; nothing is sent again."
+    },
+    {
+      "id": "store.transactions/commit-unknown",
+      "title": "an answer to a commit that is not that of the server",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 502,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Bad Gateway"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 502: Bad Gateway",
+            "url": "{base}",
+            "status": 502
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 504,
+                "body": "{\"error\":\"gateway timeout\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 504: gateway timeout",
+            "url": "{base}",
+            "status": 504,
+            "detail": "gateway timeout"
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 200,
+                "headers": {
+                  "content-type": "text/html"
+                },
+                "body": "<html></html>"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with a body that is not JSON",
+            "url": "{base}",
+            "status": 200
+          }
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": ""
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "nothing": true
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "nul",
+                "cut": true
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "messageStart": "RemoteDataset: the answer of the data server at {base} broke off (commit)",
+            "url": "{base}",
+            "status": 0
+          }
+        }
+      ],
+      "note": "A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`, and `committed` after an empty 200."
     }
   ]
 }

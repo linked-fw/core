@@ -14,7 +14,7 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
 | `results` | 26 | 10 | 114 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
 | `routing` | 27 | 8 | 69 | core's `LinkedStorage` and `Transaction`, on recording stores |
-| `store` | 28 | 8 | 87 | `RemoteDataset` of the coming `@_linked/server` against a local server |
+| `store` | 28 | 8 | 89 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
 | `turtle` | 30 | 4 | 33 | core's Turtle reader |
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
@@ -51,7 +51,7 @@ The drift test compares every file with what core writes, checks each envelope i
 
 ## Open
 
-- Findings 62 to 87 in `docs/backlog/121-dsl-json-encoder-findings.md`.
+- Findings 62 to 89 in `docs/backlog/121-dsl-json-encoder-findings.md`.
 - Routes of shapes to graphs within a store (`setDatasetForShapes(…, {graph})`) are not covered: they act when a store writes SPARQL.
 - When `@_linked/server` is released with this store, compare the released file with the copy and state its version in `STORE_SOURCE`.
 - After the fixes in core: regenerate, raise the contract version, and drop the findings that are fixed.

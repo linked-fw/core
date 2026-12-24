@@ -25,6 +25,7 @@ const store = (
 
 const TOKENS = {'x-linked-user-token': 'user-token', DPoP: 'proof'};
 const created = json({id: 'linked://tmp/entities/p1', name: 'Semmy'});
+const EMPTY: Answer = {status: 200, body: ''};
 const CHOSEN_ID = json({error: 'Query not permitted: the server assigns the ids of new nodes'}, 403);
 /** As the data server refuses a feature its store lacks. */
 const unsupported = (feature: string): Answer =>
@@ -120,7 +121,9 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
   ]),
   dataFeature('store.answers', 'What becomes of an answer', [
     store('null', '`null` is a value', [query('select.target/string', json(null))]),
-    store('empty', 'an empty body is no value', [query(SELECT, {status: 200, body: ''}), query('update/several', {status: 204})]),
+    store('empty', 'an empty body is no value', [query(SELECT, EMPTY), query('ask/by-id', EMPTY), query('update/several', {status: 204})].map((step, i) => (i < 2 ? {...step, library: 'error' as const} : step)), {
+      note: 'Core gives nothing for the reads, which looks like no match. A library fails: only `null` is no match.',
+    }),
     store('no-json', 'a body that is not JSON', [query(SELECT, text(200, 'ok'))]),
     store('content-type', 'the type of the answer does not matter', [query(SELECT, text(200, '[]'))]),
     store('created', 'every status of success', [query('create/literals', json({id: 'linked://tmp/entities/p1'}, 201))]),
@@ -144,6 +147,7 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
       query(SELECT, ROWS),
       {...query(SELECT, 'closed'), reused: true},
     ], {note: 'The server has read the request, so it may have carried it out. Many HTTP clients send again on a connection they reused; turn that off.'}),
+    store('closed-in-headers', 'the connection is cut within the headers of the answer', [query(SELECT, 'closed-in-headers'), query('create/literals', 'closed-in-headers')]),
     store('cut-off', 'the answer breaks off in its body: a write may have been carried out', [
       query(SELECT, {status: 200, body: '[{"id":', cut: true}),
       query('create/literals', {status: 200, body: '{"id":', cut: true}),
@@ -160,8 +164,17 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('rollback', 'begin and roll back', [init(PONG), begin(json('t-1')), rollback('t-1', json(null))]),
     store('before-ping', 'before `init` the store does not list them, though it can', [begin(json('t-1'))]),
     store('no-id', 'an answer without an id', [begin(json(null)), begin(json('')), begin(json({txId: 't-1'}))]),
-    store('commit-refused', 'a transaction the server does not know', [commit('t-1', json({error: 'Unknown transaction', code: 'transaction-unknown'}, 409))]),
-    store('commit-lost', 'no answer to a commit', [commit('t-1', 'closed')], {note: 'The transaction may or may not be written; nothing is sent again.'}),
+    store('commit-refused', 'a transaction the server does not know', [
+      {...commit('t-1', json({error: 'Unknown transaction', code: 'transaction-unknown'}, 409)), library: 'rolledBack'},
+      {...commit('t-1', json({error: 'internal server error'}, 500)), library: 'rolledBack'},
+    ]),
+    store('commit-lost', 'no answer to a commit', [{...commit('t-1', 'closed'), library: 'unknown'}], {note: 'The transaction may or may not be written; nothing is sent again.'}),
+    store('commit-unknown', 'an answer to a commit that is not that of the server', [
+      ...[text(502, 'Bad Gateway'), json({error: 'gateway timeout'}, 504), text(200, '<html></html>', {'content-type': 'text/html'}), EMPTY].map(
+        (answer) => ({...commit('t-1', answer), library: 'unknown' as const}),
+      ),
+      {...commit('t-1', {status: 200, body: 'nul', cut: true}), library: 'unknown'},
+    ], {note: 'A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`, and `committed` after an empty 200.'}),
   ]),
   dataFeature('store.user-token', 'The token of the signed-in user', [
     store('sent', 'the two headers go along, also with `ping`', [init(PONG), query(SELECT, ROWS)], {config: {url: '{base}', token: 'secret-1'}, userToken: {context: 'http', answers: TOKENS}}),
