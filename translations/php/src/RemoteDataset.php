@@ -16,10 +16,10 @@ use Linked\Json\JsonReader;
 use Linked\Query\Create;
 use Linked\Query\Delete;
 use Linked\Query\Query;
-use Linked\Query\Select;
 use Linked\Query\Triples;
 use Linked\Query\Update;
 use Linked\Query\Upsert;
+use Linked\Text\Printable;
 
 /**
  * A data server: `@_linked/server` with a store behind it, reached over HTTP.
@@ -139,8 +139,8 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
             throw new QueryException(\sprintf('RemoteDataset does not answer a %s read: the data server\'s readQuery has none.', $query->isAboutTerms() ? 'terms' : 'triples'));
         }
 
-        // For one node, null says that there is none, and an empty body says nothing.
-        return $this->call('readQuery', $query->toJson(), needsBody: $query instanceof Select && $query->isOfOne());
+        // Null says that there is no such node; an empty body says nothing.
+        return $this->call('readQuery', $query->toJson(), needsBody: true);
     }
 
     public function createQuery(Create $query): mixed
@@ -362,7 +362,7 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     private static function hiding(array $secrets, string $text): string
     {
         $secrets = array_filter($secrets, static fn(string $secret) => \strlen($secret) >= self::SHORTEST_SECRET);
-        $text = strtr($text, array_fill_keys($secrets, '***'));
+        $text = Printable::of(strtr($text, array_fill_keys($secrets, '***')));
 
         return \strlen($text) > 2000 ? preg_replace('/[\xC0-\xFF][\x80-\xBF]*$/D', '', substr($text, 0, 2000)) . '…' : $text;
     }

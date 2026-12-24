@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Tests;
 
+use Linked\Exception\QueryException;
 use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\RemoteDatasetUnreachableException;
 use Linked\Exception\TransactionEndedException;
@@ -76,6 +77,56 @@ final class TransactionTest extends TestCase
     }
 
     #[Test]
+    public function a_query_beside_the_transaction_is_noticed(): void
+    {
+        LinkedStorage::setDefaultDataset($dataset = new RecordingDataset());
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+        try {
+            $transaction = LinkedStorage::transaction(static function (Transaction $transaction) use ($dataset): Transaction {
+                Person::create(['name' => 'Moa'])->exec($transaction);
+                self::assertSame([], $transaction->warnings());
+                Person::create(['name' => 'Moa'])->exec($dataset);
+                self::assertSame([], $transaction->warnings());
+                Person::create(['name' => 'Jinx'])->exec();
+                Person::create(['name' => 'Quinn'])->exec();
+
+                return $transaction;
+            });
+            Person::create(['name' => 'Moa'])->exec();
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame($warnings, $transaction->warnings());
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('on Person ran outside the transaction', $warnings[0]);
+    }
+
+    #[Test]
+    public function an_unknown_commit_after_another_store_has_committed_is_a_failure(): void
+    {
+        $server = new Server();
+        LinkedStorage::setDefaultDataset(new RecordingDataset());
+        LinkedStorage::setDatasetForShapes(new RemoteDataset($server->url()), [Metric::class]);
+        $server->answer(self::PING, self::BEGUN, self::MADE, 'closed');
+        $transaction = LinkedStorage::begin();
+        Person::create(['name' => 'Moa'])->exec($transaction);
+        @Metric::create(['count' => 1])->exec($transaction);
+        try {
+            $transaction->commit();
+            self::fail('It was committed.');
+        } catch (QueryException $error) {
+            self::assertStringContainsString("it is not known whether it was in RemoteDataset {$server->url()}", $error->getMessage());
+        }
+        self::assertSame(TransactionState::Failed, $transaction->state());
+    }
+
+    #[Test]
     public function what_a_store_without_transactions_has_written_is_not_called_undone(): void
     {
         LinkedStorage::setDefaultDataset(new RemoteDataset(($server = new Server())->url()));
@@ -96,18 +147,18 @@ final class TransactionTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{array{status: int, body: string}|'closed'|'cut'}> */
+    /** @return iterable<string, array{array{status: int, body: string}|'closed'|'closed-in-headers'}> */
     public static function lostCommits(): iterable
     {
         yield 'no answer' => ['closed'];
         yield 'a gateway that waited too long' => [['status' => 504, 'body' => 'Gateway Timeout']];
-        yield 'an answer that ends in its headers' => ['cut'];
+        yield 'an answer that ends in its headers' => ['closed-in-headers'];
         yield 'an answer without a body' => [['status' => 200, 'body' => '']];
         yield 'a failure that is not of the data server' => [['status' => 503, 'body' => '<html>']];
         yield 'something that is no answer' => [['status' => 200, 'body' => '<html>']];
     }
 
-    /** @param array{status: int, body: string}|'closed'|'cut' $answer */
+    /** @param array{status: int, body: string}|'closed'|'closed-in-headers' $answer */
     #[Test]
     #[DataProvider('lostCommits')]
     public function a_commit_without_an_answer_is_not_called_rolled_back(array|string $answer): void

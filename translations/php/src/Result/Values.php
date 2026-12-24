@@ -7,6 +7,7 @@ namespace Linked\Result;
 use Linked\Exception\ResultException;
 use Linked\Node;
 use Linked\Prefix;
+use Linked\Text\Printable;
 
 /**
  * Reads single values of an answer, and trusts none of them.
@@ -62,7 +63,7 @@ final class Values
     public static function misfit(mixed $value, string $expected, string $field): ResultException
     {
         $shown = match (true) {
-            \is_string($value) => \strlen($value) > 60 ? 'a text of ' . \strlen($value) . ' bytes' : json_encode($value, \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES),
+            \is_string($value) => \strlen($value) > 60 ? 'a text of ' . \strlen($value) . ' bytes' : json_encode(Printable::of($value), \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES),
             \is_scalar($value) => var_export($value, true),
             \is_array($value) => array_is_list($value) ? 'a list' : 'an object',
             $value instanceof \stdClass => 'an object',

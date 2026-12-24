@@ -7,7 +7,7 @@ declare(strict_types=1);
  * and then reads one command per line: a list of answers to give, one for each request, or "log" for the
  * requests it got since then.
  *
- * An answer has a `status`, `headers` and a `body`; "closed" cuts the connection; "cut" does so within the headers; "silent" says nothing.
+ * An answer has a `status`, `headers` and a `body`; "closed" cuts the connection; "closed-in-headers" does so within those of the answer; "silent" says nothing.
  */
 
 $certificate = $argv[1] ?? null;
@@ -37,7 +37,7 @@ while (true) {
             if (trim($line) === 'log') {
                 echo base64_encode(serialize($log)), "\n";
             } else {
-                /** @var list<array{status: int, headers?: array<string, string>, body?: string, length?: int}|'closed'|'cut'|'silent'> $answers */
+                /** @var list<array{status: int, headers?: array<string, string>, body?: string, length?: int}|'closed'|'closed-in-headers'|'silent'> $answers */
                 $answers = unserialize(base64_decode(trim($line), true) ?: '', ['allowed_classes' => false]);
                 $log = [];
                 echo "ready\n";
@@ -73,7 +73,7 @@ while (true) {
                 if ($answer === 'silent') {
                     continue;
                 }
-                if ($answer === 'cut') {
+                if ($answer === 'closed-in-headers') {
                     fwrite($stream, "HTTP/1.1 200 OK\r\ncontent-len");
                 } elseif ($answer !== 'closed') {
                     $text = $answer['body'] ?? '';

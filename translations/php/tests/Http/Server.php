@@ -7,7 +7,7 @@ namespace Linked\Tests\Http;
 /**
  * An HTTP server on this machine that gives the answers it is told to, and tells what it was asked.
  *
- * @phpstan-type Answer array{status: int, headers?: array<string, string>, body?: string, length?: int}|'closed'|'cut'|'silent'
+ * @phpstan-type Answer array{status: int, headers?: array<string, string>, body?: string, length?: int}|'closed'|'closed-in-headers'|'silent'
  * @phpstan-type Request array{method: string, path: string, protocol: string, headers: array<string, string>, body: string}
  */
 final class Server

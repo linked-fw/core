@@ -198,9 +198,9 @@ PHP 8.2 or later; no dependencies.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `Tests: 1932, Assertions: 4061, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
+- PHPUnit: `Tests: 1945, Assertions: 4084, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
 
-The same tests against the next version of the contract (commit `ba27a9f`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2330 of the 2336 tests pass. The other six wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
+The same tests against the next version of the contract (commit `01516a5`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2345 of the 2351 tests pass. The other six wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
 
 A run against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
 
@@ -400,10 +400,14 @@ Core writes something for each of these, but not what was asked. The message say
 | 88 | Fields | A field that is called `id` | Refused, unless it is the node itself | Overwrite the IRI of the row | The row stands for its node, and the next query would change another one |
 | 89 | Conditions | A literal of another kind than the property, `$m->count->equals('7')` | Refused, also in data | Send it | A store finds nothing then, and says nothing |
 | 90 | Transactions | The state after a failure in a store without transactions | `RolledBack`, as the contract has it, with a message that says what stays | A state of its own | The bytes and the states are those of the contract |
-| 91 | Data server | An empty body | No answer for a commit and for a query on one node; elsewhere no value, as in the contract | Always no value | It would pass for "committed" and for "no such node" |
+| 91 | Data server | An empty body | No answer for a commit and for a read; no value for other writes | Always no value | It would pass for "committed" and for "no such node" |
+| 92 | Transactions | A query without the transaction, inside the function of `transaction()` | Sent, with a warning once; not when it names a dataset | Refuse it, or take it in | It may be meant, for a log that has to stay; PHP can tell where it runs, also in a fiber |
+| 93 | Data server | Redirects of a client of the application | Turned off in that of Symfony; for others the README says so | Refuse unknown clients | PSR-18 has no way to ask |
+| 94 | Conditions | An empty text as an IRI | Refused, also to delete or change | Send it | It is a value that is missing |
 
 ### Limits
 
+- The timeout of a request does not cover the function for its headers, which PHP cannot interrupt.
 - A query can be nested 20,000 deep; what is deeper is refused.
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.
 - PHPStan does not know the type of the field that `having()` gives its closure; write it: `fn(NumberExpression $n) => …`.

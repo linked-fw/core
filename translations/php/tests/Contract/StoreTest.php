@@ -27,7 +27,7 @@ use PHPUnit\Framework\TestCase;
  * @phpstan-import-type Answer from Server
  *
  * @phpstan-type Step array{
- *     call: string, query?: string, args?: list<string>, together?: int, supports: list<string>, value?: mixed, nothing?: bool,
+ *     call: string, query?: string, args?: list<string>, together?: int, supports: list<string>, value?: mixed, nothing?: bool, library?: string,
  *     exchanges: list<array{request: array{method: string, path: string, headers: array<string, string>, body: string}, answer: Answer|array{status: int, body: string, cut: true}}>,
  *     error?: array{name: string, message?: string, messageStart?: string, url?: string, status?: int, code?: string, detail?: string, graph?: string},
  * }
@@ -118,7 +118,15 @@ final class StoreTest extends TestCase
             $value = $this->call($dataset, $step);
         } catch (LinkedException $error) {
         }
-        if (isset($step['error'])) {
+        $library = $step['library'] ?? null;
+        if ($library !== null && $step['call'] === 'commit') {
+            self::assertInstanceOf(RemoteDatasetException::class, $error);
+            self::assertSame($library === 'unknown', $error->outcomeUnknown);
+        }
+        // What core takes for an answer and a library does not.
+        if ($library !== null && isset($step['nothing'])) {
+            self::assertInstanceOf(RemoteDatasetException::class, $error);
+        } elseif (isset($step['error'])) {
             self::assertNotNull($error, 'Nothing was thrown.');
             self::assertSame(self::ERRORS[$step['error']['name']], $error::class, $error->getMessage());
             if (isset($step['error']['message'])) {

@@ -291,6 +291,22 @@ A property of the outer node cannot stand inside a condition on related nodes: t
 read `$b->chapters->some(fn($c) => $c->title->equals($b->title))` as chapters whose title is *their own* title. Such a query is
 refused, a select at the latest when it is sent.
 
+`every()` also holds for a node that has none of them. To ask for one, add `->and($b->chapters->size()->gt(0))`.
+
+### Missing values in a condition
+
+A comparison with a value that the node does not have is false, and its negation is true:
+
+```php
+$titles->where(fn($b) => $b->price->lt(5)->not());       // also the books without a price
+$titles->where(fn($b) => $b->price->notEquals(5));       // not those: this is a comparison too
+$titles->where(fn($b) => $b->price->isNotDefined());     // only those
+```
+
+A value that is missing in the program, `null`, is refused when the condition is written, so a search text that was not given
+never matches everything. An empty text does (every title contains `''`), and so does `notOneOf([])`: look at what comes from a
+form before you delete by it.
+
 ### Counting
 
 How many nodes there are, whether there is one, and how many values each has:
@@ -516,6 +532,8 @@ LinkedStorage::transaction(function (Transaction $transaction) use ($book) {
 
 It is committed when the function returns and rolled back when it throws. `LinkedStorage::begin()` gives one to end yourself.
 
+- **Only a query that is given the transaction is in it.** One that is not, `->exec()`, goes to the store at once and stays there.
+  Inside the function of `transaction()` that is a warning, once; after `begin()` nothing can tell.
 - Over several stores each has its own, and one may fail to commit after another has: the exception says so.
 - A store that has no transactions carries out each query at once, and nothing can be rolled back there. That is a warning
   (`E_USER_WARNING`), and `$transaction->warnings()` has it too.
@@ -572,7 +590,9 @@ dump, but for values under eight characters, which are part of too many words.
 
 Each query is sent once, on a connection of its own: a client that keeps connections open sends a request again when one of them
 turns out to be closed, and a write would then be done twice. To use your own HTTP client, give it
-`new Psr18Transport($client, $requests, $streams)`, and turn off that it tries again.
+`new Psr18Transport($client, $requests, $streams)`, and turn off that it tries again and that it follows redirects: those would
+take the query and the headers of the user to another server. (With the client of Symfony, redirects are turned off for you.)
+PHP cannot interrupt the `headers:` function, so the timeout does not cover it: give what it calls a timeout of its own.
 
 A server that cannot be reached, one that does not let you in and one that refuses the query each have an exception of their
 own, below `RemoteDatasetException`. `$detail` is what the server said, and `$outcomeUnknown` is true for a write that

@@ -8,6 +8,7 @@ use Linked\Exception\QueryException;
 use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\TransactionEndedException;
 use Linked\Query\Query;
+use Linked\Text\Printable;
 
 /**
  * Queries that succeed or fail together, opened with {@see LinkedStorage::begin()} or
@@ -32,6 +33,8 @@ final class Transaction
 
     /** @var list<string> */
     private array $warnings = [];
+
+    private bool $hasNoticed = false;
 
     /** @internal */
     public function __construct() {}
@@ -70,9 +73,9 @@ final class Transaction
                 $this->failure = $error;
                 $isUnknown = $error instanceof RemoteDatasetException && $error->outcomeUnknown;
                 $this->state = match (true) {
+                    $committed !== [] => TransactionState::Failed,
                     $isUnknown => TransactionState::Unknown,
-                    $committed === [] => TransactionState::RolledBack,
-                    default => TransactionState::Failed,
+                    default => TransactionState::RolledBack,
                 };
                 $this->rollbackIn(\array_slice($open, \count($committed) + ($isUnknown ? 1 : 0)));
 
@@ -185,7 +188,7 @@ final class Transaction
             try {
                 $dataset->rollback($id);
             } catch (\Throwable $error) {
-                $this->warn(\sprintf('%s did not roll back transaction %s, which expires there instead: %s', Dispatch::nameOf($dataset), $id, $error->getMessage()));
+                $this->warn(\sprintf('%s did not roll back transaction %s, which expires there instead: %s', Dispatch::nameOf($dataset), Printable::of($id), $error->getMessage()));
             }
         }
     }
@@ -195,7 +198,7 @@ final class Transaction
     {
         $kept = array_filter($this->reached, static fn(array $reached) => $reached[1] === null);
 
-        return $kept === [] ? 'rolled back' : \sprintf('ended without a commit, and what it wrote to %s stays', implode(', ', array_map(static fn(array $reached) => Dispatch::nameOf($reached[0]), $kept)));
+        return $kept === [] ? 'was rolled back' : \sprintf('ended without a commit, and what it wrote to %s stays', implode(', ', array_map(static fn(array $reached) => Dispatch::nameOf($reached[0]), $kept)));
     }
 
     private function warn(string $warning, bool $isKnown = false): void
@@ -207,13 +210,29 @@ final class Transaction
     private function refuseEnded(string $what): void
     {
         if ($this->state !== TransactionState::Open) {
-            throw new TransactionEndedException(\sprintf('This transaction %s; you cannot %s.', match (true) {
-                $this->state === TransactionState::Committed => 'was committed',
-                $this->state === TransactionState::Failed => 'failed to commit in every dataset',
-                $this->state === TransactionState::Unknown => 'ended without an answer to its commit, so it is not known whether it was committed',
-                $this->failure !== null => \sprintf('was %s after a failure (%s)', $this->undone(), $this->failure->getMessage()),
-                default => 'was ' . $this->undone(),
-            }, $what), previous: $this->failure);
+            throw new TransactionEndedException(\sprintf('This transaction %s; you cannot %s.', $this->outcome(), $what), previous: $this->failure);
+        }
+    }
+
+    /** @internal how it ended, to come after "it" */
+    public function outcome(): string
+    {
+        return match (true) {
+            $this->state === TransactionState::Open => 'is open',
+            $this->state === TransactionState::Committed => 'was committed',
+            $this->state === TransactionState::Failed => 'failed to commit in every dataset',
+            $this->state === TransactionState::Unknown => 'ended without an answer to its commit, so it is not known whether it was committed',
+            $this->failure !== null => \sprintf('%s after a failure (%s)', $this->undone(), $this->failure->getMessage()),
+            default => $this->undone(),
+        };
+    }
+
+    /** @internal a query ran while the function of this transaction did, and not in it */
+    public function noticeOutside(Query $query): void
+    {
+        if ($this->state === TransactionState::Open && !$this->hasNoticed) {
+            $this->hasNoticed = true;
+            $this->warn(\sprintf('A query%s ran outside the transaction that is open around it: it does not see what the transaction wrote, and is not rolled back with it. Send it with ->exec($transaction).', $query->shape() === null ? '' : ' on ' . $query->shape()->name));
         }
     }
 }

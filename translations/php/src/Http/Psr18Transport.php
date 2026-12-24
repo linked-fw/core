@@ -8,20 +8,31 @@ use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Http\Message\StreamInterface;
+use Symfony\Component\HttpClient\Psr18Client;
 
 /**
  * HTTP with a PSR-18 client of the application. Its timeouts, its proxy and its certificates are what you set
- * on it. Turn off redirects and retries, also
- * those for a connection that breaks: a client that follows a redirect sends the token along, and one that tries
- * again may write twice.
+ * on it. That of Symfony follows redirects, which is turned off here. In any other, turn off yourself what follows a
+ * redirect, since that sends the query and the token on to another server, and what tries again, also when a
+ * connection breaks, since that may write twice.
  */
 final readonly class Psr18Transport implements Transport
 {
+    private ClientInterface $client;
+
+    /** @param int $maxBytes how long an answer may be */
     public function __construct(
-        private ClientInterface $client,
+        ClientInterface $client,
         private RequestFactoryInterface $requests,
         private StreamFactoryInterface $streams,
-    ) {}
+        private int $maxBytes = 64 * 1024 * 1024,
+    ) {
+        if ($maxBytes < 1) {
+            throw new \InvalidArgumentException('The length of an answer has to be more than 0.');
+        }
+        $this->client = $client instanceof Psr18Client ? $client->withOptions(['max_redirects' => 0]) : $client;
+    }
 
     public function post(string $url, #[\SensitiveParameter] array $headers, string $body): Response
     {
@@ -36,9 +47,27 @@ final readonly class Psr18Transport implements Transport
             throw new TransportException($error->getMessage());
         }
         try {
-            return new Response($response->getStatusCode(), (string) $response->getBody(), $response->getReasonPhrase());
+            return new Response($response->getStatusCode(), $this->read($response->getBody()), $response->getReasonPhrase());
+        } catch (TransportException $error) {
+            throw $error;
         } catch (\RuntimeException $error) {
             throw new TransportException($error->getMessage(), brokeOff: true);
         }
+    }
+
+    private function read(StreamInterface $body): string
+    {
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+        $answer = '';
+        while (!$body->eof()) {
+            $answer .= $body->read(65536);
+            if (\strlen($answer) > $this->maxBytes) {
+                throw new TransportException(\sprintf('the answer is longer than %d bytes', $this->maxBytes));
+            }
+        }
+
+        return $answer;
     }
 }

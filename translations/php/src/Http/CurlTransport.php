@@ -74,7 +74,7 @@ final class CurlTransport implements Transport
 
         // curl takes a connection that is closed between two headers for an answer without a body.
         if (!$hasHeaders) {
-            throw new TransportException('the connection was closed in the middle of the headers', brokeOff: true);
+            throw new TransportException('the connection was closed in the middle of the headers');
         }
 
         return new Response($status, $answer, $reason);

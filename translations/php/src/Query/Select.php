@@ -306,12 +306,6 @@ final class Select extends Query
         return new Selection($this->shape, $this->query->fields ?? []);
     }
 
-    /** @internal whether the answer is one node or none, and no list */
-    public function isOfOne(): bool
-    {
-        return $this->query->isOne;
-    }
-
     public function shape(): NodeShape
     {
         return $this->shape;

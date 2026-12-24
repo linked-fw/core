@@ -9,6 +9,7 @@ use Linked\Exception\ValidationException;
 use Linked\Graph\Content;
 use Linked\Graph\DraftGraph;
 use Linked\Node;
+use Linked\Query\BooleanExpression;
 use Linked\Query\Expr;
 use Linked\Query\FieldSet;
 use Linked\Query\GroupedSelect;
@@ -45,6 +46,24 @@ final class MistakesTest extends TestCase
         self::fail('Nothing was thrown.');
     }
 
+    /** PHP itself refuses null for a text; the query is never made. */
+    #[Test]
+    public function a_text_that_is_missing_does_not_match_everything(): void
+    {
+        foreach (['contains', 'startsWith', 'endsWith', 'before', 'after', 'concat', 'matches'] as $method) {
+            try {
+                Person::deleteWhere(static function ($p) use ($method): BooleanExpression {
+                    $result = self::call($p->name, $method, null);
+
+                    return $result instanceof BooleanExpression ? $result : throw new \LogicException($method . ' took null.');
+                });
+                self::fail($method . ' took null.');
+            } catch (\TypeError $error) {
+                self::assertStringContainsString($method . '()', $error->getMessage());
+            }
+        }
+    }
+
     /** @return iterable<string, array{\Closure, string, 2?: string}> */
     public static function mistakes(): iterable
     {
@@ -65,6 +84,13 @@ final class MistakesTest extends TestCase
         yield 'a number for a text' => [static fn() => Person::select()->where(static fn($p) => $p->name->gt(7)), 'takes a string, not int'];
         yield 'a text for one of many numbers' => [static fn() => Metric::select()->where(static fn($m) => $m->scores->equals('high')), 'takes a number, not "high"']; // @phpstan-ignore argument.type
         yield 'a text for a boolean' => [static fn() => Person::select()->where(static fn($p) => $p->isRealPerson->equals('yes')), 'takes true or false, not "yes"']; // @phpstan-ignore argument.type
+        yield 'nothing to compare with, in a delete' => [static fn() => Person::deleteWhere(static fn($p) => $p->name->equals(null)), 'does not take null'];
+        yield 'nothing in a list, in a delete' => [static fn() => Person::deleteWhere(static fn($p) => $p->name->oneOf([null])), 'does not take null']; // @phpstan-ignore argument.type
+        yield 'no node to compare with, in a delete' => [static fn() => Person::deleteWhere(static fn($p) => $p->bestFriend->equals(null)->not()), 'does not take null'];
+        yield 'nothing for one of many, in a delete' => [static fn() => Person::deleteWhere(static fn($p) => $p->friends->equals(null)), 'does not take null'];
+        yield 'an empty IRI to compare with' => [static fn() => Person::deleteWhere(static fn($p) => $p->bestFriend->equals(new Node(''))), 'empty text as its IRI'];
+        yield 'an empty IRI to delete' => [static fn() => Person::delete(''), 'empty text as its IRI'];
+        yield 'an empty IRI to change' => [static fn() => Person::update(['name' => 'Moa'])->for(''), 'empty text as its IRI'];
         yield 'the name another library has' => [static fn() => Person::select(static fn($p) => self::call($p->name, 'eq', 'Moa')), 'Write equals().'];
         yield 'a long name of core' => [static fn() => Metric::select(static fn($m) => self::call($m->count, 'greaterThan', 1)), 'Write gt().'];
         yield 'writing in a query' => [static fn() => Person::select(static function ($p) {

@@ -14,7 +14,8 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpunit/phpunit": "^11.5",
         "psr/http-client": "^1.0",
-        "psr/http-factory": "^1.0"
+        "psr/http-factory": "^1.0",
+        "symfony/http-client": "^6.4 || ^7.0"
     },
     "suggest": {
         "ext-curl": "To send queries to a data server without an HTTP client of your own",

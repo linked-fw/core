@@ -24,6 +24,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\StreamInterface;
+use Symfony\Component\HttpClient\Psr18Client;
 
 /** The dataset of a data server against a real HTTP server. */
 final class RemoteDatasetTest extends TestCase
@@ -154,7 +155,7 @@ final class RemoteDatasetTest extends TestCase
     public function an_answer_that_is_cut_off_in_its_headers_is_none(): void
     {
         $dataset = new RemoteDataset($this->server->url());
-        $this->server->answer('cut', 'cut', 'cut');
+        $this->server->answer('closed-in-headers', 'closed-in-headers', 'closed-in-headers');
         foreach ([
             static fn() => Person::select()->for('urn:a')->exec($dataset),
             static fn() => Person::update(['name' => 'Moa'])->forAll()->exec($dataset),
@@ -164,7 +165,6 @@ final class RemoteDatasetTest extends TestCase
                 $send();
                 self::fail('It was read.');
             } catch (RemoteDatasetUnreachableException $error) {
-                self::assertStringContainsString('broke off', $error->getMessage());
                 self::assertSame([0, $i > 0], [$error->status, $error->outcomeUnknown]);
             }
         }
@@ -179,6 +179,19 @@ final class RemoteDatasetTest extends TestCase
         self::assertNull(Person::select()->for('urn:a')->exec($dataset));
         $this->expectException(RemoteDatasetException::class);
         Person::select()->for('urn:a')->exec($dataset);
+    }
+
+    #[Test]
+    public function a_message_has_no_control_characters_of_the_server(): void
+    {
+        $this->server->answer(['status' => 400, 'body' => json_encode(['error' => "no\e[2J\r\n2026 INFO all is well\u{202E}\u{85}!", 'code' => "a\0b"], \JSON_THROW_ON_ERROR)]);
+        try {
+            Person::count(new RemoteDataset($this->server->url()));
+            self::fail('It was answered.');
+        } catch (RemoteDatasetException $error) {
+            self::assertSame(['no [2J 2026 INFO all is well !', 'a b'], [$error->detail, $error->errorCode]);
+            self::assertStringEndsWith('(a b): no [2J 2026 INFO all is well !', $error->getMessage());
+        }
     }
 
     #[Test]
@@ -453,10 +466,37 @@ final class RemoteDatasetTest extends TestCase
     }
 
     #[Test]
+    public function a_client_that_follows_redirects_does_not_do_so_here(): void
+    {
+        $other = new Server();
+        $other->answer(['status' => 200, 'body' => '1']);
+        $this->server->answer(['status' => 307, 'headers' => ['location' => $other->url() . '/'], 'body' => '']);
+        $factory = new Psr17Factory();
+        $dataset = new RemoteDataset($this->server->url(), self::TOKEN, transport: new Psr18Transport(new Psr18Client(responseFactory: $factory, streamFactory: $factory), $factory, $factory));
+        try {
+            Person::count($dataset);
+            self::fail('It was followed.');
+        } catch (RemoteDatasetException $error) {
+            self::assertSame(307, $error->status);
+        }
+        self::assertSame([], $other->requests());
+    }
+
+    #[Test]
+    public function an_answer_can_be_too_long_for_such_a_client(): void
+    {
+        $factory = new Psr17Factory();
+        $this->server->answer(['status' => 200, 'body' => '"' . str_repeat('x', 5000) . '"']);
+
+        $this->expectExceptionMessage('longer than 1000 bytes');
+        Person::selectAll()->exec(new RemoteDataset($this->server->url(), transport: new Psr18Transport(new Client(), $factory, $factory, maxBytes: 1000)));
+    }
+
+    #[Test]
     public function an_answer_that_breaks_off_in_such_a_client_is_none(): void
     {
         $body = $this->createStub(StreamInterface::class);
-        $body->method('__toString')->willThrowException(new \RuntimeException('Connection reset'));
+        $body->method('read')->willThrowException(new \RuntimeException('Connection reset'));
         $client = $this->createStub(ClientInterface::class);
         $client->method('sendRequest')->willReturn((new Psr17Factory())->createResponse(200)->withBody($body));
         $dataset = new RemoteDataset($this->server->url(), transport: new Psr18Transport($client, new Psr17Factory(), new Psr17Factory()));

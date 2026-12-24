@@ -28,6 +28,9 @@ final class LinkedStorage
     /** @var array<class-string<Shape>, Dataset> */
     private static array $pinned = [];
 
+    /** @var list<array{Transaction, \Fiber<mixed, mixed, mixed, mixed>|null}> those whose function runs, each with the fiber it does so in */
+    private static array $running = [];
+
     public static function isInitialised(): bool
     {
         return self::$default !== null;
@@ -120,6 +123,7 @@ final class LinkedStorage
     public static function transaction(\Closure $run): mixed
     {
         $transaction = new Transaction();
+        self::$running[] = [$transaction, \Fiber::getCurrent()];
         try {
             $result = $run($transaction);
         } catch (\Throwable $error) {
@@ -128,11 +132,13 @@ final class LinkedStorage
             }
 
             throw $error;
+        } finally {
+            self::$running = array_values(array_filter(self::$running, static fn(array $running) => $running[0] !== $transaction));
         }
         if ($transaction->state() === TransactionState::Open) {
             $transaction->commit();
         } elseif ($transaction->failure() !== null) {
-            throw new TransactionEndedException('The transaction was rolled back after a query that failed, and the function returned as if it had not. Nothing it wrote was committed.', previous: $transaction->failure());
+            throw new TransactionEndedException(\sprintf('A query of the transaction failed, and the function returned as if it had not. The transaction %s.', $transaction->outcome()), previous: $transaction->failure());
         }
 
         return $result;
@@ -145,6 +151,11 @@ final class LinkedStorage
      */
     public static function send(Query $query): mixed
     {
+        foreach (self::$running as [$transaction, $fiber]) {
+            if ($fiber === \Fiber::getCurrent()) {
+                $transaction->noticeOutside($query);
+            }
+        }
         if ($query->shape() === null) {
             if ($query instanceof Triples) {
                 return self::readTriples($query);
