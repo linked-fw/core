@@ -161,6 +161,10 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: {'@ctx': 'user', '@path': 'team'}}}, {with: 'main'}),
       decode(null, {op: 'update', shape: TASK, mode: 'for', targetId: one, data: {assignee: {'@ctx': 'user'}}}, {with: 'main'}),
     ]),
+    catalogs('context-path-malformed', 'a `@path` beside `@ctx` that is no text is refused, not dropped', both,
+      [null, 1, ['team']].map((path) => decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: {'@ctx': 'user', '@path': path}}}, {with: 'main'})),
+      {note: 'Read without it, the value would be the node of the context.'},
+    ),
   ]),
   dataFeature('catalogs.routing', 'The store of a query made in a catalog', [
     catalogs('default', 'the default store; the store works outside the catalog', both, [send(select('main', TASK, 'title')), send({in: 'draft', do: 'select', shape: TASK, fields: ['priority'], then: 'main'}), send({in: 'draft', do: 'create', shape: TASK, data: {priority: 1}})]),

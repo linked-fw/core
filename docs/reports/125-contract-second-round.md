@@ -12,15 +12,15 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | Layer | SPEC | Features | Cases | Where the outcome comes from |
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
-| `results` | 26 | 11 | 141 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
+| `results` | 26 | 11 | 146 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
 | `routing` | 27 | 8 | 82 | core's `LinkedStorage` and `Transaction`, on recording stores |
 | `store` | 28 | 9 | 116 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
 | `turtle` | 30 | 4 | 33 | core's Turtle reader |
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
-| `catalogs` | 33 | 5 | 32 | `ShapeCatalog`, `withShapeCatalog` |
+| `catalogs` | 33 | 5 | 33 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1270 cases and `shapes` 180, with those of the revisions below.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1275 cases and `shapes` 180, with those of the revisions below.
 
 The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.7.
 
@@ -77,13 +77,14 @@ On the last commits of report 126, up to those from the review of its pull reque
 
 ## Revision 1.10.7
 
-After running the five libraries side by side on live servers. Five cases of `store.answers` have a new mark, five of `routing` a made-up answer to a delete that names the ids, and 15 cases are new. The reference server takes the update of the inference trial.
+After running the five libraries side by side on live servers. Five cases of `store.answers` have a new mark, five of `routing` a made-up answer to a delete that names the ids, and 26 cases are new. The reference server takes the update of the inference trial.
 
 - **Datatypes of native types**: a table in SPEC 2 and a shape with its hash. Java and C# gave `long` the datatype `xsd:long`, the others `xsd:integer`, and Java and C# gave `float` `xsd:float`, so services in two languages rewrote each other's shape graph.
 - **A 5xx that is not the server's** leaves a commit or a write unknown. A 502 and 504 stay unknown even with JSON that has an `error`, as before, since the server gives neither. A 501 without a code to a whole-graph query stays a refusal.
 - **A query that is not valid ends its transaction.** Core did so already; the libraries committed the rest. Queries core refuses on sending can stand in a case of `routing` for that.
 - **An unknown outcome can be tested by code** in a library. For that every write in `store` that may have been carried out has the mark now.
-- **Aggregates over members that lack the value** and **what a reader refuses** (`null`, an unknown operation) have cases.
+- **Aggregates over members that lack the value**: core gave `null` when one member had none (fixed in `7748d1c`). Six queries with their answers show the values, the conditions and the order. `sum` and `avg`, which no method writes, are in SPEC only.
+- **What a reader refuses**: `null` for a target or filter, an unknown operation, and a `@path` beside `@ctx` that is no text.
 
 ## Open
 

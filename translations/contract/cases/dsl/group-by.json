@@ -101,6 +101,41 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"isRealPerson\":{\"customKey\":\"real\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"},{\"value\":[\"count\",{\"@path\":\"hobby\"}],\"customKey\":\"hobbies\"},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}}],\"groupBy\":[\"real\"]}"
     },
     {
+      "id": "group-by/two-paths",
+      "title": "aggregates over several paths, beside each other",
+      "kind": "select",
+      "ts": "Person.select((p) => ({kind: p.$type(), n: Expr.count(), friends: p.friends.size(), nicks: p.nickNames.size(), hobbies: p.hobby.countDistinct(), last: p.birthDate.max()})).groupBy('kind')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"max\"],\"fields\":[{\"$type\":{\"customKey\":\"kind\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}},{\"value\":[\"count\",{\"@path\":\"hobby\"}],\"customKey\":\"hobbies\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"kind\"]}"
+    },
+    {
+      "id": "group-by/having-missing",
+      "title": "`having` on an aggregate some groups have no value for",
+      "kind": "select",
+      "ts": "Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').having('last', (l) => l.gt(new Date('1980-01-01')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"max\"],\"fields\":[{\"isRealPerson\":{\"customKey\":\"real\"}},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"real\"],\"having\":[\">\",[\"max\",{\"@path\":\"birthDate\"}],{\"@date\":\"1980-01-01T00:00:00.000Z\"}]}"
+    },
+    {
+      "id": "group-by/having-missing-not",
+      "title": "negated",
+      "kind": "select",
+      "ts": "Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').having('last', (l) => l.gt(new Date('1987-01-01')).not())",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"max\"],\"fields\":[{\"isRealPerson\":{\"customKey\":\"real\"}},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"real\"],\"having\":{\"not\":[\">\",[\"max\",{\"@path\":\"birthDate\"}],{\"@date\":\"1987-01-01T00:00:00.000Z\"}]}}"
+    },
+    {
+      "id": "group-by/order-missing",
+      "title": "sorting by an aggregate some groups have no value for",
+      "kind": "select",
+      "ts": "Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').orderBy('last')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"max\"],\"fields\":[{\"isRealPerson\":{\"customKey\":\"real\"}},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"real\"],\"groupOrderBy\":[{\"field\":\"last\",\"direction\":\"ASC\"}]}"
+    },
+    {
+      "id": "group-by/order-missing-descending",
+      "title": "the other way round",
+      "kind": "select",
+      "ts": "Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').orderBy('last', 'DESC')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"max\"],\"fields\":[{\"isRealPerson\":{\"customKey\":\"real\"}},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"real\"],\"groupOrderBy\":[{\"field\":\"last\",\"direction\":\"DESC\"}]}"
+    },
+    {
       "id": "group-by/max",
       "title": "`max` alone",
       "kind": "select",

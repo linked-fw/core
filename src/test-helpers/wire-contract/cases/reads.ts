@@ -85,6 +85,21 @@ export const readFeatures = [
         real: p.isRealPerson, n: Expr.count(), first: p.birthDate.min(), last: p.birthDate.max(), hobbies: p.hobby.countDistinct(), nicks: p.nickNames.size(),
       })).groupBy('real'),
     ),
+    wire('two-paths', 'aggregates over several paths, beside each other', () =>
+      Person.select((p) => ({kind: p.$type(), n: Expr.count(), friends: p.friends.size(), nicks: p.nickNames.size(), hobbies: p.hobby.countDistinct(), last: p.birthDate.max()})).groupBy('kind'),
+    ),
+    wire('having-missing', '`having` on an aggregate some groups have no value for', () =>
+      Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').having('last', (l) => l.gt(new Date('1980-01-01'))),
+    ),
+    wire('having-missing-not', 'negated', () =>
+      Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').having('last', (l) => l.gt(new Date('1987-01-01')).not()),
+    ),
+    wire('order-missing', 'sorting by an aggregate some groups have no value for', () =>
+      Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').orderBy('last'),
+    ),
+    wire('order-missing-descending', 'the other way round', () =>
+      Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').orderBy('last', 'DESC'),
+    ),
     wire('max', '`max` alone', () => Person.select((p) => ({hobby: p.hobby, last: p.birthDate.max()})).groupBy('hobby')),
     wire('arithmetic', 'arithmetic on an aggregate', () => Person.select((p) => ({hobby: p.hobby, n: Expr.count().plus(1).times(2)})).groupBy('hobby')),
     wire('having', '`having` on a count', () => Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('n', (n) => n.gt(1))),

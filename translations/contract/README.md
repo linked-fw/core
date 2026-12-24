@@ -62,14 +62,14 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 ## What changes for a library since 1.10.6
 
-Five cases of `store.answers` got the mark `library: "unknown"` at a write that may have been carried out: `/empty`, `/closed`, `/closed-reused`, `/closed-in-headers`, `/cut-off`. In five cases of `routing` the made-up answer to a delete by id now names the ids: `routing.shapes/default`, `routing.shapeless/delete`, `/delete-named`, `routing.transactions/commit`, `/shapeless`. 15 cases are new. No JSON of an existing case, no hash and no request changed. The reference server takes the update of the inference trial (`ClassAxioms`).
+Five cases of `store.answers` got the mark `library: "unknown"` at a write that may have been carried out: `/empty`, `/closed`, `/closed-reused`, `/closed-in-headers`, `/cut-off`. In five cases of `routing` the made-up answer to a delete by id now names the ids: `routing.shapes/default`, `routing.shapeless/delete`, `/delete-named`, `routing.transactions/commit`, `/shapeless`. 26 cases are new. No JSON of an existing case, no hash and no request changed. The reference server takes the update of the inference trial (`ClassAxioms`).
 
 - [ ] **To write**: the datatype of a native type (2): every whole number `xsd:integer`, every binary float `xsd:double`. Java and C# change `long` and `float`; a shape that means `xsd:long` or `xsd:float` names it. `shape-hash.shapes/NativeTypes`.
 - [ ] **To write**: a 5xx without the server's own JSON leaves a commit and a write unknown (28). `store.transactions/commit-page`, `/write-page`, `/graph-page`.
 - [ ] **To write**: a query that is not valid ends its transaction, also when the application catches the error (27, point 3). `routing.transactions/invalid-*`; `/unset-context` is the exception.
 - [ ] **To write**: a public flag or type for a write with an unknown outcome (28). Test it with every write of `store`: it is there with `library: "unknown"`, and nowhere else.
-- [ ] **To refuse, if your library decodes**: `null` for a target or filter, and an operation that does not exist (13). `catalogs.decode/null-members`, `/unknown-op`. A property of a context as a value stays the property: `/context-path`.
-- [ ] **To add to the tests**: `context/update-computed`, `group-by/missing-values` and `results.grouped/missing-values`, an aggregate over members of which some lack the value. An in-memory store of yours has to leave those out (26).
+- [ ] **To refuse, if your library decodes**: `null` for a target or filter, and an operation that does not exist (13). `catalogs.decode/null-members`, `/unknown-op`. A property of a context as a value stays the property: `/context-path`; a `@path` beside `@ctx` that is no text is refused: `/context-path-malformed`.
+- [ ] **To add to the tests**: `context/update-computed`, and six queries of `group-by` with their answers in `results.grouped`: `missing-values`, `two-paths`, `having-missing`, `having-missing-not`, `order-missing`, `order-missing-descending`. A store of yours that computes groups itself has to follow the rules in 26; one that sends the query has nothing to change.
 
 ## What changes for a library since 1.10.5
 

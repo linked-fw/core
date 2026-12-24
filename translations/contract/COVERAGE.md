@@ -14,7 +14,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 627 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 632 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
@@ -43,7 +43,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `for` | `select.target/reference`, `select.target/string`, `select.target/prefixed` and 19 more |
 | `hasPendingContext` | none: reads the query back, no JSON of its own |
 | `forAll` | `select.target/several`, `select.target/several-strings`, `select.target/several-none` and 18 more |
-| `groupBy` | `group-by/count`, `group-by/context`, `group-by/two-keys` and 36 more |
+| `groupBy` | `group-by/count`, `group-by/context`, `group-by/two-keys` and 41 more |
 | `expressionTrees` | none: internal to core |
 | `whereExpression` | none: internal to core |
 | `requiredFeatures` | none: internal to core |
@@ -69,8 +69,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `keys` | none: reads the query back, no JSON of its own |
-| `having` | `group-by/having`, `group-by/having-key`, `group-by/having-size` and 14 more |
-| `orderBy` | `group-by/order`, `group-by/order-list`, `group-by/everything` and 1 more |
+| `having` | `group-by/having-missing`, `group-by/having-missing-not`, `group-by/having` and 16 more |
+| `orderBy` | `group-by/order-missing`, `group-by/order-missing-descending`, `group-by/order` and 3 more |
 | `limit` | `group-by/paging`, `group-by/everything`, `group-by/everything-max` |
 | `offset` | `group-by/paging`, `group-by/everything` |
 | `from` | `group-by/graphs` |
@@ -93,7 +93,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `eq` | `group-by/having-names` |
 | `notEquals` | `group-by/having-names` |
 | `neq` | `group-by/having-key`, `group-by/having-literals` |
-| `gt` | `group-by/having`, `group-by/having-two`, `group-by/having-cast` and 3 more |
+| `gt` | `group-by/having-missing`, `group-by/having-missing-not`, `group-by/having` and 5 more |
 | `greaterThan` | `group-by/having-names` |
 | `gte` | `group-by/having-size` |
 | `greaterThanOrEqual` | `group-by/having-names` |
@@ -293,7 +293,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `create` | none: internal to core |
 | `as` | `select.class-relation/path-single`, `select.cast/single`, `select.cast/nested` and 13 more |
 | `equals` | `select.inline-filter/member-itself`, `select.type/where-none`, `select.target/one-filtered` and 8 more |
-| `$type` | `select.type/subject`, `select.type/named`, `select.type/nested` and 10 more |
+| `$type` | `select.type/subject`, `select.type/named`, `select.type/nested` and 11 more |
 | `str` | `where.terms/string-of-node`, `where.terms/string-of-relation`, `expr.type/str-node` |
 | `isIri` | `where.quantifier-nesting/three`, `where.quantifier-logic/chain-mixed`, `where.quantifier-logic/and-chain` and 6 more |
 | `isBlank` | `where.quantifier-logic/and-quantifier`, `where.terms/subject-blank`, `where.terms/relation-blank` and 1 more |
@@ -478,9 +478,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 
 | Member | Cases |
 | --- | --- |
-| `countDistinct` | `expr.aggregates/count-distinct`, `group-by/count-distinct`, `group-by/missing-values` |
+| `countDistinct` | `expr.aggregates/count-distinct`, `group-by/count-distinct`, `group-by/missing-values` and 1 more |
 | `min` | `expr.aggregates/min-single`, `group-by/min-max`, `group-by/missing-values` |
-| `max` | `group-by/min-max`, `group-by/missing-values`, `group-by/max` and 2 more |
+| `max` | `group-by/min-max`, `group-by/missing-values`, `group-by/two-paths` and 7 more |
 
 ## Expressions: arithmetic on an aggregate
 
@@ -545,7 +545,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `tz` | `expr.date/tz` |
 | `and` | `where.compare/range`, `where.logic/and`, `where.logic/and-operators` and 27 more |
 | `or` | `where.logic/or`, `where.logic/or-three`, `where.logic/or-then-and` and 11 more |
-| `not` | `where.one-of/negated`, `where.logic/not`, `where.logic/not-and` and 20 more |
+| `not` | `where.one-of/negated`, `where.logic/not`, `where.logic/not-and` and 21 more |
 | `isDefined` | `where.quantifiers/member-defined`, `where.existence/defined`, `where.existence/nested` and 5 more |
 | `isNotDefined` | `where.existence/not-defined`, `where.existence/or`, `expr.null/not-defined` |
 | `defaultTo` | `expr.null/default`, `expr.null/default-path`, `expr.null/default-where` |
@@ -560,9 +560,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `md5` | `expr.hash/md5` |
 | `sha256` | `expr.hash/sha256` |
 | `sha512` | `expr.hash/sha512` |
-| `countDistinct` | `expr.aggregates/count-distinct`, `group-by/count-distinct`, `group-by/missing-values` |
+| `countDistinct` | `expr.aggregates/count-distinct`, `group-by/count-distinct`, `group-by/missing-values` and 1 more |
 | `min` | `expr.aggregates/min-single`, `group-by/min-max`, `group-by/missing-values` |
-| `max` | `group-by/min-max`, `group-by/missing-values`, `group-by/max` and 2 more |
+| `max` | `group-by/min-max`, `group-by/missing-values`, `group-by/two-paths` and 7 more |
 
 ## `Expr` functions
 

@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1270 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1275 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -79,7 +79,7 @@ Generated from core by `npm run contract:update`; do not edit. 1270 cases. The J
 - [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
 - [`count`](#count) How many instances match (17)
 - [`ask`](#ask) Whether something exists (15)
-- [`group-by`](#group-by) Grouping and aggregates (39)
+- [`group-by`](#group-by) Grouping and aggregates (44)
 - [`group-by.refusals`](#group-byrefusals) What cannot be grouped (17)
 - [`triples`](#triples) Reading triples without a shape (17)
 - [`triples.terms`](#triplesterms) Which terms of a list occur (17)
@@ -24313,6 +24313,269 @@ Person.select((p) => ({
   ],
   "groupBy": [
     "real"
+  ]
+}
+```
+
+#### `group-by/two-paths`
+
+Aggregates over several paths, beside each other.
+
+```ts
+Person.select((p) => ({kind: p.$type(), n: Expr.count(), friends: p.friends.size(), nicks: p.nickNames.size(), hobbies: p.hobby.countDistinct(), last: p.birthDate.max()})).groupBy('kind')
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "groupBy",
+    "max"
+  ],
+  "fields": [
+    {
+      "$type": {
+        "customKey": "kind"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    },
+    {
+      "friends": {
+        "aggregation": "count",
+        "customKey": "friends"
+      }
+    },
+    {
+      "nickNames": {
+        "aggregation": "count",
+        "customKey": "nicks"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": "hobby"
+        }
+      ],
+      "customKey": "hobbies"
+    },
+    {
+      "value": [
+        "max",
+        {
+          "@path": "birthDate"
+        }
+      ],
+      "customKey": "last"
+    }
+  ],
+  "groupBy": [
+    "kind"
+  ]
+}
+```
+
+#### `group-by/having-missing`
+
+`having` on an aggregate some groups have no value for.
+
+```ts
+Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').having('last', (l) => l.gt(new Date('1980-01-01')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "groupBy",
+    "max"
+  ],
+  "fields": [
+    {
+      "isRealPerson": {
+        "customKey": "real"
+      }
+    },
+    {
+      "value": [
+        "max",
+        {
+          "@path": "birthDate"
+        }
+      ],
+      "customKey": "last"
+    }
+  ],
+  "groupBy": [
+    "real"
+  ],
+  "having": [
+    ">",
+    [
+      "max",
+      {
+        "@path": "birthDate"
+      }
+    ],
+    {
+      "@date": "1980-01-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+#### `group-by/having-missing-not`
+
+Negated.
+
+```ts
+Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').having('last', (l) => l.gt(new Date('1987-01-01')).not())
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "groupBy",
+    "max"
+  ],
+  "fields": [
+    {
+      "isRealPerson": {
+        "customKey": "real"
+      }
+    },
+    {
+      "value": [
+        "max",
+        {
+          "@path": "birthDate"
+        }
+      ],
+      "customKey": "last"
+    }
+  ],
+  "groupBy": [
+    "real"
+  ],
+  "having": {
+    "not": [
+      ">",
+      [
+        "max",
+        {
+          "@path": "birthDate"
+        }
+      ],
+      {
+        "@date": "1987-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+#### `group-by/order-missing`
+
+Sorting by an aggregate some groups have no value for.
+
+```ts
+Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').orderBy('last')
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "groupBy",
+    "max"
+  ],
+  "fields": [
+    {
+      "isRealPerson": {
+        "customKey": "real"
+      }
+    },
+    {
+      "value": [
+        "max",
+        {
+          "@path": "birthDate"
+        }
+      ],
+      "customKey": "last"
+    }
+  ],
+  "groupBy": [
+    "real"
+  ],
+  "groupOrderBy": [
+    {
+      "field": "last",
+      "direction": "ASC"
+    }
+  ]
+}
+```
+
+#### `group-by/order-missing-descending`
+
+The other way round.
+
+```ts
+Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy('real').orderBy('last', 'DESC')
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "groupBy",
+    "max"
+  ],
+  "fields": [
+    {
+      "isRealPerson": {
+        "customKey": "real"
+      }
+    },
+    {
+      "value": [
+        "max",
+        {
+          "@path": "birthDate"
+        }
+      ],
+      "customKey": "last"
+    }
+  ],
+  "groupBy": [
+    "real"
+  ],
+  "groupOrderBy": [
+    {
+      "field": "last",
+      "direction": "DESC"
+    }
   ]
 }
 ```

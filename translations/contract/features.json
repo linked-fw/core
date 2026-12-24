@@ -1612,6 +1612,11 @@
         "group-by/size",
         "group-by/min-max",
         "group-by/missing-values",
+        "group-by/two-paths",
+        "group-by/having-missing",
+        "group-by/having-missing-not",
+        "group-by/order-missing",
+        "group-by/order-missing-descending",
         "group-by/max",
         "group-by/arithmetic",
         "group-by/having",
@@ -2464,6 +2469,11 @@
         "results.grouped/relation-key",
         "results.grouped/dates",
         "results.grouped/missing-values",
+        "results.grouped/two-paths",
+        "results.grouped/having-missing",
+        "results.grouped/having-missing-not",
+        "results.grouped/order-missing",
+        "results.grouped/order-missing-descending",
         "results.grouped/ordered",
         "results.grouped/number-key",
         "results.grouped/computed",
@@ -3259,7 +3269,8 @@
         "catalogs.decode/contradictions",
         "catalogs.decode/null-members",
         "catalogs.decode/unknown-op",
-        "catalogs.decode/context-path"
+        "catalogs.decode/context-path",
+        "catalogs.decode/context-path-malformed"
       ]
     },
     {

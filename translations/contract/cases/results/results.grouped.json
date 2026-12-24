@@ -141,7 +141,7 @@
       "id": "results.grouped/missing-values",
       "title": "an aggregate leaves out the members that lack the value",
       "query": "group-by/missing-values",
-      "answer": "[{\"real\":false,\"n\":1,\"first\":null,\"last\":null,\"hobbies\":1,\"nicks\":0},{\"real\":null,\"n\":2,\"first\":null,\"last\":null,\"hobbies\":1,\"nicks\":0},{\"real\":true,\"n\":1,\"first\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"},\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"},\"hobbies\":1,\"nicks\":2}]",
+      "answer": "[{\"real\":false,\"n\":1,\"first\":null,\"last\":null,\"hobbies\":1,\"nicks\":0},{\"real\":null,\"n\":2,\"first\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"},\"last\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"},\"hobbies\":1,\"nicks\":0},{\"real\":true,\"n\":1,\"first\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"},\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"},\"hobbies\":1,\"nicks\":2}]",
       "value": [
         {
           "real": false,
@@ -166,8 +166,14 @@
             "@type": "xsd:integer",
             "@value": "2"
           },
-          "first": null,
-          "last": null,
+          "first": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          },
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          },
           "hobbies": {
             "@type": "xsd:integer",
             "@value": "1"
@@ -203,6 +209,138 @@
       ],
       "reference": true,
       "note": "It is `null`, or 0 for a count, only when no member of the group has one."
+    },
+    {
+      "id": "results.grouped/two-paths",
+      "title": "aggregates over several paths do not multiply each other",
+      "query": "group-by/two-paths",
+      "answer": "[{\"kind\":{\"id\":\"https://example.org/types/Person\"},\"n\":4,\"friends\":2,\"nicks\":2,\"hobbies\":2,\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"}}]",
+      "value": [
+        {
+          "kind": {
+            "id": "https://example.org/types/Person"
+          },
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "4"
+          },
+          "friends": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          },
+          "nicks": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          },
+          "hobbies": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          },
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          }
+        }
+      ],
+      "reference": true,
+      "note": "`n` counts the members. A number of values counts each value once in a group, also when two members have it."
+    },
+    {
+      "id": "results.grouped/having-missing",
+      "title": "a missing aggregate fails a condition",
+      "query": "group-by/having-missing",
+      "answer": "[{\"real\":null,\"last\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"}},{\"real\":true,\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"}}]",
+      "value": [
+        {
+          "real": null,
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          }
+        },
+        {
+          "real": true,
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.grouped/having-missing-not",
+      "title": "and passes the negation of it",
+      "query": "group-by/having-missing-not",
+      "answer": "[{\"real\":false,\"last\":null},{\"real\":null,\"last\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"}}]",
+      "value": [
+        {
+          "real": false,
+          "last": null
+        },
+        {
+          "real": null,
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.grouped/order-missing",
+      "title": "a group without a value comes last",
+      "query": "group-by/order-missing",
+      "answer": "[{\"real\":null,\"last\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"}},{\"real\":true,\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"}},{\"real\":false,\"last\":null}]",
+      "value": [
+        {
+          "real": null,
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          }
+        },
+        {
+          "real": true,
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          }
+        },
+        {
+          "real": false,
+          "last": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.grouped/order-missing-descending",
+      "title": "in both directions",
+      "query": "group-by/order-missing-descending",
+      "answer": "[{\"real\":true,\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"}},{\"real\":null,\"last\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"}},{\"real\":false,\"last\":null}]",
+      "value": [
+        {
+          "real": true,
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          }
+        },
+        {
+          "real": null,
+          "last": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          }
+        },
+        {
+          "real": false,
+          "last": null
+        }
+      ],
+      "reference": true
     },
     {
       "id": "results.grouped/ordered",
