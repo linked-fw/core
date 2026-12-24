@@ -453,6 +453,41 @@ describe('a condition with a property of a query context, on a store with shape 
       expect(await P.select().where((p: any) => p.name.equals(reader().name)).count(routed)).toBe(2);
     });
 
+    describe('with two values of one property in two graphs', () => {
+      beforeEach(() => {
+        add('moa', 'nickName', 'm1', PEOPLE);
+        add('moa', 'nickName', 'm2', STAFF);
+      });
+      const has = (nick: string) => reader().nickNames.equals(nick);
+      const oneNotOther = (p: any) => p.name.equals('Bob').and(has('m1')).and(has('m2').not());
+      const unlessBoth = (p: any) => p.name.equals('Bob').and(has('m1')).and(has('m2').not().not());
+      const ids = async (query: any) => (await routed.readQuery(query) as any[]).map((row) => short(row.id)).sort();
+
+      test('a select and a minus see both, also in a negation', async () => {
+        expect(await ids(P.select().where(oneNotOther))).toEqual([]);
+        expect(await ids(P.select().where(unlessBoth))).toEqual(['bob']);
+        expect(await ids(P.select().minus(oneNotOther))).toEqual(['ann', 'bob', 'moa']);
+        expect(await ids(P.select().minus(unlessBoth))).toEqual(['ann', 'moa']);
+      });
+
+      test('and in a quantifier', async () => {
+        const some = (condition: () => any) => P.select().where((p: any) => p.friends.some((f: any) => f.name.equals('Moa').and(condition())));
+        expect(await ids(some(() => has('m1').and(has('m2').not())))).toEqual([]);
+        expect(await ids(some(() => has('m1').and(has('m2').not().not())))).toEqual(['ann']);
+      });
+
+      test('an update and a delete write only what it holds for', async () => {
+        await P.update({hobby: 'Go'}).where(oneNotOther).exec(routed);
+        expect(hobby('bob')).toEqual([]);
+        await P.update({hobby: 'Go'}).where(unlessBoth).exec(routed);
+        expect(hobby('bob')).toEqual(['Go']);
+        await P.delete().where(oneNotOther).exec(routed);
+        expect(nameless('bob')).toBe(false);
+        await P.delete().where(unlessBoth).exec(routed);
+        expect(nameless('bob')).toBe(true);
+      });
+    });
+
     test('one graph variable for each property, and one alone keeps its name', async () => {
       const graphVariables = async (condition: (p: any) => any) => {
         routed.queries.length = 0;

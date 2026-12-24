@@ -219,6 +219,10 @@ describeFuseki('writes across graphs', () => {
       expect(await valuesOf(ANN, `${propBase}hobby`)).toEqual(['BobCHESS']);
       await Person.update(() => ({hobby: writer.hobby.ucase()})).where((p: any) => p.name.equals('Ann').and(writer.name.equals('Bob'))).exec(store);
       expect(await valuesOf(ANN, `${propBase}hobby`)).toEqual(['CHESS']);
+      // Two values of one property, in two graphs: the negated comparison sees the second.
+      await executeSparqlUpdate(`INSERT DATA { GRAPH <${G_PEOPLE}> { <${BOB}> <${propBase}nickName> "b1" } GRAPH <${G_STAFF}> { <${BOB}> <${propBase}nickName> "b2" } }`);
+      await Person.update({hobby: 'none'}).where((p: any) => p.name.equals('Ann').and(writer.nickNames.equals('b1')).and(writer.nickNames.equals('b2').not())).exec(store);
+      expect(await valuesOf(ANN, `${propBase}hobby`)).toEqual(['CHESS']);
     });
 
     test('an update where through a link to another graph, in bulk over the read set', async () => {
