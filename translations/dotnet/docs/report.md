@@ -250,7 +250,7 @@ Each is a query core refuses as well. `NotExpressible.cs` has the C# and the com
 - 490 random shapes in seven runs, with inheritance, long and nested paths, constraints and odd text: the Turtle, the generated constraints, the hash and the envelopes of a sync are the same for 475. One is refused by both. The other 14 have a property that core refuses, or inherit one, and were not compared. This found a limit of ten levels on nested data, which refused long paths; it is gone.
 - About 200,000 numbers and all 65,536 UTF-16 code units are written as `JSON.stringify` writes them.
 
-- The 42 cases of the results that the contract's reference server answers were run against it with `RemoteDataset`: 41 give the same rows. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either.
+- The 96 cases of the results that the contract's reference server answers, a SPARQL engine behind the protocol of a data server, were run against it with `RemoteDataset`: 95 give the same rows. The example runs against it as well. The other is `Shape.Delete`, which is refused before it is sent, as `RemoteDataset` of `@_linked/server` does not list it either.
 
 These comparisons were scripts, and are not in the repository.
 
