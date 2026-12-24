@@ -638,13 +638,16 @@ WHERE {
     const sparql = await goldenSelect(queryFactories.whereEvery);
     expect(sparql).toBe(
 `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 SELECT DISTINCT ?a0
 WHERE {
   ?a0 rdf:type <${PT}> .
   FILTER(!(EXISTS {
     ?a0 <${PROP}hasFriend> ?a1 .
-    ?a1 <${PROP}name> ?a1_name .
-    FILTER(!(?a1_name = "Moa" || ?a1_name = "Jinx"))
+    OPTIONAL {
+      ?a1 <${PROP}name> ?a1_name .
+    }
+    FILTER(!(COALESCE(?a1_name = "Moa" || ?a1_name = "Jinx", "false"^^xsd:boolean)))
   }))
 }`);
   });
@@ -689,11 +692,14 @@ WHERE {
     const sparql = await goldenSelect(queryFactories.whereEqualsNot);
     expect(sparql).toBe(
 `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 SELECT DISTINCT ?a0 ?a0_name
 WHERE {
   ?a0 rdf:type <${PT}> .
-  ?a0 <${PROP}name> ?a0_name .
-  FILTER(!(?a0_name = "Alice"))
+  OPTIONAL {
+    ?a0 <${PROP}name> ?a0_name .
+  }
+  FILTER(!(COALESCE(?a0_name = "Alice", "false"^^xsd:boolean)))
 }`);
   });
 
@@ -729,6 +735,7 @@ WHERE {
     const sparql = await goldenSelect(queryFactories.whereExprNot);
     expect(sparql).toBe(
 `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 SELECT DISTINCT ?a0 ?a0_name
 WHERE {
   ?a0 rdf:type <${PT}> .
@@ -738,7 +745,7 @@ WHERE {
   OPTIONAL {
     ?a0 <${PROP}hobby> ?a0_hobby .
   }
-  FILTER(!(?a0_name = "Alice" && ?a0_hobby = "Chess"))
+  FILTER(!(COALESCE(?a0_name = "Alice" && ?a0_hobby = "Chess", "false"^^xsd:boolean)))
 }`);
   });
 

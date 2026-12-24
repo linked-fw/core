@@ -281,6 +281,18 @@ describe('routed reads through complex paths: golden SPARQL', () => {
     }
   });
 
+  test('and so is its count in a condition, a computed value or beside the relation', async () => {
+    for (const run of [
+      (s: CaptureStore) => RAWriter.select().where((w: any) => w.articles.size().gt(1)).exec(s),
+      (s: CaptureStore) => RAWriter.select((w: any) => ({one: w.articles.size().equals(1)})).exec(s),
+      (s: CaptureStore) => RAWriter.select((w: any) => ({n: w.articles.size(), titles: w.articles.title})).exec(s),
+    ]) {
+      const sparql = await sparqlOf(run, true);
+      expect(sparql).not.toContain('^<');
+      expect(sparql).toMatch(new RegExp(`SELECT \\?a0 \\(COUNT\\(DISTINCT \\?(\\w+)\\) AS \\?\\w+\\) WHERE \\{\\s*GRAPH <${G_ARTICLES}> \\{\\s*\\?\\1 <${NG}author> \\?a0 \\.`));
+    }
+  });
+
   test('a sequence path inside EXISTS whose ends read one same graph is read as before', async () => {
     const sparql = await sparqlOf(
       (s) => RAWriter.select().where((w: any) => w.friendsOfFriends.some((f: any) => f.name.equals('x'))).exec(s),

@@ -133,6 +133,11 @@ class LoweringContext {
     return this.nextAlias();
   }
 
+  /** Whether `alias` has been given to a node of the query. */
+  generated(alias: string): boolean {
+    return Number(alias.slice(1)) < this.counter;
+  }
+
   /** The traversals from `from` (or the root) to `alias`, the last first. */
   traversalsUpTo(alias: string, from?: string): IRTraversePattern[] {
     const out: IRTraversePattern[] = [];
@@ -280,13 +285,11 @@ const resolveValue = (node: {ir: IRExpression; _refs: PropertyRefMap}, ctx: Alia
   resolveContextRefs(resolveExpressionRefs(
     mapAggregates(node.ir, (aggregate) => {
       const {resolve, patterns} = ownTraversals(ctx);
-      return {
-        kind: 'entity_aggregate_expr',
-        entity: options.rootAlias,
-        alias: valueAlias(ctx),
-        aggregate: resolveExpressionRefs(aggregate, node._refs, options.rootAlias, resolve) as IRAggregateExpression,
-        patterns,
-      };
+      const resolved = resolveExpressionRefs(aggregate, node._refs, options.rootAlias, resolve) as IRAggregateExpression;
+      const [arg] = resolved.args;
+      // The entity itself is one.
+      if (arg.kind === 'alias_expr' && arg.alias === options.rootAlias) return {kind: 'literal_expr', value: 1};
+      return {kind: 'entity_aggregate_expr', entity: options.rootAlias, alias: valueAlias(ctx), aggregate: resolved, patterns};
     }),
     node._refs,
     options.rootAlias,
@@ -684,13 +687,6 @@ export const lowerSelectQuery = (
     }
   }
 
-  // A computed field's alias names its value, so it is never the name of a traversed node.
-  projection.forEach((item, i) => {
-    const {kind} = item.expression;
-    if (kind === 'property_expr' || kind === 'alias_expr' || !ctx.traversalTo(item.alias)) return;
-    item.alias = resultMapEntries[i].alias = `${item.alias}_${kind === 'aggregate_expr' ? 'agg' : 'expr'}`;
-  });
-
   // Lower MINUS entries → IRMinusPattern objects
   const minusPatterns: IRGraphPattern[] = [];
   if (canonical.minusEntries) {
@@ -742,6 +738,13 @@ export const lowerSelectQuery = (
       }
     }
   }
+
+  // A computed field's alias names its value, so it is never the name of a node, at any depth of the query.
+  projection.forEach((item, i) => {
+    const {kind} = item.expression;
+    if (kind === 'property_expr' || kind === 'alias_expr' || !ctx.generated(item.alias)) return;
+    item.alias = resultMapEntries[i].alias = `${item.alias}_${kind === 'aggregate_expr' ? 'agg' : 'expr'}`;
+  });
 
   return attachCatalog<IRSelectQuery>({
     kind: 'select',

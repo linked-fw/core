@@ -69,6 +69,15 @@ describe('queryDependencies — projection', () => {
     expect(d.unbound).toBe(false);
   });
 
+  test('size in a condition, and beside the relation it counts', () => {
+    const where = deps(Team.select((t) => t.name).where((t) => t.members.size().gt(1)));
+    expect(where.filter).toContain(p('member')[0]);
+    expect(where.shapes).toContain(PERSON);
+    const beside = deps(Team.select((t) => ({n: t.members.size(), names: t.members.name})).for(ids.T1));
+    expect(beside.hidden).toContain(p('member')[0]);
+    expect(beside.filter).toEqual([]);
+  });
+
   test('computed over traversal', () => {
     const d = deps(
       Person.select((p) => ({shout: (p.bestFriend.name as any).ucase()})).for(ids.P1),

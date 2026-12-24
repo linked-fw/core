@@ -132,6 +132,18 @@ describe('a condition an instance can meet without a value', () => {
     expect(await ids(P.select().where((p: any) => p.bestFriend.name.isNotDefined()))).toEqual(['jinx', 'quinn']);
   });
 
+  test('a comparison with a missing value is false, its negation true', async () => {
+    const both = (p: any) => p.name.equals('Moa').and(p.hobby.equals('Jogging'));
+    expect(await ids(P.select().where((p: any) => both(p).not()))).toEqual(['ann', 'jinx', 'mo2', 'quinn']);
+    expect(await ids(P.select().where((p: any) => p.hobby.equals('Chess').not()))).toEqual(['mo2', 'moa', 'quinn']);
+    expect(await ids(P.select().where((p: any) => p.hobby.neq('Chess')))).toEqual(['moa']);
+    store.add(`${E}yes`, `${T}Person`, {[`${PROP}isRealPerson`]: true, [`${PROP}hasFriend`]: [node('yes')]});
+    store.add(`${E}half`, `${T}Person`, {[`${PROP}hasFriend`]: [node('yes'), node('quinn')]});
+    const every = (value: boolean) => P.select().where((p: any) => p.friends.every((f: any) => f.isRealPerson.equals(value)));
+    expect(await ids(every(true))).toEqual(['mo2', 'quinn', 'yes']);
+    expect(await ids(every(false))).toEqual(['mo2', 'quinn']);
+  });
+
   test('in a delete', async () => {
     await DeleteBuilder.from(P).where((p: any) => p.bestFriend.name.equals('Moa').or(p.name.equals('Quinn'))).exec(store);
     expect(await ids(P.select())).toEqual(['jinx', 'mo2', 'moa']);

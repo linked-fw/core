@@ -350,7 +350,7 @@ function entityAggregateBlock(expr: IREntityAggregateExpression, registry: Varia
     const reads: SparqlTriple[] = [];
     processExpressionForProperties(filter, own, reads);
     for (const triple of reads) inner = wrapOptional(inner!, propertyBlock(triple, own));
-    inner = {type: 'filter', expression: convertExpression(filter, own, []), inner: inner!};
+    inner = {type: 'filter', expression: convertCondition(filter, own), inner: inner!};
   }
   registry.include(own);
   return {
@@ -721,7 +721,7 @@ function routedPathsTheStoredWay(
     // A literal value has no graph of its own (a path to it that passes through another node:
     // backlog 073).
     if (findPropertyShapeById(property)?.nodeKind?.id === shacl.Literal.id) continue;
-    const to = registry.get(sourceAlias, property);
+    const to = registry.bindings().find((b) => b.alias === sourceAlias && b.property === property)?.variable;
     if (to) links.push({from: sourceAlias, property, to, ...(pathExpr ? {pathExpr} : {})});
   }
   // The graphs of each end. A node the scoper has no set for (one bound only inside `EXISTS` or
@@ -1121,7 +1121,7 @@ export function selectToAlgebra(
   //     even when some entities lack certain properties.
   // The filter expressions first, in block order (they register variables).
   const filteredBlockExprs = filteredTraverseBlocks.map((block, i) =>
-    convertExpression(block.filter, registry, filterPropertyTriplesMap.get(i) || []),
+    convertCondition(block.filter, registry, filterPropertyTriplesMap.get(i) || []),
   );
   // Where each block goes: inside its parent's filtered block, or inside its parent's OPTIONAL
   // traversal subtree (`p.bestFriend.friends.where(…)`: the best-friend hop stays OPTIONAL), so an
@@ -1213,7 +1213,7 @@ export function selectToAlgebra(
 
   // 5. Where clause → Filter wrapping
   if (query.where) {
-    const filterExpr = convertExpression(query.where, registry, optionalPropertyTriples);
+    const filterExpr = convertCondition(query.where, registry, optionalPropertyTriples);
     if (irContainsAggregate(query.where)) {
       throw new Error(
         'A where clause filters single entities, so it cannot hold an aggregate over the rows: ' +
@@ -1343,7 +1343,7 @@ export function selectToAlgebra(
     }).filter((name, i, all) => all.indexOf(name) === i);
   }
   const havingExpr = grouped && query.having
-    ? convertExpression(query.having, registry, optionalPropertyTriples)
+    ? convertCondition(query.having, registry, optionalPropertyTriples)
     : undefined;
   if (hasAggregates && !grouped) {
     // All non-aggregate projected variables become GROUP BY targets
@@ -2041,12 +2041,22 @@ function processExpressionForProperties(
 }
 
 /**
- * The bindings `expr` cannot have the value `truth` without: those a FILTER on it may join. The
- * others stay OPTIONAL, so a missing value decides nothing where another part of the condition does
- * (`or`, or the `not` of an `and`). A traversed node is `bindingKey(alias, '')`.
+ * The bindings a condition cannot be true without: those a FILTER on it may join. The others stay
+ * OPTIONAL. A comparison with a missing value is false ({@link convertCondition}), so what is
+ * negated needs no value, and an `or` only what every branch needs. A traversed node is
+ * `bindingKey(alias, '')`.
  */
 function requiredBindings(expr: IRExpression, truth = true): Set<string> {
   const all = (exprs: readonly IRExpression[]) => mergeKeySets(...exprs.map((e) => requiredBindings(e, truth)));
+  switch (expr.kind) {
+    case 'not_expr':
+      return requiredBindings(expr.expression, !truth);
+    case 'logical_expr':
+      return (expr.operator === 'and') === truth
+        ? all(expr.expressions)
+        : intersectKeySets(expr.expressions.map((e) => requiredBindings(e, truth)));
+  }
+  if (!truth) return new Set<string>();
   switch (expr.kind) {
     case 'property_expr':
       return new Set([bindingKey(expr.sourceAlias, expr.property)]);
@@ -2058,38 +2068,63 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
       // The tested value must be bound; list elements are constants.
       return requiredBindings(expr.value);
     case 'binary_expr':
-      return all([expr.left, expr.right]);
+      return mergeKeySets(requiredValues(expr.left), requiredValues(expr.right));
     case 'function_expr': {
-      const fn = expr.name.toUpperCase();
-      // BOUND explicitly tests boundness — forcing its argument into a
-      // required (inner-join) pattern would make !BOUND unsatisfiable.
-      // COALESCE is unbound-tolerant by design — requiring its arguments
-      // would make the fallback unreachable.
-      if (fn === 'BOUND' || fn === 'COALESCE') return new Set<string>();
-      // IF: an unbound variable in the condition errors the row out either
-      // way, so the condition may keep its requirements — but the then/else
-      // branches must stay optional (the untaken branch may reference a
-      // property the entity doesn't have). Whichever way the condition goes, it needs what both do.
-      if (fn === 'IF') {
-        return expr.args.length > 0
-          ? intersectKeySets([requiredBindings(expr.args[0], true), requiredBindings(expr.args[0], false)])
-          : new Set<string>();
-      }
-      return all(expr.args);
+      // BOUND tests for a value and COALESCE has a fallback for it; the branches of an IF may
+      // each read what the other does without.
+      return ['BOUND', 'COALESCE', 'IF'].includes(expr.name.toUpperCase())
+        ? new Set<string>()
+        : mergeKeySets(...expr.args.map(requiredValues));
     }
-    case 'not_expr':
-      return requiredBindings(expr.expression, !truth);
-    case 'logical_expr':
-      return (expr.operator === 'and') === truth
-        ? all(expr.expressions)
-        : intersectKeySets(expr.expressions.map((e) => requiredBindings(e, truth)));
-    case 'aggregate_expr':
-    case 'entity_aggregate_expr':
-    case 'exists_expr':
+    default: // Aggregates, quantifiers and constants; an unknown kind is refused where it is converted.
+      return new Set<string>();
+  }
+}
+
+/** The bindings an operand has no value without. What it negates or combines may still be missing. */
+const requiredValues = (operand: IRExpression): Set<string> =>
+  operand.kind === 'not_expr' || operand.kind === 'logical_expr' ? new Set() : requiredBindings(operand);
+
+/** Whether an expression always has a value, whatever its node lacks. */
+function alwaysHasValue(expr: IRExpression): boolean {
+  switch (expr.kind) {
     case 'literal_expr':
     case 'reference_expr':
-    default: // An unknown kind is refused where it is converted.
-      return new Set<string>();
+    case 'exists_expr':
+    case 'not_expr': // In a condition, where a missing value under it counts as false.
+      return true;
+    case 'entity_aggregate_expr':
+      return expr.aggregate.name === 'count';
+    case 'binary_expr':
+      return [expr.left, expr.right].every((e) => e.kind !== 'not_expr' && e.kind !== 'logical_expr' && alwaysHasValue(e));
+    case 'logical_expr':
+      return expr.expressions.every(alwaysHasValue);
+    case 'function_expr':
+      return expr.name.toUpperCase() === 'BOUND';
+    default:
+      return false;
+  }
+}
+
+/**
+ * Convert the condition of a FILTER. In SPARQL a comparison with a missing value is an error, and
+ * so is its negation, so both would leave the node out. Here the comparison is false and its
+ * negation true: `!COALESCE(?a0_hobby = "Go", false)`.
+ */
+function convertCondition(expr: IRExpression, registry: VariableRegistry, triples: SparqlTriple[] = []): SparqlExpression {
+  switch (expr.kind) {
+    case 'not_expr': {
+      const inner = convertCondition(expr.expression, registry, triples);
+      return {
+        kind: 'not_expr',
+        inner: alwaysHasValue(expr.expression) ? inner
+          : {kind: 'function_expr', name: 'COALESCE', args: [inner, {kind: 'literal_expr', value: 'false', datatype: xsd.boolean.id}]},
+      };
+    }
+    case 'logical_expr':
+      return {kind: 'logical_expr', op: expr.operator, exprs: expr.expressions.map((e) => convertCondition(e, registry, triples))};
+    default:
+      return convertExpression(expr, registry, triples);
   }
 }
 
@@ -2139,7 +2174,7 @@ function filterOn(
     optionalTriples.filter((triple) => !optional.some((t) => isOf(triple, t.to))),
     optional.filter((t) => !optional.some((parent) => parent.to === t.from)),
   );
-  return {type: 'filter', expression: convertExpression(condition, registry, []), inner};
+  return {type: 'filter', expression: convertCondition(condition, registry), inner};
 }
 
 // ---------------------------------------------------------------------------

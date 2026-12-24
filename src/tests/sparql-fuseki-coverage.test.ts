@@ -760,10 +760,9 @@ describeFuseki('coverage §1 — expression WHERE', () => {
   test('whereExprNestedPath — bestFriend.name strlen>3 → p2', async () => {
     expect(ids((await runSel('whereExprNestedPath')) as Row[])).toEqual(['p2']);
   });
-  test('whereExprNot — NOT(name=Alice AND hobby=Chess); requires hobby bound → p1,p2', async () => {
-    // hobby is a required binding in the AND, so only rows with a hobby (p1,p2)
-    // are evaluated; both pass the negation.
-    expect(ids((await runSel('whereExprNot')) as Row[])).toEqual(['p1', 'p2']);
+  test('whereExprNot — NOT(name=Alice AND hobby=Chess); also without a hobby → all', async () => {
+    // A comparison with a missing value is false, so its negation is true.
+    expect(ids((await runSel('whereExprNot')) as Row[])).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
   });
   test('whereExprWithProjection — filter strlen>2 + nameLen projection', async () => {
     const rows = (await runSel('whereExprWithProjection')) as Row[];

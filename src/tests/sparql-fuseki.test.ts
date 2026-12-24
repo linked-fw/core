@@ -1116,7 +1116,7 @@ describeFuseki('Fuseki SELECT — inline where', () => {
 // These fixtures previously produced invalid SPARQL. Phase 13 fixed them:
 // - whereEvery: now uses NOT EXISTS with proper parenthesization
 // - whereSequences: now uses EXISTS for .some() quantifier
-// - countEquals: now uses HAVING for aggregate comparisons
+// - countEquals: compares a count of its own
 // =========================================================================
 
 describeFuseki('Fuseki SELECT — quantifiers and aggregates', () => {
@@ -1164,10 +1164,9 @@ describeFuseki('Fuseki SELECT — quantifiers and aggregates', () => {
     expect(findRowById(rows, 'p4')).toBeUndefined();
   });
 
-  test('countEquals — HAVING with aggregate', async () => {
+  test('countEquals — a condition on a count', async () => {
 
     const {sparql, ir, results} = await runSelect('countEquals');
-    expect(sparql).toContain('HAVING');
     expect(sparql).toContain('COUNT');
 
     const mapped = mapSparqlSelectResult(results, ir);

@@ -46,8 +46,8 @@ describe('fields on one relation', () => {
     }
     const {answer} = compile((p) => ({names: p.friends.name, n: p.friends.size()}));
     expect(answer(
-      {a0: 'p1', a1: 'p2', a1_name: 'Moa', a2: 2, a2_agg: 2},
-      {a0: 'p1', a1: 'p3', a1_name: 'Jinx', a2: 2, a2_agg: 2},
+      {a0: 'p1', a1: 'p2', a1_name: 'Moa', a2_expr: 2},
+      {a0: 'p1', a1: 'p3', a1_name: 'Jinx', a2_expr: 2},
     )).toEqual([node('p1', {n: 2, friends: [node('p2', {names: 'Moa'}), node('p3', {names: 'Jinx'})]})]);
   });
 
@@ -77,7 +77,7 @@ describe('fields on one relation', () => {
 
   test('a maximum over a relation is one per row, beside another field too', () => {
     const {sparql} = compile((p) => ({name: p.name, last: p.friends.name.max()}));
-    expect(sparql).toMatch(/SELECT \?a0 \(MAX\(\?a2_name\) AS \?a1_value\) WHERE \{[^}]*\} GROUP BY \?a0\n/);
+    expect(sparql).toMatch(/SELECT \?a0 \(MAX\(\?a1_name\) AS \?a2_value\) WHERE \{[^}]*\} GROUP BY \?a0\n/);
   });
 
   test('a filter on the counted relation neither splits nor filters the count', () => {
@@ -108,7 +108,7 @@ describe('a computed field of a sub-select', () => {
     expect(count.sparql).toMatch(/GROUP BY \?a0 \?a1$/);
     expect(count.answer({a0: 'p1', a1: 'p2', a1_agg: 2})).toEqual([node('p1', {friends: [node('p2', {n: 2})]})]);
     const last = compile((p) => p.friends.select((f: any) => ({last: f.friends.name.max()})));
-    expect(last.sparql).toMatch(/SELECT \?a1 \(MAX\(\?a3_name\) AS \?a2_value\) WHERE \{[^}]*\} GROUP BY \?a1\n/);
+    expect(last.sparql).toMatch(/SELECT \?a1 \(MAX\(\?a2_name\) AS \?a3_value\) WHERE \{[^}]*\} GROUP BY \?a1\n/);
   });
 });
 

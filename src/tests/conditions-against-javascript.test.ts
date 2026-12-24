@@ -45,13 +45,13 @@ function storeOf(nodes: Node[]): OxigraphStore {
   return store;
 }
 
-/** A condition: how it reads, how a query writes it, and what it says of a node; `undefined` reads a missing value. */
+/** A condition: how it reads, how a query writes it, and what it says of a node. A comparison with a missing value is false. */
 interface Condition {
   text: string;
   /** Holds a quantifier, which `and`/`or` take on their left only. */
   quantifies?: boolean;
   dsl: (p: any) => any;
-  holds: (node: Node) => boolean | undefined;
+  holds: (node: Node) => boolean;
 }
 
 const COMPARE = {
@@ -80,10 +80,11 @@ function leaf(counts: boolean): Condition {
     ['hobby', pick(HOBBIES), (x: Node) => x.hobby],
     ['bestFriend.name', pick(NAMES), (x: Node) => x.bestFriend?.name],
   ] as [string, string, (x: Node) => string | undefined][]);
+  const op = next() < 0.7 ? 'equals' : 'neq';
   return {
-    text: `${path}.equals(${value})`,
-    dsl: (p) => path.split('.').reduce((at, key) => at[key], p).equals(value),
-    holds: (x) => (read(x) === undefined ? undefined : read(x) === value),
+    text: `${path}.${op}(${value})`,
+    dsl: (p) => path.split('.').reduce((at, key) => at[key], p)[op](value),
+    holds: (x) => read(x) !== undefined && (read(x) === value) === (op === 'equals'),
   };
 }
 
@@ -92,20 +93,16 @@ function condition(depth: number, counts: boolean): Condition {
   if (kind === 'leaf') return leaf(counts);
   const a = condition(depth - 1, counts);
   if (kind === 'not') {
-    return {quantifies: a.quantifies, text: `not(${a.text})`, dsl: (p) => a.dsl(p).not(), holds: (x) => (a.holds(x) === undefined ? undefined : !a.holds(x))};
+    return {quantifies: a.quantifies, text: `not(${a.text})`, dsl: (p) => a.dsl(p).not(), holds: (x) => !a.holds(x)};
   }
   if (kind === 'and' || kind === 'or') {
     const b = condition(depth - 1, counts);
     const [left, right] = b.quantifies ? [b, a] : [a, b];
-    const decides = kind === 'or';
     return {
       quantifies: left.quantifies,
       text: `(${left.text} ${kind} ${right.text})`,
       dsl: (p) => left.dsl(p)[kind](right.dsl(p)),
-      holds: (x) => {
-        const sides = [left.holds(x), right.holds(x)];
-        return sides.includes(decides) ? decides : sides.includes(undefined) ? undefined : !decides;
-      },
+      holds: (x) => (kind === 'or' ? left.holds(x) || right.holds(x) : left.holds(x) && right.holds(x)),
     };
   }
   return {
@@ -113,7 +110,7 @@ function condition(depth: number, counts: boolean): Condition {
     text: `friends.${kind}(${a.text})`,
     dsl: (p) => p.friends[kind]((f: any) => a.dsl(f)),
     holds: ({friends}) =>
-      kind === 'every' ? friends.every((f) => a.holds(f) !== false) : friends.some((f) => a.holds(f)) === (kind === 'some'),
+      kind === 'every' ? friends.every(a.holds) : friends.some(a.holds) === (kind === 'some'),
   };
 }
 
