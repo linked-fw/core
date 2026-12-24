@@ -212,7 +212,10 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
 - PHPUnit: `OK (2615 tests, 8700 assertions)`, with `1050 cases produce the same JSON, 191 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
 
-An earlier run, with contract 1.10.4, against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
+Against the contract's reference server, which runs core's SPARQL store:
+
+- Of the 109 cases about answers that it can answer, 107 give the values of the contract. The other two differ on purpose: an update of all nodes gives `null`, and a delete without a shape is refused because the server does not list it.
+- `sync.php` of the bookshop, with a server for each store: the first run writes the graphs of ontologies and shapes, the second writes nothing, and a query for books then finds the audio book as well. With the same calls, a changed ontology rewrote only its own graphs, a package that was gone was dropped with `dropOrphans`, and one that goes to the other store now was dropped in the default store. All of it was read back with queries.
 
 The five queries of the example were read by core, which wrote the same JSON again.
 
@@ -308,6 +311,7 @@ Core writes something for each of these, but not what was asked, or something th
 - **A create with an id of one's own is answered with another one** in most cases of `routing` that make one, where the answers are made up. `RemoteDataset` refuses such an answer, because it would be about another node. For other datasets it has to be let through, or those cases would fail.
 - **Names of variables clash** when core lowers a query: `a1`, `a2` stand for a step of a path and for a computed field at the same time, in `select.combinations/report` and `expr.aggregates/subselect` among others, so the answers are wrong.
 - **`select.preload/field-min`** answers with a bare number under the name of the relation.
+- **A blank node in an answer is a bare text.** Core's SPARQL store answers `["b71835c1…"]` for a relation to one, where a node is `{"id": …}`, so it cannot be told from a literal. A select of `rdfs:subClassOf` on classes with OWL restrictions is refused here for that, as `results.misfits/text-for-node` asks. No case has a blank node.
 - **An update of all nodes** answers with a node without an IRI. Here it is `null`.
 - **Shapes registered at run time** (`registerRuntimeShapes`) do not work in nested data or in paths through relations; in a catalog they do.
 
@@ -441,7 +445,7 @@ Core writes something for each of these, but not what was asked, or something th
 - A query can be nested 20,000 deep; what is deeper is refused.
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.
 - PHPStan does not know the type of the field that `having()` gives its closure; write it: `fn(NumberExpression $n) => …`.
-- The syncs were compared with core's by their queries, and not run against a store that has named graphs or infers. Shape by shape, a data server refuses it.
+- The syncs were compared with core's by their queries. Those of whole graphs ran against the contract's reference server only, and not against a Fuseki, which may infer in another way. Shape by shape, a data server refuses it.
 - After a sync shape by shape, shapes are left in the default graph. `ShapeGraphs` removes them, but a data server does not take that: the graphs are written, and then it fails, saying so. A program with direct access to the store has to run it once.
 - Programs with different versions of this library or of core have different texts for `@_linked/core`. When they share a store, each writes its own again at its next sync.
 - PHPStan does not know the properties of a shape from a catalog or of one that is looked up by its IRI.

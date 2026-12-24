@@ -24,7 +24,7 @@ final class Values
     {
         $id = \is_array($value) ? $value['id'] ?? null : null;
 
-        return \is_string($id) && $id !== '' ? new Node($id) : throw self::misfit($value, 'a node', $field);
+        return \is_string($id) && $id !== '' ? new Node($id) : throw self::misfit($value, 'a node with an IRI', $field);
     }
 
     /** `{"__dt": "2020-01-02T03:04:05.000Z"}`, as a server writes it, or the text alone. Without a zone it is in UTC. */
