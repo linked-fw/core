@@ -24,7 +24,7 @@ public sealed class OntologyGraphSyncTests : IDisposable
         Assert.Equal(["@_linked/core", "people"], result.Written);
         Assert.Empty(_warnings.Texts);
 
-        var written = _store.Sent.Where(q => q.Contains("/graph/ontology\"", StringComparison.Ordinal)).Select(q => JsonDocument.Parse(q).RootElement).ToList();
+        var written = _store.Sent.Where(q => q.Contains("/graph/ontology\"", StringComparison.Ordinal)).Select(q => JsonSerializer.Deserialize<JsonElement>(q)).ToList();
         Assert.Contains("<https://example.org/billing#CreditNote> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/billing#Invoice> .\n", Text(written[1]), StringComparison.Ordinal);
         Assert.Equal("data/billing.ttl", Assert.Single(written[1].GetProperty("record").GetProperty("sources").EnumerateArray()).GetString());
         var core = await File.ReadAllTextAsync(Path.Combine(ContractFiles.Root, "data", "core.ttl"));
