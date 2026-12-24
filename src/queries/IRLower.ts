@@ -23,7 +23,7 @@ import type {
   IRShapeScanPattern,
   IRTraversePattern,
 } from './IntermediateRepresentation.js';
-import {lowerSelectionPathExpression, projectionKeyFromPath} from './IRProjection.js';
+import {lowerSelectionPathExpression, projectionKeyFromPath, type ProjectionPathLoweringOptions} from './IRProjection.js';
 import {IRAliasScope} from './IRAliasScope.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
@@ -339,10 +339,12 @@ export const lowerSelectQuery = (
   canonical: CanonicalDesugaredSelectQuery,
 ): IRSelectQuery => {
   const ctx = new LoweringContext();
-  const pathOptions: PathLoweringOptions = {
+  const pathOptions: ProjectionPathLoweringOptions = {
     rootAlias: ctx.rootAlias,
     resolveTraversal: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) =>
       ctx.getOrCreateTraversal(fromAlias, propertyShapeId, pathExpr, maxCount),
+    createTraversal: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) =>
+      ctx.createTraversal(fromAlias, propertyShapeId, pathExpr, maxCount),
   };
 
   const root: IRShapeScanPattern = {

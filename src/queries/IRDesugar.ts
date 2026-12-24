@@ -209,12 +209,20 @@ const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
       return {kind: 'selection_path', steps: []};
     }
     const lastSegment = segments[segments.length - 1];
+    const parentSteps = segmentsToSteps(segments.slice(0, -1));
+    let counted: DesugaredPropertyStep = {kind: 'property_step', propertyShapeId: lastSegment.id};
+    if (entry.scopedFilter) {
+      const where = toWhere(entry.scopedFilter);
+      const filterIndex = entry.scopedFilterIndex ?? segments.length - 1;
+      // A filtered path is counted through a traversal of its own, which needs the whole step.
+      if (filterIndex < parentSteps.length) parentSteps[filterIndex].where = where;
+      else counted = {...segmentsToSteps([lastSegment])[0], where};
+    }
     const countStep: DesugaredCountStep = {
       kind: 'count_step',
-      path: [{kind: 'property_step', propertyShapeId: lastSegment.id}],
+      path: [counted],
       label: entry.customKey || lastSegment.label,
     };
-    const parentSteps = segmentsToSteps(segments.slice(0, -1));
     return {
       kind: 'selection_path',
       steps: [...parentSteps, countStep],

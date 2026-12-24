@@ -16,6 +16,8 @@ export type InlineFilterCallback = (
 export type ProjectionPathLoweringOptions = {
   rootAlias: string;
   resolveTraversal: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) => string;
+  /** A traversal of its own, never shared with another path: what a filtered count reads. */
+  createTraversal?: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) => string;
 };
 
 export type CanonicalProjectionResult = {
@@ -101,11 +103,18 @@ export const lowerSelectionPathExpression = (
       return {
         kind: 'aggregate_expr',
         name: 'count',
-        args: step.path.map((propertyStep) => ({
-          kind: 'property_expr',
-          sourceAlias: currentAlias,
-          property: propertyStep.propertyShapeId,
-        })),
+        args: step.path.map((propertyStep): IRExpression => {
+          if (propertyStep.where && onInlineFilter) {
+            // Counted over a filtered traversal that no other field reads, so its filter does not
+            // reach them.
+            const alias = (options.createTraversal ?? options.resolveTraversal)(
+              currentAlias, propertyStep.propertyShapeId, propertyStep.pathExpr, propertyStep.maxCount,
+            );
+            onInlineFilter(alias, propertyStep.where);
+            return {kind: 'alias_expr', alias};
+          }
+          return {kind: 'property_expr', sourceAlias: currentAlias, property: propertyStep.propertyShapeId};
+        }),
       };
     }
   }

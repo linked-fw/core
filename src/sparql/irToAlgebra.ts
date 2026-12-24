@@ -43,7 +43,7 @@ import type {
   SparqlFilter,
   SparqlGraphTriples,
 } from './SparqlAlgebra.js';
-import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars} from './sparqlUtils.js';
+import {type SparqlCompileOptions, assertSafeIri, fieldEntityAlias, generateEntityUri, listCellVars, projectedEntityAliases} from './sparqlUtils.js';
 import {referringGraphsForShape, sortGraphSet, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
   selectPlanToSparql,
@@ -441,17 +441,18 @@ function collectDirectProjectionAliases(
 ): Set<string> {
   const aliases = new Set<string>();
   for (const item of query.projection) {
-    if (item.expression.kind === 'property_expr') {
-      if (item.expression.sourceAlias !== rootAlias) {
-        aliases.add(item.expression.sourceAlias);
-      }
-    } else if (item.expression.kind === 'alias_expr') {
-      if (item.expression.alias !== rootAlias) {
-        aliases.add(item.expression.alias);
-      }
-    }
+    const alias = fieldEntityAlias(item.expression);
+    if (alias !== undefined && alias !== rootAlias) aliases.add(alias);
+    for (const counted of countedAliases(item.expression)) aliases.add(counted);
   }
   return aliases;
+}
+
+/** The traversals a filtered `.size()` counts (`COUNT(DISTINCT ?a1)`): read by the count alone. */
+function countedAliases(expr: IRExpression): string[] {
+  return expr.kind === 'aggregate_expr'
+    ? expr.args.flatMap((arg) => (arg.kind === 'alias_expr' ? [arg.alias] : []))
+    : [];
 }
 
 function collectExpressionAliases(
@@ -1278,7 +1279,9 @@ export function selectToAlgebra(
   // Collect traversal aliases upfront to detect aggregate alias collisions
   const traversalAliasSet = new Set(collectTraversalAliases(query.patterns));
   // Track traversal aliases consumed by aggregate renames (should not be
-  // re-projected as plain variables, which would alter GROUP BY semantics)
+  // re-projected as plain variables, which would alter GROUP BY semantics). An alias that a
+  // field reads and the aggregate does not only shares its name: the result groups by it.
+  const fieldAliases = projectedEntityAliases(query, traversePatternMap);
   const aggregateRenamedAliases = new Set<string>();
 
   for (const item of query.projection) {
@@ -1290,7 +1293,9 @@ export function selectToAlgebra(
       // rename it so SPARQL doesn't produce duplicate variable bindings
       let aggAlias = item.alias;
       if (traversalAliasSet.has(aggAlias)) {
-        aggregateRenamedAliases.add(aggAlias);
+        if (!fieldAliases.has(aggAlias) || expressionVariables(sparqlExpr).has(aggAlias)) {
+          aggregateRenamedAliases.add(aggAlias);
+        }
         aggAlias = `${aggAlias}_agg`;
         // Update resultMap so result mapping uses the renamed alias
         for (const rm of query.resultMap) {
@@ -1347,8 +1352,9 @@ export function selectToAlgebra(
     if (p.kind === 'variable') projectedNames.add(p.name);
     else if (p.kind === 'aggregate' || p.kind === 'expression') projectedNames.add(p.alias);
   }
+  const counted = new Set(query.projection.flatMap((item) => countedAliases(item.expression)));
   for (const alias of grouped ? [] : collectTraversalAliases(query.patterns)) {
-    if (!projectedNames.has(alias) && !aggregateRenamedAliases.has(alias)) {
+    if (!projectedNames.has(alias) && !aggregateRenamedAliases.has(alias) && !counted.has(alias)) {
       projection.push({kind: 'variable', name: alias});
       projectedNames.add(alias);
     }
@@ -1897,8 +1903,9 @@ function processPattern(
       break;
 
     case 'traverse': {
-      // Register the traverse variable: (from, property) → to
-      registry.set(pattern.from, pattern.property, pattern.to);
+      // Register the traverse variable: (from, property) → to. A filtered traversal holds only
+      // the members its filter keeps, so the bare path never reads it.
+      if (!pattern.filter) registry.set(pattern.from, pattern.property, pattern.to);
       // Traversals wrapped in a sub-SELECT (inner LIMIT/OFFSET) are emitted
       // separately — don't add their triple to the required BGP here.
       if (subSelectAliases?.has(pattern.to)) {

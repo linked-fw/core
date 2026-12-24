@@ -10,6 +10,8 @@ import {
   type QueryComponentLike,
   processWhereClause,
   processWhereClauses,
+  refuseInlineFilter,
+  SetSize,
   evaluateSortCallback,
 } from './SelectQuery.js';
 import type {SortByPath, WherePath} from './SelectQuery.js';
@@ -785,17 +787,17 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       if (entry.whereFn) {
         const result = (entry.whereFn as Function)(proxy);
 
-        if (Array.isArray(result)) {
-          const propertyPaths = result.map((item: any) => {
-            const segments = FieldSet.collectPropertySegments(item);
-            return segments.map((seg): PropertyPathSegment => ({propertyShapeId: seg.id}));
-          });
-          return {propertyPaths};
-        }
+        const pathOf = (item: any): PropertyPathSegment[] => {
+          refuseInlineFilter(item, 'minus()');
+          if (isLinkedInstance(item, SetSize)) {
+            throw new Error('minus() leaves out subjects that have a path; it cannot test a `.size()`. Use `.where((p) => p.friends.size().lte(2))`.');
+          }
+          return FieldSet.collectPropertySegments(item).map((seg) => ({propertyShapeId: seg.id}));
+        };
+        if (Array.isArray(result)) return {propertyPaths: result.map(pathOf)};
 
         if (result && typeof result === 'object' && 'property' in result && 'subject' in result) {
-          const segments = FieldSet.collectPropertySegments(result);
-          return {propertyPaths: [segments.map((seg): PropertyPathSegment => ({propertyShapeId: seg.id}))]};
+          return {propertyPaths: [pathOf(result)]};
         }
 
         // WHERE-based exclusion

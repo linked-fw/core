@@ -59,7 +59,7 @@ export type SparqlBinding = Record<
 >;
 
 import {xsd} from '../ontologies/xsd.js';
-import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
+import {listCellVars, projectedEntityAliases, sanitizeVarName} from './sparqlUtils.js';
 import {rdf} from '../ontologies/rdf.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
 
@@ -93,14 +93,14 @@ const traverseKey = (alias: string, property: string): string => `${alias}::${pr
 
 /**
  * Every traverse of the query, at any depth, as (from, property) → target alias: the bindings
- * `irToAlgebra`'s variable registry makes for them (a later traverse of the same pair wins, as
- * it does there).
+ * `irToAlgebra`'s variable registry makes for them (a later traverse of the same pair wins, and
+ * a filtered one is left out, as it is there).
  */
 function collectTraverseVars(patterns: readonly IRGraphPattern[], out = new Map<string, string>()): Map<string, string> {
   for (const pattern of patterns) {
     switch (pattern.kind) {
       case 'traverse':
-        out.set(traverseKey(pattern.from, pattern.property), pattern.to);
+        if (!pattern.filter) out.set(traverseKey(pattern.from, pattern.property), pattern.to);
         break;
       case 'join':
         collectTraverseVars(pattern.patterns, out);
@@ -299,17 +299,18 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   };
 
   const resultMap = query.resultMap ?? [];
+  const fieldAliases = projectedEntityAliases(query, traverseMap);
   const projectionByAlias = new Map(
     query.projection.map((p) => [p.alias, p]),
   );
 
   for (const entry of resultMap) {
-    const projItem = projectionByAlias.get(entry.alias);
+    // When irToAlgebra renames an aggregate or expression alias (e.g. a1 → a1_agg) to avoid
+    // collision with a traversal alias, it updates resultMap but not projection: the item is
+    // found under its original alias, and its SPARQL variable is the resultMap's.
+    const projItem = projectionByAlias.get(entry.alias) ?? projectionByAlias.get(entry.alias.replace(/_(agg|expr)$/, ''));
 
-    // When irToAlgebra renames an aggregate alias (e.g. a1 → a1_agg) to avoid
-    // collision with a traversal alias, it updates resultMap but not projection.
-    // In that case, use the resultMap alias directly as the SPARQL variable name
-    // and treat the expression as an aggregate (single-value, root-level).
+    // A result map without its projection: read as an aggregate (single-value, root-level).
     if (!projItem) {
       const resultKey = propertyLabelOf(entry.key);
       const field: FieldDescriptor = {
@@ -335,9 +336,15 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
     } else if (expression.kind === 'aggregate_expr') {
       // An aggregate over a traversed entity's property (e.g. a sub-select
       // `f.friends.size()`) is grouped per that entity — anchor the field to
-      // the argument's source alias, not the root.
-      const propArg = expression.args.find((a) => a.kind === 'property_expr');
-      sourceAlias = propArg && propArg.kind === 'property_expr' ? propArg.sourceAlias : rootAlias;
+      // the argument's source alias, not the root. A filtered count reads the counted
+      // traversal's own alias, which hangs from that entity.
+      const arg = expression.args.find((a) => a.kind === 'property_expr' || a.kind === 'alias_expr');
+      sourceAlias =
+        arg?.kind === 'property_expr' ? arg.sourceAlias
+        : arg?.kind === 'alias_expr' ? traverseMap.get(arg.alias)?.from ?? rootAlias
+        : rootAlias;
+      // Renamed over an entity no field reads: `irToAlgebra` groups it by the root alone.
+      if (entry.alias !== projItem.alias && !fieldAliases.has(sourceAlias)) sourceAlias = rootAlias;
     } else {
       sourceAlias = rootAlias;
     }

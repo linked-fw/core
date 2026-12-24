@@ -314,18 +314,11 @@ export class FieldSet<R = any, Source = any> {
     w.traceResponse = traceResponse;
     w.parentSegments = parentSegments;
     w.shapeType = shapeClass;
-    // Carry an inline `.where()` from the parent traversal chain (walked
-    // leaf→root, same convention as convertTraceResult for plain paths).
-    let current = source;
-    let leafDistance = 0;
-    while (current) {
-      if (current.wherePath) {
-        w.parentWherePath = current.wherePath as WherePath;
-        w.parentWherePathIndex = parentSegments.length - 1 - leafDistance;
-        break;
-      }
-      current = current.subject;
-      leafDistance++;
+    // Carry an inline `.where()` from the parent traversal chain.
+    const filter = FieldSet.inlineFilterOf(source);
+    if (filter) {
+      w.parentWherePath = filter.where;
+      w.parentWherePathIndex = filter.index;
     }
     return fs;
   }
@@ -935,6 +928,7 @@ export class FieldSet<R = any, Source = any> {
       return {
         path: new PropertyPath(rootShape, segments),
         aggregation: 'count',
+        ...FieldSet.scopedFilterOf(obj.subject),
       };
     }
 
@@ -946,29 +940,14 @@ export class FieldSet<R = any, Source = any> {
       return {
         path: new PropertyPath(rootShape, segments),
         preloadSubSelect: componentFieldSet,
+        ...FieldSet.scopedFilterOf(obj.source),
       };
     }
 
     // QueryBuilderObject → walk the chain to collect PropertyPath segments
     if (isQueryBuilderObject(obj)) {
       const segments = FieldSet.collectPropertySegments(obj);
-      const entry: FieldSetEntry = {
-        path: new PropertyPath(rootShape, segments),
-      };
-      // Walk from leaf to root to find wherePath on any object in the chain.
-      // Track which segment it belongs to so desugarEntry attaches the filter correctly.
-      let current: QueryBuilderObjectLike | undefined = obj;
-      let leafDistance = 0;
-      while (current) {
-        if (current.wherePath) {
-          entry.scopedFilter = current.wherePath as WherePath;
-          entry.scopedFilterIndex = segments.length - 1 - leafDistance;
-          break;
-        }
-        current = current.subject;
-        leafDistance++;
-      }
-      return entry;
+      return {path: new PropertyPath(rootShape, segments), ...FieldSet.scopedFilterOf(obj)};
     }
 
     // The FieldSet and ExpressionNode checks come after the QueryBuilderObject branch: most
@@ -1025,6 +1004,27 @@ export class FieldSet<R = any, Source = any> {
       current = current.subject;
     }
     return segments;
+  }
+
+  /**
+   * The inline `.where()` on a traced path (`p.friends.where(…).name`), and the index of the
+   * segment it filters. A path holds one at most: `where()` refuses a second.
+   */
+  static inlineFilterOf(obj: QueryBuilderObjectLike | undefined): {where: WherePath; index: number} | undefined {
+    let segmentsAfter = 0;
+    for (let current = obj; current; current = current.subject) {
+      if (current.wherePath) {
+        const index = FieldSet.collectPropertySegments(obj!).length - 1 - segmentsAfter;
+        return {where: current.wherePath as WherePath, index};
+      }
+      segmentsAfter++;
+    }
+    return undefined;
+  }
+
+  private static scopedFilterOf(obj: QueryBuilderObjectLike): Pick<FieldSetEntry, 'scopedFilter' | 'scopedFilterIndex'> {
+    const filter = FieldSet.inlineFilterOf(obj);
+    return filter ? {scopedFilter: filter.where, scopedFilterIndex: filter.index} : {};
   }
 
   /**

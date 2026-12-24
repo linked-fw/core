@@ -1,6 +1,7 @@
 import {Prefix} from '../utils/Prefix.js';
 import type {ShapeGraphRouting} from '../utils/graphRouting.js';
 import {ulid} from 'ulid';
+import type {IRExpression, IRSelectQuery} from '../queries/IntermediateRepresentation.js';
 
 export interface SparqlOptions {
   dataRoot?: string;
@@ -210,4 +211,22 @@ export function generateEntityUri(
   }
 
   return `${dataRoot}/${label.toLowerCase()}_${ulid()}`;
+}
+
+/** The entity a projected path reads (`a1` for `?a1_name` and for `?a1` itself); none for a computed value. */
+export function fieldEntityAlias(expr: IRExpression): string | undefined {
+  if (expr.kind === 'property_expr') return expr.sourceAlias;
+  return expr.kind === 'alias_expr' ? expr.alias : undefined;
+}
+
+/** The entities an ungrouped select's rows are nested by: those its projected paths read, and those above them. */
+export function projectedEntityAliases(
+  query: IRSelectQuery,
+  traverses: ReadonlyMap<string, {from: string}>,
+): Set<string> {
+  const aliases = new Set<string>();
+  for (const item of query.projection) {
+    for (let alias = fieldEntityAlias(item.expression); alias; alias = traverses.get(alias)?.from) aliases.add(alias);
+  }
+  return aliases;
 }
