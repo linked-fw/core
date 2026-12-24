@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from . import ontology
 from ._json import utf16
 from .errors import QueryError, ShapeError
-from .metadata import ROOT_SHAPE, ShapeInfo
+from .metadata import ROOT_SHAPE, PropertyInfo, ShapeInfo
 from .nodes import Node
 from .ontology import OntologyDeclaration
 
 if TYPE_CHECKING:
+    from .catalog import ShapeCatalog
     from .shape import Shape
 
 DEFAULT_BASE_URI = "https://linked.cm/"
@@ -98,8 +101,67 @@ def package_of_module(module_name: str) -> Package:
     return package_named(module_name.partition(".")[0].strip("_"))
 
 
+# --- catalogs
+
+
+_active: ContextVar[ShapeCatalog | None] = ContextVar("linked_catalog", default=None)
+
+
+@contextmanager
+def shape_catalog(catalog: ShapeCatalog | None) -> Generator[ShapeCatalog | None]:
+    """A block in which shapes are looked up in a catalog: `with shape_catalog(draft):`.
+
+    It is for code that finds shapes with `shape_by_iri()`, `find_shape()`, `shapes()` or
+    `shapes_for_class()`; the innermost block counts, and `None` stands for the declared shapes.
+    The block is of this thread and task only. A query keeps the shapes it was made with, inside
+    and outside.
+    """
+    token = _active.set(catalog)
+    try:
+        yield catalog
+    finally:
+        _active.reset(token)
+
+
+def active_shape_catalog() -> ShapeCatalog | None:
+    """The catalog of the `shape_catalog()` block around this code."""
+    return _active.get()
+
+
+class CatalogIri(str):
+    """The IRI of a shape or property of a catalog. The shapes of a query are known by their IRI,
+    so this is how a query keeps to its catalog, wherever it goes."""
+
+    __slots__ = ("catalog",)
+    catalog: ShapeCatalog
+
+    def __new__(cls, iri: str, catalog: ShapeCatalog) -> Self:
+        self = super().__new__(cls, iri)
+        self.catalog = catalog
+        return self
+
+
+def catalog_of(iri: str) -> ShapeCatalog | None:
+    """The catalog an IRI is of. Plain ones are of the declared shapes."""
+    return iri.catalog if isinstance(iri, CatalogIri) else None
+
+
+def unknown_shape(iri: str, catalog: ShapeCatalog | None) -> QueryError:
+    if catalog is not None:
+        return QueryError(f"the shape <{iri}> is not in {catalog!r}")
+    return QueryError(f"no shape <{iri}> is declared; import the module that has it")
+
+
+# --- shapes
+
+
 def register(iri: str, shape: type[Shape]) -> type[Shape] | None:
     """Gives the class it replaces: the same one, declared again, as when a module is reloaded."""
+    if _active.get() is not None:
+        raise ShapeError(
+            f"{shape.__qualname__} is declared inside shape_catalog(), where only the shapes of "
+            "the catalog are known; declare it, or import its module, outside"
+        )
     known = _shapes.get(iri)
     if known is not None and _place(known) != _place(shape):
         raise ShapeError(
@@ -123,31 +185,58 @@ def _place(shape: type[Shape]) -> str:
 
 def shapes() -> Iterator[type[Shape]]:
     """Every declared shape, in the order of declaration; those of this library first."""
-    return iter(tuple(_shapes.values()))
+    return _all(_active.get())
+
+
+def declared() -> Iterator[type[Shape]]:
+    """As `shapes()`, also inside `shape_catalog()`."""
+    return _all(None)
+
+
+def _all(catalog: ShapeCatalog | None) -> Iterator[type[Shape]]:
+    return iter(tuple((_shapes if catalog is None else catalog).values()))
 
 
 def find_shape(iri: str | Node) -> type[Shape] | None:
     """The class declared for a shape IRI, if there is one."""
-    return _shapes.get(str(iri))
+    catalog = _active.get()
+    return (_shapes if catalog is None else catalog).get(str(iri))
 
 
 def shape_by_iri(iri: str | Node) -> type[Shape]:
     """The class declared for a shape IRI. An error when there is none."""
     shape = find_shape(iri)
     if shape is None:
-        raise QueryError(f"no shape <{iri}> is declared; import the module that has it")
+        raise unknown_shape(str(iri), _active.get())
+    return shape
+
+
+def shape_of(iri: str) -> type[Shape]:
+    """The class for a shape IRI of a query: of the catalog of the IRI, whatever is active."""
+    catalog = catalog_of(iri)
+    shape = (_shapes if catalog is None else catalog._shapes).get(iri)
+    if shape is None:
+        raise unknown_shape(iri, catalog)
     return shape
 
 
 def shape_info(iri: str) -> ShapeInfo:
-    return shape_by_iri(iri).__shape__
+    return shape_of(iri).__shape__
+
+
+def owner_of(prop: PropertyInfo) -> str:
+    """The IRI of the shape that declares a property."""
+    catalog = catalog_of(prop.id)
+    if catalog is None:
+        return prop.id.rpartition(".")[0]
+    return catalog._owners[prop.id]
 
 
 # --- packages
 
 
 def is_built_in(shape: type[Shape]) -> bool:
-    return shape.__module__.rpartition(".")[0] == __package__
+    return shape.__module__.rpartition(".")[0] == __package__ and catalog_of(shape.__iri__) is None
 
 
 def is_in_package(shape: type[Shape]) -> bool:
@@ -157,14 +246,14 @@ def is_in_package(shape: type[Shape]) -> bool:
 
 def packages() -> tuple[Package, ...]:
     """The packages that have shapes, by name."""
-    names = {shape.__shape__.package for shape in shapes() if is_in_package(shape)}
+    names = {shape.__shape__.package for shape in declared() if is_in_package(shape)}
     return tuple(package_named(name) for name in sorted(names, key=utf16))
 
 
 def shapes_of(package: Package | str) -> tuple[type[Shape], ...]:
     """The shapes of a package, by IRI."""
     name = package.name if isinstance(package, Package) else package
-    found = (s for s in shapes() if is_in_package(s) and s.__shape__.package == name)
+    found = (s for s in declared() if is_in_package(s) and s.__shape__.package == name)
     return tuple(sorted(found, key=lambda shape: utf16(shape.__iri__)))
 
 
@@ -185,19 +274,24 @@ def sub_shapes(shape: type[Shape]) -> tuple[type[Shape], ...]:
     if shape.__iri__ == ROOT_SHAPE:
         return ()
     found = [shape]
+    every = tuple(_all(catalog_of(shape.__iri__)))
     for parent in found:  # grows on the way
-        found += (child for child in shapes() if parent in child.__bases__)
+        found += (child for child in every if parent in child.__bases__)
     return tuple(found[1:])
 
 
 def is_sub_shape(iri: str, of: str) -> bool:
     """Whether a shape is another one, or extends it."""
-    return issubclass(shape_by_iri(iri), shape_by_iri(of))
+    return issubclass(shape_of(iri), shape_of(of))
 
 
 def shapes_for_class(target_class: str | Node) -> tuple[type[Shape], ...]:
     """The shapes with this target class, by IRI, without those that extend another of them."""
-    targeting = [shape for shape in shapes() if _target_of(shape) == str(target_class)]
+    return _targeting(target_class, shapes())
+
+
+def _targeting(target_class: str | Node, among: Iterable[type[Shape]]) -> tuple[type[Shape], ...]:
+    targeting = [shape for shape in among if _target_of(shape) == str(target_class)]
     general = [
         shape
         for shape in targeting
@@ -206,9 +300,10 @@ def shapes_for_class(target_class: str | Node) -> tuple[type[Shape], ...]:
     return tuple(sorted(general, key=lambda shape: utf16(shape.__iri__)))
 
 
-def shape_for_class(class_iri: str) -> str | None:
+def shape_for_class(relation: PropertyInfo) -> str | None:
     """The shape a relation with only a class reads its members as."""
-    found = shapes_for_class(class_iri)
+    assert relation.class_ is not None
+    found = _targeting(relation.class_, _all(catalog_of(relation.id)))
     return found[0].__iri__ if found else None
 
 

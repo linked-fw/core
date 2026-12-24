@@ -92,7 +92,7 @@ def labelled_fields(scope: str, items: Iterable[Any]) -> tuple[m.Field, ...]:
             for label, inner in in_order(item):
                 relation = path_by_labels(scope, label)
                 if not isinstance(inner, FieldSet):
-                    member = registry.shape_by_iri(relation.member_shape)
+                    member = registry.shape_of(relation.member_shape)
                     inner = FieldSet.for_(
                         member, [inner] if isinstance(inner, (str, Mapping)) else listed(inner)
                     )

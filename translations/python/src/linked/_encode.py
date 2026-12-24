@@ -32,7 +32,7 @@ def _path(path: m.Path, start: str) -> str:
     for step in path.steps:
         found = registry.shape_info(current).find(step.prop.label)
         if found is None or found.id != step.prop.id:
-            current = step.prop.id.rpartition(".")[0]
+            current = registry.owner_of(step.prop)
             parts.append(f"as({registry.shape_info(current).name})")
         parts.append(step.prop.label)
         current = step.prop.value_shape or current
@@ -43,7 +43,7 @@ def _natural_shape(prop: PropertyInfo) -> str | None:
     """The shape a relation says its members have, by itself or through its class."""
     if prop.value_shape or not prop.class_:
         return prop.value_shape
-    return registry.shape_for_class(prop.class_.id)
+    return registry.shape_for_class(prop)
 
 
 # --- values (4) -----------------------------------------------------------------------------

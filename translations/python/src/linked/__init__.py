@@ -20,7 +20,8 @@ from . import metamodel, ontologies, paths
 from ._encode import VERSION as WIRE_VERSION
 from ._hash import shape_hash
 from ._turtle import package_to_turtle, shapes_to_turtle, single_owner_turtle
-from .config import DatasetEntry, load_stores, parse_datasets_config
+from .catalog import ShapeCatalog
+from .config import load_stores, parse_datasets_config
 from .dataset import Dataset, Feature
 from .errors import (
     AnswerError,
@@ -65,9 +66,11 @@ from .query import Query
 from .query_context import Context, get_query_context, set_query_context, use_query_context
 from .registry import (
     Package,
+    active_shape_catalog,
     find_shape,
     packages,
     shape_by_iri,
+    shape_catalog,
     shapes,
     shapes_for_class,
     shapes_of,
@@ -97,7 +100,6 @@ __all__ = [
     "Content",
     "Context",
     "Dataset",
-    "DatasetEntry",
     "DatasetError",
     "DeleteResult",
     "DraftGraph",
@@ -128,6 +130,7 @@ __all__ = [
     "RemoteDatasetUnreachableError",
     "Row",
     "Shape",
+    "ShapeCatalog",
     "ShapeError",
     "ShapeInfo",
     "ShapesGraph",
@@ -139,6 +142,7 @@ __all__ = [
     "UnknownPrefixError",
     "UnknownPropertyError",
     "ValidationError",
+    "active_shape_catalog",
     "change",
     "create_name_space",
     "disallowed",
@@ -160,6 +164,7 @@ __all__ = [
     "rdf_list",
     "set_query_context",
     "shape_by_iri",
+    "shape_catalog",
     "shape_hash",
     "shapes",
     "shapes_for_class",

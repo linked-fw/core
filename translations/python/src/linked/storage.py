@@ -49,6 +49,11 @@ class LinkedStorage:
     @classmethod
     def set_dataset_for_shapes(cls, dataset: Dataset, *shapes: type[Shape] | str) -> None:
         """The dataset for these shapes, and for shapes that extend them and have none."""
+        for shape in shapes:
+            if registry.catalog_of(_iri(shape)) is not None:
+                raise DatasetError(
+                    f"{shape!r} is a shape of a catalog; those are all in the default dataset"
+                )
         with cls._lock:
             cls._pinned = MappingProxyType(
                 {**cls._pinned, **{_iri(shape): dataset for shape in shapes}}
@@ -71,6 +76,9 @@ class LinkedStorage:
         """The dataset of a shape: its own, else that of the nearest shape it extends, else the
         default."""
         pinned, iri = cls._pinned, _iri(shape)
+        catalog = registry.catalog_of(iri) or registry.active_shape_catalog()
+        if catalog is not None and not registry.is_built_in(catalog[iri]):
+            return cls._default  # a dataset is set for a declared shape, not for all with its IRI
         if iri in pinned:
             return pinned[iri]
         declared = registry.find_shape(iri)
@@ -188,6 +196,12 @@ def execute(query: Query[Any], target: Dataset | Transaction | None) -> Any:
     """Runs a query where it belongs, or where it is told to, and gives the answer as it came."""
     # What is wrong with the query itself is said before any dataset is looked for.
     query.to_json()
+    # A dataset has queries of its own, which are not on the shapes of a catalog.
+    with registry.shape_catalog(None):
+        return _execute(query, target)
+
+
+def _execute(query: Query[Any], target: Dataset | Transaction | None) -> Any:
     model = query._model
     if getattr(model, "no_subject", False):
         return None
@@ -209,7 +223,7 @@ def _iri(shape: type[Shape] | str | Node) -> str:
     iri = shape if isinstance(shape, (str, Node)) else getattr(shape, "__iri__", None)
     if iri is None:
         raise QueryError(f"a shape class or its IRI is needed, got {shape!r}")
-    return str(iri)
+    return iri.id if isinstance(iri, Node) else iri
 
 
 def _shape_of(model: Any) -> Any:

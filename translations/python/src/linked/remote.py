@@ -111,8 +111,9 @@ class RemoteDataset(Dataset):
             raise QueryError('needs a text "url"')
         if token is not None and not isinstance(token, str):
             raise QueryError('"token" must be a text')
-        # `id` and `name` are of use to core only.
-        unknown = config.keys() - {"url", "token", "forwardUserToken", "timeout", "id", "name"}
+        read = {"url", "token", "forwardUserToken", "timeout"}
+        # Of use to core only, or told of by `load_stores()`.
+        unknown = config.keys() - read - {"id", "name", "ontologyGraph", "shapeGraph"}
         if unknown:
             warnings.warn(
                 f"a RemoteDataset does not read {', '.join(sorted(unknown))}", stacklevel=2

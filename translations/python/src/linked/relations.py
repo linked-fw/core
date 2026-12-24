@@ -212,7 +212,9 @@ def expression_for(path: m.Path, filter_: m.Filter | None) -> object:
     if prop.is_relation:
         return Relation(path, filter_)
     expression = next(
-        (kind for types, kind in _BY_TYPE if issubclass(prop.python_type, types)), TermExpr
+        (kind for types, kind in _BY_TYPE if issubclass(prop.python_type, types)),
+        # In data a text often has no datatype, and no annotation says what it is.
+        StrExpr if prop.is_literal and registry.catalog_of(prop.id) else TermExpr,
     )
     if path.is_single:
         return expression(m.PathValue(path), filter_)

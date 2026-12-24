@@ -27,7 +27,7 @@ from linked import (
 )
 from linked.ontologies import xsd
 from linked.registry import package_of_module
-from linked.shape import _TAKEN, ShapeMeta
+from linked.shape import TAKEN, ShapeMeta
 
 __linked_package__ = "declarations"
 
@@ -120,7 +120,7 @@ def test_names_that_shapes_use_themselves_are_refused() -> None:
 
 def test_every_method_of_a_shape_is_reserved() -> None:
     methods = {name for name in dir(ShapeMeta) if not name.startswith("_")}
-    assert methods <= _TAKEN
+    assert methods <= TAKEN
 
 
 def test_a_trailing_underscore_is_left_out_of_the_label() -> None:

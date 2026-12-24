@@ -15,6 +15,7 @@ import pytest
 
 from data_server import DataServer, closed_url, data_server, json_answer
 from fixtures import entity
+from fixtures.field_notes import Topic
 from fixtures.people import Metric, Person
 from linked import (
     AnswerError,
@@ -27,6 +28,7 @@ from linked import (
     RemoteDatasetUnreachableError,
     TransactionEndedError,
     get_query_context,
+    sync_shape,
     use_query_context,
 )
 from stores import routing
@@ -164,6 +166,12 @@ def test_headers_that_cannot_be_sent(server: DataServer, headers: Any) -> None:
     with pytest.warns(UserWarning, match="goes without them"):
         names.exec(RemoteDataset(server.url, TOKEN, headers=lambda _: headers))
     assert "x-tenant" not in server.requests[0].headers
+
+
+def test_a_sync_through_a_data_server_says_what_is_wrong(server: DataServer) -> None:
+    server.answer = lambda _: json_answer(400, "{}")
+    with pytest.raises(DatasetError, match="refuses `keepIncoming`"):
+        sync_shape(Topic, RemoteDataset(server.url), force=True)
 
 
 def test_headers_add_and_do_not_replace(server: DataServer) -> None:

@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+import contract
 from linked import Dataset, DatasetError, RemoteDataset, load_stores, parse_datasets_config
 from stores import Stub
 
@@ -45,7 +46,7 @@ def test_a_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 )
 def test_variables(text: str, env: dict[str, str], want: str) -> None:
     raw = {"datasets": {"a": {"store": "x", "config": {"deep": [{"_no": 1, "b": text}]}}}}
-    assert parse_datasets_config(raw, env)["a"].config == {"deep": [{"b": want}]}
+    assert parse_datasets_config(raw, env)["datasets"]["a"]["config"] == {"deep": [{"b": want}]}
 
 
 @pytest.mark.parametrize("env", [{}, {"TOKEN": ""}])
@@ -89,8 +90,10 @@ def test_what_is_not_read_is_told() -> None:
     config = parse_datasets_config({"datasets": {"a": entry(url="http://a", tokn="x", id="1")}})
     with pytest.warns(UserWarning, match="does not read tokn"):
         load_stores(config)
-    with pytest.warns(UserWarning, match='"graphs"'):
-        parse_datasets_config({"datasets": {"a": {**entry(), "graphs": {}}}})
+    graphs = {**entry(url="http://a", shapeGraph="default"), "graphs": {}}
+    config = parse_datasets_config({"datasets": {"a": graphs}})
+    with pytest.warns(UserWarning, match='"graphs"'), pytest.warns(UserWarning, match="shapeG"):
+        load_stores(config)
 
 
 def test_a_store_of_the_program() -> None:
@@ -114,4 +117,21 @@ def test_a_file_that_is_not_json_does_not_show_its_text(tmp_path: Path) -> None:
     with pytest.raises(DatasetError, match="is not JSON") as raised:
         load_stores(file)
     assert "s3cret" not in "".join(traceback.format_exception(raised.value))
-    assert "s3cret" not in repr(parse_datasets_config({"datasets": {"a": entry(token="s3cret")}}))
+
+
+CASES = {
+    id: case
+    for id, case in contract.layer("config").items()
+    # Where a sync writes ontologies and shapes, which nothing here reads yet.
+    if case["id"].partition("/")[0] != "config.graph-targets"
+}
+
+
+@pytest.mark.parametrize("id", CASES)
+def test_cases(id: str) -> None:
+    case = CASES[id]
+    if "error" in case or id == "config.refused/config-null":  # a library may refuse that one
+        with pytest.raises(DatasetError):
+            parse_datasets_config(case["file"], case["env"])
+    else:
+        assert parse_datasets_config(case["file"], case["env"]) == case["result"]

@@ -12,12 +12,13 @@ from . import registry
 from ._hash import hash_of
 from ._shape_data import info_of, shape_data, single_owner_shapes
 from .dataset import Dataset
-from .errors import QueryError, ShapeError
+from .errors import DatasetError, QueryError, ShapeError
 from .metadata import ShapeInfo
 from .metamodel import NodeShape
 from .mutations import Create, Delete
 from .nodes import Node
 from .ontologies import graphs
+from .remote import RemoteDatasetError
 from .select import Select
 from .shape import Shape
 from .storage import execute
@@ -48,7 +49,8 @@ def sync_shapes(
     Gives the IRIs of what was written and deleted. When some shapes fail the others are still
     done, and an `ExceptionGroup` says which failed. Import the modules with your shapes first.
 
-    - `dataset` is the store; without it, the dataset `LinkedStorage` has for `NodeShape`.
+    - `dataset` is the store; without it, the dataset `LinkedStorage` has for `NodeShape`. It is no
+      `RemoteDataset`: a data server refuses the delete that keeps references to a shape.
     - `force` writes all shapes, also those that did not change.
     - `orphans` deletes stored shapes that no class declares: `"owned_namespaces"` those in the
       namespaces of the declared ones, `"all"` every one. Both are only right in a program that
@@ -66,6 +68,7 @@ def plan_sync(
 ) -> list[SyncTask]:
     """What `sync_shapes()` would do, as tasks to run one by one: to show progress, or to look
     first. It reads from the store and writes nothing."""
+    _refuse_catalog()
     if orphans not in ("none", "owned_namespaces", "all"):
         raise QueryError(f"orphans is 'none', 'owned_namespaces' or 'all', got {orphans!r}")
     classes = [shape for shape in registry.shapes() if registry.is_in_package(shape)]
@@ -101,9 +104,12 @@ def sync_shape(
 ) -> bool:
     """Writes one shape, given as its class or IRI, unless the store has it as it is. Says
     whether it was written."""
+    _refuse_catalog()
     if isinstance(shape, (str, Node)):
         shape = registry.shape_by_iri(shape)
     info = info_of(shape)
+    if registry.catalog_of(info.id) is not None:
+        raise ShapeError(f"{info.name} is a shape of a catalog; a sync writes declared shapes")
     if info.package == registry.CORE_PACKAGE:
         raise ShapeError(f"{info.name} is a shape of core, which only sync_shapes() writes")
     _refuse_taken(info, lambda iri: registry.find_shape(iri) is not None)
@@ -111,6 +117,11 @@ def sync_shape(
         return False
     _write(info, dataset)
     return True
+
+
+def _refuse_catalog() -> None:
+    if registry.active_shape_catalog() is not None:
+        raise ShapeError("a sync writes the declared shapes; run it outside shape_catalog()")
 
 
 class Report:
@@ -180,7 +191,16 @@ def _write(info: ShapeInfo, dataset: Dataset | None) -> None:
     hash_property = NodeShape.__shape__.find("shapeHash")
     assert hash_property is not None
     hashed = (*data.values, (hash_property, m.Constant(hash_of(info.id, data))))
-    execute(_deleting(info.id, keep_incoming=True), dataset)
+    try:
+        execute(_deleting(info.id, keep_incoming=True), dataset)
+    except RemoteDatasetError as error:
+        if error.status != 400:
+            raise
+        raise DatasetError(
+            f"{error.url} did not take the delete that a sync starts with: a data server of "
+            "@_linked/server refuses `keepIncoming`, so shapes cannot be synced through it; sync "
+            "with a dataset that reaches the store itself"
+        ) from error
     execute(Create(m.CreateQuery(NodeShape.__iri__, m.NodeData(None, info.id, hashed))), dataset)
 
 

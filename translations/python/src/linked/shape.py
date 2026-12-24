@@ -66,14 +66,16 @@ ShapeT = TypeVar("ShapeT", bound="Shape")
 class _Options:
     """The class keywords of a shape."""
 
-    package: Package
+    iri: str
     name: str
-    target_class: Node | None
-    description: str | None
-    closed: bool | None
-    ignored_properties: tuple[Node, ...]
-    dependent: bool
-    shared_target_class: bool
+    #: `None` for a shape of a catalog.
+    package: Package | None
+    target_class: Node | None = None
+    description: str | None = None
+    closed: bool | None = None
+    ignored_properties: tuple[Node, ...] = ()
+    dependent: bool = False
+    shared_target_class: bool = False
 
 
 @dataclass_transform(kw_only_default=True)
@@ -97,7 +99,7 @@ class ShapeMeta(type):
         """The IRI of the shape."""
         options = cls.__dict__["__shape_options__"]
         assert isinstance(options, _Options)
-        return options.package.shape_iri(options.name)
+        return options.iri
 
     if not TYPE_CHECKING:
 
@@ -423,11 +425,16 @@ class Shape(_Description, metaclass=ShapeMeta):
         - `shared_target_class` says that other shapes have the same target class on purpose.
         """
         super().__init_subclass__()
+        if "__shape_info__" in vars(cls):
+            return  # of a catalog
         if isinstance(package, str):
             package = registry.package_named(package)
+        package = package or registry.package_of_module(cls.__module__)
+        name = name or cls.__name__
         options = _Options(
-            package or registry.package_of_module(cls.__module__),
-            name or cls.__name__,
+            package.shape_iri(name),
+            name,
+            package,
             target_class,
             description,
             closed,
@@ -455,7 +462,7 @@ class Shape(_Description, metaclass=ShapeMeta):
 
 # --- reading a declaration ------------------------------------------------------------------
 
-_TAKEN = RESERVED | {name for name in vars(ShapeMeta) if not name.startswith("_")} | {"mro"}
+TAKEN = RESERVED | {name for name in vars(ShapeMeta) if not name.startswith("_")} | {"mro"}
 
 
 def _declare(cls: type[Shape], options: _Options) -> None:
@@ -465,7 +472,7 @@ def _declare(cls: type[Shape], options: _Options) -> None:
                 f"{cls.__name__}.{name}: names with a leading underscore are for the library; "
                 "give the attribute another and its label with `label=`"
             )
-        if isinstance(value, Property) and name in _TAKEN:
+        if isinstance(value, Property) and name in TAKEN:
             raise ShapeError(
                 f"{cls.__name__}.{name}: shapes use the name {name!r} themselves; call the "
                 f"attribute {name}_, its label stays {name!r}"
@@ -488,6 +495,21 @@ def _declare(cls: type[Shape], options: _Options) -> None:
         raise
 
 
+def class_of_data(
+    info: ShapeInfo, parent: type[Shape], properties: Mapping[str, Property]
+) -> type[Shape]:
+    """A class for a shape that is not declared but came as data. It is not registered."""
+    names = {
+        **properties,
+        "__module__": __name__,
+        "__shape_info__": info,
+        "__shape_options__": _Options(info.id, info.name, None, info.target_class),
+    }
+    cls: Any = ShapeMeta(info.name.replace("\0", ""), (parent,), names)
+    found: type[Shape] = cls
+    return found
+
+
 class _UnresolvedError(ShapeError):
     """An annotation names something that does not exist (yet)."""
 
@@ -503,6 +525,7 @@ def _info(cls: Any, *, anywhere: bool) -> ShapeInfo:
 
 def _read_shape(cls: type[Shape], anywhere: bool) -> ShapeInfo:
     options: _Options = cls.__dict__["__shape_options__"]
+    assert options.package is not None
     parents = [base for base in cls.__bases__ if isinstance(base, ShapeMeta)]
     if len(parents) > 1:
         raise ShapeError(f"{cls.__name__} can extend one shape only")
@@ -621,7 +644,7 @@ class _Names(Mapping[str, Any]):
         self._beside = {}
         scope = cls.__qualname__.rpartition(".")[0]
         self._anywhere: dict[str, list[type[Shape]]] = {}
-        for shape in registry.shapes():
+        for shape in registry.declared():
             if anywhere:
                 self._anywhere.setdefault(shape.__name__, []).append(shape)
             beside = (shape.__module__, shape.__qualname__.rpartition(".")[0])
@@ -650,5 +673,5 @@ class _Names(Mapping[str, Any]):
 
 _declare(
     Shape,
-    _Options(Package(CORE_PACKAGE), "Shape", None, None, None, (), False, False),
+    _Options(ROOT_SHAPE, "Shape", Package(CORE_PACKAGE)),
 )

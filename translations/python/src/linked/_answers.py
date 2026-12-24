@@ -25,7 +25,8 @@ from .results import DeleteResult, GraphResult, LiteralTerm, Triple
 # From an answer, and where it stands in the whole, to a value.
 _Reader: TypeAlias = Callable[[Any, str], Any]
 
-_TYPES: dict[Node | None, type] = {
+#: What a value of a datatype is in Python.
+VALUE_TYPES: dict[Node | None, type] = {
     xsd.boolean: bool,
     xsd.integer: int,
     xsd.long: int,
@@ -137,7 +138,7 @@ def _shape_after(path: m.Path, position: int) -> str:
 
 
 def _instance(shape: str, values: dict[str, Any], properties: Iterable[str]) -> Any:
-    cls = registry.shape_by_iri(shape)
+    cls = registry.shape_of(shape)
     node = cls.__new__(cls)
     node._id = values["id"]
     node._values = {key: values[key] for key in properties}
@@ -197,7 +198,7 @@ def _one(prop: PropertyInfo, cast: str | None = None) -> _Reader:
     shape = cast or prop.value_shape
     if prop.is_list:
         shape = getattr(of, "__iri__", None)
-    literal = of if of in _LITERALS else _TYPES.get(prop.datatype, object)
+    literal = of if of in _LITERALS else VALUE_TYPES.get(prop.datatype, object)
     is_relation = prop.is_relation and not prop.is_list
     node = _node_reader(shape)
 
@@ -256,7 +257,7 @@ def _computed(expression: m.Expression) -> _Reader:
     match expression:
         case m.Call("min" | "max", (m.PathValue(path),)) if path.last and not path.last.is_relation:
             of = path.last.python_type
-            kind = of if of in _LITERALS else _TYPES.get(path.last.datatype, object)
+            kind = of if of in _LITERALS else VALUE_TYPES.get(path.last.datatype, object)
         case _:
             kind = object
 
