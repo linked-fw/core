@@ -128,10 +128,10 @@ final readonly class ShapeData
     {
         foreach ($data as $name => $value) {
             $isNothing = match ($value) {
-                '' => !\in_array($name, ['hasValue', 'defaultValue'], true),
+                '' => !\in_array($name, ['hasValue', 'defaultValue', 'pattern'], true),
                 [] => \in_array($name, self::LEFT_OUT_EMPTY, true) || $name === 'properties' && $isProperty,
                 false => \in_array($name, ['dependent', 'sharedTargetClass', 'contains'], true),
-                default => false,
+                default => \in_array($name, ['andShapes', 'xoneShapes'], true) && $value instanceof Node && $value->id === self::NIL,
             };
             if ($isNothing) {
                 unset($data[$name]);

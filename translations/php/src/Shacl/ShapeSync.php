@@ -8,6 +8,7 @@ use Linked\Dataset;
 use Linked\Exception\ShapeException;
 use Linked\Meta;
 use Linked\Ontology\Graphs;
+use Linked\RemoteDataset;
 use Linked\Result\Row;
 use Linked\Shape;
 use Linked\Shapes;
@@ -23,6 +24,9 @@ use Linked\Shapes;
  *
  * With each shape goes a hash of what was written, and one that has not changed is not written again. The hash
  * does not notice when something else changed the shape in the store; `force: true` writes it whatever it says.
+ *
+ * A write first deletes the shape and keeps what points to it (`keepIncoming`). The data server behind
+ * {@see RemoteDataset} does not take that delete today: it answers with 400, and nothing is written.
  */
 final class ShapeSync
 {

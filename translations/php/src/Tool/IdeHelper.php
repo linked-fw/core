@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Linked\Tool;
 
+use Linked\Meta\LiteralType;
 use Linked\Meta\NodeShape;
+use Linked\Meta\PropertyShape;
 use Linked\Meta\RootShape;
+use Linked\Meta\ValueKind;
 use Linked\Model\ContextId;
 use Linked\Model\Path;
+use Linked\Ontology\Xsd;
 use Linked\Query\ContextNode;
 use Linked\Query\ContextNodes;
 use Linked\Query\LiteralSet;
@@ -20,7 +24,7 @@ use Linked\Shapes;
 
 /**
  * Writes a file that is never run, only read by an editor: it lists the properties of all shapes on the
- * objects that stand for their nodes in a query, so that `$p->` completes.
+ * objects that stand for their nodes in a query, and on the rows of an answer, so that `$p->` completes.
  *
  * An editor does not know which shape `$p` is, so it offers the properties of every shape. PHPStan does
  * know, with `extension.neon`.
@@ -44,12 +48,42 @@ final class IdeHelper
             $file .= "\n/**\n" . implode('', self::properties($shapes, $read)) . ' */' . "\nclass " . self::shortName($owner) . " {}\n";
         }
 
-        return $file;
+        $values = static fn(NodeShape $shape, string $name): string => self::inRow($shape->member($name) ?? RootShape::types());
+
+        return $file . "\nnamespace Linked\\Result;\n\n/**\n" . implode('', self::properties($shapes, $values)) . " */\nclass Row {}\n";
+    }
+
+    /** What a row has under the name of a property. */
+    private static function inRow(PropertyShape $property): string
+    {
+        $isNode = $property->list === ValueKind::Nodes || $property->list === null && $property->isRelation() && !$property->mayLeadToLiterals();
+        $type = match (true) {
+            $property->enum !== null => '\\' . $property->enum,
+            $isNode => 'Row<\\' . ($property->list === null ? $property->valueNodeShape()->class : Shape::class) . '>',
+            $property->list === ValueKind::Anything, $property->isRelation() && $property->list === null => 'mixed',
+            default => match (Xsd::tryFrom($property->datatype ?? '')) {
+                Xsd::integer, Xsd::long => 'int',
+                Xsd::decimal, Xsd::float, Xsd::double => 'float',
+                default => match ($property->literalType) {
+                    LiteralType::String => 'string',
+                    LiteralType::Number => 'int|float',
+                    LiteralType::Boolean => 'bool',
+                    LiteralType::Date => '\\DateTimeImmutable',
+                    LiteralType::Any => 'mixed',
+                },
+            },
+        };
+
+        return match (true) {
+            $property->list !== null || $property->isMany() => "list<$type>",
+            $type === 'mixed' => $type,
+            default => $type . '|null',
+        };
     }
 
     /**
-     * @param list<NodeShape>                     $shapes
-     * @param \Closure(NodeShape, string): object $read
+     * @param list<NodeShape>                              $shapes
+     * @param \Closure(NodeShape, string): (object|string) $read   what a property is read as, or its type
      *
      * @return list<string> doc lines
      */
@@ -59,7 +93,8 @@ final class IdeHelper
         $owners = [];
         foreach ($shapes as $shape) {
             foreach ($shape->allProperties() as $property) {
-                $types[$property->member][self::type($read($shape, $property->member))] = true;
+                $value = $read($shape, $property->member);
+                $types[$property->member][\is_string($value) ? $value : self::type($value)] = true;
                 $owners[$property->member][$shape->name] = true;
             }
         }
