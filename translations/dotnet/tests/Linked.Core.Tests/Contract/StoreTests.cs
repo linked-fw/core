@@ -115,9 +115,9 @@ public partial class StoreTests
         answer.TryGetProperty("headers", out var headers)
             ? headers.EnumerateObject().ToDictionary(h => h.Name, h => h.Value.GetString()!.Replace("{base}", url, StringComparison.Ordinal))
             : null)
-        {
-            Cut = answer.TryGetProperty("cut", out var cut) && cut.GetBoolean(),
-        };
+    {
+        Cut = answer.TryGetProperty("cut", out var cut) && cut.GetBoolean(),
+    };
 
     /// <summary>The store hands on the JSON of the server; that it is read as a date is the matter of <see cref="ResultTests"/>.</summary>
     private static JsonNode? Json(JsonElement value) => JsonNode.Parse(DateValue().Replace(value.GetRawText(), "{\"__dt\":$1}"));

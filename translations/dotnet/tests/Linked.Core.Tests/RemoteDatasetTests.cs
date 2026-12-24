@@ -92,6 +92,67 @@ public sealed class RemoteDatasetTests : IDisposable
     }
 
     [Fact]
+    public async Task A_write_without_an_answer_may_have_been_done()
+    {
+        await using var server = new TestServer(Reply.Closed, Reply.Closed);
+        var dataset = new RemoteDataset(server.Url);
+        var write = await Assert.ThrowsAsync<RemoteDatasetUnreachableException>(() => Person.Delete("urn:a").ExecAsync(dataset));
+        Assert.True(write.MayHaveRun);
+        Assert.Contains("not known whether the server did it", write.Message, StringComparison.Ordinal);
+
+        var read = await Assert.ThrowsAsync<RemoteDatasetUnreachableException>(() => Person.Select().ExecAsync(dataset));
+        Assert.DoesNotContain("not known", read.Message, StringComparison.Ordinal);
+
+        var nobody = await Assert.ThrowsAsync<RemoteDatasetUnreachableException>(
+            () => Person.Delete("urn:a").ExecAsync(new RemoteDataset(TestServer.ClosedUrl())));
+        Assert.False(nobody.MayHaveRun);
+    }
+
+    [Fact]
+    public async Task A_commit_without_an_answer_is_not_called_rolled_back()
+    {
+        await using var server = new TestServer(
+            """{"ok":true,"supports":["transactions"]}""", "\"t-1\"", """{"id":"urn:a"}""", Reply.Closed, new(409, """{"error":"no such transaction"}"""));
+        LinkedStorage.SetDefaultDataset(new RemoteDataset(server.Url));
+        await using var transaction = LinkedStorage.Begin();
+        await Person.Create(() => new Person { Name = "Moa" }).ExecAsync(transaction);
+        await Assert.ThrowsAsync<RemoteDatasetUnreachableException>(() => transaction.CommitAsync());
+        Assert.Equal(TransactionState.Unknown, transaction.State);
+        var ended = await Assert.ThrowsAsync<TransactionEndedException>(() => transaction.CommitAsync());
+        Assert.Contains("may be committed or not", ended.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_answer_that_hides_a_failure_is_refused()
+    {
+        const string other = """{"id":"https://example.org/b","name":"Moa"}""";
+        await using var server = new TestServer("{}", "null", "", other, other, "null", "", "{}", "[{}]", Deep(300), "{\"id\":\"\\ud800\"}");
+        var dataset = new RemoteDataset(server.Url);
+        foreach (var expected in new[] { "an object", "null", "empty" })
+        {
+            var list = await Assert.ThrowsAsync<AnswerException>(() => Person.Select(p => p.Name).ExecAsync(dataset));
+            Assert.Contains($"it is {expected}, not a list", list.Message, StringComparison.Ordinal);
+        }
+
+        var one = Person.Select(p => p.Name).For("https://example.org/a");
+        Assert.Equal("id", (await Assert.ThrowsAsync<AnswerException>(() => one.ExecAsync(dataset))).Field);
+        var update = Person.Update(p => new Person { Name = "Moa" }).For("https://example.org/a");
+        Assert.Contains("about <https://example.org/a>", (await Assert.ThrowsAsync<AnswerException>(() => update.ExecAsync(dataset))).Message, StringComparison.Ordinal);
+        for (var i = 0; i < 3; i++)
+        {
+            await Assert.ThrowsAsync<AnswerException>(() => Person.Delete("https://example.org/a").ExecAsync(dataset));
+        }
+
+        var groups = await Assert.ThrowsAsync<AnswerException>(
+            () => Person.Select().GroupBy(p => p.Hobby).Select(g => new { Hobby = g.Key, Total = g.Count() }).ExecAsync(dataset));
+        Assert.Equal("total", groups.Field);
+        Assert.Contains("nested too deep", (await Assert.ThrowsAsync<RemoteDatasetException>(() => Person.Select().ExecAsync(dataset))).Message, StringComparison.Ordinal);
+        Assert.Contains("no valid text", (await Assert.ThrowsAsync<AnswerException>(() => one.ExecAsync(dataset))).Message, StringComparison.Ordinal);
+
+        static string Deep(int levels) => new string('[', levels) + new string(']', levels);
+    }
+
+    [Fact]
     public async Task A_server_that_is_slow_and_a_caller_that_stops()
     {
         var hold = new TaskCompletionSource<Reply>();
@@ -125,7 +186,7 @@ public sealed class RemoteDatasetTests : IDisposable
     public async Task The_token_is_in_no_text()
     {
         await using var server = new TestServer(
-            new(500, $$"""{"error":"bad token {{Secret}}","code":"{{Secret}}"}"""), new(500, "Bearer " + Secret, Text), new(401, $"\"{Secret}\""), new(200, Secret, Text));
+            new(500, $$"""{"error":"bad token {{Secret}} user-secret proof-secret","code":"{{Secret}}"}"""), new(500, "Bearer " + Secret, Text), new(401, $"\"{Secret}\""), new(200, Secret, Text));
         var dataset = new RemoteDataset(server.Url, Secret)
         {
             UserToken = (_, _) => Task.FromResult<UserToken?>(new("user-secret", "proof-secret")),

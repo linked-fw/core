@@ -30,7 +30,43 @@ internal static class AnswerReader
         return document.RootElement.Clone();
     }
 
-    /// <summary>The members of an answer that must be a list. A store may also answer nothing, or null.</summary>
+    /// <summary>Whether a text that cannot be parsed is JSON that is nested too deep.</summary>
+    public static bool IsTooDeep(ReadOnlySpan<byte> json)
+    {
+        var reader = new Utf8JsonReader(json, new JsonReaderOptions { MaxDepth = MaxDepth + 1 });
+        try
+        {
+            while (reader.Read())
+            {
+                if (reader.CurrentDepth == MaxDepth)
+                {
+                    return true;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Another mistake comes first.
+        }
+
+        return false;
+    }
+
+    /// <summary>The rows of an answer, which must be a list: no answer is not the same as no rows.</summary>
+    public static IEnumerable<(JsonElement Value, Place Place)> Rows(JsonElement answer) => answer.ValueKind == JsonValueKind.Array
+        ? Items(answer, Place.Answer)
+        : throw Place.Answer.Wrong($"is {Kind(answer)}, not a list.");
+
+    /// <summary>Checks that the answer is about the node that was asked for. A prefix may come back in full.</summary>
+    public static void RequireNode(JsonElement row, Term? asked)
+    {
+        if (asked is ReferenceTerm { Id: var id } && Prefix.IsFullIri(id) && Id(row, Place.Answer) is var given && given != id)
+        {
+            throw Place.Answer.Field("id").Wrong($"is <{given}>, and the query is about <{id}>.");
+        }
+    }
+
+    /// <summary>The members of a set in an answer. Null is an empty one.</summary>
     public static IEnumerable<(JsonElement Value, Place Place)> Items(JsonElement answer, Place place) => answer.ValueKind switch
     {
         JsonValueKind.Array => answer.EnumerateArray().Select((item, i) => (item, place.Item(i))),
@@ -120,6 +156,7 @@ internal static class AnswerReader
         JsonValueKind.String => "a text",
         JsonValueKind.Number => "a number",
         JsonValueKind.True or JsonValueKind.False => "a boolean",
+        JsonValueKind.Undefined => "empty",
         _ => "null",
     };
 
@@ -179,7 +216,7 @@ internal static class AnswerReader
         JsonValueKind.Null or JsonValueKind.Undefined => null,
         JsonValueKind.String => Text(value, place),
         JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
-        JsonValueKind.Number => value.TryGetInt64(out var whole) ? whole : value.GetDouble(),
+        JsonValueKind.Number => value.TryGetInt64(out var whole) ? whole : Number(value, typeof(double)) ?? throw place.Wrong("is a number too large to read."),
         JsonValueKind.Array => value.EnumerateArray().Select((item, i) => Natural(item, place.Item(i))).ToList(),
         _ => value.EnumerateObject().Skip(1).Any() ? new Row(value, null, place) : Reference(Id(value, place), typeof(Shape)),
     };

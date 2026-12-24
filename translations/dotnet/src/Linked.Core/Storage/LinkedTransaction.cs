@@ -17,6 +17,9 @@ public enum TransactionState
 
     /// <summary>One store committed and another did not.</summary>
     Failed,
+
+    /// <summary>The store did not answer the commit: its writes last, or they do not. Read them back to know.</summary>
+    Unknown,
 }
 
 /// <summary>
@@ -81,7 +84,8 @@ public sealed class LinkedTransaction : IAsyncDisposable
             {
                 // The one that refused as well: it may have kept the transaction.
                 await RollBackAsync(opened.Skip(i)).ConfigureAwait(false);
-                (State, Failure) = (i == 0 ? TransactionState.RolledBack : TransactionState.Failed, error);
+                (State, Failure) = (i > 0 ? TransactionState.Failed : error is RemoteDatasetUnreachableException { MayHaveRun: true } ? TransactionState.Unknown
+                    : TransactionState.RolledBack, error);
                 if (i == 0)
                 {
                     throw;
@@ -211,7 +215,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
 
             if (_branches.Count > 0)
             {
-                Trace.TraceWarning(
+                Warning.Write(
                     $"A transaction now reaches {QueryFeatures.NameOf(dataset)} as well as {string.Join(", ", _branches.Select(b => QueryFeatures.NameOf(b.Dataset)))}: " +
                     "each has a transaction of its own, and they are not atomic together.");
             }
@@ -240,7 +244,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
 
         if (Warned.TryAdd(dataset, dataset))
         {
-            Trace.TraceWarning($"{QueryFeatures.NameOf(dataset)} has no transactions: the queries of one run on it at once, and a rollback does not take them back.");
+            Warning.Write($"{QueryFeatures.NameOf(dataset)} has no transactions: the queries of one run on it at once, and a rollback does not take them back.");
         }
 
         return null;
@@ -277,7 +281,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
             }
             catch (Exception error)
             {
-                Trace.TraceWarning($"Rolling back the transaction {id} in {QueryFeatures.NameOf(dataset)} failed, so it expires there: {error.Message}");
+                Warning.Write($"Rolling back the transaction {id} in {QueryFeatures.NameOf(dataset)} failed, so it expires there: {error.Message}");
             }
         }
     }
@@ -330,6 +334,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
             TransactionState.Open => "is ending",
             TransactionState.Committed => "is committed",
             TransactionState.Failed => "is committed in some datasets only",
+            TransactionState.Unknown => $"may be committed or not ({Failure!.Message})",
             _ when Failure is { } failure => $"was rolled back after a failure ({failure.Message})",
             _ => "was rolled back",
         }}; you cannot {action}.",

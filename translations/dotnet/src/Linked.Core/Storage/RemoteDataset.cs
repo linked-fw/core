@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -193,20 +192,22 @@ public sealed class RemoteDataset : IDataset
             request.Headers.Authorization = new("Bearer", _token);
         }
 
-        if (await UserTokenAsync(target, cancellationToken).ConfigureAwait(false) is { } user)
+        var user = await UserTokenAsync(target, cancellationToken).ConfigureAwait(false);
+        if (user is not null)
         {
             request.Headers.Add("x-linked-user-token", user.Token);
             request.Headers.Add("DPoP", user.Proof);
         }
 
-        var (response, body) = await SendAsync(request, method, cancellationToken).ConfigureAwait(false);
+        var (response, body) = await SendAsync(request, method, user, cancellationToken).ConfigureAwait(false);
         using (response)
         {
-            return Read(response, body, target, method);
+            return Read(response, body, target, method, user);
         }
     }
 
-    private async Task<(HttpResponseMessage Response, byte[] Body)> SendAsync(HttpRequestMessage request, string method, CancellationToken cancellationToken)
+    private async Task<(HttpResponseMessage Response, byte[] Body)> SendAsync(
+        HttpRequestMessage request, string method, UserToken? user, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(Timeout);
@@ -222,7 +223,13 @@ public sealed class RemoteDataset : IDataset
             var what = response is null ? $"cannot reach the data server at {Url}" : $"the answer of the data server at {Url} broke off";
             response?.Dispose();
             var reason = error is OperationCanceledException ? "no answer in time" : error.Message;
-            throw new RemoteDatasetUnreachableException($"RemoteDataset: {what} ({method}): {Hide(reason)}", Url, 0, inner: error);
+            var mayHaveRun = response is not null || error is not HttpRequestException
+            {
+                HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError
+                    or HttpRequestError.ProxyTunnelError,
+            };
+            var outcome = mayHaveRun && method is not ("readQuery" or "ping") ? " It is not known whether the server did it; it is not sent again." : "";
+            throw new RemoteDatasetUnreachableException($"RemoteDataset: {what} ({method}): {Hide(reason, user)}{outcome}", Url, 0, inner: error) { MayHaveRun = mayHaveRun };
         }
         catch
         {
@@ -231,7 +238,7 @@ public sealed class RemoteDataset : IDataset
         }
     }
 
-    private JsonElement Read(HttpResponseMessage response, byte[] body, Uri target, string method)
+    private JsonElement Read(HttpResponseMessage response, byte[] body, Uri target, string method, UserToken? user)
     {
         var status = (int)response.StatusCode;
         if (response.RequestMessage?.RequestUri is { } answered && answered != target)
@@ -259,14 +266,14 @@ public sealed class RemoteDataset : IDataset
         {
             return isJson || (text.IsEmpty && method != "ping") ? json
                 : method == "ping" ? throw new RemoteDatasetUnreachableException($"RemoteDataset: the data server at {Url} answered ping with a body that is not JSON", Url, status)
-                : throw new RemoteDatasetException($"RemoteDataset: the data server at {Url} answered {method} with a body that is not JSON", Url, status);
+                : throw new RemoteDatasetException($"RemoteDataset: the data server at {Url} answered {method} with {(AnswerReader.IsTooDeep(text.Span) ? "JSON that is nested too deep" : "a body that is not JSON")}", Url, status);
         }
 
-        var code = Text(json, "code") is { } given ? Hide(given) : null;
+        var code = Text(json, "code") is { } given ? Hide(given, user) : null;
         var detail = Text(json, "error") ?? (json.ValueKind == JsonValueKind.String ? TextOf(json) : isJson ? null : Encoding.UTF8.GetString(text.Span));
         detail = string.IsNullOrEmpty(detail) ? response.ReasonPhrase : detail;
         var message = $"RemoteDataset: the data server at {Url} answered {method} with {status}{(code is null ? "" : $" ({code})")}" +
-            (string.IsNullOrEmpty(detail) ? "" : ": " + Hide(detail));
+            (string.IsNullOrEmpty(detail) ? "" : ": " + Hide(detail, user));
         return response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden ? throw new RemoteDatasetUnauthorizedException(message, Url, status, code)
             : method == "ping" && (!isJson || status is 404 or 501 or 502 or 503 or 504) ? throw new RemoteDatasetUnreachableException(message, Url, status, code)
             : throw new RemoteDatasetException(message, Url, status, code);
@@ -302,20 +309,24 @@ public sealed class RemoteDataset : IDataset
                 return user;
             }
 
-            Trace.TraceWarning($"{this}: the token of the user is not complete, so the request goes without it.");
+            Warning.Write($"{this}: the token of the user is not complete, so the request goes without it.");
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
-            Trace.TraceWarning($"{this}: there is no token of the user ({error.GetType().Name}), so the request goes without it.");
+            Warning.Write($"{this}: there is no token of the user ({error.GetType().Name}), so the request goes without it.");
         }
 
         return null;
     }
 
     /// <summary>A server may repeat what it was sent.</summary>
-    private string Hide(string text)
+    private string Hide(string text, UserToken? user)
     {
-        text = _token is null ? text : text.Replace(_token, "***", StringComparison.Ordinal);
+        foreach (var secret in new[] { _token, user?.Token, user?.Proof }.OfType<string>().OrderByDescending(s => s.Length))
+        {
+            text = text.Replace(secret, "***", StringComparison.Ordinal);
+        }
+
         return text.Length <= LongestDetail ? text : text[..LongestDetail] + "…";
     }
 }

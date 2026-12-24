@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Linked.Ontologies;
 
 namespace Linked;
 
@@ -12,7 +13,25 @@ internal abstract record Term;
 internal sealed record LiteralTerm(object Value) : Term;
 
 /// <summary>A date and time, in UTC.</summary>
-internal sealed record DateTerm(DateTime Utc) : Term;
+internal sealed record DateTerm(DateTime Utc) : Term
+{
+    /// <summary>What the calendar and the clock said where the date was made, for a property that holds a day.</summary>
+    public DateTime Local { get; init; } = Utc;
+
+    public bool Equals(DateTerm? other) => other is not null && Utc == other.Utc;
+
+    public override int GetHashCode() => Utc.GetHashCode();
+
+    /// <summary>
+    /// The value of a property. One that holds a day (<c>xsd:date</c>) keeps the day of the moment in UTC: east of Greenwich a local
+    /// midnight is the day before. Core writes that without a word.
+    /// </summary>
+    public static Term Of(Term value, PropertyMetadata? property) =>
+        value is DateTerm date && property?.Datatype == Xsd.date && date.Local.Date != date.Utc.Date
+            ? throw new QueryException(
+                $"'{property.Label}' holds a day, and {date.Local:yyyy-MM-dd HH:mm} is {date.Utc:yyyy-MM-dd} in UTC: that day would be meant. Give a DateOnly, or a time in UTC.")
+            : value;
+}
 
 /// <summary>A node known by its IRI.</summary>
 internal sealed record ReferenceTerm(string Id) : Term;

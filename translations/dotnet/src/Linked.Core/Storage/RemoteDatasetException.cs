@@ -26,6 +26,12 @@ public class RemoteDatasetUnreachableException : RemoteDatasetException
         : base(message, url, status, code, inner)
     {
     }
+
+    /// <summary>
+    /// Whether the server may have received the request, and done what it says. False when there was no connection. Nothing is sent
+    /// again by itself, so after a write read back what is stored.
+    /// </summary>
+    public bool MayHaveRun { get; internal init; }
 }
 
 /// <summary>The server refused the token: 401 or 403.</summary>

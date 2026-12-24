@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using Linked.Ontologies;
 
 namespace Linked;
 
@@ -73,6 +74,7 @@ internal static class TermEncoder
                 break;
             case CallTerm call:
                 CheckOperands(call, start);
+                call = Days(call);
                 json.Array(w =>
                 {
                     w.String(call.Name);
@@ -118,6 +120,7 @@ internal static class TermEncoder
                 });
                 break;
             case CallTerm { Arguments: [PathTerm path, ..] } comparison when IsComparison(comparison.Name):
+                comparison = Days(comparison);
                 json.Object(w =>
                 {
                     w.Key(Path(path.Segments, shape));
@@ -129,6 +132,11 @@ internal static class TermEncoder
                 break;
         }
     }
+
+    /// <summary>What is compared or calculated with a day is a day.</summary>
+    private static CallTerm Days(CallTerm call) => call.Arguments.OfType<PathTerm>().FirstOrDefault(p => p.Last?.Datatype == Xsd.date) is { } day
+        ? call with { Arguments = [.. call.Arguments.Select(a => DateTerm.Of(a, day.Last))] }
+        : call;
 
     private static bool IsComparison(string name) => name is "=" or "!=" or ">" or ">=" or "<" or "<=" or "in" or "not-in";
 
@@ -167,7 +175,7 @@ internal static class TermEncoder
                     w.Key(SingleKey(part, shape)!);
                     if (part is CallTerm comparison)
                     {
-                        Comparison(w, comparison, shape);
+                        Comparison(w, Days(comparison), shape);
                     }
                     else
                     {

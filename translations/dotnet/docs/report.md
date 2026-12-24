@@ -7,7 +7,7 @@ packages: [core]
 
 ## PR
 
-Adds `translations/dotnet`: `Linked.Core`, a library for .NET 8 and .NET 10 without dependencies. It reads like core, in the way of C#. All code below is from [`examples/People`](../examples/People), which runs as a test.
+Adds `translations/dotnet`: `Linked.Core`, a library for .NET 8 and .NET 10 without dependencies. It reads like core, in the way of C#. All code below is from [`examples/People`](../examples/People), which runs as a test; `dotnet run --project examples/People -f net10.0` runs it without a server.
 
 An ontology is a class of constants:
 
@@ -21,6 +21,7 @@ public static class Schema
     public const string Person = Namespace + "Person";
 
     public const string name = Namespace + "name";
+    public const string alternateName = Namespace + "alternateName";
     public const string email = Namespace + "email";
 ```
 
@@ -34,6 +35,9 @@ public class Person : Shape
     // A string that cannot be null: every person has exactly one name.
     [Property(Schema.name, MinLength = 1, MaxLength = 80)]
     public string Name { get; set; } = "";
+
+    [Property(Schema.alternateName, MaxLength = 40)]
+    public IReadOnlyList<string> NickNames { get; set; } = [];
 
     // At most one, as it can be null.
     [Property(Schema.email, Pattern = @"^[^@\s]+@[^@\s]+$")]
@@ -53,6 +57,12 @@ public class Person : Shape
     [Property(Schema.address, Contains = true)]
     public PostalAddress? Address { get; set; }
 }
+
+[Shape(Schema.PostalAddress)]
+public class PostalAddress : Shape
+{
+    [Property(Schema.streetAddress)]
+    public string Street { get; set; } = "";
 
     [Property(Schema.postalCode, Pattern = @"^[0-9]{4} ?[A-Z]{2}$")]
     public string? PostalCode { get; set; }
@@ -120,7 +130,7 @@ What does not fit the shape is refused before anything is sent: `Property 'name'
 
 - **What is in it:** the DSL, ontologies and prefixes, typed results, `LinkedStorage` with routing and transactions, `RemoteDataset`, stores from a file, shape catalogs, and the list, Turtle, hash and sync of shapes. [`FEATURES.md`](../FEATURES.md) has the table.
 - **Coverage of the JSON:** contract 1.10.4. All 1174 `dsl` cases: 1153 are written in C#, 19 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 175 `shapes` cases: 174, and one that does not compile. No case with a JSON form is missing.
-- **Coverage of the rest:** the coming contract has 389 cases for stores, results, routing, ontologies, configuration and catalogs. 366 pass. 4 are calls C# cannot write, 5 read a query back from JSON, which the library does not do, and 14 name graphs for the sync that is not here yet. They run against the pinned contract once it has them; until then CI does not run them.
+- **Coverage of the rest:** the coming contract has 404 cases for stores, results, routing, ontologies, configuration and catalogs. 381 pass. 4 are calls C# cannot write, 5 read a query back from JSON, which the library does not do, and 14 name graphs for the sync that is not here yet. They run against the pinned contract once it has them; until then CI does not run them.
 - **Checks:** the suite compares bytes, runs the store against a real HTTP server, runs the example as a program, and compiles and runs the README.
 - **Not in this PR:** the package is not published. The sync of ontologies and of whole shape graphs comes later. The sync of single shapes does not work over a data server, which refuses `keepIncoming` and a new node with a chosen id from a client.
 
@@ -160,7 +170,10 @@ To review, start with the example and the [README](../README.md), then `Translat
 | `ShapeCatalog.with` is synchronous | `ShapeCatalog.With` holds through `await`; `catalog.Open(iri)` needs no scope | A request in .NET is an async flow |
 | in a catalog, a class reads the shape of its IRI from the catalog | refused | The properties of the class would not be those of the shape |
 | a broken shape in a catalog fails when it is used | the catalog is refused when it is read: no label, two of one label, a cycle | The mistake is in the data, not in the query |
-| a commit or rollback of a transaction that is over | the same errors as core; a commit cannot be cancelled once it has begun | Whether it lasted would not be known |
+| a local midnight in an `xsd:date` is stored as the day before, east of Greenwich | refused, with `DateOnly` as the way | Nobody means it |
+| a commit without an answer leaves the transaction rolled back | `State` is `Unknown`, and the message says so | The store may have done it |
+| a commit | cannot be cancelled once it has begun | Whether it lasted would not be known |
+| `null` or an empty body for a list is passed on | an `AnswerException`; so is another id than the one asked for | A failure would look like no rows |
 
 ### More decisions
 

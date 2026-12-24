@@ -11,6 +11,9 @@ public class Person : Shape
     [Property(Schema.name, MinLength = 1, MaxLength = 80)]
     public string Name { get; set; } = "";
 
+    [Property(Schema.alternateName, MaxLength = 40)]
+    public IReadOnlyList<string> NickNames { get; set; } = [];
+
     // At most one, as it can be null.
     [Property(Schema.email, Pattern = @"^[^@\s]+@[^@\s]+$")]
     public string? Email { get; set; }

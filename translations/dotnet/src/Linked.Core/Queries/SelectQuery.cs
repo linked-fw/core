@@ -243,7 +243,7 @@ public sealed class SelectQuery<T, TRow> : ShapeQuery<T, TRow, IReadOnlyList<TRo
     private protected override SelectQuery<T, TRow> Self(SelectModel model) => new(model, Plan);
 
     private protected override object Read(JsonElement answer) =>
-        AnswerReader.Items(answer, Place.Answer).Select(row => (TRow)RowPlan.ReadRow(Plan, row.Value, row.Place)!).ToList();
+        (IsAnswered ? [] : AnswerReader.Rows(answer)).Select(row => (TRow)RowPlan.ReadRow(Plan, row.Value, row.Place)!).ToList();
 }
 
 /// <summary>Reads one instance of a shape: its row, or null.</summary>
@@ -290,8 +290,16 @@ public sealed class OneQuery<T, TRow> : ShapeQuery<T, TRow, TRow?, OneQuery<T, T
 
     private protected override OneQuery<T, TRow> Self(SelectModel model) => new(model, Plan);
 
-    private protected override object? Read(JsonElement answer) =>
-        answer.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? default(TRow) : RowPlan.ReadRow(Plan, answer, Place.Answer);
+    private protected override object? Read(JsonElement answer)
+    {
+        if (IsAnswered || answer.ValueKind == JsonValueKind.Null)
+        {
+            return default(TRow);
+        }
+
+        AnswerReader.RequireNode(answer, Model.Subject);
+        return RowPlan.ReadRow(Plan, answer, Place.Answer);
+    }
 }
 
 /// <summary>Counts nodes.</summary>

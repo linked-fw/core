@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -143,7 +142,7 @@ public sealed partial class DatasetsConfig
             .Concat(config.EnumerateObject().Select(p => p.Name).Where(key => key is "ontologyGraph" or "shapeGraph")).ToArray();
         if (unread.Length > 0)
         {
-            Trace.TraceWarning($"The dataset \"{name}\" sets {string.Join(" and ", unread)}, which this file does not hold: say it in code.");
+            Warning.Write($"The dataset \"{name}\" sets {string.Join(" and ", unread)}, which this file does not hold: say it in code.");
         }
 
         return new(store, config);

@@ -19,7 +19,7 @@ The package is not published yet. Until then, reference `src/Linked.Core/Linked.
 
 ## An application
 
-The code below is that of [`examples/People`](examples/People), which runs as a test.
+The code below is that of [`examples/People`](examples/People), which runs as a test. `dotnet run --project examples/People -f net10.0` runs it here, and needs no server.
 
 **The ontology.** A class of constants. A constant has the name of its term, so it can be found; `class` becomes `class_`, `3DModel` becomes `_3DModel`.
 
@@ -44,6 +44,9 @@ public class Person : Shape
     [Property(Schema.name, MinLength = 1, MaxLength = 80)]
     public string Name { get; set; } = "";
 
+    [Property(Schema.alternateName, MaxLength = 40)]
+    public IReadOnlyList<string> NickNames { get; set; } = [];
+
     // At most one, as it can be null.
     [Property(Schema.email, Pattern = @"^[^@\s]+@[^@\s]+$")]
     public string? Email { get; set; }
@@ -66,6 +69,23 @@ public class Person : Shape
 
 ```csharp
 // examples/People/Shapes/Invoice.cs
+[Shape(Billing.Invoice)]
+public class Invoice : Shape
+{
+    [Property(Billing.number, Pattern = "^[0-9]{4}-[0-9]{3}$")]
+    public string Number { get; set; } = "";
+
+    // A person, who is in another store.
+    [Property(Billing.customer, Class = Schema.Person)]
+    public Shape Customer { get; set; } = null!;
+
+    [Property(Billing.currency, In = ["EUR", "USD"])]
+    public string Currency { get; set; } = "EUR";
+
+    // One of "draft", "sent" and "paid".
+    [Property(Billing.status)]
+    public InvoiceStatus Status { get; set; }
+
     // A list may be empty unless it is required.
     [Property(Billing.line, Contains = true, Required = true)]
     public IReadOnlyList<InvoiceLine> Lines { get; set; } = [];
@@ -140,7 +160,9 @@ The vocabularies of the library are in `Linked.Ontologies`: `Rdf`, `Rdfs`, `Xsd`
 
 ```csharp
 Ontology.Register(typeof(Schema).Assembly);          // every class with [Ontology]
-Prefix.Load(Ontology.SuggestedPrefixes());           // your choice: nothing loads them by itself
+Prefix.Load(Ontology.SuggestedPrefixes());           // the one map of the program: nothing loads it by itself, and a second Load replaces it
+
+Prefix.Add("ex", "https://example.org/");
 
 string full = Prefix.ToFull("schema:jobTitle");      // https://schema.org/jobTitle
 string same = Schema.Ns("jobTitle");
@@ -151,7 +173,7 @@ A prefix that is not loaded is refused, never passed on. The id a query is about
 
 ## Queries
 
-Queries never change: each method gives a new one. Awaiting a query runs it; so does `ExecAsync`, which takes a `CancellationToken`, a store or a transaction. `ToJson()` shows what is sent.
+A query starts at the shape, and never changes: each method gives a new one. Awaiting it runs it; so does `ExecAsync`, which takes a `CancellationToken`, a store or a transaction. A query that nobody awaits is not sent, and the compiler warns of it (CS4014). `ToJson()` shows what is sent.
 
 ```csharp
 var adults = Person
@@ -167,135 +189,304 @@ string json = adults.ToJson();
 
 The same in query syntax: `from p in Person.Select() where p.Name == "Moa" select p.Name`.
 
-A second `Where` adds a condition, as LINQ does. Variables of your program are evaluated when the query is built. What a condition, a field or a sort key cannot do is refused at that moment, with the part that is wrong: `p.Name.Trim()` *cannot be used in a query: of a string, a query has Length, ToUpper, …*
+What the lambda gives is the type of a row: one value, an anonymous object, a record of yours, or an array. A value that is absent is `null` or an empty list. Where the C# type has no room for that, an `int` or a required `string`, a missing value is an `AnswerException` that names the field; write `(int?)` when a value can be missing. An answer is never trusted: what does not fit is refused, not converted.
 
-**Rows.** What the lambda gives is the type of a row: one value, an anonymous object, a record of yours, or an array.
+Variables of your program are evaluated when the query is built. What a condition, a field or a sort key cannot do is refused at that moment, with the part that is wrong: `p.Name.Trim()` *cannot be used in a query: of a string, a query has Length, ToUpper, …*
+
+### Query examples
+
+In the order of the [examples of `@_linked/core`](https://github.com/linked-fw/core#query-examples), to lay side by side.
+
+#### Basic selection
 
 ```csharp
 IReadOnlyList<string> names = await Person.Select(p => p.Name);
-IReadOnlyList<Person> whole = await Person.SelectAll();                                      // objects of the class
-var first = await Person.Select(p => new { p.Name }).One();                                  // null when there is none
-var moa = await Person.Select(p => new { p.Email }).For("https://example.org/moa");
+IReadOnlyList<IReadOnlyList<Person>> friends = await Person.Select(p => p.Knows);            // nodes with an Id
+var dates = await Person.Select(p => new { p.BirthDate, p.Name });
 ```
 
-A value that is absent is `null` or an empty list. Where the C# type has no room for that, an `int` or a required `string`, a missing value is an `AnswerException` that names the field. Write `(decimal?)m.Scores.Max()` when a set can be empty. An answer is never trusted: what does not fit is refused, not converted.
-
-**Relations.** `Select` on a relation is a sub-select, which can be filtered, sorted and paged. `Each` reads a member of every node. `OfType` or a cast reads a subclass.
+#### Target a specific subject
 
 ```csharp
-var friends = Person.Select(p => new
-{
-    p.Name,
-    Oldest = p.Knows.Where(f => f.BirthDate != null).OrderBy(f => f.BirthDate).Take(3).Select(f => new { f.Name, f.BirthDate }),
-    FriendsOfFriends = p.Knows.Each().Knows.Each(f => f.Name),
-});
+string? one = await Person.Select(p => p.Name).For("https://my.app/node1");                  // null when it does not exist
+var two = Person.Select(p => p.Name).ForAll("https://my.app/node1", "https://my.app/node2");
 ```
 
-**Conditions.** Everything you would write in C#; `Expr` has the few functions C# lacks.
+#### Multiple paths and nested paths
 
 ```csharp
-var wanted = new[] { "Moa", "Jinx" };
-var some = Person.Select().Where(p =>
-    wanted.Contains(p.Name)
-    && p.Address == null
-    && !p.Knows.All(f => f.Email != null)
-    && (p.Name.ToLower().StartsWith("m") || p.Email!.EndsWith("@example.org"))
-    && Expr.NotOneOf(p.Name, "Quinn"));
+var mixed = Person.Select(p => new { p.Name, p.Knows, City = p.Address!.PostalCode });
+var deep = Person.Select(p => p.Knows.Each(f => f.Address!.Street));
 ```
 
-**Computed fields.**
+#### Sub-queries
+
+A sub-select can be filtered, sorted and paged. `SelectAll` gives objects of the class.
 
 ```csharp
-var computed = Person.Select(p => new
-{
-    Label = $"{p.Name} ({p.Address!.Country})",
-    Born = (int?)p.BirthDate!.Value.Year,
-    Contact = p.Email ?? "none",
-    Key = Expr.Sha256(p.Name),
-});
+var detailed = Person.Select(p => p.Knows.Select(f => f.Name));
+IReadOnlyList<Person> allPeople = await Person.SelectAll();
+var detailedAll = Person.Select(p => p.Knows.SelectAll());
+var oldest = Person.Select(p => p.Knows.Where(f => f.BirthDate != null).OrderBy(f => f.BirthDate).Take(3).Select(f => new { f.Name, f.BirthDate }));
 ```
 
-**Which nodes, and from where.**
+#### Where and equals
+
+A term of an ontology, or an IRI, is a node where one is expected.
 
 ```csharp
-var two = Person.Select(p => p.Name).ForAll("https://example.org/moa", "https://example.org/jinx");
-var draft = Person.SelectAll().From("https://example.org/graphs/draft");
-var others = Person.Select(p => p.Name).Minus(p => p.Name == "Moa");
+var filtered = Person.Select().Where(p => p.Name == "Semmy");
+var byRef = Invoice.Select().Where(i => i.Customer == "https://my.app/node3");
 ```
 
-**Groups, counting and asking.**
+#### And, or
+
+```csharp
+var and = Person.Select(p => p.Knows.Where(f => f.Name == "Moa" && f.Email != null));
+var or = Person.Select(p => p.Knows.Where(f => f.Name == "Jinx" || f.Email == null));
+```
+
+#### Set filtering
+
+`Any` is core's `some`, `All` is `every`, and `!…Any` is `none`. `Each` is any member, core's implicit some.
+
+```csharp
+var implicitSome = Person.Select().Where(p => p.Knows.Each().Name == "Moa");
+var explicitSome = Person.Select().Where(p => p.Knows.Any(f => f.Name == "Moa"));
+var every = Person.Select().Where(p => p.Knows.All(f => f.Name == "Moa" || f.Name == "Jinx"));
+var none = Person.Select().Where(p => !p.Knows.Any(f => f.Name == "Moa"));
+```
+
+#### Outer where chaining
+
+A second `Where` adds a condition.
+
+```csharp
+var outer = Person.Select(p => p.Knows).Where(p => p.Name == "Semmy").Where(p => p.Email != null);
+```
+
+#### Counting
+
+`Count()` counts the nodes that match, `Exists()` asks whether there is one, and `.Count` of a set is core's `size()`.
+
+```csharp
+long total = await Person.Count();
+var matching = Person.Select().Where(p => p.Name == "Semmy").Count();
+bool anyone = await Person.Select().Where(p => p.Name == "Moa").Exists();
+var known = Person.Exists("https://my.app/node1");
+var perPerson = Person.Select(p => new { p.Name, Knows = p.Knows.Count });
+```
+
+#### Grouping and aggregates
+
+`Where` before `GroupBy` filters the members, and after it the groups, core's `having`. A set as a key has `Each`, as a node is in the group of each of its members.
 
 ```csharp
 var perCountry = Person.Select()
+    .Where(p => p.Name != null)
     .GroupBy(p => p.Address!.Country)
-    .Where(g => g.Count() > 1)
-    .Select(g => new { Country = g.Key, Count = g.Count(), Youngest = g.Max(p => p.BirthDate) })
-    .OrderByDescending(r => r.Count);
+    .Select(g => new { Country = g.Key, Count = g.Count() });
 
-var number = Person.Select().Where(p => p.Email == null).Count();
-var known = Person.Exists("https://example.org/moa");
-bool anyone = await Person.Select().Where(p => p.Name == "Moa").Exists();
+var latest = Person.Select()
+    .GroupBy(p => p.NickNames.Each())
+    .Select(g => new { NickName = g.Key, Last = g.Max(p => p.BirthDate) })
+    .Where(r => r.Last > new DateOnly(2000, 1, 1))
+    .OrderByDescending(r => r.Last)
+    .Take(10);
 ```
 
-A set as a key has `Each`, as a node is in the group of each of its members: `GroupBy(p => p.NickNames.Each())`.
-
-**Reusable selections.** A `FieldSet` holds fields; `PreloadFor` selects what a component asks for.
+#### Node types
 
 ```csharp
-var card = FieldSet.For<Person>(p => new { p.Name, p.Email });
-var cards = Person.Select(card.Add("address.street"));
-var page = Person.Select(p => new object?[] { p.Name, p.Knows.PreloadFor(card) });
+var types = Person.Select(p => new { p.Name, Types = p.Types() });
+var perType = Person.Select().GroupBy(p => p.Types().Each()).Select(g => new { Type = g.Key, Count = g.Count() });
+var employees = Person.Select().Where(p => p.Types().Contains(Schema.Employee));
 ```
 
-**The signed-in user, and the like.** A context is a node known by name. The query can name it before it has a value. A value holds until the scope ends, and only for the code that runs in it, so requests that run at the same time do not see each other's. `For` and `ForAll` read the value when they are called, `Remove(…)` when the query is sent, so send it within the scope. Everywhere else the query holds the name.
+#### Triples reads
+
+`RemoteDataset` answers none of these: a data server has no such read.
+
+```csharp
+var ofNode = Triples.ForNode("https://my.app/node1").Take(100);
+var toNode = Triples.ToNode(Schema.Employee).WithPredicate(Rdf.type).From("https://my.app/graphs/draft");
+var draft = Graph.ReadContent<DraftGraph>("https://my.app/graphs/draft");
+```
+
+#### Shapeless reads
+
+```csharp
+var exists = Shape.Exists("https://my.app/node1");
+```
+
+#### Custom result formats
+
+```csharp
+var custom = Person.Select(p => new { NameIsMoa = p.Name == "Moa", NumFriends = p.Knows.Count });
+```
+
+#### Computed expressions
+
+```csharp
+var withLength = Person.Select(p => new { p.Name, Length = p.Name.Length });
+var arithmetic = Invoice.Select(i => i.Lines.Select(l => new { l.Product, Total = l.UnitPrice * l.Quantity, More = (l.Quantity + 10) * 2 }));
+var upper = Person.Select(p => new { Shout = p.Name.ToUpper(), Greeting = p.Name + " says hello", Label = $"{p.Name} ({p.Email})" });
+var birthYear = Person.Select(p => new { Year = (int?)p.BirthDate!.Value.Year });
+```
+
+| Type | In a query |
+| --- | --- |
+| Number | `+ - * /`, `Math.Abs`, `Math.Round`, `Math.Ceiling`, `Math.Floor`, `Math.Pow` |
+| Text | `+`, `$"…"`, `Contains`, `StartsWith`, `EndsWith`, `Substring`, `Replace`, `ToUpper`, `ToLower`, `Length`, `Regex.IsMatch`, `Regex.Replace`, `Uri.EscapeDataString`, `Expr.Before`, `Expr.After`, `Expr.Concat` |
+| Date | `Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`, `Expr.Timezone`, `Expr.Tz` |
+| Boolean | `&&`, `\|\|`, `!` |
+| Comparison | `==`, `!=`, `>`, `>=`, `<`, `<=`, `CompareTo` for texts, `list.Contains(p.Name)`, `Expr.NotOneOf` |
+| Null | `!= null`, `== null`, `??`, `Expr.FirstDefined` |
+| Type | `ToString()`, `Expr.Iri`, `Expr.IsIri`, `Expr.IsLiteral`, `Expr.IsBlank`, `Expr.IsNumeric`, `Expr.Lang`, `Expr.Datatype` |
+| Hash | `Expr.Md5`, `Expr.Sha256`, `Expr.Sha512` |
+| Set | `Any`, `All`, `Contains`, `Count`, `Min`, `Max`, `Select`, `Where`, `OrderBy`, `Take`, `Skip`, `OfType`, `Each`; `Expr.CountDistinct` |
+
+#### Expressions in a condition
+
+```csharp
+var longNames = Person.Select(p => p.Name).Where(p => p.Name.Length > 5);
+var older = Person.Select(p => p.Name).Where(p => p.BirthDate!.Value.Year + 10 < 2000 && p.Name.ToLower().StartsWith("s"));
+var archive = Invoice.Update(i => new Invoice { Status = InvoiceStatus.Paid }).Where(i => i.Number.StartsWith("2020-"));
+```
+
+#### `Expr`
+
+What no property says. `?:` is core's `ifThen`.
+
+```csharp
+var labeled = Person.Select(p => new { Label = p.BirthDate < new DateOnly(2008, 1, 1) ? "adult" : "minor" });
+var display = Person.Select(p => new { Display = Expr.FirstDefined(p.Email, p.Name, "Unknown") });
+var hashed = Person.Select(p => new { p.Name, SeenAt = Expr.Now(), Key = Expr.Sha256(p.Name) });
+```
+
+#### Casting to a subclass
+
+```csharp
+var jobs = Person.Select(p => p.Knows.OfType<Employee>().Select(e => e.JobTitle));
+```
+
+#### Minus
+
+```csharp
+var nonEmployees = Person.Select(p => p.Name).Minus<Employee>();
+var noEmail = Person.Select(p => p.Name).MinusHaving(p => p.Email);
+var sparse = Person.Select(p => p.Name).MinusHaving(p => new object?[] { p.Email, p.NickNames });      // both are missing
+var notMoa = Person.Select(p => p.Name).Minus(p => p.Name == "Moa");
+```
+
+#### Sorting, paging, one
+
+```csharp
+var sorted = Person.Select(p => p.Name).OrderBy(p => p.Name).ThenByDescending(p => p.BirthDate);
+var single = await Person.Select(p => p.Name).One();
+var page3 = Person.Select(p => new { p.Name, p.NickNames }).OrderBy(p => p.Name).Skip(40).Take(20);
+```
+
+#### Ordered lists
+
+A property with `List = true` keeps its order, and is read and written whole.
+
+```csharp
+var skills = Employee.Select(e => new { e.Name, e.Skills });
+var learned = Employee.Update(e => new Employee { Skills = new[] { "C#", "SHACL" } }).For("https://my.app/node1");
+```
+
+#### Graphs to read from
+
+```csharp
+var fromDraft = Person.SelectAll().From("https://my.app/graphs/draft");
+```
+
+#### Query context
+
+A context is a node known by name: the signed-in user, for one. The query can name it before it has a value. A value holds until the scope ends, and only for the code that runs in it, so requests that run at the same time do not see each other's.
 
 ```csharp
 var mine = Person.Select(p => p.Name).Where(p => p.Knows.Contains(QueryContext.Get<Person>("user")));
 
-using (QueryContext.Set("user", "https://example.org/moa"))
+using (QueryContext.Set("user", "https://my.app/user1"))
 {
     var me = await Person.SelectAll().For(QueryContext.Get("user"));
 }
 ```
 
-## Changes
+`For` and `ForAll` read the value when they are called, `Remove(…)` when the query is sent, so send it within the scope. Everywhere else the query holds the name, and a data server refuses a name it is sent.
+
+#### Preload
+
+A `FieldSet` holds the fields a component asks for; `PreloadFor` reads them with the query around it.
 
 ```csharp
-var create = Person.Create(() => new Person
-{
-    Name = "Moa",
-    Knows = new[] { Node.Ref<Person>("https://example.org/jinx") },
-    Address = new PostalAddress { Street = "Kerkstraat 1", Country = "NL" },
-});
-
-var update = Person
-    .Update(p => new Person
-    {
-        BirthDate = null,
-        Name = p.Name + " the Great",
-        Knows = p.Knows.Add(Node.Ref<Person>("https://example.org/quinn")),
-    })
-    .For("https://example.org/moa");
-
-var bulk = Invoice.Update(i => new Invoice { Status = InvoiceStatus.Paid }).Where(i => i.Status == InvoiceStatus.Sent);
-var upsert = Person.Upsert(p => new Person { Name = "Quinn" }).For("https://example.org/quinn");
-var delete = Person.Delete("https://example.org/moa");
-var several = Person.Delete(["https://example.org/moa", "https://example.org/jinx"]);
-var tidy = Invoice.DeleteWhere(i => i.Status == InvoiceStatus.Draft);
-
-Person made = await create;
+var card = FieldSet.For<Person>(p => new { p.Name, p.Email });
+var preloaded = Person.Select(p => new object?[] { p.Name, p.Knows.PreloadFor(card) });
+var cards = Person.Select(card.Add("address.street"));
 ```
 
-Only what is written in the initialiser is sent; `null` clears a property. A new node can also be an object you have, `Person.Create(person)`: null and empty lists are left out, and a `bool` or `int` nobody set is sent as `false` or `0`. An update does not take an object, as it would write those over what is stored: name what changes, or use `NodeData`.
+#### Create
 
-An update has one target: `For`, `Where` or `ForAll`. The data is checked against the shape before it is sent; `ShapeValidationException` has every problem it finds.
+```csharp
+Person created = await Person.Create(() => new Person
+{
+    Name = "Moa",
+    Knows = new[] { Node.Ref<Person>("https://my.app/node2") },
+    Address = new PostalAddress { Street = "Kerkstraat 1", Country = "NL" },
+});
+```
+
+Only what is written in the initialiser is sent. A new node can also be an object you have, `Person.Create(person)`: null and empty lists are left out, and a `bool` or `int` nobody set is sent as `false` or `0`. The data is checked against the shape before it is sent; `ShapeValidationException` has every problem it finds.
+
+#### Update
+
+```csharp
+var updated = Person.Update(p => new Person { Name = "Alicia", Email = null }).For("https://my.app/node1");
+var computed = Person.Update(p => new Person { Name = p.Name.ToUpper() }).For("https://my.app/node1");
+var paid = Invoice.Update(i => new Invoice { Status = InvoiceStatus.Paid }).Where(i => i.Status == InvoiceStatus.Sent);
+var inEuros = Invoice.Update(i => new Invoice { Currency = "EUR" }).ForAll();
+
+var overwritten = Person.Update(p => new Person { Knows = new[] { Node.Ref<Person>("https://my.app/node2") } }).For("https://my.app/node1");
+var addRemove = Person
+    .Update(p => new Person { Knows = p.Knows.Add(Node.Ref<Person>("https://my.app/node2")).Remove(Node.Ref<Person>("https://my.app/node3")) })
+    .For("https://my.app/node1");
+
+var upsert = Person.Upsert(p => new Person { Name = "Quinn" }).For("https://my.app/node4");
+```
+
+`null` clears a property. An update has one target: `For`, `Where` or `ForAll`. It does not take an object, as that would write a `bool` or `int` nobody set over what is stored: name what changes, or use `NodeData`.
+
+#### Delete
+
+```csharp
+var deleted = Person.Delete("https://my.app/node1");
+var several = Person.Delete(["https://my.app/node1", "https://my.app/node2"]);
+var everyone = Person.DeleteAll();
+var drafts = Invoice.DeleteWhere(i => i.Status == InvoiceStatus.Draft);
+var ofAnyShape = Shape.Delete(["https://my.app/node1", "https://my.app/node2"]);
+```
+
+#### Transactions
+
+Committed when the function returns, rolled back when it throws. A transaction is of one store: a second store it reaches gets one of its own, with a warning. A store that holds none runs the queries at once, with a warning. Both go to `System.Diagnostics.Trace`.
+
+```csharp
+await LinkedStorage.TransactionAsync(async tx =>
+{
+    var added = await Person.Create(() => new Person { Name = "Quinn" }).ExecAsync(tx);
+    await Person.Update(p => new Person { Knows = p.Knows.Add(added) }).For("https://my.app/node1").ExecAsync(tx);
+});
+```
+
+`await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand. When the store does not answer the commit, `State` is `Unknown`: the writes last or they do not. Read them back.
 
 ## Stores
 
 `LinkedStorage` knows which store has which shapes: `SetDefaultDataset`, `SetDatasetForShapes`, `UnsetDatasetForShape`. A shape without a store of its own has that of the nearest shape it derives from. A query goes where its *shape* belongs; a relation into another store cannot be followed in one query, as `Customer` of an invoice shows.
 
-`RemoteDataset` talks to a data server, as `RemoteDataset` of `@_linked/server` does. Nothing is sent when it is made; `InitAsync` asks whether the server is there. A request is sent once and never repeated, redirects are not followed, and the token is in no message. What the server or its store cannot do, it refuses itself, and the error says why; so is a new node with an id of your choice, `Create(…).WithId(…)`.
-
+`RemoteDataset` talks to a data server, as `RemoteDataset` of `@_linked/server` does. Nothing is sent when it is made; `InitAsync` asks whether the server is there. A request is sent once and never repeated, redirects are not followed, and neither the token nor that of the user is in a message.
 ```csharp
 var remote = new RemoteDataset("https://data.example.org", Environment.GetEnvironmentVariable("DATA_TOKEN"))
 {
@@ -324,17 +515,12 @@ var own = DatasetsConfig.Parse("""{"datasets": {"main": {"store": "my-app/MyData
 LinkedStorage.SetDefaultDataset(own["main"]);
 ```
 
-**Transactions.** Committed when the function returns, rolled back when it throws. A transaction is of one store. A store that holds none runs the queries one by one, with a warning.
+**What differs on a data server.** The store itself is behind it, and has the last word:
 
-```csharp
-await LinkedStorage.TransactionAsync(async tx =>
-{
-    var added = await Person.Create(() => new Person { Name = "Quinn" }).ExecAsync(tx);
-    await Person.Update(p => new Person { Knows = p.Knows.Add(added) }).For("https://example.org/moa").ExecAsync(tx);
-});
-```
-
-`await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand.
+- A new node with an id of your choice, `Create(…).WithId(…)`, is refused with 403. `Upsert(…).For(id)` writes one.
+- An update of a node that does not exist gives a row all the same, and an update or a delete of many does not say how many there were.
+- A write that ends as `RemoteDatasetUnreachableException` may have been done: `MayHaveRun` says whether that is possible. It is not sent again.
+- Reads of triples and terms, a query that names a context without a value, and `Shape.Delete` are refused. So is what the store behind it cannot do, such as grouping on some.
 
 ## Shapes known only at run time
 
@@ -366,7 +552,7 @@ var alsoTasks = ShapeCatalog.With(branch, () => Shapes.Open("https://example.org
 
 A query keeps the catalog it was made in, wherever it is sent. `With` is for code that does not know of catalogs: in the function, and in what it awaits, `Shapes.Open` knows the shapes of the catalog and those of the library, and no others. Requests that run beside it see nothing of it. A shape of a catalog has no class, so its queries go to the default store.
 
-## Graphs and triples
+## Whole graphs
 
 ```csharp
 var ontology = Graph
@@ -375,7 +561,6 @@ var ontology = Graph
 var patch = Graph.PatchContent<DraftGraph>("https://example.org/graphs/draft")
     .Delete(GraphContent.Turtle("<urn:a> <urn:b> \"c\" ."))
     .Insert(GraphContent.Turtle("<urn:a> <urn:b> \"d\" ."));
-var triples = Triples.ForNode("https://example.org/moa").Take(100);
 ```
 
 ## Your shapes: list, export, sync
@@ -471,6 +656,8 @@ if (ids.Count > 0)
 **The order of an enum.** It is stored as text, so `i.Status > InvoiceStatus.Draft`, sorting by it and calculating with it are refused. `i.Get<string>("status")` reads the text, if its order will do.
 
 **Ignoring case.** A query compares exactly. A `HashSet` with a comparer of its own is refused; compare `p.Name.ToLower()` with a list in lower case.
+
+**Days.** Use `DateOnly` for an `xsd:date`. The day is that of UTC, so in a property of another type with `Datatype = Xsd.date` a local midnight is the day before, east of Greenwich. Such a value is refused.
 
 **Dates without a zone.** A `DateTime` whose `Kind` is `Unspecified`, such as `new DateTime(2024, 1, 1)`, is read as UTC, not as local time. Use `DateTimeOffset`, or give the kind.
 

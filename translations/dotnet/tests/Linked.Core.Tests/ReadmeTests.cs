@@ -27,7 +27,8 @@ public partial class ReadmeTests
                 Answer(query,
                     query.Contains("\"op\":\"ask\"") ? "false" : query.Contains("\"op\":\"count\"") ? "0" : query.Contains("\"one\":true") || query.Contains("\"subject\"") ? "null" : "[]");
             public Task<JsonElement> CreateQueryAsync(string query, CancellationToken cancellationToken = default) => Answer(query, "{\"id\":\"urn:new\"}");
-            public Task<JsonElement> UpdateQueryAsync(string query, CancellationToken cancellationToken = default) => Answer(query, "{\"id\":\"urn:new\"}");
+            public Task<JsonElement> UpdateQueryAsync(string query, CancellationToken cancellationToken = default) =>
+                Answer(query, JsonSerializer.Serialize(new { id = JsonDocument.Parse(query).RootElement.GetProperty("targetId").GetString() }));
             public Task<JsonElement> DeleteQueryAsync(string query, CancellationToken cancellationToken = default) => Answer(query, "{\"deleted\":[],\"count\":0}");
             private static Task<JsonElement> Answer(string query, string answer)
             {

@@ -141,6 +141,7 @@ public sealed class UpdateOneQuery : LinkedQuery<Row>, ITransactional
     internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
     {
         var node = await SendAsync(dataset, (d, json, token) => d.UpdateQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        AnswerReader.RequireNode(node, _model.Target);
         return new LabelsPlan(_model.Shape).Read(node, Place.Answer);
     }
 }

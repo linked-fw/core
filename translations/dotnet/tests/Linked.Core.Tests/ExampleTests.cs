@@ -7,6 +7,19 @@ namespace Linked.Tests;
 public class ExampleTests
 {
     [Fact]
+    public async Task The_example_runs_without_a_server()
+    {
+        var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "People.dll")]) { RedirectStandardOutput = true };
+        start.Environment.Remove("PEOPLE_URL");
+        using var program = Process.Start(start)!;
+        var output = await program.StandardOutput.ReadToEndAsync().WaitAsync(TimeSpan.FromMinutes(1));
+        await program.WaitForExitAsync();
+        Assert.Equal(0, program.ExitCode);
+        Assert.Equal(5, output.Split("  -> ").Length - 1);
+        Assert.Contains("Semmy, born in 1990, knows Moa and Quinn", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_example_runs()
     {
         await using var people = new TestServer(
@@ -42,6 +55,10 @@ public class ExampleTests
 
             """,
             await output);
+
+        // The JSON the PR text shows.
+        var report = await File.ReadAllTextAsync(Path.Combine(Contract.ContractFiles.Library, "docs", "report.md"));
+        Assert.Contains($"```text\n{people.Received.First().Body[9..^2]}\n```", report, StringComparison.Ordinal);
 
         // Each store has its own shapes and its own token, and the refused person reached neither.
         Assert.Equal(3, people.Received.Count);

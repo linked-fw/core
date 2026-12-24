@@ -107,9 +107,9 @@ internal static class Values
                 return new LiteralTerm(EnumText(constant));
             case DateTime date:
                 // A date without a zone is taken as UTC: what a query says must not depend on where it is built.
-                return new DateTerm(date.Kind == DateTimeKind.Local ? date.ToUniversalTime() : date);
+                return date.Kind == DateTimeKind.Local ? new DateTerm(date.ToUniversalTime()) { Local = date } : new DateTerm(date);
             case DateTimeOffset date:
-                return new DateTerm(date.UtcDateTime);
+                return new DateTerm(date.UtcDateTime) { Local = date.DateTime };
             case DateOnly date:
                 return new DateTerm(date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
             case TimeOnly time:

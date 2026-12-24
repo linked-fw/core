@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Linked.Ontologies;
 
 namespace Linked;
@@ -127,7 +128,7 @@ public static class ShapeSync
 
         known.UnionWith(shapes.SelectMany(ShapeData.SingleOwners).Select(s => s.Id!));
         var owned = shapes.Where(s => !ShapeRegistry.IsBuiltIn(s.Id)).Select(s => NamespaceOf(s.Id)).ToHashSet(StringComparer.Ordinal);
-        var nodes = await NodeShape.Select().From(Graphs.Default).ExecAsync(dataset, cancellationToken).ConfigureAwait(false);
+        var nodes = await NodeShape.Select().From(Graphs.Default).ExecAsync(new Empty(dataset), cancellationToken).ConfigureAwait(false);
         tasks.AddRange(nodes
             .Select(s => s.Id!)
             .Where(iri => !known.Contains(iri) && (options.Orphans == OrphanScope.All || owned.Contains(NamespaceOf(iri))))
@@ -218,7 +219,7 @@ public static class ShapeSync
         var rows = await NodeShape.Select(["shapeHash"])
             .ForAll(shapes.Select(s => (NodeId)Node.Ref(s.Id)))
             .From(Graphs.Default)
-            .ExecAsync(dataset, cancellationToken).ConfigureAwait(false);
+            .ExecAsync(new Empty(dataset), cancellationToken).ConfigureAwait(false);
         var hashes = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
@@ -242,4 +243,23 @@ public static class ShapeSync
     }
 
     private static string NamespaceOf(string iri) => iri[..(Math.Max(iri.LastIndexOf('/'), iri.LastIndexOf('#')) + 1)] is { Length: > 0 } ns ? ns : iri;
+
+    /// <summary>A store that answers nothing has no shapes yet.</summary>
+    private sealed class Empty(IDataset dataset) : IDataset
+    {
+        public IReadOnlyCollection<string> Supports => dataset.Supports;
+
+        public override string ToString() => QueryFeatures.NameOf(dataset);
+
+        public async Task<JsonElement> ReadQueryAsync(string query, CancellationToken cancellationToken = default) =>
+            await dataset.ReadQueryAsync(query, cancellationToken).ConfigureAwait(false) is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } answer
+                ? answer
+                : JsonSerializer.SerializeToElement(Array.Empty<object>());
+
+        public Task<JsonElement> CreateQueryAsync(string query, CancellationToken cancellationToken = default) => dataset.CreateQueryAsync(query, cancellationToken);
+
+        public Task<JsonElement> UpdateQueryAsync(string query, CancellationToken cancellationToken = default) => dataset.UpdateQueryAsync(query, cancellationToken);
+
+        public Task<JsonElement> DeleteQueryAsync(string query, CancellationToken cancellationToken = default) => dataset.DeleteQueryAsync(query, cancellationToken);
+    }
 }

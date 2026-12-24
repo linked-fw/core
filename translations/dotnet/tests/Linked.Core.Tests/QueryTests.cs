@@ -13,6 +13,72 @@ public class QueryTests
 {
     private const string Head = """{"v":"1.10","shape":"https://linked.cm/shape/core/Person",""";
 
+    [Theory]
+    [InlineData("Europe/Amsterdam", false)]
+    [InlineData("America/Los_Angeles", true)]
+    [InlineData("UTC", true)]
+    public void A_day_does_not_move_with_the_time_zone(string zone, bool isTheSameDay)
+    {
+        var offset = TimeZoneInfo.FindSystemTimeZoneById(zone).GetUtcOffset(new DateTime(2024, 3, 1));
+        var given = new DateTimeOffset(2024, 3, 1, 0, 0, 0, offset);
+        var queries = new Func<LinkedQuery>[]
+        {
+            () => Calendar.Create(() => new Calendar { Day = given }),
+            () => Calendar.Create(new Calendar { Day = given }),
+            () => Calendar.Select().Where(c => c.Day >= given),
+            () => Calendar.Select().Where(c => c.Day >= given && c.Moment != null),
+            () => Calendar.Select().Where(c => new DateTimeOffset?[] { given }.Contains(c.Day)),
+        };
+        foreach (var query in queries)
+        {
+            if (isTheSameDay)
+            {
+                Assert.Contains("\"@date\":\"2024-03-01T0", query().ToJson(), StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("Give a DateOnly", Assert.Throws<QueryException>(() => query().ToJson()).Message, StringComparison.Ordinal);
+            }
+        }
+
+        // A moment stays the moment it is, and a DateOnly the day it is.
+        Assert.Contains(given.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
+            Calendar.Select().Where(c => c.Moment >= given).ToJson(), StringComparison.Ordinal);
+        Assert.Contains("""{"date":{"@date":"2024-03-01T00:00:00.000Z"}}""", Calendar.Create(() => new Calendar { Date = new DateOnly(2024, 3, 1) }).ToJson(), StringComparison.Ordinal);
+    }
+
+    [Shape("https://example.org/Calendar", Package = Packages.Core)]
+    internal sealed class Calendar : Shape
+    {
+        [Property("https://example.org/day", Datatype = Xsd.date)]
+        public DateTimeOffset? Day { get; set; }
+
+        [Property("https://example.org/date")]
+        public DateOnly? Date { get; set; }
+
+        [Property("https://example.org/moment")]
+        public DateTimeOffset? Moment { get; set; }
+    }
+
+    [Fact]
+    public void A_query_that_nobody_awaits_is_a_warning_of_the_compiler()
+    {
+        const string source = """
+            using System.Threading.Tasks;
+            using Linked;
+            using People.Shapes;
+            public static class Forgets
+            {
+                public static async Task Run()
+                {
+                    await Task.Yield();
+                    Person.Delete("https://example.org/a");
+                }
+            }
+            """;
+        Assert.Equal("CS4014", Assert.Single(Compiler.Compile(source, "Forgets").Errors).Id);
+    }
+
     [Fact]
     public void Query_syntax_and_method_syntax_give_the_same_query()
     {

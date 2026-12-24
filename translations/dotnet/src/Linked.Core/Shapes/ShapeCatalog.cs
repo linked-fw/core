@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace Linked;
@@ -172,7 +171,7 @@ internal sealed class CatalogReader(ShapeCatalog catalog, IReadOnlyDictionary<st
             }
             else
             {
-                Trace.TraceWarning($"The shape <{id}> extends <{extends}>, which {catalog} does not hold: it has no properties of that one.");
+                Warning.Write($"The shape <{id}> extends <{extends}>, which {catalog} does not hold: it has no properties of that one.");
             }
         }
 

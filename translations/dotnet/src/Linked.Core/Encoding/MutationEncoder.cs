@@ -123,7 +123,7 @@ internal static class MutationEncoder
             case var _ when Terms.Contains(value, t => t is PathTerm { Filter: not null }):
                 throw new QueryException($"The value of '{property.Label}' cannot read a filtered set.");
             default:
-                TermEncoder.Value(json, value, null);
+                TermEncoder.Value(json, DateTerm.Of(value, property), null);
                 break;
         }
     }

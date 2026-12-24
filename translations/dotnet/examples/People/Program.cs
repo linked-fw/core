@@ -1,4 +1,8 @@
+using People;
 using People.Shapes;
+
+// Without servers of your own, two small ones answer here, and show what they are sent.
+using var demo = Demo.StartWhenNeeded();
 
 // Two stores, named in a file that differs per deployment. What goes where is said here.
 var config = Path.Combine(AppContext.BaseDirectory, "linked.datasets.json");
