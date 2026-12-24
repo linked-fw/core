@@ -272,6 +272,22 @@ pub fn class_without_shape(class: impl Into<String>) {
     WITHOUT_SHAPE.write().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(class.into());
 }
 
+/// Tells of a cast to a shape for the class of the relation that is not registered: with it, another
+/// shape could be the one for the class, and the cast would be written in another way.
+pub(crate) fn forgotten(property: &PropertyMeta, cast: &ShapeMeta) -> Option<String> {
+    let class = property.class().filter(|_| property.value_shape().is_none())?;
+    let forgotten =
+        cast.target_class().is_some_and(|target| target == class) && current().shape(cast.id()).is_none();
+    forgotten.then(|| {
+        format!(
+            "The shape {} is not registered, though '{}' points to nodes of its class and the query casts to it: \
+             register it at the start of the program with registry::register::<…>().",
+            cast.name(),
+            property.label()
+        )
+    })
+}
+
 /// The shape for the class of a relation: the most general one, and of unrelated ones the first by
 /// IRI. Nothing for a class that has none. A cast in the query does not tell: the shape it names
 /// can be another one for the class than the one core would take.

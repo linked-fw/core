@@ -560,3 +560,16 @@ fn of_two_properties_with_one_label_the_first_counts() {
     let twice = shape(vec![property("https://example.org/a"), property("https://example.org/b")]);
     assert_eq!(once.hash().unwrap(), twice.hash().unwrap());
 }
+
+#[test]
+fn a_limit_is_exact() {
+    let refused = |json: Result<String, linked_core::Error>| {
+        let problem = json.expect_err("a refusal").to_string();
+        assert!(problem.contains("cannot be written exactly"), "{problem}");
+    };
+    refused(Person::query().limit(u64::MAX).to_json());
+    refused(Person::query().offset(1 << 53).to_json());
+    refused(Person::select(|p| p.friends().select(|f| f.name()).limit(u64::MAX)).to_json());
+    refused(linked_core::Triples::of_subject("urn:a").limit(u64::MAX).to_json());
+    assert!(Person::query().limit((1 << 53) - 1).to_json().is_ok());
+}

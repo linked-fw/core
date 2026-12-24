@@ -6,6 +6,7 @@ use crate::group::Grouping;
 use crate::handle::{context_problem, member_shape, PathFilter, Trail};
 use crate::json::{Json, Object};
 use crate::meta::{name_problem, PropertyMeta, ShapeMeta};
+use crate::registry;
 use crate::select::{Field, Item, Minus, Order, SelectData, Sub, Subject};
 use crate::WIRE_VERSION;
 
@@ -180,6 +181,9 @@ impl Encoder {
         let declared = path.last().map(|relation| member_shape(relation));
         let declared = declared.and_then(|shape| self.take(shape)).flatten();
         if declared.is_none_or(|declared| declared.id() != member.id()) {
+            if let Some(problem) = path.last().and_then(|relation| registry::forgotten(relation, member)) {
+                self.problem(problem);
+            }
             key.push_str(&format!(".as({})", member.name()));
         }
         let mut json = Json::single(format!("{key}.{kind}"), self.condition(predicate, member));
@@ -189,6 +193,14 @@ impl Encoder {
             json = Json::single(word, Json::Array(vec![json, link]));
         }
         json
+    }
+
+    /// A limit or an offset.
+    fn count(&mut self, value: Option<u64>) -> Option<Json> {
+        value.map(|value| match Ast::count(value) {
+            Ast::Number(number) => Json::Number(number),
+            other => self.value(&other, None),
+        })
     }
 
     // Fields ----------------------------------------------------------------------------------
@@ -239,6 +251,8 @@ impl Encoder {
             self.path_filter(filter, members.unwrap_or(shape), &mut out);
         }
         if let Some(sub) = sub {
+            out.put_some("limit", self.count(sub.limit));
+            out.put_some("offset", self.count(sub.offset));
             page(sub, &mut out);
         }
         let fields = sub.and_then(|sub| Some(self.fields(sub.fields.as_ref()?, sub.shape)));
@@ -331,13 +345,7 @@ fn merge(parts: Vec<Json>) -> Json {
     Json::Object(entries.collect())
 }
 
-fn count(value: Option<u64>) -> Option<Json> {
-    value.map(|value| Json::Number(value as f64))
-}
-
 fn page(sub: &Sub, out: &mut Object) {
-    out.put_some("limit", count(sub.limit));
-    out.put_some("offset", count(sub.offset));
     if !sub.order.is_empty() {
         let keys = sub.order.iter().map(|(label, order)| Json::single(label, Json::string(order.as_str())));
         out.put("orderBy", keys.collect());
@@ -400,8 +408,8 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
         fields.extend(data.preloads.iter().cloned());
         out.put("fields", encoder.fields(&fields, data.shape));
     }
-    out.put_some("limit", count(data.limit));
-    out.put_some("offset", count(data.offset));
+    out.put_some("limit", encoder.count(data.limit));
+    out.put_some("offset", encoder.count(data.offset));
     subjects(data, &mut out);
     if data.one {
         out.put("one", Json::Bool(true));

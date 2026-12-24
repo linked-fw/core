@@ -251,6 +251,13 @@ macro_rules! values {
     )*)*};
 }
 
+impl Ast {
+    /// A limit or an offset.
+    pub(crate) fn count(value: u64) -> Ast {
+        integer(i64::try_from(value).ok(), || value.to_string())
+    }
+}
+
 /// Beyond this a JSON number no longer names one integer, so a store could read another one.
 const SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 

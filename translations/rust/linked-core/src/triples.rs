@@ -1,3 +1,4 @@
+use crate::ast::Ast;
 use crate::dataset::QueryKind;
 use crate::encode;
 use crate::error::{Error, ErrorKind, Result};
@@ -177,6 +178,9 @@ impl Triples {
     pub fn limit(mut self, count: u64) -> Self {
         if count == 0 {
             self.0.problems.push("Invalid triples query: limit must be 1 or more.".to_owned());
+        }
+        if let Ast::Invalid(problem) = Ast::count(count) {
+            self.0.problems.push(problem);
         }
         self.0.limit = Some(count);
         self

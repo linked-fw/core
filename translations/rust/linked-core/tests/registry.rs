@@ -50,6 +50,14 @@ mod other {
     }
 }
 
+/// Another shape for the class of the ports, with an IRI of its own.
+#[derive(Shape)]
+#[shape(package = "berths", target_class = "https://example.org/Port")]
+struct Berth {
+    #[property(path = "https://example.org/berth")]
+    berth: Option<String>,
+}
+
 use harbour::{Port, Ship};
 
 fn both_types(problem: impl std::fmt::Display) {
@@ -72,10 +80,18 @@ fn the_registry_of_a_program() {
     assert!(refused.contains("No shape of this program is registered"), "{refused}");
     assert!(Registry::new().sync_shapes().force().plan().is_err());
 
+    // One of two shapes for a class: a cast to the forgotten one says so.
+    registry::register::<Berth>().expect("a shape");
+    let refused = calls().to_json().expect_err("a refusal").to_string();
+    assert!(refused.contains("The shape Port is not registered"), "{refused}");
+
     registry::register::<(Ship, Port)>().expect("two shapes");
     registry::register::<Port>().expect("the same shape");
     assert!(registry::shapes().iter().any(|shape| shape.name() == "Sailor"));
-    assert!(calls().to_json().expect("a query").contains(r#""where":{"calls.some":{"name":"Oslo"}}"#));
+    assert!(calls()
+        .to_json()
+        .expect("a query")
+        .contains(r#""where":{"calls.as(Port).some":{"name":"Oslo"}}"#));
     assert!(registry::current().sync_shapes().plan().is_ok());
 
     // Another shape with the same IRI, by itself and brought along: refused, and nothing is added.
