@@ -1,5 +1,5 @@
 import {Shape, createShapeTarget, type ShapeConstructor} from '../shapes/Shape.js';
-import {getPropertyShapes, getUniquePropertyShapes, nodeShapeEquals, nodeTypePropertyShape} from '../shapes/nodeShapeData.js';
+import {getPropertyShapes, getUniquePropertyShapes, matchPropertyShape, nodeShapeEquals, nodeTypePropertyShape} from '../shapes/nodeShapeData.js';
 import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
 import type {RawSelectInput} from './IRDesugar.js';
 import {ShapeSet} from '../collections/ShapeSet.js';
@@ -14,7 +14,7 @@ import {NodeReferenceValue,type Prettify,type ShapeReferenceValue} from './Query
 import {xsd} from '../ontologies/xsd.js';
 import type {IRSelectQuery} from './IntermediateRepresentation.js';
 import type {QueryFeature} from './queryFeatures.js';
-import {closeCondition, closeExpression, inScopeOf, SCOPE_ROOT, shiftOuterPaths, traceFrom, writtenHere} from './queryScopes.js';
+import {closeCondition, closeExpression, currentParameter, inScopeOf, SCOPE_ROOT, shiftOuterPaths, traceFrom, writtenHere} from './queryScopes.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {FieldSet} from './FieldSet.js';
 import {PropertyPath} from './PropertyPath.js';
@@ -397,7 +397,7 @@ export type QueryResponseToResultType<
 > = T extends QueryBuilderObject
   ? GetQueryObjectResultType<T, {}, false, HasName>
   : T extends FieldSet<infer Response, infer Source>
-    ? GetNestedQueryResultType<Response, Source>
+    ? GetNestedQueryResultType<Response, Source, HasName>
     : T extends Array<infer Type>
       ? UnionToIntersection<QueryResponseToResultType<Type>>
       : T extends AggregateExpression<infer V>
@@ -622,8 +622,13 @@ export type ObjectToPlainResult<T> = {
   [P in keyof T]: QueryResponseToResultType<T[P], Shape, true>;
 };
 
-type GetNestedQueryResultType<Response, Source> =
-  Source extends QueryBuilderObject
+type GetNestedQueryResultType<Response, Source, HasName = false> =
+  //a key names the members of a relation of the row itself: {buddies: p.friends.select(…)} gives {buddies: [{id, …}]}
+  [HasName, Source] extends [true, QueryShapeSet<infer Member, QueryShape<any, null, any>, any>]
+    ? QResult<Member, QueryResponseToResultType<Response>>[]
+  : [HasName, Source] extends [true, QueryShape<infer Node, QueryShape<any, null, any>, any>]
+    ? QResult<Node, QueryResponseToResultType<Response>>
+  : Source extends QueryBuilderObject
     ? //if the linked query originates from within another query (like with select())
       //then we turn the source into a result. And then pass the selected properties as "SubProperties"
       //regardless of whether the response type is an array or object, it gets converted into a result value object
@@ -930,14 +935,13 @@ function nodeEquals(
   if (isLinkedInstance(otherValue, PendingQueryContext)) {
     return self.eq(otherValue as any);
   }
+  // Another path of the query, the node of a callback around this one included (`o.owner.equals(p)`).
+  if (isLinkedInstance(otherValue, QueryBuilderObject)) return self.eq(toExpressionNode(otherValue) as any);
   //validate the value is formed correctly
   if (!otherValue?.id) {
     throw Error(`Invalid value for .equals(). ${JSON.stringify(otherValue)}`);
   }
-  const arg = isLinkedInstance(otherValue, QueryBuilderObject)
-    ? toExpressionNode(otherValue)
-    : otherValue;
-  return self.eq(arg as any);
+  return self.eq(otherValue as any);
 }
 
 /** Walk up the QueryBuilderObject chain to find a query context *name* (for `{@ctx}`). */
@@ -1143,6 +1147,35 @@ function quantified(set: QueryShapeSet<any>, predicate: ExpressionNode | ExistsC
   }
   writtenHere(path);
   return new ExistsCondition(path, condition, negated, [], memberShapeId);
+}
+
+/**
+ * Every node of a shape, as a set in the callback being evaluated: what `Shape.match()` answers.
+ * It hangs on the callback's own node like a relation (`matchPropertyShape`), and is one row's set
+ * like a relation's, but follows no link: its condition says which nodes belong with the row.
+ */
+export function matchSet<S extends Shape>(
+  shapeClass: ShapeConstructor<S>,
+  condition?: WhereClause<S>,
+): QShapeSet<S, QueryShape<Shape, null, ''>, `match(${string})`> {
+  const row = currentParameter();
+  if (!isLinkedInstance(row, QueryShape)) {
+    throw new Error(
+      `${shapeClass.shape?.label ?? shapeClass.name}.match() is a set inside another query's callback, as in ` +
+        '`District.select((d) => ({shops: Shop.match((s) => s.location.within(d.boundary)).select((s) => s.name)}))`. ' +
+        'On its own, use `.select()` and `.where()`.',
+    );
+  }
+  const set = QueryShapeSet.create<S>(
+    new ShapeSet<S>([createShapeTarget(shapeClass)]),
+    matchPropertyShape(shapeClass.shape.id),
+    row as QueryShape<any>,
+  );
+  return (condition === undefined ? set : set.where(condition)) as unknown as QShapeSet<
+    S,
+    QueryShape<Shape, null, ''>,
+    `match(${string})`
+  >;
 }
 
 const conditionOf = (where: WherePath): ExpressionNode | ExistsCondition =>

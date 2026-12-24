@@ -9,7 +9,7 @@
 
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import {PropertyPath} from './PropertyPath.js';
-import {pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
+import {inInnerScope, pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
 import {relationMemberShape} from './DslJsonExpression.js';
 import type {WherePath, SortByPath, SortKey} from './SelectQuery.js';
 import type {RawMinusEntry, PropertyPathSegment} from './IRDesugar.js';
@@ -77,7 +77,9 @@ export function serializeSortByPath(sort: SortByPath): SortByPathJSON {
     return {
       [path]: {
         direction,
-        where: serializeWherePath(key.where, scopedShapeAt(key.path, whereIndex)),
+        where: inInnerScope(key.path.rootShape, () =>
+          serializeWherePath(key.where!, scopedShapeAt(key.path, whereIndex)),
+        ),
         whereIndex,
       },
     };
@@ -159,7 +161,8 @@ export function deserializeSortByPath(
       const key: Extract<SortKey, {path: PropertyPath}> = {path};
       if (opts.where) {
         const whereIndex = opts.whereIndex ?? path.segments.length - 1;
-        key.where = deserializeWherePath(filteredSegmentShape(path, whereIndex, pathKey), opts.where);
+        const filtered = filteredSegmentShape(path, whereIndex, pathKey);
+        key.where = inInnerScope(shape, () => deserializeWherePath(filtered, opts.where!));
         key.whereIndex = whereIndex;
       }
       keys.push(key);

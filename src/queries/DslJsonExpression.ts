@@ -31,7 +31,15 @@ import {
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {WherePath} from './SelectQuery.js';
 import type {PropertyPath} from './PropertyPath.js';
-import {castLabelOf, segmentIdsToStringWithCasts, walkPathWithCasts, walkRelationWithCast} from './castPaths.js';
+import {OUTER} from './queryScopes.js';
+import {
+  castLabelOf,
+  enterScopedPath,
+  inInnerScope,
+  scopedPathToString,
+  walkPathWithCasts,
+  walkRelationWithCast,
+} from './castPaths.js';
 import {findPropertyShapeById, propertyLabelOf, ROOT_SHAPE_IRI} from '../shapes/nodeShapeData.js';
 import {resolveRelationShape} from '../shapes/relationShape.js';
 import {getNodeShape, getQueryShapeClass} from '../utils/ShapeClass.js';
@@ -104,14 +112,14 @@ export function segmentsToPath(segmentIds: readonly string[]): string {
   return segmentIds.map(propertyLabelOf).join('.');
 }
 
-/** A dotted label path (casts allowed: `pets.as(Dog).guardDogLevel`) → its property-shape IRIs. */
+/**
+ * A dotted label path (casts allowed: `pets.as(Dog).guardDogLevel`; `^.name` for a path of the
+ * scope around this one) → its property-shape IRIs.
+ */
 export function pathToSegmentIds(shape: NodeShapeData, path: string): string[] {
-  return walkPathWithCasts(shape, path).segments.map((s) => s.id);
-}
-
-/** Property-shape IRIs → a dotted path, with `as(X)` casts when `shape` (the path's root) is known. */
-function pathOfSegments(segmentIds: readonly string[], shape: NodeShapeData | undefined): string {
-  return shape ? segmentIdsToStringWithCasts(shape, segmentIds) : segmentsToPath(segmentIds);
+  const from = enterScopedPath(shape, path);
+  if (from.steps.length > 0 && from.path === '') return from.steps;
+  return [...from.steps, ...walkPathWithCasts(from.shape, from.path).segments.map((s) => s.id)];
 }
 
 // ---------------------------------------------------------------------------
@@ -148,12 +156,12 @@ export function encodeValueExpr(
       return {'@ctx': ir.contextName as string, '@path': propertyLabelOf(ir.property)};
     case 'property_expr': {
       const segs = refs.get(ir.sourceAlias);
-      return {'@path': segs ? pathOfSegments(segs, shape) : propertyLabelOf(ir.property)};
+      return {'@path': segs ? scopedPathToString(shape, segs) : propertyLabelOf(ir.property)};
     }
     case 'alias_expr': {
       const segs = refs.get(ir.alias);
       // A bare alias_expr as a value is the node at the end of the traversal.
-      return {'@path': segs ? pathOfSegments(segs, shape) : ir.alias};
+      return {'@path': segs ? scopedPathToString(shape, segs) : ir.alias};
     }
     case 'in_expr':
       return [ir.negated ? 'not-in' : 'in', value(ir.value), ...ir.source.list.map(value)];
@@ -254,7 +262,8 @@ function decodeValueExprInner(
 
 /**
  * Resolve a dotted path to its expression node:
- *  - empty path `""` → `alias_expr` (the bare subject, e.g. `p.equals(x)`);
+ *  - empty path `""` → `alias_expr` (the bare subject, e.g. `p.equals(x)`), and so is `^`, the
+ *    subject of the scope around this one;
  *  - any non-empty path → `property_expr` (a property access, relation or not —
  *    `p.bestFriend.equals(x)` compares the property value, no traversal).
  */
@@ -262,10 +271,11 @@ function propertyOrAlias(
   shape: NodeShapeData,
   path: string,
 ): {ir: IRExpression; refs: PropertyRefMap} {
+  const segmentIds = path === '' ? [] : pathToSegmentIds(shape, path);
   const node =
-    path === ''
-      ? tracedAliasExpression([])
-      : tracedPropertyExpression(pathToSegmentIds(shape, path));
+    segmentIds.length === 0 || segmentIds[segmentIds.length - 1] === OUTER
+      ? tracedAliasExpression(segmentIds)
+      : tracedPropertyExpression(segmentIds);
   return {ir: node.ir, refs: node._refs};
 }
 
@@ -311,7 +321,7 @@ export function encodeCondition(
 function encodeExists(ec: ExistsCondition, shape: NodeShapeData): DslJsonCondition {
   // The relation, then its cast when the members are read as another shape than the relation's
   // own (`p.pets.as(Dog).some(…)` → `pets.as(Dog).some`); the condition's paths start there.
-  let rel = pathOfSegments(ec.pathSegmentIds, shape);
+  let rel = scopedPathToString(shape, ec.pathSegmentIds);
   const relation = ec.pathSegmentIds.length ? findPropertyShapeById(ec.pathSegmentIds[ec.pathSegmentIds.length - 1]) : undefined;
   const natural = relation ? relationMemberShape(relation) : undefined;
   const cast = ec.memberShapeId && ec.memberShapeId !== natural?.id ? shapeOfId(ec.memberShapeId) : undefined;
@@ -322,7 +332,7 @@ function encodeExists(ec: ExistsCondition, shape: NodeShapeData): DslJsonConditi
     // An inner quantifier, on the member's shape. every(fn) was built as NOT EXISTS(NOT fn),
     // which is `none` of the negated inner one: the same members.
     base = {
-      [`${rel}.${ec.negated ? 'none' : 'some'}`]: encodeCondition(ec.predicate, member),
+      [`${rel}.${ec.negated ? 'none' : 'some'}`]: inInnerScope(shape, () => encodeCondition(ec.predicate, member)),
     };
   } else {
     let quantifier: 'some' | 'none' | 'every';
@@ -337,7 +347,7 @@ function encodeExists(ec: ExistsCondition, shape: NodeShapeData): DslJsonConditi
     } else {
       quantifier = 'none';
     }
-    base = {[`${rel}.${quantifier}`]: encodeBoolExpr(predIr, predRefs, member)};
+    base = {[`${rel}.${quantifier}`]: inInnerScope(shape, () => encodeBoolExpr(predIr, predRefs, member))};
   }
   // Fold any chained and/or conditions into nested logical combinators.
   for (const {op, condition} of ec.chain) {
@@ -399,11 +409,11 @@ function pathKeyOf(ir: IRExpression, refs: PropertyRefMap, shape: NodeShapeData)
 function pathKeyOfOperand(ir: IRExpression, refs: PropertyRefMap, shape: NodeShapeData): string | null {
   if (ir.kind === 'property_expr') {
     const segs = refs.get(ir.sourceAlias);
-    return segs ? pathOfSegments(segs, shape) : propertyLabelOf(ir.property);
+    return segs ? scopedPathToString(shape, segs) : propertyLabelOf(ir.property);
   }
   if (ir.kind === 'alias_expr') {
     const segs = refs.get(ir.alias);
-    return segs ? pathOfSegments(segs, shape) : null;
+    return segs ? scopedPathToString(shape, segs) : null;
   }
   if (ir.kind === 'context_property_expr') {
     return null; // a context property on the LHS is uncommon; use S-expr
@@ -478,11 +488,12 @@ function decodeConditionNode(
   if (keys.length === 1) {
     const q = matchQuantifier(keys[0]);
     if (q) {
-      const {relation, cast} = walkRelationWithCast(shape, q.rel);
-      const segmentIds = relation.segments.map((s) => s.id);
+      const from = enterScopedPath(shape, q.rel);
+      const {relation, cast} = walkRelationWithCast(from.shape, from.path);
+      const segmentIds = [...from.steps, ...relation.segments.map((s) => s.id)];
       // The condition is on a member: its paths are the member shape's (the cast's, if any).
       const member = cast ?? memberShapeOf(relation);
-      const predicate = decodeConditionNode(o[keys[0]] as DslJsonCondition, member);
+      const predicate = inInnerScope(shape, () => decodeConditionNode(o[keys[0]] as DslJsonCondition, member));
       if (q.kind === 'some') return new ExistsCondition(segmentIds, predicate, false, [], member.id);
       if (q.kind === 'none') return new ExistsCondition(segmentIds, predicate, true, [], member.id);
       // every(fn) = NOT EXISTS(NOT fn)

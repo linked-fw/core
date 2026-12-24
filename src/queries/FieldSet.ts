@@ -22,7 +22,7 @@ import {
   filteredSegmentShape,
   type WherePathJSON,
 } from './QueryBuilderSerialization.js';
-import {pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
+import {inInnerScope, pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
 import {topLevelDetails, unresolvedShapeError, unresolvedValueShapeError} from '../utils/unresolvedShape.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 
@@ -632,7 +632,7 @@ export class FieldSet<R = any, Source = any> {
     // Computed projection — no path; carry the DSL-JSON value.
     if (entry.expressionNode) {
       const out: FieldSetComputedJSON = {
-        value: encodeValueExpr(entry.expressionNode.ir, entry.expressionNode._refs),
+        value: encodeValueExpr(entry.expressionNode.ir, entry.expressionNode._refs, this.shape),
       };
       if (entry.alias) out.as = entry.alias;
       if (entry.customKey) out.customKey = entry.customKey;
@@ -640,7 +640,7 @@ export class FieldSet<R = any, Source = any> {
     }
     const pathStr = pathToStringWithCasts(this.shape, entry.path.segments);
     const sub = entry.subSelect ?? entry.preloadSubSelect;
-    const subFields = sub ? sub.toFieldsJSON() : undefined;
+    const subFields = sub ? inInnerScope(this.shape, () => sub.toFieldsJSON()) : undefined;
     const opts: FieldSetRelationOptionsJSON = {};
     const naturalSubShape = FieldSet.nestedShapeOf(entry.path);
     if (sub && sub.shape.id !== naturalSubShape?.id) opts.shape = sub.shape.id;
@@ -649,7 +649,7 @@ export class FieldSet<R = any, Source = any> {
     if (entry.customKey) opts.customKey = entry.customKey;
     if (entry.scopedFilter) {
       const idx = entry.scopedFilterIndex ?? entry.path.segments.length - 1;
-      opts.where = serializeWherePath(entry.scopedFilter, this.scopedShapeAt(entry, idx));
+      opts.where = inInnerScope(this.shape, () => serializeWherePath(entry.scopedFilter!, this.scopedShapeAt(entry, idx)));
       opts.whereIndex = idx;
     }
     // Nested-select pagination (G10) — was previously dropped on the wire.
@@ -735,7 +735,8 @@ export class FieldSet<R = any, Source = any> {
     }
     if (opts.where) {
       const idx = opts.whereIndex ?? path.segments.length - 1;
-      entry.scopedFilter = deserializeWherePath(filteredSegmentShape(path, idx, pathKey), opts.where);
+      const filtered = filteredSegmentShape(path, idx, pathKey);
+      entry.scopedFilter = inInnerScope(shape, () => deserializeWherePath(filtered, opts.where!));
       entry.scopedFilterIndex = idx;
     }
     // Nested-select pagination (G10).
@@ -753,7 +754,7 @@ export class FieldSet<R = any, Source = any> {
       const nested = opts.shape
         ? FieldSet.resolveShape(opts.shape)
         : FieldSet.requireNestedShapeOf(path, shape);
-      entry.subSelect = FieldSet.fromFields(nested, subFields);
+      entry.subSelect = inInnerScope(shape, () => FieldSet.fromFields(nested, subFields));
     }
     return entry;
   }

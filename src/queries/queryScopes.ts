@@ -26,6 +26,8 @@ export const OUTER = '^';
 
 /** The roots of the callbacks being evaluated, outermost first. */
 const open: object[] = [];
+/** The callbacks' parameters, beside {@link open}. */
+const parameters: unknown[] = [];
 /** The roots whose callback has returned: a path from one belongs to a query that is finished. */
 const closed = new WeakSet<object>();
 /** The root a traced path (its array of segment ids) starts at. */
@@ -55,12 +57,19 @@ export function rootOfPath(path: unknown): object {
 export function inScopeOf<T>(root: unknown, evaluate: () => T): T {
   const scope = rootOfPath(root);
   open.push(scope);
+  parameters.push(root);
   try {
     return evaluate();
   } finally {
     open.pop();
+    parameters.pop();
     if (!open.includes(scope)) closed.add(scope);
   }
+}
+
+/** The parameter of the callback being evaluated, or undefined outside one. */
+export function currentParameter(): unknown {
+  return parameters[parameters.length - 1];
 }
 
 /** Record that `segmentIds` starts at the root of `path`. */

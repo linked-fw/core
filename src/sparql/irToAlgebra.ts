@@ -581,6 +581,12 @@ class VariableRegistry {
     return scope;
   }
 
+  /** Record that `variable` holds values of a property, without making it the property's variable. */
+  link(alias: string, property: string, variable: string): void {
+    this.entries.push({alias, property, variable});
+    this.usedVarNames.add(variable);
+  }
+
   /** Every variable a property of an alias is bound to, in any scope. */
   variablesOf(alias: string, property: string): string[] {
     return this.entries.filter((e) => e.alias === alias && e.property === property).map((e) => e.variable);
@@ -1334,7 +1340,8 @@ export function selectToAlgebra(
       if (varName && (varName !== rootAlias || grouped)) {
         // Two fields over one path (`{a: p.hobby, b: p.hobby}`) read one variable: project it once.
         if (grouped && projection.some((p) => p.kind === 'variable' && p.name === varName)) continue;
-        projection.push({kind: 'variable', name: varName});
+        // One variable for two fields of the same path (an outer path beside the row's own).
+        if (!projection.some((p) => p.kind === 'variable' && p.name === varName)) projection.push({kind: 'variable', name: varName});
         // A list property's cells, which the result mapper orders the members by.
         if (item.expression.kind === 'property_expr' && item.expression.list) {
           const vars = listCellVars(varName);
@@ -1984,7 +1991,10 @@ function filterBlockOf(
   const filter = pattern.filter!;
   const steps = pattern.filterPatterns ?? [];
   const own = new Set([pattern.to]);
-  for (const step of steps) if (own.has(step.from)) own.add(step.to);
+  for (const step of steps) {
+    if (own.has(step.from)) own.add(step.to);
+    registry.link(step.from, step.property, step.to);
+  }
   const reached = new Set(steps.map((step) => step.to));
   const outer = new Set<string>();
   for (const alias of [...freeAliases(filter), ...steps.map((step) => step.from)]) {
@@ -2092,7 +2102,8 @@ function processPattern(
       // Register the traverse variable: (from, property) → to
       // A filtered one holds some of the values only: the path itself (`{all: p.friends, some:
       // p.friends.where(…)}`) reads them under a variable of its own.
-      if (!pattern.filter) registry.set(pattern.from, pattern.property, pattern.to);
+      if (pattern.filter) registry.link(pattern.from, pattern.property, pattern.to);
+      else registry.set(pattern.from, pattern.property, pattern.to);
       // Traversals wrapped in a sub-SELECT (inner LIMIT/OFFSET) are emitted
       // separately — don't add their triple to the required BGP here.
       if (subSelectAliases?.has(pattern.to)) {
