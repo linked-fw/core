@@ -22,7 +22,7 @@ A plain sync can be expressed completely as DSL-JSON. The store interface is sel
 - `shapes-layer.json`: the six built-in shapes `shapes.json` lacks, fourteen more fixtures, one shape given as data, and the order of registration.
 - `SPEC.md` sections 20–24: registry, shapes as create data, Turtle, hash, sync. `README.md`: the second layer and its case format.
 - `COVERAGE.md`: also the functions of the registry, Turtle and sync modules.
-- `version.json`: contract version 1.10.4 and digest; the layer came with 1.10.1.
+- `version.json`: contract version 1.10.4 and digest; the layer came with 1.10.1. (Now 1.10.5: see report 125.)
 - `src/test-helpers/wire-contract/`: `shapesLayer.ts` (runs these cases), `moreShapes.ts`, `cases/registry.ts`, `cases/turtle.ts`, `cases/sync.ts`; the generator writes both layers.
 - `src/tests/wire-contract.test.ts`: two more tests. One fails when core has another built-in shape, one when a sync writes metadata no case has.
 - `docs/backlog/121-dsl-json-encoder-findings.md`: the findings about Turtle and sync.

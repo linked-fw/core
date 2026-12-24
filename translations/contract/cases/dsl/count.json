@@ -59,6 +59,13 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":{\"@ctx\":\"user\"}}"
     },
     {
+      "id": "count/context-where",
+      "title": "a context in the condition",
+      "kind": "count",
+      "ts": "Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}}}"
+    },
+    {
       "id": "count/nobody",
       "title": "of `.for(null)`",
       "kind": "count",

@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1241 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1244 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -77,9 +77,9 @@ Generated from core by `npm run contract:update`; do not edit. 1241 cases. The J
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
 - [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (35)
 - [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
-- [`count`](#count) How many instances match (15)
-- [`ask`](#ask) Whether something exists (12)
-- [`group-by`](#group-by) Grouping and aggregates (37)
+- [`count`](#count) How many instances match (16)
+- [`ask`](#ask) Whether something exists (13)
+- [`group-by`](#group-by) Grouping and aggregates (38)
 - [`group-by.refusals`](#group-byrefusals) What cannot be grouped (17)
 - [`triples`](#triples) Reading triples without a shape (17)
 - [`triples.terms`](#triplesterms) Which terms of a list occur (17)
@@ -22778,6 +22778,27 @@ Person.select().for(getQueryContext('user')).toCount()
 }
 ```
 
+#### `count/context-where`
+
+A context in the condition.
+
+```ts
+Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).toCount()
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "count",
+  "shape": "https://linked.cm/shape/core/Person",
+  "where": {
+    "bestFriend": {
+      "@ctx": "user"
+    }
+  }
+}
+```
+
 #### `count/nobody`
 
 Of `.for(null)`.
@@ -22955,6 +22976,27 @@ Person.exists('ex:p1')
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "https://data.example.org/p1"
+}
+```
+
+#### `ask/context-where`
+
+A context in the condition.
+
+```ts
+Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).exists()
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "ask",
+  "shape": "https://linked.cm/shape/core/Person",
+  "where": {
+    "bestFriend": {
+      "@ctx": "user"
+    }
+  }
 }
 ```
 
@@ -23181,6 +23223,49 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby')
       "customKey": "n"
     }
   ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "hobby"
+  ]
+}
+```
+
+#### `group-by/context`
+
+A context in the condition.
+
+```ts
+Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).where((p) => p.bestFriend.equals(getQueryContext('user'))).groupBy('hobby')
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "hobby": {
+        "customKey": "hobby"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "where": {
+    "bestFriend": {
+      "@ctx": "user"
+    }
+  },
   "op": "select",
   "requires": [
     "groupBy"

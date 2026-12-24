@@ -33,17 +33,15 @@ const unsupported = (feature: string): Answer =>
 const refusal = (code: string, status = 400): Answer => json({error: 'refused', code}, status);
 
 /** One query, made once and sent for each set of values; without an answer nothing may be sent. */
-const withContexts = (id: string, title: string, values: Record<string, string>[], name: string, answer?: Answer): StoreCaseDefinition => ({
-  ...store(
+const withContexts = (id: string, title: string, values: Record<string, string>[], name: string, answer?: Answer) =>
+  store(
     id,
     title,
     values.map((contexts) => ({
       ...query(name, ...(answer ? [answer] : [])),
       contexts: Object.fromEntries(Object.entries(contexts).map(([key, node]) => [key, `linked://tmp/entities/${node}`])),
     })),
-  ),
-  authored: true,
-});
+  );
 
 export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
   dataFeature('store.methods', 'Every query and the request it makes', [
@@ -119,6 +117,9 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     withContexts('unset', 'a read without a value is not sent: `null`, as it is not ready', [{}], 'context/subject'),
     withContexts('unset-where', 'also when it stands in a condition', [{}], 'context/where'),
     withContexts('unset-count', 'a count of the node: 0', [{}], 'count/context'),
+    withContexts('unset-count-where', 'a count with it in the condition fails', [{}], 'count/context-where'),
+    withContexts('unset-ask-where', 'and an ask', [{}], 'ask/context-where'),
+    withContexts('unset-grouped', 'a grouped select is not ready', [{}], 'group-by/context'),
     withContexts('unset-update-target', 'a write without a value fails', [{}], 'context/update-target'),
     withContexts('unset-update-value', 'also for a value', [{}], 'context/update-value'),
     withContexts('unset-delete', 'and for a delete', [{}], 'context/delete'),
@@ -156,8 +157,8 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
   ]),
   dataFeature('store.answers', 'What becomes of an answer', [
     store('null', '`null` is a value', [query('select.target/string', json(null))]),
-    store('empty', 'an empty body is no value', [query(SELECT, EMPTY), query('ask/by-id', EMPTY), query('update/several', {status: 204})].map((step, i) => (i < 2 ? {...step, library: 'error' as const} : step)), {
-      note: 'Core gives nothing for the reads, which looks like no match. A library fails: only `null` is no match.',
+    store('empty', 'an empty body is no value', [query(SELECT, EMPTY), query('ask/by-id', EMPTY), query('update/several', {status: 204})], {
+      note: 'Only `null` is no match. The write may have been carried out.',
     }),
     store('no-json', 'a body that is not JSON', [query(SELECT, text(200, 'ok'))]),
     store('content-type', 'the type of the answer does not matter', [query(SELECT, text(200, '[]'))]),
@@ -209,7 +210,10 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
         (answer) => ({...commit('t-1', answer), library: 'unknown' as const}),
       ),
       {...commit('t-1', {status: 200, body: 'nul', cut: true}), library: 'unknown'},
-    ], {note: 'A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`, and `committed` after an empty 200.'}),
+    ], {note: 'A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`.'}),
+    store('write-unknown', 'a write outside a transaction that a gateway gave up on', [text(408, 'Request Timeout'), text(502, 'Bad Gateway'), json({error: 'gateway timeout'}, 504), text(524, 'A timeout occurred'), 'closed' as const].map(
+      (answer) => ({...query('create/literals', answer), library: 'unknown' as const}),
+    ), {note: 'The write may have been carried out; nothing is sent again.'}),
   ]),
   dataFeature('store.user-token', 'The token of the signed-in user', [
     store('sent', 'the two headers go along, also with `ping`', [init(PONG), query(SELECT, ROWS)], {config: {url: '{base}', token: 'secret-1'}, userToken: {context: 'http', answers: TOKENS}}),

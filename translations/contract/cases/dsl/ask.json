@@ -17,6 +17,13 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"https://data.example.org/p1\"}"
     },
     {
+      "id": "ask/context-where",
+      "title": "a context in the condition",
+      "kind": "ask",
+      "ts": "Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).exists()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}}}"
+    },
+    {
       "id": "ask/where",
       "title": "whether anything matches",
       "kind": "ask",

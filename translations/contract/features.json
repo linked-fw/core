@@ -1538,6 +1538,7 @@
         "count/subjects",
         "count/minus",
         "count/context",
+        "count/context-where",
         "count/nobody",
         "count/one",
         "count/graphs",
@@ -1554,6 +1555,7 @@
       "cases": [
         "ask/by-id",
         "ask/by-string",
+        "ask/context-where",
         "ask/where",
         "ask/projection-dropped",
         "ask/subjects",
@@ -1572,6 +1574,7 @@
       "title": "Grouping and aggregates",
       "cases": [
         "group-by/count",
+        "group-by/context",
         "group-by/two-keys",
         "group-by/key-only",
         "group-by/relation-key",
@@ -2597,6 +2600,9 @@
         "store.contexts/unset",
         "store.contexts/unset-where",
         "store.contexts/unset-count",
+        "store.contexts/unset-count-where",
+        "store.contexts/unset-ask-where",
+        "store.contexts/unset-grouped",
         "store.contexts/unset-update-target",
         "store.contexts/unset-update-value",
         "store.contexts/unset-delete",
@@ -2683,7 +2689,8 @@
         "store.transactions/no-id",
         "store.transactions/commit-refused",
         "store.transactions/commit-lost",
-        "store.transactions/commit-unknown"
+        "store.transactions/commit-unknown",
+        "store.transactions/write-unknown"
       ]
     },
     {

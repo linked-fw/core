@@ -39,7 +39,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 ## Version and digest
 
 ```json
-{"wireVersion": "1.10", "contractVersion": "1.10.4", "digest": "…"}
+{"wireVersion": "1.10", "contractVersion": "1.10.5", "digest": "…"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
@@ -60,6 +60,45 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 `.gitattributes` keeps the line ends `\n` on every platform, which the digest needs.
 
+## What changes for a library since 1.10.4
+
+The wire is still 1.10, and no form was taken away. 33 cases changed (31 through fixes in core, two of `store`: `store.transactions/commit-unknown` and `store.answers/empty`); in 74 more only a shape hash did. New cases show the rest. The sections are those of SPEC.
+
+**Queries** (`dsl`)
+
+- [ ] A second `where` adds its condition with `and`, also in core, on selects, counts, asks, updates and deletes (6). `select.builder/where-replaced` has another `wire`.
+- [ ] A target with a filter on a write is refused, in both orders (13). `update.bulk/one-after-where` is an `error` now.
+- [ ] Casts are written in computed fields, computed sort keys and update values (3). `expr.fields/cast`, `/sort-cast`.
+- [ ] A boolean property inside `and`, `or`, `not` gives the array form of that node (6). `where.logic/boolean-property*`.
+- [ ] `.size()` keeps the filter of its relation (8). `select.inline-filter/count`.
+- [ ] A count can be the argument of a property's method, and has `oneOf` and `notOneOf` (5). Selecting and comparing with it was "may refuse" before.
+- [ ] A filter before `some`, `every`, `none`, `equals` and `preloadFor` is kept; before a property in a condition it is refused (6, 8).
+- [ ] A path of an outer node in a quantifier, filter or sub-select is refused (6). `where.quantifiers/outer-path` is an `error` now.
+- [ ] `.for(id)`, `.for(context)` with a value and `.forAll` take back `.for(null)` (7). `select.target/*-after-null`, `context/subject-set-after-null`.
+- [ ] A property of a context gets a cast when the read shape lacks it or has another one; a longer path and a quantifier are refused (15). `context/path-other-shape`, `/path-nested`. It can be selected (`/path-field`).
+- [ ] `limit` and `offset` are whole numbers from 0; a sub-select sorts by its own properties only; a context without a value in `.forAll` or `{remove}` is refused; a step after `inTransaction` keeps the `txId` (7, 8, 15).
+- [ ] Nested data is validated at every level, not to depth 10 (14).
+
+**Shapes** (`shapes`)
+
+- [ ] The hash text starts with `linked-shape-sync/6`, so every hash is another (23).
+- [ ] Prefixed names in paths are expanded with the prefix map of the app; an unknown prefix is refused (21).
+- [ ] `flags` holds what the pattern's flags have of `i`, `m`, `s`; `languageIn` and `uniqueLang` are recorded (2, 21).
+- [ ] A disallowed property has `maxCount: 0`, always (2).
+- [ ] A sync builds and checks the create before it sends the delete, names the shape in the error, and takes `null` as no rows (24).
+
+**Answers, stores and routing**
+
+- [ ] A change with `{add}` or `{remove}` answers `{"added": […], "removed": […]}` (26). Computed fields and counts of a sub-select stand on their member.
+- [ ] A comparison with a missing value is false and its negation true (6, `results.conditions`): the server does it, your documentation says it.
+- [ ] The store of a data server fills query contexts in when it sends (28, `store.contexts`).
+- [ ] An empty answer is an error for a write too (28, `store.answers/empty`).
+- [ ] 408 and 524 are gateway timeouts like 502 and 504: the outcome of a commit or write is unknown (27, 28).
+- [ ] A shape of a catalog goes to the store of its IRI, or of the nearest shape it extends (33). `catalogs.routing/same-iri`, `/extends`.
+- [ ] `ontologies.json` has `owl:DatatypeProperty`.
+
+**Lists of exceptions**: the table "What a library may refuse" (19) has five rows left. The `note` about steps that replace each other is only on `update.bulk/all-after-one`. New fixture: `Translated`, registered by its own cases only. New key in the layer `store`: `contexts`.
+
 ## Using it from a language
 
 - **Pin it.** Keep a `contract.lock.json` with `contractVersion` and `digest` in the library, and let the tests fail when any of these differs: `contractVersion` in the lock and in `version.json`, `digest` in the lock and in `version.json`, `digest` in the lock and the one computed from the files. (`version.json` is not part of the digest, so the last alone misses a change of the version.) Read the folder from `LINKED_CONTRACT_DIR` when it is set, otherwise from the path in the repository.
@@ -77,7 +116,7 @@ Any query a user can write falls under one rule: **the bytes core writes, or a r
 - **Core's builder cannot express it, or crashes on it**: refuse. You may offer it only when core's `fromJSON` reads your envelope and writes the same bytes again. List such queries in your documentation as beyond core.
 - **A condition joined with a quantifier** works in either order in every library. `condition.and(quantifier)` writes what core writes for `quantifier.and(condition)`, the quantifier first; the same for `or`. The refusals `where.quantifier-logic/condition-first` and `/condition-first-or` are core's alone: write the query and compare it with the other order.
 
-- **Steps that replace each other** in core may do otherwise in a library, as long as the result is a query core writes. A second `where` may add its condition instead of replacing the first, and a target and a filter on one update or delete may be refused together: both keep a filter from getting lost on a write. The cases that show core replacing (`select.builder/where-replaced`, `update.bulk/one-after-where`, `update.bulk/all-after-one`; they have a `note`) are then met by writing the query that results: only the last `where`, only the target. Say in your documentation that core replaces.
+- **Steps that replace each other** in core may do otherwise in a library, as long as the result is a query core writes. On a write `.for` and `.forAll` replace each other; a library may refuse the second, which keeps a node's update from becoming one of all nodes. The case that shows core replacing (`update.bulk/all-after-one`, which has a `note`) is then met by writing the query that results. Say in your documentation that core replaces.
 
 ### A case
 
@@ -129,7 +168,7 @@ Registering for this layer:
 | --- | --- |
 | `ontologies` | `names` with `named`, or `clashes`: the constants, or the names that several terms get. `register`: calls in order, with `registered` and `suggested` after them and `error.call`, the index of the call that is refused. `prefixes`: the map to load (`before`: the one loaded earlier), `loaded` after it, and `calls` with `result` (`null`: none) or `unknownPrefix` |
 | `results` | `query`, `answer` (the text the store sends) and `value` (SPEC section 26). `misfit` instead of `value`: refused, naming that field; empty when the answer as a whole does not fit. `reference`: the server in `server/` gives this answer. `authored`: a rule of the libraries, not of core |
-| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). `messageStart` instead of `message`: the rest is up to the language. A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `library`: a rule for libraries that core does not follow, or does not state: `error` (the call fails, whatever `value` or `nothing` says), and after a commit the state the transaction gives, `rolledBack` or `unknown`. `supports` is a set |
+| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). `messageStart` instead of `message`: the rest is up to the language. A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `library`: a rule for libraries that core does not follow, or does not state: `error` (the call fails, whatever `value` or `nothing` says), after a commit the state the transaction gives, `rolledBack` or `unknown`, and after a write `unknown` (it fails, and may have been carried out). `contexts`: the query contexts that have a value when this step sends, as name and IRI; the query is made before, and the others have no value. `supports` is a set |
 | `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer` or `fails`. Then `value` or `error`, `warnings`, and the `state` of the transaction |
 | `config` | `env` and `file`, with `result` or `error`. For `config.graph-targets` only `env` |
 | `turtle` | `files`, with `nTriples`, `subClassOf` (the pairs for the hierarchy) and `hash`, or `refused` |

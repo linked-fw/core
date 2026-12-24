@@ -2,6 +2,8 @@ import { packageName } from '../../package.js';
 import { brandLinkedError } from '@_linked/core/utils/linkedError';
 import { JSONParser } from '@_linked/server-utils/utils/JSONParser';
 import { Server } from '@_linked/server-utils/utils/Server';
+import { CONTEXT_REF_KEY, resolveContextId } from '@_linked/core/queries/ContextRef';
+import { UnresolvedContextError } from '@_linked/core/queries/QueryContext';
 import { readKindOf } from '@_linked/core/queries/readQuery';
 import { GraphQueryError, isGraphQueryError, unsupportedGraphQuery, } from '@_linked/core/queries/graphQuery';
 import { invalidateGraphRegistry, noteGraphQuery, readGraphRegistry, } from '@_linked/core/utils/graphRegistryCache';
@@ -138,6 +140,48 @@ function graphQueryFailure(err, query) {
         return err;
     refusal.cause = err;
     return refusal;
+}
+/** The places of an envelope that hold a node's bare IRI; everywhere else a node is `{"@id": iri}`. */
+const IRI_PLACES = new Set(['subject', 'subjects', 'targetId', 'ids']);
+/**
+ * A query's DSL-JSON with every query-context reference (`{"@ctx": "user"}`) replaced by the node
+ * the context stands for in this process, now, as a store called here resolves it when it lowers
+ * the query. The data server refuses a reference: its contexts are its own, not the caller's.
+ *
+ * A context without a value throws core's `UnresolvedContextError`, so nothing is sent: a select
+ * then answers `null` ("not ready"), a count, an ask and a write reject. A property read off a
+ * context (`{"@ctx": …, "@path": …}`) has no form without the context, and is refused.
+ *
+ * Core writes a context without a value in `{remove}` or `.forAll` as `null`, without its name. Sent
+ * on, the removal would do nothing and look done, so that is unresolved too.
+ */
+function withContextValues(json) {
+    const known = (key, value) => {
+        if (Array.isArray(value) && value.some((id) => id === null || id === undefined)) {
+            throw new UnresolvedContextError(`<unknown, in ${key}>`);
+        }
+    };
+    const fill = (value, bareIri) => {
+        if (Array.isArray(value))
+            return value.map((item) => fill(item, bareIri));
+        if (!value || typeof value !== 'object')
+            return value;
+        if (Object.prototype.hasOwnProperty.call(value, CONTEXT_REF_KEY)) {
+            const { [CONTEXT_REF_KEY]: name, '@path': path } = value;
+            if (path !== undefined) {
+                throw new Error(`RemoteDataset: this query reads "${path}" of the query context "${name}", which the data server ` +
+                    'cannot do: its contexts are its own. Read the value first and use it in the query.');
+            }
+            const id = resolveContextId(name, true);
+            return bareIri ? id : { '@id': id };
+        }
+        known('@remove', value['@remove']);
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item, false)]));
+    };
+    if (!json || typeof json !== 'object')
+        return json;
+    known('subjects', json.subjects);
+    return Object.fromEntries(Object.entries(json).map(([key, item]) => [key, fill(item, IRI_PLACES.has(key))]));
 }
 /** The portable names a remote store expands from its own registry cache, with their record class. */
 const REGISTRY_EXPANDED = new Map([
@@ -281,7 +325,7 @@ export class RemoteDataset {
     }
     // Queries serialize to DSL-JSON for the wire: the live (closed) query can't cross a call
     // as-is, so we ship `toJSON()` and the server's generic provider rehydrates it with
-    // `fromJSON()`.
+    // `fromJSON()`. Query contexts are filled in on the way (see `withContextValues`).
     /**
      * A select, count or ask, posted to the server's one read method, `readQuery`; the server
      * tells the kinds apart by the DSL-JSON `op`. Triples and terms reads are not declared in
@@ -294,21 +338,21 @@ export class RemoteDataset {
             case 'count':
             case 'ask': {
                 const live = query;
-                return this.call('readQuery', await this.withReadGraphs(live.toJSON()));
+                return this.call('readQuery', await this.withReadGraphs(withContextValues(live.toJSON())));
             }
             case 'triples':
             case 'triples_terms':
                 throw new Error(`RemoteDataset does not answer ${kind === 'triples' ? 'a triples' : 'a terms'} read: the data server's readQuery has none.`);
         }
     }
-    updateQuery(query) {
-        return this.call('updateQuery', query.toJSON());
+    async updateQuery(query) {
+        return this.call('updateQuery', withContextValues(query.toJSON()));
     }
-    createQuery(query) {
-        return this.call('createQuery', query.toJSON());
+    async createQuery(query) {
+        return this.call('createQuery', withContextValues(query.toJSON()));
     }
-    deleteQuery(query) {
-        return this.call('deleteQuery', query.toJSON());
+    async deleteQuery(query) {
+        return this.call('deleteQuery', withContextValues(query.toJSON()));
     }
     /**
      * A whole-graph operation (`graph_create`, `graph_replace`, `graph_patch`, `graph_drop`): the
@@ -500,9 +544,9 @@ export class RemoteDataset {
             if (method === 'ping') {
                 throw new RemoteDatasetUnreachableError(`RemoteDataset: the data server at ${base} answered ping with a body that is not JSON`, base, response.status);
             }
-            if (!text)
-                return undefined;
-            throw new RemoteDatasetError(`RemoteDataset: the data server at ${base} answered ${method} with a body that is not JSON`, base, response.status);
+            // The server always answers JSON, `null` for nothing: an empty body is a lost answer, never
+            // "no match" or "committed".
+            throw new RemoteDatasetError(`RemoteDataset: the data server at ${base} answered ${method} with ${text ? 'a body that is not JSON' : 'an empty body'}`, base, response.status);
         }
         const record = body && typeof body === 'object' ? body : undefined;
         const code = typeof (record === null || record === void 0 ? void 0 : record.code) === 'string' ? record.code : undefined;

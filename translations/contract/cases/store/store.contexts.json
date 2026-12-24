@@ -8,7 +8,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -52,7 +51,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -98,7 +96,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -144,7 +141,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -190,7 +186,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -236,7 +231,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -277,7 +271,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -318,7 +311,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -362,7 +354,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -406,7 +397,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -450,7 +440,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -498,7 +487,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -580,7 +568,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -603,7 +590,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -626,7 +612,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -644,12 +629,83 @@
       ]
     },
     {
+      "id": "store.contexts/unset-count-where",
+      "title": "a count with it in the condition fails",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "count/context-where",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/unset-ask-where",
+      "title": "and an ask",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "ask/context-where",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/unset-grouped",
+      "title": "a grouped select is not ready",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "group-by/context",
+          "contexts": {},
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
       "id": "store.contexts/unset-update-target",
       "title": "a write without a value fails",
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -675,7 +731,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -701,7 +756,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -727,7 +781,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -744,7 +797,7 @@
           ],
           "error": {
             "name": "Error",
-            "message": "A property of the query context \"user\" cannot be sent to a data server. Read its value first, and use that."
+            "message": "RemoteDataset: this query reads \"name\" of the query context \"user\", which the data server cannot do: its contexts are its own. Read the value first and use it in the query."
           }
         }
       ]
@@ -755,7 +808,6 @@
       "config": {
         "url": "{base}"
       },
-      "authored": true,
       "steps": [
         {
           "call": "query",
@@ -770,7 +822,7 @@
           ],
           "error": {
             "name": "Error",
-            "message": "A property of the query context \"user\" cannot be sent to a data server. Read its value first, and use that."
+            "message": "RemoteDataset: this query reads \"name\" of the query context \"user\", which the data server cannot do: its contexts are its own. Read the value first and use it in the query."
           }
         }
       ]

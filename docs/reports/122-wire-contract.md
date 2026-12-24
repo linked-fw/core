@@ -19,7 +19,7 @@ Translations of the DSL to other languages must write the same JSON as core, byt
 - `translations/contract/SPEC.md`: the encoder, rule by rule, with key orders, expression heads, casts, quantifiers, validation and refusals. `README.md`: how a language pins and uses the contract, and how to change it.
 - `cases/dsl/`, `features.json`, `CASES.md`: 1174 cases in 88 features, 1007 with JSON and 167 refused. `COVERAGE.md`: every public member of the DSL and its cases.
 - `shapes.json`: 21 shapes, with metadata and declarations. `schema/dsl-json.schema.json`: every envelope.
-- `version.json`: wire version 1.10, contract version 1.10.4 and digest.
+- `version.json`: wire version 1.10, contract version 1.10.4 and digest. (Now 1.10.5: report 125 has the changes and the counts.)
 - `src/test-helpers/wire-contract/`: the case definitions and the generator. `src/tests/wire-contract.test.ts`: nine tests.
 - `package.json`, `jest.contract.config.cjs`: the script `contract:update`, which never contacts a store.
 - `docs/backlog/121-dsl-json-encoder-findings.md`: what the contract showed about core.

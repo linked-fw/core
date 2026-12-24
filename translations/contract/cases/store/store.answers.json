@@ -49,7 +49,6 @@
         {
           "call": "query",
           "query": "select.fields/literal",
-          "library": "error",
           "exchanges": [
             {
               "request": {
@@ -73,12 +72,16 @@
             "min",
             "max"
           ],
-          "nothing": true
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with an empty body",
+            "url": "{base}",
+            "status": 200
+          }
         },
         {
           "call": "query",
           "query": "ask/by-id",
-          "library": "error",
           "exchanges": [
             {
               "request": {
@@ -102,7 +105,12 @@
             "min",
             "max"
           ],
-          "nothing": true
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with an empty body",
+            "url": "{base}",
+            "status": 200
+          }
         },
         {
           "call": "query",
@@ -129,10 +137,15 @@
             "min",
             "max"
           ],
-          "nothing": true
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered updateQuery with an empty body",
+            "url": "{base}",
+            "status": 204
+          }
         }
       ],
-      "note": "Core gives nothing for the reads, which looks like no match. A library fails: only `null` is no match."
+      "note": "Only `null` is no match. The write may have been carried out."
     },
     {
       "id": "store.answers/no-json",

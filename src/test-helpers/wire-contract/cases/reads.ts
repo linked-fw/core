@@ -23,6 +23,7 @@ export const readFeatures = [
     sent('subjects', 'of several nodes', () => Person.select().forAll([entity('p1'), entity('p2')]).count()),
     sent('minus', 'with exclusions', () => Person.select().minus(Employee).minus((p) => p.hobby).count()),
     wire('context', 'of a node known at run time', () => Person.select().for(getQueryContext('user')).toCount()),
+    wire('context-where', 'a context in the condition', () => Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).toCount()),
     wire('nobody', 'of `.for(null)`', () => Person.select().for(null).toCount()),
     wire('one', '`.one()` is dropped too', () => Person.select().one().toCount()),
     sent('graphs', 'from named graphs', () => Person.select().from('urn:graph:a').count()),
@@ -39,6 +40,7 @@ export const readFeatures = [
   feature('ask', 'Whether something exists', [
     sent('by-id', '`Person.exists(id)`', () => Person.exists(entity('p1'))),
     sent('by-string', 'the id as a string', () => Person.exists('ex:p1')),
+    sent('context-where', 'a context in the condition', () => Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).exists()),
     sent('where', 'whether anything matches', () => Person.select().where((p) => p.name.equals('Semmy')).exists()),
     sent('projection-dropped', 'fields, sorting and paging are dropped', () =>
       Person.select((p) => p.friends.name).orderBy((p) => p.name).for(entity('p1')).offset(10).limit(50).exists(),
@@ -55,6 +57,9 @@ export const readFeatures = [
 
   feature('group-by', 'Grouping and aggregates', [
     wire('count', 'members per value', () => Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby')),
+    wire('context', 'a context in the condition', () =>
+      Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).where((p) => p.bestFriend.equals(getQueryContext('user'))).groupBy('hobby'),
+    ),
     wire('two-keys', 'two keys, in the order they are named', () =>
       Person.select((p) => ({hobby: p.hobby, real: p.isRealPerson, n: Expr.count()})).groupBy('real', 'hobby'),
     ),

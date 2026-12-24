@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createServer, type IncomingMessage, type Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
-import {setQueryContext, UnresolvedContextError} from '../../queries/QueryContext';
+import {setQueryContext} from '../../queries/QueryContext';
 import {assertQuerySupported} from '../../queries/queryDispatch';
 import {Person} from '../query-fixtures';
 import {type Corpus, decode, methodOf, wireOf} from './decode';
@@ -14,9 +14,9 @@ const PUBLISHED = 'src/test-helpers/wire-contract/published/';
 export const STORE_SOURCE = {
   package: '@_linked/server',
   version: '4.0.2',
-  commit: '89c32300ca401713bd29c07e736c362934e0081f',
+  commit: 'f570a573606b1e848db659998efbb528458c388f',
   file: 'lib/esm/shapes/quadstores/RemoteDataset.js',
-  sha256: 'c62e3239aeb284409f655e8f7310b461e921df2d96eabfb1986a84b3a4f45e13',
+  sha256: '7baeb78b3acbac9514dfe3a5e1a10713e74d0be2d2de14a7013357deedfa12ed',
 };
 
 /** Every file of `published/` that is a copy, with its hash. */
@@ -67,8 +67,6 @@ export interface StoreCaseDefinition {
   title: string;
   config: {url: string; token?: string; forwardUserToken?: boolean | string};
   userToken?: UserToken;
-  /** A rule the store of `STORE_SOURCE` does not follow yet: `fillContexts` stands in for it. */
-  authored?: true;
   steps: StoreStep[];
   note?: string;
 }
@@ -195,45 +193,15 @@ async function loadStore(): Promise<new (config: unknown) => any> {
   return (await import('./published/shapes/quadstores/RemoteDataset.js' as string)).RemoteDataset;
 }
 
-/** Where an envelope has room for an id alone, a filled in context is its IRI and no `{"@id"}`. */
-const ID_KEYS = ['subject', 'subjects', 'targetId', 'ids'];
-
-/** The envelope with the value of each query context in place of its name, which means nothing to a server. */
-function fillContexts(envelope: Record<string, unknown>, contexts: Record<string, string>): Record<string, unknown> {
-  const fill = (value: any, idOnly: boolean): unknown => {
-    if (Array.isArray(value)) return value.map((item) => fill(item, idOnly));
-    if (!value || typeof value !== 'object') return value;
-    const name = value['@ctx'];
-    if (typeof name === 'string') {
-      if ('@path' in value) throw new Error(`A property of the query context "${name}" cannot be sent to a data server. Read its value first, and use that.`);
-      if (contexts[name] === undefined) throw new UnresolvedContextError(name);
-      return idOnly ? contexts[name] : {'@id': contexts[name]};
-    }
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item, false)]));
-  };
-  return Object.fromEntries(Object.entries(envelope).map(([key, value]) => [key, fill(value, ID_KEYS.includes(key))]));
-}
-
-/** Run a query as an app does: `exec` decides what a read gives while a context has no value. */
+/** Run a query as an app does, through `exec`, which decides what a read gives while a context has no value. */
 async function sendWithContexts(store: any, wire: string, contexts: Record<string, string>): Promise<unknown> {
   const query = decode(wire);
-  let refusal: unknown;
-  const send = async (live: any) => {
-    let filled: string;
-    try {
-      filled = JSON.stringify(fillContexts(live.toJSON(), contexts));
-    } catch (error) {
-      refusal = error;
-      throw error;
-    }
-    return store[methodOf(filled)](decode(filled));
-  };
   for (const [name, id] of Object.entries(contexts)) setQueryContext(name, {id}, Person);
   try {
-    return await query.exec({supports: store.supports, readQuery: send, createQuery: send, updateQuery: send, deleteQuery: send});
+    return await query.exec(store);
   } catch (error) {
-    // Core wraps the error of a read in a message with its stack.
-    throw refusal ?? error;
+    // Core puts the error of a read, with its stack, in the message of another.
+    throw (error as Error).message.startsWith('Error while executing query') ? ((error as Error).cause ?? error) : error;
   } finally {
     for (const name of Object.keys(contexts)) setQueryContext(name, null);
   }
@@ -241,7 +209,7 @@ async function sendWithContexts(store: any, wire: string, contexts: Record<strin
 
 export async function runStoreCase(id: string, definition: StoreCaseDefinition, corpus: Corpus): Promise<StoreCaseResult> {
   const RemoteDataset = await loadStore();
-  const {title, config, userToken, authored, steps, note} = definition;
+  const {title, config, userToken, steps, note} = definition;
   const server = await new ScriptedServer().start();
   const closed = await closedAddress();
   const real = (text: string) => text.replaceAll('{base}', server.base).replaceAll('{closed}', closed);
@@ -282,7 +250,7 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
       result.supports = [...store.supports];
       results.push(portable(result));
     }
-    return {id, title, config, ...(userToken && {userToken}), ...(authored && {authored}), steps: results, ...(note && {note})};
+    return {id, title, config, ...(userToken && {userToken}), steps: results, ...(note && {note})};
   } finally {
     console.warn = warn;
     removeUserToken();

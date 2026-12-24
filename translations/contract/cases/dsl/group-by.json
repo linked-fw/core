@@ -10,6 +10,13 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}"
     },
     {
+      "id": "group-by/context",
+      "title": "a context in the condition",
+      "kind": "select",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).where((p) => p.bestFriend.equals(getQueryContext('user'))).groupBy('hobby')",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}"
+    },
+    {
       "id": "group-by/two-keys",
       "title": "two keys, in the order they are named",
       "kind": "select",

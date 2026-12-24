@@ -733,7 +733,12 @@
             "min",
             "max"
           ],
-          "nothing": true
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with an empty body",
+            "url": "{base}",
+            "status": 200
+          }
         },
         {
           "call": "commit",
@@ -773,7 +778,194 @@
           }
         }
       ],
-      "note": "A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`, and `committed` after an empty 200."
+      "note": "A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`."
+    },
+    {
+      "id": "store.transactions/write-unknown",
+      "title": "a write outside a transaction that a gateway gave up on",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 408,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Request Timeout"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 408: Request Timeout",
+            "url": "{base}",
+            "status": 408
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 502,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Bad Gateway"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 502: Bad Gateway",
+            "url": "{base}",
+            "status": 502
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 504,
+                "body": "{\"error\":\"gateway timeout\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 504: gateway timeout",
+            "url": "{base}",
+            "status": 504,
+            "detail": "gateway timeout"
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 524,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "A timeout occurred"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 524: A timeout occurred",
+            "url": "{base}",
+            "status": 524
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "library": "unknown",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": "closed"
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
+            "url": "{base}",
+            "status": 0
+          }
+        }
+      ],
+      "note": "The write may have been carried out; nothing is sent again."
     }
   ]
 }

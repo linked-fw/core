@@ -14,7 +14,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 611 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 614 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
@@ -34,7 +34,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `from` | `select.fields/root-shape-properties`, `select.all/builder`, `select.type/label` and 19 more |
 | `select` | `select.fields/root-shape-properties`, `select.type/label`, `select.preload/builder` and 6 more |
 | `selectAll` | `select.all/builder` |
-| `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 235 more |
+| `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 238 more |
 | `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 18 more |
 | `orderBy` | `select.class-relation/sort`, `select.type/sort`, `select.sort/ascending` and 20 more |
 | `sortBy` | `select.sort/old-name` |
@@ -43,14 +43,14 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `for` | `select.target/reference`, `select.target/string`, `select.target/prefixed` and 18 more |
 | `hasPendingContext` | none: reads the query back, no JSON of its own |
 | `forAll` | `select.target/several`, `select.target/several-strings`, `select.target/several-none` and 18 more |
-| `groupBy` | `group-by/count`, `group-by/two-keys`, `group-by/key-only` and 34 more |
+| `groupBy` | `group-by/count`, `group-by/context`, `group-by/two-keys` and 35 more |
 | `expressionTrees` | none: internal to core |
 | `whereExpression` | none: internal to core |
 | `requiredFeatures` | none: internal to core |
 | `one` | `select.target/several-after-first`, `select.target/several-first`, `select.target/one` and 6 more |
-| `exists` | `ask/where`, `ask/projection-dropped`, `ask/subjects` and 3 more |
+| `exists` | `ask/context-where`, `ask/where`, `ask/projection-dropped` and 4 more |
 | `count` | `count/where`, `count/projection-dropped`, `count/one-subject` and 3 more |
-| `toCount` | `count/to-count`, `count/context`, `count/nobody` and 4 more |
+| `toCount` | `count/to-count`, `count/context`, `count/context-where` and 5 more |
 | `preload` | `select.preload/builder`, `select.preload/builder-two`, `select.preload/builder-alone` |
 | `fields` | none: reads the query back, no JSON of its own |
 | `toJSON` | none: writes the `wire` of every case |
@@ -292,7 +292,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `id` | none: the id of a context node, written as `@ctx` (see `context`) |
 | `create` | none: internal to core |
 | `as` | `select.class-relation/path-single`, `select.cast/single`, `select.cast/nested` and 13 more |
-| `equals` | `select.inline-filter/member-itself`, `select.type/where-none`, `select.target/one-filtered` and 7 more |
+| `equals` | `select.inline-filter/member-itself`, `select.type/where-none`, `select.target/one-filtered` and 8 more |
 | `$type` | `select.type/subject`, `select.type/named`, `select.type/nested` and 10 more |
 | `str` | `where.terms/string-of-node`, `where.terms/string-of-relation`, `expr.type/str-node` |
 | `isIri` | `where.quantifier-nesting/three`, `where.quantifier-logic/chain-mixed`, `where.quantifier-logic/and-chain` and 6 more |
