@@ -170,7 +170,12 @@ export function projectedEntityAliases(
 ): Set<string> {
   const aliases = new Set<string>();
   for (const item of projection) {
-    for (let alias = fieldEntityAlias(item); alias; alias = traverses.get(alias)?.from) aliases.add(alias);
+    const path = new Set<string>();
+    for (let alias = fieldEntityAlias(item); alias; alias = traverses.get(alias)?.from) {
+      if (path.has(alias)) throw new Error(`The traverse patterns of this query lead from "${alias}" back to itself.`);
+      path.add(alias);
+      aliases.add(alias);
+    }
   }
   return aliases;
 }

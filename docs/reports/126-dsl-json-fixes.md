@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 177 suites passed, 19 skipped; 3181 tests passed, 628 skipped, 0 failed (`main`: 162 and
+- `npm test`: 178 suites passed, 19 skipped; 3192 tests passed, 629 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -309,6 +309,14 @@ Numbered as in the review. Each has a test that failed before.
   property in another graph, the old value was deleted and nothing was written. The context is now read in every graph, whether or not it is
   the target. Updates and deletes by a condition, and of all, did so already.
 - 27: not changed, see the backlog.
+- 28: `{"@ctx", "@path"}` with a `@path` that is no text was read as the context node, and could be written. It is refused.
+- 29: traverse patterns that lead back to themselves, which only hand-written IR can hold, never ended. They are refused.
+- 30: a validation report of 200,000 results threw a `RangeError`. Results are added one by one.
+- From a comparison of the language libraries: `max()` in a grouped select was `null` when one member had no value, as on `main`. SPARQL
+  makes a `MIN`, `MAX`, `SUM` or `AVG` over an unbound value an error. The groups with their counts are one sub-select now, and the values of
+  each argument another, over distinct rows with a value, joined on the keys. A group without any value gives `null`; a count gives 0.
+  Checked against plain JavaScript on 2,500 random grouped selects, on oxigraph and Jena, with `having`, order, several keys and `sum`/`avg`.
+  With 2,000 groups such a query takes about 1.4 seconds on Jena in memory (0.4 to 0.8 before).
 - From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
   `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property

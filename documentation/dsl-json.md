@@ -141,6 +141,11 @@ Aggregates are computed fields: `["count", x]` (a count always counts distinct v
 with `where` and `whereIndex` when it counts a filtered relation;
 any other `aggregation` value is refused.
 
+Members without the value are left out of an aggregate, except of `["count", {"@path": ""}]`, which counts
+the members. With no value at all a count is 0 and `min` and `max` are `null`. An envelope may also hold
+`["sum", x]` and `["avg", x]`, which are `null` then too: they take each value once for a member and the path
+to it, so a value that two members reach is in the sum twice.
+
 In a condition or a computed value a count is the S-expr `["count", {"@path": "friends"}]`, for each
 row's own node: `"where": [">", ["count", {"@path": "friends"}], 1]`. It may stand in the `where` of
 a select, count, ask, update or delete, and in a quantifier's condition. It has no form for a

@@ -921,7 +921,10 @@ function walk(
   const ctx: WalkContext = {...root, entered: new Map([[original, new Set([shape.id])]]), pending: []};
   const results: Results = [];
   ctx.pending.push({shape, data, ctx, into: results});
-  for (const next of ctx.pending) next.into.push(...validateNode(next.shape, next.data, next.ctx));
+  for (const next of ctx.pending) {
+    // One by one: a call takes a limited number of arguments.
+    for (const result of validateNode(next.shape, next.data, next.ctx)) next.into.push(result);
+  }
 
   const flat: ValidationResult[] = [];
   const left = results.reverse();
@@ -1018,15 +1021,14 @@ function validateNode(
       );
       continue;
     }
-    results.push(
-      ...validateProperty(value, {
-        shape,
-        propertyShape,
-        property: join(ctx.prefix, key),
-        focusNode,
-        mode: ctx.mode,
-      }, ctx),
-    );
+    const found = validateProperty(value, {
+      shape,
+      propertyShape,
+      property: join(ctx.prefix, key),
+      focusNode,
+      mode: ctx.mode,
+    }, ctx);
+    for (const result of found) results.push(result);
   }
 
   return results;
@@ -1125,7 +1127,7 @@ function runChecks(
 ): Results {
   const results: Results = [];
   for (const check of checks) {
-    results.push(...check(values, propCtx));
+    for (const result of check(values, propCtx)) results.push(result);
   }
 
   const descriptions = values.filter(isNodeDescription);

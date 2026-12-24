@@ -885,6 +885,17 @@ describe('EXISTS pattern conversion', () => {
     expect(sparql.slice(sparql.indexOf('EXISTS')).replace(/\s+/g, ' ')).toMatch(/hasFriend> \?a1 \..*\?a1 rdf:type <[^>]*Employee> \..*UNION/);
   });
 
+  test('traverse patterns that lead back to themselves are refused, not followed for ever', () => {
+    const step = (from: string, to: string): any => ({kind: 'traverse', from, to, property: `${PROP}hasFriend`});
+    expect(() => selectToAlgebra({
+      kind: 'select',
+      root: {kind: 'shape_scan', shape: P, alias: 'a0'},
+      patterns: [step('a2', 'a1'), step('a1', 'a2')],
+      projection: [{alias: 'a3', expression: {kind: 'property_expr', sourceAlias: 'a1', property: `${PROP}name`}}],
+      singleResult: false,
+    })).toThrow(/lead from "a1" back to itself/);
+  });
+
   test('EXISTS with optional pattern produces left_join', () => {
     const ir: IRSelectQuery = {
       kind: 'select',
