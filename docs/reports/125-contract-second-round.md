@@ -20,9 +20,9 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
 | `catalogs` | 33 | 5 | 33 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1276 cases and `shapes` 180, with those of the revisions below.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1279 cases and `shapes` 180, with those of the revisions below.
 
-The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.8.
+The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.9.
 
 ## Decisions
 
@@ -94,6 +94,10 @@ From the open review comments on PR 443, checked one by one. Two cases of `resul
 - **The reference server** followed a chain of classes within one graph at a time, cut the connection of a client that sent too much instead of answering 413, and began to count transactions anew at `/reset`, so an old id could end a new transaction.
 - **The checks** compared lists and sorted rows without their order. They keep it now, and the schema test also reads what decoding writes again and what the store of a data server sends. The schema check of nested expressions no longer multiplies: 11 seconds became one.
 - **Line endings** of the files whose bytes are hashed are fixed for a checkout on Windows.
+
+## Revision 1.10.9
+
+- **A sub-shape cannot disallow what a shape above requires**, nor state a `maxCount` below an inherited `minCount` (finding 108, fixed in `3ebe63e`): a shape that extends another may only narrow it, and no data conformed to both. SPEC said that the inherited `minCount` stays. Three cases of `shape.inheritance` are new.
 
 ## Open
 

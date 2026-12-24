@@ -173,6 +173,9 @@
       "cases": [
         "shape.inheritance/lower-min",
         "shape.inheritance/higher-max",
+        "shape.inheritance/disallow-required",
+        "shape.inheritance/disallow-required-above",
+        "shape.inheritance/max-below-min",
         "shape.inheritance/other-datatype",
         "shape.inheritance/other-path",
         "shape.inheritance/other-shape",

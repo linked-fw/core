@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1276 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1279 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -13,7 +13,7 @@ Generated from core by `npm run contract:update`; do not edit. 1276 cases. The J
 - [`shape.display`](#shapedisplay) Names, order, groups and display hints (0)
 - [`shape.lists`](#shapelists) List properties (4)
 - [`shape.paths`](#shapepaths) Property paths (3)
-- [`shape.inheritance`](#shapeinheritance) Inheritance: overrides may only narrow (10)
+- [`shape.inheritance`](#shapeinheritance) Inheritance: overrides may only narrow (13)
 - [`shape.labels`](#shapelabels) Labels that are refused (2)
 - [`shape.owned-refusals`](#shapeowned-refusals) Ownership needs a shape (1)
 - [`select.fields`](#selectfields) Selecting paths (22)
@@ -386,6 +386,68 @@ Refused (build):
 
 ```text
 Invalid override for HigherMax.name: maxCount cannot be increased (1 -> 2).
+```
+
+#### `shape.inheritance/disallow-required`
+
+Disallowing a property the parent requires.
+
+```ts
+class DisallowRequired extends Section {
+  @disallowProperty
+  get heading(): string {
+    return '';
+  }
+}
+linkedShape(DisallowRequired);
+```
+
+Refused (build): 
+
+```text
+Invalid override for DisallowRequired.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.
+```
+
+#### `shape.inheritance/disallow-required-above`
+
+Disallowing a property a shape further up requires.
+
+```ts
+class PlainSection extends Section {}
+linkedShape(PlainSection);
+class DisallowRequiredAbove extends PlainSection {
+  @disallowProperty
+  get heading(): string {
+    return '';
+  }
+}
+linkedShape(DisallowRequiredAbove);
+```
+
+Refused (build): 
+
+```text
+Invalid override for DisallowRequiredAbove.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.
+```
+
+#### `shape.inheritance/max-below-min`
+
+A maximum below the inherited minimum.
+
+```ts
+class MaxBelowMin extends Section {
+  @literalProperty({path: field('heading'), maxCount: 0})
+  get heading(): string {
+    return '';
+  }
+}
+linkedShape(MaxBelowMin);
+```
+
+Refused (build): 
+
+```text
+Invalid override for MaxBelowMin.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.
 ```
 
 #### `shape.inheritance/other-datatype`

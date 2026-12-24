@@ -7,7 +7,7 @@ packages: [core]
 
 Found while writing `translations/contract/` (reports 122 and 123) and the first libraries against it. The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
 
-Report 126 has the fixes of 29 findings, and of those from its pull request. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
+Report 126 has the fixes of 30 findings, and of those from its pull request. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
 
 ## Fix first
 
@@ -175,7 +175,6 @@ Found by running a library on the reference server:
 
 Left open by report 126:
 
-108. **A disallowed property the parent requires keeps its `minCount`**, so no data conforms. Dropping it does not help, since the parent's shape applies to the same node. A warning when the shape is declared would.
 109. **`forAll([])` reads every instance** on a select, a count and an ask; there is no form for "none of them". An empty list should read nobody.
 
 Found by running the ontology sync of a library on the reference server:

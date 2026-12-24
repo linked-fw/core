@@ -60,6 +60,13 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 `.gitattributes` keeps the line ends `\n` on every platform, which the digest needs.
 
+## What changes for a library since 1.10.8
+
+One rule and three refusals in `shape.inheritance`. No JSON of an existing case, no hash and no request changed.
+
+- [ ] **To refuse** when the shape is declared (2): a sub-shape with a `maxCount` below the `minCount` of any shape it extends, the parent or one further up. `shape.inheritance/max-below-min`; and disallowing a required property, which states `maxCount: 0`: `/disallow-required`, `/disallow-required-above`. A shape given as data gets a warning, as for the other rules.
+- [ ] **To check**: a shape of an app that disallows a required property is refused now. Make the property optional in the parent, or do not extend it.
+
 ## What changes for a library since 1.10.7
 
 Two answers of `results` are to another query, and two cases are new. No JSON of an existing case, no hash and no request changed.
