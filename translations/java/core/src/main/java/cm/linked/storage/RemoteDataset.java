@@ -292,7 +292,7 @@ public final class RemoteDataset implements Dataset {
                     : new RemoteDatasetException(message, url, status, null);
         }
         Map<?, ?> said = body instanceof Map<?, ?> entries ? entries : Map.of();
-        String code = said.get("code") instanceof String stated ? Json.printable(stated) : null;
+        String code = said.get("code") instanceof String stated ? Json.printable(withoutSecrets(stated, given)) : null;
         String own = said.get("error") instanceof String error ? Json.printable(withoutSecrets(error, given)) : null;
         String detail = own != null
                 ? own
@@ -301,13 +301,14 @@ public final class RemoteDataset implements Dataset {
                         : body instanceof String plain && !plain.isEmpty() ? plain : REASONS.get(status);
         String message = withoutSecrets(
                 "RemoteDataset: the data server at " + url + " answered " + method + " with " + status
-                        + (code == null ? "" : " (" + code + ")") + (detail == null ? "" : ": " + shortened(detail)),
+                        + (code == null ? "" : " (" + code + ")")
+                        + (detail == null ? "" : ": " + shortened(withoutSecrets(detail, given))),
                 given);
         if (status == 400 && arguments.length > 0 && arguments[0].contains("\"keepIncoming\":true")) {
             message += " A data server does not let a client replace a stored shape, so ShapeSync cannot write through "
                     + "one; give it a dataset that is not behind a server.";
         }
-        if (status == 502 || status == 504) {
+        if (RemoteDatasetException.isGateway(status)) {
             message += outcome(method);
         }
         if (status == 401 || status == 403) {
