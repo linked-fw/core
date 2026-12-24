@@ -226,6 +226,19 @@ class RemoteDatasetTest {
     }
 
     @Test
+    void hidesATokenThatIsCutOffOrInTheCode() {
+        String error = "x".repeat(995) + TOKEN;
+        try (TestServer server =
+                TestServer.answering(500, "{\"code\":\"" + TOKEN + "\",\"error\":\"" + error + "\"}")) {
+            RemoteDatasetException refused = assertThrows(
+                    RemoteDatasetException.class, () -> NAMES.exec(new RemoteDataset(server.url(), TOKEN)));
+            for (String said : List.of(refused.getMessage(), refused.code(), refused.detail())) {
+                assertFalse(said.contains(TOKEN.substring(0, 4)), said);
+            }
+        }
+    }
+
+    @Test
     void refusesHeadersThatCannotBeSent() {
         try (TestServer server = TestServer.answering(200, "[]")) {
             Map<String, String> empty = new HashMap<>();
@@ -275,6 +288,8 @@ class RemoteDatasetTest {
     @CsvSource({
         "0, ''",
         "502, ''",
+        "408, ''",
+        "524, ''",
         "504, '{\"error\":\"gateway\"}'",
         "200, ''",
         "200, '<html>'",

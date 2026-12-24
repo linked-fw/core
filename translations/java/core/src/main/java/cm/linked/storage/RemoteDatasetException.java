@@ -32,7 +32,12 @@ public class RemoteDatasetException extends RuntimeException {
      * came back. Read a write back before you repeat it.
      */
     public boolean mayHaveBeenDone() {
-        return status == 0 || (status >= 200 && status < 300) || status == 502 || status == 504;
+        return status == 0 || (status >= 200 && status < 300) || isGateway(status);
+    }
+
+    /** Whether something in front of the server gives this status when it got no answer in time. */
+    static boolean isGateway(int status) {
+        return status == 408 || status == 502 || status == 504 || status == 524;
     }
 
     /** The url of the data server. */
