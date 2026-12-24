@@ -7,6 +7,7 @@ import cm.linked.wire.MutationModel.Data;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /** Turns a description of a node into what is written. */
 final class DataTerms {
@@ -66,13 +67,14 @@ final class DataTerms {
         return values.stream().map(value -> value(property, value)).toList();
     }
 
-    private static String removed(NodeReference node) {
+    /** The node of a context is looked up as late as the core does it. */
+    private static Supplier<String> removed(NodeReference node) {
         if (node instanceof Ref ref) {
-            return ref.id();
+            return ref::id;
         }
         Context context = (Context) node;
-        return context.value()
-                .orElseThrow(() -> new IllegalArgumentException("Removing the context \"" + context.name()
+        return () -> context.value()
+                .orElseThrow(() -> new IllegalStateException("Removing the context \"" + context.name()
                         + "\" needs its value: the JSON holds the ids of the nodes to remove. Use withValue(ref)."))
                 .id();
     }

@@ -122,6 +122,18 @@ public final class DynamicShape {
             return super.dateTimes(literal(definition(), label, false));
         }
 
+        /** A property with one literal of any type. */
+        @Override
+        public AnyPath value(String label) {
+            return super.value(literal(definition(), label, true));
+        }
+
+        /** A property with literals of any type. */
+        @Override
+        public AnySetPath values(String label) {
+            return super.values(literal(definition(), label, false));
+        }
+
         /** A property with an ordered list. */
         @Override
         public ListPath list(String label) {
@@ -187,6 +199,12 @@ public final class DynamicShape {
         @Override
         public <T extends Temporal> DateTimeSetPath<T> dateTimes(String label) {
             return super.dateTimes(literal(definition(), label));
+        }
+
+        /** A property with literals of any type. */
+        @Override
+        public AnySetPath values(String label) {
+            return super.values(literal(definition(), label, false));
         }
 
         /** The ordered lists of the members. */

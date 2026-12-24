@@ -418,6 +418,7 @@ final class ModelWriter {
             case NUMBER -> query("Number" + set + "Path");
             case BOOLEAN -> query("Boolean" + set + "Path");
             case DATE -> query("DateTime" + set + "Path") + "<" + use(type.javaType()) + ">";
+            case LITERAL -> query("Any" + set + "Path");
             default -> query("String" + set + "Path");
         };
     }
@@ -432,6 +433,7 @@ final class ModelWriter {
             case NUMBER -> "number" + set;
             case BOOLEAN -> "bool" + set;
             case DATE -> "dateTime" + set;
+            case LITERAL -> "value" + set;
             default -> "string" + set;
         };
     }
@@ -550,7 +552,7 @@ final class ModelWriter {
             case BOOLEAN -> "Boolean";
             case DATE -> use(type.javaType());
             case NODE -> type.many() == Many.LIST ? query("NodeReference") : query("NodeValue");
-            case ANY -> "Object";
+            case LITERAL, ANY -> "Object";
         };
     }
 
@@ -563,7 +565,7 @@ final class ModelWriter {
             case NUMBER -> query("NumberExpression");
             case BOOLEAN -> query("BooleanExpression");
             case DATE -> query("DateTimeExpression") + "<?>";
-            case NODE, ANY -> null;
+            case NODE, LITERAL, ANY -> null;
         };
     }
 

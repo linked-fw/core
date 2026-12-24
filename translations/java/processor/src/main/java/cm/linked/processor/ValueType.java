@@ -29,6 +29,9 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
         BOOLEAN,
         DATE,
         NODE,
+        /** Literals of any type. */
+        LITERAL,
+        /** Literals and nodes. */
         ANY
     }
 
@@ -91,6 +94,11 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             throw new DeclarationException(method, "anyShape is for a relation of type Shape or Set<Shape>.");
         }
         return new ValueType(kind, many, javaType, datatype, root);
+    }
+
+    /** The same for a property that takes literals only: its model has no properties of nodes. */
+    ValueType ofLiterals() {
+        return kind == Kind.ANY ? new ValueType(Kind.LITERAL, many, javaType, datatype, shape) : this;
     }
 
     /** One value, for an inherited set of which a shape allows one: Java keeps the return type. */

@@ -27,6 +27,7 @@ import cm.linked.query.TripleTerms;
 import cm.linked.query.Triples;
 import cm.linked.shape.PackageInfo;
 import cm.linked.shape.Shape_;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -167,7 +168,39 @@ final class RawCases {
                 .query("add", () -> Person_.update(p -> p.addFriends(USER)).forId(entity("p1")))
                 .query("remove-set", () -> Person_.update(p -> p.removeFriends(P3))
                         .forId(entity("p1")))
-                .query("delete", () -> Person_.delete(USER));
+                .query("delete", () -> Person_.delete(USER))
+                .query("subject-then-changed", () -> changing("p3", user -> names().forId(user)))
+                .query("subject-then-set", () -> changing(null, user -> names().forId(user)))
+                .query("subjects-then-changed", () -> changing("p3", user -> names().forIds(user, entity("p1"))))
+                .query(
+                        "update-target-then-changed",
+                        () -> changing("p3", user -> Person_.update(p -> p.hobby("Chess"))
+                                .forId(user)))
+                .query(
+                        "update-target-then-set",
+                        () -> changing(null, user -> Person_.update(p -> p.hobby("Chess"))
+                                .forId(user)))
+                .query(
+                        "upsert-target-then-changed",
+                        () -> changing("p3", user -> Person_.upsert(p -> p.hobby("Chess"))
+                                .forId(user)))
+                .query(
+                        "remove-then-changed",
+                        () -> changing("p3", user -> Person_.update(p -> p.removeFriends(user))
+                                .forId(entity("p1"))))
+                .query(
+                        "remove-then-set",
+                        () -> changing(null, user -> Person_.update(p -> p.removeFriends(user))
+                                .forId(entity("p1"))))
+                .query("add-set", () -> Person_.update(p -> p.addFriends(P3)).forId(entity("p1")));
+    }
+
+    /** Builds a query for a user, who is another one by the time it is written. */
+    private static Query changing(String before, Function<Context, Query> build) {
+        AtomicReference<Ref> current = new AtomicReference<>(before == null ? null : entity(before));
+        Query query = build.apply(Context.named("user").withValue(current::get));
+        current.set(entity("p4"));
+        return query;
     }
 
     private static void transactions(Cases cases) {
@@ -246,6 +279,7 @@ final class RawCases {
 
     private static void graphs(Cases cases) {
         GraphContent one = GraphContent.turtle("<urn:a> <urn:b> 1 .");
+        GraphContent gone = GraphContent.turtle("<urn:a> <urn:b> 2 .");
         PackageInfo notes = Article_.SHAPE.definition().packageInfo();
         PackageInfo inventory = Part_.SHAPE.definition().packageInfo();
         cases.query(
@@ -276,6 +310,19 @@ final class RawCases {
                 .query("replace-hash", () -> DraftGraph_.replaceContent("urn:graph:d", one)
                         .withContentHash("h"))
                 .query("patch", () -> DraftGraph_.patchContent("urn:graph:d", GraphPatch.insert(one)))
+                .query(
+                        "patch-both",
+                        () -> DraftGraph_.patchContent(
+                                "urn:graph:d", GraphPatch.insert(one).andDelete(gone)))
+                .query(
+                        "patch-delete-first",
+                        () -> DraftGraph_.patchContent(
+                                "urn:graph:d", GraphPatch.delete(gone).andInsert(one)))
+                .sent(
+                        "patch-delete-first-sent",
+                        () -> DraftGraph_.patchContent(
+                                "urn:graph:d", GraphPatch.delete(gone).andInsert(one)))
+                .query("patch-delete", () -> DraftGraph_.patchContent("urn:graph:d", GraphPatch.delete(gone)))
                 .query("drop", () -> DraftGraph_.delete("urn:graph:d"))
                 .query("own-name", () -> OntologyGraph_.create(notes.ontologyGraph(), g -> g.packageName(notes.name())))
                 .query("shapes-name", () -> ShapesGraph_.delete(inventory.shapesGraph()))

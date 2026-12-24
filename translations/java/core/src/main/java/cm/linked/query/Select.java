@@ -130,9 +130,10 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
         if (id == null) {
             return with(query.withTarget(new Target(null, null, true, true)));
         }
-        // A context leaves no trace of an earlier null; the id of a node does.
-        boolean nullSubject = !(id instanceof Context) && query.target().nullSubject();
-        return with(query.withTarget(new Target(Ids.target(id), null, true, nullSubject)));
+        NodeId subject = Ids.target(id);
+        // A context without a value leaves no trace of an earlier null; the id of a node does.
+        boolean nullSubject = !subject.context() && query.target().nullSubject();
+        return with(query.withTarget(new Target(subject, null, true, nullSubject)));
     }
 
     /** Reads one node; the id is a full IRI or a prefixed name. */

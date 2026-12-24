@@ -166,6 +166,16 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
         return new DateTimeSetPath<>(route.then(label));
     }
 
+    /** A property with one literal of any type. */
+    protected AnyPath value(String label) {
+        return new AnyPath(route.then(label));
+    }
+
+    /** A property with literals of any type. */
+    protected AnySetPath values(String label) {
+        return new AnySetPath(route.then(label));
+    }
+
     /** A property with an ordered list. */
     protected ListPath list(String label) {
         return new ListPath(route.then(label));

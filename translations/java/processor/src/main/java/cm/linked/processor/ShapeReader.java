@@ -262,6 +262,9 @@ final class ShapeReader {
         if (values.flag("anyShape")) {
             type = type.ofAnyShape(method, elements.getTypeElement(ValueType.SHAPE));
         }
+        if (values.texts("nodeKind").equals(List.of("LITERAL"))) {
+            type = type.ofLiterals();
+        }
         if (inherited != null
                 && type.many() == ValueType.Many.SET
                 && Integer.valueOf(1).equals(values.count("maxCount"))) {

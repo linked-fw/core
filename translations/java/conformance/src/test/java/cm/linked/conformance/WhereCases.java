@@ -6,6 +6,8 @@ import static cm.linked.query.Linked.not;
 import static cm.linked.query.Linked.val;
 
 import cm.linked.fixtures.notes.Article_;
+import cm.linked.fixtures.notes.Notice_;
+import cm.linked.fixtures.notes.PressReleaseShape_;
 import cm.linked.fixtures.notes.Topic_;
 import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Employee_;
@@ -39,6 +41,11 @@ final class WhereCases {
         return () -> Metric_.select(m -> m.count).where(condition);
     }
 
+    /** The digits of the notices that meet a condition. */
+    private static Supplier<Query> notices(Function<Notice_.Node, Condition> condition) {
+        return () -> Notice_.select(n -> n.digits).where(condition);
+    }
+
     static void define(Cases cases) {
         equality(cases.feature("where.equals"));
         compare(cases.feature("where.compare"));
@@ -63,6 +70,10 @@ final class WhereCases {
                 .query("boolean-false", people(p -> p.isRealPerson.eq(false)))
                 .query("date-time", people(p -> p.birthDate.eq(Instant.parse("1990-05-17T08:30:15.250Z"))))
                 .query("date", metrics(m -> m.joinedOn.eq(LocalDate.of(2020, 6, 15))))
+                .query("date-with-time", metrics(m -> m.joinedOn.eq(val(Instant.parse("2024-12-31T14:30:00Z")))))
+                .query("literal-by-node-kind", notices(n -> n.subtitle.eq("x")))
+                .query("literal-by-node-kind-number", notices(n -> n.subtitle.eq(3)))
+                .query("literal-by-node-kind-set", notices(n -> n.remarks.has("x")))
                 .query("node", people(p -> p.bestFriend().eq(entity("p3"))))
                 .query("subject", people(p -> p.eq(entity("p1"))))
                 .query("nested", people(p -> p.bestFriend().name.eq("Moa")))
@@ -152,6 +163,7 @@ final class WhereCases {
                 .query("numbers", metrics(m -> m.count.in(1, 2, 3.5)))
                 .query("dates", people(p -> p.birthDate.in(IN_2000, Instant.parse("2001-01-01T00:00:00Z"))))
                 .query("nodes", people(p -> p.bestFriend().in(entity("p1"), entity("p2"))))
+                .query("nodes-and-literals", notices(n -> n.about().asValue().in("x", field("About"))))
                 .query("not-nodes", people(p -> p.bestFriend().notIn(entity("p1"))))
                 .query("node-paths", people(p -> p.bestFriend().in(p.firstPet(), p)))
                 .query("subject", people(p -> p.in(List.of(entity("p1"), entity("p2")))))
@@ -226,6 +238,13 @@ final class WhereCases {
 
     private static void cast(Cases cases) {
         cases.query("path", people(p -> p.pets().as(Dog_.SHAPE).guardDogLevel.has(2)))
+                .query(
+                        "declaring-shape",
+                        notices(n ->
+                                n.entries().as(PressReleaseShape_.SHAPE).status.has("draft")))
+                .query(
+                        "quantifier-target",
+                        notices(n -> n.entries().as(PressReleaseShape_.SHAPE).any(e -> e.status.eq("draft"))))
                 .query("quantifier", people(p -> p.pets().as(Dog_.SHAPE).any(d -> d.guardDogLevel.gt(2))))
                 .query("quantifier-every", people(p -> p.pets().as(Dog_.SHAPE).all(d -> d.guardDogLevel.eq(2))))
                 .query("quantifier-none", people(p -> p.pets().as(Dog_.SHAPE).none(d -> d.guardDogLevel.eq(2))))

@@ -2,6 +2,7 @@ package cm.linked.query;
 
 import cm.linked.Ref;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * A node known by name where the query runs, such as the user who asks: {@code Context.named("user")}. The JSON holds
@@ -13,21 +14,30 @@ import java.util.Optional;
 public final class Context implements NodeReference {
 
     private final String name;
-    private final Ref value;
+    private final Supplier<Ref> value;
 
-    private Context(String name, Ref value) {
+    private Context(String name, Supplier<Ref> value) {
         this.name = name;
         this.value = value;
     }
 
     /** The context with this name. */
     public static Context named(String name) {
-        return new Context(Checks.given(name, "The name of a context"), null);
+        return new Context(Checks.given(name, "The name of a context"), () -> null);
     }
 
     /** The same context, with the node it stands for here. */
     public Context withValue(Ref node) {
-        return new Context(name, node);
+        return new Context(name, () -> node);
+    }
+
+    /**
+     * The same context, with a node that is looked up when it is needed, such as the user of the current request: {@code
+     * Context.named("user").withValue(() -> session.get().user())}. It may give {@code null}. {@code forId} and {@code
+     * forIds} look when they are called; the nodes to remove from a property are looked up when the query is written.
+     */
+    public Context withValue(Supplier<Ref> node) {
+        return new Context(name, Checks.given(node, "The lookup of a context"));
     }
 
     /** The name. */
@@ -37,7 +47,7 @@ public final class Context implements NodeReference {
 
     /** The node it stands for here, if that is known. */
     public Optional<Ref> value() {
-        return Optional.ofNullable(value);
+        return Optional.ofNullable(value.get());
     }
 
     /**

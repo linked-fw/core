@@ -12,6 +12,8 @@ import cm.linked.fixtures.notes.HandBuilt;
 import cm.linked.fixtures.notes.IndexCard_;
 import cm.linked.fixtures.notes.Patterns_;
 import cm.linked.fixtures.notes.PressReleaseShape_;
+import cm.linked.fixtures.notes.Reopened_;
+import cm.linked.fixtures.notes.Resealed_;
 import cm.linked.fixtures.notes.Route_;
 import cm.linked.fixtures.notes.Sealed_;
 import cm.linked.fixtures.notes.Section_;
@@ -189,7 +191,9 @@ final class ShapeLayerCases {
                 .turtle("Crate", () -> FIELD.write(Crate_.SHAPE))
                 .turtle("Extended", () -> FIELD.write(HandBuilt.EXTENDED))
                 .turtle("Patterns", () -> FIELD.write(Patterns_.SHAPE))
-                .turtle("Sealed", () -> FIELD.write(Sealed_.SHAPE));
+                .turtle("Sealed", () -> FIELD.write(Sealed_.SHAPE))
+                .turtle("Resealed", () -> FIELD.write(Resealed_.SHAPE))
+                .turtle("Reopened", () -> FIELD.write(Reopened_.SHAPE));
         cases.feature("turtle.options")
                 .turtle("no-prefixes", () -> TURTLE.write(Topic_.SHAPE))
                 .turtle("several", () -> TURTLE.write(Topic_.SHAPE, Section_.SHAPE, Part_.SHAPE))
@@ -332,6 +336,8 @@ final class ShapeLayerCases {
                 .hash("Extended", HandBuilt.EXTENDED)
                 .hash("Patterns", Patterns_.SHAPE)
                 .hash("Sealed", Sealed_.SHAPE)
+                .hash("Resealed", Resealed_.SHAPE)
+                .hash("Reopened", Reopened_.SHAPE)
                 .hash("core-Shape", Shape_.SHAPE)
                 .hash("core-NodeShape", NodeShape_.SHAPE)
                 .hash("core-PropertyShape", PropertyShape_.SHAPE)

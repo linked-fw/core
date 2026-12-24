@@ -226,6 +226,8 @@ final class MutationCases {
                         .where(p -> p.friends().any(f -> f.name.eq("Moa"))))
                 .query("where-computed", () -> archived()
                         .where(p -> p.name.length().gt(3)))
+                // No second target can follow in Java, so these are the queries that replacing results in.
+                .query("one-after-one", () -> chess().forId(entity("p2")))
                 .query("all-after-one", () -> chess().forAll())
                 .query("one-after-where", () -> chess().forId(entity("p1")));
     }

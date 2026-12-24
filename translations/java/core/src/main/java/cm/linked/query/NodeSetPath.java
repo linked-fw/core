@@ -128,6 +128,11 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         return new DateTimeSetPath<>(route.then(label));
     }
 
+    /** A property with literals of any type. */
+    protected AnySetPath values(String label) {
+        return new AnySetPath(route.then(label));
+    }
+
     /** An ordered list of each member. */
     protected ListPath list(String label) {
         return new ListPath(route.then(label));

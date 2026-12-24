@@ -34,7 +34,7 @@ record PropertyModel(
     PropertyDefinition.Builder define() {
         PropertyDefinition.Builder builder =
                 switch (type.kind()) {
-                    case ANY -> PropertyDefinition.untyped(label);
+                    case ANY, LITERAL -> PropertyDefinition.untyped(label);
                     case NODE -> PropertyDefinition.relation(label);
                     default -> PropertyDefinition.literal(label);
                 };
@@ -45,7 +45,7 @@ record PropertyModel(
     String start() {
         String kind =
                 switch (type.kind()) {
-                    case ANY -> "untyped";
+                    case ANY, LITERAL -> "untyped";
                     case NODE -> "relation";
                     default -> "literal";
                 };

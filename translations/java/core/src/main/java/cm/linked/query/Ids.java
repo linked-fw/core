@@ -25,10 +25,10 @@ final class Ids {
 
     /** The node as a target that is read or changed, where a context with a value stands for that value. */
     static NodeId target(NodeReference node) {
-        if (node instanceof Context context && context.value().isPresent()) {
-            return new NodeId(context.value().get().id(), false);
-        }
-        return id(node);
+        NodeId id = id(node);
+        return node instanceof Context context
+                ? context.value().map(value -> new NodeId(value.id(), false)).orElse(id)
+                : id;
     }
 
     static NodeId id(NodeReference node) {

@@ -1,6 +1,8 @@
 // Generated from cm.linked.shacl.PropertyShape by linked-processor. Do not edit.
 package cm.linked.shacl;
 
+import cm.linked.query.AnyPath;
+import cm.linked.query.AnySetPath;
 import cm.linked.query.Ask;
 import cm.linked.query.BooleanExpression;
 import cm.linked.query.BooleanPath;
@@ -332,6 +334,18 @@ public final class PropertyShape_ {
         /** The allowed values, in order. */
         public final ListPath in;
 
+        /** The least value. */
+        public final AnyPath minInclusive;
+
+        /** The greatest value. */
+        public final AnyPath maxInclusive;
+
+        /** The number that values must exceed. */
+        public final AnyPath minExclusive;
+
+        /** The number that values must stay below. */
+        public final AnyPath maxExclusive;
+
         /** The least length of a value. */
         public final NumberPath minLength;
 
@@ -382,6 +396,10 @@ public final class PropertyShape_ {
             this.name = string("name");
             this.description = string("description");
             this.in = list("in");
+            this.minInclusive = value("minInclusive");
+            this.maxInclusive = value("maxInclusive");
+            this.minExclusive = value("minExclusive");
+            this.maxExclusive = value("maxExclusive");
             this.minLength = number("minLength");
             this.maxLength = number("maxLength");
             this.pattern = string("pattern");
@@ -453,26 +471,6 @@ public final class PropertyShape_ {
             return new cm.linked.shape.Shape_.Node(to("defaultValue"));
         }
 
-        /** The least value. */
-        public cm.linked.shape.Shape_.Node minInclusive() {
-            return new cm.linked.shape.Shape_.Node(to("minInclusive"));
-        }
-
-        /** The greatest value. */
-        public cm.linked.shape.Shape_.Node maxInclusive() {
-            return new cm.linked.shape.Shape_.Node(to("maxInclusive"));
-        }
-
-        /** The number that values must exceed. */
-        public cm.linked.shape.Shape_.Node minExclusive() {
-            return new cm.linked.shape.Shape_.Node(to("minExclusive"));
-        }
-
-        /** The number that values must stay below. */
-        public cm.linked.shape.Shape_.Node maxExclusive() {
-            return new cm.linked.shape.Shape_.Node(to("maxExclusive"));
-        }
-
         /** The group the property is shown in. */
         public cm.linked.shacl.PropertyGroup_.Node group() {
             return new cm.linked.shacl.PropertyGroup_.Node(to("group"));
@@ -527,6 +525,18 @@ public final class PropertyShape_ {
         /** The allowed values, in order. */
         public final ListPath in;
 
+        /** The least value. */
+        public final AnySetPath minInclusive;
+
+        /** The greatest value. */
+        public final AnySetPath maxInclusive;
+
+        /** The number that values must exceed. */
+        public final AnySetPath minExclusive;
+
+        /** The number that values must stay below. */
+        public final AnySetPath maxExclusive;
+
         /** The least length of a value. */
         public final NumberSetPath minLength;
 
@@ -577,6 +587,10 @@ public final class PropertyShape_ {
             this.name = strings("name");
             this.description = strings("description");
             this.in = list("in");
+            this.minInclusive = values("minInclusive");
+            this.maxInclusive = values("maxInclusive");
+            this.minExclusive = values("minExclusive");
+            this.maxExclusive = values("maxExclusive");
             this.minLength = numbers("minLength");
             this.maxLength = numbers("maxLength");
             this.pattern = strings("pattern");
@@ -646,26 +660,6 @@ public final class PropertyShape_ {
         /** The value to assume when there is none. */
         public cm.linked.shape.Shape_.NodeSet defaultValue() {
             return new cm.linked.shape.Shape_.NodeSet(to("defaultValue"));
-        }
-
-        /** The least value. */
-        public cm.linked.shape.Shape_.NodeSet minInclusive() {
-            return new cm.linked.shape.Shape_.NodeSet(to("minInclusive"));
-        }
-
-        /** The greatest value. */
-        public cm.linked.shape.Shape_.NodeSet maxInclusive() {
-            return new cm.linked.shape.Shape_.NodeSet(to("maxInclusive"));
-        }
-
-        /** The number that values must exceed. */
-        public cm.linked.shape.Shape_.NodeSet minExclusive() {
-            return new cm.linked.shape.Shape_.NodeSet(to("minExclusive"));
-        }
-
-        /** The number that values must stay below. */
-        public cm.linked.shape.Shape_.NodeSet maxExclusive() {
-            return new cm.linked.shape.Shape_.NodeSet(to("maxExclusive"));
         }
 
         /** The group the property is shown in. */

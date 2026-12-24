@@ -14,7 +14,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape.cardinality` | done | `String name()`, `Set<String> tags()`, `required = true`, `minCount = 1`, `maxCount = 3` | `ShapesTest`, `ProcessorTest` |
 | `shape.literal` | done | from the Java type; `datatype = XSD.TIME` for another one | `ShapesTest`, `ProcessorTest` |
 | `shape.relation` | done | `Person author()`, `Set<Shape> topics()` with `valueClass = "…"`, `Shape license()` | `ShapesTest` |
-| `shape.node-kind` | done | `nodeKind = {NodeKind.IRI, NodeKind.LITERAL}`; `Set<Object>` for anything | `ShapesTest` |
+| `shape.node-kind` | done | `nodeKind = {NodeKind.IRI, NodeKind.LITERAL}`; `Object` or `Set<Object>` without a datatype | `ShapesTest` |
 | `shape.owned` | done | `owned = true` | `ShapesTest` |
 | `shape.constraints` | done | `minLength`, `maxInclusive`, `pattern`, `in`, `hasValue`, `lessThan`, … | `ShapesTest`, `ValueCases` |
 | `shape.display` | done | `name`, `description`, `order`, `group`, `displayRank`, `displayHidden` | `ShapesTest` |
@@ -83,6 +83,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `delete` | done | `Person_.delete(ref)`, `deleteAll()`, `deleteWhere(p -> …)`, with more `.where(…)` | `MutationCases` |
 | `delete.shapeless` | done | `Shape_.delete(ref)` | `MutationCases` |
 | `validation` | done | `InvalidDataException`, with every problem | `ValueCases`, `InvalidDataTest` |
+| `validation.patterns` | done | `pattern = "^\\d+$"`, `patternFlags = "i"`: they mean what they mean in JavaScript | `ValueCases`, `PatternTest` |
 | `count` | done | `Person_.count()`, `select.count()` | `RawCases` |
 | `ask` | done | `Person_.exists(id)`, `select.exists()`, `Ask.node(ref)` | `RawCases` |
 | `group-by` | done | `.groupBy("hobby").having("n", n -> n.gt(1)).orderBy("n", DESC)` | `GroupCases` |

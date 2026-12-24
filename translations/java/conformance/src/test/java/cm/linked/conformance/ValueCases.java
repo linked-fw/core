@@ -5,6 +5,7 @@ import static cm.linked.fixtures.notes.Field.field;
 
 import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.notes.Entry_;
+import cm.linked.fixtures.notes.Notice_;
 import cm.linked.fixtures.notes.PressReleaseShape_;
 import cm.linked.fixtures.notes.Section_;
 import cm.linked.fixtures.people.Metric_;
@@ -55,6 +56,7 @@ final class ValueCases {
         numbers(cases.feature("values.numbers"));
         strings(cases.feature("values.strings"));
         validation(cases.feature("validation"));
+        patterns(cases.feature("validation.patterns"));
     }
 
     private static void dates(Cases cases) {
@@ -67,6 +69,7 @@ final class ValueCases {
                 .query("before-epoch", born("1899-12-31T12:00:00Z"))
                 .query("early-year", born("0099-03-01T00:00:00Z"))
                 .query("date-only-datatype", metric(m -> m.joinedOn(LocalDate.of(2024, 12, 31))))
+                .query("date-only-with-time", metric(m -> m.set("joinedOn", Instant.parse("2024-12-31T14:30:00Z"))))
                 .query("time", article(a -> a.embargo("14:30:00.250Z")));
     }
 
@@ -97,6 +100,33 @@ final class ValueCases {
                 .query("where", () -> Person_.select(p -> p.name).where(p -> p.name.eq("\"Zoë\"\n")))
                 .query("looks-like-iri", named("https://example.org/x"))
                 .query("looks-like-tag", named("@id"));
+    }
+
+    private static void patterns(Cases cases) {
+        cases.query("blank-no-break", notice(n -> n.blank("\u00a0")))
+                .query("blank-byte-order-mark", notice(n -> n.blank("\ufeff")))
+                .query("blank-line-separator", notice(n -> n.blank("\u2028")))
+                .refused("blank-next-line", notice(n -> n.blank("\u0085")))
+                .refused("blank-separator", notice(n -> n.blank("\34")))
+                .refused("digits", notice(n -> n.digits("\u0663")))
+                .refused("digits-line-end", notice(n -> n.digits("12\n")))
+                .refused("word", notice(n -> n.word("\u00e9")))
+                .refused("unit", notice(n -> n.unit("🎻")))
+                .query("unit-next-line", notice(n -> n.unit("\u0085")))
+                .refused("unit-line-separator", notice(n -> n.unit("\u2028")))
+                .refused("unit-return", notice(n -> n.unit("\r")))
+                .query("point", notice(n -> n.point("🎻")))
+                .query("dashed", notice(n -> n.dashed("1-x")))
+                .refused("dashed-other", notice(n -> n.dashed("a")))
+                .query("letter", notice(n -> n.letter("S")))
+                .refused("letter-kelvin", notice(n -> n.letter("\u212a")))
+                .refused("letter-long-s", notice(n -> n.letter("\u017f")))
+                .query("line", notice(n -> n.line("no\u2028ok")))
+                .refused("line-other", notice(n -> n.line("nok")));
+    }
+
+    private static Supplier<Query> notice(Function<Notice_.Data, Notice_.Data> data) {
+        return () -> Notice_.create(data);
     }
 
     private static void validation(Cases cases) {

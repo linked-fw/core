@@ -250,7 +250,11 @@ public final class Encoder {
         if (selection != null) {
             PropertyDefinition last = field.path().last();
             ShapeDefinition declared = last == null ? null : last.valueShape();
-            if (declared == null || !declared.id().equals(selection.shape().id())) {
+            // An empty selection is the bare relation: a cast goes with the fields.
+            boolean bare = selection.fields().isEmpty() && !selection.preload();
+            if (!bare
+                    && (declared == null
+                            || !declared.id().equals(selection.shape().id()))) {
                 options.put("shape", selection.shape().id());
             }
         }
@@ -414,7 +418,9 @@ public final class Encoder {
             if (change.added() != null) {
                 json.put("@add", change.added().stream().map(Encoder::data).toList());
             }
-            putIfSet(json, "@remove", change.removed());
+            if (change.removed() != null) {
+                json.put("@remove", change.removed().stream().map(Supplier::get).toList());
+            }
             return json;
         }
         return object("@unset", true);

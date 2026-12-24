@@ -7,6 +7,7 @@ import static cm.linked.query.Linked.fields;
 import cm.linked.Ref;
 import cm.linked.fixtures.inventory.Part_;
 import cm.linked.fixtures.notes.Article_;
+import cm.linked.fixtures.notes.Notice_;
 import cm.linked.fixtures.notes.PressReleaseShape_;
 import cm.linked.fixtures.notes.Route_;
 import cm.linked.fixtures.notes.Topic_;
@@ -129,6 +130,12 @@ final class SelectCases {
                 .query("nested", people(p -> p.bestFriend().firstPet().as(Dog_.SHAPE).guardDogLevel))
                 .query("to-employee", people(p -> p.friends().as(Employee_.SHAPE).department))
                 .query("deeper-shape", () -> Article_.select(a -> a.related().as(PressReleaseShape_.SHAPE).contacts))
+                .query("declaring-shape", () -> Notice_.select(n -> n.entries().as(PressReleaseShape_.SHAPE).status))
+                .query("subselect-empty", people(p -> p.pets().as(Dog_.SHAPE).select(d -> fields())))
+                .query(
+                        "subselect-empty-limit",
+                        people(p ->
+                                p.pets().as(Dog_.SHAPE).select(d -> fields()).limit(2)))
                 .query("unrelated-base", () -> Article_.select(a -> a.license().as(Topic_.SHAPE).name))
                 .query(
                         "subselect",
@@ -590,6 +597,21 @@ final class SelectCases {
                 .query("all-after-one", () -> names().forId(entity("p1")).forAll())
                 .query("one-after-several", () -> names().forIds(entity("p1")).forId(entity("p2")))
                 .query("after-null", () -> names().forId((String) null).forId(entity("p1")))
+                .query("null-after-one", () -> names().forId(entity("p1")).forId((String) null))
+                .query("null-after-several", () -> names().forIds(entity("p1")).forId((String) null))
+                .query("several-after-null", () -> names().forId((String) null).forIds(entity("p1")))
+                .query("all-after-null", () -> names().forId((String) null).forAll())
+                .query("one-after-one", () -> names().forId(entity("p1")).forId(entity("p2")))
+                .query("several-after-one", () -> names().forId(entity("p1")).forIds(entity("p2")))
+                .query("several-after-several", () -> names().forIds(entity("p1"))
+                        .forIds(entity("p2")))
+                .query("all-after-several", () -> names().forIds(entity("p1")).forAll())
+                .query("none-after-one", () -> names().forId(entity("p1")).forIds(List.of()))
+                .query("several-repeated", () -> names().forIds(entity("p1"), entity("p1")))
+                .query("several-after-first", () -> names().one().forIds(entity("p1"), entity("p2")))
+                .query("several-first", () -> names().forIds(entity("p1"), entity("p2"))
+                        .one())
+                .query("for-after-limit", () -> names().limit(5).forId(entity("p1")))
                 .query("one", () -> names().one())
                 .query("one-filtered", () -> names().where(p -> p.eq(entity("p1")))
                         .one())

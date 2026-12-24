@@ -1,13 +1,18 @@
 package cm.linked.conformance;
 
 import static cm.linked.conformance.Nodes.entity;
+import static cm.linked.fixtures.notes.Field.field;
 import static cm.linked.query.Linked.count;
 import static cm.linked.query.Linked.fields;
 
+import cm.linked.fixtures.notes.Article_;
+import cm.linked.fixtures.notes.Notice_;
 import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Employee_;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person_;
+import cm.linked.query.AnyExpression;
+import cm.linked.query.BooleanExpression;
 import cm.linked.query.Order;
 import cm.linked.query.Query;
 import cm.linked.query.Select;
@@ -36,6 +41,16 @@ final class GroupCases {
     private static Supplier<Query> countBy(String name, Function<Person_.Node, Selection.Item> key) {
         return () -> Person_.select(p -> fields(key.apply(p).as(name), count().as("n")))
                 .groupBy(name);
+    }
+
+    /** The same, for the values that meet a condition. */
+    private static Supplier<Query> countBy(
+            String name,
+            Function<Person_.Node, Selection.Item> key,
+            Function<AnyExpression, BooleanExpression> condition) {
+        return () -> Person_.select(p -> fields(key.apply(p).as(name), count().as("n")))
+                .groupBy(name)
+                .having(name, condition);
     }
 
     static void define(Cases cases) {
@@ -73,6 +88,23 @@ final class GroupCases {
                                 fields(p.hobby.as("hobby"), p.friends().size().as("f")))
                         .groupBy("hobby")
                         .having("f", f -> f.ge(2)))
+                .query("having-relation", countBy("friend", p -> p.bestFriend(), f -> f.eq(entity("p2"))))
+                .query("having-set", countBy("friend", p -> p.friends(), f -> f.eq(entity("p2"))))
+                .query("having-literals", countBy("nick", p -> p.nickNames, n -> n.ne("Sem")))
+                .query("having-type", countBy("kind", p -> p.rdfType(), k -> k.eq(field("Person"))))
+                .query("having-class-relation", () -> Article_.select(
+                                a -> fields(a.topics().as("topic"), count().as("n")))
+                        .groupBy("topic")
+                        .having("topic", t -> t.eq(field("Birds"))))
+                .query("having-subject", () -> Person_.select(
+                                p -> fields(p.as("person"), p.friends().size().as("n")))
+                        .groupBy("person")
+                        .having("person", p -> p.eq(entity("p1"))))
+                .query("having-cast", countBy("level", p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel, l -> l.gt(1)))
+                .query("having-literal-or-node", () -> Notice_.select(
+                                n -> fields(n.about().as("about"), count().as("n")))
+                        .groupBy("about")
+                        .having("about", a -> a.eq("x")))
                 .query("having-two", () -> hobbies()
                         .groupBy("hobby")
                         .having("n", n -> n.gt(1))

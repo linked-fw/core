@@ -3,6 +3,7 @@ package cm.linked.wire;
 import cm.linked.shape.ShapeDefinition;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * A create, update, upsert or delete.
@@ -68,9 +69,9 @@ public record MutationModel(
          * Values to add to, and nodes to remove from, those a property has.
          *
          * @param added the values to add, or {@code null}
-         * @param removed the ids to remove, or {@code null}
+         * @param removed the ids to remove, looked up when the query is written, or {@code null}
          */
-        record Change(List<Data> added, List<String> removed) implements Data {}
+        record Change(List<Data> added, List<Supplier<String>> removed) implements Data {}
 
         /** No value: the property is cleared. */
         record Unset() implements Data {}

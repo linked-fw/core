@@ -94,7 +94,7 @@ final class PropertyOptions {
                     case BOOLEAN -> datatype.equals(XSD.BOOLEAN);
                     case DATE -> datatype.equals(XSD.DATE) || datatype.equals(XSD.DATE_TIME);
                     case NODE -> false;
-                    case ANY -> true;
+                    case ANY, LITERAL -> true;
                 };
         if (!fits) {
             throw new DeclarationException(
