@@ -6,8 +6,8 @@ import {selectToSparql} from '../sparql/irToAlgebra';
 import {mapSparqlSelectResult} from '../sparql/resultMapping';
 
 /**
- * A filter or a `.size()` on a path is written, or refused; never dropped (backlog 121, findings
- * 6, 31 and 32, and backlog 108, item 2).
+ * A filter or a `.size()` on a path is written, or refused; never dropped (report 126, findings
+ * 6, 31 and 32).
  */
 const wire = (q: {toJSON(): unknown}) => JSON.parse(JSON.stringify(q)) as any;
 const sparql = (q: unknown) => selectToSparql(lower(q as any) as any);

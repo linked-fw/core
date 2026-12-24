@@ -10,7 +10,7 @@ import {updateWhereToSparql, deleteWhereToSparql} from '../sparql/irToAlgebra';
 
 /**
  * Every `.where()` on a builder must hold; a write takes a target or a filter, never one that
- * silently replaces the other (backlog 121, finding 46).
+ * silently replaces the other (report 126, finding 46).
  */
 const wire = (q: {toJSON(): unknown}) => JSON.parse(JSON.stringify(q)) as any;
 const roundTrip = (q: {toJSON(): unknown}) => wire(fromJSON(wire(q)) as any);

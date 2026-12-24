@@ -6,7 +6,7 @@ import {getQueryContext, setQueryContext, UnresolvedContextError} from '../queri
 import {FieldSet} from '../queries/FieldSet';
 
 /**
- * Every envelope core writes it can read back, with the same meaning (backlog 121, findings 1, 2,
+ * Every envelope core writes it can read back, with the same meaning (report 126, findings 1, 2,
  * 13, 36, 38, 47 and 57).
  */
 const P = Person as any;

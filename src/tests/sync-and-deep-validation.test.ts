@@ -10,7 +10,7 @@ import '../shapes/index';
 /**
  * Shape sync refuses a shape it cannot write before it deletes the stored one, and reads an
  * unanswered read as no shapes; validation reaches every level of a nested description
- * (backlog 121, findings 53, 55 and 61).
+ * (report 126, findings 53, 55 and 61).
  */
 const {linkedShape} = linkedPackage('sync-and-deep-validation');
 const X = 'https://example.org/sdv#';

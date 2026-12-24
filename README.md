@@ -1074,6 +1074,9 @@ const byRef = await Person.select().where((p) =>
 );
 ```
 
+Several `.where()` calls must all hold, on a select, a count, an ask, an update and a delete:
+`.where(a).where(b)` keeps what `.where((p) => a(p).and(b(p)))` keeps.
+
 #### And / Or
 ```typescript
 const andQuery = await Person.select((p) =>
@@ -1100,6 +1103,10 @@ const every = await Person.select().where((p) =>
   p.knows.every((f) => f.name.equals('Moa').or(f.name.equals('Jinx'))),
 );
 ```
+
+A callback on a relation (`some`, `every`, `none`, a relation's `where` or `select`) reads its own
+argument only. A path of an outer node inside it, `p.knows.some((f) => f.name.equals(p.name))`, has
+no form in a query and is refused; a query context (`getQueryContext('user').name`) may be used.
 
 #### Outer where chaining
 ```typescript
@@ -1130,6 +1137,9 @@ const matching = await Person.select().where((p) => p.name.equals('Semmy')).coun
 /* Result: Array<{id: string; knows: number}> */
 const perPerson = await Person.select((p) => p.knows.size());
 ```
+
+A filter on the relation counts what it keeps: `p.knows.where((f) => f.name.equals('Moa')).size()`.
+Where a filter cannot be carried, such as in a computed value or in `minus`, the query is refused.
 
 A count resolves to a real number and **rejects on failure** — it never reports an unreachable store
 as `0`. `.toCount()` gives you the count query itself, for a router that forwards
@@ -1476,6 +1486,9 @@ or not, for `.one()` (the first instance that has the value, if any has it), and
 select's `orderBy` (the group without the key's value, or whose aggregate has no value, comes
 last).
 
+`limit` and `offset` take an integer of 0 or more, on a select and on a relation's sub-select;
+anything else is refused.
+
 An `orderBy` on a multi-valued or nested path (`p.nickNames`, `p.friends.name`) gives each
 instance one sort value: its first value in that direction, the lowest ascending and the
 highest descending, of the values it has. Each `orderBy` key is taken this way on its own, and
@@ -1578,6 +1591,14 @@ const archived = await Person.update({status: 'archived'}).where(p => p.status.e
 
 // Update all instances of a shape
 await Person.update({verified: true}).forAll();
+```
+
+A write takes a target or a filter: `.for(id)` and `.where()` on one update, or ids and `.where()` on
+one delete, are refused in either order. To write to a node only while a condition holds, name the
+node in the condition:
+
+```typescript
+await Person.update({status: 'archived'}).where((p) => p.equals({id}).and(p.status.equals('inactive')));
 ```
 
 **Updating multi-value properties**

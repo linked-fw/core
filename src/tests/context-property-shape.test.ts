@@ -11,7 +11,7 @@ import {WIRE_VERSION} from '../queries/wireVersion';
 
 /**
  * A property of a query context belongs to the context's shape, not to the shape the query reads
- * (backlog 121, finding 56). `Doc` has a `name` of its own, so reading the wrong one is silent.
+ * (report 126, finding 56). `Doc` has a `name` of its own, so reading the wrong one is silent.
  */
 const {linkedShape} = linkedPackage('context-property-test');
 const P = 'https://ctx.example/';

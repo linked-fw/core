@@ -1,0 +1,35 @@
+---
+"@_linked/core": major
+---
+
+Queries keep every filter, target and count they were given, or are refused; envelopes read back as written; stored shapes say what the code declares.
+
+```ts
+await Person.select((p) => p.name).where((p) => p.hobby.equals('Chess')).where((p) => p.age.gt(18));
+// both hold; the second replaced the first before
+
+await Person.update({status: 'archived'}).where((p) => p.status.equals('inactive')).for({id});
+// Error: .for(id) cannot follow .where() on this update: a target and a filter do not combine on a write.
+await Person.update({status: 'archived'}).where((p) => p.equals({id}).and(p.status.equals('inactive')));
+
+await Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size());
+// counts the friends who play chess, not all friends
+```
+
+- Breaking: several `.where()` calls must all hold (AND), on a select, count, ask, update and delete. The last one used to win.
+- Breaking: an update or delete refuses a target together with a filter, in either order. One of the two was dropped, and more nodes were written than the code said.
+- Breaking: a path of an outer node inside a callback on a relation (`p.friends.some((f) => f.name.equals(p.name))`) is refused. It was read as the member's own path, so a delete could match far too much.
+- Breaking: a filter that has no form where it stands (a filtered path in a computed value, in a comparison or in `minus`) is refused instead of dropped.
+- Breaking: `limit` and `offset` take an integer of 0 or more, on a select, a sub-select and in an envelope.
+- Breaking: `validate`, `validateByClass`, creates and updates check nested data at every level. It stopped at ten levels without saying so; an explicit `maxDepth` that leaves something out now adds an `sh:Info` result.
+- Breaking: a property with `@disallowProperty` takes no value. A property that stated no `maxCount` still accepted data.
+- `.size()` counts a filtered relation, also in a condition, a computed value and an update; `.where(…)` before `some`, `every`, `none` and `preloadFor` is kept.
+- A step after `inTransaction(query, txId)` stays in the transaction.
+- A property of a query context is read from the context's shape, also when the query is on another shape.
+- A cast in a computed field, a sort key or a mutation value, and a boolean property used as a condition, can be read back by `fromJSON`.
+- `.for(id)` and `.forAll(…)` after `.for(null)` read the later target. A context that is still unset in `.forAll([…])` or `{remove: […]}` is an `UnresolvedContextError`, not a `null` among the ids.
+- Shape sync and Turtle write prefixed names in a property path as full IRIs, a pattern's flags as `sh:flags`, and `languageIn` and `uniqueLang`. An unknown prefix in a path throws `UnknownPrefixError`.
+- Shape sync checks that it can write a shape before it deletes the stored one, and the orphan sweep accepts a store that answers `null`.
+- `SHAPE_HASH_VERSION` 6: every stored shape is rewritten once by the next sync. The wire version stays 1.10, and envelopes of older versions read as before.
+
+Migration: join conditions that were meant to replace each other into the one you want. On a write, name the node in the condition: `.where((p) => p.equals({id}).and(…))`. Replace an outer path in a callback by a value you already have, or by a query context. Load your prefixes (`Prefix.load`) before you sync or build shapes whose paths use them.

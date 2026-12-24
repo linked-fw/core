@@ -225,7 +225,8 @@ DSL: `Person.select((p) => p.friends.size())`
 
 A `count` always counts distinct values (`COUNT(DISTINCT …)` in SPARQL): a select that joins two
 multi-valued paths yields their cross product, and counting rows would multiply each count by
-the other path's size. `min` and `max` are aggregates too (`p.birthDate.max()`).
+the other path's size. A filtered relation (`p.friends.where(…).size()`) is counted over its own
+filtered traversal: the argument is that traversal's `alias_expr`. `min` and `max` are aggregates too (`p.birthDate.max()`).
 
 ### Grouped select (`groupBy`)
 

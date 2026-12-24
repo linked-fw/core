@@ -10,7 +10,7 @@ import '../shapes/index';
 
 /**
  * What a shape declares reaches the stored shape: prefixed names in paths, pattern flags,
- * `@disallowProperty`, `languageIn` and `uniqueLang` (backlog 121, findings 14, 23, 25, 43).
+ * `@disallowProperty`, `languageIn` and `uniqueLang` (report 126, findings 14, 23, 25, 43).
  */
 const {linkedShape} = linkedPackage('shape-sync-constraints');
 const X = 'https://example.org/ssc#';

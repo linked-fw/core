@@ -10,7 +10,7 @@ import {isLinkedInstance} from '../utils/linkedError';
 import {Expr} from '../expressions/Expr';
 import type {IDataset} from '../interfaces/IDataset';
 
-/** A query built from a transaction view stays in the transaction (backlog 121, finding 45). */
+/** A query built from a transaction view stays in the transaction (report 126, finding 45). */
 const tx = <Q extends {toJSON(): unknown}>(q: Q) => inTransaction(q as any, 't') as any;
 
 const expectInTx = (built: any, bare: any) => {

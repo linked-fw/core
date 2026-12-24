@@ -7,7 +7,7 @@ import {getQueryContext, setQueryContext} from '../queries/QueryContext';
  * The callback of a quantifier, inline filter or sub-select reads the member only. A path of an
  * outer node used to be written as a path of the member: a delete with
  * `p.friends.some((f) => f.name.equals(p.name))` matched every person with a named friend
- * (backlog 121, finding 15, and backlog 108, item 1).
+ * (report 126, finding 15).
  */
 const P = Person as any;
 const wire = (q: {toJSON(): unknown}) => JSON.parse(JSON.stringify(q)) as any;
