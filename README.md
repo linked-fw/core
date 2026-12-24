@@ -167,6 +167,13 @@ store with graph queries; the ontology sync refuses one without them.
 **An app whose host reads package graphs must use `'package'` for both.** A host that reads them
 (catalogs, its gateway's graph rules) reports another mode as an error.
 
+**Shapes in the default graph are not replaced atomically.** `syncShapes` and `syncShape` send a delete and then
+a create for each shape they write. When the store accepts the delete and refuses the create (it is
+down, or restarts in between), the thunk rejects and that shape is missing from the store until the next
+sync, which writes it again. Check that the thunks resolved, and run the sync once more when one did not. The first
+sync after `SHAPE_HASH_VERSION` changes writes every shape this way. The `'package'` and shared modes
+replace a graph in one update.
+
 **Which datasets the syncs write to.** `syncShapeGraphs(ds)` and `syncOntologies(ds)` write into the
 one dataset they are given. The routed syncs (`syncShapeGraphsRouted`, `syncOntologiesRouted`,
 `@_linked/core/shapes/syncTargets`; what `@_linked/server`'s boot runs) follow the storage routing

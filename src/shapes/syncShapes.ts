@@ -300,6 +300,10 @@ function buildSyncThunk(nodeShape: NodeShapeData, iri: string, ds?: IDataset): (
  * Delete (cascade) then create one shape, storing the hash of the written data. The delete keeps
  * the links other nodes hold to the shape (`core:isExtending` of its sub-shapes, `sh:node`, a
  * catalog's references): the shape is rewritten in place, not removed, so they stay valid.
+ *
+ * Two requests, without a transaction: a create the store refuses leaves the shape out until the next
+ * sync, which writes it because no hash is stored. The stores that hold transactions refuse one that
+ * another write overtook, and the thunks of a plan may run in parallel (backlog 018).
  */
 async function writeShape(nodeShape: NodeShapeData, iri: string, ds?: IDataset): Promise<void> {
   const {data, hash} = buildSyncData(nodeShape, iri);

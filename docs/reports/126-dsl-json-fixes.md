@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 179 suites passed, 19 skipped; 3214 tests passed, 630 skipped, 0 failed (`main`: 162 and
+- `npm test`: 180 suites passed, 19 skipped; 3239 tests passed, 630 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -334,6 +334,14 @@ Numbered as in the review. Each has a test that failed before.
 - Computed updates were then compared with plain JavaScript on random routed stores (19,000 on oxigraph, 1,050 on Jena): one to three
   fields, computed from the node's own, linked nodes' and two contexts' properties, each context property in any graph. All match; before, 282
   of 5,000 did not. One case of the same kind remains, backlog item 16.
+- 31: a second decorator on one accessor was compared with the property it had just changed, so a wider one passed and a
+  refused one stayed. It is merged into a copy, checked against the nearest ancestor, and then registered. The property also
+  lost its IRI: it became empty, or the parent's with `@disallowProperty`.
+- 32: `updateWhereToAlgebra` and `deleteWhereToAlgebra` kept only the links of `wherePatterns`. Anything else in
+  hand-written IR is refused, and so are links without a `where`. A `where` without `wherePatterns` was dropped by the update, and is kept.
+- 33: `syncShapes` deletes and creates a shape in two requests, as on `main`. A transaction does not fit: `SparqlDataset`
+  has none, `InMemoryDataset` cannot delete a stored shape and refuses the second of two parallel transactions, and the thunks
+  may run in parallel. The next sync repairs a refused create. Documented in the README; backlog 018 has the wish for one update.
 - From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
   `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property
