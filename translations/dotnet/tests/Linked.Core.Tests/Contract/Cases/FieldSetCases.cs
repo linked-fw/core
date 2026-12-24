@@ -46,7 +46,7 @@ internal static class FieldSetCases
         ["select"] = () => FieldSet.For<Person>("name", "hobby").Set("birthDate"),
         ["merge"] = () => FieldSet.Merge(FieldSet.For<Person>("name", "hobby"), FieldSet.For<Person>("hobby", "friends.name"), FieldSet.For<Person>("name")),
         ["merge-aggregate"] = () => FieldSet.Merge(FieldSet.For<Person>("friends"), FieldSet.For<Person>(p => new object[] { p.Friends.Count })),
-        ["in-select"] = () => Linked<Person>.Select(FieldSet.For<Person>("name").Add("hobby")).Take(3),
+        ["in-select"] = () => Person.Select(FieldSet.For<Person>("name").Add("hobby")).Take(3),
         ["empty"] = () => FieldSet.For<Person>("name").Remove("name"),
         ["merge-none"] = () => FieldSet.Merge(),
         ["merge-shapes"] = () => FieldSet.Merge(FieldSet.For<Person>("name"), FieldSet.For<Topic>("name")),

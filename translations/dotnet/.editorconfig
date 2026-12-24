@@ -17,7 +17,7 @@ dotnet_sort_system_directives_first = true
 csharp_using_directive_placement = outside_namespace:warning
 dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
 csharp_prefer_braces = when_multiline:suggestion
-# Linked<Person>.Select(...) is the entry point: the shape is the type argument, the row is inferred.
+# Linked<Person>.Select(...) is how generic code starts a query: the shape is the type argument, the row is inferred.
 dotnet_diagnostic.CA1000.severity = none
 # Members of a query API mirror C# names the reader already knows (Select, Property, Shape).
 dotnet_diagnostic.CA1716.severity = none
@@ -27,6 +27,11 @@ dotnet_diagnostic.CA1720.severity = none
 dotnet_diagnostic.CA1859.severity = none
 dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1870.severity = none
+
+[src/Linked.Core/Ontologies/*.cs]
+# A term has the name it has in its vocabulary: rdfs:label and rdfs:Literal, and class_ where C# has a word of that name.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1708.severity = none
 
 [tests/**.cs]
 # Test names are sentences, and fixtures are written the way a reader of the README would write them.

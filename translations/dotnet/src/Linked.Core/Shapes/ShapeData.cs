@@ -1,3 +1,5 @@
+using Linked.Ontologies;
+
 namespace Linked;
 
 /// <summary>Describes shapes as data (SPEC section 21): the keys are labels of <see cref="NodeShape"/> and <see cref="PropertyShape"/>.</summary>
@@ -116,7 +118,7 @@ internal static class ShapeData
         };
 
         object Cells(IReadOnlyList<PropertyPath> steps) => steps.Reverse().Aggregate(
-            Node(Iris.RdfNil)!, (rest, step) => new NodeData(typeof(PathList)) { { "first", Step(step) }, { "rest", rest } });
+            Node(Rdf.nil)!, (rest, step) => new NodeData(typeof(PathList)) { { "first", Step(step) }, { "rest", rest } });
 
         static NodeData Operator(string label, object operand) => new(typeof(PathNode)) { { label, operand } };
     }
@@ -156,7 +158,7 @@ internal static class ShapeData
         LiteralTerm { Value: "" } => label is not ("defaultValue" or "hasValue" or "pattern"),
         LiteralTerm { Value: false } => label is "dependent" or "sharedTargetClass" or "contains",
         ListTerm { Items.IsEmpty: true } => label is "ignoredProperties" or "message" or "targetSubjectsOf" || (isProperty && label == "properties"),
-        ReferenceTerm { Id: Iris.RdfNil } => label is "andShapes" or "xoneShapes",
+        ReferenceTerm { Id: Rdf.nil } => label is "andShapes" or "xoneShapes",
         _ => false,
     };
 

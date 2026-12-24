@@ -11,8 +11,8 @@ public class MutationTests
     {
         var moa = new Person { Name = "Moa", Friends = [Node.Ref<Person>("urn:jinx"), new Person { Name = "Quinn" }] };
         Assert.Equal(
-            Linked<Person>.Create(() => new Person { Name = "Moa", Friends = new[] { Node.Ref<Person>("urn:jinx"), new Person { Name = "Quinn" } } }).ToJson(),
-            Linked<Person>.Create(moa).ToJson());
+            Person.Create(() => new Person { Name = "Moa", Friends = new[] { Node.Ref<Person>("urn:jinx"), new Person { Name = "Quinn" } } }).ToJson(),
+            Person.Create(moa).ToJson());
     }
 
     [Fact]
@@ -20,24 +20,24 @@ public class MutationTests
     {
         // An object cannot tell a value that was set from the one C# gave it, and an update would write both over what is stored.
         var moa = new Person { Name = "Moa" };
-        Assert.Contains("name what changes", Assert.Throws<QueryException>(() => Linked<Person>.Update(p => moa)).Message, StringComparison.Ordinal);
-        Assert.Contains("name what changes", Assert.Throws<QueryException>(() => Linked<Person>.Upsert(p => moa)).Message, StringComparison.Ordinal);
+        Assert.Contains("name what changes", Assert.Throws<QueryException>(() => Person.Update(p => moa)).Message, StringComparison.Ordinal);
+        Assert.Contains("name what changes", Assert.Throws<QueryException>(() => Person.Upsert(p => moa)).Message, StringComparison.Ordinal);
 
-        Assert.Contains("""data":{},"targetId""", Linked<Metric>.Update(m => new Metric()).For("urn:m").ToJson(), StringComparison.Ordinal);
+        Assert.Contains("""data":{},"targetId""", Metric.Update(m => new Metric()).For("urn:m").ToJson(), StringComparison.Ordinal);
 
         var stored = new Person { Id = "urn:jinx", Name = "Jinx" };
-        Assert.Contains("<urn:jinx>", Assert.Throws<QueryException>(() => Linked<Person>.Update(p => new Person { BestFriend = stored })).Message, StringComparison.Ordinal);
-        Assert.Contains("<urn:jinx>", Assert.Throws<QueryException>(() => Linked<Person>.Update(p => new Person { Friends = p.Friends.Add(stored) })).Message, StringComparison.Ordinal);
+        Assert.Contains("<urn:jinx>", Assert.Throws<QueryException>(() => Person.Update(p => new Person { BestFriend = stored })).Message, StringComparison.Ordinal);
+        Assert.Contains("<urn:jinx>", Assert.Throws<QueryException>(() => Person.Update(p => new Person { Friends = p.Friends.Add(stored) })).Message, StringComparison.Ordinal);
 
         Assert.Contains("""{"name":"Moa","hobby":{"@unset":true}}""",
-            Linked<Person>.Update(p => new Person { Name = "Moa", Hobby = null }).For("urn:moa").ToJson(), StringComparison.Ordinal);
+            Person.Update(p => new Person { Name = "Moa", Hobby = null }).For("urn:moa").ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Data_can_come_from_the_program()
     {
         var names = new[] { "Jinx", "Quinn" };
-        var json = Linked<Person>.Create(() => new Person { Friends = names.Select(n => new Person { Name = n }).ToList() }).ToJson();
+        var json = Person.Create(() => new Person { Friends = names.Select(n => new Person { Name = n }).ToList() }).ToJson();
         Assert.Contains("""{"@list":[{"name":"Jinx"},{"name":"Quinn"}]}""", json, StringComparison.Ordinal);
     }
 
@@ -45,7 +45,7 @@ public class MutationTests
     public void Every_problem_is_reported_at_once()
     {
         var error = Assert.Throws<ShapeValidationException>(
-            () => Linked<Article>.Create(new NodeData { { "title", "" }, { "rating", 9 }, { "code", "ab-12" } }).ToJson());
+            () => Article.Create(new NodeData { { "title", "" }, { "rating", 9 }, { "code", "ab-12" } }).ToJson());
         Assert.Contains("'title' must be at least 1", error.Message, StringComparison.Ordinal);
         Assert.Contains("'rating' must be at most 5", error.Message, StringComparison.Ordinal);
     }
@@ -54,20 +54,20 @@ public class MutationTests
     public void A_change_is_assigned_to_the_property_it_changes()
     {
         var error = Assert.Throws<QueryException>(
-            () => Linked<Person>.Update(p => new Person { Friends = p.PluralTestProp.Add(Entity<Person>("p2")) }).For("urn:moa").ToJson());
+            () => Person.Update(p => new Person { Friends = p.PluralTestProp.Add(Entity<Person>("p2")) }).For("urn:moa").ToJson());
         Assert.Contains("friends", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void An_update_has_one_target()
     {
-        var update = Linked<Person>.Update(p => new Person { Hobby = "Go" });
+        var update = Person.Update(p => new Person { Hobby = "Go" });
         Func<UpdateQuery<Person>>[] mistakes =
         [
-            () => update.For("urn:moa").Where(p => p.Name == "Moa"), () => update.Where(p => p.Name == "Moa").For("urn:moa"),
-            () => update.ForAll().Where(p => p.Name == "Moa"), () => update.Where(p => p.Name == "Moa").ForAll(),
-            () => update.For("urn:moa").ForAll(), () => update.For("urn:moa").For("urn:jinx"),
+            () => update.ForAll().Where(p => p.Name == "Moa"), () => update.Where(p => p.Name == "Moa").ForAll(), () => update.ForAll().ForAll(),
         ];
+        Assert.Contains("one target", Assert.Throws<QueryException>(() => update.Where(p => p.Name == "Moa").For("urn:moa")).Message, StringComparison.Ordinal);
+        Assert.Contains("one target", Assert.Throws<QueryException>(() => update.ForAll().For("urn:moa")).Message, StringComparison.Ordinal);
         Assert.All(mistakes, mistake => Assert.Contains("one target", Assert.Throws<QueryException>(mistake).Message, StringComparison.Ordinal));
         Assert.Contains(
             """where":{"":{"@id":"urn:moa"},"name":"Moa"}""",
@@ -76,5 +76,5 @@ public class MutationTests
 
     [Fact]
     public void Removing_a_context_needs_its_value() => Assert.Throws<QueryException>(
-        () => Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(Node.Context<Person>("user")) }).For("urn:moa").ToJson());
+        () => Person.Update(p => new Person { Friends = p.Friends.Remove(QueryContext.Get<Person>("user")) }).For("urn:moa").ToJson());
 }

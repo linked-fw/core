@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
+using Linked.Ontologies;
 
 namespace Linked;
 
@@ -202,12 +203,12 @@ internal sealed partial class Validation
         var literal = (value as LiteralTerm)?.Value;
         var (fits, expected) = property.Datatype switch
         {
-            Xsd.String => (literal is string, "a string"),
-            Xsd.Boolean => (literal is bool, "a boolean"),
-            Xsd.Integer or Xsd.Long => (literal is double number && double.IsInteger(number), "a whole number"),
-            Xsd.Decimal or Xsd.Float or Xsd.Double => (literal is double number && double.IsFinite(number), "a number"),
-            Xsd.Date or Xsd.DateTime => (value is DateTerm, "a date"),
-            Xsd.Time => (literal is string text && Time().IsMatch(text), "a time such as 14:30:00, 14:30:00.250 or 14:30:00Z"),
+            Xsd.string_ => (literal is string, "a string"),
+            Xsd.boolean => (literal is bool, "a boolean"),
+            Xsd.integer or Xsd.long_ => (literal is double number && double.IsInteger(number), "a whole number"),
+            Xsd.decimal_ or Xsd.float_ or Xsd.double_ => (literal is double number && double.IsFinite(number), "a number"),
+            Xsd.date or Xsd.dateTime => (value is DateTerm, "a date"),
+            Xsd.time => (literal is string text && Time().IsMatch(text), "a time such as 14:30:00, 14:30:00.250 or 14:30:00Z"),
             _ => (true, ""),
         };
         if (!fits)

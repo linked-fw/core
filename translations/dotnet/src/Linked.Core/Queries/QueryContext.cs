@@ -4,10 +4,10 @@ namespace Linked;
 
 /// <summary>
 /// The values of contexts: nodes a query names without knowing them, such as the signed-in user.
-/// <see cref="Node.Context{T}(string)"/> gives the reference; a value set here travels with the async flow, so requests
+/// <see cref="Get{T}(string)"/> gives the reference; a value set here travels with the async flow, so requests
 /// that run at the same time do not see each other's.
 /// </summary>
-public static class LinkedContext
+public static class QueryContext
 {
     private static readonly AsyncLocal<ImmutableList<Scope>?> Open = new();
 
@@ -20,6 +20,22 @@ public static class LinkedContext
         Open.Value = (Open.Value ?? []).Add(scope);
         return scope;
     }
+
+    /// <summary>
+    /// A node known by name where the query runs, whether or not it has a value here. Its properties can be compared with:
+    /// <c>p.Name == user.Name</c>.
+    /// </summary>
+    public static T Get<T>(string name)
+        where T : Shape
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        var node = Node.Blank<T>();
+        node.ContextName = name;
+        return node;
+    }
+
+    /// <summary>A node of any shape known by name where the query runs.</summary>
+    public static Shape Get(string name) => Get<Shape>(name);
 
     internal static string? Find(string name) => Open.Value?.FindLast(scope => scope.Name == name)?.Id;
 

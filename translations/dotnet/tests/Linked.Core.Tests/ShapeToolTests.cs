@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Reflection;
 using Linked.Tests.Fixtures;
 
@@ -155,8 +156,8 @@ public class ShapeToolTests
             () => dataset.SyncShapesAsync(new() { Registry = new ShapeRegistry().Add<Topic>(), Force = true }, stop.Token));
         Assert.Collection(
             dataset.Operations,
-            first => Assert.Equal("delete", first),
-            second => Assert.Equal("create", second));
+            first => Assert.Equal("deleteQuery", first),
+            second => Assert.Equal("createQuery", second));
     }
 
     [Theory]
@@ -174,25 +175,26 @@ public class ShapeToolTests
     [InlineData("[1]")]
     [InlineData("""[{"shapeHash":"x"}]""")]
     public async Task Another_answer_is_refused(string answer) =>
-        await Assert.ThrowsAsync<QueryException>(() => new AnsweringDataset(answer).SyncShapeAsync<Topic>());
+        await Assert.ThrowsAsync<AnswerException>(() => new AnsweringDataset(answer).SyncShapeAsync<Topic>());
 
     /// <summary>Cancels while it deletes.</summary>
-    private sealed class CancellingDataset(CancellationTokenSource stop) : ILinkedDataset
+    private sealed class CancellingDataset(CancellationTokenSource stop) : TestDataset
     {
         public List<string> Operations { get; } = [];
 
-        public async Task<string> SendAsync(string envelope, CancellationToken cancellationToken = default)
+        protected override async Task<JsonElement> AnswerAsync(string method, string query, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Operations.Add(envelope.Contains("\"op\":\"delete\"", StringComparison.Ordinal) ? "delete" : "create");
+            Operations.Add(method);
             await stop.CancelAsync();
-            return "";
+            return method == "deleteQuery" ? Json("""{"deleted":[],"count":0}""") : Json("""{"id":"urn:a"}""");
         }
     }
 
-    private sealed class AnsweringDataset(string answer) : ILinkedDataset
+    private sealed class AnsweringDataset(string answer) : TestDataset
     {
-        public Task<string> SendAsync(string envelope, CancellationToken cancellationToken = default) => Task.FromResult(answer);
+        protected override Task<JsonElement> AnswerAsync(string method, string query, CancellationToken cancellationToken) =>
+            Task.FromResult(answer.Length == 0 ? default : Json(answer));
     }
 
     private sealed class LoadsInPart : Assembly

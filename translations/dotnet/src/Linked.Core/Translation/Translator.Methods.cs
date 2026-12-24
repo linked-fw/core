@@ -229,7 +229,7 @@ internal sealed partial class Translator
                 throw Unsupported(call, "it is unknown.");
         }
 
-        ImmutableArray<Field> Fields(LambdaExpression lambda, ShapeMetadata shape) => AtMember(lambda, new PathTerm(shape)).ReadFields(lambda.Body);
+        Selection Fields(LambdaExpression lambda, ShapeMetadata shape) => AtMember(lambda, new PathTerm(shape)).ReadFields(lambda.Body);
 
         static ImmutableArray<Term> Combined(ImmutableArray<Term>? before, ImmutableArray<Term> more) => (before ?? []).AddRange(more);
     }
@@ -348,7 +348,7 @@ internal sealed partial class Translator
 
     /// <summary>Core writes <c>["count",{"@path":"friends"}]</c> there, without the context.</summary>
     private const string AggregateOfContext =
-        "the JSON would lose the context, and read the set of each node instead. Ask for it in a query of its own: Linked<Person>.Select(p => p.Friends.Count).For(Node.Context(\"user\")).";
+        "the JSON would lose the context, and read the set of each node instead. Ask for it in a query of its own: Person.Select(p => p.Friends.Count).For(QueryContext.Get(\"user\")).";
 
     private static CallTerm Size(Term receiver, Expression expression) => receiver switch
     {
@@ -368,12 +368,16 @@ internal sealed partial class Translator
         _ => throw Unsupported(call, "it needs a relation: a property that holds nodes."),
     };
 
-    private static SubSelectTerm SubSelect(Term receiver, Expression call, Func<SubSelectTerm, ImmutableArray<Field>> fields)
+    private static SubSelectTerm SubSelect(Term receiver, Expression call, Func<SubSelectTerm, Selection> select)
     {
         var relation = Relation(receiver, call);
-        return relation.Fields is null
-            ? relation with { Fields = fields(relation) }
-            : throw Unsupported(call, "select once, with all fields in it.");
+        if (relation.Fields is not null)
+        {
+            throw Unsupported(call, "select once, with all fields in it.");
+        }
+
+        var selection = select(relation);
+        return relation with { Fields = selection.Fields, Plan = selection.Plan };
     }
 
     private SubSelectTerm Sort(Term receiver, LambdaExpression lambda, MethodCallExpression call)

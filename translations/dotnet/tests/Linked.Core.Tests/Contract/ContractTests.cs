@@ -22,8 +22,8 @@ public class ContractTests(ITestOutputHelper output)
     /// <summary>The prefixes and shapes the contract is written with.</summary>
     internal static void Prepare()
     {
-        Prefixes.Add("field", Fixtures.Ns.Field);
-        Prefixes.Add("ex", "https://data.example.org/");
+        Prefix.Add("field", Fixtures.Ns.Field);
+        Prefix.Add("ex", "https://data.example.org/");
         Shapes.Register(typeof(ContractTests).Assembly);
     }
 

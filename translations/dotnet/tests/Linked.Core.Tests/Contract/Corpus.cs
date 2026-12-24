@@ -43,7 +43,7 @@ internal sealed class ShapesFeature(string id) : IEnumerable<KeyValuePair<string
 internal sealed record SyncAll(ShapeSyncOptions Options);
 
 /// <summary>A sync of one shape.</summary>
-internal sealed record SyncOne(Func<ILinkedDataset, ShapeSyncOptions, Task<bool>> Run, bool Force = false);
+internal sealed record SyncOne(Func<IDataset, ShapeSyncOptions, Task<bool>> Run, bool Force = false);
 
 /// <summary>Marks a class whose static fields are <see cref="Feature"/>s.</summary>
 [AttributeUsage(AttributeTargets.Class)]

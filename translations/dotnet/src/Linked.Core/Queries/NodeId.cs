@@ -51,7 +51,7 @@ public sealed record NodeId
     /// <summary>The node a select, update or upsert is about: a context gives its id once it has one (SPEC section 15).</summary>
     internal Term ToSubject(Func<string, string> resolve) =>
         ContextName is null ? new ReferenceTerm(IsReference ? Value : resolve(Value))
-        : LinkedContext.Find(ContextName) is { } id ? new ReferenceTerm(id)
+        : QueryContext.Find(ContextName) is { } id ? new ReferenceTerm(id)
         : new ContextTerm(ContextName);
 
     /// <summary>The node as a value: a context stays a context.</summary>
@@ -63,5 +63,5 @@ public sealed record NodeId
     internal string ToIri(Func<string, string> resolve) =>
         ToSubject(resolve) is ReferenceTerm node
             ? node.Id
-            : throw new QueryException($"The context \"{ContextName}\" has no value yet, and this place needs one: set it with LinkedContext.Set.");
+            : throw new QueryException($"The context \"{ContextName}\" has no value yet, and this place needs one: set it with QueryContext.Set.");
 }

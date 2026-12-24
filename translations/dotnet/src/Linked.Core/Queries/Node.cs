@@ -1,8 +1,9 @@
 using System.Runtime.CompilerServices;
+using Linked.Ontologies;
 
 namespace Linked;
 
-/// <summary>Nodes, whatever their shape: references to them, and the queries that need no shape.</summary>
+/// <summary>Nodes, whatever their shape: references to them.</summary>
 public static class Node
 {
     /// <summary>
@@ -31,26 +32,6 @@ public static class Node
     }
 
     /// <summary>
-    /// A node known by name where the query runs, whether or not it has a value here (see <see cref="LinkedContext"/>). Its
-    /// properties can be compared with: <c>p.Name == user.Name</c>.
-    /// </summary>
-    public static T Context<T>(string name)
-        where T : Shape
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-        var node = Blank<T>();
-        node.ContextName = name;
-        return node;
-    }
-
-    /// <summary>A node of any shape known by name where the query runs.</summary>
-    public static Shape Context(string name)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-        return new UntypedNode { ContextName = name, IsReference = true };
-    }
-
-    /// <summary>
     /// Describes an ordered list by its cells, for a property that is not declared as a list. A property declared with
     /// <see cref="PropertyAttribute.List"/> takes its members directly.
     /// </summary>
@@ -60,7 +41,7 @@ public static class Node
     {
         ArgumentNullException.ThrowIfNull(items);
         var members = items.ToArray();
-        Shape cell = Ref(Iris.RdfNil);
+        Shape cell = Ref(Rdf.nil);
         for (var i = members.Length - 1; i >= 0; i--)
         {
             cell = new List
@@ -74,18 +55,8 @@ public static class Node
         return cell;
     }
 
-    /// <summary>Whether a node exists, under any type.</summary>
-    public static AskQuery Exists(NodeId node)
-    {
-        ArgumentNullException.ThrowIfNull(node);
-        return new AskQuery(null, new SelectModel(Shapes.Root) { Subject = node.ToSubject(Iris.Resolve) });
-    }
-
-    /// <summary>Deletes nodes, whatever their type.</summary>
-    public static DeleteQuery Delete(params NodeId[] nodes) => DeleteQuery.OfNodes(null, nodes);
-
     // A shape may have required members or no public constructor, and a reference has no values anyway.
-    private static T Blank<T>()
+    internal static T Blank<T>()
         where T : Shape
     {
         if (typeof(T) == typeof(Shape))

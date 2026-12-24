@@ -2,22 +2,26 @@ using System.Collections.Immutable;
 
 namespace Linked;
 
-/// <summary>Something with fields that another query can select: a <see cref="SelectQuery{T}"/> or a <see cref="FieldSet"/>.</summary>
+/// <summary>What a component needs of a node: a query, or a <see cref="FieldSet"/>.</summary>
+/// <typeparam name="TRow">What the component gets.</typeparam>
+public interface IFieldSource<out TRow> : IFieldSource;
+
+/// <summary>Something with fields that another query can select.</summary>
 public interface IFieldSource
 {
     /// <summary>The shape the fields belong to.</summary>
     internal ShapeMetadata FieldShape { get; }
 
-    /// <summary>The fields.</summary>
-    internal ImmutableArray<Field> SelectedFields { get; }
+    /// <summary>The fields, and how they are read.</summary>
+    internal Selection Selected { get; }
 }
 
 /// <summary>Selections that do not come from an expression.</summary>
 internal static class Selections
 {
     /// <summary>Every property of a shape.</summary>
-    public static ImmutableArray<Field> All(ShapeMetadata shape) =>
-        [.. shape.AllProperties.Select(p => new Field(new PathTerm(shape).Append(p)))];
+    public static Selection All(ShapeMetadata shape) =>
+        new([.. shape.AllProperties.Select(p => new Field(new PathTerm(shape).Append(p)))], new NodePlan(shape, shape.Type, isWhole: true));
 
     /// <summary>The properties a dotted path of labels leads through.</summary>
     public static PathTerm Path(ShapeMetadata shape, string labels)
@@ -44,6 +48,6 @@ internal static class Selections
             throw new QueryException("PreloadFor loads the whole relation. Filter in the query of the component instead.");
         }
 
-        return new SubSelectTerm(path, source.FieldShape, source.SelectedFields, [], null, null) { IsPreload = true };
+        return new SubSelectTerm(path, source.FieldShape, source.Selected.Fields, [], null, null) { IsPreload = true, Plan = source.Selected.Plan };
     }
 }

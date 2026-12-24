@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Linked.Ontologies;
 
 namespace Linked;
 
@@ -34,10 +34,10 @@ public sealed record ShapeSyncOptions
 /// <summary>One step of a sync: a shape to write, or one to remove.</summary>
 public sealed class ShapeSyncTask
 {
-    private readonly ILinkedDataset _dataset;
+    private readonly IDataset _dataset;
     private readonly ShapeMetadata? _shape;
 
-    internal ShapeSyncTask(ILinkedDataset dataset, string iri, ShapeMetadata? shape) => (_dataset, Iri, _shape) = (dataset, iri, shape);
+    internal ShapeSyncTask(IDataset dataset, string iri, ShapeMetadata? shape) => (_dataset, Iri, _shape) = (dataset, iri, shape);
 
     /// <summary>The IRI of the shape.</summary>
     public string Iri { get; }
@@ -52,7 +52,7 @@ public sealed class ShapeSyncTask
     /// </remarks>
     /// <exception cref="ShapeException">The path of a property has no form in SHACL. Nothing is sent.</exception>
     public Task RunAsync(CancellationToken cancellationToken = default) => _shape is null
-        ? Linked<NodeShape>.Delete(Node.Ref(Iri)).SendAsync(_dataset, cancellationToken)
+        ? NodeShape.Delete(Node.Ref(Iri)).ExecAsync(_dataset, cancellationToken)
         : ShapeSync.WriteAsync(_dataset, _shape.ToNodeData(), cancellationToken);
 
     /// <inheritdoc/>
@@ -73,7 +73,7 @@ public static class ShapeSync
     /// <returns>The steps that were taken; none when nothing had changed.</returns>
     /// <inheritdoc cref="PlanShapeSyncAsync"/>
     public static async Task<IReadOnlyList<ShapeSyncTask>> SyncShapesAsync(
-        this ILinkedDataset dataset, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
+        this IDataset dataset, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
     {
         var tasks = await dataset.PlanShapeSyncAsync(options, cancellationToken).ConfigureAwait(false);
         foreach (var task in tasks)
@@ -90,7 +90,7 @@ public static class ShapeSync
     /// A shape cannot be stored, or all other shapes are to be removed and no shape is registered. Nothing is written.
     /// </exception>
     public static async Task<IReadOnlyList<ShapeSyncTask>> PlanShapeSyncAsync(
-        this ILinkedDataset dataset, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
+        this IDataset dataset, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dataset);
         options ??= new ShapeSyncOptions();
@@ -122,9 +122,9 @@ public static class ShapeSync
 
         known.UnionWith(shapes.SelectMany(ShapeData.SingleOwners).Select(s => s.Id!));
         var owned = shapes.Where(s => !ShapeRegistry.IsBuiltIn(s.Id)).Select(s => NamespaceOf(s.Id)).ToHashSet(StringComparer.Ordinal);
-        var answer = await Linked<NodeShape>.All.From(Graphs.Default).SendAsync(dataset, cancellationToken).ConfigureAwait(false);
-        tasks.AddRange(Rows(answer)
-            .Select(row => row.Id)
+        var nodes = await NodeShape.Select().From(Graphs.Default).ExecAsync(dataset, cancellationToken).ConfigureAwait(false);
+        tasks.AddRange(nodes
+            .Select(s => s.Id!)
             .Where(iri => !known.Contains(iri) && (options.Orphans == OrphanScope.All || owned.Contains(NamespaceOf(iri))))
             .Select(iri => new ShapeSyncTask(dataset, iri, null)));
         return tasks;
@@ -134,7 +134,7 @@ public static class ShapeSync
     /// <returns>Whether it was written.</returns>
     /// <exception cref="ShapeException">The shape cannot be stored, or belongs to the library.</exception>
     public static Task<bool> SyncShapeAsync<T>(
-        this ILinkedDataset dataset, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
+        this IDataset dataset, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
         where T : Shape => SyncAsync(dataset, Shapes.Get<T>(), options, cancellationToken);
 
     /// <summary>Stores one shape if it has changed.</summary>
@@ -145,26 +145,27 @@ public static class ShapeSync
     /// <returns>Whether it was written.</returns>
     /// <exception cref="ShapeException">No registered shape has the IRI, or it cannot be stored, or belongs to the library.</exception>
     public static async Task<bool> SyncShapeAsync(
-        this ILinkedDataset dataset, string iri, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
+        this IDataset dataset, string iri, ShapeSyncOptions? options = null, CancellationToken cancellationToken = default)
     {
         var shape = (options?.Registry ?? Shapes.Registry).Find(iri)
             ?? throw new ShapeException($"No registered shape is <{iri}>. Register its assembly: Shapes.Register(typeof(MyShape).Assembly).");
         return await SyncAsync(dataset, shape, options, cancellationToken).ConfigureAwait(false);
     }
 
-    internal static async Task WriteAsync(ILinkedDataset dataset, NodeData shape, CancellationToken cancellationToken)
+    internal static async Task WriteAsync(IDataset dataset, NodeData shape, CancellationToken cancellationToken)
     {
         shape.Add("shapeHash", ShapeHash.Of(shape));
 
         // Made first: what cannot be written must not be deleted either.
-        var create = Linked<NodeShape>.Create(shape).ToJson();
+        var create = NodeShape.Create(shape);
+        create.ToJson();
         cancellationToken.ThrowIfCancellationRequested();
-        await Linked<NodeShape>.Delete(Node.Ref(shape.Id!)).KeepingIncoming().SendAsync(dataset, cancellationToken).ConfigureAwait(false);
-        await dataset.SendAsync(create, CancellationToken.None).ConfigureAwait(false);
+        await NodeShape.Delete(Node.Ref(shape.Id!)).KeepingIncoming().ExecAsync(dataset, cancellationToken).ConfigureAwait(false);
+        await create.ExecAsync(dataset, CancellationToken.None).ConfigureAwait(false);
     }
 
     private static async Task<bool> SyncAsync(
-        ILinkedDataset dataset, ShapeMetadata shape, ShapeSyncOptions? options, CancellationToken cancellationToken)
+        IDataset dataset, ShapeMetadata shape, ShapeSyncOptions? options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(dataset);
         if (shape.Package == ShapeRegistry.CorePackage)
@@ -188,44 +189,19 @@ public static class ShapeSync
     }
 
     private static async Task<Dictionary<string, string?>> ReadHashesAsync(
-        ILinkedDataset dataset, IReadOnlyList<ShapeMetadata> shapes, CancellationToken cancellationToken)
+        IDataset dataset, IReadOnlyList<ShapeMetadata> shapes, CancellationToken cancellationToken)
     {
-        var answer = await Linked<NodeShape>.Select(s => s.ShapeHash)
-            .ForAll([.. shapes.Select(s => (NodeId)Node.Ref(s.Id))])
+        var rows = await NodeShape.Select(["shapeHash"])
+            .ForAll(shapes.Select(s => (NodeId)Node.Ref(s.Id)))
             .From(Graphs.Default)
-            .SendAsync(dataset, cancellationToken).ConfigureAwait(false);
+            .ExecAsync(dataset, cancellationToken).ConfigureAwait(false);
         var hashes = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var (id, hash) in Rows(answer))
+        foreach (var row in rows)
         {
-            hashes[id] = hash ?? hashes.GetValueOrDefault(id);
+            hashes[row.Id] = row.Get<string?>("shapeHash") ?? hashes.GetValueOrDefault(row.Id);
         }
 
         return hashes;
-    }
-
-    /// <summary>Reads <c>[{"id": …, "shapeHash": …}]</c>. A store may also answer nothing.</summary>
-    private static List<(string Id, string? Hash)> Rows(string? answer)
-    {
-        if (string.IsNullOrWhiteSpace(answer))
-        {
-            return [];
-        }
-
-        using var json = JsonDocument.Parse(answer);
-        return json.RootElement.ValueKind switch
-        {
-            JsonValueKind.Null => [],
-            JsonValueKind.Array => [.. json.RootElement.EnumerateArray().Select(Row)],
-            var kind => throw new QueryException($"The dataset answered a select with {kind}, not with a list of rows."),
-        };
-
-        static (string Id, string? Hash) Row(JsonElement row) =>
-            row.ValueKind == JsonValueKind.Object && Text(row, "id") is { } id
-                ? (id, Text(row, "shapeHash"))
-                : throw new QueryException("The dataset answered a select with a row that has no \"id\".");
-
-        static string? Text(JsonElement row, string key) =>
-            row.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     }
 
     /// <summary>A shape somebody declared would be deleted and written together with the shape it seems to be generated from.</summary>

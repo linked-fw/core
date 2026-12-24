@@ -132,7 +132,7 @@ internal static class MutationEncoder
     {
         ReferenceTerm node => node.Id,
         // The wire has no context here, so it becomes its node when the query is written (SPEC section 15).
-        ContextTerm context => LinkedContext.Find(context.Name) ?? throw new QueryException($"The context \"{context.Name}\" has no value yet, which Remove needs: set it with LinkedContext.Set."),
+        ContextTerm context => QueryContext.Find(context.Name) ?? throw new QueryException($"The context \"{context.Name}\" has no value yet, which Remove needs: set it with QueryContext.Set."),
         _ => throw new QueryException($"Only existing nodes can be removed from '{property.Label}': name them with Node.Ref."),
     };
 }

@@ -106,24 +106,28 @@ public static class NodeExtensions
     /// </summary>
     public static T Each<T>(this IEnumerable<T>? set) => throw Expr.Unusable();
 
-    /// <summary>Selects fields of the one node a relation leads to. A set has <c>Select</c> already.</summary>
-    public static TResult Select<T, TResult>(this T? node, Func<T, TResult> fields)
-        where T : Shape => throw Expr.Unusable();
+    // In this form the compiler tells p.BestFriend.Select(…) from Person.Select(…).
+    /// <typeparam name="T">The shape.</typeparam>
+    extension<T>(T? node)
+        where T : Shape
+    {
+        /// <summary>Selects fields of the one node a relation leads to. A set has <c>Select</c> already.</summary>
+        public TResult Select<TResult>(Func<T, TResult> fields) => throw Expr.Unusable();
 
-    /// <summary>Selects every property of the node.</summary>
-    public static T SelectAll<T>(this T? node)
-        where T : Shape => throw Expr.Unusable();
+        /// <summary>Selects every property of the node.</summary>
+        public T SelectAll() => throw Expr.Unusable();
+    }
 
     /// <summary>Selects every property of the members.</summary>
     public static IEnumerable<T> SelectAll<T>(this IEnumerable<T>? set)
         where T : Shape => throw Expr.Unusable();
 
-    /// <summary>Selects what a component needs of the node: the fields of its query or field set.</summary>
-    public static T PreloadFor<T>(this T? node, IFieldSource component)
+    /// <summary>Selects what a component needs of the node, and gives the row its query or field set gives.</summary>
+    public static TRow PreloadFor<T, TRow>(this T? node, IFieldSource<TRow> component)
         where T : Shape => throw Expr.Unusable();
 
-    /// <summary>Selects what a component needs of the members: the fields of its query or field set.</summary>
-    public static IEnumerable<T> PreloadFor<T>(this IEnumerable<T>? set, IFieldSource component)
+    /// <summary>Selects what a component needs of the members, and gives the rows its query or field set gives.</summary>
+    public static IEnumerable<TRow> PreloadFor<T, TRow>(this IEnumerable<T>? set, IFieldSource<TRow> component)
         where T : Shape => throw Expr.Unusable();
 
     /// <summary>

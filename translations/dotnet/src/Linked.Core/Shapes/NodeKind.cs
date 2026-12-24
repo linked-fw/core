@@ -1,40 +1,6 @@
+using Linked.Ontologies;
+
 namespace Linked;
-
-/// <summary>The XSD datatypes a literal property can declare.</summary>
-public static class Xsd
-{
-    internal const string Namespace = "http://www.w3.org/2001/XMLSchema#";
-
-    /// <summary><c>xsd:string</c>. A plain <c>string</c> property has no datatype, so it may carry a language.</summary>
-    public const string String = Namespace + "string";
-
-    /// <summary><c>xsd:boolean</c></summary>
-    public const string Boolean = Namespace + "boolean";
-
-    /// <summary><c>xsd:integer</c></summary>
-    public const string Integer = Namespace + "integer";
-
-    /// <summary><c>xsd:long</c></summary>
-    public const string Long = Namespace + "long";
-
-    /// <summary><c>xsd:decimal</c></summary>
-    public const string Decimal = Namespace + "decimal";
-
-    /// <summary><c>xsd:float</c></summary>
-    public const string Float = Namespace + "float";
-
-    /// <summary><c>xsd:double</c></summary>
-    public const string Double = Namespace + "double";
-
-    /// <summary><c>xsd:date</c></summary>
-    public const string Date = Namespace + "date";
-
-    /// <summary><c>xsd:dateTime</c></summary>
-    public const string DateTime = Namespace + "dateTime";
-
-    /// <summary><c>xsd:time</c></summary>
-    public const string Time = Namespace + "time";
-}
 
 /// <summary>What kind of RDF term the values of a property are.</summary>
 public enum NodeKind
@@ -63,8 +29,6 @@ public enum NodeKind
 
 internal static class NodeKinds
 {
-    private const string Shacl = "http://www.w3.org/ns/shacl#";
-
     [Flags]
     private enum Atoms
     {
@@ -76,12 +40,12 @@ internal static class NodeKinds
 
     public static string? Iri(NodeKind kind) => kind switch
     {
-        NodeKind.Iri => Shacl + "IRI",
-        NodeKind.Literal => Shacl + "Literal",
-        NodeKind.BlankNode => Shacl + "BlankNode",
-        NodeKind.BlankNodeOrIri => Shacl + "BlankNodeOrIRI",
-        NodeKind.IriOrLiteral => Shacl + "IRIOrLiteral",
-        NodeKind.BlankNodeOrLiteral => Shacl + "BlankNodeOrLiteral",
+        NodeKind.Iri => Shacl.IRI,
+        NodeKind.Literal => Shacl.Literal,
+        NodeKind.BlankNode => Shacl.BlankNode,
+        NodeKind.BlankNodeOrIri => Shacl.BlankNodeOrIRI,
+        NodeKind.IriOrLiteral => Shacl.IRIOrLiteral,
+        NodeKind.BlankNodeOrLiteral => Shacl.BlankNodeOrLiteral,
         _ => null,
     };
 

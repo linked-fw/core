@@ -16,7 +16,7 @@ internal sealed class BadListShape : Shape
 [Shape(Package = Packages.Core)]
 internal sealed class BadListDatatype : Shape
 {
-    [Property(Ns.Field + "x2", List = true, Datatype = Xsd.String)]
+    [Property(Ns.Field + "x2", List = true, Datatype = Xsd.string_)]
     public IReadOnlyList<string>? Items { get; set; }
 }
 
@@ -72,7 +72,7 @@ internal sealed class HigherMax : Person
 [Shape(Package = Packages.Core)]
 internal sealed class OtherDatatype : Section
 {
-    [Property(Ns.Field + "position", Datatype = Xsd.Decimal)]
+    [Property(Ns.Field + "position", Datatype = Xsd.decimal_)]
     public new decimal? Position { get; set; }
 }
 

@@ -20,7 +20,7 @@ public class Topic : Shape
 [Shape(Ns.Field + "Section", Package = Packages.FieldNotes, Dependent = true)]
 public class Section : Shape
 {
-    [Property(Ns.Field + "heading", Datatype = Xsd.String)]
+    [Property(Ns.Field + "heading", Datatype = Xsd.string_)]
     public string Heading { get; set; } = "";
 
     [Property(Ns.Field + "position")]
@@ -33,7 +33,7 @@ public class Section : Shape
 [Shape(Ns.Field + "Entry", Package = Packages.FieldNotes, Description = "Anything with a code.", SharedTargetClass = true)]
 public class Entry : Shape
 {
-    [Property("field:code", Name = "Code", Description = "The code printed on the label.", Datatype = Xsd.String,
+    [Property("field:code", Name = "Code", Description = "The code printed on the label.", Datatype = Xsd.string_,
         MinLength = 4, MaxLength = 12, Pattern = @"^[a-z]{2}-\d+$", PatternFlags = "i",
         Order = 1, Group = Ns.Field + "IdentityGroup", DisplayRank = 1)]
     public string Code { get; set; } = "";
@@ -51,7 +51,7 @@ public class Entry : Shape
 [Shape(Ns.Field + "Article", Package = Packages.FieldNotes, Closed = true, IgnoredProperties = [Ns.Field + "importedFrom"])]
 public class Article : Entry
 {
-    [Property(Ns.Field + "title", Datatype = Xsd.String, MinLength = 1)]
+    [Property(Ns.Field + "title", Datatype = Xsd.string_, MinLength = 1)]
     public string Title { get; set; } = "";
 
     [Property(Ns.Field + "status", DefaultValue = "draft")]
@@ -124,7 +124,7 @@ public class PressReleaseShape : Article
     [Property(Ns.Field + "title", MaxLength = 80)]
     public new string Title { get; set; } = "";
 
-    [Property(Ns.Field + "contact", Datatype = Xsd.String, MinCount = 1, MaxCount = 3)]
+    [Property(Ns.Field + "contact", Datatype = Xsd.string_, MinCount = 1, MaxCount = 3)]
     public IReadOnlyList<string> Contacts { get; set; } = [];
 
     [Disallowed]

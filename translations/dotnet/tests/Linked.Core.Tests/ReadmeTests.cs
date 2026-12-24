@@ -22,7 +22,7 @@ public partial class ReadmeTests
             using System.Threading;
             using System.Threading.Tasks;
             {{blocks[0]}}
-            public class MyDataset : ILinkedDataset
+            public class MyDataset : IDataset
             {
                 public static readonly List<string> Sent = new();
                 public Task<string> SendAsync(string envelope, CancellationToken cancellationToken = default)

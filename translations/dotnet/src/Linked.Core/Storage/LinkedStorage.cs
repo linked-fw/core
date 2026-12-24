@@ -1,0 +1,151 @@
+using System.Collections.Immutable;
+
+namespace Linked;
+
+/// <summary>
+/// Knows which dataset holds which shapes, so that a query needs no address: <c>await Person.Select(p =&gt; p.Name)</c>. Say it
+/// once, when the program starts. For the whole process, and safe to use from several threads.
+/// </summary>
+public static class LinkedStorage
+{
+    private static readonly object Gate = new();
+    private static volatile Routes _routes = new(null, []);
+
+    /// <summary>Sets the dataset for every shape without one of its own; <c>null</c> for none.</summary>
+    /// <remarks>Nothing is sent. To stop at once when a remote store is not there, await its <see cref="IDataset.InitAsync"/>.</remarks>
+    public static void SetDefaultDataset(IDataset? dataset)
+    {
+        lock (Gate)
+        {
+            _routes = _routes with { Default = dataset };
+        }
+    }
+
+    /// <summary>
+    /// Sets the dataset of these shapes, and of those that derive from them:
+    /// <c>SetDatasetForShapes(billing, typeof(Invoice), typeof(Payment))</c>.
+    /// </summary>
+    /// <exception cref="ShapeException">One of the types is no shape. None is set.</exception>
+    public static void SetDatasetForShapes(IDataset dataset, params Type[] shapes)
+    {
+        ArgumentNullException.ThrowIfNull(dataset);
+        ArgumentNullException.ThrowIfNull(shapes);
+        foreach (var shape in shapes)
+        {
+            Shapes.IriOf(shape);
+        }
+
+        lock (Gate)
+        {
+            var pins = _routes.Pins;
+            foreach (var shape in shapes)
+            {
+                var place = pins.FindIndex(p => p.Shape == shape);
+                pins = place < 0 ? pins.Add((shape, dataset)) : pins.SetItem(place, (shape, dataset));
+            }
+
+            _routes = _routes with { Pins = pins };
+        }
+    }
+
+    /// <summary>Takes back what <see cref="SetDatasetForShapes"/> said of a shape. What it said of its base shape holds again.</summary>
+    public static void UnsetDatasetForShape(Type shape)
+    {
+        var iri = Shapes.IriOf(shape);
+        lock (Gate)
+        {
+            _routes = _routes with { Pins = _routes.Pins.RemoveAll(p => Shapes.IriOf(p.Shape) == iri) };
+        }
+    }
+
+    /// <summary>All datasets: the default one first, then the others in the order their shapes were set, each once.</summary>
+    public static IReadOnlyList<IDataset> GetDatasets()
+    {
+        var (first, pins) = _routes;
+        return [.. pins.Select(p => p.Dataset).Prepend(first).OfType<IDataset>().Distinct(ReferenceEqualityComparer.Instance).Cast<IDataset>()];
+    }
+
+    /// <summary>
+    /// The dataset of a shape: its own, else that of the nearest shape it derives from that has one, else the default; null when
+    /// there is none.
+    /// </summary>
+    public static IDataset? GetDatasetForShapeClass(Type shape)
+    {
+        var iri = Shapes.IriOf(shape);
+        var (otherwise, pins) = _routes;
+        for (var type = shape; type is not null; type = type.BaseType)
+        {
+            if (pins.Find(p => p.Shape == type).Dataset is { } dataset)
+            {
+                return dataset;
+            }
+        }
+
+        // Another class for the same shape: the IRI is what identifies it.
+        return pins.Find(p => Shapes.IriOf(p.Shape) == iri).Dataset ?? otherwise;
+    }
+
+    /// <summary>
+    /// Begins a transaction. Run queries in it with <see cref="LinkedQuery.ExecAsync(LinkedTransaction, CancellationToken)"/>. Nothing
+    /// is sent before the first one. Leaving <c>await using</c> without a commit rolls back.
+    /// </summary>
+    public static LinkedTransaction Begin() => new();
+
+    /// <summary>
+    /// Runs a function in a transaction: committed when it returns, rolled back when it throws.
+    /// <c>await LinkedStorage.TransactionAsync(async tx =&gt; { await a.ExecAsync(tx); await b.ExecAsync(tx); })</c>.
+    /// </summary>
+    /// <exception cref="TransactionEndedException">
+    /// A query failed and the function returned all the same: everything is rolled back.
+    /// </exception>
+    public static async Task<TResult> TransactionAsync<TResult>(Func<LinkedTransaction, Task<TResult>> work, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        var transaction = Begin();
+        await using (transaction.ConfigureAwait(false))
+        {
+            var result = await work(transaction).ConfigureAwait(false);
+            if (transaction.State == TransactionState.Open)
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else if (transaction.Failure is { } failure)
+            {
+                throw new TransactionEndedException(
+                    "The transaction was rolled back after a failed query, and the function returned as if it had not: nothing it wrote lasts.", failure);
+            }
+
+            return result;
+        }
+    }
+
+    /// <inheritdoc cref="TransactionAsync{TResult}(Func{LinkedTransaction, Task{TResult}}, CancellationToken)"/>
+    public static Task TransactionAsync(Func<LinkedTransaction, Task> work, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return TransactionAsync(
+            async transaction =>
+            {
+                await work(transaction).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken);
+    }
+
+    /// <summary>The dataset of a shape, or the default one without a shape.</summary>
+    internal static IDataset RequireDataset(ShapeMetadata? shape) =>
+        (shape is null ? _routes.Default : GetDatasetForShapeClass(shape.Type)) ?? throw NoDataset(shape);
+
+    /// <summary>Every dataset, for a read that no shape sends to one of them.</summary>
+    internal static IReadOnlyList<IDataset> RequireDatasets() => GetDatasets() is { Count: > 0 } known ? known : throw NoDataset(null);
+
+    /// <summary>The one dataset there is, for a query that must not go to several.</summary>
+    internal static IDataset RequireOnlyDataset(string what) => RequireDatasets() is [var only]
+        ? only
+        : throw new DatasetException($"{what} names no shape, so nothing says which of the {GetDatasets().Count} datasets is meant. Name it: query.ExecAsync(dataset).");
+
+    private static DatasetException NoDataset(ShapeMetadata? shape) => new(
+        $"No dataset is set{(shape is null ? "" : " for " + shape.Name)}: call LinkedStorage.SetDefaultDataset(…) when the program starts, or name one: query.ExecAsync(dataset).");
+
+    private sealed record Routes(IDataset? Default, ImmutableList<(Type Shape, IDataset Dataset)> Pins);
+}

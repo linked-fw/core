@@ -96,6 +96,9 @@ internal sealed record SubSelectTerm(
 {
     /// <summary>The fields are those of a component.</summary>
     public bool IsPreload { get; init; }
+
+    /// <summary>How each member of the answer is read.</summary>
+    public RowPlan? Plan { get; init; }
 }
 
 /// <summary>Several values.</summary>
@@ -120,6 +123,9 @@ internal sealed record SetChangeTerm(ImmutableArray<Term>? Added, ImmutableArray
 
 /// <summary>One selected field: a path, a sub-select, a size or a computed value.</summary>
 internal sealed record Field(Term Value, string? Name = null);
+
+/// <summary>What a query selects, and how its rows are read.</summary>
+internal sealed record Selection(ImmutableArray<Field> Fields, RowPlan Plan);
 
 /// <summary>One sort key.</summary>
 internal sealed record SortKey(Term Value, bool Descending);

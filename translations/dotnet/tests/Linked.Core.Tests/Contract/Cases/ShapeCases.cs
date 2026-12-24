@@ -8,9 +8,9 @@ internal static class ShapeCases
 {
     public static readonly Feature ShapeIriCases = new("shape.iri")
     {
-        ["package"] = () => Linked<Article>.All,
-        ["own-root"] = () => Linked<Part>.All,
-        ["explicit-name"] = () => Linked<PressReleaseShape>.All,
+        ["package"] = () => Article.Select(),
+        ["own-root"] = () => Part.Select(),
+        ["explicit-name"] = () => PressReleaseShape.Select(),
     };
 
     public static readonly Feature ShapeListsCases = new("shape.lists")

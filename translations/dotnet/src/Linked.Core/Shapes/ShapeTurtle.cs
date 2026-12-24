@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Linked.Ontologies;
 
 namespace Linked;
 
@@ -90,14 +91,14 @@ public static class ShapeTurtle
 /// <summary>Collects statements by subject, and writes them (SPEC section 22).</summary>
 internal sealed partial class TurtleWriter
 {
-    private const string GeneratedShape = "https://linked.cm/ont/core/generatedShape";
+    private const string GeneratedShape = LinkedCore.generatedShape;
 
     private static readonly Dictionary<string, string> FixedPrefixes = new()
     {
-        ["core"] = "https://linked.cm/ont/core/",
-        ["rdf"] = Iris.Rdf,
-        ["rdfs"] = "http://www.w3.org/2000/01/rdf-schema#",
-        ["sh"] = "http://www.w3.org/ns/shacl#",
+        ["core"] = LinkedCore.Namespace,
+        ["rdf"] = Rdf.Namespace,
+        ["rdfs"] = Rdfs.Namespace,
+        ["sh"] = Shacl.Namespace,
         ["xsd"] = Xsd.Namespace,
     };
 
@@ -207,7 +208,7 @@ internal sealed partial class TurtleWriter
         var statements = SubjectOf(node.Id!);
         if (shape.TargetClass is { } type)
         {
-            statements.Add(Iris.RdfType, "a " + Iri(type));
+            statements.Add(Rdf.type, "a " + Iri(type));
         }
 
         Describe(statements, node, shape);
@@ -224,7 +225,7 @@ internal sealed partial class TurtleWriter
         {
             var property = shape.Find(label)!;
             var predicate = property.Path.Iri!;
-            var name = predicate == Iris.RdfType ? "a" : Iri(predicate);
+            var name = predicate == Rdf.type ? "a" : Iri(predicate);
             if (property.List && value is ListTerm list)
             {
                 statements.Add(predicate, $"{name} {Cells(list, node.Id is null ? null : $"{node.Id}.{label}", property)}");
@@ -250,15 +251,15 @@ internal sealed partial class TurtleWriter
             case LiteralTerm { Value: string text }:
                 return Quoted(text);
             case LiteralTerm { Value: bool flag }:
-                return Typed(flag ? "true" : "false", Xsd.Boolean);
+                return Typed(flag ? "true" : "false", Xsd.boolean);
             case LiteralTerm { Value: double number }:
                 return Typed(new JsonWriter().Number(number).ToString(), property.Datatype switch
                 {
-                    Xsd.Integer or Xsd.Long or Xsd.Decimal or Xsd.Float or Xsd.Double => property.Datatype,
-                    _ => double.IsInteger(number) ? Xsd.Integer : Xsd.Double,
+                    Xsd.integer or Xsd.long_ or Xsd.decimal_ or Xsd.float_ or Xsd.double_ => property.Datatype,
+                    _ => double.IsInteger(number) ? Xsd.integer : Xsd.double_,
                 });
             case DateTerm date:
-                return Typed(new JsonWriter().Date(date.Utc).ToString().Trim('"'), Xsd.DateTime);
+                return Typed(new JsonWriter().Date(date.Utc).ToString().Trim('"'), Xsd.dateTime);
             case DescriptionTerm node:
                 // Validation has seen to it that there is a shape.
                 var shape = node.Shape ?? Shapes.Get(property.ValueShapeType!);
@@ -296,11 +297,11 @@ internal sealed partial class TurtleWriter
             foreach (var (label, value) in node.Properties)
             {
                 var property = shape.Find(label)!;
-                if (property.Path.Iri == Iris.RdfFirst && value is not ListTerm and not NothingTerm)
+                if (property.Path.Iri == Rdf.first && value is not ListTerm and not NothingTerm)
                 {
                     first = (value, property);
                 }
-                else if (property.Path.Iri == Iris.RdfRest)
+                else if (property.Path.Iri == Rdf.rest)
                 {
                     rest = (value, property);
                 }
@@ -318,7 +319,7 @@ internal sealed partial class TurtleWriter
             found.Add(member);
             switch (next.Value)
             {
-                case ReferenceTerm { Id: Iris.RdfNil }:
+                case ReferenceTerm { Id: Rdf.nil }:
                     return [.. found.Select(f => Value(f.First, f.Property))];
                 case DescriptionTerm { Id: null } cell:
                     (node, shape) = (cell, cell.Shape ?? Shapes.Get(next.Property.ValueShapeType!));
@@ -340,12 +341,12 @@ internal sealed partial class TurtleWriter
         for (var i = 0; i < list.Items.Length; i++)
         {
             var cell = SubjectOf($"{baseIri}.{i}");
-            cell.Add(Iris.RdfType, "a " + Iri(Iris.Rdf + "List"));
-            cell.Add(Iris.RdfFirst, $"{Iri(Iris.RdfFirst)} {Value(list.Items[i], property)}");
-            cell.Add(Iris.RdfRest, $"{Iri(Iris.RdfRest)} {Iri(i + 1 < list.Items.Length ? $"{baseIri}.{i + 1}" : Iris.RdfNil)}");
+            cell.Add(Rdf.type, "a " + Iri(Rdf.List));
+            cell.Add(Rdf.first, $"{Iri(Rdf.first)} {Value(list.Items[i], property)}");
+            cell.Add(Rdf.rest, $"{Iri(Rdf.rest)} {Iri(i + 1 < list.Items.Length ? $"{baseIri}.{i + 1}" : Rdf.nil)}");
         }
 
-        return Iri(list.Items.IsEmpty ? Iris.RdfNil : baseIri + ".0");
+        return Iri(list.Items.IsEmpty ? Rdf.nil : baseIri + ".0");
     }
 
     private string Iri(string iri)
@@ -400,7 +401,7 @@ internal sealed partial class TurtleWriter
         }
 
         public IEnumerable<string> InOrder() => _statements
-            .OrderByDescending(s => s.Predicate == Iris.RdfType)
+            .OrderByDescending(s => s.Predicate == Rdf.type)
             .ThenBy(s => s.Predicate, StringComparer.Ordinal)
             .ThenBy(s => s.Text, StringComparer.Ordinal)
             .Select(s => s.Text);

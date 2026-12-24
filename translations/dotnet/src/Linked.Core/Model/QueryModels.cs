@@ -8,8 +8,6 @@ internal sealed record SelectModel(ShapeMetadata Shape)
     /// <summary>The selected fields; null when nothing was selected, which is not the same as an empty selection.</summary>
     public ImmutableArray<Field>? Fields { get; init; }
 
-    public ImmutableArray<Field> Preloads { get; init; } = [];
-
     public int? Limit { get; init; }
 
     public int? Offset { get; init; }
@@ -34,6 +32,9 @@ internal sealed record SelectModel(ShapeMetadata Shape)
     public Grouping? Grouping { get; init; }
 
     public string? TransactionId { get; init; }
+
+    /// <summary>The query names no node: <c>For(null)</c>, or a context without a value. The answer is known without asking.</summary>
+    public bool IsAboutNobody => NullSubject || (Subject is ContextTerm context && QueryContext.Find(context.Name) is null);
 }
 
 /// <summary>What a grouped select adds.</summary>

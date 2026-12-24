@@ -1,3 +1,5 @@
+using Linked.Ontologies;
+
 namespace Linked;
 
 /// <summary>
@@ -71,7 +73,7 @@ public sealed class ShapeAttribute : Attribute
 /// <item>A shape class: a relation whose values have that shape. Plain <see cref="Shape"/>: a relation that names none.</item>
 /// <item><c>int</c> → <c>xsd:integer</c>, <c>long</c> → <c>xsd:long</c>, <c>decimal</c>, <c>double</c>, <c>float</c>,
 /// <c>bool</c>, <c>DateTime(Offset)</c> → <c>xsd:dateTime</c>, <c>DateOnly</c> → <c>xsd:date</c>, <c>TimeOnly</c> →
-/// <c>xsd:time</c>. A <c>string</c> has none, so it may carry a language: say <c>Datatype = Xsd.String</c> to fix it.</item>
+/// <c>xsd:time</c>. A <c>string</c> has none, so it may carry a language: say <c>Datatype = Xsd.string_</c> to fix it.</item>
 /// <item><c>object</c>: nodes and literals.</item>
 /// </list>
 /// </remarks>

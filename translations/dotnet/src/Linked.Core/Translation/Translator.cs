@@ -41,17 +41,17 @@ internal sealed partial class Translator
         return Terms.Contains(condition, Terms.IsOuter) ? throw Unsupported(lambda.Body, Terms.OuterNode) : condition;
     }
 
-    public static ImmutableArray<Field> Fields(LambdaExpression lambda, ShapeMetadata shape)
+    public static Selection Fields(LambdaExpression lambda, ShapeMetadata shape)
     {
-        var fields = Fields(lambda, new PathTerm(shape));
-        QueryEncoder.FieldSet(shape, fields);
-        return fields;
+        var selection = Fields(lambda, new PathTerm(shape));
+        QueryEncoder.FieldSet(shape, selection.Fields);
+        return selection;
     }
 
-    public static ImmutableArray<Field> Fields(LambdaExpression lambda, Term argument)
+    public static Selection Fields(LambdaExpression lambda, Term argument)
     {
         using var session = Local.Remember();
-        return Within(lambda, argument).ReadFields(lambda.Body);
+        return Within(lambda, argument).ReadFields(lambda.Body, isGrouped: argument is GroupTerm);
     }
 
     /// <summary>Translates one value, such as a sort or group key.</summary>
@@ -130,35 +130,57 @@ internal sealed partial class Translator
         return term;
     }
 
-    private ImmutableArray<Field> ReadFields(Expression body)
+    /// <summary>Reads what a lambda selects: the fields for the query, and beside them how a row becomes the value written here.</summary>
+    private Selection ReadFields(Expression body, bool isGrouped = false)
     {
+        var fields = new List<Field>();
         body = StripConversions(body);
         switch (body)
         {
-            case NewExpression { Arguments.Count: 0, Type: var type } when type.IsDefined(typeof(CompilerGeneratedAttribute), false):
-                return []; // new { }
+            case NewExpression { Arguments.Count: 0, Type: var type } empty when type.IsDefined(typeof(CompilerGeneratedAttribute), false):
+                return new([], new ObjectPlan(empty.Constructor!, [], [])); // new { }
             case NewExpression { Arguments.Count: > 0 } row when !Local.IsLocal(row, _scope):
                 // An anonymous type, a record or a class whose constructor takes the fields.
-                var names = row.Members?.Select(m => m.Name) ?? row.Constructor!.GetParameters().Select(p => p.Name!);
-                return Named(names.Select(ShapeReader.CamelCase).Zip(row.Arguments));
+                var arguments = Named(row.Members?.Select(m => m.Name) ?? row.Constructor!.GetParameters().Select(p => p.Name!), row.Arguments);
+                return Selected(new ObjectPlan(row.Constructor!, arguments, []));
             case MemberInitExpression row when !typeof(Shape).IsAssignableFrom(row.Type):
-                return Named(row.Bindings.Select(binding => binding is MemberAssignment assignment
-                    ? (ShapeReader.CamelCase(binding.Member.Name), assignment.Expression)
-                    : throw Unsupported(row, "write each field as `Name = value`.")));
+                // A record can have both: new Card(p.Name) { Hobby = p.Hobby }.
+                var given = row.Bindings.Select(binding => binding as MemberAssignment ?? throw Unsupported(row, "write each field as `Name = value`.")).ToArray();
+                var parameters = row.NewExpression.Constructor?.GetParameters() ?? [];
+                var values = Named(
+                    parameters.Select(p => p.Name!).Concat(given.Select(g => g.Member.Name)), [.. row.NewExpression.Arguments, .. given.Select(g => g.Expression)]);
+                return Selected(new ObjectPlan(
+                    row.NewExpression.Constructor ?? throw Unsupported(row, "use a class or a record, not a struct without a constructor."),
+                    values[..parameters.Length],
+                    [.. given.Zip(values[parameters.Length..], (assignment, value) => (assignment.Member, value))]));
             case ListInitExpression { Initializers: var entries } when entries.All(e => e.Arguments.Count == 2):
-                return Named(entries.Select(e => ((string)Local.Evaluate(e.Arguments[0])!, e.Arguments[1])));
+                var names = entries.Select(e => (string)Local.Evaluate(e.Arguments[0])!).ToArray();
+                var entered = Named(names, [.. entries.Select(e => e.Arguments[1])], isMember: false);
+                return Selected(new ListPlan(body.Type, [.. names.Zip(entered, (name, value) => ((string?)name, value))]));
             case NewArrayExpression { NodeType: ExpressionType.NewArrayInit } or ListInitExpression:
                 var items = body is ListInitExpression list ? list.Initializers.Select(i => i.Arguments[0]) : ((NewArrayExpression)body).Expressions;
-                return [.. items.Select(item => ReadField(item, null)).OfType<Field>()];
+                return Selected(new ListPlan(body.Type, [.. items.Select(item => ((string?)null, Add(ReadField(item, null, isGrouped))))]));
             case var _ when Local.IsLocal(body, _scope) && Local.Evaluate(body) is Array { Length: 0 }:
-                return [];
+                return new([], new ListPlan(body.Type, []));
             default:
-                return ReadField(body, null) is { } field ? [field] : [];
+                return Selected(Add(ReadField(body, null, isGrouped)));
         }
 
-        ImmutableArray<Field> Named(IEnumerable<(string Name, Expression Value)> fields)
+        Selection Selected(RowPlan plan) => new([.. fields], plan);
+
+        RowPlan Add((Field? Field, RowPlan Plan) read)
         {
-            var named = fields.ToArray();
+            if (read.Field is not null)
+            {
+                fields.Add(read.Field);
+            }
+
+            return read.Plan;
+        }
+
+        ImmutableArray<RowPlan> Named(IEnumerable<string> memberNames, IReadOnlyList<Expression> expressions, bool isMember = true)
+        {
+            var named = memberNames.Zip(expressions, (name, value) => (Name: isMember ? ShapeReader.CamelCase(name) : name, Value: value)).ToArray();
             if (Array.Exists(named, f => f.Name.Length == 0))
             {
                 throw Unsupported(body, "a field needs a name that is not empty.");
@@ -170,37 +192,41 @@ internal sealed partial class Translator
                     "Names are written in camel case; give one another name.");
             }
 
-            return [.. JavaScriptKeys.InOrder(named, f => f.Name).Select(f => ReadField(f.Value, f.Name)).OfType<Field>()];
+            var read = named.ToDictionary(f => f.Name, f => ReadField(f.Value, f.Name, isGrouped));
+            foreach (var (name, _) in JavaScriptKeys.InOrder(named, f => f.Name))
+            {
+                Add(read[name]);
+            }
+
+            return [.. named.Select(f => read[f.Name].Plan)];
         }
     }
 
-    /// <summary>Reads one selected field; null for a <c>null</c>, which is left out.</summary>
-    private Field? ReadField(Expression expression, string? name)
+    /// <summary>Reads one selected field. There is none for a <c>null</c>, which is left out, and for the id every row has.</summary>
+    private (Field? Field, RowPlan Plan) ReadField(Expression expression, string? name, bool isGrouped)
     {
-        if (StripConversions(expression) is NewExpression or NewArrayExpression or MemberInitExpression or ListInitExpression)
+        var value = StripConversions(expression);
+        if (value is NewExpression or NewArrayExpression or MemberInitExpression or ListInitExpression)
         {
             throw Unsupported(expression, "a field is a value of the node. For fields of a related node, use p.Friends.Select(f => new { … }).");
         }
 
         var term = Translate(expression);
-        if (term is PathTerm && StripConversions(expression) is MemberExpression { Member.Name: nameof(Shape.Id) })
-        {
-            throw Unsupported(expression, "every result carries the Id of its node already. To name the node itself, select it: new { Person = p }.");
-        }
-
         switch (term)
         {
             case NothingTerm:
-                return null;
+                return (null, new NullPlan());
             case PathTerm { IsOuter: true, Segments.IsEmpty: true }:
                 throw Unsupported(expression, "in a sub-select it would be written as the member. Select it beside the sub-select.");
+            case PathTerm { Segments.IsEmpty: true, IsKey: false } when value is MemberExpression { Member.Name: nameof(Shape.Id) }:
+                return (null, new IdPlan());
             case SubSelectTerm { Fields: null }:
                 throw Unsupported(expression, "sorting and paging apply to a sub-select: end with .Select(…) or .SelectAll().");
             case CallTerm { IsSize: true } or PathTerm or SubSelectTerm:
-                return new Field(term, name);
+                break;
             case CallTerm or ComputedPathTerm:
                 RejectFilters(term, expression);
-                return new Field(term, name);
+                break;
             case QuantifierTerm:
                 throw Unsupported(expression, "a condition on the members of a relation cannot be a field. Use it in Where.");
             case GroupValuesTerm:
@@ -208,6 +234,9 @@ internal sealed partial class Translator
             default:
                 throw Unsupported(expression, "a field must read the node.");
         }
+
+        var field = new Field(term, name);
+        return (field, new FieldPlan(field, expression.Type == typeof(object) ? value.Type : expression.Type, Local.Show(expression), isGrouped));
     }
 
     /// <summary>A filter inside a path belongs to a selection or a sort key; a condition would lose it.</summary>
@@ -343,10 +372,10 @@ internal sealed partial class Translator
 
     private static Term ReadProperty(Term receiver, string label, Expression expression, Type? declaring = null)
     {
-        if (receiver is ContextTerm or ContextPathTerm && LinkedContext.Find(((receiver as ContextTerm)?.Name ?? (receiver as ContextPathTerm)?.Name)!) is null)
+        if (receiver is ContextTerm or ContextPathTerm && QueryContext.Find(((receiver as ContextTerm)?.Name ?? (receiver as ContextPathTerm)?.Name)!) is null)
         {
             // Without one, core does not know the shape and refuses it, and cannot read the JSON.
-            throw Unsupported(expression, "a property of a context can be read once the context has a value: LinkedContext.Set.");
+            throw Unsupported(expression, "a property of a context can be read once the context has a value: QueryContext.Set.");
         }
 
         switch (receiver)

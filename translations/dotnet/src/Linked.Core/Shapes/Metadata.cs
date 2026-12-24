@@ -1,3 +1,5 @@
+using Linked.Ontologies;
+
 namespace Linked;
 
 /// <summary>What the library knows about a shape class: the SHACL node shape its declaration stands for.</summary>
@@ -101,7 +103,7 @@ public sealed record PropertyMetadata
     {
         Id = "https://linked.cm/shape/core/Shape.$type",
         Label = TypesLabel,
-        Path = PropertyPath.Parse("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
+        Path = PropertyPath.Parse(Rdf.type),
         NodeKind = NodeKind.Iri,
     };
 

@@ -1,12 +1,13 @@
 using System.Collections.Immutable;
 using System.Linq.Expressions;
+using Linked.Ontologies;
 
 namespace Linked;
 
 /// <summary>
 /// Reads and writes whole named graphs, with their record in the graph registry. The type parameter says what kind of graph it is:
 /// <see cref="NamedGraph"/>, <see cref="OntologyGraph"/>, <see cref="ShapesGraph"/>, <see cref="ComponentsGraph"/> or <see cref="DraftGraph"/>.
-/// The records are read like any shape: <c>Linked&lt;NamedGraph&gt;.Select(…)</c>.
+/// The records are read like any shape: <c>NamedGraph.Select(…)</c>.
 /// </summary>
 public static class Graph
 {
@@ -37,7 +38,7 @@ public static class Graph
     }
 
     /// <summary>Replaces the content of a graph.</summary>
-    public static GraphQuery Replace<T>(NodeId graph, GraphContent content, string? contentHash = null)
+    public static GraphQuery ReplaceContent<T>(NodeId graph, GraphContent content, string? contentHash = null)
         where T : NamedGraph
     {
         ArgumentNullException.ThrowIfNull(graph);
@@ -45,8 +46,8 @@ public static class Graph
         return new(new GraphModel("graph_replace", Name(graph), Shapes.Get<T>()) { Content = content, ContentHash = contentHash });
     }
 
-    /// <summary>Adds triples to a graph and removes others: <c>Patch&lt;DraftGraph&gt;(iri).Delete(old).Insert(new)</c>.</summary>
-    public static PatchGraphQuery Patch<T>(NodeId graph)
+    /// <summary>Adds triples to a graph and removes others: <c>PatchContent&lt;DraftGraph&gt;(iri).Delete(old).Insert(new)</c>.</summary>
+    public static PatchGraphQuery PatchContent<T>(NodeId graph)
         where T : NamedGraph
     {
         ArgumentNullException.ThrowIfNull(graph);
@@ -62,11 +63,11 @@ public static class Graph
     }
 
     /// <summary>Reads the triples of one graph.</summary>
-    public static TriplesQuery Read<T>(NodeId graph)
+    public static TriplesQuery ReadContent<T>(NodeId graph)
         where T : NamedGraph
     {
         ArgumentNullException.ThrowIfNull(graph);
-        return new(new TriplesModel { Graphs = GraphNames.Read([graph]), RecordClass = Shapes.Get<T>().TargetClass });
+        return new(new TriplesModel { Graphs = GraphNames.Read([graph]), Record = Shapes.Get<T>() });
     }
 
     private static string Name(NodeId graph) => graph.ToIri(iri => iri);
@@ -90,15 +91,33 @@ public sealed record GraphContent(string MediaType, string Text)
     public static GraphContent NTriples(string text) => new("application/n-triples", text);
 }
 
+/// <summary>What a store has done with a graph.</summary>
+/// <param name="Graph">Its name.</param>
+/// <param name="Changed">Whether anything was written.</param>
+/// <param name="ContentHash">The hash its record has now; null after a drop.</param>
+/// <param name="Modified">When it last changed.</param>
+public sealed record GraphResult(string Graph, bool Changed, string? ContentHash, DateTimeOffset? Modified);
+
 /// <summary>Writes a graph.</summary>
-public class GraphQuery : LinkedQuery
+public class GraphQuery : LinkedQuery<GraphResult>
 {
     internal GraphQuery(GraphModel model) => Model = model;
 
     private protected GraphModel Model { get; }
 
+    internal override ShapeMetadata Route => Model.Shape;
+
     /// <inheritdoc/>
     public override string ToJson() => GraphEncoder.Write(Model);
+
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        var answer = await SendAsync(dataset, (d, json, token) => d.GraphQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        return new GraphResult(
+            Read<string>("graph") ?? throw Place.Answer.Field("graph").Wrong("is missing."), Read<bool?>("changed") ?? false, Read<string>("contentHash"), Read<DateTimeOffset?>("modified"));
+
+        T? Read<T>(string name) => (T?)AnswerReader.Read(AnswerReader.Field(answer, name, Place.Answer), typeof(T), Place.Answer.Field(name));
+    }
 
     private protected static GraphModel WithContent(GraphModel model, GraphContent content, string? contentHash)
     {
@@ -130,7 +149,7 @@ public sealed class UpdateGraphQuery : GraphQuery
     }
 
     /// <summary>Replaces the content as well.</summary>
-    public UpdateGraphQuery Replace(GraphContent content, string? contentHash = null) =>
+    public UpdateGraphQuery ReplaceContent(GraphContent content, string? contentHash = null) =>
         new(WithContent(Model, content, contentHash) with { Kind = "graph_replace" });
 
     /// <summary>Adds triples as well.</summary>

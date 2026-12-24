@@ -69,7 +69,7 @@ public class ShapesLayerTests
         return registry;
     }
 
-    private static Task Run(object sync, ILinkedDataset dataset, ShapeRegistry registry) => sync is SyncOne one
+    private static Task Run(object sync, IDataset dataset, ShapeRegistry registry) => sync is SyncOne one
         ? one.Run(dataset, new ShapeSyncOptions { Registry = registry, Force = one.Force })
         : dataset.PlanShapeSyncAsync(((SyncAll)sync).Options with { Registry = registry });
 

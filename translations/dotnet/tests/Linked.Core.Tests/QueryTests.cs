@@ -16,11 +16,12 @@ public class QueryTests
     [Fact]
     public void Query_syntax_and_method_syntax_give_the_same_query()
     {
-        var syntax = from p in Linked<Person>.All
+        var syntax = from p in Person.Select()
                      where p.Hobby == "Chess"
                      orderby p.Name, p.BirthDate descending
                      select new { p.Name, Friends = p.Friends.Count };
-        var methods = Linked<Person>
+        var methods = Person
+            .Select()
             .Where(p => p.Hobby == "Chess")
             .OrderBy(p => p.Name)
             .ThenByDescending(p => p.BirthDate)
@@ -32,7 +33,7 @@ public class QueryTests
     [Fact]
     public void Queries_never_change()
     {
-        var all = Linked<Person>.Select(p => p.Name);
+        var all = Person.Select(p => p.Name);
         var before = all.ToJson();
         _ = all.Where(p => p.Hobby == "Chess").Take(3).From("urn:graph:a");
         Assert.Equal(before, all.ToJson());
@@ -84,8 +85,8 @@ public class QueryTests
     public void Several_conditions_must_all_hold()
     {
         Assert.Equal(
-            Linked<Person>.Where(p => p.Name == "Moa" && p.Hobby == "Chess").ToJson(),
-            Linked<Person>.Where(p => p.Name == "Moa").Where(p => p.Hobby == "Chess").ToJson());
+            Person.Select().Where(p => p.Name == "Moa" && p.Hobby == "Chess").ToJson(),
+            Person.Select().Where(p => p.Name == "Moa").Where(p => p.Hobby == "Chess").ToJson());
     }
 
     [Fact]
@@ -94,14 +95,14 @@ public class QueryTests
         Expect(p => p.IsRealPerson == true, """{"isRealPerson":true}""");
         Expect(p => p.Name == "Moa" && !p.IsRealPerson!.Value, """{"and":[{"name":"Moa"},{"not":{"@path":"isRealPerson"}}]}""");
         Expect(p => p.Friends.Any(f => !f.IsRealPerson!.Value), """{"friends.some":{"not":{"@path":"isRealPerson"}}}""");
-        Refuses(() => Linked<Person>.Where(p => p.IsRealPerson!.Value), "== true");
-        Refuses(() => Linked<Person>.Where(p => p.Name == "Moa" && p.IsRealPerson!.Value), "== true");
-        Refuses(() => Linked<Person>.Where(p => p.IsRealPerson!.Value && p.Friends.Any(f => f.Name == "Moa")), "== true");
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => f.IsRealPerson!.Value)), "== true");
-        Refuses(() => Linked<Person>.Where(p => p.Friends.All(f => f.IsRealPerson!.Value)), "== true");
-        Refuses(() => Linked<Person>.Select(p => p.Friends.Where(f => f.IsRealPerson!.Value)), "== true");
-        Refuses(() => Linked<Person>.Select(p => new { Both = p.Name == "Moa" && p.IsRealPerson!.Value }), "== true");
-        Refuses(() => Linked<Person>.Select(p => new { N = p.IsRealPerson!.Value ? 1 : 2 }), "== true");
+        Refuses(() => Person.Select().Where(p => p.IsRealPerson!.Value), "== true");
+        Refuses(() => Person.Select().Where(p => p.Name == "Moa" && p.IsRealPerson!.Value), "== true");
+        Refuses(() => Person.Select().Where(p => p.IsRealPerson!.Value && p.Friends.Any(f => f.Name == "Moa")), "== true");
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.IsRealPerson!.Value)), "== true");
+        Refuses(() => Person.Select().Where(p => p.Friends.All(f => f.IsRealPerson!.Value)), "== true");
+        Refuses(() => Person.Select(p => p.Friends.Where(f => f.IsRealPerson!.Value)), "== true");
+        Refuses(() => Person.Select(p => new { Both = p.Name == "Moa" && p.IsRealPerson!.Value }), "== true");
+        Refuses(() => Person.Select(p => new { N = p.IsRealPerson!.Value ? 1 : 2 }), "== true");
     }
 
     [Fact]
@@ -109,25 +110,25 @@ public class QueryTests
     {
         const string Head = """{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":[{"value":""";
         const string Tail = ",\"customKey\":\"x\"}]}";
-        Assert.Equal(Head + """["CONCAT",{"@path":"name"}," (",{"@path":"hobby"},")"]""" + Tail, Linked<Person>.Select(p => new { X = $"{p.Name} ({p.Hobby})" }).ToJson());
-        Assert.Equal(Head + """["CONCAT","born ",["STR",{"@path":"birthDate"}]]""" + Tail, Linked<Person>.Select(p => new { X = $"born {p.BirthDate}" }).ToJson());
-        Assert.Equal(Head + """["STR",{"@path":""}]""" + Tail, Linked<Person>.Select(p => new { X = p.ToString() }).ToJson());
-        Refuses(() => Linked<Person>.Select(p => new { X = $"{p.Friends}" }), "no text");
-        Refuses(() => Linked<Person>.Select(p => new { X = "of " + p.NickNames }), "no text");
-        Refuses(() => Linked<Person>.Select(p => new { X = $"{p.BirthDate:yyyy}" }), "cannot format");
+        Assert.Equal(Head + """["CONCAT",{"@path":"name"}," (",{"@path":"hobby"},")"]""" + Tail, Person.Select(p => new { X = $"{p.Name} ({p.Hobby})" }).ToJson());
+        Assert.Equal(Head + """["CONCAT","born ",["STR",{"@path":"birthDate"}]]""" + Tail, Person.Select(p => new { X = $"born {p.BirthDate}" }).ToJson());
+        Assert.Equal(Head + """["STR",{"@path":""}]""" + Tail, Person.Select(p => new { X = p.ToString() }).ToJson());
+        Refuses(() => Person.Select(p => new { X = $"{p.Friends}" }), "no text");
+        Refuses(() => Person.Select(p => new { X = "of " + p.NickNames }), "no text");
+        Refuses(() => Person.Select(p => new { X = $"{p.BirthDate:yyyy}" }), "cannot format");
     }
 
     [Fact]
     public void Nothing_follows_a_transaction()
     {
-        Assert.EndsWith(",\"txId\":\"t1\"}", Linked<Person>.All.InTransaction("t1").InTransaction("t1").ToJson(), StringComparison.Ordinal);
-        Refuses(() => Linked<Person>.All.InTransaction("t1").Where(p => p.Name == "Moa"), "comes last");
-        Refuses(() => Linked<Person>.All.InTransaction("t1").Take(1), "comes last");
-        Refuses(() => Linked<Person>.All.InTransaction("t1").Count(), "comes last");
-        Refuses(() => Linked<Person>.All.InTransaction("t1").Exists(), "comes last");
-        Refuses(() => Linked<Person>.Update(_ => new Person { Name = "Moa" }).InTransaction("t1").ForAll(), "comes last");
-        Refuses(() => Linked<Person>.Create(() => new Person { Name = "Moa" }).InTransaction("t1").WithId("urn:a"), "comes last");
-        Refuses(() => Linked<Person>.All.GroupBy(p => p.Hobby).Select(g => new { g.Key }).InTransaction("t1").Skip(1), "comes last");
+        Assert.EndsWith(",\"txId\":\"t1\"}", Person.Select().InTransaction("t1").InTransaction("t1").ToJson(), StringComparison.Ordinal);
+        Refuses(() => Person.Select().InTransaction("t1").Where(p => p.Name == "Moa"), "comes last");
+        Refuses(() => Person.Select().InTransaction("t1").Take(1), "comes last");
+        Refuses(() => Person.Select().InTransaction("t1").Count(), "comes last");
+        Refuses(() => Person.Select().InTransaction("t1").Exists(), "comes last");
+        Refuses(() => Person.Update(_ => new Person { Name = "Moa" }).InTransaction("t1").ForAll(), "comes last");
+        Refuses(() => Person.Create(() => new Person { Name = "Moa" }).InTransaction("t1").WithId("urn:a"), "comes last");
+        Refuses(() => Person.Select().GroupBy(p => p.Hobby).Select(g => new { g.Key }).InTransaction("t1").Skip(1), "comes last");
     }
 
     [Fact]
@@ -136,10 +137,10 @@ public class QueryTests
         var (add, remove) = (GraphContent.Turtle("a"), GraphContent.Turtle("b"));
         Assert.EndsWith(
             """patch":{"delete":{"mediaType":"text/turtle","text":"b"},"insert":{"mediaType":"text/turtle","text":"a"}}}""",
-            Graph.Patch<DraftGraph>("urn:graph:d").Delete(remove).Insert(add).ToJson(), StringComparison.Ordinal);
-        Refuses(() => Graph.Patch<DraftGraph>("urn:graph:d"), "needs triples");
-        Refuses(() => Graph.Patch<DraftGraph>("urn:graph:d").Insert(add).Insert(add), "one text to insert");
-        Refuses(() => Graph.Update<DraftGraph>("urn:graph:d", _ => new DraftGraph { AttributedTo = null }).Replace(add).Insert(add), "replaced already");
+            Graph.PatchContent<DraftGraph>("urn:graph:d").Delete(remove).Insert(add).ToJson(), StringComparison.Ordinal);
+        Refuses(() => Graph.PatchContent<DraftGraph>("urn:graph:d"), "needs triples");
+        Refuses(() => Graph.PatchContent<DraftGraph>("urn:graph:d").Insert(add).Insert(add), "one text to insert");
+        Refuses(() => Graph.Update<DraftGraph>("urn:graph:d", _ => new DraftGraph { AttributedTo = null }).ReplaceContent(add).Insert(add), "replaced already");
     }
 
     [Fact]
@@ -155,21 +156,21 @@ public class QueryTests
 
     [Fact]
     public void A_field_needs_a_name() =>
-        Refuses(() => Linked<Person>.Select(p => new Dictionary<string, object?> { { "", p.Name } }), "not empty");
+        Refuses(() => Person.Select(p => new Dictionary<string, object?> { { "", p.Name } }), "not empty");
 
     [Fact]
     public void Queries_too_deep_for_the_stack_are_refused()
     {
         var names = Enumerable.Range(0, 100_000).Select(i => $"n{i}").ToArray();
-        Assert.Contains("n99999", Linked<Person>.Where(p => names.Contains(p.Name)).ToJson(), StringComparison.Ordinal);
+        Assert.Contains("n99999", Person.Select().Where(p => names.Contains(p.Name)).ToJson(), StringComparison.Ordinal);
 
         // On a stack of its own, as test runners differ.
         Exception? conditions = null, data = null;
         var thread = new Thread(
             () =>
             {
-                conditions = Record.Exception(() => names.Take(5000).Aggregate(Linked<Person>.All, (query, name) => query.Where(p => p.Name != name)).ToJson());
-                data = Record.Exception(() => Linked<Person>.Create(names.Aggregate(new Person(), (friend, name) => new Person { Name = name, BestFriend = friend })));
+                conditions = Record.Exception(() => names.Take(5000).Aggregate(Person.Select(), (query, name) => query.Where(p => p.Name != name)).ToJson());
+                data = Record.Exception(() => Person.Create(names.Aggregate(new Person(), (friend, name) => new Person { Name = name, BestFriend = friend })));
             },
             maxStackSize: 512 * 1024);
         thread.Start();
@@ -183,15 +184,15 @@ public class QueryTests
     {
         var name = (string?)null;
         Expect(p => (name == null || p.Name == name) && p.Hobby == "Chess", """{"hobby":"Chess"}""");
-        Assert.Equal(Linked<Person>.All.ToJson(), Linked<Person>.Where(p => name == null || p.Name == name).ToJson());
+        Assert.Equal(Person.Select().ToJson(), Person.Select().Where(p => name == null || p.Name == name).ToJson());
     }
 
     [Fact]
     public void Only_the_id_a_query_is_about_can_use_a_prefix()
     {
-        Prefixes.Add("ex", "https://data.example.org/");
-        Expect(Linked<Person>.All.For("ex:moa"), "\"subject\":\"https://data.example.org/moa\",\"one\":true}");
-        Expect(Linked<Person>.All.For(Node.Ref("ex:moa")), "\"subject\":\"ex:moa\",\"one\":true}");
+        Prefix.Add("ex", "https://data.example.org/");
+        Expect(Person.Select().For("ex:moa"), "\"subject\":\"https://data.example.org/moa\",\"one\":true}");
+        Expect(Person.Select().For(Node.Ref("ex:moa")), "\"subject\":\"ex:moa\",\"one\":true}");
         Expect(p => p.BestFriend!.Id == "ex:moa", """{"bestFriend":{"@id":"ex:moa"}}""");
         Expect(p => p.BestFriend == Node.Ref("ex:moa"), """{"bestFriend":{"@id":"ex:moa"}}""");
     }
@@ -199,9 +200,9 @@ public class QueryTests
     [Fact]
     public void Paging_follows_LINQ()
     {
-        Expect(Linked<Person>.All.Skip(10).Take(5), "\"limit\":5,\"offset\":10}");
-        Expect(Linked<Person>.All.Take(15).Skip(10), "\"limit\":5,\"offset\":10}");
-        Expect(Linked<Person>.All.Take(5).Take(20), "\"limit\":5}");
+        Expect(Person.Select().Skip(10).Take(5), "\"limit\":5,\"offset\":10}");
+        Expect(Person.Select().Take(15).Skip(10), "\"limit\":5,\"offset\":10}");
+        Expect(Person.Select().Take(5).Take(20), "\"limit\":5}");
     }
 
     [Fact]
@@ -214,7 +215,7 @@ public class QueryTests
         try
         {
             CultureInfo.CurrentCulture = comma;
-            Assert.EndsWith("""{"score":{">":-1.5}}}""", Linked<Metric>.Where(m => m.Score > -1.5m).ToJson(), StringComparison.Ordinal);
+            Assert.EndsWith("""{"score":{">":-1.5}}}""", Metric.Select().Where(m => m.Score > -1.5m).ToJson(), StringComparison.Ordinal);
         }
         finally
         {
@@ -239,31 +240,31 @@ public class QueryTests
     {
         var people = Shapes.Open("https://linked.cm/shape/core/Person");
         Assert.Equal(
-            Linked<Person>.Select(p => new { p.Name, Friends = p.Friends.Each().Name }).Where(p => p.Hobby == "Chess").ToJson(),
+            Person.Select(p => new { p.Name, Friends = p.Friends.Each().Name }).Where(p => p.Hobby == "Chess").ToJson(),
             people
                 .Select(p => new { Name = p.Get<string>("name"), Friends = p.GetAll<Person>("friends").Each().Name })
                 .Where(p => p.Get<string>("hobby") == "Chess")
                 .ToJson());
         Assert.Equal(
-            Linked<Person>.Update(p => new Person { Hobby = "Go" }).For("https://data.example.org/moa").ToJson(),
+            Person.Update(p => new Person { Hobby = "Go" }).For("https://data.example.org/moa").ToJson(),
             people.Update(new NodeData { { "hobby", "Go" } }).For("https://data.example.org/moa").ToJson());
     }
 
     [Fact]
     public async Task Contexts_belong_to_the_flow_that_set_them()
     {
-        var query = Linked<Person>.Select(p => p.Name);
+        var query = Person.Select(p => p.Name);
         var both = await Task.WhenAll(Task.Run(() => Mine("a")), Task.Run(() => Mine("b")));
         Assert.Contains("urn:user:a", both[0], StringComparison.Ordinal);
         Assert.Contains("urn:user:b", both[1], StringComparison.Ordinal);
-        Assert.Contains("""{"@ctx":"user"}""", query.For(Node.Context("user")).ToJson(), StringComparison.Ordinal);
+        Assert.Contains("""{"@ctx":"user"}""", query.For(QueryContext.Get("user")).ToJson(), StringComparison.Ordinal);
 
         async Task<string> Mine(string name)
         {
-            using (LinkedContext.Set("user", $"urn:user:{name}"))
+            using (QueryContext.Set("user", $"urn:user:{name}"))
             {
                 await Task.Delay(20);
-                return query.For(Node.Context("user")).ToJson();
+                return query.For(QueryContext.Get("user")).ToJson();
             }
         }
     }
@@ -271,17 +272,17 @@ public class QueryTests
     [Fact]
     public void A_target_reads_a_context_at_the_call_and_a_removal_when_it_is_written()
     {
-        var user = Node.Context<Person>("reader");
-        var query = Linked<Person>.All.For(user);
-        var update = Linked<Person>.Update(p => new Person { Hobby = "Go" }).For(user);
-        var upsert = Linked<Person>.Upsert(p => new Person { Hobby = "Go" }).For(user);
-        UpdateQuery<Person> removal;
-        using (LinkedContext.Set("reader", "urn:moa"))
+        var user = QueryContext.Get<Person>("reader");
+        var query = Person.Select().For(user);
+        var update = Person.Update(p => new Person { Hobby = "Go" }).For(user);
+        var upsert = Person.Upsert(p => new Person { Hobby = "Go" }).For(user);
+        UpdateOneQuery removal;
+        using (QueryContext.Set("reader", "urn:moa"))
         {
-            var later = Linked<Person>.All.For(user);
-            var several = Linked<Person>.All.ForAll(user);
-            removal = Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(user) }).For(user);
-            using (LinkedContext.Set("reader", "urn:jinx"))
+            var later = Person.Select().For(user);
+            var several = Person.Select().ForAll(user);
+            removal = Person.Update(p => new Person { Friends = p.Friends.Remove(user) }).For(user);
+            using (QueryContext.Set("reader", "urn:jinx"))
             {
                 Assert.All([query.ToJson(), update.ToJson(), upsert.ToJson()], json => Assert.Contains("""{"@ctx":"reader"}""", json, StringComparison.Ordinal));
                 Assert.All([later.ToJson(), several.ToJson()], json => Assert.Contains("urn:moa", json, StringComparison.Ordinal));
@@ -290,11 +291,11 @@ public class QueryTests
 
             // As a value, and to delete, it stays the name, as in core.
             Expect(p => p.BestFriend == user, """{"bestFriend":{"@ctx":"reader"}}""");
-            Assert.Contains("""[{"@ctx":"reader"}]""", Linked<Person>.Delete(user).ToJson(), StringComparison.Ordinal);
+            Assert.Contains("""[{"@ctx":"reader"}]""", Person.Delete(user).ToJson(), StringComparison.Ordinal);
         }
 
-        Assert.Throws<QueryException>(() => Linked<Person>.All.ForAll(user));
-        Assert.Contains("LinkedContext.Set", Assert.Throws<QueryException>(removal.ToJson).Message, StringComparison.Ordinal);
+        Assert.Throws<QueryException>(() => Person.Select().ForAll(user));
+        Assert.Contains("QueryContext.Set", Assert.Throws<QueryException>(removal.ToJson).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -306,8 +307,8 @@ public class QueryTests
         var data = new NodeData { { "nickNames", names }, { "friends", new[] { friend } } };
         LinkedQuery[] queries =
         [
-            Linked<Person>.Where(p => names.Contains(p.Name!)), Linked<Person>.All.ForAll(nodes), Linked<Person>.Create(data),
-            Linked<Person>.Create(() => new Person { NickNames = names, BestFriend = friend }),
+            Person.Select().Where(p => names.Contains(p.Name!)), Person.Select().ForAll(nodes), Person.Create(data),
+            Person.Create(() => new Person { NickNames = names, BestFriend = friend }),
         ];
         var before = queries.Select(q => q.ToJson()).ToArray();
         names.Add("Quinn");
@@ -320,20 +321,20 @@ public class QueryTests
     [Fact]
     public void The_key_of_a_group_is_one_value()
     {
-        var byFriend = Linked<Person>.All.GroupBy(p => p.Friends.Each()).Where(g => g.Key == Entity("p2")).Select(g => new { Friend = g.Key, Count = g.Count() });
+        var byFriend = Person.Select().GroupBy(p => p.Friends.Each()).Where(g => g.Key == Entity("p2")).Select(g => new { Friend = g.Key, Count = g.Count() });
         Assert.Contains("""having":{"friends":{"@id":"linked://tmp/entities/p2"}}""", byFriend.ToJson(), StringComparison.Ordinal);
-        var otherFriend = Linked<Person>.All.GroupBy(p => p.Friends.Each()).Select(g => new { Friend = g.Key, Count = g.Count() }).Where(r => r.Friend != Entity("p2"));
+        var otherFriend = Person.Select().GroupBy(p => p.Friends.Each()).Select(g => new { Friend = g.Key, Count = g.Count() }).Where(r => r.Friend != Entity("p2"));
         Assert.Contains("""having":{"friends":{"!=":{"@id":"linked://tmp/entities/p2"}}}""", otherFriend.ToJson(), StringComparison.Ordinal);
-        var byType = Linked<Article>.All.GroupBy(a => a.Types().Each()).Where(g => g.Key == Entity("t")).Select(g => new { Type = g.Key, Count = g.Count() });
+        var byType = Article.Select().GroupBy(a => a.Types().Each()).Where(g => g.Key == Entity("t")).Select(g => new { Type = g.Key, Count = g.Count() });
         Assert.Contains("""having":{"$type":{"@id":"linked://tmp/entities/t"}}""", byType.ToJson(), StringComparison.Ordinal);
-        var byTopic = Linked<Article>.All.GroupBy(a => a.Topics).Where(g => g.Key.Contains(Entity("t"))).Select(g => new { Topic = g.Key, Count = g.Count() });
+        var byTopic = Article.Select().GroupBy(a => a.Topics).Where(g => g.Key.Contains(Entity("t"))).Select(g => new { Topic = g.Key, Count = g.Count() });
         Assert.Contains("""having":{"topics":{"@id":"linked://tmp/entities/t"}}""", byTopic.ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Names_that_are_whole_numbers_come_first_as_in_a_JavaScript_object()
     {
-        var json = Linked<Person>.Select(p => new Dictionary<string, object?> { { "b", p.Name }, { "10", p.Hobby }, { "01", p.Name }, { "2", p.BirthDate } }).ToJson();
+        var json = Person.Select(p => new Dictionary<string, object?> { { "b", p.Name }, { "10", p.Hobby }, { "01", p.Name }, { "2", p.BirthDate } }).ToJson();
         Assert.EndsWith(
             """fields":[{"birthDate":{"customKey":"2"}},{"hobby":{"customKey":"10"}},{"name":{"customKey":"b"}},{"name":{"customKey":"01"}}]}""",
             json, StringComparison.Ordinal);
@@ -343,68 +344,68 @@ public class QueryTests
     public void A_property_for_nodes_and_literals_is_compared_with_either()
     {
         const string Head = """{"v":"1.10","shape":"https://linked.cm/shape/field-notes/Article","where":""";
-        Assert.Equal(Head + """{"sources":"Archive"}}""", Linked<Article>.Where(a => a.Sources.Contains("Archive")).ToJson());
+        Assert.Equal(Head + """{"sources":"Archive"}}""", Article.Select().Where(a => a.Sources.Contains("Archive")).ToJson());
         Assert.Equal(
             Head + """{"sources.as(Shape).some":{"":{"@id":"https://example.org/field/Archive"}}}}""",
-            Linked<Article>.Where(a => a.Sources.Contains(Node.Ref(Field("Archive")))).ToJson());
+            Article.Select().Where(a => a.Sources.Contains(Node.Ref(Field("Archive")))).ToJson());
         Assert.Equal(
             Head + """{"sources.as(Person).some":{"name":"Moa"}}}""",
-            Linked<Article>.Where(a => a.Sources.OfType<Person>().Any(p => p.Name == "Moa")).ToJson());
+            Article.Select().Where(a => a.Sources.OfType<Person>().Any(p => p.Name == "Moa")).ToJson());
     }
 
     [Fact]
     public void What_core_would_garble_is_refused()
     {
-        Refuses(() => Linked<Article>.Where(a => a.WordCount > a.Sections.Count), "can only come first");
-        Refuses(() => Linked<Article>.Select(a => new { Sum = a.WordCount + a.Sections.Count }), "can only come first");
-        Refuses(() => Linked<Article>.Update(a => new Article { WordCount = a.WordCount + a.Sections.Count }).ForAll(), "can only come first");
-        Refuses(() => Linked<Article>.Select(a => new { Any = a.WordCount ?? a.Sections.Count }), "can only come first");
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Count > p.Pets.Count), "can only come first");
-        Refuses(() => Linked<Person>.Select(p => new { N = p.Hobby == null ? 0 : p.Friends.Count }), "can only come first");
-        Refuses(() => Linked<Person>.Select(p => p.NickNames.Where(n => n.Contains("a")).Count()), "without the filter");
-        Refuses(() => Linked<Person>.Select(p => p.Friends.Where(f => f.Name == "Moa").Each().Pets.Count), "without the filter");
-        Refuses(() => Linked<Person>.Select(p => new { X = p.Pets.OfType<Dog>().Each().GuardDogLevel + 1 }), "sub-select");
-        Refuses(() => Linked<Person>.Where(p => new[] { 1, 2 }.Contains(p.Friends.Count)), "each value");
-        Refuses(() => Linked<Person>.Where(p => Expr.NotOneOf(p.Friends.Count, 1, 2)), "each value");
-        Refuses(() => Linked<Person>.Select(p => new { Friend = p.Name == "Moa" ? p.BestFriend : null }), "between nodes");
-        Refuses(() => Linked<Person>.Select(p => new { Any = p.FirstPet ?? (Shape?)p.BestFriend }), "between nodes");
-        Refuses(() => Linked<Person>.Select(p => new { Any = Expr.FirstDefined<Shape>(p.FirstPet, p.BestFriend) }), "between nodes");
+        Refuses(() => Article.Select().Where(a => a.WordCount > a.Sections.Count), "can only come first");
+        Refuses(() => Article.Select(a => new { Sum = a.WordCount + a.Sections.Count }), "can only come first");
+        Refuses(() => Article.Update(a => new Article { WordCount = a.WordCount + a.Sections.Count }).ForAll(), "can only come first");
+        Refuses(() => Article.Select(a => new { Any = a.WordCount ?? a.Sections.Count }), "can only come first");
+        Refuses(() => Person.Select().Where(p => p.Friends.Count > p.Pets.Count), "can only come first");
+        Refuses(() => Person.Select(p => new { N = p.Hobby == null ? 0 : p.Friends.Count }), "can only come first");
+        Refuses(() => Person.Select(p => p.NickNames.Where(n => n.Contains("a")).Count()), "without the filter");
+        Refuses(() => Person.Select(p => p.Friends.Where(f => f.Name == "Moa").Each().Pets.Count), "without the filter");
+        Refuses(() => Person.Select(p => new { X = p.Pets.OfType<Dog>().Each().GuardDogLevel + 1 }), "sub-select");
+        Refuses(() => Person.Select().Where(p => new[] { 1, 2 }.Contains(p.Friends.Count)), "each value");
+        Refuses(() => Person.Select().Where(p => Expr.NotOneOf(p.Friends.Count, 1, 2)), "each value");
+        Refuses(() => Person.Select(p => new { Friend = p.Name == "Moa" ? p.BestFriend : null }), "between nodes");
+        Refuses(() => Person.Select(p => new { Any = p.FirstPet ?? (Shape?)p.BestFriend }), "between nodes");
+        Refuses(() => Person.Select(p => new { Any = Expr.FirstDefined<Shape>(p.FirstPet, p.BestFriend) }), "between nodes");
     }
 
     [Fact]
     public void A_size_after_another_value_is_refused_in_texts_too()
     {
-        Refuses(() => Linked<Person>.Select(p => new { T = p.Name + p.Friends.Count }), "can only come first");
-        Refuses(() => Linked<Person>.Select(p => new { T = $"{p.Name}: {p.Friends.Count}" }), "can only come first");
-        Refuses(() => Linked<Person>.Where(p => p.Name!.StartsWith(p.Friends.Count.ToString())), "can only come first");
-        Refuses(() => Linked<Person>.Where(p => p.Name!.Contains(p.Friends.Count.ToString())), "can only come first");
-        Refuses(() => Linked<Person>.Where(p => p.Name == p.Friends.Count.ToString()), "can only come first");
-        Refuses(() => Linked<Person>.Select(p => new { T = Expr.Before(p.Name, p.Friends.Count.ToString()) }), "can only come first");
-        Refuses(() => Linked<Person>.Update(p => new Person { Name = p.Hobby + p.Friends.Count }), "can only come first");
-        Refuses(() => Linked<Person>.All.OrderBy(p => p.Name + p.Friends.Count), "can only come first");
+        Refuses(() => Person.Select(p => new { T = p.Name + p.Friends.Count }), "can only come first");
+        Refuses(() => Person.Select(p => new { T = $"{p.Name}: {p.Friends.Count}" }), "can only come first");
+        Refuses(() => Person.Select().Where(p => p.Name!.StartsWith(p.Friends.Count.ToString())), "can only come first");
+        Refuses(() => Person.Select().Where(p => p.Name!.Contains(p.Friends.Count.ToString())), "can only come first");
+        Refuses(() => Person.Select().Where(p => p.Name == p.Friends.Count.ToString()), "can only come first");
+        Refuses(() => Person.Select(p => new { T = Expr.Before(p.Name, p.Friends.Count.ToString()) }), "can only come first");
+        Refuses(() => Person.Update(p => new Person { Name = p.Hobby + p.Friends.Count }), "can only come first");
+        Refuses(() => Person.Select().OrderBy(p => p.Name + p.Friends.Count), "can only come first");
 
         // First, or after a constant, core has no form of its own, and reads the JSON as it was meant.
-        ExpectFields(Linked<Person>.Select(p => new { N = p.Friends.Count + 1 }), """[{"value":["+",["count",{"@path":"friends"}],1],"customKey":"n"}]""");
-        ExpectFields(Linked<Person>.Select(p => new { N = "n=" + p.Friends.Count }), """[{"value":["CONCAT","n=",["STR",["count",{"@path":"friends"}]]],"customKey":"n"}]""");
-        ExpectFields(Linked<Person>.Select(p => new { N = p.Friends.Count + " friends" }), """[{"value":["CONCAT",["STR",["count",{"@path":"friends"}]]," friends"],"customKey":"n"}]""");
+        ExpectFields(Person.Select(p => new { N = p.Friends.Count + 1 }), """[{"value":["+",["count",{"@path":"friends"}],1],"customKey":"n"}]""");
+        ExpectFields(Person.Select(p => new { N = "n=" + p.Friends.Count }), """[{"value":["CONCAT","n=",["STR",["count",{"@path":"friends"}]]],"customKey":"n"}]""");
+        ExpectFields(Person.Select(p => new { N = p.Friends.Count + " friends" }), """[{"value":["CONCAT",["STR",["count",{"@path":"friends"}]]," friends"],"customKey":"n"}]""");
     }
 
     [Fact]
     public void The_node_outside_a_condition_on_members_cannot_be_named()
     {
         const string Reason = "reads the node outside";
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => f == p)), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => f.Id == p.Id)), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => f == p.BestFriend)), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.All(f => f.BestFriend != p.BestFriend)), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Contains(p)), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Contains(p.BestFriend!)), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => f.Friends.Contains(p))), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => new[] { p.Name, "Moa" }.Contains(f.Name))), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => f.Name!.ToLower() == p.Name)), Reason);
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Any(f => (p.Name == "a" ? f.Name : "b") == "x")), Reason);
-        Refuses(() => Linked<Person>.Select(p => p.Friends.Where(f => f == p)), Reason);
-        Refuses(() => Linked<Person>.Select(p => p.Friends.Select(f => new { f.Name, Of = p })), "beside the sub-select");
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f == p)), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Id == p.Id)), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f == p.BestFriend)), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.All(f => f.BestFriend != p.BestFriend)), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Contains(p)), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Contains(p.BestFriend!)), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Friends.Contains(p))), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => new[] { p.Name, "Moa" }.Contains(f.Name))), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Name!.ToLower() == p.Name)), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => (p.Name == "a" ? f.Name : "b") == "x")), Reason);
+        Refuses(() => Person.Select(p => p.Friends.Where(f => f == p)), Reason);
+        Refuses(() => Person.Select(p => p.Friends.Select(f => new { f.Name, Of = p })), "beside the sub-select");
     }
 
     [Fact]
@@ -419,30 +420,30 @@ public class QueryTests
     public void A_write_never_reads_the_node_outside()
     {
         const string Reason = "reads the node outside";
-        Refuses(() => Linked<Person>.DeleteWhere(p => p.Friends.Contains(p)), Reason);
-        Refuses(() => Linked<Person>.DeleteWhere(p => p.Friends.Any(f => f.Name == p.Name)), Reason);
-        Refuses(() => Linked<Person>.DeleteWhere(p => p.Friends.All(f => p.Hobby == "Chess")), Reason);
-        Refuses(() => Linked<Person>.Update(p => new Person { Hobby = "Go" }).Where(p => p.Friends.Any(f => f.Name == p.Name)), Reason);
-        Assert.Contains("friends.some", Linked<Person>.DeleteWhere(p => p.Friends.Any(f => f.Name == "Moa")).ToJson(), StringComparison.Ordinal);
+        Refuses(() => Person.DeleteWhere(p => p.Friends.Contains(p)), Reason);
+        Refuses(() => Person.DeleteWhere(p => p.Friends.Any(f => f.Name == p.Name)), Reason);
+        Refuses(() => Person.DeleteWhere(p => p.Friends.All(f => p.Hobby == "Chess")), Reason);
+        Refuses(() => Person.Update(p => new Person { Hobby = "Go" }).Where(p => p.Friends.Any(f => f.Name == p.Name)), Reason);
+        Assert.Contains("friends.some", Person.DeleteWhere(p => p.Friends.Any(f => f.Name == "Moa")).ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Two_fields_with_one_name_are_refused()
     {
-        Refuses(() => Linked<Person>.Select(p => new { p.Name, name = p.Hobby }), "p.Name and p.Hobby", "'name'");
-        Refuses(() => Linked<Person>.Select(p => new Dictionary<string, object?> { { "a", p.Name }, { "a", p.Hobby } }), "p.Name and p.Hobby");
-        Refuses(() => Linked<Person>.Select(p => p.Friends.Select(f => new { f.Name, name = f.Hobby })), "f.Name and f.Hobby");
-        Refuses(() => Linked<Person>.All.GroupBy(p => p.Hobby).Select(g => new { N = g.Count(), n = g.Key }), "'n'");
+        Refuses(() => Person.Select(p => new { p.Name, name = p.Hobby }), "p.Name and p.Hobby", "'name'");
+        Refuses(() => Person.Select(p => new Dictionary<string, object?> { { "a", p.Name }, { "a", p.Hobby } }), "p.Name and p.Hobby");
+        Refuses(() => Person.Select(p => p.Friends.Select(f => new { f.Name, name = f.Hobby })), "f.Name and f.Hobby");
+        Refuses(() => Person.Select().GroupBy(p => p.Hobby).Select(g => new { N = g.Count(), n = g.Key }), "'n'");
     }
 
     [Fact]
     public void What_only_CSharp_knows_about_a_value_is_refused()
     {
-        Refuses(() => Linked<Article>.Where(a => a.Status > ArticleStatus.Draft), "enum is stored as its text");
-        Refuses(() => Linked<Article>.Where(a => (int)a.Status! + 1 == 2), "enum is stored as its text");
-        Refuses(() => Linked<Article>.All.OrderBy(a => a.Status), "enum is stored as its text");
-        Refuses(() => Linked<Article>.All.GroupBy(a => a.Code).Select(g => new { g.Key, S = g.Max(a => a.Status) }), "enum is stored as its text");
-        Assert.EndsWith("""sortBy":[{"status":"ASC"}]}""", Linked<Article>.All.OrderBy(a => a.Get<string>("status")).ToJson(), StringComparison.Ordinal);
+        Refuses(() => Article.Select().Where(a => a.Status > ArticleStatus.Draft), "enum is stored as its text");
+        Refuses(() => Article.Select().Where(a => (int)a.Status! + 1 == 2), "enum is stored as its text");
+        Refuses(() => Article.Select().OrderBy(a => a.Status), "enum is stored as its text");
+        Refuses(() => Article.Select().GroupBy(a => a.Code).Select(g => new { g.Key, S = g.Max(a => a.Status) }), "enum is stored as its text");
+        Assert.EndsWith("""sortBy":[{"status":"ASC"}]}""", Article.Select().OrderBy(a => a.Get<string>("status")).ToJson(), StringComparison.Ordinal);
 
         string[] names = ["Moa"];
         object[] sets =
@@ -450,7 +451,7 @@ public class QueryTests
             new HashSet<string?>(names, StringComparer.OrdinalIgnoreCase), new SortedSet<string?>(names, StringComparer.OrdinalIgnoreCase),
             names.ToFrozenSet(StringComparer.OrdinalIgnoreCase), ImmutableHashSet.Create<string?>(StringComparer.OrdinalIgnoreCase, names),
         ];
-        Assert.All(sets.Cast<IEnumerable<string?>>(), set => Refuses(() => Linked<Person>.Where(p => set.Contains(p.Name)), "comparer of its own"));
+        Assert.All(sets.Cast<IEnumerable<string?>>(), set => Refuses(() => Person.Select().Where(p => set.Contains(p.Name)), "comparer of its own"));
 
         object[] plain =
         [
@@ -463,10 +464,10 @@ public class QueryTests
     [Fact]
     public void Text_functions_read_the_IRI_of_a_node_as_text()
     {
-        ExpectFields(Linked<Person>.Select(p => new { A = Expr.After(p.BestFriend!.Id, "#") }), """[{"value":["STRAFTER",["STR",{"@path":"bestFriend"}],"#"],"customKey":"a"}]""");
-        ExpectFields(Linked<Person>.Select(p => new { A = Expr.Before(p.Id, "#") }), """[{"value":["STRBEFORE",["STR",{"@path":""}],"#"],"customKey":"a"}]""");
-        ExpectFields(Linked<Person>.Select(p => new { A = Expr.Sha256(p.Id) }), """[{"value":["SHA256",["STR",{"@path":""}]],"customKey":"a"}]""");
-        ExpectFields(Linked<Person>.Select(p => new { A = Expr.Md5(p.Name) }), """[{"value":["MD5",{"@path":"name"}],"customKey":"a"}]""");
+        ExpectFields(Person.Select(p => new { A = Expr.After(p.BestFriend!.Id, "#") }), """[{"value":["STRAFTER",["STR",{"@path":"bestFriend"}],"#"],"customKey":"a"}]""");
+        ExpectFields(Person.Select(p => new { A = Expr.Before(p.Id, "#") }), """[{"value":["STRBEFORE",["STR",{"@path":""}],"#"],"customKey":"a"}]""");
+        ExpectFields(Person.Select(p => new { A = Expr.Sha256(p.Id) }), """[{"value":["SHA256",["STR",{"@path":""}]],"customKey":"a"}]""");
+        ExpectFields(Person.Select(p => new { A = Expr.Md5(p.Name) }), """[{"value":["MD5",{"@path":"name"}],"customKey":"a"}]""");
     }
 
     [Fact]
@@ -476,8 +477,8 @@ public class QueryTests
         Func<string> next = () => $"n{++calls}";
         Expect(p => p.Name == next(), """{"name":"n1"}""");
         Expect(p => new[] { next() }.Contains(p.Name), """{"name":{"oneOf":["n2"]}}""");
-        Assert.Contains("""{"name":"n3"}""", Linked<Person>.Update(p => new Person { Name = next() }).ForAll().ToJson(), StringComparison.Ordinal);
-        Assert.Contains("\"urn:n4\"", Linked<Person>.Update(p => new Person { BestFriend = Node.Ref<Person>("urn:" + next()) }).ForAll().ToJson(), StringComparison.Ordinal);
+        Assert.Contains("""{"name":"n3"}""", Person.Update(p => new Person { Name = next() }).ForAll().ToJson(), StringComparison.Ordinal);
+        Assert.Contains("\"urn:n4\"", Person.Update(p => new Person { BestFriend = Node.Ref<Person>("urn:" + next()) }).ForAll().ToJson(), StringComparison.Ordinal);
         Assert.Equal(4, calls);
     }
 
@@ -486,11 +487,11 @@ public class QueryTests
     {
         Func<LinkedQuery>[] mistakes =
         [
-            () => Linked<Person>.Where(p => p.Name == "Moa" || p.IsRealPerson!.Value),
-            () => Linked<Metric>.Where(m => m.Views == long.MaxValue),
-            () => Linked<Metric>.Select(m => new { X = m.Rating * double.NaN }),
-            () => Linked<Person>.Select(p => new { X = p.Friends.Any(f => f.Name == "Moa") ? 1 : 2 }),
-            () => Linked<Person>.DeleteWhere(p => p.Friends.Any(f => f.Name == "Moa") == p.IsRealPerson),
+            () => Person.Select().Where(p => p.Name == "Moa" || p.IsRealPerson!.Value),
+            () => Metric.Select().Where(m => m.Views == long.MaxValue),
+            () => Metric.Select(m => new { X = m.Rating * double.NaN }),
+            () => Person.Select(p => new { X = p.Friends.Any(f => f.Name == "Moa") ? 1 : 2 }),
+            () => Person.DeleteWhere(p => p.Friends.Any(f => f.Name == "Moa") == p.IsRealPerson),
         ];
         Assert.All(mistakes, mistake => Assert.Throws<QueryException>(mistake));
     }
@@ -498,70 +499,70 @@ public class QueryTests
     [Fact]
     public void An_IRI_cannot_depend_on_the_node()
     {
-        Refuses(() => Linked<Person>.Where(p => p.BestFriend == Node.Ref<Person>("urn:" + p.Name)), "Ref(");
-        Refuses(() => Linked<Person>.Where(p => p.Id == Node.Ref("urn:" + p.Name).Id), "Ref(");
-        Refuses(() => Linked<Person>.Update(p => new Person { BestFriend = new Person { Id = "urn:" + p.Name } }).ForAll(), "Id");
+        Refuses(() => Person.Select().Where(p => p.BestFriend == Node.Ref<Person>("urn:" + p.Name)), "Ref(");
+        Refuses(() => Person.Select().Where(p => p.Id == Node.Ref("urn:" + p.Name).Id), "Ref(");
+        Refuses(() => Person.Update(p => new Person { BestFriend = new Person { Id = "urn:" + p.Name } }).ForAll(), "Id");
     }
 
     [Fact]
     public void Contexts_can_end_in_any_order()
     {
-        var first = LinkedContext.Set("order", "urn:1");
-        var second = LinkedContext.Set("order", "urn:2");
+        var first = QueryContext.Set("order", "urn:1");
+        var second = QueryContext.Set("order", "urn:2");
         first.Dispose();
-        Assert.Equal("urn:2", LinkedContext.Find("order"));
+        Assert.Equal("urn:2", QueryContext.Find("order"));
         second.Dispose();
-        Assert.Null(LinkedContext.Find("order"));
-        using var third = LinkedContext.Set("order", "urn:3");
+        Assert.Null(QueryContext.Find("order"));
+        using var third = QueryContext.Set("order", "urn:3");
         second.Dispose();
-        Assert.Equal("urn:3", LinkedContext.Find("order"));
+        Assert.Equal("urn:3", QueryContext.Find("order"));
     }
 
     [Fact]
     public void A_property_of_a_context_needs_its_value()
     {
-        Refuses(() => Linked<Person>.Where(p => p.Name == Node.Context<Person>("nobody").Name), "LinkedContext.Set");
-        using var scope = LinkedContext.Set("somebody", Node.Ref<Person>("urn:moa"));
-        Expect(p => p.Name == Node.Context<Person>("somebody").Name, """{"name":{"@ctx":"somebody","@path":"name"}}""");
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Count > Node.Context<Person>("somebody").Friends.Count), "Friends.Count` cannot be used");
+        Refuses(() => Person.Select().Where(p => p.Name == QueryContext.Get<Person>("nobody").Name), "QueryContext.Set");
+        using var scope = QueryContext.Set("somebody", Node.Ref<Person>("urn:moa"));
+        Expect(p => p.Name == QueryContext.Get<Person>("somebody").Name, """{"name":{"@ctx":"somebody","@path":"name"}}""");
+        Refuses(() => Person.Select().Where(p => p.Friends.Count > QueryContext.Get<Person>("somebody").Friends.Count), "Friends.Count` cannot be used");
     }
 
     [Fact]
     public void An_aggregate_of_a_context_is_refused_everywhere()
     {
         const string Reason = "lose the context";
-        using var user = LinkedContext.Set("counted", Node.Ref<Person>("urn:moa"));
-        using var metric = LinkedContext.Set("measured", Node.Ref<Metric>("urn:metric"));
-        Refuses(() => Linked<Person>.Where(p => Node.Context<Person>("counted").Friends.Count > 1), Reason);
-        Refuses(() => Linked<Person>.Where(p => Node.Context<Person>("counted").BestFriend!.Friends.Count > 1), Reason);
-        Refuses(() => Linked<Person>.Where(p => Node.Context<Person>("counted").NickNames.Any()), Reason);
-        Refuses(() => Linked<Person>.Where(p => Node.Context<Metric>("measured").Scores.Max() > 1), Reason);
-        Refuses(() => Linked<Person>.Where(p => Node.Context<Metric>("measured").Scores.Min() > 1), Reason);
-        Refuses(() => Linked<Person>.Where(p => Node.Context<Person>("counted").Friends.Max(f => f.BirthDate) > DateTime.UnixEpoch), Reason);
-        Refuses(() => Linked<Person>.DeleteWhere(p => Node.Context<Person>("counted").Friends.Count > 1), Reason);
-        Refuses(() => Linked<Person>.Select(p => new { N = Node.Context<Person>("counted").Friends.Count }), Reason);
-        Refuses(() => Linked<Person>.Select(p => new { N = Node.Context<Metric>("measured").Scores.Max() }), Reason);
-        Refuses(() => Linked<Person>.All.OrderBy(p => Node.Context<Person>("counted").Friends.Count), Reason);
-        Refuses(() => Linked<Metric>.Update(m => new Metric { Count = Node.Context<Person>("counted").Friends.Count }), Reason);
-        Refuses(() => Linked<Metric>.Update(m => new Metric { Score = Node.Context<Metric>("measured").Scores.Min() }), Reason);
+        using var user = QueryContext.Set("counted", Node.Ref<Person>("urn:moa"));
+        using var metric = QueryContext.Set("measured", Node.Ref<Metric>("urn:metric"));
+        Refuses(() => Person.Select().Where(p => QueryContext.Get<Person>("counted").Friends.Count > 1), Reason);
+        Refuses(() => Person.Select().Where(p => QueryContext.Get<Person>("counted").BestFriend!.Friends.Count > 1), Reason);
+        Refuses(() => Person.Select().Where(p => QueryContext.Get<Person>("counted").NickNames.Any()), Reason);
+        Refuses(() => Person.Select().Where(p => QueryContext.Get<Metric>("measured").Scores.Max() > 1), Reason);
+        Refuses(() => Person.Select().Where(p => QueryContext.Get<Metric>("measured").Scores.Min() > 1), Reason);
+        Refuses(() => Person.Select().Where(p => QueryContext.Get<Person>("counted").Friends.Max(f => f.BirthDate) > DateTime.UnixEpoch), Reason);
+        Refuses(() => Person.DeleteWhere(p => QueryContext.Get<Person>("counted").Friends.Count > 1), Reason);
+        Refuses(() => Person.Select(p => new { N = QueryContext.Get<Person>("counted").Friends.Count }), Reason);
+        Refuses(() => Person.Select(p => new { N = QueryContext.Get<Metric>("measured").Scores.Max() }), Reason);
+        Refuses(() => Person.Select().OrderBy(p => QueryContext.Get<Person>("counted").Friends.Count), Reason);
+        Refuses(() => Metric.Update(m => new Metric { Count = QueryContext.Get<Person>("counted").Friends.Count }), Reason);
+        Refuses(() => Metric.Update(m => new Metric { Score = QueryContext.Get<Metric>("measured").Scores.Min() }), Reason);
 
-        var groups = Linked<Person>.All.GroupBy(p => p.Hobby);
-        Refuses(() => groups.Where(g => g.Count() > Node.Context<Person>("counted").Friends.Count).Select(g => new { g.Key }), Reason);
-        Refuses(() => groups.Where(g => Node.Context<Metric>("measured").Scores.Max() > 1).Select(g => new { g.Key }), Reason);
-        Refuses(() => groups.Select(g => new { g.Key, N = Node.Context<Person>("counted").Friends.Count }), Reason);
-        Refuses(() => groups.Select(g => new { g.Key }).OrderBy(r => Node.Context<Person>("counted").Friends.Count), Reason);
+        var groups = Person.Select().GroupBy(p => p.Hobby);
+        Refuses(() => groups.Where(g => g.Count() > QueryContext.Get<Person>("counted").Friends.Count).Select(g => new { g.Key }), Reason);
+        Refuses(() => groups.Where(g => QueryContext.Get<Metric>("measured").Scores.Max() > 1).Select(g => new { g.Key }), Reason);
+        Refuses(() => groups.Select(g => new { g.Key, N = QueryContext.Get<Person>("counted").Friends.Count }), Reason);
+        Refuses(() => groups.Select(g => new { g.Key }).OrderBy(r => QueryContext.Get<Person>("counted").Friends.Count), Reason);
 
         // A single value keeps its context.
-        ExpectFields(Linked<Person>.Select(p => new { N = Node.Context<Person>("counted").Name!.ToUpper() }), """[{"value":["UCASE",{"@ctx":"counted","@path":"name"}],"customKey":"n"}]""");
+        ExpectFields(Person.Select(p => new { N = QueryContext.Get<Person>("counted").Name!.ToUpper() }), """[{"value":["UCASE",{"@ctx":"counted","@path":"name"}],"customKey":"n"}]""");
     }
 
     [Fact]
     public void After_One_there_is_nothing_to_skip()
     {
-        Refuses(() => Linked<Person>.All.One().Skip(1), "Skip first");
-        Refuses(() => Linked<Person>.All.Take(2).Skip(2), "Skip first");
-        Refuses(() => Linked<Person>.Select(p => p.Friends.Take(2).Skip(3).Select(f => f.Name)), "Skip first");
-        Assert.EndsWith("""limit":1,"offset":1,"one":true}""", Linked<Person>.All.Skip(1).One().ToJson(), StringComparison.Ordinal);
+        Refuses(() => Person.Select().One().Skip(1), "Skip first");
+        Refuses(() => Person.Select().Take(2).Skip(2), "Skip first");
+        Refuses(() => Person.Select(p => p.Friends.Take(2).Skip(3).Select(f => f.Name)), "Skip first");
+        Assert.EndsWith("""limit":1,"offset":1,"one":true}""", Person.Select().Skip(1).One().ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -580,11 +581,11 @@ public class QueryTests
 
         Func<LinkedQuery>[] queries =
         [
-            () => Linked<Person>.Where(Expression.Lambda<Func<Person, bool>>(test, p)),
-            () => Linked<Person>.DeleteWhere(Expression.Lambda<Func<Person, bool>>(Expression.Not(test), p)),
-            () => Linked<Person>.Select(Expression.Lambda<Func<Person, object?>>(text, p)),
-            () => Linked<Person>.All.OrderBy(Expression.Lambda<Func<Person, string?>>(text, p)),
-            () => Linked<Person>.All.GroupBy(Expression.Lambda<Func<Person, string?>>(text, p)).Select(g => new { g.Key }),
+            () => Person.Select().Where(Expression.Lambda<Func<Person, bool>>(test, p)),
+            () => Person.DeleteWhere(Expression.Lambda<Func<Person, bool>>(Expression.Not(test), p)),
+            () => Person.Select(Expression.Lambda<Func<Person, object?>>(text, p)),
+            () => Person.Select().OrderBy(Expression.Lambda<Func<Person, string?>>(text, p)),
+            () => Person.Select().GroupBy(Expression.Lambda<Func<Person, string?>>(text, p)).Select(g => new { g.Key }),
         ];
         Exception? failure = null;
         var guarded = new Thread(
@@ -624,40 +625,39 @@ public class QueryTests
     public async Task A_dataset_receives_the_envelope()
     {
         var dataset = new RecordingDataset();
-        var query = Linked<Person>.Select(p => p.Name).Take(1);
+        var query = Person.Select(p => p.Name).Take(1);
 
-        Assert.Equal("[]", await query.SendAsync(dataset));
+        Assert.Empty(await query.ExecAsync(dataset));
         Assert.Equal([query.ToJson()], dataset.Envelopes);
-        await Assert.ThrowsAsync<QueryException>(() => Linked<Person>.Update(p => new Person { Name = "x" }).SendAsync(dataset));
+        await Assert.ThrowsAsync<QueryException>(() => Person.Update(p => new Person { Name = "x" }).ExecAsync(dataset));
         Assert.Single(dataset.Envelopes);
     }
 
     [Fact]
     public void Mistakes_name_the_part_that_cannot_be_translated()
     {
-        Refuses(() => Linked<Person>.Where(p => p.Name!.Trim() == "Moa"), "`p.Name.Trim()`", "ToLower");
-        Refuses(() => Linked<Metric>.Where(m => m.Count / 2 == 1), "m.Count / ", "(decimal)");
-        Refuses(() => Linked<Person>.Where(p => p.FirstPet is Dog), "p.Types()");
-        Refuses(() => Linked<Person>.Where(p => string.IsNullOrEmpty(p.Name)), "p.Name == null");
-        Refuses(() => Linked<Person>.Where(p => p.Friends.Where(f => f.Name == "a").Any(f => f.Hobby == "b")), "p.Friends.Any(f => a && b)");
-        Refuses(() => Linked<Person>.Where(p => p.Name!.Contains("moa", StringComparison.OrdinalIgnoreCase)), "ToLower()");
-        Refuses(() => Linked<Person>.Where(p => Regex.IsMatch(p.Name!, "a", RegexOptions.ECMAScript)), "IgnoreCase");
-        Refuses(() => Linked<Person>.Select(p => p.Id), "Id of its node already");
-        Refuses(() => Linked<Metric>.Where(m => m.Views == long.MaxValue), "9223372036854775807");
-        Refuses(() => Linked<Metric>.Where(m => m.Rating > double.NaN), "NaN");
-        Refuses(() => Linked<Person>.All.OrderBy(p => p.Friends.Count), "Group first");
-        Refuses(() => Linked<Person>.All.GroupBy(p => p.Hobby).Select(g => new { g.Key, Names = g.Select(p => p.Name) }), "keys and aggregates only");
+        Refuses(() => Person.Select().Where(p => p.Name!.Trim() == "Moa"), "`p.Name.Trim()`", "ToLower");
+        Refuses(() => Metric.Select().Where(m => m.Count / 2 == 1), "m.Count / ", "(decimal)");
+        Refuses(() => Person.Select().Where(p => p.FirstPet is Dog), "p.Types()");
+        Refuses(() => Person.Select().Where(p => string.IsNullOrEmpty(p.Name)), "p.Name == null");
+        Refuses(() => Person.Select().Where(p => p.Friends.Where(f => f.Name == "a").Any(f => f.Hobby == "b")), "p.Friends.Any(f => a && b)");
+        Refuses(() => Person.Select().Where(p => p.Name!.Contains("moa", StringComparison.OrdinalIgnoreCase)), "ToLower()");
+        Refuses(() => Person.Select().Where(p => Regex.IsMatch(p.Name!, "a", RegexOptions.ECMAScript)), "IgnoreCase");
+        Refuses(() => Metric.Select().Where(m => m.Views == long.MaxValue), "9223372036854775807");
+        Refuses(() => Metric.Select().Where(m => m.Rating > double.NaN), "NaN");
+        Refuses(() => Person.Select().OrderBy(p => p.Friends.Count), "Group first");
+        Refuses(() => Person.Select().GroupBy(p => p.Hobby).Select(g => new { g.Key, Names = g.Select(p => p.Name) }), "keys and aggregates only");
 
         string?[] some = ["Moa", null];
-        Refuses(() => Linked<Person>.Where(p => some.Contains(p.Name)), "the list holds a null");
-        Refuses(() => Linked<Person>.Select(p => new { X = p.Name == "Moa" ? p.Hobby : null }), "cannot give null");
-        Refuses(() => Linked<Person>.Select(p => new { X = p.Name ?? null }), "cannot give null");
-        Refuses(() => Linked<Person>.Delete((string?)null!), "null in the place of a node");
-        Assert.DoesNotContain("Convert", Assert.Throws<QueryException>(() => Linked<Metric>.Where(m => m.Count / 2d % 2 == 1)).Message, StringComparison.Ordinal);
+        Refuses(() => Person.Select().Where(p => some.Contains(p.Name)), "the list holds a null");
+        Refuses(() => Person.Select(p => new { X = p.Name == "Moa" ? p.Hobby : null }), "cannot give null");
+        Refuses(() => Person.Select(p => new { X = p.Name ?? null }), "cannot give null");
+        Refuses(() => Person.Delete((string?)null!), "null in the place of a node");
+        Assert.DoesNotContain("Convert", Assert.Throws<QueryException>(() => Metric.Select().Where(m => m.Count / 2d % 2 == 1)).Message, StringComparison.Ordinal);
 
         // Names the compiler makes up do not appear.
         var name = "Moa";
-        var error = Assert.Throws<QueryException>(() => Linked<Person>.Where(p => p.Name!.PadLeft(3) == name).ToJson());
+        var error = Assert.Throws<QueryException>(() => Person.Select().Where(p => p.Name!.PadLeft(3) == name).ToJson());
         Assert.DoesNotContain("<>", error.Message, StringComparison.Ordinal);
     }
 
@@ -667,7 +667,7 @@ public class QueryTests
     private static string Suffixed(string text) => text + "a";
 
     private static void Expect(Expression<Func<Person, bool>> condition, string where) =>
-        Assert.Equal($"{Head}\"where\":{where}}}", Linked<Person>.Where(condition).ToJson());
+        Assert.Equal($"{Head}\"where\":{where}}}", Person.Select().Where(condition).ToJson());
 
     private static void Expect(LinkedQuery query, string end) => Assert.Equal(Head + end, query.ToJson());
 

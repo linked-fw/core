@@ -9,20 +9,20 @@ public class ShapeTests
     static ShapeTests() => ContractTests.Prepare();
 
     [Theory]
-    [InlineData("name", 0, 1, Xsd.String)]
-    [InlineData("required", 1, 1, Xsd.String)]
-    [InlineData("count", 1, 1, Xsd.Integer)]
-    [InlineData("day", 0, 1, Xsd.Date)]
-    [InlineData("time", 0, 1, Xsd.Time)]
-    [InlineData("moment", 0, 1, Xsd.DateTime)]
-    [InlineData("tags", 0, null, Xsd.String)]
-    [InlineData("url", 0, 1, Xsd.String)]
+    [InlineData("name", 0, 1, Xsd.string_)]
+    [InlineData("required", 1, 1, Xsd.string_)]
+    [InlineData("count", 1, 1, Xsd.integer)]
+    [InlineData("day", 0, 1, Xsd.date)]
+    [InlineData("time", 0, 1, Xsd.time)]
+    [InlineData("moment", 0, 1, Xsd.dateTime)]
+    [InlineData("tags", 0, null, Xsd.string_)]
+    [InlineData("url", 0, 1, Xsd.string_)]
     public void Cardinality_and_datatype_come_from_the_type(string label, int least, int? most, string datatype)
     {
         var property = Shapes.Get<Everyday>().Find(label)!;
         Assert.Equal(least, property.MinCount ?? 0);
         Assert.Equal(most, property.MaxCount);
-        Assert.Equal(datatype, property.Datatype ?? Xsd.String);
+        Assert.Equal(datatype, property.Datatype ?? Xsd.string_);
     }
 
     [Fact]
@@ -30,14 +30,14 @@ public class ShapeTests
     {
         Assert.Contains("url", Shapes.Get<Everyday>().AllProperties.Select(p => p.Label));
         Assert.Contains("short-name", Shapes.Get<Everyday>().AllProperties.Select(p => p.Label));
-        Assert.EndsWith("""["short-name"]}""", Linked<Everyday>.Select(e => e.ShortName).ToJson(), StringComparison.Ordinal);
+        Assert.EndsWith("""["short-name"]}""", Everyday.Select(e => e.ShortName).ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Members_without_an_attribute_are_the_programs_own()
     {
         Assert.Null(Shapes.Get<Everyday>().Find("cached"));
-        var error = Assert.Throws<QueryException>(() => Linked<Everyday>.Select(e => e.Cached));
+        var error = Assert.Throws<QueryException>(() => Everyday.Select(e => e.Cached));
         Assert.Contains("[Property", error.Message, StringComparison.Ordinal);
     }
 
@@ -104,7 +104,7 @@ public class ShapeTests
     [Fact]
     public void A_property_can_be_named_like_a_method_of_LINQ()
     {
-        var json = Linked<LinqNames>.Where(n => n.Count > 1 && n.Where == "a" && n.Select!.Value == 2 && n.Contains.Any(c => c.Count == 3)).ToJson();
+        var json = LinqNames.Select().Where(n => n.Count > 1 && n.Where == "a" && n.Select!.Value == 2 && n.Contains.Any(c => c.Count == 3)).ToJson();
         Assert.EndsWith(
             """where":{"and":[{"contains.some":{"count":3}},{"and":[{"count":{">":1},"where":"a"},{"select.value":2}]}]}}""",
             json, StringComparison.Ordinal);

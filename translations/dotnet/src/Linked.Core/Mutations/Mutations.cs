@@ -3,20 +3,23 @@ using System.Linq.Expressions;
 
 namespace Linked;
 
-/// <summary>Creates a node.</summary>
-public sealed class CreateQuery : TransactionalQuery
+/// <summary>Creates a node. The answer is the node, with its new id and the values that were given.</summary>
+/// <typeparam name="T">The shape, or <see cref="Row"/> for one known only when the program runs.</typeparam>
+public sealed class CreateQuery<T> : LinkedQuery<T>, ITransactional
 {
     private readonly WriteModel _model;
 
     private CreateQuery(WriteModel model) => _model = model;
 
-    private protected override string? TransactionId => _model.TransactionId;
+    string? ITransactional.TransactionId => _model.TransactionId;
+
+    internal override ShapeMetadata? Route => _model.Shape;
 
     /// <summary>Gives the new node an IRI of your choice. Without one, the store makes it.</summary>
-    public CreateQuery WithId(string id)
+    public CreateQuery<T> WithId(string id)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
-        return new(Open(_model) with { Data = _model.Data with { Id = id } });
+        return new(_model.Open() with { Data = _model.Data with { Id = id } });
     }
 
     /// <inheritdoc/>
@@ -26,43 +29,53 @@ public sealed class CreateQuery : TransactionalQuery
         return MutationEncoder.Write(_model);
     }
 
-    internal static CreateQuery Of(ShapeMetadata shape, LambdaExpression node)
+    internal static CreateQuery<T> Of(ShapeMetadata shape, LambdaExpression node)
     {
         ArgumentNullException.ThrowIfNull(node);
         return Of(shape, Translator.Data(node, shape));
     }
 
-    internal static CreateQuery Of(ShapeMetadata shape, DescriptionTerm data) =>
+    internal static CreateQuery<T> Of(ShapeMetadata shape, DescriptionTerm data) =>
         new(new WriteModel("create", shape, WriteData.Checked(shape, data)));
 
-    private protected override TransactionalQuery WithTransaction(string transactionId) =>
-        new CreateQuery(_model with { TransactionId = transactionId });
+    LinkedQuery ITransactional.WithTransaction(string id) => new CreateQuery<T>(_model with { TransactionId = id });
+
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        var node = await SendAsync(dataset, (d, json, token) => d.CreateQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        var id = AnswerReader.Id(node, Place.Answer);
+        return typeof(T) == typeof(Row)
+            ? new Row(node, _model.Shape, Place.Answer)
+            : NodePlan.Fill(node, id, Place.Answer, _model.Shape, mustHaveAll: false);
+    }
 }
 
-/// <summary>Changes nodes: one, those that meet a condition, or all.</summary>
+/// <summary>Changes nodes: one, those that meet a condition, or all. For several, a store does not answer which they were.</summary>
 /// <typeparam name="T">The shape.</typeparam>
-public sealed class UpdateQuery<T> : TransactionalQuery
+public sealed class UpdateQuery<T> : LinkedQuery, ITransactional
     where T : Shape
 {
     private readonly WriteModel _model;
 
     internal UpdateQuery(WriteModel model) => _model = model;
 
-    private protected override string? TransactionId => _model.TransactionId;
+    string? ITransactional.TransactionId => _model.TransactionId;
+
+    internal override ShapeMetadata? Route => _model.Shape;
 
     /// <summary>Changes one node.</summary>
-    public UpdateQuery<T> For(NodeId node)
+    public UpdateOneQuery For(NodeId node)
     {
         ArgumentNullException.ThrowIfNull(node);
         RequireNoTarget();
-        return new(Open(_model) with { Target = node.ToSubject(Iris.ResolveTarget) });
+        return new(_model.Open() with { Target = node.ToSubject(Iris.ResolveTarget) });
     }
 
     /// <summary>Changes every instance.</summary>
     public UpdateQuery<T> ForAll()
     {
         RequireNoTarget();
-        return new(Open(_model) with { All = true });
+        return new(_model.Open() with { All = true });
     }
 
     /// <summary>Changes the instances that meet a condition, and those given before.</summary>
@@ -72,7 +85,7 @@ public sealed class UpdateQuery<T> : TransactionalQuery
         var term = Translator.WriteCondition(condition, _model.Shape)
             ?? throw new QueryException("This condition holds for every node. To change them all, say so with ForAll().");
         RequireNoTarget(besides: _model.Where);
-        return new(Open(_model) with { Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
+        return new(_model.Open() with { Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
     }
 
     /// <inheritdoc/>
@@ -87,8 +100,13 @@ public sealed class UpdateQuery<T> : TransactionalQuery
         return MutationEncoder.Write(_model);
     }
 
-    private protected override TransactionalQuery WithTransaction(string transactionId) =>
-        new UpdateQuery<T>(_model with { TransactionId = transactionId });
+    LinkedQuery ITransactional.WithTransaction(string id) => new UpdateQuery<T>(_model with { TransactionId = id });
+
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        await SendAsync(dataset, (d, json, token) => d.UpdateQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        return null;
+    }
 
     // In core the last target replaces the others, so a condition written first would vanish and more nodes would change.
     private void RequireNoTarget(Term? besides = null)
@@ -100,71 +118,127 @@ public sealed class UpdateQuery<T> : TransactionalQuery
     }
 }
 
-/// <summary>Changes a node, or creates it when it does not exist.</summary>
-public sealed class UpsertQuery : TransactionalQuery
+/// <summary>Changes one node, or creates it. The answer has the values that were given, by their labels; a computed one is null.</summary>
+public sealed class UpdateOneQuery : LinkedQuery<Row>, ITransactional
+{
+    private readonly WriteModel _model;
+
+    internal UpdateOneQuery(WriteModel model) => _model = model;
+
+    string? ITransactional.TransactionId => _model.TransactionId;
+
+    internal override ShapeMetadata? Route => _model.Shape;
+
+    /// <inheritdoc/>
+    public override string ToJson()
+    {
+        Validation.Check(_model.Data, _model.Shape, isComplete: false);
+        return MutationEncoder.Write(_model);
+    }
+
+    LinkedQuery ITransactional.WithTransaction(string id) => new UpdateOneQuery(_model with { TransactionId = id });
+
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        var node = await SendAsync(dataset, (d, json, token) => d.UpdateQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        return new LabelsPlan(_model.Shape).Read(node, Place.Answer);
+    }
+}
+
+/// <summary>Changes a node, or creates it when it does not exist: say which with <see cref="For"/>.</summary>
+public sealed class UpsertQuery : LinkedQuery
 {
     private readonly WriteModel _model;
 
     internal UpsertQuery(WriteModel model) => _model = model;
 
-    private protected override string? TransactionId => _model.TransactionId;
-
     /// <summary>The node.</summary>
-    public UpsertQuery For(NodeId node)
+    public UpdateOneQuery For(NodeId node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return new(Open(_model) with { Target = node.ToSubject(Iris.ResolveTarget) });
+        return new(_model with { Target = node.ToSubject(Iris.ResolveTarget) });
     }
 
-    /// <inheritdoc/>
-    public override string ToJson()
-    {
-        if (_model.Target is null)
-        {
-            throw new QueryException("An upsert needs its node: For(node).");
-        }
+    /// <summary>Not complete yet.</summary>
+    /// <exception cref="QueryException">Always: an upsert needs its node.</exception>
+    public override string ToJson() => throw new QueryException("An upsert needs its node: For(node).");
 
-        Validation.Check(_model.Data, _model.Shape, isComplete: false);
-        return MutationEncoder.Write(_model);
-    }
-
-    private protected override TransactionalQuery WithTransaction(string transactionId) =>
-        new UpsertQuery(_model with { TransactionId = transactionId });
+    internal override Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken) => Task.FromException<object?>(new QueryException(
+        "An upsert needs its node: For(node)."));
 }
 
-/// <summary>Deletes nodes.</summary>
-public sealed class DeleteQuery : TransactionalQuery
+/// <summary>What was deleted.</summary>
+/// <param name="Deleted">The ids of the nodes.</param>
+/// <param name="Count">How many.</param>
+public sealed record DeleteResult(IReadOnlyList<string> Deleted, long Count);
+
+/// <summary>Deletes nodes by their ids.</summary>
+public sealed class DeleteQuery : LinkedQuery<DeleteResult>, ITransactional
 {
     private readonly DeleteModel _model;
 
     private DeleteQuery(DeleteModel model) => _model = model;
 
-    private protected override string? TransactionId => _model.TransactionId;
+    string? ITransactional.TransactionId => _model.TransactionId;
+
+    internal override ShapeMetadata? Route => _model.Shape;
+
+    internal override IReadOnlyList<string> Features => _model.Shape is null ? [QueryFeatures.ShapelessDelete] : [];
 
     /// <inheritdoc/>
     public override string ToJson() => MutationEncoder.Write(_model);
 
-    /// <param name="shape">Null for nodes of any type.</param>
+    /// <param name="shape">The root for nodes of any type.</param>
     /// <param name="nodes">At least one.</param>
-    internal static DeleteQuery OfNodes(ShapeMetadata? shape, NodeId[] nodes)
+    internal static DeleteQuery OfNodes(ShapeMetadata shape, IEnumerable<NodeId> nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        if (Array.IndexOf(nodes, null) >= 0)
+        var ids = nodes.ToArray();
+        if (Array.IndexOf(ids, null) >= 0)
         {
             throw new QueryException("Delete got a null in the place of a node.");
         }
 
-        return nodes.Length == 0
+        return ids.Length == 0
             ? throw new QueryException("Delete needs at least one node. To delete them all, use DeleteAll().")
-            : new(new DeleteModel(shape?.Type == typeof(Shape) ? null : shape) { Ids = [.. nodes.Select(n => n.ToTerm(Iris.ResolveTarget))] });
+            : new(new DeleteModel(shape.Type == typeof(Shape) ? null : shape) { Ids = [.. ids.Select(n => n.ToTerm(Iris.ResolveTarget))] });
     }
 
     /// <summary>The same delete, leaving the links of other nodes to these: they are written again right after.</summary>
     internal DeleteQuery KeepingIncoming() => new(_model with { KeepIncoming = true });
 
-    internal static DeleteQuery OfAll(ShapeMetadata shape) => new(new DeleteModel(WriteData.Writable(shape)) { All = true });
+    LinkedQuery ITransactional.WithTransaction(string id) => new DeleteQuery(_model with { TransactionId = id });
 
-    internal static DeleteQuery OfMatches(ShapeMetadata shape, LambdaExpression condition)
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        // Without a shape it would delete in every dataset, so it is sent only where one is meant.
+        dataset ??= _model.Shape is null ? LinkedStorage.RequireOnlyDataset("a delete without a shape") : null;
+        var answer = await SendAsync(dataset, (d, json, token) => d.DeleteQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        var deleted = AnswerReader.Field(answer, "deleted", Place.Answer);
+        var place = Place.Answer.Field("deleted");
+        return new DeleteResult(
+            [.. AnswerReader.Items(deleted, place).Select(node => AnswerReader.Id(node.Value, node.Place))],
+            (long)AnswerReader.Read(AnswerReader.Field(answer, "count", Place.Answer), typeof(long), Place.Answer.Field("count"))!);
+    }
+}
+
+/// <summary>Deletes the instances of a shape: all, or those that meet a condition. A store does not answer which they were.</summary>
+public sealed class DeleteManyQuery : LinkedQuery, ITransactional
+{
+    private readonly DeleteModel _model;
+
+    private DeleteManyQuery(DeleteModel model) => _model = model;
+
+    string? ITransactional.TransactionId => _model.TransactionId;
+
+    internal override ShapeMetadata? Route => _model.Shape;
+
+    /// <inheritdoc/>
+    public override string ToJson() => MutationEncoder.Write(_model);
+
+    internal static DeleteManyQuery OfAll(ShapeMetadata shape) => new(new DeleteModel(WriteData.Writable(shape)) { All = true });
+
+    internal static DeleteManyQuery OfMatches(ShapeMetadata shape, LambdaExpression condition)
     {
         ArgumentNullException.ThrowIfNull(condition);
         return new(new DeleteModel(WriteData.Writable(shape))
@@ -174,8 +248,13 @@ public sealed class DeleteQuery : TransactionalQuery
         });
     }
 
-    private protected override TransactionalQuery WithTransaction(string transactionId) =>
-        new DeleteQuery(_model with { TransactionId = transactionId });
+    LinkedQuery ITransactional.WithTransaction(string id) => new DeleteManyQuery(_model with { TransactionId = id });
+
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        await SendAsync(dataset, (d, json, token) => d.DeleteQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        return null;
+    }
 }
 
 /// <summary>The data of creates, updates and upserts.</summary>
@@ -210,7 +289,7 @@ internal static class WriteData
     public static DescriptionTerm Checked(ShapeMetadata shape, DescriptionTerm data) =>
         Writable(shape) == (data.Shape ?? shape)
             ? data with { Shape = shape }
-            : throw new QueryException($"The data is a {data.Shape!.Name}, but this is a query on {shape.Name}. Use Linked<{data.Shape.Type.Name}>.");
+            : throw new QueryException($"The data is a {data.Shape!.Name}, but this is a query on {shape.Name}. Use {data.Shape.Type.Name}.Create or {data.Shape.Type.Name}.Update.");
 
     public static ShapeMetadata Writable(ShapeMetadata shape) =>
         typeof(NamedGraph).IsAssignableFrom(shape.Type)

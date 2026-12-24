@@ -40,7 +40,7 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | select.combinations | done | the methods above, in any order | 17 | `SelectCases` |
 | select.list-refusals | done | a.Keywords is selected whole · anything else is refused | 6 | `SelectCases` |
 | transactions | done | `InTransaction("t-1")` | 8 | `SelectCases` |
-| where.equals | done | `p.Name == "Moa"` · `p.BestFriend == Node.Ref("ex:jinx")` | 21 + 1 | `WhereCases` |
+| where.equals | done | `p.Name == "Moa"` · `p.BestFriend == Node.Ref("ex:jinx")` | 22 | `WhereCases` |
 | where.implicit-some | done | `p.Friends.Each().Name == "Moa"` · `p.NickNames.Contains("Mo")` | 7 | `WhereCases` |
 | where.compare | done | `p.BirthDate >= date` · `p.Name.CompareTo("M") > 0` | 21 | `WhereCases` |
 | where.one-of | done | `names.Contains(p.Name)` · `Expr.NotOneOf(p.Name, "Moa", "Jinx")` | 15 | `WhereCases` |

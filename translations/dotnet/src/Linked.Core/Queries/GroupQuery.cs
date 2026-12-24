@@ -29,11 +29,6 @@ public sealed class GroupQuery<TKey, T>
             throw new QueryException("GroupBy cannot follow OrderBy: sort the groups, after GroupBy.");
         }
 
-        if (!model.Preloads.IsEmpty)
-        {
-            throw new QueryException("GroupBy cannot follow Preload: a row holds keys and aggregates only.");
-        }
-
         if (Terms.Contains(model.Where, Terms.IsAggregate))
         {
             throw new QueryException("The condition before GroupBy cannot hold an aggregate. Filter the groups after it: .Where(g => g.Count() > 1).");
@@ -78,7 +73,7 @@ public sealed class GroupQuery<TKey, T>
     public GroupedQuery<TRow> Select<TRow>(Expression<Func<IGrouping<TKey, T>, TRow>> row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        var fields = Translator.Fields(row, _group);
+        var (fields, plan) = Translator.Fields(row, _group);
         if (fields.IsEmpty || fields.Any(f => f.Name is null))
         {
             throw new QueryException($"`{Local.Show(row.Body)}` is no row: name its fields, new {{ Hobby = g.Key, Count = g.Count() }}.");
@@ -96,7 +91,7 @@ public sealed class GroupQuery<TKey, T>
 
         fields = [.. fields.Select(f => keys.Contains(f.Name!) ? f with { Value = Rows.AsKey(f.Value) } : f)];
         var model = _model with { Fields = fields, Grouping = new Grouping(keys) };
-        var grouped = new GroupedQuery<TRow>(model);
+        var grouped = new GroupedQuery<TRow>(model, plan);
         grouped = _having is null ? grouped : grouped.Having(_having);
         return _order.IsEmpty ? grouped : grouped.Order(_order);
     }
@@ -113,13 +108,18 @@ public sealed class GroupQuery<TKey, T>
 
 /// <summary>Reads one row per group.</summary>
 /// <typeparam name="TRow">The row.</typeparam>
-public sealed class GroupedQuery<TRow> : TransactionalQuery
+public sealed class GroupedQuery<TRow> : LinkedQuery<IReadOnlyList<TRow>>, ITransactional
 {
     private readonly SelectModel _model;
+    private readonly RowPlan _plan;
 
-    internal GroupedQuery(SelectModel model) => _model = model;
+    internal GroupedQuery(SelectModel model, RowPlan plan) => (_model, _plan) = (model, plan);
 
-    private protected override string? TransactionId => _model.TransactionId;
+    string? ITransactional.TransactionId => _model.TransactionId;
+
+    internal override ShapeMetadata Route => _model.Shape;
+
+    internal override IReadOnlyList<string> Features => QueryEncoder.Features(_model);
 
     private RowTerm Row => new([.. _model.Fields!.Value.Select(f => (f.Name!, f.Value))]);
 
@@ -146,14 +146,14 @@ public sealed class GroupedQuery<TRow> : TransactionalQuery
     public GroupedQuery<TRow> Take(int count)
     {
         var (offset, limit) = Paging.Take(_model.Offset, _model.Limit, Paging.Check(count));
-        return new(Open(_model) with { Offset = offset, Limit = limit });
+        return new(_model.Open() with { Offset = offset, Limit = limit }, _plan);
     }
 
     /// <summary>Skips this many rows.</summary>
     public GroupedQuery<TRow> Skip(int count)
     {
         var (offset, limit) = Paging.Skip(_model.Offset, _model.Limit, Paging.Check(count));
-        return new(Open(_model) with { Offset = offset, Limit = limit });
+        return new(_model.Open() with { Offset = offset, Limit = limit }, _plan);
     }
 
     /// <inheritdoc/>
@@ -163,14 +163,19 @@ public sealed class GroupedQuery<TRow> : TransactionalQuery
     {
         Rows.CheckCondition(condition, _model.Fields!.Value);
         var having = _model.Grouping!.Having is { } before ? Terms.And(before, condition) : condition;
-        return new(Open(_model) with { Grouping = _model.Grouping with { Having = having } });
+        return new(_model.Open() with { Grouping = _model.Grouping with { Having = having } }, _plan);
     }
 
     internal GroupedQuery<TRow> Order(IEnumerable<SortKey> keys) =>
-        new(Open(_model) with { Grouping = _model.Grouping! with { Order = [.. keys.Select(Named)] } });
+        new(_model.Open() with { Grouping = _model.Grouping! with { Order = [.. keys.Select(Named)] } }, _plan);
 
-    private protected override TransactionalQuery WithTransaction(string transactionId) =>
-        new GroupedQuery<TRow>(_model with { TransactionId = transactionId });
+    LinkedQuery ITransactional.WithTransaction(string id) => new GroupedQuery<TRow>(_model with { TransactionId = id }, _plan);
+
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        var answer = await SendAsync(dataset, (d, json, token) => d.ReadQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        return AnswerReader.Items(answer, Place.Answer).Select(row => (TRow)_plan.Read(row.Value, row.Place)!).ToList();
+    }
 
     private SortKey Key(LambdaExpression field, bool descending)
     {
@@ -179,7 +184,7 @@ public sealed class GroupedQuery<TRow> : TransactionalQuery
     }
 
     private GroupedQuery<TRow> ThenOrder(SortKey key) =>
-        new(Open(_model) with { Grouping = _model.Grouping! with { Order = _model.Grouping.Order.Add(Named(key)) } });
+        new(_model.Open() with { Grouping = _model.Grouping! with { Order = _model.Grouping.Order.Add(Named(key)) } }, _plan);
 
     private (string Field, bool Descending) Named(SortKey key) =>
         (_model.Fields!.Value.FirstOrDefault(f => Rows.Same(f.Value, key.Value))?.Name

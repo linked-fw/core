@@ -15,13 +15,13 @@ internal static class QueryEncoder
             w.Key("v").String(Wire.Version).Key("shape").String(model.Shape.Id);
             if (requires.Length > 0)
             {
-                Requirements(w, grouping is null ? requires : requires.Insert(0, "groupBy"));
+                Requirements(w, grouping is null ? requires : requires.Insert(0, QueryFeatures.GroupBy));
             }
 
-            if (model.Fields is not null || !model.Preloads.IsEmpty)
+            if (model.Fields is { } fields)
             {
                 w.Key("fields");
-                Fields(w, (model.Fields ?? []).AddRange(model.Preloads), model.Shape);
+                Fields(w, fields, model.Shape);
             }
 
             Paging(w, model.Limit, model.Offset);
@@ -43,7 +43,7 @@ internal static class QueryEncoder
                 // Without min or max, op and requires come after the select instead of at its front (SPEC section 11).
                 if (requires.IsEmpty)
                 {
-                    Requirements(w, ["groupBy"]);
+                    Requirements(w, [QueryFeatures.GroupBy]);
                 }
 
                 Groups(w, grouping, model.Shape);
@@ -52,6 +52,10 @@ internal static class QueryEncoder
             Transaction(w, model.TransactionId);
         }).ToString();
     }
+
+    /// <summary>The features a dataset must have to answer the query, whichever operation it becomes.</summary>
+    public static IReadOnlyList<string> Features(SelectModel model) =>
+        model.Grouping is null ? Requires(model) : Requires(model).Insert(0, QueryFeatures.GroupBy);
 
     public static string Count(SelectModel model) => Aggregate("count", model.Shape, model);
 

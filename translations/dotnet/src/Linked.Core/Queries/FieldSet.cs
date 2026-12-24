@@ -5,9 +5,9 @@ namespace Linked;
 
 /// <summary>
 /// Fields of a shape, apart from any query: to share between queries, to load with
-/// <see cref="NodeExtensions.PreloadFor{T}(T, IFieldSource)"/>, or to put together when the program runs.
+/// <see cref="NodeExtensions.PreloadFor{T, TRow}(T, IFieldSource{TRow})"/>, or to put together when the program runs.
 /// </summary>
-public sealed class FieldSet : IFieldSource
+public sealed class FieldSet : IFieldSource<Row>
 {
     private FieldSet(ShapeMetadata shape, ImmutableArray<Field> fields) => (Shape, Fields) = (shape, fields);
 
@@ -19,9 +19,11 @@ public sealed class FieldSet : IFieldSource
 
     ShapeMetadata IFieldSource.FieldShape => Shape;
 
-    ImmutableArray<Field> IFieldSource.SelectedFields => Fields;
+    Selection IFieldSource.Selected => new(Fields, new LabelsPlan(Shape));
 
     internal ImmutableArray<Field> Fields { get; }
+
+    internal static FieldSet Of(ShapeMetadata shape, ImmutableArray<Field> fields) => new(shape, fields);
 
     /// <summary>Fields by label or dotted path.</summary>
     public static FieldSet For<T>(params string[] labels)
@@ -33,7 +35,7 @@ public sealed class FieldSet : IFieldSource
     {
         ArgumentNullException.ThrowIfNull(fields);
         var shape = Shapes.Get<T>();
-        return new(shape, Translator.Fields(fields, shape));
+        return new(shape, Translator.Fields(fields, shape).Fields);
     }
 
     /// <summary>Fields of a shape known by its IRI.</summary>

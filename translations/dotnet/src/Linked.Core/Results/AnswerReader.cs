@@ -1,0 +1,230 @@
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+
+namespace Linked;
+
+/// <summary>
+/// Turns the JSON values of an answer into C# values. An answer comes from another machine: whatever does not fit is an
+/// <see cref="AnswerException"/> that names the field, never another value and never another kind of exception.
+/// </summary>
+internal static class AnswerReader
+{
+    /// <summary>Queries nest a few levels; what is deeper is no answer to one.</summary>
+    private const int MaxDepth = 256;
+
+    private static readonly ConcurrentDictionary<Type, IReadOnlyDictionary<string, object>> EnumMembers = new();
+
+    /// <summary>Parses an answer. An empty text is no answer, and gives an element of the kind Undefined.</summary>
+    public static JsonElement Parse(ReadOnlyMemory<byte> json)
+    {
+        if (json.Span.Trim(" \t\r\n"u8).IsEmpty)
+        {
+            return default;
+        }
+
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = MaxDepth });
+        return document.RootElement.Clone();
+    }
+
+    /// <summary>The members of an answer that must be a list. A store may also answer nothing, or null.</summary>
+    public static IEnumerable<(JsonElement Value, Place Place)> Items(JsonElement answer, Place place) => answer.ValueKind switch
+    {
+        JsonValueKind.Array => answer.EnumerateArray().Select((item, i) => (item, place.Item(i))),
+        JsonValueKind.Null or JsonValueKind.Undefined => [],
+        _ => throw place.Wrong($"is {Kind(answer)}, not a list."),
+    };
+
+    public static string Id(JsonElement row, Place place) =>
+        row.ValueKind != JsonValueKind.Object ? throw place.Wrong($"is {Kind(row)}, not a node.")
+        : row.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? Text(id, place.Field("id"))
+        : throw place.Wrong("has no \"id\".");
+
+    /// <summary>A field of a row. One that is not there has no value.</summary>
+    public static JsonElement Field(JsonElement row, string name, Place place) =>
+        row.ValueKind != JsonValueKind.Object ? throw place.Wrong($"is {Kind(row)}, not a row.")
+        : row.TryGetProperty(name, out var value) ? value : default;
+
+    /// <summary>Reads one value, or a list of them, as a C# type.</summary>
+    public static object? Read(JsonElement value, Type type, Place place)
+    {
+        if (ValueType.SetElement(type) is { } element && type != typeof(Row))
+        {
+            var items = value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? []
+                : value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select((item, i) => Single(item, element, place.Item(i)))
+                : throw place.Wrong($"is {Kind(value)}, not a list.");
+            return Collect(items, type, element, place);
+        }
+
+        return Single(value, type, place);
+    }
+
+    /// <summary>Makes a list of the type the row wants.</summary>
+    public static object Collect(IEnumerable<object?> items, Type type, Type element, Place place)
+    {
+        var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(element))!;
+        foreach (var item in items)
+        {
+            list.Add(item);
+        }
+
+        if (type.IsInstanceOfType(list))
+        {
+            return list;
+        }
+
+        if (type.IsArray)
+        {
+            var array = Array.CreateInstance(element, list.Count);
+            list.CopyTo(array, 0);
+            return array;
+        }
+
+        var constructor = type.GetConstructor([typeof(IEnumerable<>).MakeGenericType(element)]) ?? type.GetConstructor([list.GetType()]);
+        return constructor?.Invoke([list]) ?? throw new QueryException($"{place} cannot be read as {type.Name}: use IReadOnlyList<{element.Name}>.");
+    }
+
+    /// <summary>Makes a node of a shape class that has only its id.</summary>
+    public static Shape Reference(string id, Type type)
+    {
+        var node = type == typeof(Shape) ? new UntypedNode() : (Shape)RuntimeHelpers.GetUninitializedObject(type);
+        node.Id = id;
+        node.IsReference = true;
+        return node;
+    }
+
+    public static string Text(JsonElement value, Place place)
+    {
+        try
+        {
+            return value.GetString()!;
+        }
+        catch (InvalidOperationException)
+        {
+            // Half a surrogate pair, written as an escape.
+            throw place.Wrong("is no valid text.");
+        }
+    }
+
+    public static string Kind(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Object => "an object",
+        JsonValueKind.Array => "a list",
+        JsonValueKind.String => "a text",
+        JsonValueKind.Number => "a number",
+        JsonValueKind.True or JsonValueKind.False => "a boolean",
+        _ => "null",
+    };
+
+    private static object? Single(JsonElement value, Type type, Place place)
+    {
+        var target = Nullable.GetUnderlyingType(type) ?? type;
+        if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return !type.IsValueType || target != type
+                ? null
+                : throw place.Wrong($"has no value, and {type.Name} has no room for that. Read it as {type.Name}?, or give it a value: x ?? 0.");
+        }
+
+        if (target == typeof(Row))
+        {
+            Id(value, place);
+            return new Row(value, null, place);
+        }
+
+        if (typeof(Shape).IsAssignableFrom(target))
+        {
+            return Reference(Id(value, place), target);
+        }
+
+        if (Moment(value) is { } moment)
+        {
+            value = moment;
+        }
+        else if (target == typeof(string) && value.ValueKind == JsonValueKind.Object)
+        {
+            // p.BestFriend.Id
+            return Id(value, place);
+        }
+
+        if (target == typeof(object))
+        {
+            return Natural(value, place);
+        }
+
+        return Number(value, target) ?? value.ValueKind switch
+        {
+            JsonValueKind.True or JsonValueKind.False when target == typeof(bool) => value.GetBoolean(),
+            JsonValueKind.String => FromText(Text(value, place), target),
+            _ => null,
+        } ?? throw place.Wrong($"is {Kind(value)}, which is no {target.Name}.");
+    }
+
+    /// <summary>The text of a date: a data server writes one as <c>{"__dt": "2024-02-29T00:00:00.000Z"}</c>.</summary>
+    private static JsonElement? Moment(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty("__dt", out var text) && text.ValueKind == JsonValueKind.String ? text : null;
+
+    /// <summary>A value whose type nobody has said.</summary>
+    public static object? Natural(JsonElement value, Place place) => value.ValueKind switch
+    {
+        JsonValueKind.Object when Moment(value) is { } moment => Single(moment, typeof(DateTimeOffset), place),
+        JsonValueKind.Null or JsonValueKind.Undefined => null,
+        JsonValueKind.String => Text(value, place),
+        JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
+        JsonValueKind.Number => value.TryGetInt64(out var whole) ? whole : value.GetDouble(),
+        JsonValueKind.Array => value.EnumerateArray().Select((item, i) => Natural(item, place.Item(i))).ToList(),
+        _ => value.EnumerateObject().Skip(1).Any() ? new Row(value, null, place) : Reference(Id(value, place), typeof(Shape)),
+    };
+
+    private static object? Number(JsonElement value, Type target)
+    {
+        if (value.ValueKind != JsonValueKind.Number)
+        {
+            return null;
+        }
+
+        switch (Type.GetTypeCode(target))
+        {
+            case TypeCode.Double:
+                return value.TryGetDouble(out var number) && double.IsFinite(number) ? number : null;
+            case TypeCode.Single:
+                return value.TryGetSingle(out var small) && float.IsFinite(small) ? small : null;
+            case TypeCode.Decimal:
+                return value.TryGetDecimal(out var exact) ? exact : null;
+            case >= TypeCode.SByte and <= TypeCode.UInt64 when !target.IsEnum && value.TryGetDecimal(out var whole) && decimal.IsInteger(whole):
+                try
+                {
+                    return Convert.ChangeType(whole, target, CultureInfo.InvariantCulture);
+                }
+                catch (OverflowException)
+                {
+                    return null;
+                }
+
+            default:
+                return null;
+        }
+    }
+
+    private static object? FromText(string text, Type target)
+    {
+        const DateTimeStyles utc = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
+        return target == typeof(string) ? text
+            : target.IsEnum ? EnumMembers.GetOrAdd(target, MembersOf).GetValueOrDefault(text)
+            : target == typeof(char) ? text.Length == 1 ? text[0] : null
+            : target == typeof(DateTimeOffset) ? DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, utc, out var moment) ? moment : null
+            : target == typeof(DateTime) ? DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, utc, out var date) ? date.UtcDateTime : null
+            : target == typeof(DateOnly) ? DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day
+                // Core gives an xsd:date as the moment the day starts, in UTC.
+                : DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, utc, out var start) ? DateOnly.FromDateTime(start.UtcDateTime) : null
+            : target == typeof(TimeOnly) ? TimeOnly.TryParse(text, CultureInfo.InvariantCulture, out var time) ? time : null
+            : null;
+    }
+
+    private static Dictionary<string, object> MembersOf(Type type) =>
+        Enum.GetNames(type).DistinctBy(name => ShapeReader.EnumText(type, name))
+            .ToDictionary(name => ShapeReader.EnumText(type, name), name => Enum.Parse(type, name), StringComparer.Ordinal);
+}

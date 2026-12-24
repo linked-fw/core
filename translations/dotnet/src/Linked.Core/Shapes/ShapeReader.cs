@@ -3,13 +3,14 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text.Json;
+using Linked.Ontologies;
 
 namespace Linked;
 
 /// <summary>Reads the metadata of a shape from its class.</summary>
 internal static class ShapeReader
 {
-    private const string RdfsLabel = "http://www.w3.org/2000/01/rdf-schema#label";
+    private const string RdfsLabel = Rdfs.label;
 
     public static ShapeMetadata Read(ShapeIdentity identity)
     {
@@ -92,7 +93,7 @@ internal static class ShapeReader
         },
         new PropertyMetadata
         {
-            Id = identity.Id + ".type", Label = "type", Path = PropertyPath.Parse(Iris.RdfType), NodeKind = NodeKind.Iri, ValueShapeType = typeof(Shape),
+            Id = identity.Id + ".type", Label = "type", Path = PropertyPath.Parse(Rdf.type), NodeKind = NodeKind.Iri, ValueShapeType = typeof(Shape),
         },
     ]);
 
@@ -309,7 +310,7 @@ internal sealed class PropertyReader(
                 return new NodeId(text[Node.Iri.Length..], isReference: true);
             case string iri when type.IsRelation:
                 return new NodeId(iri, isReference: true);
-            case string text when type.Datatype is Xsd.Date or Xsd.DateTime:
+            case string text when type.Datatype is Xsd.date or Xsd.dateTime:
                 return option != "DefaultValue"
                     ? throw new ShapeException($"{Name} holds dates, and {option} cannot name one: it would be compared as text, which no date equals.")
                     : DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
@@ -363,16 +364,16 @@ internal sealed record ValueType(Type Element, bool IsMany, bool IsNullable)
     public string? Datatype => Type.GetTypeCode(Element) switch
     {
         _ when Element.IsEnum => null,
-        TypeCode.Boolean => Xsd.Boolean,
-        TypeCode.Int64 => Xsd.Long,
-        TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 => Xsd.Integer,
-        TypeCode.Decimal => Xsd.Decimal,
-        TypeCode.Double => Xsd.Double,
-        TypeCode.Single => Xsd.Float,
-        TypeCode.DateTime => Xsd.DateTime,
-        _ when Element == typeof(DateTimeOffset) => Xsd.DateTime,
-        _ when Element == typeof(DateOnly) => Xsd.Date,
-        _ when Element == typeof(TimeOnly) => Xsd.Time,
+        TypeCode.Boolean => Xsd.boolean,
+        TypeCode.Int64 => Xsd.long_,
+        TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32 => Xsd.integer,
+        TypeCode.Decimal => Xsd.decimal_,
+        TypeCode.Double => Xsd.double_,
+        TypeCode.Single => Xsd.float_,
+        TypeCode.DateTime => Xsd.dateTime,
+        _ when Element == typeof(DateTimeOffset) => Xsd.dateTime,
+        _ when Element == typeof(DateOnly) => Xsd.date,
+        _ when Element == typeof(TimeOnly) => Xsd.time,
         _ => null,
     };
 

@@ -14,21 +14,23 @@ public class CompilerTests
     }
 
     [Theory]
-    [InlineData("Linked<Person>.Where(p => p.Friends.Any(f => f.Name == \"Moa\")).Select(p => p.Name)")]
-    [InlineData("Linked<Person>.Upsert(p => new Person { Name = \"Moa\" }).For(\"ex:p1\")")]
+    [InlineData("Person.Select().Where(p => p.Friends.Any(f => f.Name == \"Moa\")).Select(p => p.Name)")]
+    [InlineData("Person.Upsert(p => new Person { Name = \"Moa\" }).For(\"ex:p1\")")]
     [InlineData("(TermsQuery)Triples.ToNodes(\"ex:a\")")]
     public void And_accepts_what_is_right(string code) => Assert.Empty(Errors(code));
 
     [Theory]
-    [InlineData("Linked<Person>.Where(p => p.Nmae == \"Moa\")", "CS1061")]
-    [InlineData("Linked<Person>.Where(p => p.BirthDate == \"today\")", "CS0019")]
-    [InlineData("Linked<Person>.Create(() => new Person { Name = 3 })", "CS0029")]
-    [InlineData("Linked<Person>.Create(() => new Person { BestFriend = new Topic() })", "CS0029")]
-    [InlineData("Linked<Person>.All.GroupBy(p => p.Hobby).Select(g => new { g.Hobby })", "CS1061")]
-    [InlineData("Linked<Person>.All.Count > 3", "CS0019")]
-    [InlineData("Linked<Person>.Where(p => p.Name == \"Moa\") ? 1 : 0", "CS0029")]
-    [InlineData("Linked<Person>.All.First()", "CS1061")]
-    [InlineData("new List<object>(Linked<Person>.All)", "CS1503")]
+    [InlineData("Person.Select().Where(p => p.Nmae == \"Moa\")", "CS1061")]
+    [InlineData("Person.Select().Where(p => p.BirthDate == \"today\")", "CS0019")]
+    [InlineData("Person.Create(() => new Person { Name = 3 })", "CS0029")]
+    [InlineData("Person.Create(() => new Person { BestFriend = new Topic() })", "CS0029")]
+    [InlineData("Person.Select().GroupBy(p => p.Hobby).Select(g => new { g.Hobby })", "CS1061")]
+    [InlineData("Person.Select().Count > 3", "CS0019")]
+    [InlineData("Person.Select().Where(p => p.Name == \"Moa\") ? 1 : 0", "CS0029")]
+    [InlineData("Person.Update(p => new Person { Name = \"Moa\" }).For(\"ex:p1\").Where(p => p.Name == \"Moa\")", "CS1061")]
+    [InlineData("Person.Update(p => new Person { Name = \"Moa\" }).For(\"ex:p1\").For(\"ex:p2\")", "CS1061")]
+    [InlineData("Person.Select().First()", "CS1061")]
+    [InlineData("new List<object>(Person.Select())", "CS1503")]
     public void Mistakes_with_names_and_types_do_not_compile(string code, string error) => Assert.Contains(error, Errors(code));
 
     private static IEnumerable<string> Errors(string expression)

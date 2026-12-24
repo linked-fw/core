@@ -13,6 +13,12 @@ internal sealed partial class Translator
             throw Unsupported(binary, EnumHasNoOrder);
         }
 
+        if (binary.Method?.DeclaringType == typeof(Shape) && Local.IsLocal(right, _scope) && Local.Evaluate(right) is string iri)
+        {
+            // p.Status == Notes.Published
+            Iris.RequireAbsolute(iri, "A text a node is compared with");
+        }
+
         // a.CompareTo(b) > 0 and string.Compare(a, b) > 0 are how C# orders strings.
         if (ComparedStrings(left) is { } pair && Local.IsLocal(right, _scope) && Local.Evaluate(right) is 0)
         {

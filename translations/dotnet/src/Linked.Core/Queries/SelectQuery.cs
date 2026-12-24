@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Linq.Expressions;
+using System.Text.Json;
+using Linked.Ontologies;
 
 namespace Linked;
 
@@ -8,73 +10,48 @@ namespace Linked;
 /// the selection.
 /// </summary>
 /// <typeparam name="T">The shape.</typeparam>
-public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
+/// <typeparam name="TRow">What one instance becomes.</typeparam>
+/// <typeparam name="TResult">The answer: a list of rows, or one.</typeparam>
+/// <typeparam name="TSelf">The kind of query.</typeparam>
+public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>, IFieldSource<TRow>, ITransactional
     where T : Shape
+    where TSelf : ShapeQuery<T, TRow, TResult, TSelf>
 {
-    private readonly SelectModel _model;
+    private protected ShapeQuery(SelectModel model, RowPlan plan) => (Model, Plan) = (model, plan);
 
-    internal SelectQuery(SelectModel model) => _model = model;
+    ShapeMetadata IFieldSource.FieldShape => Model.Shape;
 
-    ShapeMetadata IFieldSource.FieldShape => _model.Shape;
+    Selection IFieldSource.Selected => new(Model.Fields ?? [], Plan);
 
-    ImmutableArray<Field> IFieldSource.SelectedFields => (_model.Fields ?? []).AddRange(_model.Preloads);
+    string? ITransactional.TransactionId => Model.TransactionId;
 
-    private protected override string? TransactionId => _model.TransactionId;
+    internal override ShapeMetadata Route => Model.Shape;
 
-    /// <summary>Selects fields, instead of those selected before: one value, an array of values, or <c>new { … }</c> to name them.</summary>
-    public SelectQuery<T> Select(Expression<Func<T, object?>> fields)
-    {
-        ArgumentNullException.ThrowIfNull(fields);
-        return With(Open(_model) with { Fields = Translator.Fields(fields, _model.Shape) });
-    }
+    internal override IReadOnlyList<string> Features => QueryEncoder.Features(Model);
 
-    /// <summary>Selects fields by label or dotted path.</summary>
-    public SelectQuery<T> Select(params string[] labels)
-    {
-        ArgumentNullException.ThrowIfNull(labels);
-        return With(Open(_model) with { Fields = [.. labels.Select(label => new Field(Selections.Path(_model.Shape, label)))] });
-    }
+    internal override bool IsAnswered => Model.IsAboutNobody;
 
-    /// <summary>Selects the fields of a field set.</summary>
-    public SelectQuery<T> Select(FieldSet fields)
-    {
-        ArgumentNullException.ThrowIfNull(fields);
-        return _model.Shape.IsOrExtends(fields.Shape)
-            ? With(Open(_model) with { Fields = fields.Fields })
-            : throw new QueryException($"The field set belongs to {fields.Shape.Name}, not to {_model.Shape.Name}.");
-    }
+    private protected SelectModel Model { get; }
 
-    /// <summary>Selects every property of the shape.</summary>
-    public SelectQuery<T> SelectAll() => With(Open(_model) with { Fields = Selections.All(_model.Shape) });
-
-    /// <summary>Selects what a component needs of a related node, after the other fields.</summary>
-    /// <param name="relation">The relation, such as <c>p =&gt; p.BestFriend</c>.</param>
-    /// <param name="component">The query or field set of the component.</param>
-    public SelectQuery<T> Preload(Expression<Func<T, object?>> relation, IFieldSource component)
-    {
-        ArgumentNullException.ThrowIfNull(relation);
-        ArgumentNullException.ThrowIfNull(component);
-        var path = Translator.Value(relation, new PathTerm(_model.Shape));
-        return With(Open(_model) with { Preloads = _model.Preloads.Add(new Field(Selections.Preload(path, component))) });
-    }
+    private protected RowPlan Plan { get; }
 
     /// <summary>Keeps the instances that meet a condition, and those given before.</summary>
-    public SelectQuery<T> Where(Expression<Func<T, bool>> condition)
+    public TSelf Where(Expression<Func<T, bool>> condition)
     {
         ArgumentNullException.ThrowIfNull(condition);
-        var term = Translator.Condition(condition, _model.Shape);
-        return With(Open(_model) with { Where = _model.Where is null ? term : term is null ? _model.Where : Terms.And(_model.Where, term) });
+        var term = Translator.Condition(condition, Model.Shape);
+        return With(Model.Open() with { Where = Model.Where is null ? term : term is null ? Model.Where : Terms.And(Model.Where, term) });
     }
 
     /// <summary>Leaves out the instances of another shape.</summary>
-    public SelectQuery<T> Minus<TOther>()
+    public TSelf Minus<TOther>()
         where TOther : Shape => Exclude(new Exclusion(Shape: Shapes.Get<TOther>()));
 
     /// <summary>Leaves out the instances that meet a condition.</summary>
-    public SelectQuery<T> Minus(Expression<Func<T, bool>> condition)
+    public TSelf Minus(Expression<Func<T, bool>> condition)
     {
         ArgumentNullException.ThrowIfNull(condition);
-        return Exclude(new Exclusion(Where: Translator.Condition(condition, _model.Shape)
+        return Exclude(new Exclusion(Where: Translator.Condition(condition, Model.Shape)
             ?? throw new QueryException("Minus needs a condition that some nodes do not meet.")));
     }
 
@@ -82,69 +59,69 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     /// Leaves out the instances that have a value for a property, or for each of several:
     /// <c>MinusHaving(p =&gt; new object?[] { p.Hobby, p.BestFriend })</c>.
     /// </summary>
-    public SelectQuery<T> MinusHaving(Expression<Func<T, object?>> properties)
+    public TSelf MinusHaving(Expression<Func<T, object?>> properties)
     {
         ArgumentNullException.ThrowIfNull(properties);
-        var fields = Translator.Fields(properties, _model.Shape);
+        var (fields, _) = Translator.Fields(properties, Model.Shape);
         return fields.All(f => f is { Name: null, Value: PathTerm { Filter: null } })
             ? Exclude(new Exclusion(Having: [.. fields.Select(f => (PathTerm)f.Value)]))
             : throw new QueryException("MinusHaving takes properties, not computed or filtered ones. For a condition, use Minus.");
     }
 
     /// <summary>Sorts by a value, instead of the sorting given before.</summary>
-    public SelectQuery<T> OrderBy<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: false, isFirst: true);
+    public TSelf OrderBy<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: false, isFirst: true);
 
     /// <summary>Sorts by a value, highest first, instead of the sorting given before.</summary>
-    public SelectQuery<T> OrderByDescending<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: true, isFirst: true);
+    public TSelf OrderByDescending<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: true, isFirst: true);
 
     /// <summary>Sorts equal instances by another value, ascending.</summary>
-    public SelectQuery<T> ThenBy<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: false, isFirst: false);
+    public TSelf ThenBy<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: false, isFirst: false);
 
     /// <summary>Sorts equal instances by another value, descending.</summary>
-    public SelectQuery<T> ThenByDescending<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: true, isFirst: false);
+    public TSelf ThenByDescending<TKey>(Expression<Func<T, TKey>> key) => Sort(key, descending: true, isFirst: false);
 
     /// <summary>Reads at most this many.</summary>
-    public SelectQuery<T> Take(int count)
+    public TSelf Take(int count)
     {
         // The limit of One is not a page to stay within: the answer is one node anyway.
-        var page = _model is { One: true, Subject: null, NullSubject: false } ? null : _model.Limit;
-        var (offset, limit) = Paging.Take(_model.Offset, page, Paging.Check(count));
-        return With(Open(_model) with { Offset = offset, Limit = limit });
+        var page = Model is { One: true, Subject: null, NullSubject: false } ? null : Model.Limit;
+        var (offset, limit) = Paging.Take(Model.Offset, page, Paging.Check(count));
+        return With(Model.Open() with { Offset = offset, Limit = limit });
     }
 
     /// <summary>Skips this many.</summary>
-    public SelectQuery<T> Skip(int count)
+    public TSelf Skip(int count)
     {
-        var (offset, limit) = Paging.Skip(_model.Offset, _model.Limit, Paging.Check(count));
-        return With(Open(_model) with { Offset = offset, Limit = limit });
+        var (offset, limit) = Paging.Skip(Model.Offset, Model.Limit, Paging.Check(count));
+        return With(Model.Open() with { Offset = offset, Limit = limit });
     }
 
-    /// <summary>Reads one instance: the answer is a node, not a list.</summary>
-    public SelectQuery<T> One() => With(Open(_model) with { Limit = 1, One = true });
+    /// <summary>Reads the first instance: the answer is one row, or null when there is none.</summary>
+    public OneQuery<T, TRow> One() => new(Model.Open() with { Limit = 1, One = true }, Plan);
 
-    /// <summary>Reads one node. For <c>null</c> the answer is nothing.</summary>
+    /// <summary>Reads one node: the answer is its row, or null when there is no such node. For <c>null</c> the answer is null.</summary>
     /// <param name="node">Its IRI, a prefixed name, a reference, or a context.</param>
-    public SelectQuery<T> For(NodeId? node)
+    public OneQuery<T, TRow> For(NodeId? node)
     {
         var subject = node?.ToSubject(Iris.Resolve);
 
         // Only a context without a value takes an earlier For(null) back (SPEC section 7).
-        var isNobody = subject is null || (_model.NullSubject && subject is not ContextTerm);
-        return With(Open(_model) with { Subject = subject, Subjects = [], One = true, NullSubject = isNobody });
+        var isNobody = subject is null || (Model.NullSubject && subject is not ContextTerm);
+        return new(Model.Open() with { Subject = subject, Subjects = [], One = true, NullSubject = isNobody }, Plan);
     }
 
     /// <summary>Reads these nodes; without any, all instances.</summary>
-    public SelectQuery<T> ForAll(params NodeId[] nodes) => ForAll((IEnumerable<NodeId>)nodes);
+    public SelectQuery<T, TRow> ForAll(params NodeId[] nodes) => ForAll((IEnumerable<NodeId>)nodes);
 
     /// <summary>Reads these nodes; without any, all instances.</summary>
-    public SelectQuery<T> ForAll(IEnumerable<NodeId> nodes)
+    public SelectQuery<T, TRow> ForAll(IEnumerable<NodeId> nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        return With(Open(_model) with { Subjects = [.. nodes.Select(n => n.ToIri(Iris.Resolve))], Subject = null, One = false });
+        return new(Model.Open() with { Subjects = [.. nodes.Select(n => n.ToIri(Iris.Resolve))], Subject = null, One = false }, Plan);
     }
 
     /// <summary>Reads these nodes; without any, all instances.</summary>
-    public SelectQuery<T> ForAll(IEnumerable<string> ids)
+    public SelectQuery<T, TRow> ForAll(IEnumerable<string> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
         return ForAll(ids.Select(id => new NodeId(id)));
@@ -152,7 +129,7 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
 
     /// <summary>Reads from these named graphs only. <see cref="Graphs"/> has the names every store knows.</summary>
     /// <param name="graphs">Absolute IRIs.</param>
-    public SelectQuery<T> From(params NodeId[] graphs) => With(Open(_model) with { Graphs = GraphNames.Read(graphs) });
+    public TSelf From(params NodeId[] graphs) => With(Model.Open() with { Graphs = GraphNames.Read(graphs) });
 
     /// <summary>
     /// Groups the instances by a value, or by several with <c>new { … }</c>. In a query expression: <c>group p by p.Hobby into g</c>.
@@ -160,28 +137,51 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
     public GroupQuery<TKey, T> GroupBy<TKey>(Expression<Func<T, TKey>> key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        return GroupQuery<TKey, T>.Of(Open(_model), key);
+        if (Model.Fields is not null)
+        {
+            throw new QueryException("GroupBy cannot come after Select: a grouped row holds keys and aggregates only. Group first, then select.");
+        }
+
+        return GroupQuery<TKey, T>.Of(Model.Open(), key);
     }
 
     /// <summary>Counts the instances. The selection, sorting and paging have no part in it.</summary>
-    public CountQuery Count() => new(Open(_model));
+    public CountQuery Count() => new(Model.Open());
 
     /// <summary>Whether there is any instance. The selection, sorting and paging have no part in it.</summary>
-    public AskQuery Exists() => new(_model.Shape, Open(_model));
+    public AskQuery Exists() => new(Model.Shape, Model.Open());
 
     /// <inheritdoc/>
-    public override string ToJson() => QueryEncoder.Select(_model);
+    public override string ToJson() => QueryEncoder.Select(Model);
 
-    private protected override TransactionalQuery WithTransaction(string transactionId) => With(_model with { TransactionId = transactionId });
+    LinkedQuery ITransactional.WithTransaction(string id) => Self(Model with { TransactionId = id });
 
-    private static SelectQuery<T> With(SelectModel model) => new(model);
+    internal sealed override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        if (Plan.Problem is { } problem)
+        {
+            throw new QueryException(problem);
+        }
 
-    private SelectQuery<T> Exclude(Exclusion exclusion) => With(Open(_model) with { Minus = _model.Minus.Add(exclusion) });
+        // Nobody: there is nothing to ask.
+        var answer = IsAnswered ? default
+            : await SendAsync(dataset, (d, json, token) => d.ReadQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        return Read(answer);
+    }
 
-    private SelectQuery<T> Sort<TKey>(Expression<Func<T, TKey>> key, bool descending, bool isFirst)
+    /// <summary>The same kind of query about something else.</summary>
+    private protected abstract TSelf Self(SelectModel model);
+
+    private protected abstract object? Read(JsonElement answer);
+
+    private TSelf With(SelectModel model) => Self(model);
+
+    private TSelf Exclude(Exclusion exclusion) => With(Model.Open() with { Minus = Model.Minus.Add(exclusion) });
+
+    private TSelf Sort<TKey>(Expression<Func<T, TKey>> key, bool descending, bool isFirst)
     {
         ArgumentNullException.ThrowIfNull(key);
-        var term = Translator.SortKey(key, new PathTerm(_model.Shape));
+        var term = Translator.SortKey(key, new PathTerm(Model.Shape));
         if (Terms.Contains(term, Terms.IsAggregate))
         {
             throw new QueryException($"`{Local.Show(key.Body)}` cannot be sorted by: it is an aggregate. Group first, then sort the groups.");
@@ -192,12 +192,110 @@ public sealed class SelectQuery<T> : TransactionalQuery, IFieldSource
             throw new QueryException($"`{Local.Show(key.Body)}` cannot be sorted by: it is no single value of the node.");
         }
 
-        return With(Open(_model) with { Sort = isFirst ? [new SortKey(term, descending)] : _model.Sort.Add(new SortKey(term, descending)) });
+        return With(Model.Open() with { Sort = isFirst ? [new SortKey(term, descending)] : Model.Sort.Add(new SortKey(term, descending)) });
     }
 }
 
+/// <summary>Reads instances of a shape, as a list of rows.</summary>
+/// <typeparam name="T">The shape.</typeparam>
+/// <typeparam name="TRow">What one instance becomes.</typeparam>
+public sealed class SelectQuery<T, TRow> : ShapeQuery<T, TRow, IReadOnlyList<TRow>, SelectQuery<T, TRow>>
+    where T : Shape
+{
+    internal SelectQuery(SelectModel model, RowPlan plan)
+        : base(model, plan)
+    {
+    }
+
+    internal static SelectQuery<T, T> All(ShapeMetadata shape) => new(new SelectModel(shape), new NodePlan(shape, typeof(T), isWhole: false));
+
+    /// <summary>
+    /// Selects fields, instead of those selected before. What the lambda gives is the type of a row: one value, an object of
+    /// several, <c>new { p.Name, p.Age }</c>, or an array of them.
+    /// </summary>
+    public SelectQuery<T, TNew> Select<TNew>(Expression<Func<T, TNew>> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        return Selecting<TNew>(Translator.Fields(fields, Model.Shape));
+    }
+
+    /// <summary>Selects fields by label or dotted path.</summary>
+    public SelectQuery<T, Row> Select(IEnumerable<string> labels)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        return Selecting<Row>(new([.. labels.Select(label => new Field(Selections.Path(Model.Shape, label)))], new LabelsPlan(Model.Shape)));
+    }
+
+    /// <summary>Selects the fields of a field set.</summary>
+    public SelectQuery<T, Row> Select(FieldSet fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        return Model.Shape.IsOrExtends(fields.Shape)
+            ? Selecting<Row>(new(fields.Fields, new LabelsPlan(Model.Shape)))
+            : throw new QueryException($"The field set belongs to {fields.Shape.Name}, not to {Model.Shape.Name}.");
+    }
+
+    /// <summary>Selects every property of the shape: a row is an instance of the class.</summary>
+    public SelectQuery<T, T> SelectAll() => Selecting<T>(Selections.All(Model.Shape));
+
+    private SelectQuery<T, TNew> Selecting<TNew>(Selection selection) => new(Model.Open() with { Fields = selection.Fields }, selection.Plan);
+
+    private protected override SelectQuery<T, TRow> Self(SelectModel model) => new(model, Plan);
+
+    private protected override object Read(JsonElement answer) =>
+        AnswerReader.Items(answer, Place.Answer).Select(row => (TRow)RowPlan.ReadRow(Plan, row.Value, row.Place)!).ToList();
+}
+
+/// <summary>Reads one instance of a shape: its row, or null.</summary>
+/// <typeparam name="T">The shape.</typeparam>
+/// <typeparam name="TRow">What the instance becomes.</typeparam>
+public sealed class OneQuery<T, TRow> : ShapeQuery<T, TRow, TRow?, OneQuery<T, TRow>>
+    where T : Shape
+{
+    internal OneQuery(SelectModel model, RowPlan plan)
+        : base(model, plan)
+    {
+    }
+
+    /// <summary>
+    /// Selects fields, instead of those selected before. What the lambda gives is the type of a row: one value, an object of
+    /// several, <c>new { p.Name, p.Age }</c>, or an array of them.
+    /// </summary>
+    public OneQuery<T, TNew> Select<TNew>(Expression<Func<T, TNew>> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        return Selecting<TNew>(Translator.Fields(fields, Model.Shape));
+    }
+
+    /// <summary>Selects fields by label or dotted path.</summary>
+    public OneQuery<T, Row> Select(IEnumerable<string> labels)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        return Selecting<Row>(new([.. labels.Select(label => new Field(Selections.Path(Model.Shape, label)))], new LabelsPlan(Model.Shape)));
+    }
+
+    /// <summary>Selects the fields of a field set.</summary>
+    public OneQuery<T, Row> Select(FieldSet fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        return Model.Shape.IsOrExtends(fields.Shape)
+            ? Selecting<Row>(new(fields.Fields, new LabelsPlan(Model.Shape)))
+            : throw new QueryException($"The field set belongs to {fields.Shape.Name}, not to {Model.Shape.Name}.");
+    }
+
+    /// <summary>Selects every property of the shape: a row is an instance of the class.</summary>
+    public OneQuery<T, T> SelectAll() => Selecting<T>(Selections.All(Model.Shape));
+
+    private OneQuery<T, TNew> Selecting<TNew>(Selection selection) => new(Model.Open() with { Fields = selection.Fields }, selection.Plan);
+
+    private protected override OneQuery<T, TRow> Self(SelectModel model) => new(model, Plan);
+
+    private protected override object? Read(JsonElement answer) =>
+        answer.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? default(TRow) : RowPlan.ReadRow(Plan, answer, Place.Answer);
+}
+
 /// <summary>Counts nodes.</summary>
-public sealed class CountQuery : TransactionalQuery
+public sealed class CountQuery : LinkedQuery<long>, ITransactional
 {
     private readonly SelectModel _model;
 
@@ -205,20 +303,39 @@ public sealed class CountQuery : TransactionalQuery
         ? model
         : throw new QueryException("Shape has no instances of its own to count: count those of a shape that derives from it.");
 
-    private protected override string? TransactionId => _model.TransactionId;
+    string? ITransactional.TransactionId => _model.TransactionId;
+
+    internal override ShapeMetadata Route => _model.Shape;
+
+    internal override IReadOnlyList<string> Features => QueryEncoder.Features(_model);
+
+    internal override bool IsAnswered => _model.IsAboutNobody;
 
     /// <summary>Counts in these named graphs only.</summary>
-    public CountQuery From(params NodeId[] graphs) => new(Open(_model) with { Graphs = GraphNames.Read(graphs) });
+    public CountQuery From(params NodeId[] graphs) => new(_model.Open() with { Graphs = GraphNames.Read(graphs) });
 
     /// <inheritdoc/>
     public override string ToJson() => QueryEncoder.Count(_model);
 
-    private protected override TransactionalQuery WithTransaction(string transactionId) =>
-        new CountQuery(_model with { TransactionId = transactionId });
+    LinkedQuery ITransactional.WithTransaction(string id) => new CountQuery(_model with { TransactionId = id });
+
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        if (IsAnswered)
+        {
+            return 0L;
+        }
+
+        // A failure that reads as 0 would look like an empty store.
+        var answer = await SendAsync(dataset, (d, json, token) => d.ReadQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+        return answer.ValueKind == JsonValueKind.Number && answer.TryGetDecimal(out var count) && decimal.IsInteger(count) && count is >= 0 and <= long.MaxValue
+            ? (long)count
+            : throw Place.Answer.Wrong("is no count: a whole number of 0 or more was expected.");
+    }
 }
 
 /// <summary>Asks whether a node exists.</summary>
-public sealed class AskQuery : TransactionalQuery
+public sealed class AskQuery : LinkedQuery<bool>, ITransactional
 {
     private readonly ShapeMetadata? _shape;
     private readonly SelectModel _model;
@@ -226,16 +343,71 @@ public sealed class AskQuery : TransactionalQuery
     internal AskQuery(ShapeMetadata? shape, SelectModel model) =>
         (_shape, _model) = (shape?.Type == typeof(Shape) && model.Subject is not null ? null : shape, model);
 
-    private protected override string? TransactionId => _model.TransactionId;
+    string? ITransactional.TransactionId => _model.TransactionId;
+
+    internal override ShapeMetadata? Route => _shape;
+
+    internal override IReadOnlyList<string> Features => QueryEncoder.Features(_model);
+
+    internal override bool IsAnswered => _model.IsAboutNobody;
 
     /// <summary>Asks in these named graphs only.</summary>
-    public AskQuery From(params NodeId[] graphs) => new(_shape, Open(_model) with { Graphs = GraphNames.Read(graphs) });
+    public AskQuery From(params NodeId[] graphs) => new(_shape, _model.Open() with { Graphs = GraphNames.Read(graphs) });
 
     /// <inheritdoc/>
     public override string ToJson() => QueryEncoder.Ask(_shape, _model);
 
-    private protected override TransactionalQuery WithTransaction(string transactionId) =>
-        new AskQuery(_shape, _model with { TransactionId = transactionId });
+    LinkedQuery ITransactional.WithTransaction(string id) => new AskQuery(_shape, _model with { TransactionId = id });
+
+    internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
+    {
+        if (IsAnswered)
+        {
+            return false;
+        }
+
+        if (dataset is not null || _shape is not null)
+        {
+            return await AskAsync(dataset ?? LinkedStorage.RequireDataset(_shape), cancellationToken).ConfigureAwait(false);
+        }
+
+        // Without a shape nothing says where the node is: a dataset that cannot be asked makes the answer unknown, not false.
+        foreach (var known in LinkedStorage.RequireDatasets())
+        {
+            if (await AskAsync(known, cancellationToken).ConfigureAwait(false))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task<bool> AskAsync(IDataset dataset, CancellationToken cancellationToken)
+    {
+        if (dataset.Supports.Contains(QueryFeatures.Ask))
+        {
+            var answer = await SendAsync(dataset, (d, json, token) => d.ReadQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
+            return answer.ValueKind switch
+            {
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => throw Place.Answer.Wrong($"is {AnswerReader.Kind(answer)}, and an ask is answered with true or false."),
+            };
+        }
+
+        // The same pattern as a select of one.
+        QueryFeatures.Require(dataset, _shape is null ? [QueryFeatures.Ask] : _model.TransactionId is null ? Features : [.. Features, QueryFeatures.Transactions]);
+        var select = QueryEncoder.Select(_model with { Shape = _shape!, Fields = null, Sort = [], Offset = null, Limit = 1, One = _model.Subject is not null });
+        var row = await dataset.ReadQueryAsync(select, cancellationToken).ConfigureAwait(false);
+        return row.ValueKind switch
+        {
+            JsonValueKind.Null or JsonValueKind.Undefined => false,
+            JsonValueKind.Array => row.GetArrayLength() > 0,
+            JsonValueKind.Object => true,
+            _ => throw Place.Answer.Wrong($"is {AnswerReader.Kind(row)}, and rows were expected."),
+        };
+    }
 }
 
 /// <summary>Reading the names of graphs.</summary>
