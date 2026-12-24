@@ -149,7 +149,7 @@ def write_ontologies() -> None:
 
 | Run | Tests |
 | --- | --- |
-| Contract 1.10.6 | 2785 passed |
+| Contract 1.10.6 | 2817 passed |
 
 | Cases of contract 1.10.6 | Count |
 | --- | --- |
@@ -183,7 +183,9 @@ def write_ontologies() -> None:
 | The operators beside the methods | Python users expect them. The methods are the documented form, as `==` between texts is not checked by type checkers. |
 | Two targets on one write are refused | Core keeps the last and drops the other, which would write to other nodes. |
 | A `datetime` for an `xsd:date` that is on another day in UTC is refused | It would be stored as the day before or after. A `date` is always written as that day. |
-| A commit without an answer of the server gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. That is also so for a gateway that gives up (408, 502, 504, 524), an empty answer, and one that is not `null`. |
+| A commit without an answer of the server gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. That is also so for a gateway that gives up (408, 502, 504, 524), another 5xx without the JSON of the server, an empty answer, and one that is not `null`. |
+| `outcome_unknown` is on every `DatasetError`, also on the error of the commit and of the block; only a write or a commit sets it | A program can tell by code that it must read before it writes again. |
+| What is wrong with the data of a write is told when it runs or becomes JSON, not by `create()`. Conditions and names are still checked at once | Core does the same. So the transaction hears of it and ends, also when the program catches the error. |
 | On a store without transactions a rollback gives the state `"failed"`, core `rolledBack` | What was written stays. The contract asks this of a library. |
 | An update of many nodes gives `None` | Core gives a node with an empty id. |
 | After `change()` the attribute of the relation is an error, and `person["knows"]` is what was added and removed | The attribute is typed as a sequence of what the relation holds, which is not known. |

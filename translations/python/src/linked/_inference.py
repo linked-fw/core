@@ -14,7 +14,7 @@ from ._calls import warn
 from ._identity import ByIdentity
 from .catalog import ShapeCatalog
 from .dataset import Dataset, name_of
-from .errors import GraphQueryError
+from .errors import DatasetError, GraphQueryError
 from .metadata import ROOT_SHAPE
 from .mutations import change
 from .named_graphs import NamedGraph, OntologyGraph, ntriples
@@ -119,7 +119,11 @@ def _infers_from(dataset: Dataset | None, store: Dataset | None) -> Inference:
         if is_found("named"):
             return "named graphs"
         in_default_graph = True
-        send(_axiom(token, add=[sd.NamedGraph]))
+        try:
+            send(_axiom(token, add=[sd.NamedGraph]))
+        except DatasetError as error:
+            in_default_graph = error.outcome_unknown  # when it was refused nothing is there
+            raise
         return "default graph" if is_found("default") else "nothing"
     finally:
         # When the class stays in the default graph so do the graphs: they tell the next trial.

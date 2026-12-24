@@ -11,7 +11,7 @@ from . import _model as m
 from ._answers import check_nodes, read_deleted, read_written
 from ._data import is_many, read_data
 from ._values import brief, described, listed, node_id
-from .errors import QueryError
+from .errors import LinkedError, QueryError, ValidationError
 from .expressions import Predicate
 from .nodes import Node, expand_target
 from .query import AnswerT_co, Transactional
@@ -66,6 +66,14 @@ def change(
     return Change(add, remove)
 
 
+def _checked(data: Shape, *, complete: bool) -> tuple[m.NodeData, LinkedError | None]:
+    """The values, or what is wrong with them."""
+    try:
+        return read_data(data, complete=complete), None
+    except (QueryError, ValidationError) as error:
+        return m.NodeData(None, None, ()), error.with_traceback(None)
+
+
 class Create(Transactional[ShapeT_co], Generic[ShapeT_co]):
     """Creates a node. The result is that node, with its new IRI."""
 
@@ -80,7 +88,8 @@ class Create(Transactional[ShapeT_co], Generic[ShapeT_co]):
     @classmethod
     def _of(cls, data: ShapeT) -> Create[ShapeT]:
         shape = type(data).__iri__
-        return Create(m.CreateQuery(shape, read_data(data, complete=True)))
+        values, flaw = _checked(data, complete=True)
+        return Create(m.CreateQuery(shape, values, flaw=flaw))
 
     def with_id(self, node: Node | Shape | str) -> Self:
         """The IRI of the new node; without one the store makes it."""
@@ -101,8 +110,8 @@ class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
         if data.id is not None:
             raise QueryError("the id of a node cannot change; say which node with .for_(...)")
         shape = type(data).__iri__
-        values = read_data(data, complete=False)
-        return cls(m.UpdateQuery(shape, values, upsert=issubclass(cls, Upsert)))
+        values, flaw = _checked(data, complete=False)
+        return cls(m.UpdateQuery(shape, values, upsert=issubclass(cls, Upsert), flaw=flaw))
 
     def for_(self, node: Target) -> Self:
         """The node to write to."""
@@ -182,9 +191,9 @@ class Delete(Transactional[DeleteResult], Generic[ShapeT_co]):
     def _nodes(cls, shape: str | None, nodes: Target | Iterable[Target]) -> Delete[Any]:
         one = isinstance(nodes, (Node, Context, str)) or described(nodes)
         targets = (nodes,) if one else listed(cast("Iterable[Target]", nodes))
-        if not targets:
-            raise QueryError("delete() needs at least one node")
-        return cls(m.DeleteQuery(shape, tuple(by_name(cast("Target", node)) for node in targets)))
+        flaw = None if targets else QueryError("delete() needs at least one node")
+        named = tuple(by_name(cast("Target", node)) for node in targets)
+        return cls(m.DeleteQuery(shape, named, flaw=flaw))
 
     @classmethod
     def _where(cls, shape: str, condition: object) -> Delete[Any]:

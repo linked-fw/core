@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Literal, TypeAlias
 from . import _model as m
 from ._answers import shown
 from ._encode import extremes
-from .errors import AnswerError, DatasetError, GraphQueryError
+from .errors import AnswerError, DatasetError, GraphQueryError, UnresolvedContextError
 
 if TYPE_CHECKING:
     from .query import Query
@@ -119,10 +119,31 @@ def check_support(dataset: Dataset, model: Any) -> None:
         )
 
 
+def without_node(model: Any) -> Any:
+    """What a read finds that waits for the node of a context; the error is the one of now.
+
+    As in core it finds nothing. How many nodes meet a condition that cannot be asked is not 0.
+    """
+    if isinstance(model, m.SelectQuery):
+        return None if model.one else []
+    if not isinstance(model, m.TallyQuery) or model.select.subject is None:
+        raise
+    return 0 if model.operation == "count" else False
+
+
 def send(query: Query[Any], dataset: Dataset) -> Any:
     """Sends a query to one dataset, checked, and gives the answer, checked for its kind."""
+    check_support(dataset, query._model)
+    try:
+        return _send(query, dataset)
+    except UnresolvedContextError:
+        if query._kind != "read":
+            raise
+        return without_node(query._model)
+
+
+def _send(query: Query[Any], dataset: Dataset) -> Any:
     model = query._model
-    check_support(dataset, model)
     if query._kind != "read":
         method = f"{query._kind}_query"
         return getattr(dataset, method)(query)

@@ -135,4 +135,4 @@ def test_a_pattern_is_checked_on_data() -> None:
 
     assert Code.create(code="a/b").to_json()
     with pytest.raises(ValidationError, match="must match"):
-        Code.create(code="a-b")
+        Code.create(code="a-b").to_json()

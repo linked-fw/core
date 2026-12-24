@@ -188,7 +188,7 @@ def test_a_transaction_ends_with_null(server: DataServer, method: str) -> None:
     server.answer = lambda _: json_answer(200, '"t-1"')
     with pytest.raises(RemoteDatasetError, match=f"answered {method} with .*, not null") as raised:
         getattr(RemoteDataset(server.url), method)("t-1")
-    assert raised.value.outcome_unknown
+    assert raised.value.outcome_unknown is (method == "commit")
 
 
 def test_an_answer_about_another_node(server: DataServer) -> None:
@@ -293,7 +293,7 @@ def test_a_grouped_query_is_for_the_server_to_judge(server: DataServer) -> None:
 
 def test_an_answer_that_breaks_off(server: DataServer) -> None:
     server.answer = lambda _: (200, {"content-length": "9"}, b"[]")
-    with pytest.raises(RemoteDatasetUnreachableError, match="a write may have been") as raised:
+    with pytest.raises(RemoteDatasetUnreachableError, match="broke off") as raised:
         names.exec(RemoteDataset(server.url))
     assert raised.value.status == 0
 

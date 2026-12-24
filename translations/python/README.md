@@ -525,8 +525,8 @@ Member.select(lambda p: [p.hobby, p.best_friend.preload_for(card)])
 
 ### Create
 
-Values are checked against the shape, and a `ValidationError` lists every problem at once, before
-anything is sent.
+Values are checked against the shape when the query runs, before anything is sent. A
+`ValidationError` lists every problem at once.
 
 ```python
 Member.create(name="Alice", knows=[semmy, Member(name="Jinx")], todos=["call Moa"])
@@ -549,9 +549,11 @@ Member.upsert(name="Semmy").for_(semmy)
 
 An update is told once which nodes to write to: `for_()`, `for_all()` or `where()`.
 
-A `date` stays that day whatever the time zone of the computer. A `datetime` needs a time zone. Numbers
-travel as doubles: one that a double cannot hold exactly is refused rather than rounded. Give several
+A `date` stays that day whatever the time zone of the computer. A `datetime` needs a time zone. Give several
 values as a list: a `set` has no fixed order and is refused.
+
+Numbers travel as doubles. One with more digits is refused rather than rounded, so round what you
+compute with `Decimal`: `Decimal(1) / 3` has 28 digits, and `round(Decimal(1) / 3, 2)` can be sent.
 
 ### Delete
 
@@ -683,9 +685,10 @@ A query goes to one store. The invoices here have a `customer`, whose name is in
 **`RemoteDataset`** speaks to a data server of `@_linked/server`. Nothing is sent twice. A redirect is
 not followed, as the token is for that server only. Failures are a `RemoteDatasetError` with `url`,
 `status`, `code` and `detail`, or one of its kinds, `RemoteDatasetUnreachableError` and
-`RemoteDatasetUnauthorizedError`. When its `outcome_unknown` is true the request was sent and the
-server gave no answer of its own (nothing, an empty one, or a 408, 502, 504 or 524 of a gateway): a
-write may have been carried out, and only a read tells. The token is in no message, nor is a header of
+`RemoteDatasetUnauthorizedError`. When its `outcome_unknown` is true a write was sent and the
+server gave no answer of its own: nothing, an empty one, a 408, 502, 504 or 524 of a gateway, or
+another 5xx with a page in place of the server's JSON. The write may have been carried out, and only
+a read tells. The token is in no message, nor is a header of
 eight characters or more. `timeout` is for the server, and `max_answer_size` limits what is read.
 
 `headers=` is a function that gives more headers for each request, such as the token of the signed-in
@@ -763,8 +766,10 @@ def pay(invoice: Node, customer: Node) -> None:
 ```
 
 The queries that get `tx` belong to it. The end of the block commits, an error rolls back, and
-`async with` works too. A query that fails ends the transaction. When a server does not answer the
-commit, nobody knows whether it was carried out: that is a `DatasetError`, and `tx.state` is
+`async with` works too. A query that fails, or that is refused because it is not valid, ends the
+transaction and undoes it, also when your code catches the error. Only a query that waits for a
+context without a value does not. When a server gives no answer of its own to the commit, nobody
+knows whether it was carried out: that is a `DatasetError` with `outcome_unknown`, and `tx.state` is
 `"unknown"`. Each store has a transaction of its own, begun by its first query: with several stores a
 warning says that they are not one whole. A store without transactions runs the queries at once, with
 a warning. What it wrote stays, so after an error the state is `"failed"`: only a part was kept.

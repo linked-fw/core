@@ -322,7 +322,7 @@ def test_numbers_are_checked_as_they_are_written() -> None:
     for step in (0.1, Decimal("0.1"), 0.2, Decimal("0.2")):
         assert Measured.create(step=step).to_json().endswith(f'"step":{step}}}}}')
     with pytest.raises(ValidationError, match="at most"):
-        Measured.create(share=0.1 + 0.2)
+        Measured.create(share=0.1 + 0.2).to_json()
     refused(
         "must be finite",
         lambda: Measured.create(share=10**400),

@@ -13,7 +13,7 @@ from typing import Literal, TypeAlias
 
 from . import registry
 from ._json import Json
-from .errors import QueryError, refuses_deep
+from .errors import LinkedError, QueryError, refuses_deep
 from .metadata import ROOT_SHAPE, PropertyInfo
 
 # --- paths ----------------------------------------------------------------------------------
@@ -489,6 +489,8 @@ class CreateQuery:
     shape: str
     data: NodeData
     transaction: str | None = None
+    #: Why it cannot be written. It is told when the query is, so that a transaction hears of it.
+    flaw: LinkedError | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -498,6 +500,7 @@ class UpdateQuery:
     upsert: bool
     target: NodeRef | ContextRef | Where | Everything | None = None
     transaction: str | None = None
+    flaw: LinkedError | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -507,6 +510,7 @@ class DeleteQuery:
     #: Whether the links of other nodes to the deleted ones stay. Shape sync asks for it.
     keep_incoming: bool = False
     transaction: str | None = None
+    flaw: LinkedError | None = None
 
 
 # --- triples and graphs ---------------------------------------------------------------------

@@ -84,7 +84,7 @@ def number(value: float | Decimal) -> float:
     if not exact:
         raise QueryError(
             f"{value} has more digits than a number in a query can carry ({double!r}); "
-            "round it, or keep it as a string"
+            "round it first, such as round(value, 2), or keep it as a string"
         )
     return double
 

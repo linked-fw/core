@@ -257,10 +257,14 @@ def test_paging_takes_whole_numbers(value: Any) -> None:
 def test_numbers_a_double_cannot_hold_are_refused_not_rounded() -> None:
     assert wire(Metric.select().where(lambda p: p.views.equals(2**53)))["where"] == {"views": 2**53}
     for value in (2**53 + 1, Decimal("0.12345678901234567890")):
-        with pytest.raises(QueryError, match="more digits than a number in a query can carry"):
+        with pytest.raises(QueryError, match=r"more digits than .* carry .*round it first"):
             Metric.select().where(lambda p: p.views.equals(value))
     with pytest.raises(LinkedError, match="more digits"):
         Metric.create(views=2**53 + 1).to_json()
+    third = Decimal(1) / 3
+    with pytest.raises(LinkedError, match=r"more digits.*such as round\(value, 2\)"):
+        Metric.create(score=third).to_json()
+    assert '"score":0.33' in Metric.create(score=round(third, 2)).to_json()
 
 
 def test_decimals_and_floats() -> None:
@@ -486,7 +490,7 @@ def test_mappings_and_bytes_are_no_values() -> None:
     values: tuple[Any, ...] = ({"name": "Jinx"}, b"Jinx")
     for value in values:
         with pytest.raises(QueryError, match="cannot be"):
-            Person.create(nick_names=value)
+            Person.create(nick_names=value).to_json()
 
 
 def test_names_that_are_numbers_come_first_as_in_javascript() -> None:

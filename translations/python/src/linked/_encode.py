@@ -13,7 +13,7 @@ from typing import Any, Literal
 from . import _model as m
 from . import registry
 from ._json import Json, date_text, dumps
-from .errors import QueryError, UnresolvedContextError, refuses_deep
+from .errors import LinkedError, QueryError, UnresolvedContextError, refuses_deep
 from .metadata import TYPES, PropertyInfo
 from .query_context import Context
 
@@ -477,4 +477,7 @@ _ENVELOPES: dict[type, Callable[[Any], _Object]] = {
 @refuses_deep
 def envelope(query: object) -> str:
     """The JSON text of a query model."""
+    flaw: LinkedError | None = getattr(query, "flaw", None)
+    if flaw is not None:
+        raise flaw.with_traceback(None)  # it may be raised more than once
     return dumps(_ENVELOPES[type(query)](query))

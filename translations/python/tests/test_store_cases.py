@@ -126,7 +126,7 @@ class Play:
         store = self.store
         match step["call"]:
             case "query":
-                query = corpus.CASES[step["query"]]()
+                query = {**corpus.CASES, **corpus.REFUSED}[step["query"]]()
                 method = f"{query._kind}_query"
                 # They are what they are when the query is sent, not when it was made.
                 contexts = {name: Node(iri) for name, iri in step.get("contexts", {}).items()}
@@ -184,8 +184,10 @@ class Play:
             assert getattr(found.__cause__, "status", None) == error["cause"]["status"]
         # The same words, but for the name of the class before them.
         message = error.get("message", "").removeprefix("RemoteDataset: ")
+        is_unknown = isinstance(found, DatasetError) and found.outcome_unknown
+        assert is_unknown or step.get("library") != "unknown"
         if "http" in message and "This dataset" not in message and "without a tr" not in message:
-            assert str(found) == message
+            assert str(found) == message + "; it may have been carried out" * is_unknown
         start = error.get("messageStart", "").removeprefix("RemoteDataset: ")
         assert str(found).startswith(start)
 
@@ -225,8 +227,9 @@ def test_what_is_known_after_a_commit(case: str, state: str, answer: Any) -> Non
         LinkedStorage.set_default_dataset(play.store)
         transaction = LinkedStorage.begin()
         Person.create(name="Moa").exec(transaction)
-        with pytest.raises(DatasetError):
+        with pytest.raises(DatasetError) as raised:
             transaction.commit()
+        assert raised.value.outcome_unknown is (state == "unknown")
         assert transaction.state == {"rolledBack": "rolled_back"}.get(state, state)
 
 

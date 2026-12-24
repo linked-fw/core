@@ -196,7 +196,10 @@ class LinkedStorage:
 def execute(query: Query[Any], target: Dataset | Transaction | None) -> Any:
     """Runs a query where it belongs, or where it is told to, and gives the answer as it came."""
     # What is wrong with the query itself is said before any dataset is looked for.
-    query.to_json()
+    if isinstance(target, Transaction):
+        target._check(query)
+    else:
+        query.to_json()
     # A dataset has queries of its own, which are not on the shapes of a catalog.
     with registry.shape_catalog(None):
         return _execute(query, target)

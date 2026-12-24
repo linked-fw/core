@@ -20,6 +20,8 @@ from linked import (
     NamedGraph,
     OntologyGraph,
     TransactionEndedError,
+    UnresolvedContextError,
+    ValidationError,
 )
 from linked.query import Query
 from linked.storage import execute
@@ -32,7 +34,9 @@ SHAPES = {**vars(people), "NamedGraph": NamedGraph, "OntologyGraph": OntologyGra
 ERRORS = {
     "Error": LinkedError,
     "GraphQueryError": GraphQueryError,
+    "ShapeValidationError": ValidationError,
     "TransactionEndedError": TransactionEndedError,
+    "UnresolvedContextError": UnresolvedContextError,
 }
 STATES = {"rolledBack": "rolled_back"}
 
@@ -53,6 +57,8 @@ class Store(Dataset):
         assert (call["store"], call["method"]) == (self.name, method)
         for key, value in given.items():
             assert call[key] == value
+        if "unset" in call:  # this store has no node for the context
+            raise UnresolvedContextError(call["unset"])
         if "fails" in call:
             raise StoreError(call["fails"])
         return call.get("answer")
@@ -143,7 +149,7 @@ class Play:
         target = (
             self.stores[step["to"]] if "to" in step else self.transactions.get(step.get("in", ""))
         )
-        return execute(corpus.CASES[step["query"]](), target)
+        return execute({**corpus.CASES, **corpus.REFUSED}[step["query"]](), target)
 
     def do_begin(self, step: dict[str, Any]) -> None:
         self.transactions[step["tx"]] = LinkedStorage.begin()

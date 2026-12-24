@@ -52,7 +52,11 @@ class UnresolvedContextError(QueryError):
 
 
 class DatasetError(LinkedError):
-    """A query cannot run where it should."""
+    """A query cannot run where it should, or went wrong there."""
+
+    #: Whether this is a write or a commit that may have been carried out all the same: it was sent,
+    #: and the store gave no answer of its own. Only a read tells.
+    outcome_unknown: bool = False
 
 
 class AnswerError(LinkedError, ValueError):

@@ -9,15 +9,15 @@ import socket
 import threading
 import time
 import warnings
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from data_server import closed_url, data_server, json_answer
+from data_server import Request, closed_url, data_server, json_answer
 from fixtures import entity
 from fixtures.people import Metric, Person
 from linked import (
@@ -36,6 +36,7 @@ from linked import (
     TransactionEndedError,
     ValidationError,
 )
+from linked.storage import execute
 from stores import Stub, routing
 
 MOA = str(entity.p1)
@@ -99,9 +100,10 @@ def test_an_answer_that_ends_in_its_headers() -> None:
         server.answer = lambda _: b"HTTP/1.1 200 OK\r\ncontent-len"
         store = RemoteDataset(server.url)
         for query in (names, names.for_(entity.p1), Person.create(name="Moa")):
-            with pytest.raises(RemoteDatasetUnreachableError, match="may have been") as raised:
+            with pytest.raises(RemoteDatasetUnreachableError, match="within the head") as raised:
                 query.exec(store)
             assert raised.value.status == 0
+            assert raised.value.outcome_unknown is (query._kind != "read")
         # No answer is not "no match".
         for status in (200, 204):
             server.answer = always(status)
@@ -115,10 +117,10 @@ def test_what_is_known_of_a_request_without_an_answer() -> None:
     write = Person.create(name="Moa")
     with data_server() as server:
         server.answer = lambda _: None
-        with pytest.raises(RemoteDatasetError, match="a write may have been") as cut:
+        with pytest.raises(RemoteDatasetError, match="it may have been") as cut:
             write.exec(RemoteDataset(server.url))
         server.answer = lambda _: time.sleep(0.2)
-        with pytest.raises(RemoteDatasetError, match=r"timed out;.*may have been") as late:
+        with pytest.raises(RemoteDatasetError, match=r"timed out; it may have been") as late:
             write.exec(RemoteDataset(server.url, timeout=0.05))
     with pytest.raises(RemoteDatasetError) as never:
         write.exec(RemoteDataset(closed_url()))
@@ -161,13 +163,127 @@ def test_an_answer_has_a_largest_size() -> None:
             names.exec(RemoteDataset(server.url, max_answer_size=100_000))
 
 
-@pytest.mark.parametrize("status", [408, 502, 504, 524])
-def test_a_proxy_that_did_not_wait(status: int) -> None:
-    with data_server() as server:
-        server.answer = always(status, "<html>")
+OWN = '{"error": "busy"}'
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "is_unknown"),
+    [
+        *((status, body, True) for status in (408, 502, 504, 524) for body in ("<html>", OWN)),
+        *((status, "<html>", True) for status in (500, 501, 503, 520, 599)),
+        *((503, body, True) for body in ("", "null", "[]", '"busy"', '{"error": 5}', '{"e": ""}')),
+        *((status, OWN, False) for status in (500, 501, 503)),
+        *((status, "<html>", False) for status in (400, 404, 413, 429)),
+    ],
+)
+def test_a_failure_the_server_did_not_tell_itself(status: int, body: str, is_unknown: bool) -> None:
+    """A page of something before the server says nothing of the write."""
+
+    def answer(request: Request) -> Any:
+        method = request.line.split()[1].rpartition("/")[2]
+        good = {"ping": '{"supports": ["transactions"]}', "beginTransaction": '"t-1"'}
+        if method == "createQuery" and is_kept:
+            return json_answer(200, '{"id": "ex:moa", "name": "Moa"}')
+        return json_answer(200, good[method]) if method in good else json_answer(status, body)
+
+    write = Person.create(name="Moa")
+    with data_server(answer) as server, routing():
+        store = RemoteDataset(server.url)
+        LinkedStorage.set_default_dataset(store)
+        is_kept = False
         with pytest.raises(RemoteDatasetError) as raised:
-            Person.create(name="Moa").exec(RemoteDataset(server.url))
-    assert raised.value.outcome_unknown
+            write.exec(store)
+        assert raised.value.outcome_unknown is is_unknown
+        assert ("may have been carried out" in str(raised.value)) is is_unknown
+        with pytest.raises(RemoteDatasetError) as read:
+            names.exec(store)
+        assert not read.value.outcome_unknown
+        assert "may have been" not in str(read.value)
+        is_kept = True
+        transaction = LinkedStorage.begin()
+        write.exec(transaction)
+        with pytest.raises(DatasetError) as commit:
+            transaction.commit()
+        assert commit.value.outcome_unknown is is_unknown
+        assert ("may have been carried out" in str(commit.value)) is is_unknown
+        assert transaction.state == ("unknown" if is_unknown else "rolled_back")
+        with pytest.raises(DatasetError) as block, LinkedStorage.transaction() as tx:
+            write.exec(tx)
+        assert block.value.outcome_unknown is is_unknown
+
+
+class Keeping(Stub):
+    """Keeps the writes of a transaction, and what became of it."""
+
+    def __init__(self) -> None:
+        self.done: list[str] = []
+
+    def answer(self, wire: str) -> Any:
+        return {"id": "ex:moa", "name": "Moa"}
+
+    def begin_transaction(self) -> str:
+        return "t"
+
+    def commit(self, transaction: str) -> None:
+        self.done.append("commit")
+
+    def rollback(self, transaction: str) -> None:
+        self.done.append("rollback")
+
+
+INVALID: dict[str, Callable[[], Any]] = {
+    "create": lambda: Person.create(name=cast("Any", 5)),
+    "update": lambda: Person.update(name=cast("Any", 5)).for_(entity.p1),
+    "computed": lambda: Person.update(lambda p: {"name": 5}).for_(entity.p1),
+    "delete": lambda: Person.delete([]),
+    "no-node": lambda: Person.update(name="Moa"),
+}
+
+
+@pytest.mark.parametrize("invalid", INVALID.values(), ids=INVALID)
+def test_an_invalid_query_ends_its_transaction(invalid: Callable[[], Any]) -> None:
+    runs: tuple[Callable[[Transaction], Any], ...] = (
+        lambda tx: invalid().exec(tx),
+        lambda tx: execute(invalid(), tx),
+    )
+    for run in runs:
+        store = Keeping()
+        with routing():
+            LinkedStorage.set_default_dataset(store)
+            transaction = LinkedStorage.begin()
+            Person.create(name="Moa").exec(transaction)
+            with pytest.raises((QueryError, ValidationError)) as told:
+                run(transaction)
+            assert transaction.state == "rolled_back"
+            assert transaction.failed_with is told.value
+            with pytest.raises(TransactionEndedError) as raised:
+                transaction.commit()
+            assert raised.value.__cause__ is told.value
+            assert not raised.value.outcome_unknown
+            assert store.done == ["rollback"]
+
+
+def test_an_invalid_query_in_a_block() -> None:
+    store = Keeping()
+    with routing():
+        LinkedStorage.set_default_dataset(store)
+
+        def program() -> None:
+            with LinkedStorage.transaction() as tx:
+                Person.create(name="Moa").exec(tx)
+                with suppress(QueryError):
+                    Person.delete([]).exec(tx)
+
+        with pytest.raises(TransactionEndedError, match="went on as if"):
+            program()
+        assert store.done == ["rollback"]
+
+
+def test_a_mistake_is_told_each_time_and_nothing_is_sent() -> None:
+    query = Person.create(name=cast("Any", 5))
+    for tell in (query.to_json, query.exec, lambda: query.exec(Plain())):
+        with pytest.raises(ValidationError, match=r"Person\.name is text, got 5"):
+            tell()
 
 
 def test_a_secret_that_would_be_cut() -> None:
@@ -226,7 +342,7 @@ def test_a_missing_value_in_a_condition() -> None:
             Person.update(name="Moa").where(condition)
     for nodes in (None, [], [None], ""):
         with pytest.raises(QueryError):
-            Person.delete(nodes)  # type: ignore[arg-type]
+            Person.delete(nodes).to_json()  # type: ignore[arg-type]
 
 
 def test_a_node_that_is_not_there_is_none() -> None:

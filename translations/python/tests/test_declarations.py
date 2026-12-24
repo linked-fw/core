@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import sys
-from datetime import datetime
+from datetime import date, datetime, time
+from decimal import Decimal
 from types import ModuleType
 from typing import Any, Literal
 
@@ -188,6 +189,46 @@ def test_metadata_is_data() -> None:
     published = Book.__shape__.find("published")
     assert published is not None
     assert published.datatype == xsd.dateTime
+
+
+def test_the_datatype_follows_from_the_type() -> None:
+    class Typed(Shape, target_class=ex.Typed):
+        whole: One[int] = literal_property(path=ex.whole)
+        wholes: Many[int] = literal_property(path=ex.wholes)
+        binary: One[float] = literal_property(path=ex.binary)
+        exact: One[Decimal] = literal_property(path=ex.exact)
+        flag: One[bool] = literal_property(path=ex.flag)
+        day: One[date] = literal_property(path=ex.day)
+        moment: One[datetime] = literal_property(path=ex.moment)
+        text: One[str] = literal_property(path=ex.text)
+        choice: One[Literal["a", "b"]] = literal_property(path=ex.choice)
+        mixed: One[int | str] = literal_property(path=ex.mixed)
+        named: One[int] = literal_property(path=ex.named, datatype=xsd.long)
+
+    class Retyped(Typed, target_class=ex.Retyped):
+        named: One[int] = literal_property(path=ex.named, max_inclusive=9)
+
+    assert {prop.label: prop.datatype for prop in Typed.__shape__.properties} == {
+        "whole": xsd.integer,
+        "wholes": xsd.integer,
+        "binary": xsd.double,
+        "exact": xsd.decimal,
+        "flag": xsd.boolean,
+        "day": xsd.date,
+        "moment": xsd.dateTime,
+        "text": None,
+        "choice": None,
+        "mixed": None,
+        "named": xsd.long,
+    }
+    # What is declared again keeps the datatype that was named before.
+    again = Retyped.__shape__.find("named")
+    assert again
+    assert again.datatype == xsd.long
+    with pytest.raises(ShapeError, match="cannot have values of the type"):
+
+        class Timed(Shape, target_class=ex.Timed):
+            at: One[time] = literal_property(path=ex.at)
 
 
 def test_disallowed_values() -> None:

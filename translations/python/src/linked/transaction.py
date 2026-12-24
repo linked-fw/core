@@ -33,8 +33,9 @@ class Transaction:
     """Queries that take effect together: `with LinkedStorage.transaction() as tx:`.
 
     Run a query in it with `query.exec(tx)`. A store hears of the transaction with the first query
-    that goes there. When a query fails the transaction is rolled back and over. Each store has a
-    transaction of its own; several together are not atomic.
+    that goes there. When a query fails or is not valid the transaction is rolled back and over,
+    also when the program catches the error. Each store has a transaction of its own; several
+    together are not atomic.
     """
 
     def __init__(self, dataset_for: Callable[[Query[Any]], Dataset]) -> None:
@@ -130,12 +131,14 @@ class Transaction:
             return
         committed = f"the transaction was committed in {', '.join(done)}; " if done else ""
         what = (
-            f"{name} did not answer the commit, so its queries may have been carried out, and only "
-            "a read tells"
+            f"{name} gave no answer of its own to the commit, so its queries may have been "
+            "carried out, and only a read tells"
             if is_unknown
             else f"the commit failed in {name}"
         )
-        raise DatasetError(f"{committed}{what}: {error}") from error
+        failure = DatasetError(f"{committed}{what}: {error}")
+        failure.outcome_unknown = is_unknown
+        raise failure from error
 
     def rollback(self) -> None:
         """Undoes everything. Once is enough; again does nothing."""
@@ -150,6 +153,20 @@ class Transaction:
             self._state = "failed" if self._kept else "rolled_back"
             self._undone = True
             _tell(self._undo(self._opened()), cause)
+
+    def _check(self, query: Query[Any]) -> None:
+        """A query that is not valid ends it too, though no store hears of that query."""
+        from .query import Transactional
+
+        try:
+            query.to_json()
+        except UnresolvedContextError:
+            raise
+        except BaseException as error:
+            with self._lock:
+                if self._state == "open" and isinstance(query, Transactional):
+                    self._stop(error)
+            raise
 
     def _send(self, query: Query[Any]) -> Any:
         from .query import Transactional
@@ -245,9 +262,18 @@ class Transaction:
                 if self._failure is not None
                 else ""
             )
-            raise TransactionEndedError(
+            ended = TransactionEndedError(
                 f"cannot {what} this transaction: it is {self._state.replace('_', ' ')}{reason}"
-            ) from self._failure
+            )
+            ended.outcome_unknown = what == "commit" and self._is_unknown
+            raise ended from self._failure
+
+    @property
+    def _is_unknown(self) -> bool:
+        """Whether something of it that may have been carried out is not undone."""
+        return self._state in ("failed", "unknown") and (
+            self._failure is not None and _may_be_done(self._failure)
+        )
 
 
 def _may_be_done(error: BaseException) -> bool:
@@ -331,11 +357,13 @@ class TransactionScope:
         elif transaction.failed_with is not None:
             kept = "only a part" if transaction.state == "failed" else "nothing"
             failure = transaction.failed_with
-            raise TransactionEndedError(
+            ended = TransactionEndedError(
                 f"a query of this transaction failed ({str(failure) or type(failure).__name__}), "
                 f"so {kept} of it was kept, and the block "
                 "went on as if all was"
-            ) from transaction.failed_with
+            )
+            ended.outcome_unknown = transaction._is_unknown
+            raise ended from failure
 
     async def __aenter__(self) -> Transaction:
         return self.__enter__()

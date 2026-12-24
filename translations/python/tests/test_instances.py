@@ -95,7 +95,7 @@ def test_errors_show_no_values_of_an_instance() -> None:
         (lambda: Person.select(lambda p: named), r"Person\(id='ex:moa'\)"),  # type: ignore[arg-type, return-value]
     ):
         with pytest.raises((QueryError, ValidationError), match=message) as raised:
-            wrong()
+            wrong().to_json()
         assert "s3cret" not in str(raised.value)
 
 
@@ -115,7 +115,7 @@ def test_the_declared_type_of_a_value(book: Callable[[], Book]) -> None:
 
 def test_every_problem_is_told() -> None:
     with pytest.raises(ValidationError) as raised:
-        Book.create(title=3, code="ab", pages=11, tags=[None])  # type: ignore[arg-type]
+        Book.create(title=3, code="ab", pages=11, tags=[None]).to_json()  # type: ignore[arg-type]
     assert raised.value.problems == (
         "Book.title is text, got 3",
         "Book.code must have at least 3 character(s), got 2",
@@ -124,7 +124,7 @@ def test_every_problem_is_told() -> None:
         "Book.tags cannot have None among its values",
     )
     with pytest.raises(ValidationError, match=r"at most 10, got 11\.5"):
-        Book.create(pages=Decimal("11.5"))  # type: ignore[arg-type]
+        Book.create(pages=Decimal("11.5")).to_json()  # type: ignore[arg-type]
 
 
 def test_an_update_of_many_nodes_gives_no_node() -> None:

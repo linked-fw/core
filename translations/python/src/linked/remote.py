@@ -17,7 +17,7 @@ from ._calls import warn
 from ._contexts import with_nodes
 from ._encode import envelope
 from ._json import dumps
-from .dataset import Dataset, Feature
+from .dataset import Dataset, Feature, without_node
 from .errors import DatasetError, GraphQueryError, QueryError, UnresolvedContextError
 
 if TYPE_CHECKING:
@@ -43,6 +43,7 @@ _GRAPH_REFUSALS = frozenset(
 )
 #: What a proxy answers when the server behind it did not.
 _GATEWAY = frozenset({408, 502, 504, 524})
+_WRITES = frozenset({"createQuery", "updateQuery", "deleteQuery", "graphQuery", "commit"})
 #: Headers that belong to the connection, or to the body of another request.
 _NOT_FOR_HOOKS = frozenset(
     {
@@ -66,8 +67,8 @@ _HEADER_VALUE = re.compile(r"[\t -~\x80-\xff]+")
 class RemoteDatasetError(DatasetError):
     """A data server refused or failed. `status` is that of HTTP, 0 without an answer; `code` is
     what the server calls the problem, and `detail` what it says about it, when it does.
-    `outcome_unknown` says that the request was sent and the server gave no answer of its own: a
-    write may have been carried out."""
+    `outcome_unknown` says that a write or a commit was sent and the server gave no answer of its
+    own, so that it may have been carried out."""
 
     def __init__(
         self,
@@ -84,7 +85,7 @@ class RemoteDatasetError(DatasetError):
         self.code = code
         self.detail = detail
         self.outcome_unknown = outcome_unknown
-        super().__init__(message)
+        super().__init__(message + "; it may have been carried out" * outcome_unknown)
 
 
 class RemoteDatasetUnreachableError(RemoteDatasetError):
@@ -210,13 +211,7 @@ class RemoteDataset(Dataset):
         try:
             wire = self._wire(query)
         except UnresolvedContextError:
-            # As in core: a read that waits for a context finds nothing, and how many nodes meet a
-            # condition that cannot be asked is not 0.
-            if isinstance(query._model, m.SelectQuery):
-                return None if query._model.one else []
-            if query._model.select.subject is None:
-                raise
-            return 0 if query._model.operation == "count" else False
+            return without_node(query._model)
         return self._post("readQuery", wire)
 
     @staticmethod
@@ -244,6 +239,8 @@ class RemoteDataset(Dataset):
         try:
             return self._post("graphQuery", self._wire(query))
         except RemoteDatasetError as error:
+            if error.outcome_unknown:
+                raise
             if error.code in _GRAPH_REFUSALS:
                 raise GraphQueryError(error.code, str(error), graph) from error
             if error.code is None and error.status in (404, 501):
@@ -279,7 +276,7 @@ class RemoteDataset(Dataset):
                 f"the data server at {self.url} answered {method} with {shown(answer)}, not null",
                 self.url,
                 200,
-                outcome_unknown=True,
+                outcome_unknown=method in _WRITES,
             )
 
     # --- HTTP
@@ -292,6 +289,7 @@ class RemoteDataset(Dataset):
             )
         target = f"{self.url}/call/{_SERVER}/{method}"
         headers = self._headers(target)
+        is_write = method in _WRITES
         try:
             status, reason, text = _request(
                 target,
@@ -306,25 +304,23 @@ class RemoteDataset(Dataset):
                 f"{self.max_answer_size} bytes; read less with .limit(), or raise max_answer_size",
                 self.url,
                 200,
+                outcome_unknown=is_write,
             ) from error
         except _BrokenOffError as error:
             raise RemoteDatasetUnreachableError(
-                f"the answer of the data server at {self.url} broke off ({method}); a write may "
-                "have been carried out",
+                f"the answer of the data server at {self.url} broke off ({method})",
                 self.url,
                 0,
-                outcome_unknown=True,
+                outcome_unknown=is_write,
             ) from error
         except (_NoAnswerError, OSError, http.client.HTTPException, ValueError) as error:
-            sent = isinstance(error, _NoAnswerError)
             why = error.__cause__ or error
-            more = "; the request was sent, and a write may have been carried out" if sent else ""
             raise RemoteDatasetUnreachableError(
                 f"cannot reach the data server at {self.url} ({method}): "
-                f"{str(why) or type(why).__name__}{more}",
+                f"{str(why) or type(why).__name__}",
                 self.url,
                 0,
-                outcome_unknown=sent,
+                outcome_unknown=is_write and isinstance(error, _NoAnswerError),
             ) from why
         try:
             body, is_json, flaw = loads(text), True, None
@@ -343,29 +339,40 @@ class RemoteDataset(Dataset):
             else:
                 what = f"a body that cannot be read: {flaw}"
             kind = RemoteDatasetUnreachableError if method == "ping" else RemoteDatasetError
-            raise kind(f"{answered} with {what}", self.url, status, outcome_unknown=True)
+            raise kind(f"{answered} with {what}", self.url, status, outcome_unknown=is_write)
         record = body if isinstance(body, dict) else {}
         code = record.get("code") if isinstance(record.get("code"), str) else None
         words = record.get("error")
         words = _without_secrets(words, headers) if isinstance(words, str) else None
-        detail = words if words is not None else body if isinstance(body, str) and body else reason
+        detail = (
+            words
+            if words is not None
+            else body
+            if isinstance(body, str) and body
+            else reason or "unknown"
+        )
         code = code and _without_secrets(code, headers)
         # A secret that was cut would not be found.
         detail = _without_secrets(detail, headers)[:1000]
         message = f"{answered} with {status}{f' ({code[:80]})' if code else ''}"
-        message += f": {detail}" if detail else ""
+        message += f": {detail}"
         kind = RemoteDatasetError
         if status in (401, 403):
             kind = RemoteDatasetUnauthorizedError
         elif method == "ping" and (status in _NOT_THERE or not is_json):
             kind = RemoteDatasetUnreachableError
+        # Of these a gateway gave up waiting, and what is not said in the server's own way may come
+        # from something before it.
+        is_unknown = status in _GATEWAY or (status >= 500 and words is None)
+        if method == "graphQuery" and status == 501 and code is None:
+            is_unknown = False  # the server has no such method
         raise kind(
             message,
             self.url,
             status,
             code,
             words,
-            outcome_unknown=status in _GATEWAY,
+            outcome_unknown=is_write and is_unknown,
         )
 
     def _headers(self, target: str) -> dict[str, str]:

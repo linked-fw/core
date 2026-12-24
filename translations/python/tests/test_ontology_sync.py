@@ -26,6 +26,7 @@ from linked import (
     Package,
     QueryError,
     RemoteDataset,
+    RemoteDatasetError,
     RoutedSyncError,
     RoutedSyncResult,
     ShapeCatalog,
@@ -289,6 +290,30 @@ def test_a_second_sync_writes_nothing(target: str, tmp_path: Path) -> None:
         assert (again.written, again.skipped) == ((), ("@example/birds",))
         assert len(store.sent) == 1
         assert sync_ontologies(store, force=True).written == ("@example/birds",)
+
+
+@pytest.mark.parametrize("is_unknown", [False, True])
+def test_a_trial_without_its_class_removes_its_graphs(is_unknown: bool, tmp_path: Path) -> None:
+    """A class that was refused is not there, and one that may be there is removed first."""
+
+    class Refusing(Memory):
+        updates = 0
+
+        def answer(self, wire: str) -> Any:
+            query = json.loads(wire)
+            if query.get("op") == "ask":
+                return False
+            if query.get("op") == "update":
+                self.updates += 1
+                raise RemoteDatasetError("no", "http://data", 500, outcome_unknown=is_unknown)
+            return super().answer(wire)
+
+    store = Refusing()
+    with ontologies([BIRDS], tmp_path), pytest.warns(Warning, match="no"):
+        sync_ontologies(store)
+    assert store.updates == 1 + is_unknown
+    # The graphs of a class that could not be removed stay: they tell the next trial.
+    assert len(store.records) == (3 if is_unknown else 1)
 
 
 def test_the_trial_is_under_the_data_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
