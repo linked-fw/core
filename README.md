@@ -1488,6 +1488,7 @@ Cast to a subtype when you know the concrete shape — for example, selecting do
 ```typescript
 const guards = await Person.select((p) => p.pets.as(Dog).guardDogLevel);
 ```
+A field behind a cast is not limited by an inline filter on the same property before it: `p.items.where((i) => i.tags.equals('a')).as(Sub).tags`, where `Sub` redeclares `tags`, answers all tags of the items found; without the cast, only the ones that fit.
 
 #### MINUS (exclusion)
 ```typescript

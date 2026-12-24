@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 181 suites passed, 19 skipped; 3319 tests passed, 630 skipped, 0 failed (`main`: 162 and
+- `npm test`: 181 suites passed, 19 skipped; 3323 tests passed, 631 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -359,7 +359,13 @@ Numbered as in the review. Each has a test that failed before.
 - 39: with the labels `expr` and `expr-`, a computed field of a sub-select had the variable of a property, and the store refused the query (also
   `agg`, `agg-`). Computed names are reserved first, in the result mapper too, and so are the names of a list's cells.
 - 40: `p.hobby.equals('Go').equals(false)` left out a node without a hobby, as on `main`, and with several values it held when one did not fit.
-  `InMemoryDataset` and `.not()` say otherwise. A condition compared with a boolean or with another condition is now lowered as `and`, `or` and `not`.
+  `InMemoryDataset` and `.not()` say otherwise. A condition compared with a boolean is now that condition or its negation.
+- 41: two conditions compared (`p.tags.equals('c').equals(p.tags.equals('b'))`) are compared by truth: `EXISTS {…} = EXISTS {…}` with paths of
+  their own for several values, `COALESCE(…, false) = COALESCE(…, false)` for single ones. The first fix for 40 asked for one value that
+  fits both, and copied each side, so that a chain of 14 made 2.8 MB of SPARQL. The size is now linear.
+- 42: `[p.name, p.as(Sub).name]`, where `Sub` redeclares `name` over the same predicate, was refused as a duplicate key by the fix for 35. It is
+  one field again, with all its values when one of the two allows several. Over another predicate it is refused, and the message says to
+  name the fields. Not changed, and refused on `main` too: fields through a relation that `Sub` redeclares (`[p.items.name, p.as(Sub).items.name]`).
 - From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
   `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property
