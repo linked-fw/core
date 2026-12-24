@@ -20,6 +20,7 @@ from fixtures.field_notes import Article
 from fixtures.people import Dog, Metric, Person
 from fixtures.shapes_layer import registered
 from linked import (
+    Content,
     DraftGraph,
     FieldSet,
     Namespace,
@@ -367,6 +368,43 @@ def test_the_order_of_a_patch_is_kept() -> None:
         DraftGraph.patch_content("urn:g", add=insert)  # type: ignore[call-arg]
 
 
+def test_content_keeps_the_order_of_its_keys() -> None:
+    text_first: Any = {"text": "x", "mediaType": "text/turtle"}
+    type_first: Any = {"mediaType": "text/turtle", "text": "x"}
+    one, other = '{"text":"x","mediaType":"text/turtle"}', '{"mediaType":"text/turtle","text":"x"}'
+    patch = DraftGraph.patch_content("urn:g", delete=text_first, insert=type_first)
+    assert patch.to_json().endswith(f'"patch":{{"delete":{one},"insert":{other}}}}}')
+    update = DraftGraph.update().for_id("urn:g").replace_content(text_first, content_hash="")
+    assert update.to_json().endswith(f'"content":{one}}}')
+    created = DraftGraph.create(id="urn:g").with_content(text_first)
+    assert created.to_json().endswith(f'"content":{one}}}')
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        *("x", None, {"text": "x"}, {"text": 1, "mediaType": "text/turtle"}),
+        *({"text": "x", "mediaType": "text/html"}, {"text": "x", "mediaType": ["text/turtle"]}),
+        Content(1),  # type: ignore[arg-type]
+    ],
+)
+def test_content_is_checked(content: Any) -> None:
+    with pytest.raises(QueryError, match="content"):
+        DraftGraph.replace_content("urn:g", content)
+
+
+def test_nobody_is_taken_back_only_by_a_context_without_a_node() -> None:
+    nobody = Person.select(Person.name).for_id(None)
+    user = context("user")
+    assert "nullSubject" not in nobody.for_id(user).to_json()
+    assert "nullSubject" not in nobody.for_id(user).for_id(entity.a).to_json()
+    assert "nullSubject" not in nobody.for_id(user).count().to_json()
+    assert "nullSubject" in nobody.for_id(entity.a).for_all().to_json()
+    assert "nullSubject" in nobody.for_id(user).for_id(None).to_json()
+    with use_context(user=entity.a):
+        assert "nullSubject" in nobody.for_id(user).to_json()
+
+
 def test_a_name_in_the_result_is_not_empty() -> None:
     refused(
         "a name that is not empty",
@@ -482,9 +520,22 @@ def test_two_shapes_from_one_function() -> None:
 
 
 @pytest.mark.parametrize("sync", [plan_sync, sync_shapes])
-def test_a_sync_without_shapes(sync: Callable[[Any], Any]) -> None:
-    with registered([]), pytest.raises(ShapeError, match="import the modules"):
-        sync(None)
+@pytest.mark.parametrize("force", [False, True])
+def test_a_sync_without_shapes_does_not_delete_all(sync: Any, force: bool) -> None:
+    with registered([]), pytest.raises(ShapeError, match="delete every stored shape"):
+        sync(None, orphans="all", force=force)
+
+
+@pytest.mark.parametrize("orphans", ["none", "owned_namespaces"])
+def test_a_sync_without_shapes_writes_the_built_in_ones(orphans: Any) -> None:
+    class Store:
+        def send(self, envelope: str, /) -> object:
+            return [{"id": "https://linked.cm/shape/core/Gone"}, {"id": "urn:other:Shape"}]
+
+    with registered([]):
+        plan = plan_sync(Store(), orphans=orphans)
+        assert [task.shape for task in plan] == [shape.__iri__ for shape in registry.shapes()]
+    assert {task.action for task in plan} == {"write"}
 
 
 SCRIPT = """

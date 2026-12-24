@@ -508,13 +508,17 @@ def _graph(query: m.GraphQuery) -> _Object:
         "record": query.record,
         "content": _content(query.content),
         "patch": {key: _content(content) for key, content in query.patch} or None,
-        "contentHash": query.content_hash,
+        "contentHash": query.content_hash or None,
     }
     return _present(keys)
 
 
 def _content(content: m.Content | None) -> Json:
-    return None if content is None else {"mediaType": content.media_type, "text": content.text}
+    if content is None:
+        return None
+    if content.text_first:
+        return {"text": content.text, "mediaType": content.media_type}
+    return {"mediaType": content.media_type, "text": content.text}
 
 
 def _present(keys: Mapping[str, Json]) -> _Object:

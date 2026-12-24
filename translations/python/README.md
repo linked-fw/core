@@ -226,6 +226,9 @@ Triples.for_node(semmy).with_predicate(rdf.type)
 DraftGraph.create(id="https://example.org/draft").with_content(turtle("<urn:a> <urn:b> 1 ."))
 ```
 
+Content can also be given as in the JSON, `{"text": ..., "mediaType": "text/turtle"}`; the query keeps
+the order of the keys.
+
 ## Running a query
 
 This library writes queries; a dataset runs them. It is any object with a `send` method:
@@ -270,7 +273,20 @@ others and raises an `ExceptionGroup`.
 shape in a module that was not imported counts as one of them. `orphans="owned_namespaces"` looks
 only at the packages this program has shapes of; those must be imported completely. `orphans="all"`
 looks at every stored shape: only for the one program that writes to the store, with every shape
-imported.
+imported. It is refused when no shapes but those of the library are declared.
+
+To see what a sync covers before it runs, look at the shapes and at its plan. Nothing is written:
+
+```python
+from linked import shapes
+
+print([shape.__iri__ for shape in shapes()])  # every shape a sync compares with the store
+plan = plan_sync(Store(), orphans="owned_namespaces")
+print([task.shape for task in plan if task.action == "delete"])
+```
+
+A shape you miss in the first list is in a module that was not imported. Without any shapes of your
+own, a sync writes only those of the library.
 
 With an asynchronous dataset use `linked.aio`: `await aio.sync_shapes(store)`, and the same for
 `sync_shape` and `plan_sync`.

@@ -2,7 +2,7 @@
 summary: >
   `translations/python/`: a typed Python library that declares shapes as classes, writes the queries
   of core as identical wire JSON, and lists, prints, hashes and syncs shapes as core does. Every case
-  of contract 1.10.3 passes, apart from 13 refusals that cannot be written in Python.
+  of contract 1.10.4 passes, apart from 13 refusals that cannot be written in Python.
 packages: [core]
 ---
 
@@ -41,17 +41,17 @@ Python 3.11 to 3.14, no dependencies, typed. Nothing is published, and this adds
 
 ### Verification
 
-`pytest`: 1764 passed. `mypy` (strict) and `pyright`: no errors. `ruff check` and `ruff format --check`: clean. The workflow runs the same on four Python versions.
+`pytest`: 1806 passed. `mypy` (strict) and `pyright`: no errors. `ruff check` and `ruff format --check`: clean. The workflow runs the same on four Python versions.
 
-| Cases of contract 1.10.3 | Count |
+| Cases of contract 1.10.4 | Count |
 | --- | --- |
-| Queries: JSON, byte for byte | 987 of 987 |
-| Queries: refused with an error | 149 |
+| Queries: JSON, byte for byte | 1007 of 1007 |
+| Queries: refused with an error | 152 |
 | Queries: refused because they cannot be written | 13 |
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
-| Shapes: registry, Turtle, hashes, syncing | 172 of 172 |
+| Shapes: registry, Turtle, hashes, syncing | 175 of 175 |
 
-The 45 sync cases run twice, with a dataset that answers at once and with an asynchronous one.
+The 46 sync cases run twice, with a dataset that answers at once and with an asynchronous one.
 
 ## Details
 
@@ -68,6 +68,7 @@ The 45 sync cases run twice, with a dataset that answers at once and with an asy
 
 - **Conditions add up.** `.where(a).where(b)` is `.where(a & b)`. The case `select.builder/where-replaced` is written as the query that core ends up with. A target and a condition on one update or delete are refused in either order: core keeps the last and drops the other, which would write to other nodes. Two targets on one update or upsert are refused for the same reason. `update.bulk/one-after-where`, `one-after-one` and `all-after-one` are written as the query that core ends up with.
 - **The dataset interface stays one method.** `send(envelope)` answers a select with its rows. A sync needs no more.
+- **Graph content is `turtle(...)` or `ntriples(...)`**, which write the media type first. Content can also be a dictionary with the keys of the JSON, and keeps their order. Its keys and media type are checked at once; in core only the reader checks them.
 - **Three functions sync.** `sync_shapes()` does everything and gathers failures in an `ExceptionGroup`, so one bad shape does not stop the others. `plan_sync()` gives the tasks, to look first or show progress. `sync_shape()` writes one shape. Core gives functions to run in every case.
 - **A dataset that answers with a coroutine is refused** by the functions of `linked`, with the name of the right ones.
 - **`orphans="owned_namespaces"`** is core's `ownedNamespaces`.
@@ -86,7 +87,7 @@ The 45 sync cases run twice, with a dataset that answers at once and with an asy
 - **A filter before a count** is left out where core has a case for it, `friends.where(...).size()`. With a step between, on a literal, or in a condition or computation, it is refused.
 - **`in_transaction()` comes last.** Core loses the transaction when another step follows it.
 - **The package of a shape** is that of `__linked_package__`, or the top-level Python package. A script started by its file name has neither and is refused.
-- **Two shapes cannot share an IRI**, and two attributes no label. A module may be reloaded, which declares its shapes again. A sync without any shape beside the built-in ones is an error; core would write only those.
+- **Two shapes cannot share an IRI**, and two attributes no label. A module may be reloaded, which declares its shapes again. With only the built-in shapes declared, a sync with `orphans="all"` is refused, as it would delete every stored shape; core does not refuse it. Any other sync writes the built-in ones, as in core.
 - **Sets are refused as values**: their order differs from run to run, and the JSON with it. Iterators are read once, when given.
 - **An expression has no `str()`**, so an f-string cannot turn it into a literal. `repr()` works, and that of a query shows its JSON.
 - **A pattern is text.** Compiled Python patterns are refused.

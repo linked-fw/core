@@ -95,7 +95,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `group-by.refusals` | done | `QueryError`, when the query is written | `corpus/fields.py` |
 | `triples` | done | `Triples.for_node(node).with_predicate(rdf.type)`, `Triples.to_node(node)`, `Triples.for_predicate(...)` | `corpus/other.py` |
 | `triples.terms` | done | `Triples.to_node([a, b]).from_graphs(...).which_exist()` | `corpus/other.py` |
-| `graph-queries` | done | `DraftGraph.create(id=...).with_content(turtle(...))`, `.update(...).for_id(...)`, `.replace_content()`, `.patch_content()`, `.delete()` | `corpus/other.py` |
+| `graph-queries` | done | `DraftGraph.create(id=...).with_content(turtle(...))`, `.update(...).for_id(...)`, `.replace_content()`, `.patch_content()`, `.delete()`; content also as `{"text": ..., "mediaType": ...}` | `corpus/other.py` |
 | `fieldset` | done | `FieldSet(Person, Person.name, Person.friends.name)` | `corpus/fields.py` |
 | `fieldset.all` | done | `FieldSet.all(Person, depth=2)` | `corpus/fields.py` |
 | `fieldset.compose` | done | `.add()`, `.remove()`, `.pick()`, `.set()`, `FieldSet.merge([...])` | `corpus/fields.py` |
@@ -121,5 +121,5 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `shape-sync.data` | done | the data of `sync_shape()` | `shapes_corpus/of_sync.py` |
 | `shape-sync.one` | done | `sync_shape(Person, dataset, force=False)` | `shapes_corpus/of_sync.py` |
 | `shape-sync.all` | done | `sync_shapes(dataset)`, `plan_sync(dataset)`; the same in `linked.aio` with `await` | `shapes_corpus/of_sync.py` |
-| `shape-sync.orphans` | done | `sync_shapes(dataset, orphans="owned_namespaces")` | `shapes_corpus/of_sync.py` |
+| `shape-sync.orphans` | done | `sync_shapes(dataset, orphans="owned_namespaces")`; `"all"` is refused without own shapes | `shapes_corpus/of_sync.py` |
 | `shape-sync.failures` | done | errors of the dataset come through; `sync_shapes()` gathers them in an `ExceptionGroup` | `shapes_corpus/of_sync.py` |

@@ -66,6 +66,7 @@ cases(
     {
         "all": lambda sync: sync.all(orphans="all"),
         "owned": lambda sync: sync.all(orphans="owned_namespaces"),
+        "owned-built-in-only": lambda sync: sync.all(orphans="owned_namespaces"),
         "none": lambda sync: sync.all(orphans="none"),
         "after-writes": lambda sync: sync.all(orphans="all"),
         "force": lambda sync: sync.all(orphans="all", force=True),

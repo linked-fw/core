@@ -464,6 +464,8 @@ cases(
             Person.select(Person.name).one().for_ids([entity.p1, entity.p2])
         ),
         "several-first": lambda: Person.select(Person.name).for_ids([entity.p1, entity.p2]).one(),
+        "limit-after-one": lambda: Person.select(Person.name).one().limit(5),
+        "all-after-first": lambda: Person.select(Person.name).limit(5).one().for_all(),
         "for-after-limit": lambda: Person.select(Person.name).limit(5).for_id(entity.p1),
     },
 )

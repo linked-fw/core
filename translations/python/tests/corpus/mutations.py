@@ -430,6 +430,9 @@ cases(
         "dashed": lambda: Notice.create(dashed="1-x"),
         "letter": lambda: Notice.create(letter="S"),
         "line": lambda: Notice.create(line="no\u2028ok"),
+        "folded-long-s": lambda: Notice.create(folded="\u017f"),
+        "folded-kelvin": lambda: Notice.create(folded="\u212a"),
+        "edge-other": lambda: Notice.create(edge="\xe9x"),
     },
 )
 refused(
@@ -447,6 +450,8 @@ refused(
         "letter-kelvin": lambda: Notice.create(letter="\u212a"),
         "letter-long-s": lambda: Notice.create(letter="\u017f"),
         "line-other": lambda: Notice.create(line="nok"),
+        "folded-other": lambda: Notice.create(folded="\xe9"),
+        "edge-long-s": lambda: Notice.create(edge="\u017fx"),
     },
 )
 

@@ -562,10 +562,15 @@ class TermsQuery:
     read: TriplesQuery
 
 
+MediaType: TypeAlias = Literal["text/turtle", "application/n-triples"]
+
+
 @dataclass(frozen=True, slots=True)
 class Content:
     text: str
-    media_type: Literal["text/turtle", "application/n-triples"] = "text/turtle"
+    media_type: MediaType = "text/turtle"
+    #: Whether the JSON has the text before the media type.
+    text_first: bool = field(default=False, kw_only=True, repr=False, compare=False)
 
 
 @dataclass(frozen=True, slots=True)

@@ -168,6 +168,13 @@ cases(
     "context",
     {
         "subject": lambda: Person.select(Person.name).for_id(user),
+        "subject-after-null": lambda: Person.select(Person.name).for_id(None).for_id(user),
+        "subject-set-after-null": lambda: set_later(
+            lambda: Person.select(Person.name).for_id(None).for_id(user), before=entity.p3
+        ),
+        "path-other-shape": lambda: as_user(
+            lambda: Article.select(Article.title).where(Article.author.name == user[Person.name])
+        ),
         "subject-set": lambda: as_user(lambda: Person.select(Person.name).for_id(user)),
         "where": lambda: Person.select(Person.name).where(Person.best_friend == user),
         "where-set": lambda: as_user(
@@ -317,6 +324,17 @@ cases(
         "repeats": lambda: (
             Triples.to_node([field.A, field.A]).from_graphs("urn:graph:a").which_exist()
         ),
+        "objects-alone": lambda: Triples.to_node([field.A, field.B]).which_exist(),
+        "objects-predicate-alone": lambda: (
+            Triples.to_node([field.A]).with_predicate(field.topic).which_exist()
+        ),
+        "objects-none": lambda: Triples.to_node([]).from_graphs("urn:graph:a").which_exist(),
+        "predicates-none": lambda: (
+            Triples.for_predicate([]).from_graphs("urn:graph:a").which_exist()
+        ),
+        "predicates-to-node": lambda: (
+            Triples.to_node(entity.p1).with_predicate([field.a, field.b]).which_exist()
+        ),
         "which-exist": lambda: Triples.to_node([field.A]).from_graphs("urn:graph:a").which_exist(),
         "exists": lambda: Triples.to_node([field.A]).from_graphs("urn:graph:a").exists(),
     },
@@ -326,6 +344,7 @@ refused(
     {
         "two-lists": lambda: Triples.to_node([field.A]).with_predicate([field.b]),
         "exec": lambda: Triples.to_node([field.A]).from_graphs("urn:graph:a"),
+        "predicates-alone": lambda: Triples.for_predicate([field.a]).which_exist(),
         "one-term": lambda: Triples.to_node(field.A).from_graphs("urn:graph:a").which_exist(),
     },
 )
@@ -368,6 +387,15 @@ cases(
         "replace": lambda: DraftGraph.replace_content("urn:graph:d", turtle("<urn:a> <urn:b> 1 .")),
         "replace-hash": lambda: DraftGraph.replace_content(
             "urn:graph:d", turtle("<urn:a> <urn:b> 1 ."), content_hash="h"
+        ),
+        "replace-text-first": lambda: DraftGraph.replace_content(
+            "urn:graph:d", {"text": "<urn:a> <urn:b> 1 .", "mediaType": "text/turtle"}
+        ),
+        "replace-text-first-sent": lambda: DraftGraph.replace_content(
+            "urn:graph:d", {"text": "<urn:a> <urn:b> 1 .", "mediaType": "text/turtle"}
+        ),
+        "patch-text-first": lambda: DraftGraph.patch_content(
+            "urn:graph:d", insert={"text": "<urn:a> <urn:b> 1 .", "mediaType": "text/turtle"}
         ),
         "patch": lambda: DraftGraph.patch_content(
             "urn:graph:d", insert=turtle("<urn:a> <urn:b> 1 .")

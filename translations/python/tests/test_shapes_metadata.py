@@ -1,6 +1,7 @@
 """The metadata of the fixture shapes and of the built-in ones is that of the contract."""
 
 import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -8,7 +9,8 @@ import pytest
 import contract
 import linked
 from fixtures import field_notes, path_node, shapes_layer
-from linked import Shape
+from fixtures.field_notes import Topic
+from linked import Node, PropertyInfo, Shape, ShapeInfo, sh, shape_hash
 from linked._json import dumps
 from linked.registry import is_built_in, package_named
 
@@ -50,3 +52,32 @@ def test_package_slugs(name: str, slug: str) -> None:
 @pytest.mark.parametrize("expected", contract.read("shapes.json")["packages"])
 def test_package_iris(expected: dict[str, str]) -> None:
     assert package_named(expected["name"]).iri == expected["iri"]
+
+
+RAW = "https://ex.org/s/Raw"
+
+
+def test_an_empty_text_in_a_shape_given_as_data_is_left_out() -> None:
+    """Also in the hash; core gives the same one with and without them."""
+
+    def raw(shape: dict[str, Any], prop: dict[str, Any]) -> ShapeInfo:
+        info = PropertyInfo(
+            id=f"{RAW}.a",
+            label="a",
+            path=Node("https://ex.org/a"),
+            node_kind=sh.Literal,
+            **prop,
+        )
+        whole = {"description": None, "properties": (info,), **shape}
+        return replace(Topic.__shape__, id=RAW, target_class=Node("https://ex.org/Raw"), **whole)
+
+    plain = raw({}, {})
+    assert shape_hash(plain) == "095d03c92c1503309fadedf4c91e6f3bb0b059b962dd5b750828ddcc9dcb2fa5"
+    for empty in (
+        raw({"description": "", "display_name": "", "message": ()}, {}),
+        raw({}, {"description": "", "name": "", "flags": "", "message": ()}),
+    ):
+        assert shape_hash(empty) == shape_hash(plain)
+        assert empty.to_data() == plain.to_data()
+    for prop in ({"default": ""}, {"has_value": ""}):
+        assert shape_hash(raw({}, prop)) != shape_hash(plain)

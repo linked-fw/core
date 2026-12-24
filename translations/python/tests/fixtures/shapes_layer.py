@@ -142,6 +142,12 @@ class Reopened(Sealed, target_class=field.Reopened):
     stated: Many[str] = prop(max_length=4)
 
 
+class Blank(Shape, target_class=field.Blank, description=""):
+    defaults: Many[str] = prop(field.defaults, default="")
+    has: Many[str] = prop(field.has, has_value="")
+    texts: Many[str] = prop(field.texts, name="", description="")
+
+
 class Clash(Shape, name="Section.subsections.singleOwner", target_class=field.Clash):
     """Has the IRI that a sync gives to a constraint of `Section`."""
 
@@ -200,7 +206,7 @@ ALL: dict[str, type[Shape]] = {
         *(Person, Employee, Pet, Dog, Metric),
         *(Topic, Section, Entry, Article, PressReleaseShape, Route, Part),
         *(SubTopic, IndexCard, Trail, Specimen, Crate),
-        *(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened),
+        *(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank),
     )
 }
 #: The shapes that cases have one by one.

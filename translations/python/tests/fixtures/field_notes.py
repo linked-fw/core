@@ -114,6 +114,8 @@ class Notice(Shape, target_class=field.Notice):
     point: One[str] = prop(field.point, pattern="^.$", pattern_flags="u")
     dashed: One[str] = prop(field.dashed, pattern=r"^[\d-x]+$")
     letter: One[str] = prop(field.letter, pattern="^[ks]$", pattern_flags="i")
+    folded: One[str] = prop(field.folded, pattern=r"^\w$", pattern_flags="iu")
+    edge: One[str] = prop(field.edge, pattern=r"\bx", pattern_flags="iu")
     line: One[str] = prop(field.line, pattern="^ok$", pattern_flags="m")
     entries: Many[Entry] = prop(field.entry)
     about: One[Node | str] = prop(field.about)

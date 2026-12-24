@@ -162,8 +162,11 @@ def planning(*, force: bool, orphans: Orphans) -> Steps[list[Planned]]:
     if orphans not in ("none", "owned_namespaces", "all"):
         raise QueryError(f"orphans is 'none', 'owned_namespaces' or 'all', got {orphans!r}")
     classes = [shape for shape in registry.shapes() if registry.is_in_package(shape)]
-    if all(map(registry.is_built_in, classes)):
-        raise ShapeError("no shapes are declared; import the modules that have them first")
+    if orphans == "all" and all(map(registry.is_built_in, classes)):
+        raise ShapeError(
+            "no shapes are declared, so this would delete every stored shape; import the modules "
+            "that have them first"
+        )
     declared = [shape.__shape__ for shape in classes]
     known = {info.id for info in declared}
     for info in declared:

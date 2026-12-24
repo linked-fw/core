@@ -7,10 +7,10 @@ any shape: `NamedGraph.select(NamedGraph.modified)`.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime
-from types import NoneType
-from typing import Any, NoReturn, Self, TypedDict, Unpack
+from typing import Any, NoReturn, Self, TypedDict, Unpack, get_args
 
 from . import _model as m
 from . import graphs
@@ -42,11 +42,18 @@ def ntriples(text: str) -> Content:
     return Content(text, "application/n-triples")
 
 
+class ContentData(TypedDict):
+    """Content as core's JSON has it. The query keeps the order of its keys."""
+
+    text: str
+    mediaType: m.MediaType
+
+
 class Patch(TypedDict, total=False):
     """What to add to a graph, and what to remove from it."""
 
-    insert: Content | None
-    delete: Content | None
+    insert: Content | ContentData | None
+    delete: Content | ContentData | None
 
 
 class GraphWrite(Query):
@@ -55,11 +62,13 @@ class GraphWrite(Query):
     __slots__ = ()
     _model: m.GraphQuery
 
-    def with_content(self, content: Content, *, content_hash: str | None = None) -> Self:
+    def with_content(
+        self, content: Content | ContentData, *, content_hash: str | None = None
+    ) -> Self:
         """The triples of a new graph."""
         if self._model.kind != "create":
             raise QueryError("with_content() is for create(); use replace_content()")
-        return self._with(content=content, content_hash=content_hash)
+        return self._with(content=_content(content), content_hash=content_hash)
 
 
 class GraphUpdate:
@@ -80,10 +89,14 @@ class GraphPatch(Query):
     __slots__ = ()
     _model: m.GraphQuery
 
-    def replace_content(self, content: Content, *, content_hash: str | None = None) -> GraphWrite:
+    def replace_content(
+        self, content: Content | ContentData, *, content_hash: str | None = None
+    ) -> GraphWrite:
         """Also replaces all triples of the graph."""
         return GraphWrite(
-            replace(self._model, kind="replace", content=content, content_hash=content_hash)
+            replace(
+                self._model, kind="replace", content=_content(content), content_hash=content_hash
+            )
         )
 
     def patch_content(
@@ -99,15 +112,29 @@ class GraphPatch(Query):
 def _patched(query: m.GraphQuery, patch: Patch, content_hash: str | None) -> m.GraphQuery:
     given = []
     for name, content in patch.items():  # the JSON has them in the order given
-        if name not in ("insert", "delete") or not isinstance(content, (Content, NoneType)):
-            raise QueryError(
-                f"patch_content() takes insert= and delete= with turtle(...), not {name}"
-            )
+        if name not in ("insert", "delete"):
+            raise QueryError(f"patch_content() takes insert= and delete=, not {name}")
         if content is not None:
-            given.append((name, content))
+            given.append((name, _content(content)))
     if not given:
         raise QueryError("patch_content() needs something to insert or to delete")
     return replace(query, patch=tuple(given), content_hash=content_hash)
+
+
+_MEDIA_TYPES = get_args(m.MediaType)
+
+
+def _content(content: object) -> Content:
+    if isinstance(content, Mapping) and content.keys() == {"text", "mediaType"}:
+        first = next(iter(content)) == "text"
+        content = Content(content["text"], content["mediaType"], text_first=first)
+    if not isinstance(content, Content) or not isinstance(content.text, str):
+        raise QueryError(f"the content of a graph is turtle(...) or ntriples(...), got {content!r}")
+    if content.media_type not in _MEDIA_TYPES:
+        raise QueryError(
+            f"the media type of content is {' or '.join(_MEDIA_TYPES)}, got {content.media_type!r}"
+        )
+    return content
 
 
 def _writable(graph: Node | str) -> str:
@@ -149,7 +176,7 @@ class NamedGraph(
 
     @classmethod
     def replace_content(
-        cls, graph: Node | str, content: Content, *, content_hash: str | None = None
+        cls, graph: Node | str, content: Content | ContentData, *, content_hash: str | None = None
     ) -> GraphWrite:
         """Replaces all triples of a graph."""
         return GraphWrite(
@@ -157,7 +184,7 @@ class NamedGraph(
                 "replace",
                 _writable(graph),
                 _class_of(cls),
-                content=content,
+                content=_content(content),
                 content_hash=content_hash,
             )
         )

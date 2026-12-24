@@ -148,7 +148,10 @@ class Select(Transactional):
         self._refuse_nested("for_id")
         if node is None:
             return self._with(subject=None, subjects=(), one=True, no_subject=True)
-        return self._with(subject=subject(node), subjects=(), one=True)
+        target = subject(node)
+        # As in core, only a context without a node takes back an earlier `for_id(None)`.
+        nobody = self._model.no_subject and not isinstance(target, m.ContextRef)
+        return self._with(subject=target, subjects=(), one=True, no_subject=nobody)
 
     def for_ids(self, nodes: Iterable[Target]) -> Self:
         """Only these nodes. Beware: as in core, no nodes at all is no restriction and reads
