@@ -28,6 +28,9 @@ const begin: RoutingStep = {do: 'begin', tx: 'tx'};
 const commit = (...answers: StoreAnswer[]): RoutingStep => ({do: 'commit', tx: 'tx', ...answered(answers)});
 const rollback = (...answers: StoreAnswer[]): RoutingStep => ({do: 'rollback', tx: 'tx', ...answered(answers)});
 
+/** The step after which a store without transactions keeps what it wrote. */
+const kept = (step: RoutingStep): RoutingStep => ({...step, library: 'failed'});
+
 const one = {a: ALL};
 const two = {a: ALL, b: ALL};
 const routing = (id: string, title: string, known: Record<string, StoreSettings>, steps: RoutingStep[], note?: string): RoutingCaseDefinition =>
@@ -118,7 +121,17 @@ export const routingFeatures: DataFeature<RoutingCaseDefinition>[] = [
     routing('empty', 'without a query nothing is sent', one, [setDefault('a'), begin, commit()]),
     routing('own-id', 'a query with a transaction id of its own is refused; the transaction goes on', one, [setDefault('a'), begin, sendIn('transactions/create'), sendIn(CREATE)]),
     routing('two-stores', 'each store has its own, committed in the order they were reached', two, [...both, begin, sendIn(METRIC), sendIn(CREATE), sendIn(METRIC), commit()]),
-    routing('unsupported', 'a store without transactions runs the queries at once', {a: PLAIN}, [setDefault('a'), begin, sendIn(CREATE), sendIn(UPDATE), rollback()], 'The warning appears once for each store. What was written stays.'),
+    routing('unsupported', 'a store without transactions runs the queries at once', {a: PLAIN}, [setDefault('a'), begin, sendIn(CREATE), sendIn(UPDATE), kept(rollback())], 'The warning appears once for each store. What was written stays.'),
+    routing('unsupported-commit', 'a commit has nothing to send there', {a: PLAIN}, [setDefault('a'), begin, sendIn(CREATE), commit()]),
+    routing('unsupported-reads', 'nothing was written there, so nothing is kept', {a: PLAIN}, [setDefault('a'), begin, sendIn(PERSON), rollback()]),
+    routing('unsupported-fails', 'a failed query after a write there', {a: PLAIN}, [setDefault('a'), begin, sendIn(CREATE), kept(sendIn(UPDATE, fails('out of order')))]),
+    routing('unsupported-fails-first', 'the first write there is refused: nothing is kept', {a: PLAIN}, [setDefault('a'), begin, sendIn(CREATE, fails('out of order'))]),
+    routing('unsupported-block', 'a function that throws after a write there', {a: PLAIN}, [
+      setDefault('a'), kept({do: 'transaction', tx: 'tx', steps: [sendIn(CREATE)], throws: 'no'}),
+    ]),
+    routing('mixed-rollback', 'one store rolls back, the other has kept its write', {a: PLAIN, b: ALL}, [...both, begin, sendIn(CREATE), sendIn(METRIC), kept(rollback())]),
+    routing('mixed-rollback-read', 'the store without transactions was only read', {a: ALL, b: PLAIN}, [...both, begin, sendIn(CREATE), sendIn(METRIC), rollback()]),
+    routing('mixed-commit-fails', 'the commit of the other store fails', {a: PLAIN, b: ALL}, [...both, begin, sendIn(CREATE), sendIn(METRIC), kept(commit(fails('conflict')))]),
     routing('mixed', 'one store with transactions and one without', {a: ALL, b: PLAIN}, [...both, begin, sendIn(CREATE), sendIn(METRIC), commit()]),
     routing('query-fails', 'a failed query rolls back in every store and ends the transaction', two, [
       ...both, begin, sendIn(CREATE), sendIn(METRIC, value('tx-b'), fails('out of order')), sendIn(CREATE), commit(), rollback(),

@@ -49,7 +49,7 @@ import {runTurtleCase} from './turtleReader';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 5;
+export const CONTRACT_REVISION = 6;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';

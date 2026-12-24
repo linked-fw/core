@@ -39,7 +39,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 ## Version and digest
 
 ```json
-{"wireVersion": "1.10", "contractVersion": "1.10.5", "digest": "…"}
+{"wireVersion": "1.10", "contractVersion": "1.10.6", "digest": "…"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
@@ -59,6 +59,11 @@ find . -type f ! -name version.json ! -name '*.md' ! -path '*/.*' | sed 's|^\./|
 So the digest pins what a program checks against: the cases, lists, schemas, data and `server/server.mjs`. The texts (`*.md`) are left out: a better sentence in SPEC changes no pin.
 
 `.gitattributes` keeps the line ends `\n` on every platform, which the digest needs.
+
+## What changes for a library since 1.10.5
+
+- [ ] A transaction that rolls back after a store without transactions kept a write is `failed`, not `rolledBack` (27, point 7). `routing.transactions/unsupported`, `-fails`, `-block`, `/mixed-rollback`, `/mixed-commit-fails`; `library` states it.
+- [ ] A list read whose context has no value may be an empty list instead of `null` (15). `store.contexts/unset-where` and `/unset-grouped` still show core's `null`.
 
 ## What changes for a library since 1.10.4
 
@@ -169,7 +174,7 @@ Registering for this layer:
 | `ontologies` | `names` with `named`, or `clashes`: the constants, or the names that several terms get. `register`: calls in order, with `registered` and `suggested` after them and `error.call`, the index of the call that is refused. `prefixes`: the map to load (`before`: the one loaded earlier), `loaded` after it, and `calls` with `result` (`null`: none) or `unknownPrefix` |
 | `results` | `query`, `answer` (the text the store sends) and `value` (SPEC section 26). `misfit` instead of `value`: refused, naming that field; empty when the answer as a whole does not fit. `reference`: the server in `server/` gives this answer. `authored`: a rule of the libraries, not of core |
 | `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). `messageStart` instead of `message`: the rest is up to the language. A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `library`: a rule for libraries that core does not follow, or does not state: `error` (the call fails, whatever `value` or `nothing` says), after a commit the state the transaction gives, `rolledBack` or `unknown`, and after a write `unknown` (it fails, and may have been carried out). `contexts`: the query contexts that have a value when this step sends, as name and IRI; the query is made before, and the others have no value. `supports` is a set |
-| `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer` or `fails`. Then `value` or `error`, `warnings`, and the `state` of the transaction |
+| `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer` or `fails`. Then `value` or `error`, `warnings`, and the `state` of the transaction. `library`: the state in a library, where core gives the one in `state` |
 | `config` | `env` and `file`, with `result` or `error`. For `config.graph-targets` only `env` |
 | `turtle` | `files`, with `nTriples`, `subClassOf` (the pairs for the hierarchy) and `hash`, or `refused` |
 | `sync` | `sync` (`ontologies` or `shapes`), the registrations (`ontologies` with their files, `registered` shapes), `targets` (the graph modes), `stores` with what they hold, `routed` and `goesTo`, and `runs`, one after the other: `options`, `exchanges` (`store` when routed; `answer` or `fails`), `result` or `error`, `warnings` |

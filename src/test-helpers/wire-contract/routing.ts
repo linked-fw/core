@@ -18,6 +18,8 @@ export type StoreAnswer = {value: unknown} | {fails: string};
 export type RoutingStep = {
   /** Answers of the stores, in the order they are asked; then the usual ones (see `usual`). */
   answers?: StoreAnswer[];
+  /** A rule for libraries: the state after the step, where core says `rolledBack` though a store without transactions kept a write. */
+  library?: 'failed';
 } & (
   | {do: 'default'; store: string | null}
   | {do: 'pin'; store: string; shapes: RoutedShape[]}

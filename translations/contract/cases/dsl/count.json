@@ -73,6 +73,13 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"nullSubject\":true}"
     },
     {
+      "id": "count/nobody-where",
+      "title": "of `.for(null)` with a condition",
+      "kind": "count",
+      "ts": "Person.select().where((p) => p.name.equals('Semmy')).for(null).toCount()",
+      "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"},\"nullSubject\":true}"
+    },
+    {
       "id": "count/one",
       "title": "`.one()` is dropped too",
       "kind": "count",

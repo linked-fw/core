@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1244 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1247 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -77,8 +77,8 @@ Generated from core by `npm run contract:update`; do not edit. 1244 cases. The J
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
 - [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (35)
 - [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
-- [`count`](#count) How many instances match (16)
-- [`ask`](#ask) Whether something exists (13)
+- [`count`](#count) How many instances match (17)
+- [`ask`](#ask) Whether something exists (15)
 - [`group-by`](#group-by) Grouping and aggregates (38)
 - [`group-by.refusals`](#group-byrefusals) What cannot be grouped (17)
 - [`triples`](#triples) Reading triples without a shape (17)
@@ -22816,6 +22816,26 @@ Person.select().for(null).toCount()
 }
 ```
 
+#### `count/nobody-where`
+
+Of `.for(null)` with a condition.
+
+```ts
+Person.select().where((p) => p.name.equals('Semmy')).for(null).toCount()
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "count",
+  "shape": "https://linked.cm/shape/core/Person",
+  "where": {
+    "name": "Semmy"
+  },
+  "nullSubject": true
+}
+```
+
 #### `count/one`
 
 `.one()` is dropped too.
@@ -22959,6 +22979,39 @@ Person.exists(entity('p1'))
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p1"
+}
+```
+
+#### `ask/nobody`
+
+Whether nobody exists: what `.for(null).exists()` would send.
+
+```ts
+AskBuilder.of({shapeClass: Person, nullSubject: true})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "ask",
+  "shape": "https://linked.cm/shape/core/Person",
+  "nullSubject": true
+}
+```
+
+#### `ask/nobody-shapeless`
+
+The same without a shape.
+
+```ts
+AskBuilder.forNode(null)
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "ask",
+  "nullSubject": true
 }
 ```
 

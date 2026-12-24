@@ -10,6 +10,20 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
     },
     {
+      "id": "ask/nobody",
+      "title": "whether nobody exists: what `.for(null).exists()` would send",
+      "kind": "ask",
+      "ts": "AskBuilder.of({shapeClass: Person, nullSubject: true})",
+      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"nullSubject\":true}"
+    },
+    {
+      "id": "ask/nobody-shapeless",
+      "title": "the same without a shape",
+      "kind": "ask",
+      "ts": "AskBuilder.forNode(null)",
+      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"nullSubject\":true}"
+    },
+    {
       "id": "ask/by-string",
       "title": "the id as a string",
       "kind": "ask",

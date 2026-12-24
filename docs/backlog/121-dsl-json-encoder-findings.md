@@ -137,7 +137,7 @@ Found while the rules for libraries were written:
 
 Its own open points, and what the contract showed on the new build.
 
-90. **A read of nobody answers one arbitrary row when it reaches a store as JSON.** `Person.select(…).for(null)` gives `null` in the app that made it. Its envelope (`nullSubject`), decoded and given to `SparqlDataset`, reads one node of the shape (`select.target/null` on the reference server), and `count/nobody` ends in a 500. The real server was not run.
+90. **A read of nobody answers one arbitrary row when it reaches a store as JSON.** `Person.select(…).for(null)` gives `null` in the app that made it. Its envelope (`nullSubject`), decoded and given to `SparqlDataset`, reads one node of the shape (`select.target/null` on the reference server), and `count/nobody` ends in a 500, as does an ask. `InMemoryDataset` does the same. The real server was not run.
 91. **The types lag behind what runs.** They refuse a count or a property of a context as an argument (`m.count.gt(m.scores.size())`), and in the callback of an update `size()` and `.as()` are missing.
 92. **An `and` with one operand** (`["and", {"@path": …}]`) is a new shape of the array form, written for `none(p => p.active.not())`. Readers other than core's must take it.
 93. **A count as the value of an update** is written and refused only where the query is lowered, like finding 11 (`update.expression/size`).
@@ -148,3 +148,4 @@ Its own open points, and what the contract showed on the new build.
 98. **A computed value takes no quantifier or count as its argument**: `p.name.strlen().gt(p.friends.size())` throws "Invalid expression input". See 17.
 99. **A `where` with a count on a grouped select is refused**, though the lowering could answer it now.
 100. **A cast names a shape by its label**, so of two registered shapes with one label the first is taken.
+101. **A transaction that kept a write says `rolledBack`** (`failWith`, `rollback` and `commit` in `src/utils/Transaction.ts`). A store without transactions has applied it already, which only a warning tells. The libraries say `failed` (`routing.transactions/unsupported`).

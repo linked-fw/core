@@ -25,6 +25,7 @@ export const readFeatures = [
     wire('context', 'of a node known at run time', () => Person.select().for(getQueryContext('user')).toCount()),
     wire('context-where', 'a context in the condition', () => Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).toCount()),
     wire('nobody', 'of `.for(null)`', () => Person.select().for(null).toCount()),
+    wire('nobody-where', 'of `.for(null)` with a condition', () => Person.select().where((p) => p.name.equals('Semmy')).for(null).toCount()),
     wire('one', '`.one()` is dropped too', () => Person.select().one().toCount()),
     sent('graphs', 'from named graphs', () => Person.select().from('urn:graph:a').count()),
     wire('graphs-on-count', '`from` on the count itself', () => Person.select().toCount().from(['urn:graph:a', graphs.default])),
@@ -39,6 +40,8 @@ export const readFeatures = [
 
   feature('ask', 'Whether something exists', [
     sent('by-id', '`Person.exists(id)`', () => Person.exists(entity('p1'))),
+    wire('nobody', 'whether nobody exists: what `.for(null).exists()` would send', () => AskBuilder.of({shapeClass: Person, nullSubject: true})),
+    wire('nobody-shapeless', 'the same without a shape', () => AskBuilder.forNode(null)),
     sent('by-string', 'the id as a string', () => Person.exists('ex:p1')),
     sent('context-where', 'a context in the condition', () => Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).exists()),
     sent('where', 'whether anything matches', () => Person.select().where((p) => p.name.equals('Semmy')).exists()),

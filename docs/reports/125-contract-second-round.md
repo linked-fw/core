@@ -13,16 +13,16 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
 | `results` | 26 | 11 | 129 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
-| `routing` | 27 | 8 | 69 | core's `LinkedStorage` and `Transaction`, on recording stores |
+| `routing` | 27 | 8 | 77 | core's `LinkedStorage` and `Transaction`, on recording stores |
 | `store` | 28 | 9 | 113 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
 | `turtle` | 30 | 4 | 33 | core's Turtle reader |
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
 | `catalogs` | 33 | 5 | 28 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1244 cases and `shapes` 179, with those of revision 1.10.5 below.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1247 cases and `shapes` 179, with those of the revisions below.
 
-The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.5.
+The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.6.
 
 ## Decisions
 
@@ -61,6 +61,11 @@ Made on the fixes of report 126. The wire version stays 1.10, and by its rule th
 - **The schema** takes an `and` or `or` of one operand, which core writes for `none(p => p.active.not())`.
 - **SPEC section 19** is shorter by nine rows of what a library may refuse.
 - **The coverage list** read no declaration of `moreShapes.ts`, and gave a reason for `languageIn` and `uniqueLang` that no longer held. Both are tested now.
+
+## Revision 1.10.6
+
+- **A write that a store without transactions kept**: after a rollback, a failed query or a failed commit the libraries say `failed`, core says `rolledBack` (finding 101). Eight new cases of `routing`, five steps in all with `library: "failed"`; the others show when `rolledBack` is right.
+- **A list read with an unset context** may be an empty list in a library.
 
 ## Open
 
