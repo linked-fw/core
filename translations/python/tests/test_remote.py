@@ -166,13 +166,89 @@ def test_a_url_that_is_none(url: str) -> None:
 
 @pytest.mark.parametrize(
     "headers",
-    [{"x-tenant": "s3\ncret"}, {"x tenant": "s3cret"}, {"x-tenant": 1}, {"x-tenant": None}, 5, "a"],
+    [
+        {"x-tenant": "s3\ncret"},
+        {"x tenant": "s3cret"},
+        {"x-tenant": 1},
+        {"x-tenant": None},
+        5,
+        "a",
+        {"x-tenant": "s3cret "},
+    ],
 )
 def test_headers_that_cannot_be_sent(server: DataServer, headers: Any) -> None:
     with pytest.raises(DatasetError, match="headers gave") as raised:
         names.exec(RemoteDataset(server.url, TOKEN, headers=lambda _: headers))
     assert "cret" not in str(raised.value)
     assert not server.requests
+
+
+@pytest.mark.parametrize("method", ["commit", "rollback"])
+def test_a_transaction_ends_with_null(server: DataServer, method: str) -> None:
+    server.answer = lambda _: json_answer(200, '"t-1"')
+    with pytest.raises(RemoteDatasetError, match=f"answered {method} with .*, not null") as raised:
+        getattr(RemoteDataset(server.url), method)("t-1")
+    assert raised.value.outcome_unknown
+
+
+def test_an_answer_about_another_node(server: DataServer) -> None:
+    server.answer = lambda _: json_answer(
+        200, '{"id":"urn:other","name":"Moa","deleted":[{"id":"urn:other"}],"count":1}'
+    )
+    store, user = RemoteDataset(server.url), get_query_context("user")
+    writes: tuple[Any, ...] = (
+        Person.create(name="Moa").with_id("urn:moa"),
+        Person.update(name="Moa").for_(entity.p1),
+        Person.upsert(name="Moa").for_(entity.p1),
+        Person.update(name="Moa").for_(user),
+        Person.upsert(name="Moa").for_(user),
+        Person.delete([entity.p1, entity.p2]),
+        Person.delete(user),
+    )
+    with use_query_context(user=entity.p1):
+        for write in writes:
+            with pytest.raises(AnswerError, match="urn:other"):
+                write.exec(store)
+    assert len(server.requests) == len(writes)
+
+
+def test_what_was_not_sent_was_not_carried_out() -> None:
+    with pytest.raises(RemoteDatasetUnreachableError) as raised:
+        Person.create(name="Moa").exec(RemoteDataset(closed_url()))
+    assert "may have been" not in str(raised.value)
+    assert not raised.value.outcome_unknown
+
+
+def test_a_transaction_inside_another(server: DataServer) -> None:
+    ids = iter(("outer", "inner"))
+
+    def answer(request: Any) -> Any:
+        method = request.line.split()[1].rpartition("/")[2]
+        if method == "ping":
+            return json_answer(200, '{"supports": ["transactions"]}')
+        if method == "beginTransaction":
+            return json_answer(200, json.dumps(next(ids)))
+        return json_answer(200, "[]" if method == "readQuery" else "null")
+
+    server.answer = answer
+
+    def nested() -> None:
+        with LinkedStorage.transaction() as outer:
+            names.exec(outer)
+            with (
+                pytest.warns(UserWarning, match="nothing to do with it"),
+                LinkedStorage.transaction() as inner,
+            ):
+                names.exec(inner)
+            raise KeyError("the outer one ends")
+
+    with routing(RemoteDataset(server.url)), pytest.raises(KeyError):
+        nested()
+    ends = [
+        (request.line.split()[1].rpartition("/")[2], json.loads(request.body)["args"])
+        for request in server.requests
+    ][-2:]
+    assert ends == [("commit", ["inner"]), ("rollback", ["outer"])]
 
 
 def test_no_header_is_repeated_in_an_error(server: DataServer) -> None:
@@ -182,7 +258,7 @@ def test_no_header_is_repeated_in_an_error(server: DataServer) -> None:
         return json_answer(500, text)
 
     server.answer = answer
-    more = {"authorization": "Basic s3cret-key", "x-key": "k-ey-1234", "x-blank": " "}
+    more = {"authorization": "Basic s3cret-key", "x-key": "k-ey-1234"}
     with pytest.raises(RemoteDatasetError) as raised:
         names.exec(RemoteDataset(server.url, headers=lambda _: more))
     shown = f"{raised.value} {raised.value.code} {raised.value.detail} {raised.value!r}"

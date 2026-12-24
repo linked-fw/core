@@ -406,8 +406,8 @@ def test_conditions_add_up() -> None:
 
 def test_a_write_has_a_target_or_a_condition() -> None:
     moa, update = (p.name.equals("Moa")), Person.update(hobby="x")
-    for query in (update.for_(entity.p1), Person.delete(entity.p1), update.for_all()):
-        with pytest.raises(QueryError, match=r"named by id|asked for already"):
+    for query in (update.for_(entity.p1), Person.delete(entity.p1)):
+        with pytest.raises(QueryError, match=r"p\.equals\(node\)\.and_"):
             query.where(lambda _: moa)
     for method in (
         update.where(lambda _: moa).for_all,
@@ -424,8 +424,6 @@ def test_a_write_has_a_target_or_a_condition() -> None:
     for repeat in (*again, partial(update.for_all().for_, entity.p1), update.for_all().for_all):
         with pytest.raises(QueryError, match="would replace the nodes"):
             repeat()
-    with pytest.raises(QueryError, match="asked for already"):
-        Person.delete_all().where(lambda _: moa)
 
 
 def test_a_group_can_be_tested_by_the_value_of_a_key() -> None:

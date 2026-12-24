@@ -199,6 +199,13 @@ class NodeExpr(ExpressionNode):
         self._refuse_set("not_one_of()")
         return super().not_one_of(values)
 
+    def _membership(self, values: Iterable[Any], *, negated: bool) -> Condition:
+        if not isinstance(values, _Text):
+            values = listed(values)
+            if any(map(_is_size, values)):
+                raise QueryError("a node is compared with nodes, not with a .size()")
+        return super()._membership(values, negated=negated)
+
     def equals(self, other: NodeLike) -> Predicate:  # type: ignore[override]
         """Whether it is this node; of several nodes, whether one of them is."""
         return self == other

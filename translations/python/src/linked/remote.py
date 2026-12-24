@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeAlias
 from urllib.parse import quote, urlsplit
 
 from . import _model as m
-from ._answers import loads
+from ._answers import check_nodes, loads, shown
 from ._calls import warn
 from ._contexts import with_nodes
 from ._encode import envelope
@@ -113,7 +113,9 @@ class RemoteDataset(Dataset):
 
     - `token` says who this program is.
     - `headers` gives more headers for each request, such as those of the signed-in user. It is
-      called with the URL, in the thread that runs the query. When it raises there is a warning,
+      called with the URL, and with the context variables of the code that runs the query, so a
+      `ContextVar` says who the user is. A `threading.local` does not: an awaited query runs in a
+      thread of its own. When it raises there is a warning,
       and the query goes without them; when it gives no headers but something else, the query
       is not sent.
     - `forward_user_token=False` keeps the user's token, which `headers` may give, from this server.
@@ -223,13 +225,19 @@ class RemoteDataset(Dataset):
         return envelope(with_nodes(query._model))
 
     def create_query(self, query: Query[Any]) -> Any:
-        return self._post("createQuery", self._wire(query))
+        return self._write("createQuery", query)
 
     def update_query(self, query: Query[Any]) -> Any:
-        return self._post("updateQuery", self._wire(query))
+        return self._write("updateQuery", query)
 
     def delete_query(self, query: Query[Any]) -> Any:
-        return self._post("deleteQuery", self._wire(query))
+        return self._write("deleteQuery", query)
+
+    def _write(self, method: str, query: Query[Any]) -> Any:
+        model = with_nodes(query._model)
+        answer = self._post(method, envelope(model))
+        check_nodes(model, answer)  # also those that contexts stood for
+        return answer
 
     def graph_query(self, query: Query[Any]) -> Any:
         graph: str = query._model.graph
@@ -259,10 +267,20 @@ class RemoteDataset(Dataset):
         return transaction
 
     def commit(self, transaction: str) -> None:
-        self._post("commit", dumps(transaction))
+        self._end("commit", transaction)
 
     def rollback(self, transaction: str) -> None:
-        self._post("rollback", dumps(transaction))
+        self._end("rollback", transaction)
+
+    def _end(self, method: str, transaction: str) -> None:
+        answer = self._post(method, dumps(transaction))
+        if answer is not None:
+            raise RemoteDatasetError(
+                f"the data server at {self.url} answered {method} with {shown(answer)}, not null",
+                self.url,
+                200,
+                outcome_unknown=True,
+            )
 
     # --- HTTP
 
@@ -385,10 +403,14 @@ def _checked_headers(given: object) -> dict[str, str]:
             raise DatasetError(f"headers gave {name!r}, which is no name of a header")
         if name.lower() in _NOT_FOR_HOOKS:
             raise DatasetError(f"headers gave {name}, which the request itself decides")
-        if not isinstance(value, str) or not _HEADER_VALUE.fullmatch(value):
+        if (
+            not isinstance(value, str)
+            or not _HEADER_VALUE.fullmatch(value)
+            or value != value.strip(" \t")
+        ):
             raise DatasetError(
-                f"headers gave a value for {name} that cannot be sent; it is text without line "
-                "ends, and a header without a value is left out"
+                f"headers gave a value for {name} that cannot be sent as it is; it is text without "
+                "line ends or white space around it, and a header without a value is left out"
             )
     return dict(given)
 

@@ -12,7 +12,7 @@ from . import registry
 from ._hash import hash_of
 from ._shape_data import info_of, shape_data, single_owner_shapes
 from .dataset import Dataset
-from .errors import DatasetError, QueryError, ShapeError
+from .errors import DatasetError, LinkedError, QueryError, ShapeError
 from .metadata import ShapeInfo
 from .metamodel import NodeShape
 from .mutations import Create, Delete
@@ -189,12 +189,18 @@ def _rows(query: Select[NodeShape, NodeShape], dataset: Dataset | None) -> list[
 
 
 def _write(info: ShapeInfo, dataset: Dataset | None) -> None:
-    data = shape_data(info)
-    hash_property = NodeShape.__shape__.find("shapeHash")
-    assert hash_property is not None
-    hashed = (*data.values, (hash_property, m.Constant(hash_of(info.id, data))))
+    # Made and checked before anything is deleted, so that a mistake leaves the stored shape.
+    try:
+        data = shape_data(info)
+        hash_property = NodeShape.__shape__.find("shapeHash")
+        assert hash_property is not None
+        hashed = (*data.values, (hash_property, m.Constant(hash_of(info.id, data))))
+        create = Create[Any](m.CreateQuery(NodeShape.__iri__, m.NodeData(None, info.id, hashed)))
+        create.to_json()
+    except LinkedError as error:
+        raise ShapeError(f"the shape {info.name} <{info.id}> cannot be written: {error}") from error
     delete_from_default_graph(info.id, dataset)
-    execute(Create(m.CreateQuery(NodeShape.__iri__, m.NodeData(None, info.id, hashed))), dataset)
+    execute(create, dataset)
 
 
 def delete_from_default_graph(iri: str, dataset: Dataset | None) -> None:

@@ -31,7 +31,7 @@ from stores import routing
 
 corpus.load()
 CASES = contract.layer("store")
-HEADERS = contract.layer_file("store.json").get("headers", [])
+HEADERS = contract.read("store.json")["headers"]
 ERRORS = {
     error.__name__: error
     for error in (

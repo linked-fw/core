@@ -209,13 +209,23 @@ class _Reader:
         return constant(value)
 
     def _described(self, prop: PropertyInfo, value: Shape) -> m.Value:
-        if value.id is not None and (value._read is not None or not value._values):
-            return m.NodeRef(value.id)
-        shape = type(value).__iri__
-        if prop.value_shape and not registry.is_sub_shape(shape, prop.value_shape):
-            expected = registry.shape_info(prop.value_shape).name
-            self._problem(prop, f"takes {expected}, got {type(value).__name__}")
+        shape, expected = type(value).__iri__, prop.value_shape
+        is_known = value.id is not None and (value._read is not None or not value._values)
+        # A node that was read as something more general may be what is expected.
+        if (
+            expected
+            and not registry.is_sub_shape(shape, expected)
+            and not (is_known and registry.is_sub_shape(expected, shape))
+        ):
+            more = f"; if it is one too, give Node({value.id!r})" if is_known else ""
+            self._problem(
+                prop,
+                f"takes {registry.shape_info(expected).name}, got {type(value).__name__}{more}",
+            )
             return m.Unset()
+        if is_known:
+            assert value.id is not None
+            return m.NodeRef(value.id)
         return self.node(value, prop.value_shape, nested=True)
 
 

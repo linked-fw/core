@@ -54,8 +54,8 @@ class Query(Generic[AnswerT_co]):
         self, dataset: Dataset | Transaction | None = None
     ) -> Coroutine[Any, Any, AnswerT_co]:
         """`exec()` for asyncio: `await query.exec_async(tx)`. It runs in a thread, with the context
-        variables of the task. A task that is cancelled stops waiting; what was sent is done, and
-        a transaction it is part of fails."""
+        variables of the code that calls this, also when another task awaits it. A task that is
+        cancelled stops waiting; what was sent is done, and a transaction it is part of fails."""
         from .transaction import Transaction
 
         return in_thread(
@@ -100,8 +100,8 @@ class Transactional(Query[AnswerT_co]):
     __slots__ = ()
 
     def in_transaction(self, transaction: str) -> Self:
-        """The same query as part of a transaction of the store, by its id. It comes last: the
-        result has no other steps."""
+        """The same query as part of a transaction of the store, by its id. Later
+        steps stay in it."""
         if not transaction:
             raise QueryError("a transaction id is a non-empty string")
         current = self._model.transaction

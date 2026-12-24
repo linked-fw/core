@@ -14,7 +14,7 @@ from ._identity import unique
 from .dataset import Dataset, check_support, name_of, send
 from .errors import DatasetError, QueryError
 from .nodes import Node
-from .transaction import Transaction, TransactionScope, warn_outside
+from .transaction import Transaction, TransactionScope, warn_inside, warn_outside
 
 if TYPE_CHECKING:
     from .query import Query
@@ -98,7 +98,9 @@ class LinkedStorage:
 
     @classmethod
     def begin(cls) -> Transaction:
-        """Begins a transaction, to commit or roll back by hand."""
+        """Begins a transaction, to commit or roll back by hand. Inside the block of another one it
+        is still a transaction of its own, and there is a warning."""
+        warn_inside()
         return Transaction(cls._dataset_in_transaction)
 
     @classmethod

@@ -40,8 +40,9 @@ from linked._json import dumps
 from linked.query import Query
 from stores import Stub, routing
 
-CASES = contract.layer("catalogs")
-DATA: list[dict[str, Any]] = contract.layer_file("shapes-layer.json")["data"]
+#: Without those that read a query from its JSON, which this library does not do.
+CASES = {id: case for id, case in contract.layer("catalogs").items() if ".decode/" not in id}
+DATA: list[dict[str, Any]] = contract.read("shapes-layer.json")["data"]
 TASK = "https://example.org/catalog/shape/Task"
 
 
@@ -174,7 +175,7 @@ def nothing_is_set() -> Iterator[None]:
         yield
 
 
-@pytest.mark.parametrize("case", [name for name in CASES if ".decode/" not in name])
+@pytest.mark.parametrize("case", CASES)
 def test_catalogs(case: str) -> None:
     play = Play(CASES[case])
     for step in CASES[case]["steps"]:

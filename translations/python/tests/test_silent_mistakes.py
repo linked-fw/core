@@ -9,7 +9,7 @@ import sys
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
-from functools import partial, reduce
+from functools import reduce
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +17,7 @@ import pytest
 
 from fixtures import Terms, entity, node
 from fixtures.field_notes import Article
-from fixtures.people import Dog, Metric, Person
+from fixtures.people import Dog, Person
 from fixtures.shapes_layer import registered
 from linked import (
     Content,
@@ -41,7 +41,6 @@ from linked import (
     shapes_to_turtle,
     sync_shapes,
     turtle,
-    use_query_context,
 )
 from linked.ontologies import shacl
 from stores import Stub
@@ -82,20 +81,21 @@ def test_a_boolean_property_is_a_condition_only_where_core_takes_it() -> None:
         lambda: Person.select().where(lambda p: real.and_(moa).or_(real)),
         lambda: Person.select().where(lambda p: real.not_().and_(real)),
         lambda: Person.select(lambda p: {"x": moa.or_(real)}),
-        lambda: Person.select().where(lambda p: real.and_(p.friends.some(lambda f: moa))),
-        lambda: Person.select().where(lambda p: p.friends.some(lambda f: real)),
-        lambda: Person.select(lambda p: p.friends.where(lambda f: real).name),
+        lambda: Person.select().where(
+            lambda p: real.and_(p.friends.some(lambda f: f.name.equals("a")))
+        ),
+        lambda: Person.select().where(lambda p: p.friends.some(lambda f: f.is_real_person)),  # type: ignore[arg-type, return-value]
+        lambda: Person.select(lambda p: p.friends.where(lambda f: f.is_real_person).name),  # type: ignore[arg-type, return-value]
     )
-    with use_query_context(a=entity.a):
-        refused(
-            "alone is no condition",
-            lambda: Person.select().where(
-                lambda p: moa.and_(get_query_context("a", Person).is_real_person)
-            ),
-        )
+    mine: Any = get_query_context("a", Person).is_real_person
+    refused("alone is no condition", lambda: Person.select().where(lambda p: moa.and_(mine)))
     assert where(moa & (real == True)) == '{"name":"Moa","isRealPerson":true}'  # noqa: E712
     assert where(moa & real.equals(True)) == '{"name":"Moa","isRealPerson":true}'
-    assert where(real & real) == '{"and":[{"@path":"isRealPerson"},{"@path":"isRealPerson"}]}'
+    path, named = '{"@path":"isRealPerson"}', '{"@ctx":"a","@path":"isRealPerson"}'
+    assert where(real & real) == f'["and",{path},{path}]'
+    assert where(~real) == f'["not",{path}]'
+    assert where(mine & moa) == f'["and",{named},["=",{{"@path":"name"}},"Moa"]]'
+    assert where(~mine) == f'["not",{named}]'
 
 
 def test_missing_parentheses() -> None:
@@ -192,64 +192,55 @@ def test_one_name_for_two_fields() -> None:
 # --- casts
 
 
-def test_a_computed_value_loses_a_cast_only_where_core_does() -> None:
+def test_a_cast_is_written_wherever_a_path_is() -> None:
     level = p.first_pet.as_(Dog).guard_dog_level
     length = p.name.strlen()
-    refused(
-        r"Person\.first_pet\.guard_dog_level is found with \.as_\(\)",
-        lambda: Person.select(lambda p: {"x": length + level}),
-        lambda: Person.select(lambda p: {"x": length * 2 > level}),
-        lambda: Person.select(lambda p: {"x": Expr.if_then(p.name.equals("a"), level, 1)}),
-        lambda: Person.select(lambda p: {"x": Expr.first_defined(1, level)}),
-        lambda: Person.select(lambda p: {"x": length.one_of([level])}),
-        lambda: Person.select().order_by(lambda p: length + level),
-        lambda: Person.update(hobby=Expr.first_defined(1, level)).for_all(),
-    )
-    refused(
-        r"found with \.as_\(\)",
-        # Core cannot follow these casts.
-        lambda: Person.select(lambda p: {"x": p.friends.first_pet.as_(Dog).guard_dog_level.max()}),
-        lambda: Person.select(
-            lambda p: {"x": p.pets.as_(Dog).best_friend.as_(Dog).guard_dog_level.max()}
-        ),
-    )
-    path = '{"@path":"firstPet.guardDogLevel"}'
+    path = '{"@path":"firstPet.as(Dog).guardDogLevel"}'
+    long = '["STRLEN",{"@path":"name"}]'
     written: list[tuple[Any, str]] = [
         (level + 1, f'["+",{path},1]'),
-        (level + level, f'["+",{path},{path}]'),
         (level**3, f'["*",["*",{path},{path}],{path}]'),
-        (length + (level + 1), f'["+",["STRLEN",{{"@path":"name"}}],["+",{path},1]]'),
-        (level.max(), f'["max",{path}]'),
+        (length + (level + 1), f'["+",{long},["+",{path},1]]'),
+        (length + level, f'["+",{long},{path}]'),
+        (length > level, f'[">",{long},{path}]'),
+        (Expr.first_defined(1, level), f'["COALESCE",1,{path}]'),
+        (length.one_of([level]), f'["in",{long},{path}]'),
     ]
     for expression, value in written:
         assert f'"value":{value}' in Person.select(lambda p: expression).to_json()
-    # A condition has room for the cast.
-    assert "firstPet.as(Dog).guardDogLevel" in where(length > level)
+        assert f'"value":{value}' in Person.select().order_by(lambda p: expression).to_json()
+        assert f'"hobby":{value}' in Person.update(hobby=expression).for_all().to_json()
+    assert f'"value":["max",{path}]' in Person.select(lambda p: level.max()).to_json()
+    assert where(length > level) == f'[">",{long},{path}]'
 
 
 # --- members and the node outside
 
 
-def test_another_node_inside_a_condition_on_members() -> None:
-    outside: tuple[Any, ...] = (
-        p.friends.some(lambda f: f.name.equals(p.hobby)),
-        p.friends.some(lambda f: f.friends.some(lambda one: one.name == f.name)),
-        p.friends.some(lambda f: f.friends.some(lambda one: f.name.equals(one.name))),
-        p.friends.some(lambda f: p.friends.some(lambda one: one.name.equals("a"))).not_(),
-        p.name.equals("a") & p.friends.none(lambda f: p.name.contains("a")),
+def test_another_node_inside_a_function_about_members() -> None:
+    refused(
+        "of another node than the one it is about",
+        lambda: Person.select().where(lambda p: p.friends.some(lambda f: f.name.equals(p.hobby))),
+        lambda: Person.select().where(
+            lambda p: p.friends.some(lambda f: f.friends.some(lambda one: one.name == f.name))
+        ),
+        lambda: Person.select().where(
+            lambda p: p.friends.every(lambda f: p.friends.some(lambda one: one.name.equals("a")))
+        ),
+        lambda: Person.select().where(
+            lambda p: p.name.equals("a") & p.friends.none(lambda f: p.name.contains("a"))
+        ),
+        lambda: Person.select().where(lambda p: p.friends.some(lambda one: one.id == p.id)),
+        lambda: Person.select(lambda p: p.friends.where(lambda one: p.best_friend.equals(one.id))),
+        lambda: Person.select(lambda p: p.nick_names.where(lambda name: name.equals(p.name))),
+        lambda: Person.select().minus(lambda q: p.friends.some(lambda f: p.name.equals("a"))),
+        lambda: Person.delete_where(lambda p: p.friends.some(lambda f: f.name.equals(p.hobby))),
     )
-    assert where(outside[0]) == '{"friends.some":{"name":{"@path":"hobby"}}}'
-    for condition in outside:
-        assert where(condition)
-        refused(
-            "reads another node",
-            partial(Person.update(name="a").where, lambda _: condition),
-            partial(Person.delete_where, lambda _: condition),
-            partial(Person.delete_where(lambda p: p.name.equals("b")).where, lambda _: condition),
-        )
+    refused(
+        "cannot be compared", lambda: Person.select().where(lambda p: p.friends == p.best_friend.id)
+    )
     inside: tuple[Any, ...] = (
         p.friends.some(lambda f: f.name.equals(f.hobby)),
-        p.friends.some(lambda friend: friend.name.equals(friend.hobby)),
         p.friends.some(lambda friend: friend.friends.some(lambda f: f.name.equals("a"))),
         p.friends.every(lambda friend: friend.best_friend.equals(friend.id)),
     )
@@ -257,25 +248,15 @@ def test_another_node_inside_a_condition_on_members() -> None:
         assert Person.delete_where(lambda _: condition).to_json()
 
 
-def test_a_member_is_not_compared_with_the_node_outside() -> None:
-    refused(
-        "cannot be compared",
-        lambda: Person.select().where(lambda p: p.friends.some(lambda one: one.id == p.id)),
-        lambda: Person.select().where(lambda p: p.friends.some(lambda x: x.id == p.best_friend.id)),
-        lambda: Person.select(lambda p: p.friends.where(lambda one: p.best_friend.equals(one.id))),
-        lambda: Person.select().where(lambda p: p.friends.equals(p.best_friend.id)),
-    )
-
-
 # --- counts
 
 
 def test_a_count_does_not_lose_a_filter() -> None:
     chess = p.friends.where(lambda f: f.hobby.equals("Chess"))
+    counted = Person.select(lambda p: [chess.size(), chess.friends.size()]).to_json()
+    assert counted.count('"where":{"hobby":"Chess"},"whereIndex":0') == 2
     refused(
-        "would leave out the filter",
-        lambda: Person.select(lambda p: chess.friends.size()),
-        lambda: Person.select(lambda p: chess.nick_names.size()),
+        "cannot have a filter on its values",
         lambda: Person.select(lambda p: p.nick_names.where(lambda name: name.equals("a")).size()),
     )
     refused(
@@ -286,9 +267,9 @@ def test_a_count_does_not_lose_a_filter() -> None:
         lambda: Person.update(name=chess.size().str()).for_all(),
     )
     refused(
-        r"\.size\(\)",
+        "node",
         lambda: Person.select().where(lambda p: p.best_friend.one_of([p.friends.size()])),  # type: ignore[list-item]
-        lambda: Metric.select(lambda p: p.count + p.scores.size()),
+        lambda: Person.select().where(lambda p: p.best_friend.equals(p.friends.size())),  # type: ignore[arg-type]
     )
 
 
@@ -297,17 +278,17 @@ def test_a_count_does_not_lose_a_filter() -> None:
 
 def test_what_is_read_of_a_context_stays_with_it() -> None:
     known: Any = get_query_context("user", Person)
-    refused("needs its node", lambda: known.name, lambda: known.best_friend)
-    with use_query_context(user=entity.p1):
-        writer: Any = get_query_context("user", Article)
-        refused("is several values", lambda: known.friends, lambda: writer.keywords)
-        refused("is no property", lambda: known.some, lambda: known.id)
-        names = known.nick_names
-        refused("have no", names.size, names.max, names.min)
-        # One node is read as one.
-        assert where(known.best_friend == entity.a) == (
-            '["=",{"@ctx":"user","@path":"bestFriend"},{"@id":"linked://tmp/entities/a"}]'
-        )
+    writer: Any = get_query_context("user", Article)
+    refused("is several values", lambda: known.friends, lambda: writer.keywords)
+    refused("is no property", lambda: known.some, lambda: known.id)
+    refused("two steps from a context", lambda: known.best_friend.name)
+    names = known.nick_names
+    refused("have no", names.size, names.max, names.min)
+    refused("can hold several values", lambda: Person.select(lambda p: {"names": names}))
+    # One node is read as one.
+    assert where(known.best_friend == entity.a) == (
+        '["=",{"@ctx":"user","@path":"bestFriend"},{"@id":"linked://tmp/entities/a"}]'
+    )
 
 
 # --- values
@@ -410,16 +391,15 @@ def test_content_is_checked(content: Any) -> None:
         DraftGraph.replace_content("urn:g", content)
 
 
-def test_nobody_is_taken_back_only_by_a_context_without_a_node() -> None:
+def test_nobody_is_taken_back_by_every_other_target() -> None:
     nobody = Person.select(lambda p: p.name).for_(None)
     user = get_query_context("user")
-    assert "nullSubject" not in nobody.for_(user).to_json()
-    assert "nullSubject" not in nobody.for_(user).for_(entity.a).to_json()
-    assert "nullSubject" not in nobody.for_(user).count().to_json()
-    assert "nullSubject" in nobody.for_(entity.a).for_all().to_json()
-    assert "nullSubject" in nobody.for_(user).for_(None).to_json()
-    with use_query_context(user=entity.a):
-        assert "nullSubject" in nobody.for_(user).to_json()
+    targets: tuple[Any, ...] = (nobody.for_(user), nobody.for_(entity.a), nobody.for_all())
+    for query in targets:
+        assert "nullSubject" not in query.to_json()
+        assert "nullSubject" not in query.count().to_json()
+        assert "nullSubject" in query.for_(None).to_json()
+    assert '"subjects":["linked' in nobody.for_all([entity.a]).to_json()
 
 
 def test_a_name_in_the_result_is_not_empty() -> None:
@@ -441,17 +421,22 @@ def test_any_name_can_be_in_the_result() -> None:
 # --- transactions
 
 
-def test_a_transaction_comes_last() -> None:
-    query = Person.select(lambda p: p.name).in_transaction("t")
+def test_a_transaction_stays_with_the_query() -> None:
+    query = Person.select(lambda p: {"n": p.name}).in_transaction("t")
+    steps: tuple[Any, ...] = (
+        query.limit(3),
+        query.where(lambda m: m.name.equals("a")),
+        query.for_(entity.a),
+        Person.update(name="a").in_transaction("t").for_all(),
+        Person.create(name="a").in_transaction("t").with_id("urn:a"),
+    )
+    for step in steps:
+        assert step.to_json().endswith('"txId":"t"}')
     refused(
-        "comes last",
-        lambda: query.limit(3),
-        lambda: query.where(lambda m: m.name.equals("a")),
+        "this makes another query",
         lambda: query.count(),
         lambda: query.exists(),
-        lambda: Person.select(lambda p: {"n": p.name}).in_transaction("t").group_by("n"),
-        lambda: Person.update(name="a").in_transaction("t").for_all(),
-        lambda: Person.create(name="a").in_transaction("t").with_id("urn:a"),
+        lambda: query.group_by("n"),
     )
     refused(
         "not for a nested select",
@@ -603,10 +588,9 @@ def test_every_way_to_nest_too_deeply() -> None:
     def deep(start: Any, step: Callable[[Any], Any]) -> Any:
         return reduce(lambda inner, _: step(inner), range(2_000), start)
 
-    def any_in_any() -> Any:
-        return deep(
-            (p.name.equals("a")), lambda condition: p.best_friend.friends.some(lambda _: condition)
-        )
+    def any_in_any(p: Any, depth: int = 2_000) -> Any:
+        inner = depth - 1
+        return p.friends.some(lambda f: any_in_any(f, inner)) if depth else p.name.equals("a")
 
     def nested(p: Any, depth: int) -> Any:
         return p.best_friend.select(lambda f: nested(f, depth - 1)) if depth else p.name
@@ -614,9 +598,9 @@ def test_every_way_to_nest_too_deeply() -> None:
     by_hobby = Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()})
     builds: tuple[Build, ...] = (
         lambda: Person.select().where(lambda p: deep(p.name.equals("a"), operator.invert)),
-        lambda: Person.select().where(lambda p: any_in_any()),
-        lambda: Person.select().minus(lambda p: any_in_any()),
-        lambda: Person.delete_where(lambda p: any_in_any()),
+        lambda: Person.select().where(lambda p: any_in_any(p)),
+        lambda: Person.select().minus(lambda p: any_in_any(p)),
+        lambda: Person.delete_where(lambda p: any_in_any(p)),
         lambda: Person.select(lambda p: deep(p.name, lambda name: name + "a")),
         lambda: Person.select().order_by(lambda p: deep(p.name, lambda name: name + "a")),
         lambda: Person.update(lambda p: {"name": deep(p.name, lambda name: name + "a")}).for_all(),

@@ -122,7 +122,7 @@ def test_a_file_that_is_not_json_does_not_show_its_text(tmp_path: Path) -> None:
 CASES = {
     id: case
     for id, case in contract.layer("config").items()
-    # Where a sync writes ontologies and shapes, which nothing here reads yet.
+    # Where a sync writes: in `test_shape_graphs.py`.
     if case["id"].partition("/")[0] != "config.graph-targets"
 }
 

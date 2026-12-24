@@ -15,10 +15,13 @@ from fixtures.shapes_layer import registered
 from linked import (
     LinkedError,
     Node,
+    One,
     Package,
     PropertyInfo,
     Shape,
+    ShapeError,
     ShapeInfo,
+    literal_property,
     plan_sync,
     sync_shape,
 )
@@ -158,3 +161,14 @@ def test_sync(id_: str, kind: type[Sync]) -> None:
             else:
                 run()
             assert not sync.store.expected
+
+
+def test_a_shape_that_cannot_be_written_is_not_deleted() -> None:
+    with registered([]):
+
+        class Loose(Shape, package="loose"):
+            name: One[str] = literal_property(path="nowhere:name")
+
+        # The store expects nothing, so a delete would fail.
+        with pytest.raises(ShapeError, match=r"Loose <.*> cannot be written: .*nowhere"):
+            sync_shape(Loose, Store(), force=True)

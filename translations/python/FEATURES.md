@@ -4,7 +4,7 @@ Every feature of the wire contract, how it reads in this library, and what tests
 
 - `done`: every case of the feature gives the contract's exact JSON, or is refused as it says.
 - `todo`: not there yet.
-- `n/a`: has no meaning in Python; the last column says why.
+- `n/a`: is not planned; the row says why.
 
 `tests/test_features.py` compares this table with the contract's `features.json`. The refused cases
 that cannot even be written here are listed, with the reason, as `not_expressible` in
@@ -21,7 +21,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `shape.relation` | done | `Many[Person] = object_property(path=schema.knows)`; `Many[Node]` with `class_=field.Topic` | `test_shapes_metadata.py` |
 | `shape.node-kind` | done | `One[Node]`, `Many[Node \| str] = linked_property(...)`, `node_kind=shacl.BlankNodeOrIRI` | `test_shapes_metadata.py` |
 | `shape.owned` | done | `Many[Section] = object_property(path=field.section, contains=True)` | `test_shapes_metadata.py` |
-| `shape.constraints` | done | `One[Literal["a", "b"]]`; `in_=[...]`, `pattern=...`, `min_length=4`, `max_inclusive=5`, `less_than=field.end` | `test_shapes_metadata.py` |
+| `shape.constraints` | done | `One[Literal["a", "b"]]`; `in_=[...]`, `pattern=...`, `language_in=["en"]`, `min_length=4`, `max_inclusive=5`, `less_than=field.end` | `test_shapes_metadata.py` |
 | `shape.display` | done | `name="Code"`, `description=...`, `order=1`, `group=field.Identity`, `display_rank=1` | `test_shapes_metadata.py` |
 | `shape.lists` | done | `Ordered[str] = literal_property(path=field.keyword)` | `corpus/other.py`, `test_shapes_metadata.py` |
 | `shape.paths` | done | `path="^ex:knows/ex:name"`, `path=[schema.knows, schema.name]`, `path=paths.one_or_more(field.next)` | `corpus/other.py`, `test_shapes_metadata.py` |
@@ -47,7 +47,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `select.builder` | done | `shape_by_iri(iri).select(["name", "bestFriend.name"])` | `corpus/select.py` |
 | `select.combinations` | done | the parts above together | `corpus/select.py` |
 | `select.list-refusals` | done | `a.keywords.equals("x")` does not exist; `a.keywords == "x"` raises `QueryError` | `corpus/select.py` |
-| `transactions` | done | `.in_transaction("t-1")`, as the last step | `corpus/other.py` |
+| `transactions` | done | `.in_transaction("t-1")`; later steps keep it | `corpus/other.py` |
 | `where.equals` | done | `p.name.equals("Moa")`, `p.best_friend.equals(node)`, `p.equals(node)`; `==` | `corpus/where.py` |
 | `where.implicit-some` | done | `p.nick_names.equals("Sem")`, `p.friends.name.equals("Moa")`, `p.friends.equals(node)` | `corpus/where.py` |
 | `where.compare` | done | `not_equals`, `lt`, `lte`, `gt`, `gte`; `!=`, `<`, `<=`, `>`, `>=` | `corpus/where.py` |
@@ -124,27 +124,113 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `shape-sync.orphans` | done | `sync_shapes(dataset, orphans="owned_namespaces")`; `"all"` is refused without own shapes | `shapes_corpus/of_sync.py` |
 | `shape-sync.failures` | done | errors of the dataset come through; `sync_shapes()` gathers them in an `ExceptionGroup` | `shapes_corpus/of_sync.py` |
 
-## Around a query
+## Ontologies and prefixes
 
-These are in the contract too, but not in its list of features. Their cases run in the tests named
-here.
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `ontologies.names` | done | `class_` for a term `class`, `_3D` for `3D`; two terms with one name are an error | `test_ontologies.py` |
+| `ontologies.register` | done | `Package.register_ontologies([OntologyDeclaration(...)])`, `get_registered_ontologies()` | `test_ontologies.py` |
+| `prefixes.load` | done | `Prefix.load({"schema": "https://schema.org/"})`, `suggested_prefixes()` | `test_ontologies.py` |
+| `prefixes.expand` | done | `Prefix.to_full("schema:name")` | `test_ontologies.py` |
+| `prefixes.compact` | done | `Prefix.to_prefixed(iri)` | `test_ontologies.py` |
+
+## Results
+
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `results.fields` | done | `person.name`; `None` for no value, `[]` for no values | `test_results.py` |
+| `results.labels` | done | `Row`, a dict, for named fields; `person["knows"]` for a computed field without a name | `test_results.py` |
+| `results.nested` | done | `person.knows[0].name` | `test_results.py` |
+| `results.conditions` | done | the store decides; the README says what a missing value does | `test_results.py` |
+| `results.rows` | done | `list[Person]`; `Person \| None` for `.for_(node)` and `.one()` | `test_results.py` |
+| `results.grouped` | done | `[{"hobby": "Go", "n": 2}]` | `test_results.py` |
+| `results.min-max` | done | the type of the property: a `date`, a `Decimal` | `test_results.py` |
+| `results.scalars` | done | `int`, `bool` | `test_results.py` |
+| `results.writes` | done | the `Person` that was written, `Changed(added, removed)`, `DeleteResult`, `GraphResult` | `test_results.py` |
+| `results.lenient` | done | read as the type of the property | `test_results.py` |
+| `results.misfits` | done | `AnswerError`, which names the field | `test_results.py` |
+
+## The store of a data server
+
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `store.methods` | done | `query.exec(RemoteDataset(url, token))` | `test_store_cases.py` |
+| `store.features` | done | the same; the server says what it cannot do | `test_store_cases.py` |
+| `store.graphs` | done | `DraftGraph.create(...).exec(store)` | `test_store_cases.py` |
+| `store.contexts` | done | `with use_query_context(user=node):` | `test_store_cases.py`, `test_remote_contexts.py` |
+| `store.config` | done | `RemoteDataset(url, token)` | `test_store_cases.py` |
+| `store.ping` | done | `store.init()`, `LinkedStorage.init()` | `test_store_cases.py` |
+| `store.answers` | done | `RemoteDatasetError` and its kinds, `AnswerError` | `test_store_cases.py`, `test_remote.py` |
+| `store.transactions` | done | `store.begin_transaction()`, `.commit(id)`, `.rollback(id)` | `test_store_cases.py` |
+| `store.user-token` | done | `RemoteDataset(url, token, headers=...)` | `test_store_cases.py`, `test_users.py` |
+
+## Routing and transactions
+
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `routing.shapes` | done | `LinkedStorage.set_default_dataset()`, `.set_dataset_for_shapes(store, [Person])` | `test_routing.py` |
+| `routing.shapeless` | done | the default dataset | `test_routing.py` |
+| `routing.features` | done | `supports` of a `Dataset` | `test_routing.py` |
+| `routing.ask` | done | `Person.exists(node)` | `test_routing.py` |
+| `routing.count` | done | `Person.select().count()` | `test_routing.py` |
+| `routing.triples` | done | `TriplesBuilder.for_node(node).exec()` | `test_routing.py` |
+| `routing.graphs` | done | `DraftGraph.create(...).exec()` | `test_routing.py` |
+| `routing.transactions` | done | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()`; a rollback where nothing can be undone gives `"failed"` | `test_routing.py` |
+
+## Stores from a file
+
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `config.file` | done | `load_stores("linked.datasets.json")`, `parse_datasets_config()` | `test_config.py` |
+| `config.variables` | done | `"${TOKEN}"`, `"${URL:-http://localhost:4000}"` | `test_config.py` |
+| `config.refused` | done | `DatasetError` | `test_config.py` |
+| `config.graph-targets` | done | `set_graph_targets(graph_targets_from_env())`; only the target of shapes is used | `test_shape_graphs.py` |
+
+## Reading Turtle
+
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `turtle.data` | todo | reading data files, for the sync of ontologies |  |
+| `turtle.blank-nodes` | todo | reading data files, for the sync of ontologies |  |
+| `turtle.other` | todo | reading data files, for the sync of ontologies |  |
+| `turtle.refused` | todo | reading data files, for the sync of ontologies |  |
+
+## Ontologies and shapes as graphs
+
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `ontology-sync.package` | todo | the sync of ontologies |  |
+| `ontology-sync.orphans` | todo | the sync of ontologies |  |
+| `ontology-sync.shared` | todo | the sync of ontologies |  |
+| `ontology-sync.default` | todo | the sync of ontologies |  |
+| `ontology-sync.other-modes` | todo | the sync of ontologies |  |
+| `ontology-sync.probe` | todo | the sync of ontologies |  |
+| `ontology-sync.failures` | todo | the sync of ontologies |  |
+| `shape-graphs.package` | done | `sync_shape_graphs(dataset)` | `test_shape_graphs.py` |
+| `shape-graphs.app` | done | `sync_shape_graphs(dataset, app_shapes=AppShapes(...))` | `test_shape_graphs.py` |
+| `shape-graphs.shared` | done | `GraphTargets(shape_graph=iri)` | `test_shape_graphs.py` |
+| `shape-graphs.default` | done | `GraphTargets(shape_graph="default")` | `test_shape_graphs.py` |
+| `shape-graphs.failures` | done | the error of the store, or a `DatasetError` | `test_shape_graphs.py` |
+| `routed-sync.ontologies` | todo | the sync of ontologies |  |
+| `routed-sync.shapes` | done | `sync_shape_graphs_routed()`, `RoutedSyncError` | `test_shape_graphs.py` |
+
+## Shape catalogs
+
+| Feature | Status | In this library | Tests |
+| --- | --- | --- | --- |
+| `catalogs.contents` | done | `ShapeCatalog.from_(shapes, name=...)`, `draft[iri]` | `test_catalogs.py` |
+| `catalogs.queries` | done | `draft[iri].select(lambda t: t.title)`, `with shape_catalog(draft):` | `test_catalogs.py` |
+| `catalogs.kept` | done | a query keeps its catalog, also in another thread | `test_catalogs.py` |
+| `catalogs.decode` | n/a | queries are not read back from JSON here |  |
+| `catalogs.routing` | done | `LinkedStorage.set_dataset_for_shapes(store, [iri])` | `test_catalogs.py` |
+
+## Beside the contract
 
 | What | In this library | Tests |
 | --- | --- | --- |
-| Terms and ontologies | `create_name_space()`, `linked.ontologies`, `Package.register_ontologies()`, `get_registered_ontologies()` | `test_ontologies.py` |
-| Prefixes | `Prefix.load()`, `Prefix.to_full()`, `Prefix.to_prefixed()`, `suggested_prefixes()` | `test_ontologies.py` |
-| Running | `query.exec()`, `await query`, `query.exec(dataset)`, `query.exec(tx)`, `await query.exec_async(tx)` | `test_running.py` |
-| Routing by shape | `LinkedStorage.set_default_dataset()`, `.set_dataset_for_shapes()`, `.init()` | `test_routing.py` |
+| Running | `query.exec()`, `await query`, `query.exec(dataset)`, `query.exec(tx)`, `await query.exec_async(tx)` | `test_running.py`, `test_users.py` |
 | A store of your own | `class Store(Dataset)`, `supports` | `test_routing.py`, `test_running.py` |
-| Contexts through a data server | sent as the node they stand for | `test_remote_contexts.py` |
-| Transactions | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()` | `test_routing.py` |
-| Data servers | `RemoteDataset(url, token, headers=..., timeout=...)`, `RemoteDatasetError` | `test_store_cases.py`, `test_remote.py` |
-| Typed results | instances of the shape, `Row`, `DeleteResult`, `GraphResult`, `Triple`; `AnswerError` | `test_results.py` |
-| Shapes as whole graphs | `sync_shape_graphs(dataset)`, `sync_shape_graphs_routed()`, `AppShapes`, `set_graph_targets(graph_targets_from_env())` | `test_shape_graphs.py` |
-| Datasets from a file | `load_stores("linked.datasets.json")`, `parse_datasets_config()` | `test_config.py` |
-| Shape catalogs | `ShapeCatalog.from_(shapes, name=...)`, `shape_catalog()` | `test_catalogs.py` |
 | All of it in one app | `examples/office` | `test_example.py` |
 
-Not there yet: writing ontologies to a store. `LINKED_ONTOLOGY_GRAPH` is checked, and has no use
-until then. Not planned: reading a query from its JSON,
-SPARQL, live queries, stores other than the data server.
+Not there yet: writing ontologies to a store. Not planned: reading a query from its JSON, SPARQL, live
+queries, stores other than the data server.

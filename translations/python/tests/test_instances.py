@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from fixtures import entity
-from fixtures.people import Metric, Person
+from fixtures.people import Dog, Metric, Person, Pet
 from linked import (
     Changed,
     Many,
@@ -25,6 +25,7 @@ from linked import (
     create_name_space,
     get_query_context,
     literal_property,
+    object_property,
     use_query_context,
 )
 from stores import Stub
@@ -147,6 +148,24 @@ def test_a_relation_after_a_change_is_not_known() -> None:
     empty = cleared.exec(Answering({"id": str(entity.p1), "friends": None}))
     assert empty is not None
     assert empty.friends == []
+
+
+class Kennel(Shape, package="instances", target_class=ns("Kennel")):
+    guard: One[Dog] = object_property(path=ns("guard"))
+    pets: Many[Pet] = object_property(path=ns("pet"))
+
+
+def test_a_node_that_was_read_as_another_shape() -> None:
+    rex = Dog.create(guard_dog_level=1).exec(Answering({"id": "ex:rex", "guardDogLevel": 1}))
+    wrong: tuple[Any, ...] = (rex, [rex], change(add=[rex]))
+    for value in wrong:
+        with pytest.raises(ValidationError, match=r"takes Person, got Dog; .* Node\('ex:rex'\)"):
+            Person.update(friends=value).for_(entity.p1).to_json()
+    # What was read as a pet may be a dog, and a dog is a pet.
+    pet = Pet.create(best_friend=rex).exec(Answering({"id": "ex:rex", "bestFriend": {"id": "x"}}))
+    for dog in (rex, pet, Node("ex:rex")):
+        assert '"guard":{"@id":"ex:rex"}' in Kennel.create(guard=dog).to_json()  # type: ignore[arg-type]
+        assert '"pets":{"@list":[{"@id":"ex:rex"}]}' in Kennel.create(pets=[dog]).to_json()
 
 
 def test_repr_has_the_names_of_the_code() -> None:

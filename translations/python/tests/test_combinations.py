@@ -1,6 +1,7 @@
 """Features together, in ways the contract has no case for.
 
-`combinations.json` holds what `@_linked/core` 5.0.0 writes for the same queries.
+`combinations.json` holds what `@_linked/core` writes for the same queries, with the fixes to its
+builder that the contract has since 1.10.5.
 """
 
 import json

@@ -8,7 +8,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, Final, Generic, Literal, Self, TypeAlias, TypeVar, cast
 
 from . import _model as m
-from ._answers import read_deleted, read_written
+from ._answers import check_nodes, read_deleted, read_written
 from ._data import is_many, read_data
 from ._values import brief, described, listed, node_id
 from .errors import QueryError
@@ -74,6 +74,7 @@ class Create(Transactional[ShapeT_co], Generic[ShapeT_co]):
     _kind = "create"
 
     def _read(self, answer: Any) -> Any:
+        check_nodes(self._model, answer)
         return read_written(self._model.data, self._model.shape, answer)
 
     @classmethod
@@ -92,6 +93,7 @@ class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
     _kind = "update"
 
     def _read(self, answer: Any) -> Any:
+        check_nodes(self._model, answer)
         return read_written(self._model.data, self._model.shape, answer)
 
     @classmethod
@@ -130,12 +132,9 @@ class Update(_ToOneNode["ShapeT_co | None", ShapeT_co], Generic[ShapeT_co]):
     __slots__ = ()
 
     def _read(self, answer: Any) -> Any:
-        data, target = self._model.data, self._model.target
-        if isinstance(target, m.NodeRef):
-            return read_written(replace(data, id=target.iri), self._model.shape, answer)
-        if isinstance(target, (m.Where, m.Everything)) and isinstance(answer, dict):
+        if isinstance(self._model.target, (m.Where, m.Everything)) and isinstance(answer, dict):
             return None  # which nodes it was is not told
-        return read_written(data, self._model.shape, answer)
+        return super()._read(answer)
 
     def where(self, condition: Callable[[type[ShapeT_co]], Predicate]) -> Self:
         """Every node that meets the condition. Conditions add up, as with `.and_()`."""

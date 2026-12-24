@@ -71,7 +71,7 @@ def test_a_module_has_the_terms_of_one_namespace(name: str) -> None:
         }
 
 
-VOCABULARIES: list[dict[str, Any]] = contract.layer_file("ontologies.json").get("vocabularies", [])
+VOCABULARIES: list[dict[str, Any]] = contract.read("ontologies.json")["vocabularies"]
 
 
 @pytest.mark.parametrize("vocabulary", VOCABULARIES, ids=lambda one: one["name"])
@@ -86,10 +86,7 @@ def test_a_vocabulary_of_the_contract(vocabulary: dict[str, Any]) -> None:
 
 def test_the_graphs_of_the_contract() -> None:
     known = {term.id for term in terms_of(MODULES["graphs"]).values()}
-    assert {graph["iri"] for graph in contract.layer_file("ontologies.json").get("graphs", [])} in (
-        known,
-        set(),
-    )
+    assert {graph["iri"] for graph in contract.read("ontologies.json")["graphs"]} == known
 
 
 def test_a_name_space_makes_nodes() -> None:
@@ -111,7 +108,7 @@ def test_names_that_are_no_identifiers() -> None:
 
 
 ONTOLOGY_CASES = contract.layer("ontologies")
-OTHER_RESERVED = set(contract.layer_file("ontologies.json").get("reserved", ()))
+OTHER_RESERVED = set(contract.read("ontologies.json")["reserved"])
 
 
 @pytest.mark.parametrize("case", [c for c in ONTOLOGY_CASES if "ontologies.names" in c])

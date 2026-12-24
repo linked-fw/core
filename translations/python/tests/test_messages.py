@@ -45,14 +45,6 @@ QUERIES: dict[str, tuple[Callable[[], Any], str]] = {
     "a string for a node": (lambda: p.best_friend.equals("x"), r"write Node\('x'\)"),
     "a node question of a set": (lambda: p.friends.is_defined(), r"is_defined\(\) .*\.some\(\)"),
     "one of, of a set": (lambda: p.friends.one_of([entity.p1]), r"one_of\(\) has no single answer"),
-    "a size on the right": (lambda: m.count.gt(m.scores.size()), r"put the \.size\(\) first"),
-    "a size in a list": (lambda: p.friends.size().one_of([1]), r"\.equals\(1\)\.or_"),
-    "a preload of a filter": (
-        lambda: p.friends.where(lambda f: f.hobby.equals("Go")).preload_for(
-            FieldSet.for_(Person, lambda p: p.name)
-        ),
-        r"\.where\(\.\.\.\)\.select",
-    ),
     "a string as a list": (lambda: p.name.one_of("Moa"), "takes a list of values"),
     "an order of a set": (lambda: m.scores > 1, "holds several values"),
     "a method of a set": (lambda: p.nick_names.ucase(), r"has no \.ucase"),

@@ -283,6 +283,17 @@ def warn_outside() -> None:
         )
 
 
+def warn_inside() -> None:
+    """For a transaction that is begun in the block of another."""
+    current = _current.get()
+    if current is not None and current.state == "open":
+        warn(
+            "this transaction begins inside the block of another, and has nothing to do with it: "
+            "what it commits stays when the other one is rolled back; to do all of it together, "
+            "use the transaction of the block"
+        )
+
+
 class TransactionScope:
     """A `with` block that is one transaction: it commits at the end, and rolls back when the
     block raises. `async with` works too."""

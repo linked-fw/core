@@ -22,14 +22,8 @@ QUERIES: list[tuple[Callable[[], Any], str]] = [
         '{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":[{"value":["+",["*",["count",{"@path":"friends"}],2],1],"customKey":"d"}]}',
     ),
     (
-        lambda: Person.select(lambda p: p.name).where(
-            lambda p: p.friends.size().equals(p.pets.size())
-        ),
-        '{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"where":["=",["count",{"@path":"friends"}],["count",{"@path":"pets"}]]}',
-    ),
-    (
-        lambda: Metric.select(lambda p: p.count).where(lambda p: p.scores.size().gt(p.count)),
-        '{"v":"1.10","shape":"https://linked.cm/shape/core/Metric","fields":["count"],"where":[">",["count",{"@path":"scores"}],{"@path":"count"}]}',
+        lambda: Metric.select(lambda p: p.count).where(lambda p: (p.count + 1).gt(p.scores.size())),
+        '{"v":"1.10","shape":"https://linked.cm/shape/core/Metric","fields":["count"],"where":[">",["+",{"@path":"count"},1],["count",{"@path":"scores"}]]}',
     ),
     (
         lambda: Person.select(lambda p: p.name.strlen() + p.friends.size()),

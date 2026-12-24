@@ -376,8 +376,6 @@ def read_written(data: m.NodeData, shape: str, answer: Any, where: str = "") -> 
         key = f"{where}.{prop.label}" if where else prop.label
         values[prop.label] = _written(prop, value, answer.get(prop.label), key)
     values["id"] = _id(answer, where)
-    if data.id is not None and not where:
-        _same_node(answer, data.id)
     node = _instance(shape, values, values.keys() - {"id"})
     for key, value in values.items():
         if isinstance(value, Changed):
@@ -429,6 +427,27 @@ def _written_values(
     ]
 
 
+def check_nodes(query: Any, answer: Any) -> None:
+    """Whether the answer of a write is about the nodes that were to be written, as far as the query
+    names them."""
+    if not isinstance(answer, dict):
+        return  # which the reader of the answer refuses
+    match query:
+        case m.CreateQuery(data=m.NodeData(id=str() as iri)) | m.UpdateQuery(target=m.NodeRef(iri)):
+            if "id" in answer:  # else the reader of the answer refuses it
+                _same_node(answer, iri)
+        case m.DeleteQuery(target=tuple() as target) if all(
+            isinstance(one, m.NodeRef) for one in target
+        ):
+            asked = {one.iri for one in target if isinstance(one, m.NodeRef)}
+            for name in ("deleted", "failed"):
+                for node in _nodes(answer.get(name), name):
+                    if node.id not in asked:
+                        raise AnswerError(
+                            f"the answer has <{node.id[:200]}>, which was not to be deleted"
+                        )
+
+
 def read_deleted(query: m.DeleteQuery, answer: Any) -> DeleteResult:
     if not isinstance(answer, dict):
         raise AnswerError(f"a delete is answered with what it deleted, not with {shown(answer)}")
@@ -438,11 +457,7 @@ def read_deleted(query: m.DeleteQuery, answer: Any) -> DeleteResult:
     found = DeleteResult(
         _nodes(answer.get("deleted"), "deleted"), count, _nodes(answer.get("failed"), "failed")
     )
-    if isinstance(query.target, tuple) and all(isinstance(one, m.NodeRef) for one in query.target):
-        asked = {one.iri for one in query.target if isinstance(one, m.NodeRef)}
-        for node in (*found.deleted, *found.failed):
-            if node.id not in asked:
-                raise AnswerError(f"the answer has <{node.id[:200]}>, which was not to be deleted")
+    check_nodes(query, answer)
     return found
 
 
