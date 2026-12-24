@@ -74,6 +74,8 @@ export type DesugaredStep = DesugaredPropertyStep | DesugaredCountStep | Desugar
 export type DesugaredSelectionPath = {
   kind: 'selection_path';
   steps: DesugaredStep[];
+  /** The name the node at its end shares with other paths (`.as('x')`). */
+  sharedAs?: string;
 };
 
 export type DesugaredInnerOrderBy = {
@@ -89,6 +91,8 @@ export type DesugaredSubSelect = {
   innerLimit?: number;
   innerOffset?: number;
   innerOrderBy?: DesugaredInnerOrderBy[];
+  /** The name its members share with the ends of other paths (`p.friends.as('x').select(…)`). */
+  sharedAs?: string;
 };
 
 export type DesugaredCustomObjectSelect = {
@@ -195,6 +199,13 @@ const segmentsToSteps = (segments: PropertyShapeData[]): DesugaredPropertyStep[]
  * Convert a FieldSetEntry directly to a DesugaredSelection.
  */
 const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
+  if (entry.sharedAs !== undefined) {
+    const selection = desugarEntry({...entry, sharedAs: undefined});
+    if ((selection.kind !== 'selection_path' && selection.kind !== 'sub_select') || entry.aggregation) {
+      throw new Error(`.as('${entry.sharedAs}') names the node at the end of a path; a computed value has none.`);
+    }
+    return {...selection, sharedAs: entry.sharedAs};
+  }
   const segments = entry.path.segments;
 
   // ExpressionNode → expression-as-selection (e.g. p.age.times(12))

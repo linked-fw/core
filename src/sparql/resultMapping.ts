@@ -315,23 +315,10 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   );
 
   for (const entry of resultMap) {
-    const projItem = projectionByAlias.get(entry.alias);
-
-    // When irToAlgebra renames an aggregate alias (e.g. a1 → a1_agg) to avoid
-    // collision with a traversal alias, it updates resultMap but not projection.
-    // In that case, use the resultMap alias directly as the SPARQL variable name
-    // and treat the expression as an aggregate (single-value, root-level).
-    if (!projItem) {
-      const resultKey = propertyLabelOf(entry.key);
-      const field: FieldDescriptor = {
-        key: resultKey,
-        sparqlVar: entry.alias,
-        expression: {kind: 'aggregate_expr', name: 'count', args: []} as any,
-        maxCount: 1,
-      };
-      descriptor.flatFields.push(field);
-      continue;
-    }
+    // irToAlgebra renames an output whose alias is also a traversal's (a1 → a1_agg, a1 → a1_expr) in
+    // the resultMap, not in the projection: the item is the one of the original alias.
+    const projItem = projectionByAlias.get(entry.alias) ?? projectionByAlias.get(entry.alias.replace(/_(agg|expr)$/, ''));
+    if (!projItem) throw new Error(`Result field "${entry.key}" has no projection "${entry.alias}".`);
 
     const expression = projItem.expression;
     const sparqlVar = sparqlVarName(expression, entry.alias, traverseVars);
@@ -339,7 +326,10 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
 
     // Determine which entity this field belongs to
     let sourceAlias: string;
-    if (expression.kind === 'property_expr') {
+    if (projItem.scope && expression.kind !== 'aggregate_expr') {
+      // A value of a nested select is its member's, whatever it reads (an outer path, a computed value).
+      sourceAlias = projItem.scope;
+    } else if (expression.kind === 'property_expr') {
       sourceAlias = expression.sourceAlias;
     } else if (expression.kind === 'alias_expr') {
       sourceAlias = expression.alias;
@@ -352,13 +342,14 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
       const aliasArg = expression.args.find((a) => a.kind === 'alias_expr');
       sourceAlias =
         projItem.scope ??
-        (propArg?.kind === 'property_expr'
+        // A renamed count of the root's own select (`p.friends.friends.size()`) is one value per row.
+        (!projectionByAlias.has(entry.alias)
+          ? rootAlias
+          : propArg?.kind === 'property_expr'
           ? propArg.sourceAlias
           : aliasArg?.kind === 'alias_expr'
             ? (traverseMap.get(aliasArg.alias)?.from ?? rootAlias)
             : rootAlias);
-    } else if (projItem.scope) {
-      sourceAlias = projItem.scope;
     } else {
       sourceAlias = rootAlias;
     }

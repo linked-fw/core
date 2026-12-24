@@ -26,11 +26,11 @@ import type {
 } from './IntermediateRepresentation.js';
 import {lowerSelectionPathExpression, projectionKeyFromPath} from './IRProjection.js';
 import {IRAliasScope} from './IRAliasScope.js';
-import {propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
-import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
+import {featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
 
 /**
  * Creates a memoized traversal resolver that deduplicates (fromAlias, propertyShapeId)
@@ -376,6 +376,7 @@ type ProjectionSeed =
       path: DesugaredSelectionPath;
       key?: string;
       scopes: readonly number[];
+      sharedAs?: string;
     }
   | {
       kind: 'expression';
@@ -456,6 +457,14 @@ export const lowerSelectQuery = (
     return [...steps.slice(0, -1), {...last, resultKey: key}];
   };
 
+  /** The ends of the paths named alike (`.as('x')`), by name. */
+  const shared = new Map<string, IRExpression[]>();
+  const share = (name: string, end: IRExpression) => {
+    const ends = shared.get(name) ?? [];
+    if (!ends.some((other) => JSON.stringify(other) === JSON.stringify(end))) ends.push(end);
+    shared.set(name, ends);
+  };
+
   const collectProjectionSeeds = (
     selection: DesugaredSelection,
     key?: string,
@@ -470,6 +479,7 @@ export const lowerSelectQuery = (
         path: combineWithParentPath(parentPath, {kind: 'selection_path', steps}),
         key,
         scopes,
+        ...(selection.sharedAs !== undefined ? {sharedAs: selection.sharedAs} : {}),
       }];
     }
 
@@ -479,6 +489,10 @@ export const lowerSelectQuery = (
       // traverse (the alias reached by walking combinedParentPath). The serializer
       // wraps that traverse in a SPARQL sub-SELECT. Single-subject is enforced in
       // irToAlgebra; here we only record the intent.
+      if (selection.sharedAs !== undefined) {
+        const alias = aliasesAlong(combinedParentPath, scopes)[combinedParentPath.length];
+        share(selection.sharedAs, {kind: 'alias_expr', alias});
+      }
       const hasInnerPagination =
         typeof selection.innerLimit === 'number' ||
         typeof selection.innerOffset === 'number' ||
@@ -536,11 +550,19 @@ export const lowerSelectQuery = (
         pathOptions.resolveTraversal,
         outerAliases,
       ));
+      // A path selected as it is has its property's cardinality, as one that lowers without an expression.
+      const property = resolved.kind === 'property_expr' ? findPropertyShapeById(resolved.property) : undefined;
       return [{
         kind: 'expression',
         // An outer path selected as it is (`d.shops.select((s) => [s.name, d.name])`) has its property's name.
         key: key || (resolved.kind === 'property_expr' ? resolved.property : 'expr'),
-        expression: resolved,
+        expression: resolved.kind === 'property_expr' && property
+          ? {
+              ...resolved,
+              ...(typeof property.maxCount === 'number' ? {maxCount: property.maxCount} : {}),
+              ...(property.list ? {list: true} : {}),
+            }
+          : resolved,
         ...(scope !== ctx.rootAlias ? {scope} : {}),
       }];
     }
@@ -562,17 +584,30 @@ export const lowerSelectQuery = (
       ? (seed.key || projectionKeyFromPath(seed.path))
       : seed.key;
     const alias = projectionScope.generateAlias(key).alias;
+    const expression = seed.kind === 'path'
+      ? lowerSelectionPathExpression(seed.path, projected(seed.scopes))
+      : seed.expression;
+    if (seed.kind === 'path' && seed.sharedAs !== undefined) share(seed.sharedAs, expression);
     projection.push({
       alias,
-      expression: seed.kind === 'path'
-        ? lowerSelectionPathExpression(seed.path, projected(seed.scopes))
-        : seed.expression,
+      expression,
       ...(seed.kind === 'expression' && seed.scope ? {scope: seed.scope} : {}),
     });
     resultMapEntries.push({
       key,
       alias,
     });
+  }
+
+  const sharedEnds: IRExpression[][] = [];
+  for (const [name, ends] of shared) {
+    if (ends.length > 1) sharedEnds.push(ends);
+    else {
+      console.warn(
+        `[linked] Only one path of this select is named .as('${name}'), so nothing shares its node. Name the other ` +
+          'path alike, or leave the name out.',
+      );
+    }
   }
 
   const where = canonical.where ? lowerWhere(canonical.where, ctx, pathOptions) : undefined;
@@ -682,7 +717,8 @@ export const lowerSelectQuery = (
     resultMap: resultMapEntries,
     ...(groupBy ? {groupBy} : {}),
     ...(having ? {having} : {}),
-    ...requiresOf([...projection.map((p) => p.expression), where, having], !!groupBy),
+    ...(sharedEnds.length > 0 ? {shared: sharedEnds} : {}),
+    ...requiresOf([...projection.map((p) => p.expression), where, having], !!groupBy, sharedEnds.length > 0),
   });
 };
 
@@ -690,8 +726,9 @@ export const lowerSelectQuery = (
 const requiresOf = (
   expressions: (IRExpression | undefined)[],
   grouped: boolean,
+  sharing = false,
 ): {requires?: QueryFeature[]} => {
-  const requires = featuresOfExpressions(expressions, grouped);
+  const requires = mergeFeatures(featuresOfExpressions(expressions, grouped), sharing ? ['sharedNodes'] : []);
   return requires.length > 0 ? {requires} : {};
 };
 

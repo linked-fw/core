@@ -431,10 +431,16 @@ export function matchPropertyShape(shapeId: string): PropertyShapeData {
 function matchSegmentShape(label: string): PropertyShapeData | undefined {
   const name = MATCH_LABEL.exec(label)?.[1];
   if (name === undefined) return undefined;
-  for (const shape of getAllNodeShapes().values()) {
-    if (shape.label === name || shape.id.slice(shape.id.lastIndexOf('/') + 1) === name) return matchPropertyShape(shape.id);
+  const shapes = [...getAllNodeShapes().values()].filter(
+    (shape) => (shape.label ?? shape.id.slice(shape.id.lastIndexOf('/') + 1)) === name,
+  );
+  if (shapes.length === 0) throw new Error(`Unknown shape '${name}' in the path segment ${label}.`);
+  if (shapes.length > 1) {
+    throw new Error(
+      `The path segment ${label} is ambiguous: ${shapes.map((shape) => `<${shape.id}>`).join(' and ')} are both named '${name}'.`,
+    );
   }
-  throw new Error(`Unknown shape '${name}' in the path segment ${label}.`);
+  return matchPropertyShape(shapes[0].id);
 }
 
 /**

@@ -50,6 +50,12 @@ export type IRSelectQuery = {
   /** The group filter of a grouped select (`.having(…)`), over keys and aggregates. */
   having?: IRExpression;
   /**
+   * Paths that end at the same node (fields named alike with `.as('x')`), each group two or more
+   * expressions of the projection or the nodes of its nested selects. A row is an instance and one
+   * node every path of a group reaches; an instance without such a node is left out.
+   */
+  shared?: IRExpression[][];
+  /**
    * The features beyond the baseline this query uses (`queries/queryFeatures.ts`). A store that
    * reads the IR and does not support one of them must refuse the query rather than answer it
    * without that part. Absent or empty = baseline only.

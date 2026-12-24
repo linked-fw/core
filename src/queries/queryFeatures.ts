@@ -36,6 +36,8 @@ import {extensionOfCall, isQueryExtension, queryExtensionNames, type ExtensionNa
  *   `utils/Transaction.ts`). A query that carries a txId needs it. It is not in
  *   {@link ALL_QUERY_FEATURES}, so a store that lists those (as `SparqlDataset` does) does not
  *   claim it, and a DSL-JSON `requires` naming it is refused.
+ * - `sharedNodes`: fields of a select named with `.as('x')` that end at the same node
+ *   (`IRSelectQuery.shared`).
  * - the name of a query extension (`geo`): a query calls one of its functions or aggregates (see
  *   `extensions/queryExtensions.ts`). Not in {@link ALL_QUERY_FEATURES} either: a store that
  *   answers the extension declares it, as it declares `transactions`.
@@ -58,6 +60,7 @@ export type QueryFeature =
   | 'ask'
   | 'triples'
   | 'triplesTerms'
+  | 'sharedNodes'
   | ExtensionName;
 
 /** Every query feature this build of core can express (what a SPARQL store supports); not `transactions`. */
@@ -70,6 +73,7 @@ export const ALL_QUERY_FEATURES: readonly QueryFeature[] = Object.freeze([
   'ask',
   'triples',
   'triplesTerms',
+  'sharedNodes',
 ] as QueryFeature[]);
 
 const KNOWN = new Set<string>(ALL_QUERY_FEATURES);
@@ -125,6 +129,7 @@ type ReadParts = {
   entries?: readonly {
     expressionNode?: unknown;
     scopedFilter?: unknown;
+    sharedAs?: string;
     subSelect?: {entries: ReadParts['entries']};
     preloadSubSelect?: {entries: ReadParts['entries']};
   }[];
@@ -157,6 +162,13 @@ export function extensionFeaturesOfRead(raw: () => object): QueryFeature[] {
   };
   collect(input.entries);
   return extensionFeaturesOf(...parts);
+}
+
+/** Whether a field at any depth is named with `.as('x')`. */
+export function sharesNodes(entries: ReadParts['entries']): boolean {
+  return (entries ?? []).some(
+    (e) => e.sharedAs !== undefined || sharesNodes(e.subSelect?.entries) || sharesNodes(e.preloadSubSelect?.entries),
+  );
 }
 
 /** `features` with those of `more` it does not have. */

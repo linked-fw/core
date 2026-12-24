@@ -73,6 +73,8 @@ export type FieldSetEntry = {
   subSelect?: FieldSet;
   aggregation?: 'count';
   customKey?: string;
+  /** The name the node at the end of the path shares with other fields of the select (`.as('x')`). */
+  sharedAs?: string;
   /** Component preload composition — the FieldSet comes from a linked component's own query,
    *  merged in via `preloadFor()`. Distinct from subSelect which is a user-authored nested query. */
   preloadSubSelect?: FieldSet;
@@ -99,10 +101,12 @@ export type FieldSetInnerOrderBy = {
  * - `string` — resolved via walkPropertyPath (dot-separated)
  * - `PropertyPath` — used directly
  * - `FieldSet` — merged in
+ * - `{path, as}` — a path whose end shares a node with the other paths named alike
  * - `Record<string, string[] | FieldSet>` — nested fields
  */
 export type FieldSetInput =
   | string
+  | {path: string; as: string}
   | PropertyPath
   | FieldSet
   | Record<string, string[] | FieldSet>;
@@ -125,6 +129,8 @@ export type FieldSetRelationOptionsJSON = {
   whereIndex?: number;
   aggregation?: string;
   customKey?: string;
+  /** The name its node shares with other fields (`.as('x')`); needs the `sharedNodes` feature. */
+  sharedAs?: string;
   /** Nested-select pagination (`p.friends.select(...).limit(5).offset(2).orderBy(...)`). */
   limit?: number;
   offset?: number;
@@ -166,6 +172,7 @@ const RELATION_OPTION_KEYS = new Set([
   'whereIndex',
   'aggregation',
   'customKey',
+  'sharedAs',
   'limit',
   'offset',
   'orderBy',
@@ -212,6 +219,8 @@ export class FieldSet<R = any, Source = any> {
    */
   readonly parentWherePath?: WherePath;
   readonly parentWherePathIndex?: number;
+  /** For sub-selects: the name the members share with other paths (`p.friends.as('x').select(…)`). */
+  readonly sharedAs?: string;
 
   /** For sub-select FieldSets: the callback the parent path starts in (see `queryScopes`). */
   readonly [SCOPE_ROOT]?: object;
@@ -317,11 +326,13 @@ export class FieldSet<R = any, Source = any> {
     });
     const fs = new FieldSet(nodeShape, entries) as FieldSet<R, Source>;
     // Writable cast — these readonly fields are initialised once here at construction time
-    const w = fs as {-readonly [K in 'traceResponse' | 'parentSegments' | 'shapeType' | 'parentWherePath' | 'parentWherePathIndex' | typeof SCOPE_ROOT]: FieldSet<R, Source>[K]};
+    const w = fs as {-readonly [K in 'traceResponse' | 'parentSegments' | 'shapeType' | 'parentWherePath' | 'parentWherePathIndex' | 'sharedAs' | typeof SCOPE_ROOT]: FieldSet<R, Source>[K]};
     if (source) w[SCOPE_ROOT] = rootOfPath(source);
     w.traceResponse = traceResponse;
     w.parentSegments = parentSegments;
     w.shapeType = shapeClass;
+    const named = (source as {sharedAs?: string} | undefined)?.sharedAs;
+    if (named) w.sharedAs = named;
     // Carry an inline `.where()` from the parent traversal chain (walked
     // leaf→root, same convention as convertTraceResult for plain paths).
     let current = source;
@@ -421,9 +432,7 @@ export class FieldSet<R = any, Source = any> {
     for (const set of sets) {
       for (const entry of set.entries) {
         // Include aggregation in the dedup key so that 'friends' and 'friends(count)' are distinct
-        const key = entry.aggregation
-          ? `${entry.path.toString()}:${entry.aggregation}`
-          : entry.path.toString();
+        const key = `${entry.path.toString()}:${entry.aggregation ?? ''}:${entry.sharedAs ?? ''}`;
         if (!seen.has(key)) {
           seen.add(key);
           merged.push(entry);
@@ -466,6 +475,7 @@ export class FieldSet<R = any, Source = any> {
       shapeType: this.shapeType,
       parentWherePath: this.parentWherePath,
       parentWherePathIndex: this.parentWherePathIndex,
+      sharedAs: this.sharedAs,
       [SCOPE_ROOT]: this[SCOPE_ROOT],
       innerLimit: this.innerLimit,
       innerOffset: this.innerOffset,
@@ -557,10 +567,11 @@ export class FieldSet<R = any, Source = any> {
     }
     const newEntries = FieldSet.resolveInputs(this.shape, fields);
     // Deduplicate
-    const existing = new Set(this.entries.map((e) => e.path.toString()));
+    const keyOf = (e: FieldSetEntry) => `${e.path.toString()}:${e.sharedAs ?? ''}`;
+    const existing = new Set((this.entries as FieldSetEntry[]).map(keyOf));
     const combined = [...this.entries];
     for (const entry of newEntries) {
-      if (!existing.has(entry.path.toString())) {
+      if (!existing.has(keyOf(entry))) {
         combined.push(entry);
       }
     }
@@ -647,6 +658,7 @@ export class FieldSet<R = any, Source = any> {
     if (entry.alias) opts.as = entry.alias;
     if (entry.aggregation) opts.aggregation = entry.aggregation;
     if (entry.customKey) opts.customKey = entry.customKey;
+    if (entry.sharedAs) opts.sharedAs = entry.sharedAs;
     if (entry.scopedFilter) {
       const idx = entry.scopedFilterIndex ?? entry.path.segments.length - 1;
       opts.where = inInnerScope(this.shape, () => serializeWherePath(entry.scopedFilter!, this.scopedShapeAt(entry, idx)));
@@ -725,6 +737,7 @@ export class FieldSet<R = any, Source = any> {
     const opts = Array.isArray(spec) ? ({} as FieldSetRelationOptionsJSON) : spec;
     if (opts.as) entry.alias = opts.as;
     if (opts.customKey) entry.customKey = opts.customKey;
+    if (opts.sharedAs) entry.sharedAs = opts.sharedAs;
     if (opts.aggregation) {
       // `count` (`.size()`) is the only aggregation a relation field carries; min/max and the
       // rest travel as computed fields. Anything else would be read as the bare path.
@@ -852,6 +865,8 @@ export class FieldSet<R = any, Source = any> {
         entries.push({path: input});
       } else if (isLinkedInstance(input, FieldSet)) {
         entries.push(...(input.entries as FieldSetEntry[]));
+      } else if (typeof input === 'object' && typeof input.path === 'string' && typeof input.as === 'string') {
+        entries.push({path: walkPropertyPath(shape, input.path), sharedAs: input.as});
       } else if (typeof input === 'object') {
         // Nested object form: { friends: ['name', 'hobby'] }
         for (const [key, value] of Object.entries(input)) {
@@ -863,7 +878,12 @@ export class FieldSet<R = any, Source = any> {
                 ...basePath.segments,
                 ...entry.path.segments,
               ]);
-              entries.push({path: combined, alias: entry.alias, scopedFilter: entry.scopedFilter});
+              entries.push({
+                path: combined,
+                alias: entry.alias,
+                scopedFilter: entry.scopedFilter,
+                ...(entry.sharedAs ? {sharedAs: entry.sharedAs} : {}),
+              });
             }
           } else if (Array.isArray(value)) {
             // Resolve nested string fields
@@ -978,6 +998,29 @@ export class FieldSet<R = any, Source = any> {
       if (outer) return outer;
     }
 
+    const sharedAs = FieldSet.sharedNameOf(obj);
+    if (sharedAs !== undefined) return {...FieldSet.convertUnnamed(rootShape, obj), sharedAs};
+    return FieldSet.convertUnnamed(rootShape, obj);
+  }
+
+  /** The name a selected path was given with `.as('x')`. It names the end of the path, so only that may have one. */
+  private static sharedNameOf(obj: any): string | undefined {
+    const nested = isLinkedInstance(obj, FieldSet) ? obj.sharedAs : undefined;
+    if (nested || !obj || typeof obj !== 'object' || isExpressionNode(obj) || isLinkedInstance(obj, FieldSet)) return nested;
+    const direct = isQueryBuilderObject(obj) && !isSetSize(obj) && !isBoundComponent(obj);
+    const end = isBoundComponent(obj) ? obj.source : direct ? obj : undefined;
+    for (let current = end ? end.subject : obj.subject; current; current = current.subject) {
+      if (current.sharedAs) {
+        throw new Error(
+          `.as('${current.sharedAs}') names the end of a path, and this field goes on from it. Select the named path ` +
+            "itself, with .select() for its fields: `p.friends.as('x').select((f) => f.name)`.",
+        );
+      }
+    }
+    return end?.sharedAs ?? undefined;
+  }
+
+  private static convertUnnamed(rootShape: NodeShapeData, obj: any): FieldSetEntry {
     // SetSize → aggregation: 'count'
     if (isSetSize(obj)) {
       const segments = FieldSet.collectPropertySegments(obj.subject);

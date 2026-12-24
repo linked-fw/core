@@ -239,6 +239,7 @@ export type QShapeSet<
   Source = null,
   Property extends string | number | symbol = never,
 > = QueryShapeSet<ShapeSetType, Source, Property> &
+  SharedNodeMethods &
   QueryShapeSetProps<
     QueryShapeSet<ShapeSetType, Source, Property>,
     ShapeSetType
@@ -251,7 +252,13 @@ export type QShape<
   T extends Shape,
   Source = any,
   Property extends string | number | symbol = any,
-> = QueryShape<T, Source, Property> & QueryShapeProps<T, Source, Property>;
+> = QueryShape<T, Source, Property> & SharedNodeMethods & QueryShapeProps<T, Source, Property>;
+
+/** On a relation, unless its shape has a property with the name. */
+export interface SharedNodeMethods {
+  /** End at the same node as another path of the select: `.as()`, with that path or its name. */
+  matches(other: string | QueryBuilderObject): this;
+}
 
 export type ToQueryBuilderObject<
   T,
@@ -660,6 +667,8 @@ export class QueryBuilderObject<
 > {
   //is null by default to avoid warnings when trying to access wherePath when its undefined
   wherePath?: WherePath = null;
+  /** The name the node at the end of this path shares with other selected paths (`.as('x')`). */
+  sharedAs?: string = null;
   protected originalValue?: OriginalValue;
   protected source: Source;
   protected prop: Property;
@@ -994,6 +1003,10 @@ function wrapWithExpressionProxy<T>(qp: QueryPrimitive<T>, extension?: Extension
           // context_property_expr, not a root-entity property_expr.
           const baseNode = asExtensionExpression(toExpressionNode(target as unknown as QueryBuilderObject), extension);
           return (...args: any[]) => {
+            // A path is not a pattern: the two end at the same value.
+            if (key === 'matches' && isLinkedInstance(args[0], QueryBuilderObject)) {
+              return sharing(target, sharedNameFrom(args[0] as QueryBuilderObject));
+            }
             // Convert QueryBuilderObject arguments to ExpressionNode
             const convertedArgs = args.map((arg) =>
               isLinkedInstance(arg, QueryBuilderObject) ? (toExpressionNode(arg) ?? arg) : arg,
@@ -1149,6 +1162,31 @@ function quantified(set: QueryShapeSet<any>, predicate: ExpressionNode | ExistsC
   return new ExistsCondition(path, condition, negated, [], memberShapeId);
 }
 
+/** `path` once more, its end named `name`: a path of its own, as the same object may be selected unnamed too. */
+function sharing<Q extends QueryBuilderObject>(path: Q, name: string): Q {
+  if (!name) throw new Error(".as('…') needs a name: the paths of a select named alike end at the same node.");
+  if (!path.property) throw new Error(`.as('${name}') names the end of a path; the subject of the query has none.`);
+  const original = path.getOriginalValue();
+  const subject = path.subject as any;
+  const named: QueryBuilderObject = isLinkedInstance(path, QueryShapeSet)
+    ? QueryShapeSet.create(original as ShapeSet, path.property, subject)
+    : isLinkedInstance(path, QueryShape)
+      ? QueryShape.create(original as Shape, path.property, subject)
+      : QueryBuilderObject.generatePathValue(path.property, subject);
+  named.wherePath = path.wherePath;
+  named.sharedAs = name;
+  return named as Q;
+}
+
+/** The name `.matches()` was given: itself, or the one the path has. */
+function sharedNameFrom(other: string | QueryBuilderObject): string {
+  if (typeof other === 'string') return other;
+  if (!other?.sharedAs) {
+    throw new Error(".matches(path) needs a named path: `const hobby = p.bestFriend.hobby.as('hobby')`, then `p.hobbies.matches(hobby)`.");
+  }
+  return other.sharedAs;
+}
+
 /**
  * Every node of a shape, as a set in the callback being evaluated: what `Shape.match()` answers.
  * It hangs on the callback's own node like a relation (`matchPropertyShape`), and is one row's set
@@ -1276,6 +1314,8 @@ export class QueryShapeSet<
           //if the property shape is found
           if (propertyShape) {
             return queryShapeSet.callPropertyShapeAccessor(propertyShape);
+          } else if (key === 'matches') {
+            return (other: string | QueryBuilderObject) => sharing(queryShapeSet, sharedNameFrom(other));
           } else if (
             //else if a genuine collection method of the ShapeSet is called
             //(.forEach()/.map()/… — including symbol methods like iteration)
@@ -1301,9 +1341,14 @@ export class QueryShapeSet<
     return queryShapeSet.proxy;
   }
 
+  /** The members, read as another shape. */
+  as<ShapeClass extends typeof Shape>(shape: ShapeClass): QShapeSet<InstanceType<ShapeClass>, Source, Property>;
+  /** Name the node at the end of this path: selected paths with one name end at the same node. */
+  as(name: string): this;
   as<ShapeClass extends typeof Shape>(
-    shape: ShapeClass,
-  ): QShapeSet<InstanceType<ShapeClass>, Source, Property> {
+    shape: ShapeClass | string,
+  ): QShapeSet<InstanceType<ShapeClass>, Source, Property> | this {
+    if (typeof shape === 'string') return sharing(this, shape);
     //if the shape is not the same as the original value, then we need to create a new query shape
     // `getLeastSpecificShape()` is `undefined` for an empty set; `?.` avoids a
     // TypeError and `nodeShapeEquals(_, undefined)` is false, so we rebuild as needed.
@@ -1316,6 +1361,7 @@ export class QueryShapeSet<
       const cast = QueryShapeSet.create(newOriginal, this.property, this.subject as any);
       // An inline filter before the cast (`p.friends.where(…).as(Employee)`) stays on the segment.
       cast.wherePath = this.wherePath;
+      cast.sharedAs = this.sharedAs;
       return cast;
     }
     // else return this
@@ -1582,6 +1628,7 @@ export class QueryShape<
           if (propertyShape) {
             return QueryBuilderObject.generatePathValue(propertyShape, target);
           }
+          if (key === 'matches') return (other: string | QueryBuilderObject) => sharing(target, sharedNameFrom(other));
         }
         // A string key that is neither a QueryShape member nor a decorated
         // property is a genuine misuse: it would silently return the raw value
@@ -1599,15 +1646,21 @@ export class QueryShape<
     return queryShape.proxy;
   }
 
+  /** The node, read as another shape. */
+  as<ShapeClass extends typeof Shape>(shape: ShapeClass): QShape<InstanceType<ShapeClass>, Source, Property>;
+  /** Name the node at the end of this path: selected paths with one name end at the same node. */
+  as(name: string): this;
   as<ShapeClass extends typeof Shape>(
-    shape: ShapeClass,
-  ): QShape<InstanceType<ShapeClass>, Source, Property> {
+    shape: ShapeClass | string,
+  ): QShape<InstanceType<ShapeClass>, Source, Property> | this {
+    if (typeof shape === 'string') return sharing(this, shape);
     //if the shape is not the same as the original value, then we need to create a new query shape
     if (!nodeShapeEquals(shape.shape, this.originalValue.nodeShape)) {
       const newOriginal = createShapeTarget(shape as any, this.originalValue.id);
       const cast = QueryShape.create(newOriginal, this.property, this.subject as any);
       // An inline filter before the cast (`p.bestFriend.where(…).as(Employee)`) stays on the segment.
       cast.wherePath = this.wherePath;
+      cast.sharedAs = this.sharedAs;
       return cast;
     }
     return this as any as QShape<InstanceType<ShapeClass>, Source, Property>;
@@ -1762,6 +1815,11 @@ export class QueryPrimitive<
     super(property, subject);
   }
 
+  /** Name the value at the end of this path: selected paths with one name end at the same value. */
+  as(name: string): this {
+    return sharing(this, name);
+  }
+
   equals(otherValue: ComparisonValue): ExpressionNode {
     const self = toExpressionNode(this);
     const arg = isLinkedInstance(otherValue, QueryBuilderObject)
@@ -1821,6 +1879,11 @@ export class QueryPrimitiveSet<
   }
 
   //this is needed because we extend CoreSet which has a createNew method but does not expect the constructor to have arguments
+  /** Name the value at the end of this path: selected paths with one name end at the same value. */
+  as(name: string): this {
+    return sharing(this, name);
+  }
+
   createNew(...args): this {
     return new (<any>this.constructor)(
       this.property,

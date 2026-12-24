@@ -19,8 +19,12 @@
  * which of the listed terms occur).
  * 1.10: a terms read is `kind: 'triples_terms'` (a `kind: 'triples'` with `objects` or
  * `predicates` is refused); every read goes to `readQuery`.
+ * 1.11: `^.name`, a path of the scope around a condition, filter or nested select (one `^` per
+ * scope); the `match(Shape)` path segment, every node of a shape; `sharedAs` on a field (feature
+ * `sharedNodes`); literals with their datatype (`{"@value", "@type"}`) and the functions and
+ * aggregates of query extensions (features named after the extension).
  */
-export const WIRE_VERSION = '1.10';
+export const WIRE_VERSION = '1.11';
 
 /**
  * Validate an incoming envelope's `v`. A missing `v` is tolerated (pre-versioned /
