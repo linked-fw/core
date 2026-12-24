@@ -39,8 +39,8 @@ By what goes wrong without a word, writes before reads.
 
 16. A property (`p.name`) is refused as an argument of `Expr.*` and in `oneOf` of a computed value, at run time only; `p.name.str()` works. The README's examples use the first form.
 17. `condition.and(quantifier)` is refused with "Invalid expression input: [object Object]"; `quantifier.and(condition)` works.
-18. `p.bestFriend.equals(p.bestFriend.bestFriend)` fails with a circular-structure error.
-19. A cast after a multi-valued path crashes: `p.friends.firstPet.as(Dog)`.
+18. **Comparing a relation with a node of the query** fails when the JSON is written, with "Converting circular structure to JSON": `p.bestFriend.equals(p)`, `p.bestFriend.equals(p.bestFriend.bestFriend)`, `p.friends.some((f) => f.equals(p))`. It has no form; the refusal should say so.
+19. **A cast reached through a set and one more step crashes** with "Cannot read properties of null (reading 'getLeastSpecificShape')", in fields and in conditions: `p.friends.pets.as(Dog)`, `p.friends.firstPet.as(Dog)`, `p.friends.friends.as(Employee)`, also with a filter on either step (`p.friends.where(…).pets.as(Dog)`). `p.pets.as(Dog)`, `p.pets.where(…).as(Dog)` and `p.bestFriend.pets.as(Dog)` work, and so does a sub-select: `p.friends.select((f) => f.pets.as(Dog).guardDogLevel)`.
 20. `FieldSet.for` with an object nested twice crashes with `path.split is not a function`.
 21. The types refuse a `nodeKind` list the documentation describes.
 
@@ -170,3 +170,7 @@ Found by the last review of the fixes; `main` has both.
      ```
 
 106. **An inline filter on a property with several values also limits a count of that property in its sub-select**: `p.friends.where((f) => f.nickNames.equals('n1')).select((f) => ({n: f.nickNames.size()}))` gives 1 for a friend with three nicknames, while the README says a count always counts all values.
+
+Found by running a library on the reference server:
+
+107. **`SparqlDataset` answers a blank node in a relation as a bare text**, `{"friends": ["b1", {"id": "…"}]}`, which a client cannot tell from a literal (seen with `rdfs:subClassOf` of a class with an OWL restriction). With a field asked of the members (`p.friends.name`, or a sub-select) the answer is `{"friends": "b1"}`: no list, the other friends are gone, and so is the name the blank node has.

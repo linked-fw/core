@@ -748,7 +748,7 @@ A computed value has no property, so no declared datatype. Give it the type its 
 Core hands an answer on as it is. A typed library cannot, so two groups of cases state a rule of the libraries and not of core; they are marked `authored`:
 
 - `results.lenient`: a date as text, a key nobody asked for (ignored), a key that is missing (no value).
-- `results.misfits`: an answer that does not fit is an error that names the field in `misfit`, also in a nested row; `misfit` is empty when the whole answer is no list of rows, or `null` for a delete. A number beyond the largest double and a grouped row without its count do not fit either. Never convert, truncate or drop it silently.
+- `results.misfits`: an answer that does not fit is an error that names the field in `misfit`, also in a nested row; `misfit` is empty when the whole answer is no list of rows, or `null` for a delete. A number beyond the largest double and a grouped row without its count do not fit either. Never convert, truncate or drop it silently. That holds for a blank node in a relation too: core's store answers it as a bare text, so a typed library refuses it as `results.misfits/text-for-node`.
 
 ### Count, ask, writes
 
