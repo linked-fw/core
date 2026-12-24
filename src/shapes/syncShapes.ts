@@ -21,6 +21,7 @@ import {QueryBuilder} from '../queries/QueryBuilder.js';
 import {graphs} from '../ontologies/graphs.js';
 import {sha256Hex} from '../utils/sha256.js';
 import {builtInShapeIris} from '../utils/ShapeCatalog.js';
+import {isTypedLiteral} from '../extensions/TypedLiteral.js';
 
 /**
  * The npm scope of core's shapes. Only its built-ins (`builtInShapeIris`) are synced; any
@@ -210,6 +211,7 @@ function canonicalize(value: unknown, ordered = false): string {
     return ordered ? `(${items.join(',')})` : `[${items.sort().join(',')}]`;
   }
   if (value instanceof Date) return `d:${value.toISOString()}`;
+  if (isTypedLiteral(value)) return `t:${value.datatype}:${value.lexical}`;
   if (value instanceof RegExp) return `r:${JSON.stringify(value.source)}/${value.flags}`;
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record)

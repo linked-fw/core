@@ -18,10 +18,12 @@ import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {FieldSet} from './FieldSet.js';
 import {PropertyPath} from './PropertyPath.js';
 import type {QueryBuilder, QueryBuilderJSON} from './QueryBuilder.js';
-import {AggregateExpression, ExpressionNode, ExistsCondition, isExpressionNode, isExistsCondition, tracedPropertyExpression, tracedAliasExpression} from '../expressions/ExpressionNode.js';
+import {AggregateExpression, ExpressionNode, type ValueExpression, ExistsCondition, isExpressionNode, isExistsCondition, tracedPropertyExpression, tracedAliasExpression} from '../expressions/ExpressionNode.js';
+import {TO_EXPRESSION} from '../expressions/toExpression.js';
 import {PendingQueryContext} from './QueryContext.js';
 import type {
   AggregateMethods,
+  BaseExpressionMethods,
   BooleanExpressionMethods,
   DateExpressionMethods,
   NumericExpressionMethods,
@@ -31,6 +33,8 @@ import {unresolvedValueShapeError} from '../utils/unresolvedShape.js';
 import {resolveRelationShape} from '../shapes/relationShape.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {containsAggregate} from './irExpressions.js';
+import type {TypedLiteral} from '../extensions/TypedLiteral.js';
+import {extensionDatatype, type ExtensionDatatype, type ExtensionMethods} from '../extensions/queryExtensions.js';
 
 /**
  * String keys the query-shape proxy must let through *without* treating them as
@@ -101,7 +105,7 @@ export interface SelectQuery {
  * ###################################
  */
 export type JSPrimitive = JSNonNullPrimitive | null | undefined;
-export type JSNonNullPrimitive = string | number | boolean | Date;
+export type JSNonNullPrimitive = string | number | boolean | Date | TypedLiteral;
 
 /**
  * What a comparison on a primitive-valued query property accepts.
@@ -259,6 +263,8 @@ export type ToQueryBuilderObject<
       ? QShape<T, Source, Property>
       : T extends string | number | Date | boolean
         ? ToQueryPrimitive<T, Source, Property>
+        : T extends TypedLiteral
+        ? ToQueryExtensionValue<T, Source, Property>
         : // : QueryBuilderObject<T,Source,Property>;
           T extends Array<infer AT>
           ? // An array with node references among its members is a list property's (`list: true`):
@@ -280,6 +286,8 @@ type ArrayQueryBuilderObject<
   ? QueryPrimitiveSet<ToQueryPrimitive<boolean, Source, Property>>
   : AT extends Date | string | number | boolean
     ? QueryPrimitiveSet<ToQueryPrimitive<AT, Source, Property>>
+    : AT extends TypedLiteral
+    ? QueryPrimitiveSet<ToQueryExtensionValue<AT, Source, Property>> & ExtensionAggregateMethods<AT>
     : AT[];
 
 declare const LIST_MEMBERS: unique symbol;
@@ -314,6 +322,22 @@ export type ToQueryPrimitive<
       : T extends boolean
         ? QueryPrimitive<boolean, Source, Property> & BooleanExpressionMethods & Pick<AggregateMethods<boolean>, 'countDistinct'>
         : never & {__error: 'ToQueryPrimitive: no matching primitive type'};
+
+/**
+ * A property whose datatype a query extension gives a value (`Geo`), with the methods the extension
+ * declares for it (`LinkedExtensions`). A datatype without one is a plain comparable literal.
+ */
+export type ToQueryExtensionValue<
+  T extends TypedLiteral,
+  Source,
+  Property extends string | number | symbol = '',
+> = QueryPrimitive<T, Source, Property> & BaseExpressionMethods &
+  ([ExtensionMethods<T>] extends [never] ? unknown : ExtensionMethods<T>);
+
+/** The methods of an extension's value type that aggregate: what a multi-valued path answers. */
+type ExtensionAggregateMethods<T> = {
+  [K in keyof ExtensionMethods<T> as ExtensionMethods<T>[K] extends () => AggregateExpression<any> ? K : never]: ExtensionMethods<T>[K];
+};
 
 export type WhereExpressionPath = {
   expressionNode: ExpressionNode;
@@ -376,6 +400,8 @@ export type QueryResponseToResultType<
     : T extends Array<infer Type>
       ? UnionToIntersection<QueryResponseToResultType<Type>>
       : T extends AggregateExpression<infer V>
+        ? V
+        : T extends ValueExpression<infer V>
         ? V
         : T extends ExpressionNode
         ? boolean
@@ -618,6 +644,9 @@ type UnionToIntersection<U> = (U extends any ? (x: U) => void : never) extends (
  * ###################################
  */
 
+/** The expression of a query path, made once per path object: an argument is read for its IR and for its refs. */
+const tracedPaths = new WeakMap<QueryBuilderObject, ExpressionNode>();
+
 export class QueryBuilderObject<
   OriginalValue = any,
   Source = any,
@@ -646,6 +675,13 @@ export class QueryBuilderObject<
     let valueShape = property.valueShape;
     let singleValue = property.maxCount <= 1;
     if (datatype) {
+      const extension = extensionDatatype(datatype.id);
+      if (extension) {
+        const value = () => new QueryPrimitive<TypedLiteral>(undefined, property, subject);
+        return singleValue
+          ? wrapWithExpressionProxy(value(), extension)
+          : wrapSetWithExtension(new QueryPrimitiveSet<QueryPrimitive<TypedLiteral>>([], property, subject, [value()]), extension);
+      }
       if (singleValue) {
         if (isSameRef(datatype, xsd.integer)) {
           return wrapWithExpressionProxy(new QueryPrimitive<number>(0, property, subject));
@@ -730,6 +766,13 @@ export class QueryBuilderObject<
 
   getOriginalValue() {
     return this.originalValue;
+  }
+
+  /** This path as an expression: what makes it an argument of any expression method. */
+  [TO_EXPRESSION](): ExpressionNode {
+    let expression = tracedPaths.get(this);
+    if (!expression) tracedPaths.set(this, (expression = toExpressionNode(this)));
+    return expression;
   }
 
   getPropertyStep(): QueryStep {
@@ -936,17 +979,17 @@ class InlineWhereProxy extends QueryBuilderObject {
  * When an expression method (e.g., `.plus()`, `.gt()`, `.equals()`) is accessed,
  * creates a traced ExpressionNode based on the QueryPrimitive's property path.
  */
-function wrapWithExpressionProxy<T>(qp: QueryPrimitive<T>): QueryPrimitive<T> {
+function wrapWithExpressionProxy<T>(qp: QueryPrimitive<T>, extension?: ExtensionDatatype): QueryPrimitive<T> {
   return new Proxy(qp, {
     get(target, key, receiver) {
-      if (typeof key === 'string' && EXPRESSION_METHODS.has(key)) {
+      if (typeof key === 'string' && (EXPRESSION_METHODS.has(key) || isExtensionMethod(extension, key))) {
         const segments = FieldSet.collectPropertySegments(target);
         // Only intercept if we have valid property segments to trace
         if (segments.length > 0) {
           // Use toExpressionNode so a context property as the *self* of an
           // expression (e.g. getQueryContext('user').name.equals(x)) becomes a
           // context_property_expr, not a root-entity property_expr.
-          const baseNode = toExpressionNode(target as unknown as QueryBuilderObject);
+          const baseNode = asExtensionExpression(toExpressionNode(target as unknown as QueryBuilderObject), extension);
           return (...args: any[]) => {
             // Convert QueryBuilderObject arguments to ExpressionNode
             const convertedArgs = args.map((arg) =>
@@ -959,6 +1002,43 @@ function wrapWithExpressionProxy<T>(qp: QueryPrimitive<T>): QueryPrimitive<T> {
       return Reflect.get(target, key, receiver);
     },
   }) as QueryPrimitive<T>;
+}
+
+/** Whether `key` is a method the extension's expression class declares itself, over `ExpressionNode`'s. */
+function isExtensionMethod(extension: ExtensionDatatype | undefined, key: string): boolean {
+  return !!extension && !(key in ExpressionNode.prototype) && typeof (extension.expression.prototype as any)[key] === 'function';
+}
+
+function asExtensionExpression(node: ExpressionNode, extension: ExtensionDatatype | undefined): ExpressionNode {
+  return extension ? new extension.expression(node.ir, node._refs) : node;
+}
+
+/**
+ * A multi-valued path of an extension's value type: it answers the extension's aggregates
+ * (`d.shops.location.unionAll()`). Any other method would be a value per member, so it is refused
+ * with what to write instead.
+ */
+function wrapSetWithExtension<Q extends QueryPrimitiveSet<any>>(set: Q, extension: ExtensionDatatype): Q {
+  return new Proxy(set, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && !(key in target) && isExtensionMethod(extension, key)) {
+        if (!extension.aggregateMethods?.includes(key)) {
+          return () => {
+            throw new Error(
+              `.${key}() on '${target.property?.label}' would answer one value per member of a multi-valued path. ` +
+                `Call it on each member, in .select((m) => …) or .some((m) => …) of the relation` +
+                (extension.aggregateMethods?.length
+                  ? `, or combine the values first (${extension.aggregateMethods.map((m) => `.${m}()`).join(', ')}).`
+                  : '.'),
+            );
+          };
+        }
+        const node = asExtensionExpression(toExpressionNode(target), extension);
+        return (...args: any[]) => (node as any)[key](...args);
+      }
+      return Reflect.get(target, key, receiver);
+    },
+  });
 }
 
 /**
@@ -1092,6 +1172,7 @@ export class QueryShapeSet<
 
     queryShapeSet.proxy = new Proxy(queryShapeSet, {
       get(target, key, receiver) {
+        if (key === TO_EXPRESSION) return () => target[TO_EXPRESSION]();
         //if the key is a string
         if (typeof key === 'string') {
           //if this is a get method that is implemented by the QueryShapeSet, then use that
@@ -1208,6 +1289,8 @@ export class QueryShapeSet<
     if (isSameRef(propertyShape.nodeKind, shacl.Literal)) {
       //then return a Set of QueryPrimitives
       result = new QueryPrimitiveSet(null, propertyShape, this);
+      const extension = extensionDatatype(propertyShape.datatype?.id);
+      if (extension) result = wrapSetWithExtension(result as QueryPrimitiveSet<any>, extension);
     } else {
       // result = QueryValueSetOfSets.create(propertyShape, this); //QueryShapeSet.create(null, propertyShape, this);
       result = QueryShapeSet.create(null, propertyShape, this);
@@ -1385,6 +1468,7 @@ export class QueryShape<
     let originalShape = queryShape.originalValue;
     queryShape.proxy = new Proxy(queryShape, {
       get(target, key, receiver) {
+        if (key === TO_EXPRESSION) return () => target[TO_EXPRESSION]();
         // A list property (`list: true`) is read as a whole: nothing reaches into its cells or
         // members. A refused method is still a function (the query machinery tests for some by
         // their type) and throws when called.

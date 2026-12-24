@@ -58,6 +58,7 @@ import {isExpressionNode} from '../expressions/ExpressionNode.js';
 import {asContextRef} from '../queries/QueryContext.js';
 import {listMemberProblem} from '../queries/listValues.js';
 import {describeUnresolved, unresolvedValueShapeDetails} from '../utils/unresolvedShape.js';
+import {isLiteralObject, isTypedLiteral} from '../extensions/TypedLiteral.js';
 
 /**
  * Which constraints apply to the data being validated.
@@ -325,7 +326,7 @@ function isScalarValue(value: unknown): boolean {
     typeof value === 'string' ||
     typeof value === 'number' ||
     typeof value === 'boolean' ||
-    value instanceof Date
+    isLiteralObject(value)
   );
 }
 
@@ -387,6 +388,7 @@ function datatypeLabel(datatype: NodeReferenceValue): string {
 /** How a value reads in a message — its JS kind, which is what went wrong. */
 function describeValue(value: unknown): string {
   if (value instanceof Date) return 'a Date';
+  if (isTypedLiteral(value)) return `a ${datatypeLabel({id: value.datatype})} literal`;
   if (Array.isArray(value)) return 'an array';
   if (typeof value === 'number') return Number.isInteger(value) ? 'a whole number' : 'a decimal number';
   if (typeof value === 'object') return 'a node/object';
@@ -676,7 +678,7 @@ function isNodeDescription(value: unknown): boolean {
     typeof value === 'object' &&
     value !== null &&
     !Array.isArray(value) &&
-    !(value instanceof Date) &&
+    !isLiteralObject(value) &&
     !isNodeReference(value) &&
     !isOpaqueValue(value)
   );

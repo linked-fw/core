@@ -5,6 +5,8 @@ import type {QueryFeature} from './queryFeatures.js';
 export type IRDirection = 'ASC' | 'DESC';
 export type IRAlias = string;
 
+import type {TypedLiteral} from '../extensions/TypedLiteral.js';
+
 export type IRValue = string | number | boolean | null;
 
 export type IRQuery =
@@ -233,6 +235,11 @@ export type IRLiteralExpression = {
    * and never equals the `^^xsd:dateTime` term the mutation side writes.
    */
   value: IRValue | Date;
+  /**
+   * The datatype of a literal JavaScript has no value for (a `TypedLiteral`); `value` is then its
+   * lexical form. Absent for every other literal, which is typed from its JavaScript value.
+   */
+  datatype?: string;
 };
 
 export type IRReferenceExpression = {
@@ -320,7 +327,8 @@ export type IRFunctionExpression = {
  */
 export type IRAggregateExpression = {
   kind: 'aggregate_expr';
-  name: 'count' | 'sum' | 'avg' | 'min' | 'max';
+  /** A built-in aggregate, or a query extension's (`geo.aggUnion`). */
+  name: 'count' | 'sum' | 'avg' | 'min' | 'max' | `${string}.${string}`;
   args: IRExpression[];
 };
 
@@ -507,6 +515,7 @@ export type IRSetModificationValue = {
 export type IRFieldValue =
   | IRValue
   | Date
+  | TypedLiteral
   | NodeReferenceValue
   | IRNodeData
   | IRSetModificationValue
@@ -537,6 +546,7 @@ export type ResultFieldValue =
   | number
   | boolean
   | Date
+  | TypedLiteral
   | null
   | undefined
   | ResultRow
@@ -544,7 +554,8 @@ export type ResultFieldValue =
   | string[]
   | number[]
   | boolean[]
-  | Date[];
+  | Date[]
+  | TypedLiteral[];
 
 /**
  * What a select (`IDataset.readQuery`) should return.

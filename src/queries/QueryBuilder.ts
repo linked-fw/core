@@ -15,7 +15,7 @@ import type {SortByPath, WherePath} from './SelectQuery.js';
 import type {PropertyPathSegment, RawMinusEntry, RawSelectInput} from './IRDesugar.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {featuresOfExpressions, parseRequires, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
 import {
   GroupedSelectBuilder,
   assertGroupable,
@@ -476,7 +476,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     } catch {
       return [];
     }
-    return featuresOfExpressions(trees);
+    return mergeFeatures(featuresOfExpressions(trees), extensionFeaturesOfRead(() => this.toRawInput()));
   }
 
   /** Limit to one result. Unwraps array Result type to single element. */

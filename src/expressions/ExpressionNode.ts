@@ -3,9 +3,33 @@ import type {
   IRExpression,
 } from '../queries/IntermediateRepresentation.js';
 import {PendingQueryContext} from '../queries/QueryContext.js';
+import {TO_EXPRESSION} from './toExpression.js';
+import {isTypedLiteral, type TypedLiteral} from '../extensions/TypedLiteral.js';
+import {assertExtensionCall, extensionAggregate} from '../extensions/queryExtensions.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 
-export type ExpressionInput = ExpressionNode | string | number | boolean | Date | PendingQueryContext;
+export type ExpressionInput =
+  | ExpressionNode
+  | string
+  | number
+  | boolean
+  | Date
+  | TypedLiteral
+  | PendingQueryContext
+  | TracedPath;
+
+/** A path of a query under construction, as an argument (see {@link TO_EXPRESSION}). */
+export type TracedPath = {[TO_EXPRESSION](): ExpressionNode};
+
+function isTracedPath(input: unknown): input is TracedPath {
+  return !!input && typeof input === 'object' && typeof (input as Partial<TracedPath>)[TO_EXPRESSION] === 'function';
+}
+
+/** The expression of an argument that is one (an expression, or a path of the query), or undefined. */
+function expressionOf(input: unknown): ExpressionNode | undefined {
+  if (isLinkedInstance(input, ExpressionNode)) return input;
+  return isTracedPath(input) ? input[TO_EXPRESSION]() : undefined;
+}
 
 /**
  * Map from placeholder sourceAlias → PropertyShapeData ID segments.
@@ -28,7 +52,8 @@ function validateRegexFlags(flags: string | undefined): void {
 }
 
 export function toIRExpression(input: ExpressionInput): IRExpression {
-  if (isLinkedInstance(input, ExpressionNode)) return input.ir;
+  const expression = expressionOf(input);
+  if (expression) return expression.ir;
   if (typeof input === 'string')
     return {kind: 'literal_expr', value: input};
   if (typeof input === 'number')
@@ -41,6 +66,7 @@ export function toIRExpression(input: ExpressionInput): IRExpression {
   // equals the `^^xsd:dateTime` term the mutation side writes, so flattening
   // here made every date comparison silently match nothing.
   if (input instanceof Date) return {kind: 'literal_expr', value: input};
+  if (isTypedLiteral(input)) return {kind: 'literal_expr', value: input.lexical, datatype: input.datatype};
   // A live query-context reference → carry the name; `lower()` resolves it.
   if (isLinkedInstance(input, PendingQueryContext))
     return {kind: 'reference_expr', contextName: input.contextName};
@@ -76,9 +102,8 @@ export class ExpressionNode {
   private _derive(ir: IRExpression, ...others: ExpressionInput[]): ExpressionNode {
     const merged = new Map(this._refs);
     for (const other of others) {
-      if (isLinkedInstance(other, ExpressionNode)) {
-        for (const [k, v] of other._refs) merged.set(k, v);
-      }
+      const expression = expressionOf(other);
+      if (expression) for (const [k, v] of expression._refs) merged.set(k, v);
     }
     return new ExpressionNode(ir, merged);
   }
@@ -393,6 +418,49 @@ export class ExpressionNode {
   }
 }
 brandLinkedClass(ExpressionNode, '@_linked/core', 'ExpressionNode');
+
+/**
+ * An expression whose value type is known: what an extension's functions answer
+ * (`p.location.distanceTo(here)` is a `ValueExpression<number>`), so a select's row type says
+ * `number` rather than what any other expression says.
+ */
+export class ValueExpression<T = unknown> extends ExpressionNode {
+  /** Type-level only: the value this expression answers. Never set. */
+  declare readonly __expressionValue: T;
+
+  private asValue(node: ExpressionNode): ValueExpression<number> {
+    return new ValueExpression<number>(node.ir, node._refs);
+  }
+  plus(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.plus(n)); }
+  minus(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.minus(n)); }
+  times(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.times(n)); }
+  divide(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.divide(n)); }
+  abs(): ValueExpression<number> { return this.asValue(super.abs()); }
+  round(): ValueExpression<number> { return this.asValue(super.round()); }
+  ceil(): ValueExpression<number> { return this.asValue(super.ceil()); }
+  floor(): ValueExpression<number> { return this.asValue(super.floor()); }
+}
+
+/**
+ * A call of an extension's function (`geo.distance`) or aggregate over `args`, as an expression of
+ * the given class. What an extension's expression classes build their methods from.
+ */
+export function extensionCall<E extends ExpressionNode>(
+  Expression: new (ir: IRExpression, refs?: PropertyRefMap) => E,
+  name: string,
+  ...args: ExpressionInput[]
+): E {
+  assertExtensionCall(name);
+  const refs = new Map<string, readonly string[]>();
+  for (const arg of args) for (const [k, v] of expressionOf(arg)?._refs ?? []) refs.set(k, v);
+  const irArgs = args.map(toIRExpression);
+  return new Expression(
+    extensionAggregate(name)
+      ? {kind: 'aggregate_expr', name: name as `${string}.${string}`, args: irArgs}
+      : {kind: 'function_expr', name, args: irArgs},
+    refs,
+  );
+}
 
 /**
  * An aggregate in a select's projection: `Expr.count()`, `p.age.max()`, `p.tags.size()`'s

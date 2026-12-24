@@ -28,7 +28,7 @@ import {PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
 import {getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {
   serializeWherePath,
@@ -100,7 +100,10 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
    */
   requiredFeatures(): QueryFeature[] {
     const where = this._spec.where;
-    return featuresOfExpressions(where && 'expressionNode' in where ? [where.expressionNode.ir] : []);
+    return mergeFeatures(
+      featuresOfExpressions(where && 'expressionNode' in where ? [where.expressionNode.ir] : []),
+      extensionFeaturesOfRead(() => this.toRawInput()),
+    );
   }
 
   /** The shape whose matching instances are counted — also the routing key. */

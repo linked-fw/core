@@ -3,6 +3,7 @@ import {Shape} from '../shapes/Shape.js';
 import {ShapeSet} from '../collections/ShapeSet.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {ExpressionNode} from '../expressions/ExpressionNode.js';
+import type {TypedLiteral} from '../extensions/TypedLiteral.js';
 
 export type Prettify<T> = T extends infer R
   ? {
@@ -61,6 +62,7 @@ type RecursiveTransform<T, IsCreate = false> = T extends
   | number
   | boolean
   | Date
+  | TypedLiteral
   | null
   | undefined
   ? T
@@ -137,7 +139,7 @@ export type SetModificationValue = {
 };
 
 type UnsetValue = undefined;
-export type LiteralUpdateValue = string | number | boolean | Date;
+export type LiteralUpdateValue = string | number | boolean | Date | TypedLiteral;
 export type PropUpdateValue =
   | SinglePropertyUpdateValue
   | SinglePropertyUpdateValue[]

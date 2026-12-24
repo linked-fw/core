@@ -63,6 +63,7 @@ import {
   withShapeCatalog,
   getShapeClass,
 } from '../utils/ShapeClass.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -517,7 +518,7 @@ class EffectCollector {
       for (const item of value) this.walkValue(item);
       return;
     }
-    if (typeof value !== 'object' || value instanceof Date) return;
+    if (typeof value !== 'object' || isLiteralObject(value)) return;
     if (isNodeData(value)) {
       this.walkNodeData(value, true);
       return;
@@ -535,7 +536,7 @@ class EffectCollector {
 
   /** Every string under a key named `id`, anywhere in a store result. */
   walkResult(value: unknown, seen = new Set<object>()): void {
-    if (!value || typeof value !== 'object' || value instanceof Date) return;
+    if (!value || typeof value !== 'object' || isLiteralObject(value)) return;
     if (seen.has(value)) return;
     seen.add(value);
     if (Array.isArray(value)) {

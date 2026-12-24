@@ -79,6 +79,8 @@ import {
 import {graphs} from '../ontologies/graphs.js';
 import {coreOntology} from '../ontologies/linked-core.js';
 import {GraphQueryError} from '../queries/graphQuery.js';
+import {isLiteralObject, isTypedLiteral} from '../extensions/TypedLiteral.js';
+import {extensionDatatype} from '../extensions/queryExtensions.js';
 
 // The `*ToAlgebra` / `*ToSparql` exports compile in the catalog the IR was lowered in (its
 // non-enumerable `catalog` field). An IR without one — built by hand, or copied with a spread,
@@ -2181,6 +2183,12 @@ function convertExpression(
           datatype: term.kind === 'literal' ? term.datatype : XSD_DATETIME,
         };
       }
+      if (expr.datatype !== undefined) {
+        return {kind: 'literal_expr', value: String(value), datatype: expr.datatype};
+      }
+      if (typeof value === 'string' && datatypeHint && isStringLexicalDatatype(datatypeHint)) {
+        return {kind: 'literal_expr', value, datatype: datatypeHint};
+      }
       if (typeof value === 'boolean') {
         return {
           kind: 'literal_expr',
@@ -2474,6 +2482,11 @@ function dateToTerm(value: Date, datatype?: string): SparqlTerm {
  */
 const STRING_LEXICAL_DATATYPES = new Set<string>([XSD_TIME]);
 
+/** {@link STRING_LEXICAL_DATATYPES}, and the datatypes of the registered query extensions (`geo:wktLiteral`). */
+function isStringLexicalDatatype(datatype: string): boolean {
+  return STRING_LEXICAL_DATATYPES.has(datatype) || extensionDatatype(datatype) !== undefined;
+}
+
 /**
  * Convert a field value to one or more SparqlTerm objects for triple objects.
  *
@@ -2495,7 +2508,7 @@ function fieldValueToTerms(
     // A plain literal is `xsd:string` in RDF 1.1, so a string for an `xsd:string` property needs
     // no explicit datatype. Anything else in the allow-list must carry one, or it is written
     // untyped and stops matching the property it was meant to fill.
-    if (datatype && STRING_LEXICAL_DATATYPES.has(datatype)) {
+    if (datatype && isStringLexicalDatatype(datatype)) {
       return [literalTerm(value, datatype)];
     }
     return [literalTerm(value)];
@@ -2512,6 +2525,8 @@ function fieldValueToTerms(
   if (value instanceof Date) {
     return [dateToTerm(value, datatype)];
   }
+
+  if (isTypedLiteral(value)) return [literalTerm(value.lexical, value.datatype)];
 
   // Computed/expression value in create: create lowers to INSERT DATA (ground
   // triples, no WHERE), so an expression can't be evaluated here. Fail loudly
@@ -2707,7 +2722,7 @@ function nestedCreatesOf(value: IRFieldValue): IRNodeData[] {
     !!v && typeof v === 'object' && 'shape' in v && 'fields' in v;
   if (Array.isArray(value)) return value.filter(isNode);
   if (isNode(value)) return [value];
-  if (value && typeof value === 'object' && !(value instanceof Date) && 'add' in value) {
+  if (value && typeof value === 'object' && !isLiteralObject(value) && 'add' in value) {
     return ((value as IRSetModificationValue).add ?? []).filter(isNode);
   }
   return [];
@@ -3186,7 +3201,7 @@ export function isBareNodeReference(value: unknown): value is NodeReferenceValue
     !!value &&
     typeof value === 'object' &&
     !Array.isArray(value) &&
-    !(value instanceof Date) &&
+    !isLiteralObject(value) &&
     typeof (value as {id?: unknown}).id === 'string' &&
     !('shape' in value) &&
     !('fields' in value)
@@ -3255,7 +3270,7 @@ function processUpdateFields(
       field.value &&
       typeof field.value === 'object' &&
       !Array.isArray(field.value) &&
-      !(field.value instanceof Date) &&
+      !isLiteralObject(field.value) &&
       !('id' in field.value) &&
       !('shape' in field.value) &&
       ('add' in field.value || 'remove' in field.value)

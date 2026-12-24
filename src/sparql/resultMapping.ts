@@ -62,6 +62,8 @@ import {xsd} from '../ontologies/xsd.js';
 import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
 import {rdf} from '../ontologies/rdf.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
+import {extensionDatatype, typedLiteralValue} from '../extensions/queryExtensions.js';
 
 // ---------------------------------------------------------------------------
 // XSD constants (derived from ontology module)
@@ -180,6 +182,7 @@ function coerceValue(
     if (binding.datatype === XSD_DATE_TIME || binding.datatype === XSD_DATE) {
       return new Date(binding.value);
     }
+    if (extensionDatatype(binding.datatype)) return typedLiteralValue(binding.value, binding.datatype);
   }
 
   // Untyped literal or bnode → string
@@ -818,7 +821,7 @@ function fieldValueToResult(value: IRFieldValue): ResultFieldValue {
   if (typeof value === 'string') return value;
   if (typeof value === 'number') return value;
   if (typeof value === 'boolean') return value;
-  if (value instanceof Date) return value;
+  if (isLiteralObject(value)) return value;
 
   // NodeReferenceValue — has an id field
   if (typeof value === 'object' && 'id' in value && !('shape' in value) && !('fields' in value)) {

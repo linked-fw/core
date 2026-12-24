@@ -6,6 +6,7 @@
  * Two tiers:
  *  - VALUE   (`encodeValueExpr`/`decodeValueExpr`): a computed value or an
  *            operand — bare scalar, `{@path}`, `{@id}`, `{@ctx}`, `{@date}`,
+ *            `{@value, @type}`,
  *            `{@list}`, or an S-expr array `["op", …]`.
  *  - CONDITION (`encodeCondition`/`decodeCondition`): a boolean where-clause —
  *            path-keyed object (implicit equals / operator map / quantifier),
@@ -35,6 +36,8 @@ import {findPropertyShapeById, propertyLabelOf, ROOT_SHAPE_IRI} from '../shapes/
 import {resolveRelationShape} from '../shapes/relationShape.js';
 import {getNodeShape, getQueryShapeClass} from '../utils/ShapeClass.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
+import {isTypedLiteralJSON, type TypedLiteral, type TypedLiteralJSON} from '../extensions/TypedLiteral.js';
+import {assertExtensionCall, extensionAggregate, typedLiteralValue} from '../extensions/queryExtensions.js';
 
 // ---------------------------------------------------------------------------
 // Wire types
@@ -44,6 +47,8 @@ export type DslJsonScalar = string | number | boolean | null;
 export type DslJsonRef = {'@id': string};
 export type DslJsonCtx = {'@ctx': string; '@path'?: string};
 export type DslJsonDate = {'@date': string};
+/** A literal with its datatype: `{"@value": "POINT(4.89 52.37)", "@type": "http://…#wktLiteral"}` (1.11). */
+export type DslJsonTypedLiteral = TypedLiteralJSON;
 export type DslJsonList = {'@list': DslJsonValue[]};
 export type DslJsonPath = {'@path': string};
 export type DslJsonSExpr = [string, ...DslJsonValue[]];
@@ -52,6 +57,7 @@ export type DslJsonValue =
   | DslJsonRef
   | DslJsonCtx
   | DslJsonDate
+  | DslJsonTypedLiteral
   | DslJsonList
   | DslJsonPath
   | DslJsonSExpr;
@@ -132,6 +138,7 @@ export function encodeValueExpr(
     case 'literal_expr': {
       const v = ir.value as unknown;
       if (v instanceof Date) return {'@date': v.toISOString()};
+      if (ir.datatype !== undefined) return {'@value': String(v), '@type': ir.datatype};
       return v as DslJsonScalar;
     }
     case 'reference_expr':
@@ -187,6 +194,15 @@ export function decodeValueExpr(
   }
 }
 
+/** A `{"@value", "@type"}` object as its value: an extension's (`Geo`) when one is registered for the datatype. */
+export function decodeTypedLiteral(json: TypedLiteralJSON): TypedLiteral {
+  const {'@value': lexical, '@type': datatype} = json;
+  if (typeof lexical !== 'string' || typeof datatype !== 'string' || !datatype || Object.keys(json).length !== 2) {
+    throw new Error('A typed literal is {"@value": lexical form, "@type": datatype IRI}, both strings.');
+  }
+  return typedLiteralValue(lexical, datatype);
+}
+
 function decodeValueExprInner(
   json: DslJsonValue,
   shape: NodeShapeData,
@@ -220,6 +236,10 @@ function decodeValueExprInner(
     }
     if ('@date' in o) {
       return {ir: {kind: 'literal_expr', value: new Date(o['@date'] as string)}, refs: new Map()};
+    }
+    if (isTypedLiteralJSON(o)) {
+      const {lexical, datatype} = decodeTypedLiteral(o);
+      return {ir: {kind: 'literal_expr', value: lexical, datatype}, refs: new Map()};
     }
     if ('@path' in o) {
       return propertyOrAlias(shape, o['@path'] as string);
@@ -263,7 +283,8 @@ function headToIR(head: string, args: IRExpression[]): IRExpression {
   if (COMPARISON_OPS.has(head as IRBinaryOperator) || '+-*/'.includes(head)) {
     return {kind: 'binary_expr', operator: head as IRBinaryOperator, left: args[0], right: args[1]};
   }
-  if (AGGREGATES.has(head)) {
+  if (typeof head === 'string') assertExtensionCall(head);
+  if (AGGREGATES.has(head) || (typeof head === 'string' && extensionAggregate(head))) {
     return {kind: 'aggregate_expr', name: head as never, args};
   }
   // default: a named function (verbatim IR function name, e.g. STRLEN)
@@ -541,7 +562,7 @@ function isOpMap(value: unknown): boolean {
   if (Array.isArray(value) || value === null || typeof value !== 'object') return false;
   const keys = Object.keys(value as object);
   if (keys.length === 0) return false;
-  if (keys.some((k) => k === '@id' || k === '@ctx' || k === '@path' || k === '@date' || k === '@list')) {
+  if (keys.some((k) => k === '@id' || k === '@ctx' || k === '@path' || k === '@date' || k === '@value' || k === '@list')) {
     return false;
   }
   // Comparison operators (symbols) or their word aliases (`equals`/`gt`/…) form
