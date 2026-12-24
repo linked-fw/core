@@ -228,6 +228,7 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 
 ### Known limits
 
+- An `xsd:decimal` is an `f64` here, so an answer keeps about 15 digits of it.
 - An answer with a number that no `f64` holds, `1e400`, is refused with its place in the text and not with the name of its field.
 - A property of a context, `user.name()`, is looked up by the reader of core on the shape of the query, not on that of the context, so a server may refuse the query or read another property when the two differ. The README says so.
 - A pattern that repeats a part that can be empty inside another repeat is refused (decision 35). Of 66,428 random patterns with nested repeats, 35,783 are refused, and none of the others ran away on seven short texts under a limit of 600 MB.
