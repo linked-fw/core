@@ -30,6 +30,9 @@ impl Run {
         if answer == "closed" {
             return Reply::Close;
         }
+        if answer == "closed-in-headers" {
+            return Reply::CutHeaders;
+        }
         let body = answer["body"].as_str().unwrap_or_default().to_owned();
         let status = answer["status"].as_u64().expect("a status") as u16;
         if answer["cut"] == true {

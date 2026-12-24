@@ -83,7 +83,44 @@ linked-core = { path = "translations/rust/linked-core" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-Rust 1.88 or later. The features:
+Rust 1.88 or later. The package is `linked-core`, and code says `linked_core`. A whole program, with a data server on port 4000 (a server that decides which shapes it takes has to know those of your package: the IRI of a shape holds the name of your crate, unless `#[shape(package = …)]` says another):
+
+```rust
+use linked_core::{ontology, prelude::*, ExecError, LinkedStorage, RemoteDataset};
+
+ontology! {
+    mod schema = "https://schema.org/" { Person, name, email }
+}
+
+#[derive(Shape)]
+#[shape(target_class = schema::Person)]
+struct Person {
+    #[property(path = schema::name)]
+    name: String,
+    #[property(path = schema::email)]
+    email: Option<String>,
+}
+
+#[tokio::main]
+async fn main() -> Result<(), ExecError> {
+    let server = RemoteDataset::new("http://localhost:4000").with_token("the token of the server");
+    LinkedStorage::set_default_dataset(server);
+
+    let moa = Person::create(|p| (p.name().set("Moa"), p.email().set("moa@example.org"))).await?;
+    println!("{} is there", moa.id);
+
+    let people = Person::select(|p| (p.name(), p.email())).where_(|p| p.name().contains("M")).await?;
+    for person in &people {
+        let (name, email) = &person.fields;
+        println!("{name} <{}>", email.as_deref().unwrap_or("-"));
+    }
+    Ok(())
+}
+```
+
+`linked_core::prelude` has the derive, the traits behind `Person::select`, `.exec_on` and the methods of paths, and `iri`. Every file with queries starts with `use linked_core::prelude::*;`. What else an example uses comes from `linked_core` itself, such as `LinkedStorage`, `ExecError`, `Date`, `Row`, `expr` and `registry`.
+
+The features:
 
 | Feature | |
 | --- | --- |
@@ -110,7 +147,7 @@ A name is that of core in snake case: `where_`, `for_` and `as_` have an undersc
 Prefix::load([("schema", schema::NAMESPACE), ("bill", billing::NAMESPACE)])?;
 ```
 
-After that `Prefix::to_full("schema:name")` gives the IRI, `Prefix::to_prefixed(&term)` the short form, and `"schema:Moa"` can stand where an id is asked for. An unknown prefix is an error.
+After that `Prefix::to_full("schema:name")` gives the IRI, `Prefix::to_prefixed(&term)` the short form, and `"schema:Moa"` can stand where an id is asked for. An unknown prefix is an error. `iri("schema:Moa")` is not such a place: it takes the text as it is, and no node has that id. Where a relation asks for an `Iri`, write `iri(Prefix::to_full("schema:Moa")?)`; the log warns of the other.
 
 ## Shapes
 
@@ -145,9 +182,10 @@ let query = Survey::select(|s| (s.amount(), s.some().this().size()));
 
 `extends` inherits the properties of another shape, and their methods. A property that is declared again stands alone: repeat the pattern, lengths, ranges and `in` that should still hold.
 
-A `pattern` means what it means in JavaScript, because that is what the other libraries check, and it is written without delimiters. Two limits, as the values it meets come from your users:
+A `pattern` means what it means in JavaScript, because that is what the other libraries check, and it is written without delimiters. Three limits, as the values it meets come from your users:
 
 - A repeat of a part that can be empty, inside another repeat, such as `(?:(?:a|)*)*b`, is refused: the engine could run without end and take all memory. Write `a*b`.
+- A pattern of more than 10,000 bytes, 500 alternatives or 50 groups in each other is refused, as it could end the process.
 - Matching backtracks, as in JavaScript: a pattern such as `(a+)+$` takes time that doubles with each character of a value that does not fit. Write it without the nested repeat, `a+$`, or give the property a short `max_length`, which is checked first.
 
 ### Registering
@@ -197,12 +235,13 @@ A store of your own gets its name in code, with `StoreLoader::with_store`: the f
 
 ### A data server
 
-`RemoteDataset` talks to the backend of an app of `@_linked/server`. Queries to it must be sent inside a Tokio runtime. No message and no debug output holds its tokens. What to know of a real one:
+`RemoteDataset` talks to the backend of an app of `@_linked/server`. Queries to it must be sent inside a Tokio runtime, and always the same one: its connections belong to the runtime that opened them. A test with `#[tokio::test]` has a runtime of its own, so give each test a `RemoteDataset` of its own. No message and no debug output holds its tokens. What to know of a real one:
 
 - **A create with an id of your choice, `.with_id(…)`, answers 403.** Let the server choose, and read the id from the row.
 - **The answer of a write is an echo.** An update of a node that is not there writes nothing and still answers a row. Only a read tells what is stored.
 - **A delete or an update of many does not know how many.** `delete_all`, `delete_where`, `for_all` and `where_` answer `()`. Count before, if you need the number.
 - **Nothing is sent twice.** A write that ends with `is_unreachable()` may have been carried out: read before you send it again. Its message says so.
+- **It uses the proxy** that `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` name, but never for a server on this machine.
 - **An answer has limits**: a minute with `with_timeout`, 100 MiB with `with_answer_limit`.
 - It takes no reads of triples. A grouped query that its store cannot run is refused by the server, with the code `unsupported-query-feature`.
 
@@ -267,11 +306,18 @@ LinkedStorage::transaction(|tx| async move {
 .await?;
 ```
 
-A query that fails ends the transaction, and all of it is taken back. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and a warning says so once.
+A query that fails ends the transaction, and all of it is taken back. One that is not valid is not sent, and changes nothing. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and a warning says so once.
 
 **A query without `exec_on(&tx)` is not in the transaction**, also inside the function: it counts at once and stays when the transaction fails. A warning tells of a write that does this. `sync_shape_graphs()` and other queries on whole graphs do not run in a transaction.
 
-When a store breaks off before it answers the commit, nobody knows whether it committed. The state is then `TransactionState::Unknown` and the error `TransactionError::Unknown`, not a rollback: read what is there.
+When no answer of the store itself comes to the commit, nobody knows whether it committed. The state is then `TransactionState::Unknown` and the error `TransactionError::Unknown`, not a rollback: read what is there. When another store had committed before, the state is `Failed`, and the error names both.
+
+**A future that is dropped**, by `tokio::time::timeout`, by `select!` or with its task, stops where it is:
+
+- A query of a transaction that is dropped before its answer makes the transaction fail. A commit is then refused, also when the function gives `Ok`.
+- A commit that is dropped is `Unknown`. A rollback that is dropped can be called again, and the state says `Ending` until one was sent.
+- A function given to `transaction` that is dropped or panics is taken back, and so is a transaction that nobody holds any more. A task of Tokio sends that rollback after the fact. Without a running Tokio the transaction expires in the store.
+- A write outside a transaction may be carried out all the same.
 
 ## Rows
 
@@ -289,9 +335,37 @@ A select answers a `Row` for each node: its `id`, and its `fields`, which a row 
 
 `select` answers a `Vec`, `for_` and `one` an `Option`, `count` a `u64`, `exists` a `bool`. A property that the shape says is always there, and that is missing in an answer, is an error that names the field; so is a value of another type, or a number that the type cannot hold.
 
+A create, an update and an upsert answer a row with what was stored. `read` takes typed values out of it, as a select does, and only what was written is there:
+
+```rust
+let moa = Person::create(|p| (p.name().set("Moa"), p.birth_date().set(born))).await?;
+let (name, birth_date): (String, Option<Date>) = moa.read(|p| (p.name(), p.birth_date()))?;
+```
+
+**A node that another store holds has only its id here.** When people live in one store and invoices in another, `Invoice::select(|i| i.customer().select(|c| c.name()))` fails, because the shape says that a person has a name and the store of the invoices has none. Read the customers by their ids from their own store, or say `c.name().untyped()`, which gives `null` where nothing is.
+
 ## Query examples
 
-They stand in the order of [those of core](../../README.md#query-examples), and use this shape:
+They stand in the order of [those of core](../../README.md#query-examples), and use these terms and this shape, with `Employee`, `Dog` and `Pet` next to it:
+
+```rust
+use linked_core::{expr, fields, ontology, prelude::*, registry};
+use linked_core::{
+    Date, DateTime, DraftGraph, ExecError, FieldSet, Iri, LinkedStorage, List, RemoteDataset,
+    RemoteDatasetError, Resource, Row, Select, ShapeCatalog, Storage, Triples, Value,
+};
+
+ontology! {
+    mod schema = "https://schema.org/" { Person, name, birthDate, knows }
+}
+
+ontology! {
+    mod ex = "https://example.org/ont/" {
+        Employee, Dog, author, name, size, some, salary, guardDogLevel,
+        age, hobby, status, isRealPerson, lastSeen, nickName, steps, bestFriend, pet,
+    }
+}
+```
 
 ```rust
 #[derive(Shape)]
@@ -438,7 +512,7 @@ let latest = Person::select(|p| fields! { friend: p.best_friend(), last: p.birth
     .await?;
 ```
 
-A group has no `id`.
+A group has no `id`. Every field is a key or an aggregate. A key is a path, `p.best_friend().hobby()` too, but no computed value and no `List`. The nodes without the key are one group, whose key is `None`. A node with several values of the key, two types for example, is in several groups, so the counts can add up to more than there are nodes.
 
 #### Node types (`types()`)
 
@@ -447,6 +521,8 @@ let things = Person::select(|p| (p.name(), p.types())).await?;
 let per_type = Person::select(|p| fields! { kind: p.types(), n: expr::count() }).group_by(["kind"]).await?;
 let of_class = Person::query().where_(|p| p.types().equals(ex::Employee)).exists().await?;
 ```
+
+`types()` answers what the store holds for `rdf:type`. A store that infers also gives the superclasses.
 
 #### Triples reads (no shape)
 
@@ -557,7 +633,7 @@ let single: Option<Row<String>> = Person::select(|p| p.name()).one().await?;
 let page3 = Person::select(|p| (p.name(), p.nick_names())).order_by(|p| p.name()).limit(20).offset(40).await?;
 ```
 
-A second `order_by` replaces the first.
+A second `order_by` replaces the first. Sorting drops no node: one without the value comes last, ascending and descending. `limit` and `offset` count nodes, not values, and groups in a grouped select; nodes that sort alike follow their IRI, so pages do not overlap.
 
 #### Query context
 
@@ -565,6 +641,8 @@ A second `order_by` replaces the first.
 let user = Person::context("user").with_value("https://my.app/user1");
 let ctx = Person::select(|p| p.name()).where_(|p| p.best_friend().equals(&user)).await?;
 ```
+
+A `RemoteDataset` sends the node in place of the name, because its server has contexts of its own. So a property of a context, as below, cannot be sent to it: read the value first. A context without a value is not sent: a select finds nothing, anything else is an error.
 
 A context is a value, written by its name where that is enough. There is no store of contexts for the whole program, so two requests cannot see the values of each other. Compare with the context itself where you can. A property of its own, `user.name()`, needs a context with a value, and the receiver looks it up on the shape that the query is about, not on that of the context. Of a longer path, `user.best_friend().name()`, the wire keeps the last step only.
 
@@ -589,6 +667,8 @@ let created = Person::create(|p| {
 .await?;
 println!("{}", created.id);
 ```
+
+A value that you may not have is an `Option` of a change: `email.map(|email| p.email().set(email))` leaves the property alone when there is none. To take the old value away instead, use `p.email().unset()`.
 
 `Person::node` describes a node that is created along with it. A `List`, such as `steps`, keeps its order and is written as a whole.
 
@@ -665,11 +745,13 @@ let branch = ShapeCatalog::from_json("project-1#main", shapes)?;
 let query = Select::from_shape(branch.shape("https://example.org/shape/Person")?).select_fields(["name"]);
 ```
 
-A query made with a shape of a catalog finds all other shapes in that catalog. A catalog stays in memory until the program ends; one with the same name and content is not kept twice.
+A query made with a shape of a catalog finds all other shapes in that catalog. A catalog stays in memory until the program ends; one with the same name and content is not kept twice, and one that is refused is not kept. It takes about 1 KB for each property. An editor that makes a catalog for every key somebody presses adds up: make one when a version is saved.
 
 ## When something is wrong
 
 Warnings go to the crate `log`. The two that say a promise does not hold, no transactions in a store and no token of the user, go to standard error in a program that has no logger.
+
+The operators are `&`, `|` and `!`. `&&` and `||` need plain booleans, and the compiler says so.
 
 The compiler refuses values of the wrong kind, properties a shape does not have and declarations that contradict themselves. It warns of a query that is never sent. What it cannot see, such as a text that is too long for its property, a filter that the format would lose or a condition that nests deeper than `MAX_DEPTH`, is an error of sending it, or of `to_json()`, and nothing is sent. The error names everything that is wrong. Building a query never fails and never panics.
 
@@ -732,7 +814,7 @@ for task in plan.into_tasks() {
 
 ## Not included
 
-SPARQL, stores (one in memory too), file storage, live queries, and the server side.
+SPARQL, stores (one in memory too), file storage, live queries, the server side, and reading DSL-JSON back into a query: core's `fromJSON` has no counterpart.
 
 ## The contract
 

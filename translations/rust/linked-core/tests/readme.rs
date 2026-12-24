@@ -5,14 +5,16 @@
 
 use linked_core::ontologies::rdf;
 use linked_core::{expr, fields, ontology, prelude::*, registry};
-use linked_core::{Answer, BoxFuture, Dataset, DatasetError, QueryFeature, QueryKind, Request};
 use linked_core::{
     Date, DateTime, DraftGraph, ExecError, FieldSet, Iri, LinkedStorage, List, RemoteDataset,
     RemoteDatasetError, Resource, Row, Select, ShapeCatalog, Storage, Triples, Value,
 };
 use serde_json::json;
 
-const SOURCES: [&str; 4] = [
+use linked_core::{Answer, BoxFuture, Dataset, DatasetError, QueryFeature, QueryKind, Request};
+
+const SOURCES: [&str; 5] = [
+    include_str!("../examples/first.rs"),
     include_str!("readme.rs"),
     include_str!("../../examples/billing/src/ontologies.rs"),
     include_str!("../../examples/billing/src/shapes.rs"),
@@ -127,7 +129,11 @@ impl Echo {
         match query.kind() {
             QueryKind::Count => json!(0),
             QueryKind::Ask => json!(false),
-            QueryKind::Create => json!({"id": "https://my.app/new"}),
+            QueryKind::Create => json!({
+                "id": "https://my.app/new",
+                "name": json["data"]["name"],
+                "birthDate": json["data"]["birthDate"]["@date"],
+            }),
             QueryKind::Update | QueryKind::Upsert => {
                 json!({"id": json.get("targetId").cloned().unwrap_or(json!(""))})
             }
@@ -195,6 +201,7 @@ async fn the_queries_run() -> Outcome {
     query_context().await?;
     preload().await?;
     create().await?;
+    typed_answers_of_writes().await?;
     update().await?;
     delete().await?;
     fields_by_name().await?;
@@ -419,6 +426,17 @@ async fn create() -> Result<(), ExecError> {
     })
     .await?;
     println!("{}", created.id);
+    Ok(())
+}
+
+async fn typed_answers_of_writes() -> Result<(), ExecError> {
+    let born = Date::new(2001, 2, 3).expect("a day");
+    let moa = Person::create(|p| (p.name().set("Moa"), p.birth_date().set(born))).await?;
+    let (name, birth_date): (String, Option<Date>) = moa.read(|p| (p.name(), p.birth_date()))?;
+    assert_eq!((name.as_str(), birth_date), ("Moa", Some(born)));
+    let email = None::<&str>;
+    let left_alone = Person::create(|p| (p.name().set("Moa"), email.map(|email| p.hobby().set(email))));
+    assert!(!left_alone.to_json().expect("a query").contains("hobby"));
     Ok(())
 }
 

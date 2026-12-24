@@ -583,7 +583,7 @@ fn without_a_runtime_a_query_is_an_error() {
 
 #[tokio::test]
 async fn a_name_with_a_loaded_prefix_is_the_node_it_stands_for() {
-    let _ = linked_core::Prefix::add("lib", "https://example.org/lib/");
+    linked_core::Prefix::add("lib", "https://example.org/lib/");
     let by_name = Person::create(|p| p.name().set("Moa")).with_id("lib:moa").to_json().expect("a query");
     let by_iri = Person::create(|p| p.name().set("Moa")).with_id("https://example.org/lib/moa").to_json();
     assert_eq!(by_name, by_iri.expect("a query"));

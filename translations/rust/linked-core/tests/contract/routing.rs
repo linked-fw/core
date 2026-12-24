@@ -45,7 +45,11 @@ pub fn warnings() -> usize {
 }
 
 pub fn query(id: &str) -> Box<dyn ToJson> {
-    queries(DSL, id).remove(id).unwrap_or_else(|| panic!("no query {id}"))
+    // This builds the queries of a whole feature, and what is said of the others does not count.
+    let before = WARNINGS.with_borrow(|count| *count);
+    let query = queries(DSL, id).remove(id).unwrap_or_else(|| panic!("no query {id}"));
+    WARNINGS.set(before);
+    query
 }
 
 /// What the stores still have to receive.

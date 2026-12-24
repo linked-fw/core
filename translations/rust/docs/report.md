@@ -120,7 +120,7 @@ The shapes layer was compared with core on 43,000 random shapes with odd values 
 
 The new layers, tested against contract commit 6e63293 and not pinned yet, are all met but for five marked `untyped`, which a typed language cannot write: ontologies 52, results 116, routing 69, store 87, config 52, catalogs 28, and the 31 cases of the layer `sync` that are about shapes.
 
-The example and some 60 other queries were run by hand against the reference server of the contract (commit ba27a9f), with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
+The example and some 60 other queries were run by hand against the reference server of the contract (commit 01516a5), with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
 
 Every query in the README is compiled and run by a test, and so are the blocks above.
 
@@ -152,7 +152,7 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 12 | merged field sets | core keeps one computed value or sub-select per path and drops the others | refused when what is dropped differs | core's bytes | K-g 2 |
 | 13 | set and add at once | an object cannot have both in core | refused | the last wins | silent loss of data |
 | 14 | boolean property alone | `where_(\|p\| p.retired())` | does not compile; the message says `.equals(true)` | written as `retired = true` | core refuses it, and the contract asks to |
-| 15 | ids | prefixes | an `Iri` is written as given; a string is a whole IRI or a name with a loaded prefix, which is expanded; anything else is refused, in every place that takes an id | write it as it is | nobody means `ex:moa` as an id once the prefix is loaded |
+| 15 | ids | prefixes | an `Iri` is written as given, with a warning in the log when it reads as a name with a loaded prefix; a string is a whole IRI or a name with a loaded prefix, which is expanded; anything else is refused, in every place that takes an id | write it as it is | nobody means `ex:moa` as an id once the prefix is loaded. The contract has cases with such ids, so an `Iri` is not refused |
 | 16 | reserved names | a property called `select` or `size` hides the method | an error of the derive; `label` keeps the name on the wire, `hides_method` accepts it | the property wins in silence | the mistake shows far from its cause |
 | 17 | compiler | oldest version | 1.88 | 1.85 for the library alone | the tests run on it with all features |
 | 18 | compiler messages | they differ between versions | tested on one, 1.97.0 | on all | a new compiler must not break the build |
@@ -211,6 +211,18 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 71 | warnings | a program without a logger | the warnings about lost promises go to standard error | the log alone | nobody would see them |
 | 72 | transactions | a write in the function that is not sent to the transaction | a warning | nothing | easy to write, and it stays when the transaction fails |
 | 73 | writes by name | a number for a `String` field without a datatype | refused | sent, as core | the field could not be read again |
+| 74 | transactions | a future that is dropped | the query makes the transaction fail; a commit is unknown; a rollback can be called again, with the state `Ending` until then; a dropped function and a transaction nobody holds are rolled back by a task of Tokio | say nothing of it | dropping a future is how Rust cancels |
+| 75 | transactions | a query that was started and is not polled | whoever ends the transaction goes on with it, so nothing waits for ever | refuse the commit | the query counts, as its owner still has it |
+| 76 | transactions | a query that is not valid, or a context without a value | not sent, and the transaction stays open; an answer that does not fit ends it | end it in both | as core; nothing happened in the store |
+| 77 | transactions | an unknown commit after one that counted | `Failed`, and the error names both stores | `Unknown` | contract 01516a5 |
+| 78 | remote | a context in a query | its node is sent. The value is the one that `with_value` gave, as there is no store of contexts. A property of a context is refused | the name | the server has contexts of its own |
+| 79 | remote | a select with a context without a value | an empty list or `None` | `null` for both, as core | the types of the rows |
+| 80 | writes | the answer of a create or update | `Stored`: `read(\|p\| …)` gives typed values, and it is the JSON as well | a row with an `Option` for every property | only what was written is in it, and this says so |
+| 81 | shapes | patterns from data | at most 10,000 bytes, 500 alternatives, 50 groups in each other, 5 that look around; a chain of `extends` has at most 100 shapes | no limit | the engine overflows the stack, which ends the process |
+| 82 ⚠ | catalogs | they stay in memory | one that is refused no longer does; one that is made takes about 1 KB for each property, for good | a way to drop one | queries hold plain references to its shapes. Freeing one safely needs counted references in every path and shape, a change of the whole API |
+| 83 | shapes | `min_length` or `pattern` on a number, `min_inclusive` on a text | an error of the shape | ignored, as core | it was never checked |
+| 84 | delete | an answer without any of the nodes to delete | an error. Others next to them are fine: they belonged to them | accept it | it answers another query |
+| 85 | remote | a server on this machine | no proxy | what the environment says | a proxy cannot reach it |
 
 ### Beyond core
 

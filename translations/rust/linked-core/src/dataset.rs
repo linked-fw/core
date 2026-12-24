@@ -8,7 +8,9 @@ use serde_json::Value;
 use crate::answer::Misfit;
 use crate::answer::{describe, FromAnswer};
 use crate::error::Result;
-use crate::json::{Json, Unfilled};
+use crate::json::Json;
+#[cfg(feature = "remote")]
+use crate::json::Unfilled;
 use crate::meta::ShapeMeta;
 use crate::query::ExecError;
 
@@ -266,6 +268,7 @@ impl Request {
         self
     }
 
+    #[cfg(feature = "remote")]
     /// The query with the nodes of its contexts, for a server that has contexts of its own.
     pub(crate) fn fill_contexts(&self) -> Result<Filled, DatasetError> {
         let (true, Json::Object(entries)) = (self.json.has_context(), &self.json) else {

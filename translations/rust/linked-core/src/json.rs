@@ -19,6 +19,7 @@ pub(crate) enum Json {
     },
 }
 
+#[cfg(feature = "remote")]
 /// Why a context could not be replaced by its node.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Unfilled {
@@ -47,6 +48,7 @@ impl Json {
         Json::Array(items)
     }
 
+    #[cfg(feature = "remote")]
     pub fn has_context(&self) -> bool {
         match self {
             Json::Context { .. } => true,
@@ -56,6 +58,7 @@ impl Json {
         }
     }
 
+    #[cfg(feature = "remote")]
     /// The same with the nodes of contexts instead of their names: as an id where `as_id` says that
     /// only ids are, else as a value.
     pub fn fill_contexts(&self, as_id: bool) -> Result<Json, Unfilled> {
