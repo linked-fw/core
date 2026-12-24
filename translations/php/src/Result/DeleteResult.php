@@ -33,7 +33,10 @@ final readonly class DeleteResult implements \JsonSerializable
     public static function of(mixed $answer, ?array $asked = null): self
     {
         // Some stores answer a delete by a condition with nothing.
-        $given = \is_array($answer) ? $answer : ($answer === null && $asked === null ? ['deleted' => [], 'count' => 0] : []);
+        $given = $answer === null && $asked === null ? ['deleted' => [], 'count' => 0] : $answer;
+        if (!\is_array($given)) {
+            throw Values::misfit($answer, 'an object with the nodes that were deleted', '');
+        }
         $count = $given['count'] ?? null;
 
         $deleted = self::nodes($given['deleted'] ?? null, 'deleted');

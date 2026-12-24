@@ -34,8 +34,8 @@ final class AnswersTest extends TestCase
         yield 'a group without its count' => [$groups, '[{"hobby":"Chess"}]', 'n', 'null'];
         yield 'a group with nothing in it' => [$groups, '[{}]', 'n', 'null'];
         yield 'a count that is a text' => [$groups, '[{"hobby":"Chess","n":"2"}]', 'n', '"2"'];
-        yield 'nothing for a delete' => [Person::delete('urn:a'), 'null', 'deleted', 'something else'];
-        yield 'an empty object for a delete' => [Person::delete('urn:a'), '{}', 'deleted', 'something else'];
+        yield 'nothing for a delete' => [Person::delete('urn:a'), 'null', '', 'null'];
+        yield 'an empty object for a delete' => [Person::delete('urn:a'), '{}', '', 'an object'];
         yield 'an object for the deleted nodes' => [Person::delete('urn:a'), '{"deleted":{"0":{"id":"urn:a"}},"count":1}', 'deleted', 'something else'];
         yield 'a delete without its count' => [Person::delete('urn:a'), '{"deleted":[{"id":"urn:a"}]}', 'count', 'something else'];
         yield 'another node deleted' => [Person::delete(['urn:a', 'urn:b']), '{"deleted":[{"id":"urn:c"}],"count":1}', 'deleted', '"urn:c"'];

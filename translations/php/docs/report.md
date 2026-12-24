@@ -200,7 +200,7 @@ PHP 8.2 or later; no dependencies.
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
 - PHPUnit: `Tests: 1910, Assertions: 3977, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
 
-The same tests against the next version of the contract (commit `19deccd`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2301 of the 2307 tests pass. The other six wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
+The same tests against the next version of the contract (commit `6e63293`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2307 of the 2316 tests pass. The other nine wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, two new queries with a day, which three tests ask for, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
 
 A run against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
 
