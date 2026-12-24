@@ -243,7 +243,7 @@ final class FieldSet
     {
         $fields = [];
         foreach ($shape->allProperties() as $property) {
-            $valueShape = $depth > 1 && $property->valueShape !== null ? Shapes::of($property->valueShape) : null;
+            $valueShape = $depth > 1 ? $property->namedShape() : null;
             $selection = null;
             if ($valueShape !== null && !isset($opened[$valueShape->id])) {
                 $opened[$valueShape->id] = true;

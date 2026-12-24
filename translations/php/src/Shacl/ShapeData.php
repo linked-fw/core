@@ -48,6 +48,9 @@ final readonly class ShapeData
             return self::given($shape);
         }
         $shape = \is_string($shape) ? Shapes::of($shape) : $shape;
+        if ($shape->catalog !== null) {
+            throw new ShapeException(\sprintf('%s is of a catalog, which keeps what queries need and not all that was given. Write the data it was made from: Shacl\NodeShape::node([…]).', $shape->name));
+        }
         $properties = [];
         foreach ($shape->properties as $property) {
             $properties[$property->label] ??= self::property($property, $shape->id . '.' . $property->label);
@@ -180,7 +183,7 @@ final readonly class ShapeData
             'pattern' => self::text($property->pattern),
             'hasValue' => $property->hasValue,
             'defaultValue' => $property->defaultValue,
-            'valueShape' => self::node($property->valueShape === null ? null : Shapes::iriOf($property->valueShape)),
+            'valueShape' => self::node($property->valueShapeIri()),
             'contains' => $property->contains ?: null,
             'deactivated' => $property->deactivated,
         ]);

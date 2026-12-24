@@ -10,7 +10,6 @@ use Linked\Model\ContextId;
 use Linked\Node;
 use Linked\NodeReference;
 use Linked\Shape;
-use Linked\Shapes;
 
 /**
  * Nodes that queries call by a name, such as the user who is signed in.
@@ -31,12 +30,12 @@ final class QueryContext
     private static array $nodes = [];
 
     /**
-     * @param NodeReference|string     $node  a string is the IRI, exactly as given
-     * @param class-string<Shape>|null $shape what the node is, to read its properties in queries
+     * @param NodeReference|string               $node  a string is the IRI, exactly as given
+     * @param class-string<Shape>|NodeShape|null $shape what the node is, to read its properties in queries
      */
-    public static function set(string $name, NodeReference|string $node, ?string $shape = null): void
+    public static function set(string $name, NodeReference|string $node, string|NodeShape|null $shape = null): void
     {
-        self::$nodes[$name] = [new Node(\is_string($node) ? $node : $node->iri()), $shape === null ? null : Shapes::of($shape)];
+        self::$nodes[$name] = [new Node(\is_string($node) ? $node : $node->iri()), $shape === null ? null : Members::shape($shape)];
     }
 
     /**
@@ -48,9 +47,9 @@ final class QueryContext
      *
      * @template T
      *
-     * @param array<string, NodeReference|string|array{NodeReference|string, class-string<Shape>}> $nodes by name; as a pair, with
-     *                                                                                                    what the node is
-     * @param \Closure(): T                                                                        $run
+     * @param array<string, NodeReference|string|array{NodeReference|string, class-string<Shape>|NodeShape}> $nodes by name; as a pair, with
+     *                                                                                                              what the node is
+     * @param \Closure(): T                                                                                  $run
      *
      * @return T
      */
@@ -83,18 +82,18 @@ final class QueryContext
      *
      * @template TShape of Shape
      *
-     * @param class-string<TShape>|null $shape what the node is, when it was not set with one
+     * @param class-string<TShape>|NodeShape<TShape>|null $shape what the node is, when it was not set with one
      *
      * @return ContextNode<TShape>
      */
-    public static function get(string $name, ?string $shape = null): ContextNode
+    public static function get(string $name, string|NodeShape|null $shape = null): ContextNode
     {
         if ($name === '') {
             throw new QueryException('A context needs a name.');
         }
 
         /** @var NodeShape<TShape>|null $known without a class, TShape is no more than Shape */
-        $known = $shape === null ? self::$nodes[$name][1] ?? null : Shapes::of($shape);
+        $known = $shape === null ? self::$nodes[$name][1] ?? null : Members::shape($shape);
 
         return new ContextNode(new ContextId($name, id: self::idOf($name)), $known);
     }

@@ -18,8 +18,12 @@ use Linked\Text\CodeUnits;
  */
 final class Shapes
 {
-    /** Those that describe shapes and graphs themselves. A sync writes them too. */
-    private const BUILT_IN = [
+    /**
+     * Those that describe shapes and graphs themselves. A sync writes them too, and every catalog has them.
+     *
+     * @internal
+     */
+    public const BUILT_IN = [
         Shape::class,
         Shacl\NodeShape::class,
         Shacl\PropertyShape::class,
@@ -214,11 +218,12 @@ final class Shapes
     public static function extending(string|NodeShape $shape): array
     {
         $shape = \is_string($shape) ? self::of($shape) : $shape;
+        $all = $shape->catalog?->all() ?? self::all();
         $found = [];
         for ($level = $shape->isRoot() ? [] : [$shape]; $level !== []; $level = $next) {
             $next = [];
             foreach ($level as $parent) {
-                array_push($next, ...array_filter(self::all(), static fn(NodeShape $other) => $other->parent?->id === $parent->id));
+                array_push($next, ...array_filter($all, static fn(NodeShape $other) => $other->parent?->id === $parent->id));
             }
             array_push($found, ...$next);
         }
@@ -235,7 +240,20 @@ final class Shapes
     public static function describing(string|NodeReference $targetClass): array
     {
         $iri = $targetClass instanceof NodeReference ? $targetClass->iri() : Prefix::toFull($targetClass);
-        $matches = array_filter(self::all(), static fn(NodeShape $shape) => $shape->targetClass === $iri);
+
+        return self::nearest(self::all(), $iri);
+    }
+
+    /**
+     * @internal {@see describing()}, among other shapes
+     *
+     * @param list<NodeShape> $shapes
+     *
+     * @return list<NodeShape>
+     */
+    public static function nearest(array $shapes, string $targetClass): array
+    {
+        $matches = array_filter($shapes, static fn(NodeShape $shape) => $shape->targetClass === $targetClass);
 
         return self::sorted(array_filter(
             $matches,
@@ -246,9 +264,9 @@ final class Shapes
     /** @return list<string> the names of the packages that have shapes, sorted */
     public static function packages(): array
     {
-        $names = array_map(static fn(NodeShape $shape) => $shape->package->name, array_filter(self::all(), self::isPublished(...)));
+        $names = array_map(static fn(NodeShape $shape) => $shape->package?->name, array_filter(self::all(), self::isPublished(...)));
 
-        return CodeUnits::sort(array_values(array_unique($names)));
+        return CodeUnits::sort(array_values(array_unique(array_filter($names, \is_string(...)))));
     }
 
     /**
@@ -258,7 +276,7 @@ final class Shapes
      */
     public static function ofPackage(string $name): array
     {
-        return self::sorted(array_filter(self::all(), static fn(NodeShape $shape) => $shape->package->name === $name && self::isPublished($shape)));
+        return self::sorted(array_filter(self::all(), static fn(NodeShape $shape) => $shape->package?->name === $name && self::isPublished($shape)));
     }
 
     /** Whether the library brings the shape itself. */
@@ -275,7 +293,7 @@ final class Shapes
      */
     public static function isPublished(NodeShape $shape): bool
     {
-        return self::isBuiltIn($shape) || $shape->package->name !== PackageRegistry::core()->name;
+        return self::isBuiltIn($shape) || $shape->package?->name !== PackageRegistry::core()->name;
     }
 
     /** @return array<string, NodeShape> */
@@ -293,7 +311,7 @@ final class Shapes
 
     private static function add(NodeShape $shape): void
     {
-        if (self::isBuiltIn($shape)) {
+        if ($shape->class === null || self::isBuiltIn($shape)) {
             return;
         }
         $known = self::$registered[$shape->id] ??= $shape->class;

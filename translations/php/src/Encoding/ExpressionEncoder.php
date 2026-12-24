@@ -7,7 +7,6 @@ namespace Linked\Encoding;
 use Linked\Json\JsonObject;
 use Linked\Json\JsonWriter;
 use Linked\Meta\NodeShape;
-use Linked\Meta\PropertyShape;
 use Linked\Model\Chain;
 use Linked\Model\Condition;
 use Linked\Model\Conditions;
@@ -20,7 +19,6 @@ use Linked\Model\Path;
 use Linked\Model\Quantifier;
 use Linked\Model\Value;
 use Linked\Shape;
-use Linked\Shapes;
 
 /**
  * Paths, values and conditions as JSON.
@@ -44,21 +42,16 @@ final class ExpressionEncoder
         $current = $from;
         foreach ($path->segments as $segment) {
             if ($current !== null && $current->property($segment->label)?->id !== $segment->id) {
-                $current = self::declaringShape($segment);
+                $current = $segment->declaringShape();
                 $labels[] = 'as(' . $current->name . ')';
             }
             $labels[] = $segment->label;
             if ($current !== null && $segment->valueShape !== null) {
-                $current = Shapes::of($segment->valueShape);
+                $current = $segment->valueNodeShape();
             }
         }
 
         return implode('.', $labels);
-    }
-
-    private static function declaringShape(PropertyShape $property): NodeShape
-    {
-        return Shapes::byIri(substr($property->id, 0, (int) strrpos($property->id, '.')));
     }
 
     /** @param NodeShape|null $from the shape that paths start at; null leaves casts out of them */

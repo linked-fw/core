@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace Linked\Meta;
 
+use Linked\Exception\ShapeException;
 use Linked\Node;
 use Linked\Shape;
+use Linked\ShapeCatalog;
 use Linked\Shapes;
 
 /** What a shape says about one property. */
 final readonly class PropertyShape
 {
     /**
-     * @param string                   $id         the IRI: that of the shape that declares it, a dot, the label
-     * @param string                   $label      the name on the wire
-     * @param string                   $member     the name of the PHP property
-     * @param class-string<Shape>|null $valueShape
-     * @param list<scalar|Node>|null   $in
+     * @param string                          $id         the IRI: that of the shape that declares it, a dot, the label
+     * @param string                          $label      the name on the wire
+     * @param string                          $member     the name of the PHP property
+     * @param class-string<Shape>|string|null $valueShape its class, or its IRI for a property of a catalog
+     * @param list<scalar|Node>|null          $in
      */
     public function __construct(
         public string $id,
@@ -60,6 +62,8 @@ final readonly class PropertyShape
         public bool $statesMaxCount = false,
         /** @var class-string<\BackedEnum>|null the enum its PHP type names */
         public ?string $enum = null,
+        /** Where its shapes are; null for the registered ones. */
+        public ?ShapeCatalog $catalog = null,
     ) {}
 
     /** Whether it may have more than one value. */
@@ -81,10 +85,52 @@ final readonly class PropertyShape
         return $this->nodeKind === NodeKind::IriOrLiteral || $this->nodeKind === NodeKind::BlankNodeOrLiteral;
     }
 
-    /** The shape its values are read as; the root shape when it does not say. */
+    /** The shape its values are read as; the root shape when it does not say, or its catalog lacks it. */
     public function valueNodeShape(): NodeShape
     {
-        return Shapes::of($this->valueShape ?? Shape::class);
+        return match (true) {
+            $this->valueShape === null => null,
+            $this->catalog !== null => $this->catalog->tryGet($this->valueShape),
+            default => $this->namedShape(),
+        } ?? Shapes::of(Shape::class);
+    }
+
+    /** The shape it names for its values, if it names one. */
+    public function namedShape(): ?NodeShape
+    {
+        return $this->valueShape === null ? null : $this->shape($this->valueShape);
+    }
+
+    /** The IRI of the shape it names for its values. */
+    public function valueShapeIri(): ?string
+    {
+        return $this->catalog !== null || $this->valueShape === null ? $this->valueShape : Shapes::iriOf(self::classOf($this->valueShape));
+    }
+
+    /**
+     * A shape as this property knows it: that of its catalog, or the registered one.
+     *
+     * @param string|NodeShape $shape a class, or what {@see ShapeCatalog::get()} gives
+     */
+    public function shape(string|NodeShape $shape): NodeShape
+    {
+        return match (true) {
+            $shape instanceof NodeShape => $shape,
+            $this->catalog !== null => $this->catalog->get($shape),
+            default => Shapes::of(self::classOf($shape)),
+        };
+    }
+
+    /** The shape that declares it. */
+    public function declaringShape(): NodeShape
+    {
+        return $this->catalog?->declaring($this) ?? Shapes::byIri(substr($this->id, 0, (int) strrpos($this->id, '.')));
+    }
+
+    /** @return class-string<Shape> */
+    private static function classOf(string $shape): string
+    {
+        return is_a($shape, Shape::class, true) ? $shape : throw new ShapeException(\sprintf('%s is no shape class.', $shape));
     }
 
     /**
@@ -94,8 +140,8 @@ final readonly class PropertyShape
     public function describedShape(): ?NodeShape
     {
         return match (true) {
-            $this->valueShape !== null => Shapes::of($this->valueShape),
-            $this->class !== null => Shapes::describing(new Node($this->class))[0] ?? null,
+            $this->valueShape !== null => $this->valueNodeShape(),
+            $this->class !== null => ($this->catalog?->describing(new Node($this->class)) ?? Shapes::describing(new Node($this->class)))[0] ?? null,
             default => null,
         };
     }
@@ -123,7 +169,7 @@ final readonly class PropertyShape
             'maxCount' => $this->maxCount,
             'datatype' => self::reference($this->datatype),
             'nodeKind' => self::reference($this->nodeKind?->value),
-            'valueShape' => self::reference($this->valueShape === null ? null : Shapes::iriOf($this->valueShape)),
+            'valueShape' => self::reference($this->valueShapeIri()),
             'class' => self::reference($this->class),
             'list' => $this->list === null ? null : true,
             'listMemberKind' => match ($this->list) {

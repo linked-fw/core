@@ -25,7 +25,7 @@ use Linked\Text\JavaScriptPattern;
 final class ShapeReader
 {
     /** The words the wire format combines conditions with. */
-    private const RESERVED_LABELS = ['and', 'or', 'not'];
+    public const RESERVED_LABELS = ['and', 'or', 'not'];
 
     /** What a list property cannot say, because its value is one list that it owns. */
     private const NOT_ON_LISTS = ['shape', 'class', 'datatype', 'nodeKind', 'contains', 'maxCount'];

@@ -6,26 +6,28 @@ namespace Linked\Meta;
 
 use Linked\Package;
 use Linked\Shape;
+use Linked\ShapeCatalog;
 
 /**
- * A shape as data: what its class, its attributes and its parents declare.
+ * A shape as data: what its class, its attributes and its parents declare, or what a catalog was given.
  *
  * @template-covariant TShape of Shape = Shape
  */
 final readonly class NodeShape
 {
     /**
-     * @param class-string<TShape> $class
-     * @param self<Shape>|null     $parent            the shape it extends; null only for the root shape
-     * @param list<PropertyShape>  $properties        its own properties, in declaration order
-     * @param string|null          $targetClass       the class its instances have: its own, else that of its parent
-     * @param list<string>         $ignoredProperties
+     * @param class-string<TShape>|null $class             null for a shape of a catalog, which is data only
+     * @param Package|null              $package           null for a shape of a catalog that names none
+     * @param self<Shape>|null          $parent            the shape it extends; null only for the root shape
+     * @param list<PropertyShape>       $properties        its own properties, in declaration order
+     * @param string|null               $targetClass       the class its instances have: its own, else that of its parent
+     * @param list<string>              $ignoredProperties
      */
     public function __construct(
         public string $id,
         public string $name,
-        public string $class,
-        public Package $package,
+        public ?string $class,
+        public ?Package $package,
         public ?self $parent = null,
         public array $properties = [],
         public ?string $targetClass = null,
@@ -34,6 +36,8 @@ final readonly class NodeShape
         public bool $sharedTargetClass = false,
         public ?bool $closed = null,
         public array $ignoredProperties = [],
+        /** Where the shapes it has to do with are; null for the registered ones. */
+        public ?ShapeCatalog $catalog = null,
     ) {}
 
     public function isRoot(): bool
@@ -127,7 +131,7 @@ final readonly class NodeShape
     {
         return array_filter([
             'name' => $this->name,
-            'package' => $this->package->name,
+            'package' => $this->package?->name,
             'id' => $this->id,
             'description' => $this->description,
             'dependent' => $this->dependent ?: null,

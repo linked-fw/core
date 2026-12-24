@@ -7,6 +7,7 @@ namespace Linked\Query;
 use Linked\Exception\QueryException;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
+use Linked\Meta\ShapeReader;
 use Linked\Model\Path;
 use Linked\Shape;
 use Linked\Shapes;
@@ -38,6 +39,10 @@ final class Members
 
     public static function property(NodeShape $shape, string $name): PropertyShape
     {
+        if (\in_array($name, ShapeReader::RESERVED_LABELS, true)) {
+            throw new QueryException(\sprintf('The property "%s" of %s cannot be used in a query: the wire format uses the name itself.', $name, $shape->name));
+        }
+
         return $shape->member($name) ?? throw new QueryException(\sprintf(
             '%s has no property "%s". It has: %s.%s',
             $shape->name,
@@ -74,5 +79,26 @@ final class Members
     public static function shape(string|NodeShape $shape): NodeShape
     {
         return \is_string($shape) ? Shapes::of($shape) : $shape;
+    }
+
+    /**
+     * Another shape in a query on nodes of the first: of its catalog when it is of one.
+     *
+     * @template T of Shape
+     *
+     * @param class-string<T>|NodeShape<T> $shape
+     *
+     * @return NodeShape<T>
+     */
+    public static function beside(NodeShape $first, string|NodeShape $shape): NodeShape
+    {
+        if (\is_string($shape)) {
+            return $first->catalog?->get($shape) ?? Shapes::of($shape);
+        }
+        if ($shape->catalog !== $first->catalog && !Shapes::isBuiltIn($first) && !Shapes::isBuiltIn($shape)) {
+            throw new QueryException(\sprintf('%s and %s are not of the same catalog, so they do not belong in one query.', $first->name, $shape->name));
+        }
+
+        return $shape;
     }
 }

@@ -50,7 +50,7 @@ final class ShapeTurtle
     {
         $shapes = Shapes::ofPackage($package);
 
-        return $shapes === [] ? null : self::of($shapes, $prefixes, $shapes[0]->package->shapeIri(''));
+        return $shapes === [] ? null : self::of($shapes, $prefixes, $shapes[0]->package?->shapeIri(''));
     }
 
     /**
@@ -96,7 +96,7 @@ final class ShapeTurtle
     {
         $name = match (true) {
             \is_string($shape) => $shape,
-            $shape instanceof Meta\NodeShape => $shape->class,
+            $shape instanceof Meta\NodeShape => $shape->class ?? $shape->name,
             default => 'the shape given as data (' . spl_object_id($shape) . ')',
         };
         if (($names[$iri] ??= $name) !== $name) {

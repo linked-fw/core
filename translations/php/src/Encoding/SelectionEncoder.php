@@ -13,7 +13,6 @@ use Linked\Model\Filter;
 use Linked\Model\Path;
 use Linked\Model\PathField;
 use Linked\Model\Selection;
-use Linked\Shapes;
 
 /**
  * The fields of a query as JSON.
@@ -71,9 +70,7 @@ final class SelectionEncoder
     /** The shape of a sub-selection, when it is not the one its property gives. */
     private static function shapeToName(Path $path, Selection $selection): ?string
     {
-        $expected = $path->last()?->valueShape;
-
-        return $expected !== null && Shapes::of($expected)->id === $selection->shape->id ? null : $selection->shape->id;
+        return $path->last()?->valueShapeIri() === $selection->shape->id ? null : $selection->shape->id;
     }
 
     /**

@@ -52,7 +52,7 @@ final class LinkedStorage
     public static function setDatasetForShapes(Dataset $dataset, string ...$shapes): void
     {
         // All are read before any is set, so that a class that is no shape is refused as a whole.
-        $classes = array_map(static fn(string $shape) => Shapes::of($shape)->class, $shapes);
+        $classes = array_map(static fn(string $shape) => Shapes::of($shape)->class ?? $shape, $shapes);
         foreach ($classes as $class) {
             self::$pinned[$class] = $dataset;
         }
@@ -184,7 +184,8 @@ final class LinkedStorage
     private static function datasetOf(NodeShape $shape): ?Dataset
     {
         foreach ($shape->lineage() as $ancestor) {
-            if (isset(self::$pinned[$ancestor->class])) {
+            // That of a catalog has no class, and no dataset of its own.
+            if ($ancestor->class !== null && isset(self::$pinned[$ancestor->class])) {
                 return self::$pinned[$ancestor->class];
             }
         }

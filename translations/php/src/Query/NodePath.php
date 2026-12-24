@@ -51,13 +51,13 @@ abstract class NodePath implements Operand, Selectable
      *
      * @template TOther of Shape
      *
-     * @param class-string<TOther> $shape
+     * @param class-string<TOther>|NodeShape<TOther> $shape
      *
      * @return static<TOther>
      */
-    public function as(string $shape): static
+    public function as(string|NodeShape $shape): static
     {
-        return new static($this->queryPath->cast(), Shapes::of($shape));
+        return new static($this->queryPath->cast(), Members::beside($this->queryShape, $shape));
     }
 
     /**

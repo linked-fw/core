@@ -22,7 +22,6 @@ use Linked\Model\Value;
 use Linked\NodeDescription;
 use Linked\NodeReference;
 use Linked\Shape;
-use Linked\Shapes;
 
 /**
  * Reads the array that a mutation is given.
@@ -94,7 +93,7 @@ final class MutationData
         if ($isChange && array_diff_key($value, self::CHANGES) === []) {
             return self::change($value, $property);
         }
-        if ($isChange && $property->valueShape !== null && Shapes::of($property->valueShape)->member((string) array_key_first(array_intersect_key($value, self::CHANGES))) === null) {
+        if ($isChange && $property->valueShape !== null && $property->valueNodeShape()->member((string) array_key_first(array_intersect_key($value, self::CHANGES))) === null) {
             throw new QueryException(\sprintf('%s: `add` and `remove` stand alone; "%s" cannot be beside them.', $property->describe(), array_key_first(array_diff_key($value, self::CHANGES))));
         }
 
@@ -116,7 +115,7 @@ final class MutationData
     {
         $name = $property->describe();
         if ($item instanceof NodeDescription) {
-            return self::nested($item->data, Shapes::of($item->shape), $property);
+            return self::nested($item->data, $property->shape($item->shape), $property);
         }
         if (\is_array($item)) {
             if (array_is_list($item)) {
@@ -131,11 +130,11 @@ final class MutationData
             if ($class === null && \count($item) === 1 && \in_array(array_key_first($item), self::ID_KEYS, true)) {
                 return new NodeId(self::id(reset($item)));
             }
-            if ($class !== null && (!\is_string($class) || !is_a($class, Shape::class, true))) {
-                throw new QueryException(\sprintf('%s: `shape` is a shape class, like Person::class.', $name));
+            if ($class !== null && !$class instanceof NodeShape && (!\is_string($class) || !is_a($class, Shape::class, true))) {
+                throw new QueryException(\sprintf('%s: `shape` is a shape class, like Person::class, or a shape of a catalog.', $name));
             }
 
-            return self::nested($item, $class === null ? null : Shapes::of($class), $property);
+            return self::nested($item, $class === null ? null : $property->shape($class), $property);
         }
         $value = $item instanceof Operand ? $item->toValue() : Values::of($item, $name);
         $property = match (true) {
@@ -160,7 +159,7 @@ final class MutationData
     /** @param array<array-key, mixed> $data */
     private static function nested(array $data, ?NodeShape $shape, PropertyShape $property): NodeData
     {
-        $expected = $property->valueShape === null ? null : Shapes::of($property->valueShape);
+        $expected = $property->namedShape();
         $shape ??= $expected;
         if ($shape === null) {
             throw new QueryException(\sprintf(

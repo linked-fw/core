@@ -21,7 +21,6 @@ use Linked\QueryFeature;
 use Linked\Result\Row;
 use Linked\Result\RowReader;
 use Linked\Shape;
-use Linked\Shapes;
 use Linked\Transaction;
 
 /**
@@ -126,13 +125,13 @@ final class Select extends Query
      * Leaves nodes out: those of another shape, those that meet a condition, or those that have the
      * given properties. Each call leaves out more.
      *
-     * @param class-string<Shape>|\Closure(One<TShape>): mixed $what
+     * @param class-string<Shape>|NodeShape|\Closure(One<TShape>): mixed $what
      *
      * @return self<TShape, TResult>
      */
-    public function minus(string|\Closure $what): self
+    public function minus(string|NodeShape|\Closure $what): self
     {
-        $entry = \is_string($what) ? Shapes::of($what) : $this->minusEntry($what(new One(new Path(), $this->shape)));
+        $entry = $what instanceof \Closure ? $this->minusEntry($what(new One(new Path(), $this->shape))) : Members::beside($this->shape, $what);
 
         return $this->with(static function (SelectQuery $query) use ($entry): void {
             $query->minus[] = $entry;
