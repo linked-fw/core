@@ -22,6 +22,8 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\StreamInterface;
 
 /** The dataset of a data server against a real HTTP server. */
 final class RemoteDatasetTest extends TestCase
@@ -403,6 +405,24 @@ final class RemoteDatasetTest extends TestCase
             self::fail('It was read.');
         } catch (RemoteDatasetException $error) {
             self::assertSame(404, $error->status);
+        }
+    }
+
+    #[Test]
+    public function an_answer_that_breaks_off_in_such_a_client_is_none(): void
+    {
+        $body = $this->createStub(StreamInterface::class);
+        $body->method('__toString')->willThrowException(new \RuntimeException('Connection reset'));
+        $client = $this->createStub(ClientInterface::class);
+        $client->method('sendRequest')->willReturn((new Psr17Factory())->createResponse(200)->withBody($body));
+        $dataset = new RemoteDataset($this->server->url(), transport: new Psr18Transport($client, new Psr17Factory(), new Psr17Factory()));
+
+        try {
+            Person::create(['name' => 'Moa'])->exec($dataset);
+            self::fail('It was read.');
+        } catch (RemoteDatasetUnreachableException $error) {
+            self::assertTrue($error->outcomeUnknown);
+            self::assertStringContainsString('broke off', $error->getMessage());
         }
     }
 
