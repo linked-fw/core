@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 import warnings
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
@@ -25,7 +25,7 @@ class LinkedStorage:
 
     ```python
     LinkedStorage.set_default_dataset(main)
-    LinkedStorage.set_dataset_for_shapes(archive, Report, Invoice)
+    LinkedStorage.set_dataset_for_shapes(archive, [Report, Invoice])
     ```
 
     It is the same for all threads and tasks. Set it when the program starts.
@@ -47,8 +47,11 @@ class LinkedStorage:
         return cls._default
 
     @classmethod
-    def set_dataset_for_shapes(cls, dataset: Dataset, *shapes: type[Shape] | str) -> None:
+    def set_dataset_for_shapes(cls, dataset: Dataset, shapes: Iterable[type[Shape] | str]) -> None:
         """The dataset for these shapes, and for shapes that extend them and have none."""
+        if isinstance(shapes, (str, type)):
+            raise DatasetError("set_dataset_for_shapes() takes a list of shapes: [Report]")
+        shapes = tuple(shapes)
         for shape in shapes:
             if registry.catalog_of(_iri(shape)) is not None:
                 raise DatasetError(

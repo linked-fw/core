@@ -12,7 +12,7 @@ packages: [core]
 
 ### Summary
 
-`@_linked/core` for Python: the same shapes, the same queries, the same JSON on the wire, and any data server of `@_linked/server` answers it. An app looks like this. It is `examples/office`, which the tests run against two servers.
+`@_linked/core` for Python: the same shapes, the same queries, the same JSON on the wire, and any data server of `@_linked/server` answers it. An app looks like this. It is `examples/office`; `python examples/demo.py` runs it, with two small servers of its own.
 
 The terms of an ontology are in a file of their own:
 
@@ -67,7 +67,7 @@ People are in one store, invoices in another. Where those are is in `linked.data
 def connect() -> None:
     stores = load_stores(CONFIG)
     LinkedStorage.set_default_dataset(stores["people"])
-    LinkedStorage.set_dataset_for_shapes(stores["billing"], Invoice, InvoiceLine)
+    LinkedStorage.set_dataset_for_shapes(stores["billing"], [Invoice, InvoiceLine])
 ```
 
 A query goes to the store of its shape, and gives instances of it. Editors, mypy and pyright know `p`:
@@ -123,7 +123,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 ### For reviewers
 
-- A second `.where()` adds to the first, on updates and deletes too. In core it replaces the first.
+- An answer with another node than the one asked for, or without a count, is an error. Core gives it to the caller.
 - `sync_shapes()`, which writes shape by shape, does not work through a data server: the server refuses its deletes and creates. The error and the README say so, and name `sync_shape_graphs()`.
 - Not here: writing ontologies to a store, and reading a query back from its JSON.
 
@@ -133,8 +133,8 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 | Run | Tests |
 | --- | --- |
-| Pinned contract 1.10.4 | 1952 passed; the cases of the new layers are skipped |
-| The newer contract, with the cases of the new layers | 2381 passed |
+| Pinned contract 1.10.4 | 1988 passed; the cases of the new layers are skipped |
+| The newer contract, with the cases of the new layers | 2428 passed, 1 failed (see the open points) |
 
 | Cases of contract 1.10.4 | Count |
 | --- | --- |
@@ -161,7 +161,10 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 | --- | --- |
 | An annotated class with class keywords, no `@linked_shape` decorator | A class cannot be forgotten to register, checkers know `p` from the annotation without a plugin, and a `target_class` in the body would be in the way of the property of that name. It reads as core's: `literal_property(path=..., required=True)`. |
 | The operators beside the methods | Python users expect them. The methods are the documented form, as `==` between texts is not checked by type checkers. |
-| Conditions add up; two targets on one write are refused | Core keeps the last and drops the other, which would write to other nodes. |
+| Two targets on one write are refused | Core keeps the last and drops the other, which would write to other nodes. |
+| A `datetime` for an `xsd:date` that is on another day in UTC is refused | It would be stored as the day before or after. A `date` is always written as that day. |
+| A commit without an answer gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. |
+| `headers` that gives something else than headers is an error; one that raises gives a warning, as in core | The first is a mistake in the program, and nothing is sent. |
 | A function reads its own parameter only | The wire has no way to compare a member with the outer node. Core writes another query than the one meant. |
 | `exec()` and `await`, no promise | One library for both kinds of program. `await` runs the query in a thread, with the context variables of the task. |
 | `set_default_dataset()` sends nothing | `LinkedStorage.init()` asks the servers, when the program chooses. A transaction prepares its own store. |
@@ -222,5 +225,5 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 - The pinned contract is 1.10.4. The cases of the new layers run from a newer one through `LINKED_NEXT_CONTRACT_DIR`; without it they are skipped. The workflow of the pull request tests the merge with the newer contract, so six tests fail there until the pin moves: the lock, the list of features and the new shape `Sparse`.
 - After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
 - The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
-- In the contract, `catalogs.contents/built-in-given` gives the property `type` of `NodeShape` the IRI of `Shape.type`, while `shapes.json` has `NodeShape.type`.
+- In the newer contract, `results.writes/create-local-day` gives an instant for an `xsd:date` property, while its SPEC (section on results) says to take the day of the UTC instant. This library follows the SPEC and gives `date(2024, 12, 30)`, so this one case fails.
 - `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes.

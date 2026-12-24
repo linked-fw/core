@@ -125,7 +125,7 @@ class Play:
 
     def do_pin(self, step: dict[str, Any]) -> None:
         shapes = [SHAPES[name] for name in step["shapes"]]
-        LinkedStorage.set_dataset_for_shapes(self.stores[step["store"]], *shapes)
+        LinkedStorage.set_dataset_for_shapes(self.stores[step["store"]], shapes)
 
     def do_unpin(self, step: dict[str, Any]) -> None:
         LinkedStorage.unset_dataset_for_shape(SHAPES[step["shape"]])

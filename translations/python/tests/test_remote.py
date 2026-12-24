@@ -94,12 +94,13 @@ def test_a_silent_server(server: DataServer) -> None:
         (b"null", "not with null"),
         (b"{}", "not with an object"),
         (b"[1]", "has 1 for a row"),
-        (b"[" * 100_000, "not JSON"),
-        (b"[" + b"9" * 10_000 + b"]", "not JSON"),
-        (b"[NaN]", "not JSON"),
+        (b"[" * 100_000, "cannot be read: the JSON is nested too deep"),
+        (b"[" + b"9" * 10_000 + b"]", "cannot be read: Exceeds the limit"),
+        (b"[NaN]", "NaN is not JSON"),
         (b'[{"id": {"id": "x"}}]', "has an object for id"),
         (b'[{"id": "x", "name": {"__class__": "os"}}]', "for name, not a text"),
         (b"\xff\xfe", "not JSON"),
+        (b'[{"id": "x", "name": "\\ud800"}]', "half of a surrogate pair"),
     ],
 )
 def test_an_answer_is_not_trusted(server: DataServer, body: bytes, message: str) -> None:
@@ -162,12 +163,30 @@ def test_a_url_that_is_none(url: str) -> None:
         names.exec(RemoteDataset(url))
 
 
-@pytest.mark.parametrize("headers", [{"x-tenant": "a\nb"}, {"x tenant": "a"}, {"x-tenant": 1}, 5])
+@pytest.mark.parametrize(
+    "headers",
+    [{"x-tenant": "s3\ncret"}, {"x tenant": "s3cret"}, {"x-tenant": 1}, {"x-tenant": None}, 5, "a"],
+)
 def test_headers_that_cannot_be_sent(server: DataServer, headers: Any) -> None:
-    server.answer = lambda _: json_answer(200, "[]")
-    with pytest.warns(UserWarning, match="goes without them"):
+    with pytest.raises(DatasetError, match="headers gave") as raised:
         names.exec(RemoteDataset(server.url, TOKEN, headers=lambda _: headers))
-    assert "x-tenant" not in server.requests[0].headers
+    assert "cret" not in str(raised.value)
+    assert not server.requests
+
+
+def test_no_header_is_repeated_in_an_error(server: DataServer) -> None:
+    def answer(request: Any) -> Any:
+        sent = " ".join(value for value in request.headers.values())
+        text = json.dumps({"error": "x" * 960 + sent + " s3cret-key", "code": "k-ey"})
+        return json_answer(500, text)
+
+    server.answer = answer
+    more = {"authorization": "Basic s3cret-key", "x-key": "k-ey", "x-blank": " "}
+    with pytest.raises(RemoteDatasetError) as raised:
+        names.exec(RemoteDataset(server.url, headers=lambda _: more))
+    shown = f"{raised.value} {raised.value.code} {raised.value.detail} {raised.value!r}"
+    assert "s3cret" not in shown
+    assert "k-ey" not in shown
 
 
 def test_a_sync_through_a_data_server_says_what_is_wrong(server: DataServer) -> None:
@@ -216,7 +235,9 @@ def test_headers_add_and_do_not_replace(server: DataServer) -> None:
 def test_two_backends_get_their_own_shapes() -> None:
     with data_server("[]") as people, data_server("[]") as metrics:
         LinkedStorage.set_default_dataset(RemoteDataset(people.url, "token-of-Person"))
-        LinkedStorage.set_dataset_for_shapes(RemoteDataset(metrics.url, "token-of-Metric"), Metric)
+        LinkedStorage.set_dataset_for_shapes(
+            RemoteDataset(metrics.url, "token-of-Metric"), [Metric]
+        )
         names.exec()
         Metric.select(lambda x: x.count).exec()
         names.exec()
@@ -260,6 +281,7 @@ def transactional(supports: str = '["transactions"]') -> Any:
         "ping": f'{{"supports": {supports}}}',
         "beginTransaction": '"t-1"',
         "createQuery": '{"id": "ex:moa", "name": "Moa"}',
+        "updateQuery": f'{{"id": "{entity.p1}", "bestFriend": {{"id": "ex:moa"}}}}',
     }
 
     def answer(request: Any) -> Any:
@@ -316,6 +338,6 @@ def test_starting_up(server: DataServer) -> None:
     assert server.requests == []
     LinkedStorage.init()
     assert store.info == {"supports": []}
-    LinkedStorage.set_dataset_for_shapes(RemoteDataset(closed_url()), Metric)
+    LinkedStorage.set_dataset_for_shapes(RemoteDataset(closed_url()), [Metric])
     with pytest.raises(RemoteDatasetUnreachableError):
         LinkedStorage.init()

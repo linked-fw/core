@@ -7,7 +7,7 @@ from collections.abc import Generator
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, NoReturn, Self, TypeVar
 
-from .errors import LinkedError, QueryError
+from .errors import LinkedError, QueryError, UnknownPropertyError
 
 if TYPE_CHECKING:
     from .dataset import Dataset
@@ -56,6 +56,22 @@ class Query(Generic[AnswerT_co]):
 
     def __bool__(self) -> NoReturn:
         raise QueryError("a query has no truth value; run it with .exec(), and look at the result")
+
+    if not TYPE_CHECKING:  # a type checker says already that these do not exist
+
+        def __iter__(self) -> NoReturn:
+            raise QueryError("a query has no rows; run it with .exec(), and loop over the result")
+
+        def __len__(self) -> NoReturn:
+            raise QueryError("a query has no length; run it with .exec() or .count().exec()")
+
+        def __getitem__(self, _: object) -> NoReturn:
+            raise QueryError("a query has no rows; run it with .exec(), and look in the result")
+
+        def __getattr__(self, name: str) -> NoReturn:
+            raise UnknownPropertyError(
+                f"{type(self).__name__} has no {name}; what was read is in the result of .exec()"
+            )
 
     def __repr__(self) -> str:
         try:

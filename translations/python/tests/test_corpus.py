@@ -30,14 +30,22 @@ def as_every_case_starts() -> Iterator[None]:
         yield
 
 
-def written_cases() -> set[str]:
-    return corpus.ALL
-
-
 def test_every_case_is_written() -> None:
-    written = written_cases()
-    assert sorted(EXPECTED.keys() - written) == []
-    assert sorted(written - EXPECTED.keys()) == []
+    assert sorted(EXPECTED.keys() - corpus.ALL) == []
+    assert sorted(corpus.ALL - EXPECTED.keys()) == []
+
+
+#: The same cases as the pinned ones when no newer contract is given.
+NEXT = contract.layer("dsl")
+
+
+def test_every_newer_case_is_written() -> None:
+    assert sorted(NEXT.keys() - corpus.ALL - corpus.NEWER.keys()) == []
+
+
+@pytest.mark.parametrize("case", sorted(corpus.NEWER.keys() & NEXT.keys()))
+def test_newer_json(case: str) -> None:
+    assert corpus.NEWER[case]().to_json() == NEXT[case]["wire"]
 
 
 @pytest.mark.parametrize("case", corpus.CASES)

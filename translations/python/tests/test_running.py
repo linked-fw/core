@@ -111,9 +111,9 @@ def test_without_a_dataset() -> None:
 def test_a_shape_goes_where_the_nearest_shape_goes() -> None:
     main, people, staff = Answering([]), Answering([]), Answering([])
     LinkedStorage.set_default_dataset(main)
-    LinkedStorage.set_dataset_for_shapes(people, Person)
+    LinkedStorage.set_dataset_for_shapes(people, [Person])
     Employee.select().exec()
-    LinkedStorage.set_dataset_for_shapes(staff, Employee.__iri__)
+    LinkedStorage.set_dataset_for_shapes(staff, [Employee.__iri__])
     Employee.select().exec()
     LinkedStorage.unset_dataset_for_shape(Employee)
     Employee.select().exec()

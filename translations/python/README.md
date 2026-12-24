@@ -12,8 +12,12 @@ pip install -e translations/python
 
 ## An app
 
-This is [`examples/office`](examples/office): people in one store, invoices in another. The tests run
-it, against two servers.
+This is [`examples/office`](examples/office): people in one store, invoices in another. It runs from a
+checkout, with two small servers of its own that print what they are sent:
+
+```bash
+python examples/demo.py
+```
 
 **Terms** are in a module for each ontology:
 
@@ -64,7 +68,7 @@ class Invoice(Shape, target_class=billing.Invoice):
 def connect() -> None:
     stores = load_stores(CONFIG)
     LinkedStorage.set_default_dataset(stores["people"])
-    LinkedStorage.set_dataset_for_shapes(stores["billing"], Invoice, InvoiceLine)
+    LinkedStorage.set_dataset_for_shapes(stores["billing"], [Invoice, InvoiceLine])
 ```
 
 **Queries** go to the store of their shape. The result is a list of `Person`:
@@ -86,14 +90,10 @@ def connect() -> None:
 The examples below use these shapes:
 
 ```python
-from datetime import date
-from decimal import Decimal
+from datetime import date, datetime
 
-from linked import Node
 from office.ontologies import schema
 from office.shapes import Invoice, InvoiceLine, Person
-
-semmy = Node("https://acme.example.org/semmy")
 ```
 
 ## Terms and ontologies
@@ -122,8 +122,16 @@ __linked_package__.register_ontologies(
 ```
 
 `get_registered_ontologies()` lists them. Prefixes belong to the program: there are none until
-`Prefix.load({"schema": "https://schema.org/"})`. After that `"schema:name"` works wherever a text can
-be an IRI, and a name with another prefix is an error.
+the program loads one map. After that `"schema:name"` works wherever a text can be an IRI, and a name
+with another prefix is an error. A prefix that a package suggests is not loaded by itself:
+
+```python
+from linked import Prefix, suggested_prefixes
+
+suggested = {one.prefix: one.namespace for one in suggested_prefixes()}
+Prefix.load({**suggested, "schema": schema.NAMESPACE})
+Prefix.to_full("billing:Invoice")
+```
 
 ## Shapes
 
@@ -171,10 +179,344 @@ that Python cannot run, such as `\p{L}` and a lookbehind of varying length, are 
 checked, with a warning. A reference to a group inside a repeated group, as in `^(?:(a)|b)*\1$`, can
 find another text than in JavaScript, so a value that core accepts may be refused.
 
-## Reading
+## Query examples
 
-The parameter of a function is the node that is read. It is where a query gets its properties, in
-`select`, `where`, `order_by`, `minus` and everywhere else:
+In the order of the [examples of core](../../README.md#query-examples), so the two can be read side by
+side. They use these shapes:
+
+```python
+from linked import Expr, Many, Node, One, Ordered, Shape, create_name_space
+from linked import literal_property, object_property
+
+club = create_name_space("https://club.example.org/ont/")
+semmy = Node("https://club.example.org/semmy")
+moa = Node("https://club.example.org/moa")
+
+
+class Pet(Shape, package="club", target_class=club("Pet")):
+    name: One[str] = literal_property(path=club("name"))
+
+
+class Dog(Pet, package="club", target_class=club("Dog")):
+    guard_level: One[int] = literal_property(path=club("guardLevel"), max_inclusive=5)
+
+
+class Member(Shape, package="club", target_class=club("Member")):
+    name: One[str] = literal_property(path=club("name"), required=True)
+    hobby: One[str] = literal_property(path=club("hobby"))
+    nick_names: Many[str] = literal_property(path=club("nickName"))
+    birth_date: One[date] = literal_property(path=club("birthDate"))
+    age: One[int] = literal_property(path=club("age"), min_inclusive=0)
+    active: One[bool] = literal_property(path=club("active"))
+    last_seen: One[datetime] = literal_property(path=club("lastSeen"))
+    best_friend: One["Member"] = object_property(path=club("bestFriend"))
+    knows: Many["Member"] = object_property(path=club("knows"))
+    pets: Many[Pet] = object_property(path=club("pet"))
+    todos: Ordered[str] = literal_property(path=club("todos"))
+
+
+class Trainer(Member, package="club", target_class=club("Trainer")):
+    pass
+```
+
+A query does nothing until `.exec()` or `await` runs it. A query never changes: each method gives a new
+one.
+
+### Basic selection
+
+The parameter of the function is the node that is read, in `select`, `where`, `order_by` and everywhere
+else.
+
+```python
+Member.select(lambda p: p.name)  # list[Member], each with an id and a name
+Member.select(lambda p: p.knows)
+Member.select(lambda p: [p.birth_date, p.name])
+Member.select(lambda p: p.active)
+Member.select(lambda p: p.todos)  # an ordered list keeps its order and its repeats
+```
+
+### One subject
+
+```python
+Member.select(lambda p: p.name).for_(semmy)  # a Member, or None when it is not there
+Member.select(lambda p: p.name).for_all([semmy, moa])
+Member.exists(semmy)
+```
+
+Beware: `for_all([])` is no restriction, as in core. It reads every node, so check for an empty list
+first.
+
+### Several paths, and paths of several steps
+
+```python
+Member.select(lambda p: [p.name, p.knows, p.best_friend.name])
+Member.select(lambda p: p.knows.best_friend.name)
+```
+
+### Sub-queries
+
+```python
+Member.select(lambda p: p.knows.select(lambda k: [k.name, k.hobby]))
+Member.select_all()
+Member.select(lambda p: p.knows.select_all())
+Member.select(lambda p: p.knows.select(lambda k: k.name).order_by(lambda k: k.name).limit(3))
+```
+
+### Conditions
+
+```python
+Member.select().where(lambda p: p.name.equals("Semmy"))
+Member.select().where(lambda p: p.name == "Semmy")  # the same
+Member.select().where(lambda p: p.best_friend.equals(moa))
+Member.select().where(lambda p: p.hobby.one_of(["Chess", "Go"]))
+Member.select().where(lambda p: p.birth_date.lt(date(2000, 1, 1)))
+```
+
+A type checker finds a value of the wrong type in `equals()`, but not in `==`.
+
+### And, or, not
+
+```python
+Member.select(
+    lambda p: p.knows.where(lambda k: k.name.equals("Moa").and_(k.hobby.equals("Jogging")))
+)
+Member.select(lambda p: p.knows.where(lambda k: (k.name == "Jinx") | (k.hobby == "Jogging")))
+Member.select().where(lambda p: ~(p.name == "Moa"))  # or .not_()
+```
+
+Python's own `and`, `or`, `not` and `1 < x < 5` cannot work, and raise an error that says so.
+
+### Members of a relation
+
+```python
+Member.select().where(lambda p: p.knows.name.equals("Moa"))  # one of them is
+Member.select().where(lambda p: p.knows.some(lambda k: k.name.equals("Moa")))
+Member.select().where(lambda p: p.knows.every(lambda k: k.name.one_of(["Moa", "Jinx"])))
+Member.select().where(lambda p: p.knows.none(lambda k: k.hobby.is_defined()))
+```
+
+A function uses its own parameter only: no query can compare a member with the outer node, so `p`
+inside `lambda k: ...` is an error.
+
+### Several conditions
+
+A second `where` adds to the first, also on updates and deletes. A second `order_by` or `select`
+replaces.
+
+```python
+Member.select(lambda p: p.knows).where(lambda p: p.name.equals("Semmy"))
+Member.select().where(lambda p: p.active.equals(True)).where(lambda p: p.age.gte(18))
+```
+
+### Counting
+
+`count()` is how many nodes match, `size()` how many values a property has:
+
+```python
+Member.select().count()  # an int
+Member.select().where(lambda p: p.name.equals("Semmy")).count()
+Member.select(lambda p: p.knows.size())
+```
+
+`size()` right after `where()` counts all members, as in core.
+
+### Grouping
+
+Select the keys and the aggregates by name, then group by the keys. Rows are dicts:
+
+```python
+Member.select(lambda p: {"hobby": p.hobby, "n": Expr.count()}).where(
+    lambda p: p.name.is_defined()
+).group_by("hobby")
+
+(
+    Member.select(lambda p: {"friend": p.best_friend, "last": p.birth_date.max()})
+    .group_by("friend")
+    .having("last", lambda last: last.gt(date(2000, 1, 1)))
+    .order_by("last", "DESC")
+    .limit(10)
+)
+```
+
+Aggregates are `Expr.count()`, `count_distinct()`, `size()`, `min()` and `max()`.
+
+### Types of a node
+
+```python
+Member.select(lambda p: [p.name, p.types()])
+Member.select(lambda p: p.name).where(lambda p: p.types().equals(club("Trainer")))
+```
+
+### Triples, without a shape
+
+```python
+from linked import TriplesBuilder
+from linked.ontologies import rdf
+
+TriplesBuilder.for_node(semmy).limit(100)
+TriplesBuilder.to_node(semmy).from_("https://club.example.org/graph/draft")
+TriplesBuilder.for_node(semmy).with_predicate(rdf.type)
+```
+
+A `RemoteDataset` refuses reads of triples before they are sent; a store of your own can have them.
+
+### Fields with a name of your own
+
+```python
+Member.select(lambda p: {"is_moa": p.name.equals("Moa"), "friends": p.knows.size()})
+```
+
+### Computed values
+
+```python
+Member.select(lambda p: {"name": p.name, "length": p.name.strlen()})
+Member.select(lambda p: {"months": p.age.times(12), "later": p.age.plus(10).times(2)})
+Member.select(lambda p: {"shout": p.name.ucase(), "greeting": p.name.concat(" says hello")})
+Member.select(lambda p: {"year": p.birth_date.year()})
+```
+
+| Type | Methods |
+| --- | --- |
+| Numbers | `plus`, `minus`, `times`, `divide`, `power`, `abs`, `round`, `ceil`, `floor`; `+ - * / **` |
+| Texts | `concat`, `contains`, `starts_with`, `ends_with`, `matches`, `substr`, `before`, `after`, `replace`, `ucase`, `lcase`, `strlen`, `encode_for_uri`; `+` |
+| Dates | `year`, `month`, `day`, `hours`, `minutes`, `seconds`, `timezone`, `tz` |
+| Conditions | `and_`, `or_`, `not_`; `& \| ~` |
+| Comparing | `equals`, `not_equals`, `lt`, `lte`, `gt`, `gte`, `one_of`, `not_one_of`; `== != < <= > >=` |
+| No value | `is_defined`, `is_not_defined`, `default_to` |
+| Kind of value | `str`, `iri`, `is_iri`, `is_literal`, `is_blank`, `is_numeric`, `lang`, `datatype` |
+| Hashes | `md5`, `sha256`, `sha512` |
+| Aggregates | `min`, `max`, `count_distinct`; `size` of several values |
+| Nodes | `equals`, `one_of`, `is_defined`, `str`, `is_iri`, `is_blank`; `id` is the node itself |
+
+### Computed values in a condition
+
+```python
+Member.select(lambda p: p.name).where(lambda p: p.name.strlen().gt(5))
+Member.select(lambda p: p.name).where(lambda p: (p.age + 10 < 100) & (p.age > 18))
+Member.select(lambda p: p.name).where(lambda p: p.best_friend.name.strlen().gt(3))
+Member.update(hobby="Rest").where(lambda p: p.age.plus(10).gt(75))
+```
+
+### `Expr`
+
+```python
+Member.update(lambda p: {"last_seen": Expr.now()}).for_(semmy)
+Member.select(lambda p: {"group": Expr.if_then(p.age.gt(17), "adult", "minor")})
+Member.select(lambda p: {"shown": Expr.first_defined(p.hobby, p.best_friend.hobby, "nothing")})
+```
+
+### As another shape
+
+```python
+Member.select(lambda p: p.pets.as_(Dog).guard_level)
+```
+
+### Minus
+
+```python
+Member.select(lambda p: p.name).minus(Trainer)  # those that are no Trainer
+Member.select(lambda p: p.name).minus(lambda p: p.hobby)  # without a hobby
+Member.select(lambda p: p.name).minus(lambda p: [p.hobby, p.nick_names])  # without both
+Member.select(lambda p: p.name).minus(lambda p: p.hobby.equals("Chess"))
+Member.select(lambda p: p.name).minus(lambda p: p.id.is_blank())
+```
+
+### Order, pages, one
+
+```python
+Member.select(lambda p: p.name).order_by(lambda p: p.name)
+Member.select(lambda p: p.name).order_by(lambda p: [p.hobby, p.name], "DESC")
+Member.select(lambda p: p.name).order_by(lambda p: p.name).limit(20).offset(40)
+Member.select(lambda p: p.name).order_by(lambda p: p.age, "DESC").one()  # a Member or None
+Member.select(lambda p: p.name).from_("https://club.example.org/graph/draft")  # one graph
+```
+
+### Context
+
+`get_query_context("user")` stands for a node that is known when the query runs. It is set for a block,
+and belongs to the thread or task:
+
+```python
+from linked import get_query_context, use_query_context
+
+friends = Member.select(lambda p: p.name).where(
+    lambda p: p.best_friend.equals(get_query_context("user"))
+)
+with use_query_context(user=semmy):
+    friends.to_json()  # .exec() here
+```
+
+### Preload, and fields to use again
+
+```python
+from linked import FieldSet
+
+card = FieldSet.for_(Member, lambda p: [p.name, p.hobby])
+Member.select(card.add(lambda p: p.age))
+Member.select(lambda p: [p.hobby, p.best_friend.preload_for(card)])
+```
+
+### Create
+
+Values are checked against the shape, and a `ValidationError` lists every problem at once, before
+anything is sent.
+
+```python
+Member.create(name="Alice", knows=[semmy, Member(name="Jinx")], todos=["call Moa"])
+```
+
+### Update
+
+```python
+from linked import UNSET, change
+
+Member.update(name="Alicia").for_(semmy)
+Member.update(hobby=None).for_(semmy)  # None or UNSET clears; what is left out stays
+Member.update(lambda p: {"age": p.age.plus(1), "hobby": p.best_friend.name.ucase()}).for_(semmy)
+Member.update(active=False).where(lambda p: p.hobby.equals("Rest"))
+Member.update(active=True).for_all()
+Member.update(knows=[moa]).for_(semmy)  # replaces all
+Member.update(knows=change(add=[moa], remove=[club("jinx")])).for_(semmy)
+Member.upsert(name="Semmy").for_(semmy)
+```
+
+An update is told once which nodes to write to: `for_()`, `for_all()` or `where()`.
+
+A `date` stays that day whatever the time zone of the computer. A `datetime` needs a time zone. Numbers
+travel as doubles: one that a double cannot hold exactly is refused rather than rounded. Give several
+values as a list: a `set` has no fixed order and is refused.
+
+### Delete
+
+```python
+Member.delete(semmy)
+Member.delete([semmy, moa])
+Member.delete_all()
+Member.delete_where(lambda p: p.active.equals(False))
+Shape.delete([semmy, moa])  # nodes of any shape
+```
+
+### Named graphs
+
+```python
+from linked import DraftGraph, turtle
+
+DraftGraph.create(id="https://club.example.org/graph/draft").with_content(
+    turtle("<urn:a> <urn:b> 1 .")
+)
+```
+
+### A shape that is known by its IRI
+
+```python
+from linked import shape_by_iri
+
+shape_by_iri("https://linked.cm/shape/club/Member").select(["name", "knows.name"])
+```
+
+### The JSON
+
+`to_json()` gives what is sent, the same as core for the same query:
 
 ```python
 query = (
@@ -197,100 +539,6 @@ query.to_json()
 }
 ```
 
-A query never changes; each method gives a new one. A second `where` adds to the first, on updates and
-deletes too. A second `order_by` or `select` replaces.
-
-**Conditions** are `equals`, `not_equals`, `lt`, `lte`, `gt`, `gte`, `one_of`, `not_one_of`,
-`is_defined` and `is_not_defined`, joined with `and_`, `or_` and `not_`. The operators `==`, `!=`, `<`,
-`<=`, `>`, `>=`, `&`, `|` and `~` say the same:
-
-```python
-Person.select().where(lambda p: (p.name == "Semmy") & (p.birth_date < date(2000, 1, 1)))
-Person.select().where(lambda p: p.knows.name.equals("Moa"))  # one of them is
-Person.select().where(lambda p: p.nationality.equals(schema.ns("NL")))
-Person.select().minus(lambda p: p.email.ends_with("@example.org"))
-```
-
-Python's own `and`, `or`, `not` and `1 < x < 5` cannot work, and raise an error that says so. Two texts
-can be compared with `==`, but type checkers find a wrong type only with `equals`.
-
-**Members of a relation.** `some`, `every` and `none` ask about them, `where` filters what is read,
-`select` reads several of their fields, `size` counts them, `as_` reads them as another shape:
-
-```python
-Person.select().where(lambda p: p.knows.some(lambda k: k.name.equals("Moa")))
-Person.select(lambda p: p.knows.where(lambda k: k.email.is_defined()).name)
-Person.select(
-    lambda p: p.knows.select(lambda k: [k.name, k.knows.size()]).order_by(lambda k: k.name).limit(3)
-)
-Person.select(lambda p: p.knows.as_(Colleague).level)
-```
-
-A function uses its own parameter only: no query can compare a member with the outer node, so
-`p` inside `lambda k: ...` is an error. `size()` right after `where()` counts all members, as in core.
-
-**Names and computed values.** A dict names the fields, and makes each row a dict:
-
-```python
-from linked import Expr
-
-Person.select(lambda p: {"title": p.name.ucase(), "born": p.birth_date.year(), "n": p.knows.size()})
-Person.select(lambda p: {"who": Expr.first_defined(p.name, p.email)}).where(
-    lambda p: p.name.strlen().gt(3)
-)
-Invoice.select(lambda i: {"status": i.status, "n": Expr.count()}).group_by("status").having(
-    "n", lambda n: n.gt(1)
-)
-```
-
-**Which nodes:**
-
-```python
-Person.select(lambda p: p.name).for_(semmy)  # one node: a Person, or None
-Person.select_all().for_all([semmy, schema.ns("someone")])
-Person.select(lambda p: p.name).order_by(lambda p: p.name).one()
-Person.select().where(lambda p: p.knows.size().gt(5)).count()
-Person.select().where(lambda p: p.name.equals("Moa")).exists()
-Person.exists(semmy)
-Person.select(lambda p: p.name).from_("https://acme.example.org/graph/draft")
-```
-
-Beware: `for_all([])` is no restriction, as in core. It reads every node, so check for an empty list
-first.
-
-**By labels**, for a shape that is known only when the program runs:
-
-```python
-from linked import shape_by_iri
-
-shape_by_iri("https://acme.example.org/shape/acme-office/Person").select(["name", "knows.name"])
-```
-
-## Writing
-
-An instance describes a node. Values are checked against the shape, and a `ValidationError` lists
-every problem at once, before anything is sent.
-
-```python
-from linked import UNSET, change
-
-Person.create(name="Moa", knows=[semmy, Person(name="Jinx")])
-Person.update(email="moa@example.org").for_(semmy)
-Person.update(email=None).for_(semmy)  # None or UNSET clears; what is left out stays
-Person.update(knows=change(add=[semmy], remove=[schema.ns("someone")])).for_(semmy)
-InvoiceLine.update(lambda i: {"price": i.price.times(2)}).where(lambda i: i.quantity.lt(3))
-Person.upsert(name="Semmy").for_(semmy)
-Person.delete(semmy)
-Person.delete_where(lambda p: p.name.equals("Semmy"))
-```
-
-An update or upsert is told once which nodes to write to: `for_()`, `for_all()` for every node, or
-`where()`. A second one is an error, where core forgets the first.
-
-Dates with a time need a time zone. Numbers travel as doubles: one that a double cannot hold exactly
-is refused rather than rounded. Give several values as a list: a `set` has no fixed order and is
-refused.
-
 ## Running a query
 
 `query.exec()` runs it and gives its result. `await query` does the same without holding up the event
@@ -309,9 +557,13 @@ value that is not there is `None`, several are `[]`. Reading a property that was
 error, not `None`. Computed fields without a name are under their name in the answer: `person["knows"]`
 for `p.knows.size()`. An answer that does not fit is an `AnswerError` that names the field.
 
-What a write gives is an echo of what was asked, not a new read: a node that did not exist gives the
-same answer, a computed value is `None`, and `count` of a `delete_where` is 0. Only a read says what is
-in the store.
+A query that is made and never run does nothing. Used as if it was its result, it raises an error that
+says so; one that is only written down is found by mypy with
+`enable_error_code = ["unused-awaitable"]`.
+
+What a write gives is an echo of what was asked, not a new read. An update of a node that is not there
+gives the same answer as one that is, a computed value is `None`, and `count` of `delete_where()` and
+`delete_all()` is 0 whatever they deleted. Only a read says what is in the store.
 
 `print(query)` shows the JSON, and `query.exec(dataset)` runs it in that dataset, whatever its shape.
 
@@ -326,7 +578,7 @@ from linked import LinkedStorage, RemoteDataset
 people = RemoteDataset("http://localhost:4000", "t0ken")
 billing = RemoteDataset("http://localhost:4001", timeout=10)
 LinkedStorage.set_default_dataset(people)
-LinkedStorage.set_dataset_for_shapes(billing, Invoice, InvoiceLine)
+LinkedStorage.set_dataset_for_shapes(billing, [Invoice, InvoiceLine])
 ```
 
 Setting a dataset sends nothing. `LinkedStorage.init()` asks every server whether it is there, which a
@@ -343,8 +595,8 @@ not followed, as the token is for that server only. Failures are a `RemoteDatase
 headers for each request, such as those of the signed-in user.
 
 A grouped query is sent too, and names what it needs. When the store behind the server cannot group,
-the server refuses it, and the error has its reason. A server also refuses a create that chooses the
-IRI of the new node (403).
+the server refuses it, and the error has its reason. A server chooses the IRIs of new nodes itself: it
+refuses `create(...).with_id(node)` (403). Deletes without a shape are refused before they are sent.
 
 **`linked.datasets.json`** has what differs each time the program is deployed. It is core's file, so one
 serves an app in several languages:
@@ -395,49 +647,13 @@ def pay(invoice: Node, customer: Node) -> None:
 ```
 
 The queries that get `tx` belong to it. The end of the block commits, an error rolls back, and
-`async with` works too. A query that fails ends the transaction. Each store has a transaction of its
-own, begun by its first query: with several stores a warning says that they are not one whole. A store
-without transactions runs the queries at once, with a warning.
+`async with` works too. A query that fails ends the transaction. When a server does not answer the
+commit, nobody knows whether it was carried out: that is a `DatasetError`, and `tx.state` is
+`"unknown"`. Each store has a transaction of its own, begun by its first query: with several stores a
+warning says that they are not one whole. A store without transactions runs the queries at once, with
+a warning.
 
 `LinkedStorage.begin()` gives a transaction to `commit()` or `rollback()` by hand.
-
-## Values that are known later
-
-`get_query_context("user")` stands for a node that is set when the query runs, wherever a node can
-stand. Set it for a block: it belongs to the thread or task.
-
-```python
-from linked import get_query_context, use_query_context
-
-mine = Person.select(lambda p: p.name).where(lambda p: p.knows.equals(get_query_context("user")))
-with use_query_context(user=semmy):
-    Person.select_all().for_(get_query_context("user"))
-```
-
-## Reusable selections
-
-```python
-from linked import FieldSet
-
-card = FieldSet.for_(Person, lambda p: [p.name, p.email])
-Person.select(card.add(lambda p: p.birth_date))
-Person.select(lambda p: [p.name, p.knows.preload_for(card)])
-```
-
-## Triples and named graphs
-
-```python
-from linked import DraftGraph, Shape, TriplesBuilder, turtle
-from linked.ontologies import rdf
-
-TriplesBuilder.for_node(semmy).with_predicate(rdf.type)
-DraftGraph.create(id="https://acme.example.org/graph/draft").with_content(
-    turtle("<urn:a> <urn:b> 1 .")
-)
-Shape.delete(semmy)  # a node of any shape
-```
-
-A data server does not answer reads of triples yet: a `RemoteDataset` refuses them.
 
 ## Shapes in a store
 
@@ -559,7 +775,8 @@ and the like look in the catalog, in that block of that thread or task only.
 ## What there is
 
 [`FEATURES.md`](FEATURES.md) lists every feature with how it reads here. Not here: ontologies are
-registered but not written to a store (so `LINKED_ONTOLOGY_GRAPH` has no use yet), and queries are not read back from JSON.
+registered but not written to a store (so `LINKED_ONTOLOGY_GRAPH` has no use yet), and queries are not
+read back from JSON.
 
 ## Types
 

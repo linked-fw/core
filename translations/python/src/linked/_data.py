@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from . import _model as m
 from . import registry
 from ._patterns import matches
-from ._values import LITERAL_TYPES, constant, listed, number
+from ._values import LITERAL_TYPES, constant, listed, number, other_day
 from .errors import QueryError, ValidationError, refuses_deep
 from .expressions import ExpressionNode, LiteralSet, Quantifier, operand
 from .metadata import NODE_KINDS, PropertyInfo
@@ -241,6 +241,8 @@ def _literal_problems(prop: PropertyInfo, value: Any) -> Iterator[str]:
         yield f"is a number, got {value!r}"
     elif datatype in (xsd.date, xsd.dateTime) and not isinstance(value, date):
         yield f"is a date, got {value!r}"
+    elif datatype == xsd.date and (problem := other_day(value)):
+        yield problem
     elif datatype == xsd.time and not (isinstance(value, str) and _TIME.fullmatch(value)):
         yield f"is a time such as '14:30:00' or '14:30:00.250Z', got {value!r}"
     if isinstance(value, (int, float, Decimal)) and is_number:

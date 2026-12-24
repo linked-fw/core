@@ -126,10 +126,10 @@ class Update(_ToOneNode["ShapeT_co | None", ShapeT_co], Generic[ShapeT_co]):
     __slots__ = ()
 
     def _read(self, answer: Any) -> Any:
-        if answer is None:
-            return None
-        data = self._model.data
-        if isinstance(self._model.target, (m.Where, m.Everything)):
+        data, target = self._model.data, self._model.target
+        if isinstance(target, m.NodeRef):
+            return read_written(replace(data, id=target.iri), self._model.shape, answer)
+        if isinstance(target, (m.Where, m.Everything)):
             # Which nodes it was is not told, so there is no node with these values.
             data = replace(data, values=())
         return read_written(data, self._model.shape, answer)
@@ -172,7 +172,7 @@ class Delete(Transactional[DeleteResult], Generic[ShapeT_co]):
     _kind = "delete"
 
     def _read(self, answer: Any) -> DeleteResult:
-        return read_deleted(answer)
+        return read_deleted(self._model, answer)
 
     @classmethod
     def _nodes(cls, shape: str | None, nodes: Target | Iterable[Target]) -> Delete[Any]:

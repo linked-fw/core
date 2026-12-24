@@ -136,7 +136,7 @@ def test_cases(id: str) -> None:
         if routed := case.get("routed"):
             LinkedStorage.set_default_dataset(stores[routed["default"]])
             for name, shapes in routed["pins"].items():
-                LinkedStorage.set_dataset_for_shapes(stores[name], *map(shape_named, shapes))
+                LinkedStorage.set_dataset_for_shapes(stores[name], map(shape_named, shapes))
             goes = graph_sync_targets()
             assert names_of(goes.datasets) == case["goesTo"]["stores"]
             assert names_of(goes.app_shapes) == case["goesTo"]["appShapes"]
@@ -277,7 +277,7 @@ def test_a_failure_keeps_what_was_done() -> None:
 
     good = Memory()
     with registered(["Topic"]), routing(good):
-        LinkedStorage.set_dataset_for_shapes(Broken(), Topic)
+        LinkedStorage.set_dataset_for_shapes(Broken(), [Topic])
         with pytest.raises(RoutedSyncError, match="not synced to every store") as raised:
             sync_shape_graphs_routed()
     ((store, done),) = raised.value.result.targets

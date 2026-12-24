@@ -3,10 +3,11 @@
 import re
 
 import contract
+import corpus
 import shapes_corpus
-import test_corpus
 import test_shapes_corpus  # noqa: F401 -- fills the cases
 
+corpus.load()
 ROW = re.compile(r"^\| `(?P<id>[a-z.-]+)` \| (?P<status>\S+) \| (?P<dsl>.+) \| (?P<tests>.*) \|$")
 FEATURES = {feature["id"]: feature for feature in contract.read("features.json")["features"]}
 ROWS = [
@@ -21,7 +22,7 @@ def test_every_feature_has_a_row() -> None:
 
 
 def test_statuses() -> None:
-    written = test_corpus.written_cases() | shapes_corpus.CASES.keys()
+    written = corpus.ALL | shapes_corpus.CASES.keys()
     for row in ROWS:
         cases = set(FEATURES[row["id"]]["cases"])
         assert row["status"] in {"done", "todo", "n/a"}

@@ -182,7 +182,15 @@ def read_one(query: m.SelectQuery, answer: Any, *, named: bool) -> Any:
             f"a select of one node is answered with a row or null, not with {shown(answer)}"
         )
     row = rows_of(query)
+    if isinstance(query.subject, m.NodeRef):
+        _same_node(answer, query.subject.iri)
     return row.read_named(answer, "") if named else row.read(answer, "")
+
+
+def _same_node(answer: Any, asked: str) -> None:
+    found = _id(answer, "")
+    if found != asked:
+        raise AnswerError(f"the answer has the id {found[:200]!r}, and <{asked}> was asked for")
 
 
 # --- values ---------------------------------------------------------------------------------
@@ -256,6 +264,8 @@ def _value_of(field: m.Field, shape: str) -> _Reader:
 def _computed(expression: m.Expression) -> _Reader:
     """An aggregate that picks one of the values of a property gives such a value."""
     match expression:
+        case m.Call("count"):
+            return _whole_number
         case m.Call("min" | "max", (m.PathValue(path),)) if path.last and not path.last.is_relation:
             of = path.last.python_type
             kind = of if of in _LITERALS else VALUE_TYPES.get(path.last.datatype, object)
@@ -284,10 +294,12 @@ def _literal(kind: type, answer: Any, where: str) -> Any:
         found = _moment(answer)
         if found is not None:
             return found if kind is datetime else found.date()
-        _misfit(where, "a date", answer)
+        _misfit(where, "a date from the year 1 to 9999", answer)
     if kind in (str, bool):
         if type(answer) is not kind:
             _misfit(where, "a text" if kind is str else "true or false", answer)
+        if isinstance(answer, str) and not _is_whole(answer):
+            _misfit(where, "a text of whole characters (half of a surrogate pair is in it)", answer)
         return answer
     if type(answer) not in (int, float) or not math.isfinite(answer):
         _misfit(where, "a number", answer)
@@ -299,6 +311,14 @@ def _literal(kind: type, answer: Any, where: str) -> Any:
         return float(answer) if kind is float else Decimal(repr(answer))
     except (OverflowError, ValueError):
         _misfit(where, "a number", answer)
+
+
+def _is_whole(text: str) -> bool:
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def _kind_of(answer: Any, where: str) -> type:
@@ -356,6 +376,8 @@ def read_written(data: m.NodeData, shape: str, answer: Any, where: str = "") -> 
         key = f"{where}.{prop.label}" if where else prop.label
         values[prop.label] = _written(prop, value, answer.get(prop.label), key)
     values["id"] = _id(answer, where)
+    if data.id is not None and not where:
+        _same_node(answer, data.id)
     return _instance(shape, values, values.keys() - {"id"})
 
 
@@ -381,15 +403,21 @@ def _written(prop: PropertyInfo, value: m.Value, answer: Any, where: str) -> Any
     return None
 
 
-def read_deleted(answer: Any) -> DeleteResult:
+def read_deleted(query: m.DeleteQuery, answer: Any) -> DeleteResult:
     if not isinstance(answer, dict):
         raise AnswerError(f"a delete is answered with what it deleted, not with {shown(answer)}")
     count = answer.get("count")
     if type(count) is not int or count < 0:
         _misfit("count", "a number of nodes", count)
-    return DeleteResult(
+    found = DeleteResult(
         _nodes(answer.get("deleted"), "deleted"), count, _nodes(answer.get("failed"), "failed")
     )
+    if isinstance(query.target, tuple) and all(isinstance(one, m.NodeRef) for one in query.target):
+        asked = {one.iri for one in query.target if isinstance(one, m.NodeRef)}
+        for node in (*found.deleted, *found.failed):
+            if node.id not in asked:
+                raise AnswerError(f"the answer has <{node.id[:200]}>, which was not to be deleted")
+    return found
 
 
 def read_graph_result(answer: Any) -> GraphResult:

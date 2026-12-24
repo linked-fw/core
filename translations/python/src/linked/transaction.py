@@ -11,11 +11,14 @@ from weakref import WeakSet
 
 from .dataset import Dataset, name_of, send
 from .errors import DatasetError, TransactionEndedError
+from .remote import RemoteDatasetUnreachableError
 
 if TYPE_CHECKING:
     from .query import Query
 
-TransactionState: TypeAlias = Literal["open", "committed", "rolled_back", "failed"]
+#: `"failed"`: committed in some stores only. `"unknown"`: a store did not answer the commit, and
+#: may have carried it out.
+TransactionState: TypeAlias = Literal["open", "committed", "rolled_back", "failed", "unknown"]
 
 _warned: WeakSet[Dataset] = WeakSet()
 
@@ -56,9 +59,16 @@ class Transaction:
                 try:
                     dataset.commit(transaction)
                 except BaseException as error:
-                    self._roll_back(opened[position:])
+                    lost = isinstance(error, RemoteDatasetUnreachableError)
                     self._failure = error
-                    self._state = "failed" if done else "rolled_back"
+                    self._state = "unknown" if lost else "failed" if done else "rolled_back"
+                    self._roll_back(opened[position:], error)
+                    if lost:
+                        others = f" (committed: {', '.join(done)})" if done else ""
+                        raise DatasetError(
+                            f"{name_of(dataset)} did not answer the commit, so its queries may "
+                            f"have been carried out; only a read tells{others}: {error}"
+                        ) from error
                     if not done or not isinstance(error, Exception):
                         raise
                     raise DatasetError(
@@ -98,7 +108,7 @@ class Transaction:
             except BaseException as error:
                 self._failure = error
                 self._state = "rolled_back"
-                self._roll_back(self._opened())
+                self._roll_back(self._opened(), error)
                 raise
 
     def _reach(self, dataset: Dataset) -> str | None:
@@ -112,12 +122,13 @@ class Transaction:
             if not isinstance(transaction, str) or not transaction:
                 raise DatasetError(f"{name_of(dataset)} began a transaction but gave no id for it")
         elif dataset not in _warned:
-            _warned.add(dataset)
             warnings.warn(
                 f"{name_of(dataset)} has no transactions: the queries of this one run there one "
                 "by one, and cannot be undone",
                 stacklevel=5,
             )
+            # After it, so that a warning that is an error is one every time.
+            _warned.add(dataset)
         self._stores[dataset] = transaction
         if others:
             warnings.warn(
@@ -130,17 +141,25 @@ class Transaction:
     def _opened(self) -> list[tuple[Dataset, str]]:
         return [(dataset, id) for dataset, id in self._stores.items() if id is not None]
 
-    def _roll_back(self, stores: list[tuple[Dataset, str]]) -> None:
+    def _roll_back(
+        self, stores: list[tuple[Dataset, str]], cause: BaseException | None = None
+    ) -> None:
+        problems = []
         for dataset, transaction in stores:
             try:
                 dataset.rollback(transaction)
-            except Exception as error:
-                # The first failure is what the caller must see; the store ends this one itself.
-                warnings.warn(
+            except Exception as error:  # the store ends this one itself
+                problems.append(
                     f"{name_of(dataset)} could not roll back a transaction, which will expire "
-                    f"there: {error}",
-                    stacklevel=2,
+                    f"there: {error}"
                 )
+        for problem in problems:
+            try:
+                warnings.warn(problem, stacklevel=3)
+            except Warning:
+                if cause is None:
+                    raise
+                cause.add_note(problem)  # what failed first is what the caller must see
 
     def _check_open(self, what: str) -> None:
         if self._state != "open":

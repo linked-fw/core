@@ -14,6 +14,7 @@ import pytest
 
 import contract
 from fixtures.shapes_layer import registered
+from linked import Prefix
 from stores import routing
 
 BLOCK = re.compile(r"^```(python|json)\n(.*?)^```", re.MULTILINE | re.DOTALL)
@@ -29,10 +30,12 @@ PR = REPORT.partition("\n## PR\n")[2].partition("\n## Details\n")[0]
 def module() -> Iterator[ModuleType]:
     module = ModuleType("examples_of_a_text")
     sys.modules[module.__name__] = module
+    prefixes = Prefix.to_map()
     try:
         with registered([]), routing():
             yield module
     finally:
+        Prefix.load(prefixes)
         for name in [name for name in sys.modules if name.partition(".")[0] == "office"]:
             del sys.modules[name]
         del sys.modules[module.__name__]

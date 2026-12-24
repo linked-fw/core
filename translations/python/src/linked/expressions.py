@@ -24,10 +24,11 @@ from typing import (
 )
 
 from . import _model as m
-from ._values import LITERAL_TYPES, constant, listed
+from ._values import LITERAL_TYPES, constant, listed, other_day
 from .errors import QueryError, refuses_deep
 from .metadata import TYPES
 from .nodes import Node
+from .ontologies import xsd
 from .query_context import Context
 
 #: A condition: what `where()` takes.
@@ -126,6 +127,7 @@ class ExpressionNode(Symbolic):
             raise QueryError(
                 "a comparison with None means nothing in a query; use .is_not_defined()"
             )
+        self._refuse_other_day(other)
         return Condition(self._call(operator_, other))
 
     def _call(self, name: _Text, *args: object) -> m.Call:
@@ -139,13 +141,26 @@ class ExpressionNode(Symbolic):
 
     def one_of(self, values: Iterable[Any]) -> Condition:
         """Whether the value is one of these."""
-        self._refuse_size_in()
-        return Condition(m.Membership(operand(self), _operands(values), negated=False))
+        return self._membership(values, negated=False)
 
     def not_one_of(self, values: Iterable[Any]) -> Condition:
         """Whether the value is none of these."""
+        return self._membership(values, negated=True)
+
+    def _membership(self, values: Iterable[Any], *, negated: bool) -> Condition:
         self._refuse_size_in()
-        return Condition(m.Membership(operand(self), _operands(values), negated=True))
+        if not isinstance(values, _Text):
+            values = listed(values)
+            for value in values:
+                self._refuse_other_day(value)
+        return Condition(m.Membership(operand(self), _operands(values), negated=negated))
+
+    def _refuse_other_day(self, value: object) -> None:
+        value_of = self._expression
+        if isinstance(value_of, m.PathValue) and (last := value_of.path.last):
+            problem = other_day(value) if last.datatype == xsd.date else None
+            if problem:
+                raise QueryError(f"{last.label} {problem}")
 
     def _refuse_size_in(self) -> None:
         if _is_size(self):

@@ -70,7 +70,7 @@ class Play:
         self.stores = {name: Kept() for name in ("default", *case.get("pinned", {}).values())}
         LinkedStorage.set_default_dataset(self.stores["default"])
         for iri, name in case.get("pinned", {}).items():
-            LinkedStorage.set_dataset_for_shapes(self.stores[name], iri)
+            LinkedStorage.set_dataset_for_shapes(self.stores[name], [iri])
 
     def step(self, step: dict[str, Any]) -> None:
         catalog = self.catalogs[step["in"]]
@@ -132,9 +132,8 @@ class Play:
         shape = find_shape(step["shape"])
         if shape is None:
             return None
-        # Of a property that is declared again the file has the id of the first declaration.
-        every = (prop for owner in shape.__shape__.lineage() for prop in owner.properties)
-        return {prop.label: prop.id for prop in every}
+        every = [prop for owner in shape.__shape__.lineage() for prop in owner.properties]
+        return {prop.label: prop.id for prop in reversed(every)}  # the nearest declaration counts
 
     def do_register(self, _: dict[str, Any]) -> None:
         class New(Shape, package="catalog-tests"):
@@ -332,7 +331,7 @@ def test_a_shape_the_catalog_lacks_is_no_declared_one() -> None:
 
 def test_no_dataset_and_no_sync_for_shapes_of_a_catalog(person: Any) -> None:
     with pytest.raises(DatasetError, match="shape of a catalog"):
-        LinkedStorage.set_dataset_for_shapes(Stub(), person)
+        LinkedStorage.set_dataset_for_shapes(Stub(), [person])
     with pytest.raises(ShapeError, match="shape of a catalog"):
         sync_shape(person, Stub())
     with shape_catalog(ShapeCatalog.from_([])):
@@ -345,7 +344,7 @@ def test_no_dataset_and_no_sync_for_shapes_of_a_catalog(person: Any) -> None:
 def test_the_dataset_of_a_shape_inside_a_block() -> None:
     topics, default = Stub(), Stub()
     LinkedStorage.set_default_dataset(default)
-    LinkedStorage.set_dataset_for_shapes(topics, Topic)
+    LinkedStorage.set_dataset_for_shapes(topics, [Topic])
     of = LinkedStorage.get_dataset_for_shape_class
     with shape_catalog(ShapeCatalog.from_([data("Topic") | {"id": Topic.__iri__}])):
         assert of(Topic.__iri__) is default

@@ -333,9 +333,7 @@ def _tell(target: str, found: list[str]) -> None:
 
 
 def declared_packages() -> tuple[str, ...]:
-    """The packages with shapes, in the order of their first shape."""
-    shapes = filter(registry.is_in_package, registry.declared())
-    return tuple(dict.fromkeys(str(shape.__shape__.package) for shape in shapes))
+    return tuple(package.name for package in registry.packages())
 
 
 def _chosen(packages: Iterable[str] | None) -> frozenset[str] | None:

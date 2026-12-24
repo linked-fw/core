@@ -56,6 +56,16 @@ def number(value: float | Decimal) -> float:
     return double
 
 
+def other_day(value: object) -> str | None:
+    """A moment is written in UTC, where it can be on another day than the one that was given."""
+    if isinstance(value, datetime) and value.tzinfo and moment(value).date() != value.date():
+        return (
+            f"is a day, and {value.isoformat()} is on another day in UTC; give the day that is "
+            "meant, such as .date()"
+        )
+    return None
+
+
 def moment(value: date) -> datetime:
     """Dates travel as a moment in UTC; one without a time is midnight."""
     if not isinstance(value, datetime):

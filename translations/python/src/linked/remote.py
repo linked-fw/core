@@ -8,6 +8,7 @@ import ssl
 import threading
 import warnings
 from collections.abc import Callable, Collection, Mapping
+from json import JSONDecodeError
 from typing import TYPE_CHECKING, Any, Self, TypeAlias
 from urllib.parse import quote, urlsplit
 
@@ -87,8 +88,9 @@ class RemoteDataset(Dataset):
 
     - `token` says who this program is.
     - `headers` gives more headers for each request, such as those of the signed-in user. It is
-      called with the URL, in the thread that runs the query. When it fails there is a warning,
-      and the query goes without them.
+      called with the URL, in the thread that runs the query. When it raises there is a warning,
+      and the query goes without them; when it gives no headers but something else, the query
+      is not sent.
     - `forward_user_token=False` keeps the user's token, which `headers` may give, from this server.
     - `timeout` is how many seconds to wait for the server each time it is silent.
     """
@@ -244,16 +246,18 @@ class RemoteDataset(Dataset):
                 0,
             ) from error
         try:
-            body, is_json = loads(text), True
-        except ValueError:
-            body, is_json = text, False
+            body, is_json, flaw = loads(text), True, None
+        except ValueError as error:
+            body, is_json, flaw = text, False, error
         answered = f"the data server at {self.url} answered {method}"
         if 200 <= status < 300:
             if is_json:
                 return body
             if method == "ping" or text:
                 kind = RemoteDatasetUnreachableError if method == "ping" else RemoteDatasetError
-                raise kind(f"{answered} with a body that is not JSON", self.url, status)
+                invalid = isinstance(flaw, JSONDecodeError)
+                what = "is not JSON" if invalid else f"cannot be read: {flaw}"
+                raise kind(f"{answered} with a body that {what}", self.url, status)
             return None
         record = body if isinstance(body, dict) else {}
         code = record.get("code") if isinstance(record.get("code"), str) else None
@@ -261,7 +265,8 @@ class RemoteDataset(Dataset):
         words = _without_secrets(words, headers) if isinstance(words, str) else None
         detail = words if words is not None else body if isinstance(body, str) and body else reason
         said = f"{answered} with {status}{f' ({code[:80]})' if code else ''}"
-        message = _without_secrets(f"{said}: {detail[:1000]}" if detail else said, headers)
+        detail = _without_secrets(detail, headers)[:1000]
+        message = _without_secrets(said, headers) + (f": {detail}" if detail else "")
         kind = RemoteDatasetError
         if status in (401, 403):
             kind = RemoteDatasetUnauthorizedError
@@ -276,11 +281,7 @@ class RemoteDataset(Dataset):
         if self.headers is None:
             return own
         try:
-            more = dict(self.headers(target) or {})
-            for name, value in more.items():
-                # Not in the message: a value can be a secret.
-                if not _HEADER_NAME.fullmatch(name) or not _HEADER_VALUE.fullmatch(value):
-                    raise ValueError(f"{name!r} is not a header that can be sent")
+            given = self.headers(target)
         except Exception as error:
             warnings.warn(
                 f"the headers of {self!r} failed with {type(error).__name__}; the query goes "
@@ -288,11 +289,31 @@ class RemoteDataset(Dataset):
                 stacklevel=2,
             )
             return own
-        given = {name.lower() for name in more}
+        more = _checked_headers(given)
+        names = {name.lower() for name in more}
         refused = {name.lower() for name in own}
-        if not self.forward_user_token or not given >= _USER_HEADERS:
+        if not self.forward_user_token or not names >= _USER_HEADERS:
             refused |= _USER_HEADERS
         return own | {name: value for name, value in more.items() if name.lower() not in refused}
+
+
+def _checked_headers(given: object) -> dict[str, str]:
+    """What `headers` gave. A mistake is an error, and shows no value: one can be a secret."""
+    if given is None:
+        return {}
+    if not isinstance(given, Mapping):
+        raise DatasetError(
+            f"headers gave {type(given).__name__}, not a dict of headers; nothing was sent"
+        )
+    for name, value in given.items():
+        if not isinstance(name, str) or not _HEADER_NAME.fullmatch(name):
+            raise DatasetError(f"headers gave {name!r}, which is no name of a header")
+        if not isinstance(value, str) or not _HEADER_VALUE.fullmatch(value):
+            raise DatasetError(
+                f"headers gave a value for {name} that cannot be sent; it is text without line "
+                "ends, and a header without a value is left out"
+            )
+    return dict(given)
 
 
 class _BrokenOffError(Exception):
@@ -329,5 +350,6 @@ def _without_secrets(message: str, headers: Mapping[str, str]) -> str:
     """A server may repeat what it was sent."""
     for name, value in headers.items():
         if name not in _OWN_HEADERS:
-            message = message.replace(value.removeprefix("Bearer "), "***")
+            for secret in filter(None, (value.strip(), value.split(" ")[-1])):
+                message = message.replace(secret, "***")
     return message
