@@ -99,3 +99,4 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 52. **The cast of an empty sub-select is lost**: `p.pets.as(Dog).select(() => [])` writes `pets` (`select.cast/subselect-empty`).
 53. **The orphan sweep crashes on a store that answers `null`** ("existingRows is not iterable"); the hash read accepts it.
 54. **An expression in a template string** (`` `${p.hobby}` ``) becomes the literal `[object Object]`.
+55. **Nested data below ten levels is not checked, and nothing says so**: `validate` stops at `maxDepth` (10 by default) without a result (`src/shapes/validation.ts`, `walk.depth < walk.maxDepth`), so the node counts as conforming. Read from the code, not run. An `sh:Info` result or an error would do.
