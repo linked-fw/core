@@ -499,6 +499,12 @@ pub trait Target: Send + Sync {
     /// This is what [`exec_on`](crate::Query::exec_on) does before it reads the answer into Rust
     /// values. Use it to pass queries on.
     fn run(&self, request: Request) -> BoxFuture<'_, Result<Value, ExecError>>;
+
+    /// Hears of a query that was not valid, or whose answer did not fit.
+    #[doc(hidden)]
+    fn failed(&self, _error: &ExecError) -> BoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
 }
 
 impl<D: Dataset + ?Sized> Target for D {

@@ -339,7 +339,7 @@ async fn a_commit_without_an_answer_has_an_unknown_outcome() {
     let tx = storage.begin();
     Person::delete("urn:a").exec_on(&tx).await.expect("deleted");
     let error = tx.commit().await.expect_err("no answer");
-    assert!(error.to_string().contains("may have committed it or not"), "{error}");
+    assert!(error.to_string().contains("may have committed the transaction or not"), "{error}");
     assert!(matches!(error, ExecError::Transaction(TransactionError::Unknown { .. })));
     assert_eq!(tx.state(), TransactionState::Unknown);
     let after = tx.rollback().await.expect_err("over").to_string();

@@ -1,10 +1,11 @@
 //! Queries that count together or not at all.
 
 use std::fmt;
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 
+use futures_util::future::{FutureExt, Shared as SharedFuture};
 use serde_json::Value;
-use tokio::sync::{OnceCell, RwLock};
 
 use crate::dataset::{resolve, BoxFuture, Dataset, DatasetError, QueryFeature, QueryKind, Request, Target};
 use crate::query::ExecError;
@@ -19,7 +20,13 @@ use crate::warning::warn_loudly;
 /// A query of it that fails ends it, and everything is taken back. Each store it reaches has a
 /// transaction of its own, so several stores together are not atomic; the log warns of that, and of a
 /// store that supports no transactions and runs the queries at once. Copies are the same
-/// transaction. One that is never ended expires in the store.
+/// transaction.
+///
+/// **A future that is dropped** before it is done, by a timeout or a `select!`, does not go unseen: a
+/// query makes the transaction fail, [`commit`](Self::commit) leaves its outcome
+/// [unknown](TransactionState::Unknown), and [`rollback`](Self::rollback) can be called again. A
+/// transaction that nobody holds any more is rolled back. That and the rollback after a dropped
+/// future are sent by a task of Tokio; without its runtime the transaction expires in the store.
 #[derive(Clone)]
 #[must_use = "nothing is stored until the transaction is committed"]
 pub struct Transaction(Arc<Inner>);
@@ -27,29 +34,108 @@ pub struct Transaction(Arc<Inner>);
 struct Inner {
     storage: Storage,
     state: Mutex<State>,
-    /// Every query holds it for reading; ending the transaction waits for them all.
-    running: RwLock<()>,
-    rolled_back: OnceCell<()>,
 }
+
+/// Work that more than one may wait for, each of whom drives it. So nobody waits for a future that
+/// its owner no longer polls.
+type Work<T> = SharedFuture<BoxFuture<'static, T>>;
 
 struct State {
     phase: TransactionState,
     /// `commit` or `rollback` was called: no query may start after it.
     ending: bool,
+    /// `rollback` was called.
     rolling_back: bool,
-    /// A query failed, and its stores were told to roll back.
-    taken_back: bool,
+    /// Why nothing of it may be committed.
     failure: Option<String>,
     stores: Vec<Reached>,
+    /// The queries under way, by a number of their own.
+    running: Vec<(u64, Work<()>)>,
+    started: u64,
 }
 
 /// A store that the transaction reached.
 #[derive(Clone)]
 struct Reached {
     dataset: Shared,
-    /// Its own transaction, or none for a store that runs the queries at once. Empty until the
-    /// store answered.
-    id: Arc<OnceCell<Option<String>>>,
+    opening: Work<Result<Place, Unopened>>,
+    /// The rollback, once it is needed.
+    rollback: Arc<OnceLock<Work<()>>>,
+    committed: bool,
+}
+
+/// Where the queries of a transaction run in a store.
+#[derive(Clone)]
+enum Place {
+    Transaction(String),
+    /// The store has no transactions and runs them at once.
+    Direct,
+}
+
+/// Why a store opened no transaction. The first who asks gets the error itself.
+#[derive(Clone)]
+struct Unopened {
+    error: Arc<Mutex<Option<DatasetError>>>,
+    text: String,
+}
+
+impl From<DatasetError> for Unopened {
+    fn from(error: DatasetError) -> Self {
+        Unopened { text: error.to_string(), error: Arc::new(Mutex::new(Some(error))) }
+    }
+}
+
+impl From<Unopened> for DatasetError {
+    fn from(unopened: Unopened) -> Self {
+        lock(&unopened.error).take().unwrap_or_else(|| unopened.text.into())
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+impl Reached {
+    /// Whether it may have a transaction that is still open.
+    fn is_left(&self) -> bool {
+        let opened = self.opening.peek().is_none_or(|place| matches!(place, Ok(Place::Transaction(_))));
+        opened && !self.committed && self.rollback.get().is_none_or(|work| work.peek().is_none())
+    }
+
+    /// Rolls back, one time however often it is called.
+    async fn roll_back(&self) {
+        let work = || {
+            let (dataset, opening) = (self.dataset.clone(), self.opening.clone());
+            let work = async move {
+                let Ok(Place::Transaction(id)) = opening.await else { return };
+                if let Err(error) = dataset.rollback(&id).await {
+                    log::error!(
+                        "Rolling back a transaction in {} failed; it expires there instead: {error}",
+                        dataset.name()
+                    );
+                }
+            };
+            work.boxed().shared()
+        };
+        self.rollback.get_or_init(work).clone().await;
+    }
+}
+
+async fn roll_back(stores: Vec<Reached>) {
+    for reached in stores.iter().filter(|reached| reached.is_left()) {
+        reached.roll_back().await;
+    }
+}
+
+/// Goes on with work that a dropped future left behind.
+fn spawn(work: impl std::future::Future<Output = ()> + Send + 'static) {
+    match tokio::runtime::Handle::try_current() {
+        Ok(runtime) => drop(runtime.spawn(work)),
+        Err(_) => log::warn!(
+            "A transaction was left without a rollback, and there is no Tokio runtime to send one: it expires in \
+             the store."
+        ),
+    }
 }
 
 /// How far a [`Transaction`] is.
@@ -57,14 +143,17 @@ struct Reached {
 pub enum TransactionState {
     /// It takes queries.
     Open,
+    /// It takes no more queries, and is not committed or taken back yet: either is under way, or a
+    /// query failed or was dropped and the rollback is still to be sent.
+    Ending,
     /// It was committed in every store.
     Committed,
     /// Everything was taken back.
     RolledBack,
     /// It was committed in some of its stores and not in others.
     Failed,
-    /// A store broke off before it answered a commit, or a write outside a transaction. Whether it
-    /// carried that out is not known: read what is there.
+    /// A store gave no answer of its own to a commit, or to a write outside a transaction, or the
+    /// future of either was dropped. Whether it was carried out is not known: read what is there.
     Unknown,
 }
 
@@ -113,12 +202,29 @@ impl std::error::Error for TransactionError {
 
 impl State {
     fn is_open(&self) -> bool {
-        self.phase == TransactionState::Open && !self.ending
+        self.phase == TransactionState::Open && !self.ending && self.failure.is_none()
+    }
+
+    /// Nothing can come of it but a rollback, which may not be done.
+    fn owes_rollback(&self) -> bool {
+        self.failure.is_some() || self.rolling_back
+    }
+
+    /// Why it can no longer be committed. The first reason stays.
+    fn fail(&mut self, reason: impl Into<String>) {
+        if self.phase == TransactionState::Open {
+            self.failure.get_or_insert(reason.into());
+        }
     }
 
     fn ended(&self, action: &str) -> ExecError {
         let how = match (self.phase, &self.failure) {
-            (TransactionState::Open, _) => "is ending: commit() or rollback() was called".to_owned(),
+            (TransactionState::Open | TransactionState::Ending, None) => {
+                "is ending: commit() or rollback() was called".to_owned()
+            }
+            (TransactionState::Open | TransactionState::Ending, Some(failure)) => {
+                format!("failed ({failure})")
+            }
             (TransactionState::Committed, _) => "was committed".to_owned(),
             (TransactionState::Failed, _) => "failed to commit in every store".to_owned(),
             (TransactionState::Unknown, Some(failure)) => {
@@ -144,8 +250,35 @@ impl State {
 
     /// The names of the stores that have no transactions and ran the queries at once.
     fn direct(&self) -> Vec<String> {
-        let direct = self.stores.iter().filter(|reached| matches!(reached.id.get(), Some(None)));
+        let direct =
+            self.stores.iter().filter(|reached| matches!(reached.opening.peek(), Some(Ok(Place::Direct))));
         direct.map(|reached| reached.dataset.name()).collect()
+    }
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        let state = self.state.get_mut().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if state.stores.iter().any(Reached::is_left) {
+            spawn(roll_back(std::mem::take(&mut state.stores)));
+        }
+    }
+}
+
+/// What to do when a future is dropped before it says that it is done.
+struct Unless<F: FnMut()>(Option<F>);
+
+impl<F: FnMut()> Unless<F> {
+    fn done(&mut self) {
+        self.0 = None;
+    }
+}
+
+impl<F: FnMut()> Drop for Unless<F> {
+    fn drop(&mut self) {
+        if let Some(mut dropped) = self.0.take() {
+            dropped();
+        }
     }
 }
 
@@ -155,25 +288,25 @@ impl Transaction {
             phase: TransactionState::Open,
             ending: false,
             rolling_back: false,
-            taken_back: false,
             failure: None,
             stores: Vec::new(),
+            running: Vec::new(),
+            started: 0,
         };
-        Transaction(Arc::new(Inner {
-            storage,
-            state: Mutex::new(state),
-            running: RwLock::new(()),
-            rolled_back: OnceCell::new(),
-        }))
+        Transaction(Arc::new(Inner { storage, state: Mutex::new(state) }))
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.0.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        lock(&self.0.state)
     }
 
     /// How far it is.
     pub fn state(&self) -> TransactionState {
-        self.lock().phase
+        let state = self.lock();
+        match state.phase {
+            TransactionState::Open if !state.is_open() => TransactionState::Ending,
+            phase => phase,
+        }
     }
 
     /// What the query or the commit that ended it said. Nothing while it is open, and after a commit
@@ -185,83 +318,186 @@ impl Transaction {
     /// Commits in every store it reached, one after the other, once the queries under way are done.
     ///
     /// When the first store refuses, all is rolled back and its error comes out. When a later one
-    /// does, what the earlier ones committed stays, and that is a [`TransactionError::Partial`]. When
-    /// a store breaks off before it answers, it may have committed: a
-    /// [`TransactionError::Unknown`], after which only a read tells what is there.
+    /// does not commit, what the earlier ones committed stays, and that is a
+    /// [`TransactionError::Partial`]. When the only answer that counts does not come, of the first
+    /// store, that may have committed: a [`TransactionError::Unknown`], after which only a read tells
+    /// what is there. So it is when this future is dropped before it is done.
     pub async fn commit(&self) -> Result<(), ExecError> {
-        {
-            let mut state = self.lock();
-            if !state.is_open() {
-                return Err(state.ended("commit"));
-            }
-            state.ending = true;
+        if !self.start_ending(|state| state.ending = true) {
+            return Err(self.refuse("commit").await);
         }
-        let _none_running = self.0.running.write().await;
-        if self.state() != TransactionState::Open {
-            return Err(self.lock().ended("commit"));
-        }
-        let stores = self.opened().await;
-        for (index, (dataset, id)) in stores.iter().enumerate() {
-            let Err(cause) = dataset.commit(id).await else { continue };
-            // The store that refused is rolled back too, in case it did not do so itself.
-            roll_back(&stores[index..]).await;
-            let committed: Vec<_> = stores[..index].iter().map(|(dataset, _)| dataset.name()).collect();
+        let sent = AtomicBool::new(false);
+        let mut guard = Unless(Some(|| {
             let mut state = self.lock();
-            state.failure = Some(cause.to_string());
-            if dataset.may_have_happened(&cause) {
+            state.fail("the commit was dropped before it was done");
+            if sent.load(Ordering::Relaxed) && state.phase == TransactionState::Open {
                 state.phase = TransactionState::Unknown;
-                let before = match committed.is_empty() {
-                    true => String::new(),
-                    false => format!("The transaction committed in {}. ", committed.join(", ")),
-                };
-                let message = format!(
-                    "{before}{} may have committed it or not: {cause}. Read what is there before you write it \
-                     again.",
-                    dataset.name()
-                );
-                return Err(ExecError::Transaction(TransactionError::Unknown { message, cause }));
             }
-            if index == 0 {
-                state.phase = TransactionState::RolledBack;
-                return Err(ExecError::Dataset(cause));
-            }
-            state.phase = TransactionState::Failed;
-            let message = format!(
-                "The transaction committed in {} and failed in {}: {cause}. The stores together were not atomic.",
-                committed.join(", "),
-                dataset.name()
-            );
-            return Err(ExecError::Transaction(TransactionError::Partial { message, cause }));
+            drop(state);
+            self.take_back_later();
+        }));
+        self.finish_running().await;
+        if !self.may_commit() {
+            guard.done();
+            return Err(self.refuse("commit").await);
         }
+        let mut stores = Vec::new();
+        for reached in self.stores() {
+            if let Ok(Place::Transaction(id)) = reached.opening.await {
+                stores.push((reached.dataset, id));
+            }
+        }
+        sent.store(!stores.is_empty(), Ordering::Relaxed);
+        for (index, (dataset, id)) in stores.iter().enumerate() {
+            let Err(cause) = dataset.commit(id).await else {
+                let mut state = self.lock();
+                let committed = state.stores.iter_mut().find(|reached| same(&reached.dataset, dataset));
+                committed.into_iter().for_each(|reached| reached.committed = true);
+                continue;
+            };
+            let committed: Vec<_> = stores[..index].iter().map(|(dataset, _)| dataset.name()).collect();
+            let unknown = dataset.may_have_happened(&cause);
+            {
+                let mut state = self.lock();
+                state.fail(cause.to_string());
+                state.phase = match (index, unknown) {
+                    (0, true) => TransactionState::Unknown,
+                    (0, false) => TransactionState::RolledBack,
+                    _ => TransactionState::Failed,
+                };
+            }
+            // The store that refused is rolled back too, in case it did not do so itself.
+            roll_back(self.stores()).await;
+            guard.done();
+            return Err(match (index, unknown) {
+                (0, false) => ExecError::Dataset(cause),
+                (0, true) => ExecError::Transaction(TransactionError::Unknown {
+                    message: format!(
+                        "{} may have committed the transaction or not: {cause}. Read what is there before you \
+                         write it again.",
+                        dataset.name()
+                    ),
+                    cause,
+                }),
+                _ => {
+                    let how = if unknown { "may have committed or not in" } else { "failed in" };
+                    let message = format!(
+                        "The transaction committed in {} and {how} {}: {cause}. The stores together were not \
+                         atomic.",
+                        committed.join(", "),
+                        dataset.name()
+                    );
+                    ExecError::Transaction(TransactionError::Partial { message, cause })
+                }
+            });
+        }
+        guard.done();
         self.lock().phase = TransactionState::Committed;
         Ok(())
     }
 
     /// Takes everything back in every store it reached, once the queries under way are done. It
-    /// does nothing when that has happened already, and is an error after a commit.
+    /// does nothing when that has happened already, and is an error after a commit. When this future
+    /// is dropped, call it again.
     pub async fn rollback(&self) -> Result<(), ExecError> {
         {
             let mut state = self.lock();
-            if !state.rolling_back {
-                if state.phase == TransactionState::RolledBack {
-                    return Ok(());
-                }
-                if !state.is_open() {
-                    return Err(state.ended("roll back"));
-                }
-                state.ending = true;
-                state.rolling_back = true;
+            if state.phase == TransactionState::RolledBack {
+                return Ok(());
+            }
+            let commits = state.ending && !state.owes_rollback();
+            if state.phase != TransactionState::Open || commits {
+                return Err(state.ended("roll back"));
+            }
+            state.ending = true;
+            state.rolling_back = true;
+        }
+        let mut guard = Unless(Some(|| self.take_back_later()));
+        self.take_back().await;
+        guard.done();
+        Ok(())
+    }
+
+    /// Whether it was open; then it takes no more queries.
+    fn start_ending(&self, change: impl FnOnce(&mut State)) -> bool {
+        let mut state = self.lock();
+        let open = state.is_open();
+        if open {
+            change(&mut state);
+        }
+        open
+    }
+
+    /// Whether nothing went wrong while the last queries ran.
+    fn may_commit(&self) -> bool {
+        let state = self.lock();
+        state.phase == TransactionState::Open && !state.owes_rollback()
+    }
+
+    fn stores(&self) -> Vec<Reached> {
+        self.lock().stores.clone()
+    }
+
+    /// Why it does nothing more, after the rollback it still owes.
+    async fn refuse(&self, action: &str) -> ExecError {
+        let owes = self.lock().owes_rollback();
+        if owes {
+            self.take_back().await;
+        }
+        self.lock().ended(action)
+    }
+
+    /// Goes on with the queries under way until they are done, also with one that its owner started
+    /// and does not wait for now.
+    async fn finish_running(&self) {
+        loop {
+            let Some((number, work)) = self.lock().running.last().cloned() else { return };
+            work.await;
+            self.lock().running.retain(|(other, _)| *other != number);
+        }
+    }
+
+    /// Rolls back every store while queries can be under way. One that such a query is just opening
+    /// comes here with that query.
+    async fn take_back_opened(&self) {
+        let stores = self.stores();
+        roll_back(stores.into_iter().filter(|reached| reached.opening.peek().is_some()).collect()).await;
+        self.set_taken_back();
+    }
+
+    /// Rolls back every store once no query is under way.
+    async fn take_back(&self) {
+        self.finish_running().await;
+        roll_back(self.stores()).await;
+        self.set_taken_back();
+    }
+
+    fn set_taken_back(&self) {
+        let mut state = self.lock();
+        if state.phase == TransactionState::Open {
+            state.phase = TransactionState::RolledBack;
+        }
+    }
+
+    fn take_back_later(&self) {
+        let tx = self.clone();
+        spawn(async move { tx.take_back().await });
+    }
+
+    /// The function that used it did not come to its end.
+    pub(crate) fn abandon(&self) {
+        {
+            let mut state = self.lock();
+            if state.phase != TransactionState::Open || state.rolling_back {
+                return;
+            }
+            state.fail("its function was dropped or panicked before its end");
+            if state.stores.is_empty() {
+                state.phase = TransactionState::RolledBack;
+                return;
             }
         }
-        let work = async {
-            let _none_running = self.0.running.write().await;
-            if self.state() == TransactionState::Open {
-                roll_back(&self.opened().await).await;
-                self.lock().phase = TransactionState::RolledBack;
-            }
-        };
-        self.0.rolled_back.get_or_init(|| work).await;
-        Ok(())
+        self.take_back_later();
     }
 
     /// Ends it as the result of the function that used it says.
@@ -275,12 +511,22 @@ impl Transaction {
                 return Err(error);
             }
         };
-        if self.state() == TransactionState::Open {
-            self.commit().await?;
-        } else if self.state() == TransactionState::Unknown {
-            return Err(self.lock().ended("commit").into());
-        } else if let Some(failure) = self.failed_with() {
-            let direct = self.lock().direct();
+        if self.lock().is_open() {
+            // What fails while the last queries end is told below.
+            if let Err(error) = self.commit().await {
+                if !matches!(error, ExecError::Transaction(TransactionError::Ended(_))) {
+                    return Err(error.into());
+                }
+            }
+        }
+        if self.state() == TransactionState::Ending {
+            let _ = self.rollback().await;
+        }
+        let state = self.lock();
+        if let TransactionState::Unknown | TransactionState::Open = state.phase {
+            return Err(state.ended("commit").into());
+        } else if let Some(failure) = &state.failure {
+            let direct = state.direct();
             let left = match direct.is_empty() {
                 true => "nothing it wrote is there".to_owned(),
                 false => format!("what it wrote to {} before stays", direct.join(", ")),
@@ -294,19 +540,23 @@ impl Transaction {
         Ok(value)
     }
 
-    async fn send(&self, request: Request) -> Result<Value, ExecError> {
+    /// Sends a query. `direct` becomes true when a store without transactions gets a write.
+    async fn send(&self, request: Request, direct: &AtomicBool) -> Result<Value, ExecError> {
         let dataset = self.0.storage.dataset_in_transaction(&request)?;
-        match self.enter(&dataset).await.map_err(ExecError::Dataset)? {
-            // Another query may have failed while the store was opening the transaction.
-            _ if self.state() != TransactionState::Open => Err(self.lock().ended("run a query in")),
-            Some(id) => resolve(&*dataset, &request.inside(&id)).await,
-            None => {
+        let opened = self.enter(&dataset).await;
+        let place = opened.map_err(|error| ExecError::Dataset(error.into()))?;
+        // Another query may have failed while the store was opening the transaction.
+        if self.lock().failure.is_some() {
+            return Err(self.lock().ended("run a query in"));
+        }
+        match place {
+            Place::Transaction(id) => resolve(&*dataset, &request.inside(&id)).await,
+            Place::Direct => {
+                direct.store(request.kind().is_write(), Ordering::Relaxed);
                 let result = resolve(&*dataset, &request).await;
                 if let Err(ExecError::Dataset(error)) = &result {
                     if request.kind().is_write() && dataset.may_have_happened(error) {
-                        let mut state = self.lock();
-                        state.phase = TransactionState::Unknown;
-                        state.failure = Some(error.to_string());
+                        self.lose(error.to_string());
                     }
                 }
                 result
@@ -314,58 +564,107 @@ impl Transaction {
         }
     }
 
-    /// The transaction of this store, which is opened the first time the store is reached.
-    async fn enter(&self, dataset: &Shared) -> Result<Option<String>, DatasetError> {
-        let (others, reached) = {
+    /// A write that cannot be taken back may have been carried out.
+    fn lose(&self, reason: String) {
+        let mut state = self.lock();
+        if state.phase == TransactionState::Open {
+            state.fail(reason);
+            state.phase = TransactionState::Unknown;
+        }
+    }
+
+    /// Where queries run in this store. Its transaction is opened the first time it is reached.
+    async fn enter(&self, dataset: &Shared) -> Result<Place, Unopened> {
+        let opening = {
             let mut state = self.lock();
             match state.stores.iter().find(|reached| same(&reached.dataset, dataset)) {
-                Some(reached) => (Vec::new(), reached.clone()),
+                Some(reached) => reached.opening.clone(),
                 None => {
-                    let others: Vec<_> = state.stores.iter().map(|reached| reached.dataset.name()).collect();
-                    let reached = Reached { dataset: dataset.clone(), id: Arc::default() };
-                    state.stores.push(reached.clone());
-                    (others, reached)
+                    let others = state.stores.iter().map(|reached| reached.dataset.name()).collect();
+                    let opening = open(dataset.clone(), others).boxed().shared();
+                    state.stores.push(Reached {
+                        dataset: dataset.clone(),
+                        opening: opening.clone(),
+                        rollback: Arc::default(),
+                        committed: false,
+                    });
+                    opening
                 }
             }
         };
-        let open = || async {
-            dataset.init().await?;
-            let supported = dataset.supports().contains(&QueryFeature::Transactions);
-            if !supported {
-                warn_once(dataset);
-            }
-            if !others.is_empty() {
-                warn_loudly(format_args!(
-                    "This transaction now reaches {} as well as {}: each store has a transaction of its own, and \
-                     the stores together are not atomic.",
-                    dataset.name(),
-                    others.join(", ")
-                ));
-            }
-            if !supported {
-                return Ok(None);
-            }
-            let id = dataset.begin_transaction().await?;
-            if id.is_empty() {
-                return Err(format!("{}: begin_transaction() gave an empty id.", dataset.name()).into());
-            }
-            Ok(Some(id))
-        };
-        reached.id.get_or_try_init(open).await.cloned()
+        opening.await
     }
 
-    /// The stores that have an open transaction, with its id.
-    async fn opened(&self) -> Vec<(Shared, String)> {
-        let stores = self.lock().stores.clone();
-        let mut opened = Vec::new();
-        for Reached { dataset, id } in stores {
-            // One that is just being opened is waited for; one that failed to is out of it.
-            if let Some(id) = id.get_or_init(|| async { None }).await {
-                opened.push((dataset, id.clone()));
+    /// Runs a query as work that also a commit can go on with.
+    async fn work(&self, request: Request) -> Result<Value, ExecError> {
+        let result: Arc<Mutex<Option<Result<Value, ExecError>>>> = Arc::default();
+        let direct = Arc::new(AtomicBool::new(false));
+        let work = {
+            let (tx, result, direct) = (self.clone(), result.clone(), direct.clone());
+            async move {
+                let answer = tx.send(request, &direct).await;
+                if let Err(error) = &answer {
+                    tx.lock().fail(error.to_string());
+                    tx.take_back_opened().await;
+                }
+                *lock(&result) = Some(answer);
             }
-        }
-        opened
+        };
+        let work = work.boxed().shared();
+        let number = {
+            let mut state = self.lock();
+            if !state.is_open() {
+                return Err(state.ended("run a query in"));
+            }
+            state.started += 1;
+            let number = state.started;
+            state.running.push((number, work.clone()));
+            number
+        };
+        let mut guard = Unless(Some(|| {
+            self.lock().running.retain(|(other, _)| *other != number);
+            if lock(&result).is_none() {
+                let reason = "a query was dropped before its answer";
+                if direct.load(Ordering::Relaxed) {
+                    self.lose(reason.to_owned());
+                }
+                self.lock().fail(reason);
+                self.take_back_later();
+            }
+        }));
+        work.await;
+        guard.done();
+        self.lock().running.retain(|(other, _)| *other != number);
+        let answer = lock(&result).take();
+        answer.expect("the work is done")
     }
+}
+
+/// Opens a transaction in a store that has them.
+async fn open(dataset: Shared, others: Vec<String>) -> Result<Place, Unopened> {
+    dataset.init().await?;
+    let supported = dataset.supports().contains(&QueryFeature::Transactions);
+    if !supported {
+        warn_once(&dataset);
+    }
+    if !others.is_empty() {
+        warn_loudly(format_args!(
+            "This transaction now reaches {} as well as {}: each store has a transaction of its own, and the \
+             stores together are not atomic.",
+            dataset.name(),
+            others.join(", ")
+        ));
+    }
+    if !supported {
+        return Ok(Place::Direct);
+    }
+    let id = dataset.begin_transaction().await?;
+    if id.is_empty() {
+        let refused: DatasetError =
+            format!("{}: begin_transaction() gave an empty id.", dataset.name()).into();
+        return Err(refused.into());
+    }
+    Ok(Place::Transaction(id))
 }
 
 impl Target for Transaction {
@@ -386,51 +685,33 @@ impl Target for Transaction {
                     "This query runs in transaction \"{id}\" already, so it cannot be sent in another one."
                 )));
             }
-            let _running = {
-                let state = self.lock();
-                match self.0.running.try_read() {
-                    Ok(running) if state.is_open() => running,
-                    _ => return Err(state.ended("run a query in")),
-                }
-            };
-            let result = self.send(request).await;
-            if let Err(error) = &result {
-                let first = {
-                    let mut state = self.lock();
-                    let first = !state.taken_back;
-                    if state.phase == TransactionState::Open {
-                        state.phase = TransactionState::RolledBack;
-                        state.failure = Some(error.to_string());
-                    }
-                    state.taken_back = true;
-                    first
-                };
-                if first {
-                    roll_back(&self.opened().await).await;
-                }
+            self.work(request).await
+        })
+    }
+
+    fn failed(&self, error: &ExecError) -> BoxFuture<'_, ()> {
+        let open = {
+            let mut state = self.lock();
+            let open = state.is_open();
+            if open {
+                state.fail(error.to_string());
             }
-            result
+            open
+        };
+        Box::pin(async move {
+            if open {
+                let mut guard = Unless(Some(|| self.take_back_later()));
+                self.take_back_opened().await;
+                guard.done();
+            }
         })
     }
 }
 
 impl fmt::Debug for Transaction {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let state = self.lock();
-        let stores: Vec<_> = state.stores.iter().map(|reached| reached.dataset.name()).collect();
-        f.debug_struct("Transaction").field("state", &state.phase).field("stores", &stores).finish()
-    }
-}
-
-/// A store that cannot roll back is reported and does not stop the others.
-async fn roll_back(stores: &[(Shared, String)]) {
-    for (dataset, id) in stores {
-        if let Err(error) = dataset.rollback(id).await {
-            log::error!(
-                "Rolling back a transaction in {} failed; it expires there instead: {error}",
-                dataset.name()
-            );
-        }
+        let stores: Vec<_> = self.stores().iter().map(|reached| reached.dataset.name()).collect();
+        f.debug_struct("Transaction").field("state", &self.state()).field("stores", &stores).finish()
     }
 }
 

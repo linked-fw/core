@@ -68,9 +68,17 @@ fn execute<'t, A: Send + 'static, T: Target + ?Sized>(
     target: &'t T,
 ) -> BoxFuture<'t, Result<A, ExecError>> {
     Box::pin(async move {
-        let request = request.map_err(ExecError::Query)?;
-        let answer = target.run(request.clone()).await?;
-        request.check_node(&answer).and_then(|()| read(answer)).map_err(ExecError::Answer)
+        let read = match request {
+            Ok(request) => {
+                let answer = target.run(request.clone()).await?;
+                request.check_node(&answer).and_then(|()| read(answer)).map_err(ExecError::Answer)
+            }
+            Err(error) => Err(ExecError::Query(error)),
+        };
+        if let Err(error) = &read {
+            target.failed(error).await;
+        }
+        read
     })
 }
 

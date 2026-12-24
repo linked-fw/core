@@ -208,7 +208,21 @@ impl Storage {
             let _here = Inside::enter(self);
             working.as_mut().poll(cx)
         });
-        tx.finish(worked.await).await
+        let mut block = Block(Some(&tx));
+        let result = tx.finish(worked.await).await;
+        block.0 = None;
+        result
+    }
+}
+
+/// Takes a transaction back whose function was dropped or panicked.
+struct Block<'t>(Option<&'t Transaction>);
+
+impl Drop for Block<'_> {
+    fn drop(&mut self) {
+        if let Some(tx) = self.0 {
+            tx.abandon();
+        }
     }
 }
 
