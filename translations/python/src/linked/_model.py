@@ -113,7 +113,7 @@ class ContextRef:
     """A context node by name, or one property read off it."""
 
     name: str
-    label: str | None = None
+    path: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,8 +165,6 @@ class Quantifier:
     predicate: Condition
     negated: bool = False
     links: tuple[tuple[Literal["and", "or"], Condition], ...] = ()
-    #: Whether the condition reads another node than the member, which JSON cannot say.
-    reads_outer: bool = field(default=False, compare=False)
 
     def joined(self, operator: Literal["and", "or"], other: Condition) -> Quantifier:
         return replace(self, links=(*self.links, (operator, other)))
@@ -175,34 +173,20 @@ class Quantifier:
 Condition: TypeAlias = "Expression | Quantifier"
 
 
-def reads_outer(condition: Condition, member: object | None) -> bool:
-    """Whether a condition on this member has paths that start at another node.
-
-    `member` is `None` for a condition written with class attributes, which are always about the
-    member. Core has no JSON for a comparison with such another node, and that is refused.
-    """
-    found = False
+def refuse_outer(condition: Condition, member: object | None, relation: str) -> None:
+    """Refuses a condition on the members of a relation that reads another node: JSON has only the
+    labels, which would be read of the member. `member` is `None` at the node of the query."""
     todo: list[Condition] = [condition]
     while todo:
         part = todo.pop()
-        if isinstance(part, Quantifier):
-            found |= part.path.member is not member
-            todo += (link for _, link in part.links)
-            continue
-        if isinstance(part, PathValue):
-            found |= part.path.member is not member
-        if isinstance(part, Call) and part.name == "=":
-            paths = [arg.path for arg in part.args if isinstance(arg, PathValue)]
-            if len(paths) == 2 and any(
-                path.member is not member and (path.last is None or path.last.is_relation)
-                for path in paths
-            ):
-                raise QueryError(
-                    "a member cannot be compared with the node outside the condition or with a "
-                    "relation of it; the query would compare the member with itself"
-                )
-        todo += parts_of(part)
-    return found
+        path = part.path if isinstance(part, (Quantifier, PathValue)) else None
+        if path is not None and path.member is not member:
+            raise QueryError(
+                f"the condition on {relation} reads {path.in_python()}, of another node than the "
+                "one it is about, which a query has no form for; inside a function use only its "
+                "own parameter"
+            )
+        todo += [link for _, link in part.links] if isinstance(part, Quantifier) else parts_of(part)
 
 
 def both(left: Condition, right: Condition) -> Condition:
@@ -437,7 +421,7 @@ class SelectQuery:
     limit: int | None = None
     offset: int | None = None
     subject: NodeRef | ContextRef | None = None
-    subjects: tuple[str, ...] = ()
+    subjects: tuple[NodeRef | ContextRef, ...] = ()
     one: bool = False
     no_subject: bool = False
     exclusions: tuple[Exclusion, ...] = ()
@@ -498,20 +482,6 @@ class Where:
     """The nodes to change or delete."""
 
     condition: Condition
-
-    def __post_init__(self) -> None:
-        todo = [self.condition]
-        while todo:
-            part = todo.pop()
-            if not isinstance(part, Quantifier):
-                continue
-            if part.reads_outer:
-                raise QueryError(
-                    "the condition on the members reads another node, and the query would read "
-                    "the member instead: it could change or delete far too much. Inside a lambda "
-                    "use only its parameter"
-                )
-            todo += (part.predicate, *(link for _, link in part.links))
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,7 +6,7 @@ from typing import Any
 from fixtures import entity
 from fixtures.field_notes import Article, Notice, Topic, field
 from fixtures.people import Dog, Employee, Metric, Person, Pet
-from linked import Expr, FieldSet, shape_by_iri
+from linked import Expr, FieldSet, get_query_context, shape_by_iri
 from linked.grouping import GroupedSelect
 from linked.select import Select
 
@@ -266,6 +266,11 @@ cases(
             Notice.select(lambda p: {"about": p.about, "n": Expr.count()})
             .group_by("about")
             .having("about", lambda about: about.equals("x"))
+        ),
+        "context": lambda: (
+            Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()})
+            .where(lambda p: p.best_friend.equals(get_query_context("user")))
+            .group_by("hobby")
         ),
     },
 )

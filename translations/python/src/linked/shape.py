@@ -321,7 +321,7 @@ class ShapeMeta(type):
         raise _for_nodes(cls, "none")
 
     def size(cls) -> NumExpr:
-        """How many members there are. A filter before it is left out: all members count."""
+        """How many members there are, of those that a filter before it lets through."""
         raise _for_nodes(cls, "size", "to count the nodes, .select().count()")
 
     def as_(cls, shape: type[OtherT]) -> type[OtherT]:

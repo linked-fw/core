@@ -32,21 +32,6 @@ class ContextProperties:
         return _read(self._context, Relation(m.Path(self._shape.__iri__)), name, repr(self))
 
 
-class _ContextNode(NodeExpr):
-    """What a single relation of a context leads to: a node, with its own properties."""
-
-    __slots__ = ("_context", "_relation", "_text")
-
-    def __init__(self, context: Context, relation: Relation, label: str, text: str) -> None:
-        super().__init__(m.ContextRef(context.name, label))
-        self._context, self._relation, self._text = context, relation, text
-
-    def __getattr__(self, name: str) -> Any:
-        if name.startswith("__"):
-            raise AttributeError(name)
-        return _read(self._context, self._relation, name, self._text)
-
-
 def _read(context: Context, relation: Relation, name: str, text: str) -> Any:
     what = f"{text}.{name}"
     value: Any = getattr(relation, name)
@@ -55,19 +40,12 @@ def _read(context: Context, relation: Relation, name: str, text: str) -> Any:
         raise QueryError(
             f"{what} is no property; for the node itself use get_query_context({context.name!r})"
         )
-    if context.node is None:
-        raise QueryError(
-            f"nothing is set for the context {context.name!r}, and {what} needs its node when the "
-            "query is written; set it with use_query_context() or set_query_context()"
-        )
-    # The wire has room for one label only.
-    label = read.last.label
     if isinstance(value, Relation) and read.is_single:
-        return _ContextNode(context, value, label, what)
+        return NodeExpr(m.ContextRef(context.name, read))
     if isinstance(value, (Relation, ListExpr)):
         raise QueryError(
             f"{what} is several values, which a query cannot read of a context; start the query "
             f"at that node, with .for_(get_query_context({context.name!r}))"
         )
     kind: Any = type(value)
-    return kind(m.ContextRef(context.name, label))
+    return kind(m.ContextRef(context.name, read))

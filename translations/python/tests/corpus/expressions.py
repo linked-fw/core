@@ -155,6 +155,12 @@ cases(
         "sort-cast": lambda: Person.select(lambda p: p.name).order_by(
             lambda p: p.first_pet.as_(Dog).guard_dog_level + 1
         ),
+        "update-cast": lambda: Person.update(
+            lambda p: {"hobby": p.first_pet.as_(Dog).guard_dog_level.str()}
+        ).for_(entity.p1),
+        "size-argument": lambda: Article.select(
+            lambda p: {"total": p.word_count + p.sections.size()}
+        ),
     },
 )
 

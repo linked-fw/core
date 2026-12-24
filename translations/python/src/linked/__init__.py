@@ -90,7 +90,7 @@ from .remote import (
     RemoteDatasetUnauthorizedError,
     RemoteDatasetUnreachableError,
 )
-from .results import DeleteResult, GraphResult, LiteralTerm, Row, Triple
+from .results import Changed, DeleteResult, GraphResult, LiteralTerm, Row, Triple
 from .shape import Shape
 from .shape_graphs import (
     AppShapes,
@@ -113,6 +113,7 @@ __all__ = [
     "WIRE_VERSION",
     "AnswerError",
     "AppShapes",
+    "Changed",
     "ComponentsGraph",
     "Content",
     "Context",

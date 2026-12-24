@@ -175,9 +175,7 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         if node is None:
             return self._as(SelectOne, subject=None, subjects=(), one=True, no_subject=True)
         target = subject(node)
-        # As in core, only a context without a node takes back an earlier `for_(None)`.
-        nobody = self._model.no_subject and not isinstance(target, m.ContextRef)
-        return self._as(SelectOne, subject=target, subjects=(), one=True, no_subject=nobody)
+        return self._as(SelectOne, subject=target, subjects=(), one=True, no_subject=False)
 
     def for_all(self, nodes: Iterable[Target] = ()) -> Select[ShapeT_co, RowT]:
         """Only these nodes, or every node of the shape again. Beware: as in core, an empty list
@@ -185,13 +183,8 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         self._refuse_nested("for_all")
         if isinstance(nodes, (str, Node)) or described(nodes):
             raise QueryError("for_all() takes a list of nodes; for one node use for_()")
-        ids = []
-        for node in listed(nodes):
-            found = subject(node)
-            if isinstance(found, m.ContextRef):
-                raise QueryError(f"for_all() needs known nodes; nothing is set for {brief(node)}")
-            ids.append(found.iri)
-        return self._as(Select, subject=None, subjects=tuple(ids), one=False)
+        subjects = tuple(map(subject, listed(nodes)))
+        return self._as(Select, subject=None, subjects=subjects, one=False, no_subject=False)
 
     def from_(self, graphs: Node | str | Iterable[Node | str]) -> Self:
         """Reads from this named graph only, or from these."""
@@ -213,7 +206,9 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
             raise QueryError(
                 f"order_by() takes a function: .order_by(lambda p: p.name); got {brief(keys)}"
             )
-        node = _node(scope)
+        # A nested select sorts by its members, and not by the node outside it.
+        member = None if self._relation is None else object()
+        node: Any = Relation(m.Path(scope, member=member))
         written: Any = keys(node)
         found = [_sort_key(key, node, descending(direction)) for key in _several(written)]
         if not found:
@@ -384,7 +379,7 @@ def condition_at(scope: str, function: object) -> m.Condition:
     """The condition a function writes on the nodes of a shape."""
     node = _node(scope)
     model = condition_model(condition_on(node, function))
-    m.reads_outer(model, None)
+    m.refuse_outer(model, None, registry.shape_info(scope).name)
     return m.rooted_at(model, scope)
 
 
@@ -412,11 +407,6 @@ def subject(node: Target) -> m.NodeRef | m.ContextRef:
 
 
 def preloaded(relation: Relation, component: Preloadable) -> Select[Any, Any]:
-    if relation._filter is not None:
-        raise QueryError(
-            "a relation with a .where() cannot preload, the filter would be lost; "
-            "read the fields with .where(...).select(...)"
-        )
     query: Any = component
     if not isinstance(query, (SelectBase, FieldSet)):
         query = getattr(query, "query", None)
@@ -453,7 +443,9 @@ def _exclusion(scope: str, what: Any) -> m.Exclusion:
         )
     found = what(_node(scope))
     if not isinstance(found, (list, tuple)) and not _is_path(found):
-        return m.Exclusion(m.rooted_at(condition_model(found), scope))
+        model = condition_model(found)
+        m.refuse_outer(model, None, registry.shape_info(scope).name)
+        return m.Exclusion(m.rooted_at(model, scope))
     paths = []
     for item in _several(found):
         path = (
@@ -485,9 +477,11 @@ def _is_path(value: object) -> bool:
 def _sort_key(key: object, node: Relation, descending: bool) -> m.SortKey:
     if isinstance(key, (Relation, ExpressionNode, LiteralSet)):
         if isinstance(key, Relation):
+            refuse_other([key._path], node)
             return m.SortKey(key._path, descending, key._filter)
         if is_property(key):
             assert isinstance(key._expression, m.PathValue)
+            refuse_other([key._expression.path], node)
             return m.SortKey(key._expression.path, descending, key._filter)
         expression = operand(key)
         refuse_other(m.paths_in(expression), node)

@@ -131,12 +131,6 @@ class ExpressionNode(Symbolic):
         return Condition(self._call(operator_, other))
 
     def _call(self, name: _Text, *args: object) -> m.Call:
-        if isinstance(self._expression, m.PathValue) and any(map(_is_size, args)):
-            # Core writes the relation itself here, without the count.
-            raise QueryError(
-                "a property cannot be combined with a .size() on its right; put the .size() first: "
-                "p.friends.size().gt(p.age)"
-            )
         return m.Call(name, (operand(self), *map(operand, args)))
 
     def one_of(self, values: Iterable[Any]) -> Condition:
@@ -148,7 +142,6 @@ class ExpressionNode(Symbolic):
         return self._membership(values, negated=True)
 
     def _membership(self, values: Iterable[Any], *, negated: bool) -> Condition:
-        self._refuse_size_in()
         if not isinstance(values, _Text):
             values = listed(values)
             for value in values:
@@ -161,11 +154,6 @@ class ExpressionNode(Symbolic):
             problem = other_day(value) if last.datatype == xsd.date else None
             if problem:
                 raise QueryError(f"{last.label} {problem}")
-
-    def _refuse_size_in(self) -> None:
-        if _is_size(self):
-            # Core writes the relation itself here, without the count.
-            raise QueryError("a .size() has no one_of(); write size.equals(1).or_(size.equals(2))")
 
     def is_defined(self) -> Condition:
         """Whether there is a value."""
@@ -235,10 +223,10 @@ class NodeExpr(ExpressionNode):
                 f"{path.in_python()} holds several nodes, and they cannot be compared with what "
                 "is read of the queried node; compare them with a Node or a context"
             )
-        operand(self)  # refuses a filter
         cast = path if path.last is TYPES else replace(path, cast=path.member_shape)
         itself = m.PathValue(m.Path(path.member_shape))
-        return Quantifier(m.Quantifier(cast, m.Call("=", (itself, node))))
+        found = m.Quantifier(cast, m.Call("=", (itself, node)))
+        return Quantifier(filtered(found, self._filter))
 
     @overload  # type: ignore[override]
     def __ne__(self, other: NodeLike) -> Predicate: ...  # type: ignore[overload-overlap]
@@ -252,6 +240,16 @@ class NodeExpr(ExpressionNode):
     def _call(self, name: str, *args: object) -> m.Call:
         self._refuse_set(_IN_WORDS.get(name, "this question"))
         return super()._call(name, *args)
+
+    if not TYPE_CHECKING:
+
+        def __getattr__(self, name: str) -> NoReturn:
+            if isinstance(self._expression, m.ContextRef) and not name.startswith("__"):
+                raise QueryError(
+                    f"{self._expression.path}.{name} is two steps from a context, and a query can "
+                    "read its own properties only; set a context of its own for the node in between"
+                )
+            raise AttributeError(f"{type(self).__name__} has no attribute {name}")
 
     def _refuse_set(self, what: str) -> None:
         value = self._expression
@@ -369,8 +367,10 @@ class LiteralExpr(ExpressionNode):
 
 def _filtered_literal(value: Any, condition: Callable[[Any], Predicate]) -> Any:
     path = path_of(value)
-    member = MemberLiteral(m.PathValue(m.Path(path.root)))
-    return type(value)(value._expression, filter_on(path, None, condition_on(member, condition)))
+    itself = m.Path(path.root, member=object())
+    written = condition_model(condition_on(MemberLiteral(m.PathValue(itself)), condition))
+    m.refuse_outer(written, itself.member, path.in_python())
+    return type(value)(value._expression, filter_on(path, None, written))
 
 
 class TermExpr(LiteralExpr):
@@ -712,8 +712,8 @@ def _refuse_property(value: object) -> None:
     match value._expression:
         case m.PathValue(path):
             name = path.in_python()
-        case m.ContextRef(context, label):
-            name = f"get_query_context({context!r}, ...).{label}"
+        case m.ContextRef(context, path):
+            name = f"get_query_context({context!r}, ...).{path}"
         case _:
             return
     raise QueryError(f"{name} alone is no condition here; write {name}.equals(True)")
@@ -902,10 +902,7 @@ def operand(value: object) -> m.Expression:
                 ".size(); ask for the members with .some(lambda member: ...) instead"
             )
         if value._filter is not None:
-            raise QueryError(
-                "a filter with .where() works in selected and sorted fields only; "
-                "in a condition use .some(lambda member: ...)"
-            )
+            _refuse_filter()
         return m.PathValue(value._path) if isinstance(value, Relation) else value._expression
     if (iri := node_id(value)) is not None:
         return m.NodeRef(iri)
@@ -933,10 +930,6 @@ def _operands(values: Iterable[object]) -> tuple[m.Expression, ...]:
     if isinstance(values, str):
         raise QueryError(f"one_of() takes a list of values, got the string {brief(values)}")
     values = listed(values)
-    if any(map(_is_size, values)):
-        raise QueryError(
-            "one_of() cannot have a .size() among its values; compare it with .equals()"
-        )
     return tuple(map(operand, values))
 
 
@@ -960,14 +953,29 @@ def _is_size(value: object) -> bool:
 
 def size_of(value: LiteralSet[Any] | Relation) -> NumExpr:
     path, filter_ = path_of(value), value._filter
-    # The count is of the whole path: core leaves out a filter on its last relation (SPEC 8 and
-    # 19). Any other filter is refused rather than lost.
-    if filter_ and (isinstance(value, LiteralSet) or filter_.segment != len(path.steps) - 1):
+    if filter_ and isinstance(value, LiteralSet) and filter_.segment == len(path.steps) - 1:
         raise QueryError(
-            f"the count of {path.in_python()} would leave out the filter; count without it, or "
-            "read the values with .where(...).select(...)"
+            f"the count of {path.in_python()} cannot have a filter on its values; count without it"
         )
     return NumExpr(m.Call("count", (m.PathValue(path),)), filter_, "size")
+
+
+def filtered(quantifier: m.Quantifier, filter_: m.Filter | None) -> m.Quantifier:
+    """A condition on the members that a filter leaves, as one on all of them."""
+    if filter_ is None:
+        return quantifier
+    path = quantifier.path
+    if filter_.segment != len(path.steps) - 1:
+        _refuse_filter()
+    condition = m.rooted_at(filter_.condition, path.member_shape)
+    return replace(quantifier, predicate=m.both(condition, quantifier.predicate))
+
+
+def _refuse_filter() -> NoReturn:
+    raise QueryError(
+        "a filter with .where() works in selected and sorted fields, and right before .some(), "
+        ".none(), .every() and .equals() of a relation; elsewhere use .some(lambda member: ...)"
+    )
 
 
 @refuses_deep
@@ -984,12 +992,11 @@ def condition_on(member: Any, function: object) -> Predicate:
     return given
 
 
-def filter_on(path: m.Path, existing: m.Filter | None, condition: Predicate) -> m.Filter:
+def filter_on(path: m.Path, existing: m.Filter | None, condition: m.Condition) -> m.Filter:
     """A filter on the values a path ends in."""
     if existing is not None:
         raise QueryError(
             "a path can hold one .where(); put the second condition on the members with "
             ".some() or .every() inside the first, or in a nested .select()"
         )
-    model = condition_model(condition)
-    return m.Filter(len(path.steps) - 1, model, path.cast).rooted_on(path)
+    return m.Filter(len(path.steps) - 1, condition, path.cast).rooted_on(path)

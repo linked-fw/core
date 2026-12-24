@@ -34,7 +34,7 @@ from .expressions import (
     condition_model,
     condition_on,
     filter_on,
-    operand,
+    filtered,
     size_of,
 )
 from .metadata import ROOT_SHAPE, TYPES, ShapeInfo
@@ -126,30 +126,30 @@ class Relation(Symbolic):
 
     def some(self, condition: MemberCondition) -> Quantifier:
         """Whether at least one member meets the condition."""
-        return self._quantified("some", condition, negated=False)
+        found = self._quantified("some", condition, negated=False)
+        return Quantifier(filtered(found, self._filter))
 
     def none(self, condition: MemberCondition) -> Quantifier:
         """Whether no member meets the condition."""
-        return self._quantified("none", condition, negated=True)
+        found = self._quantified("none", condition, negated=True)
+        return Quantifier(filtered(found, self._filter))
 
     def every(self, condition: MemberCondition) -> Quantifier:
         """Whether every member meets the condition. It holds when there are no members."""
         # "All meet it" is "none does not".
-        quantifier = self.none(condition)._quantifier
-        return Quantifier(replace(quantifier, predicate=m.negate(quantifier.predicate)))
+        found = self._quantified("every", condition, negated=True)
+        found = replace(found, predicate=m.negate(found.predicate))
+        return Quantifier(filtered(found, self._filter))
 
-    def _quantified(self, name: str, condition: MemberCondition, negated: bool) -> Quantifier:
+    def _quantified(self, name: str, condition: MemberCondition, negated: bool) -> m.Quantifier:
         self._needs_set(name)
-        operand(self)  # refuses a filter
-        written, reads_outer = self._condition(condition)
-        predicate = m.rooted_at(condition_model(written), self._path.member_shape)
-        return Quantifier(m.Quantifier(self._path, predicate, negated, reads_outer=reads_outer))
+        return m.Quantifier(self._path, self._condition(condition), negated)
 
-    def _condition(self, condition: MemberCondition) -> tuple[Predicate, bool]:
-        """The condition, and whether it reads another node than the member."""
+    def _condition(self, condition: MemberCondition) -> m.Condition:
         member = Relation(m.Path(self._path.member_shape, member=object()))
-        written = condition_on(member, condition)
-        return written, m.reads_outer(condition_model(written), member._path.member)
+        written = condition_model(condition_on(member, condition))
+        m.refuse_outer(written, member._path.member, self._path.in_python())
+        return m.rooted_at(written, self._path.member_shape)
 
     def _needs_set(self, name: str) -> None:
         if self._path.is_single:
@@ -159,18 +159,17 @@ class Relation(Symbolic):
             )
 
     def size(self) -> NumExpr:
-        """How many members there are. A filter right before it is left out: all
-        members count."""
+        """How many members there are; after `.where()` how many meet it, in a selected field."""
         self._needs_set("size")
         return size_of(self)
 
     def where(self, condition: MemberCondition) -> Relation:
-        """Reads only the members that meet the condition. For selected and sorted fields."""
+        """Only the members that meet the condition: in a selected or sorted field, or right
+        before `.some()`, `.none()`, `.every()` and `.equals()`."""
         if not self._path.steps:
             raise QueryError("to filter the nodes that are read, .select(...).where(...)")
         self._needs_set("where")
-        predicate, _ = self._condition(condition)
-        return Relation(self._path, filter_on(self._path, self._filter, predicate))
+        return Relation(self._path, filter_on(self._path, self._filter, self._condition(condition)))
 
     # --- what to read of them
 

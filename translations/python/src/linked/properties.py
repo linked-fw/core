@@ -27,7 +27,6 @@ from typing import (
 )
 
 from . import registry
-from ._calls import warn
 from ._values import listed
 from .errors import ShapeError, UnknownPropertyError
 from .metadata import LIST_SHAPE, PropertyInfo, ShapeInfo, Term
@@ -183,7 +182,8 @@ class Property:
         if value is None and instance._read is not None and self._has_many(owner):
             raise UnknownPropertyError(
                 f"what {self.attribute} holds now is not known: the store does not say it after "
-                f"change() or a computed value; read this {owner.__name__} again"
+                f"change() or a computed value; read this {owner.__name__} again. What change() "
+                f"added and removed is in [{self.label!r}]"
             )
         return value
 
@@ -235,6 +235,10 @@ class LiteralOptions(PropertyOptions, total=False):
     #: The text of a JavaScript regular expression, and its flags.
     pattern: str
     pattern_flags: str
+    #: The languages a text may have, such as `["nl", "en-GB"]`.
+    language_in: Iterable[str]
+    #: At most one text per language.
+    unique_lang: bool
     min_inclusive: float
     max_inclusive: float
     min_exclusive: float
@@ -303,6 +307,8 @@ def _declared(
         given["node_kind"] = _node_kind(given["node_kind"])
     if "in_" in given:
         given["in_"] = listed(given["in_"])
+    if "language_in" in given:
+        given["language_in"] = listed(given["language_in"])
     if "sort_by" in given:
         given["sort_by"] = to_path(given["sort_by"])
     given.update(_pattern(given.pop("pattern", None), given.pop("pattern_flags", None)))
@@ -310,10 +316,8 @@ def _declared(
 
 
 def disallowed() -> Any:
-    """Forbids an inherited property on this shape: `legacy_id = disallowed()`.
-
-    Core leaves the property as it is unless its last declaration gives a number of values
-    (`One[...]` or `max_count`), and so does this, with a warning."""
+    """Forbids an inherited property on this shape: `legacy_id = disallowed()`. It takes no value
+    then, neither here nor on the shapes that extend this one."""
     return Property(Options(disallowed=True))
 
 
@@ -330,6 +334,10 @@ def _node_kind(kind: Node | Sequence[Node]) -> Node:
     return _MIXED_KINDS.get(frozenset(kind), kind[0])
 
 
+#: Those of JavaScript, in its order.
+_PATTERN_FLAGS = "dgimsuvy"
+
+
 def _pattern(pattern: str | None, flags: str | None) -> dict[str, str]:
     if pattern is None:
         return {}
@@ -338,7 +346,12 @@ def _pattern(pattern: str | None, flags: str | None) -> dict[str, str]:
             f"a pattern is the text of a JavaScript regular expression, got {pattern!r}, which "
             'can mean something else there; write pattern=r"^[a-z]+$", pattern_flags="i"'
         )
-    return {"pattern": pattern, "pattern_flags": flags or ""}
+    flags = flags or ""
+    if set(flags) - set(_PATTERN_FLAGS) or len(set(flags)) != len(flags):
+        raise ShapeError(
+            f"the flags of a pattern are some of {_PATTERN_FLAGS!r}, each once, got {flags!r}"
+        )
+    return {"pattern": pattern, "pattern_flags": "".join(sorted(flags))}
 
 
 def label_of(attribute: str) -> str:
@@ -435,16 +448,8 @@ def property_info(
     if options.disallowed:
         if inherited is None:
             raise ShapeError(f"{owner.name}.{label} is disallowed but no parent shape has it")
-        if not (inherited.states_max_count or inherited.max_count == 0):
-            warn(
-                f"{owner.name}.{label} stays allowed: core only disallows a property whose last "
-                "declaration gives a max_count"
-            )
         return replace(
-            inherited,
-            id=f"{owner.id}.{label}",
-            max_count=0 if inherited.states_max_count else inherited.max_count,
-            attribute=property_.attribute,
+            inherited, id=f"{owner.id}.{label}", max_count=0, attribute=property_.attribute
         )
     unknown = [member for member in declared.value_types if not _is_value_type(member)]
     if unknown:
@@ -503,7 +508,6 @@ def property_info(
         id=f"{owner.id}.{label}",
         label=label,
         path=path,
-        states_max_count=not is_list and given.get("max_count") is not None,
         attribute=property_.attribute,
         python_type=_python_type(declared, given.get("datatype")),
         **{**given, **kind},

@@ -14,9 +14,9 @@ from .query_context import Context
 def with_nodes(model: Any) -> Any:
     """The same query with the node each context stands for now."""
     if isinstance(model, m.ContextRef):
-        if model.label is not None:
+        if model.path is not None:
             raise QueryError(
-                f"{model.label} of the context {model.name!r} cannot be sent to a data server, "
+                f"{model.path} of the context {model.name!r} cannot be sent to a data server, "
                 "which has no contexts; read the value first, and use it in the query"
             )
         node = Context(model.name).node

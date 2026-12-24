@@ -109,7 +109,10 @@ class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
 
     def _refuse_second_target(self, method: str) -> None:
         if isinstance(self._model.target, m.Where):
-            raise QueryError(f"{method}() would drop the condition of where(); use one of them")
+            raise QueryError(
+                f"{method}() would drop the condition of where(); name the "
+                "node in the condition: .where(lambda p: p.equals(node).and_(...))"
+            )
         if self._model.target is not None:
             raise QueryError(
                 f"{method}() would replace the nodes that were asked for before; say once which "
@@ -198,12 +201,13 @@ class Delete(Transactional[DeleteResult], Generic[ShapeT_co]):
 
 
 def _narrowed(target: object, condition: object, shape: str) -> m.Where:
-    if isinstance(target, m.Everything):
-        raise QueryError("all nodes are asked for already; use where() without for_all()")
-    if not isinstance(target, (m.Where, type(None))):
-        raise QueryError("nodes named by id cannot be filtered too; use a condition only")
+    if not isinstance(target, (m.Where, m.Everything, type(None))):
+        raise QueryError(
+            "nodes that are named cannot be filtered too; name them in the condition: "
+            ".where(lambda p: p.equals(node).and_(...))"
+        )
     added = condition_at(shape, condition)
-    return m.Where(m.both(target.condition, added) if target else added)
+    return m.Where(m.both(target.condition, added) if isinstance(target, m.Where) else added)
 
 
 def by_name(node: Target) -> m.NodeRef | m.ContextRef:

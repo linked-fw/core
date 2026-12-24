@@ -173,6 +173,14 @@ cases(
         "last-wins": lambda: Person.select(lambda p: p.name).limit(10).limit(3),
     },
 )
+refused(
+    "select.paging",
+    {
+        "limit-negative": lambda: Person.select(lambda p: p.name).limit(-1),
+        "limit-fraction": lambda: Person.select(lambda p: p.name).limit(1.5),  # type: ignore[arg-type]
+        "offset-negative": lambda: Person.select(lambda p: p.name).offset(-1),
+    },
+)
 
 cases(
     "select.nested-paging",
@@ -216,6 +224,20 @@ cases(
             ).limit(4)
         ),
         "zero": lambda: Person.select(lambda p: p.friends.select(lambda f: f.name).limit(0)),
+    },
+)
+refused(
+    "select.nested-paging",
+    {
+        "order-path": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: f.name).order_by(lambda f: f.best_friend.name)
+        ),
+        "order-outer": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: f.name).order_by(lambda f: p.name)
+        ),
+        "limit-negative": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: f.name).limit(-1)
+        ),
     },
 )
 
@@ -265,6 +287,15 @@ cases(
         ),
         "subclass": lambda: Employee.select(
             lambda p: p.best_friend.select(lambda m: {"name": m.name, "dept": m.department})
+        ),
+    },
+)
+refused(
+    "select.subselect",
+    {
+        "outer-path": lambda: Person.select(lambda p: p.friends.select(lambda f: [f.name, p.name])),
+        "outer-computed": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: {"both": f.name + p.name})
         ),
     },
 )
@@ -320,6 +351,9 @@ cases(
             .select(lambda p: p.name)
         ),
         "builder-alone": lambda: Person.select().preload(lambda p: p.best_friend, PersonCard),
+        "filtered": lambda: Person.select(
+            lambda p: p.friends.where(lambda f: f.hobby.equals("Chess")).preload_for(PersonCard)
+        ),
     },
 )
 
@@ -421,6 +455,29 @@ cases(
         "count": lambda: Person.select(
             lambda p: p.friends.where(lambda f: f.hobby.equals("Chess")).size()
         ),
+        "count-named": lambda: Person.select(
+            lambda p: {
+                "all": p.friends.size(),
+                "moas": p.friends.where(lambda f: f.name.equals("Moa")).size(),
+            }
+        ),
+        "count-second-segment": lambda: Person.select(
+            lambda p: p.best_friend.friends.where(lambda f: f.name.equals("Moa")).size()
+        ),
+        "count-first-segment": lambda: Person.select(
+            lambda p: p.friends.where(lambda f: f.name.equals("Moa")).friends.size()
+        ),
+        "count-subselect": lambda: Person.select(
+            lambda p: p.friends.select(
+                lambda f: {
+                    "name": f.name,
+                    "moas": f.friends.where(lambda g: g.name.equals("Moa")).size(),
+                }
+            )
+        ),
+        "boolean-property": lambda: Person.select(
+            lambda p: p.friends.where(lambda f: f.is_real_person.and_(f.name.equals("Moa"))).name
+        ),
     },
 )
 refused(
@@ -432,6 +489,12 @@ refused(
             )
         ),
         "not-a-condition": lambda: Person.select(lambda p: p.friends.where(lambda f: f.name)),  # type: ignore[arg-type, return-value]
+        "outer-path": lambda: Person.select(
+            lambda p: p.friends.where(lambda f: f.name.equals(p.name)).name
+        ),
+        "computed": lambda: Person.select(
+            lambda p: {"len": p.hobby.where(lambda h: h.equals("Go")).strlen()}
+        ),
     },
 )
 
@@ -478,6 +541,15 @@ cases(
             .minus(Employee)
             .minus(lambda p: p.hobby.equals("Chess"))
             .minus(lambda p: p.friends)
+        ),
+        "size": lambda: Person.select(lambda p: p.name).minus(lambda p: p.friends.size().gt(1)),
+    },
+)
+refused(
+    "select.minus",
+    {
+        "filtered-path": lambda: Person.select(lambda p: p.name).minus(
+            lambda p: p.friends.where(lambda f: f.hobby.equals("Go"))
         ),
     },
 )
@@ -744,9 +816,26 @@ cases(
         ),
         "fieldset": lambda: Person.select(FieldSet.for_(Person, ["name", "friends.name"])),
         "replaced": lambda: Person.select(lambda p: p.name).select(lambda p: p.hobby),
-        # Here a second `where` adds to the first, so this is the query that core ends up with.
-        "where-replaced": lambda: Person.select(lambda p: p.name).where(
-            lambda p: p.hobby.equals("Chess")
+        "where-replaced": lambda: (
+            Person.select(lambda p: p.name)
+            .where(lambda p: p.name.equals("Moa"))
+            .where(lambda p: p.hobby.equals("Chess"))
+        ),
+        "where-three": lambda: (
+            Person.select(lambda p: p.name)
+            .where(lambda p: p.name.equals("Moa"))
+            .where(lambda p: p.hobby.equals("Chess"))
+            .where(lambda p: p.birth_date.is_defined())
+        ),
+        "where-or": lambda: (
+            Person.select(lambda p: p.name)
+            .where(lambda p: p.name.equals("Moa"))
+            .where(lambda p: p.hobby.equals("Chess").or_(p.hobby.equals("Go")))
+        ),
+        "where-quantifier": lambda: (
+            Person.select(lambda p: p.name)
+            .where(lambda p: p.name.equals("Semmy"))
+            .where(lambda p: p.friends.some(lambda f: f.name.equals("Jinx")))
         ),
         "everything": lambda: (
             Person.select(lambda p: p.name)

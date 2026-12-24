@@ -23,6 +23,15 @@ class DeleteResult:
 
 
 @dataclass(frozen=True, slots=True)
+class Changed:
+    """What `change()` added to a relation and took from it. It repeats what was asked for: what the
+    relation holds now is only known by reading it."""
+
+    added: tuple[Any, ...]
+    removed: tuple[Any, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class GraphResult:
     """What a query of a whole graph did. `changed` is false when it was so already."""
 

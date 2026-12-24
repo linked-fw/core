@@ -100,6 +100,8 @@ class _Reader:
                 self._problem(prop, "is required and cannot be cleared")
             return m.Unset()
         if prop.is_list:
+            if prop.max_count == 0:
+                self._count(prop, 1)  # the list itself, which can be empty
             return self._list(prop, value)
         if isinstance(value, Change):
             return self._change(prop, value)
@@ -163,7 +165,9 @@ class _Reader:
             )
         add = remove = None
         if change.add is not None:
-            values = change.add if is_many(change.add) else [change.add]
+            values = listed(change.add) if is_many(change.add) else (change.add,)
+            if prop.max_count == 0:
+                self._count(prop, len(values))
             add = tuple(self._item(prop, value) for value in values)
         if change.remove is not None:
             nodes = change.remove if is_many(change.remove) else [change.remove]

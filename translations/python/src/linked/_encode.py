@@ -49,19 +49,17 @@ def _natural_shape(prop: PropertyInfo) -> str | None:
 # --- values (4) -----------------------------------------------------------------------------
 
 
-def _value(expression: m.Expression, start: str | None) -> Json:
-    """`start` is the shape paths are written from; without one, casts are left out (19)."""
+def _value(expression: m.Expression, start: str) -> Json:
+    """`start` is the shape paths are written from."""
     match expression:
         case m.Constant(value):
             return {"@date": date_text(value)} if isinstance(value, datetime) else value
         case m.NodeRef(iri):
             return {"@id": iri}
-        case m.ContextRef(name, None):
-            return {"@ctx": name}
-        case m.ContextRef(name, label):
-            return {"@ctx": name, "@path": label}
+        case m.ContextRef(name, path):
+            return {"@ctx": name, "@path": _path(path, start)} if path else {"@ctx": name}
         case m.PathValue(path):
-            return {"@path": str(path) if start is None else _path(path, start)}
+            return {"@path": _path(path, start)}
         case m.Call(name, args):
             return [name, *(_value(arg, start) for arg in args)]
         case m.Membership(value, members, negated):
@@ -71,81 +69,6 @@ def _value(expression: m.Expression, start: str | None) -> Json:
             return [operator, _value(left, start), _value(right, start)]
         case m.Not(operand):
             return ["not", _value(operand, start)]
-
-
-def _computed_value(expression: m.Expression) -> Json:
-    """Without the casts of its paths, as core has it. No reader finds the property then, so only
-    what core writes that way is written."""
-    lost = next((path for path in _paths_in(expression) if _loses_cast(path)), None)
-    if lost and not _core_writes(expression):
-        raise QueryError(
-            f"{lost.in_python()} is found with .as_(), and this computed value would lose the "
-            "cast; put that property first in the expression, or read it and compute afterwards"
-        )
-    return _value(expression, None)
-
-
-def _paths_in(expression: m.Expression) -> Iterator[m.Path]:
-    if isinstance(expression, m.PathValue):
-        yield expression.path
-    for part in m.parts_of(expression):
-        yield from _paths_in(part)
-
-
-def _core_writes(expression: m.Expression, *, by_itself: bool = True) -> bool:
-    """Whether core's builder has this expression. `by_itself` says whether it takes a property
-    in this place, or only something computed from one."""
-    match expression:
-        case m.PathValue(path):
-            return by_itself and _follows(path)
-        case m.Call(name, (m.Call("count", (m.PathValue(path),)), right)) if name in _COMPARISONS:
-            return _follows(path) and _core_writes(right, by_itself=False)
-        case m.Call("count", (m.PathValue(path),)):
-            return path.is_single and _follows(path)
-        case m.Call("IF", args):
-            return all(_core_writes(arg, by_itself=False) for arg in args)
-        case m.Call() if _is_power(expression):
-            return _core_writes(expression.args[1])
-    left, *others = m.parts_of(expression) or (None,)
-    if left is None:
-        return True
-    # A literal property with one value takes other properties; what is computed takes none.
-    takes = (
-        isinstance(left, m.PathValue)
-        and left.path.is_single
-        and left.path.last is not None
-        and left.path.last.is_literal
-        and not isinstance(expression, m.Membership)
-    )
-    return _core_writes(left) and all(_core_writes(other, by_itself=takes) for other in others)
-
-
-def _loses_cast(path: m.Path) -> bool:
-    return _path(path, path.root) != str(path)
-
-
-def _follows(path: m.Path) -> bool:
-    """Whether core follows the casts of a path: each to another shape than the relation has, and
-    none on what a relation with several members leads to."""
-    single = True
-    before: PropertyInfo | None = None
-    for step in path.steps:
-        if step.cast and before and (not single or step.cast == before.value_shape):
-            return False
-        if before and not before.is_single:
-            single = False
-        before = step.prop
-    return True
-
-
-def _is_power(expression: m.Expression) -> bool:
-    """Whether it is one value multiplied by itself, which `**` writes."""
-    match expression:
-        case m.Call("*", (left, right)):
-            while isinstance(left, m.Call) and left.name == "*" and left.args[1] == right:
-                left = left.args[0]
-            return left == right
-    return False
 
 
 # --- conditions (6) -------------------------------------------------------------------------
@@ -158,6 +81,13 @@ def _condition(condition: m.Condition, start: str) -> Json:
     match condition:
         case m.Quantifier():
             return _quantifier(condition, start)
+        case m.PathValue() | m.ContextRef():
+            return ["and", _value(condition, start)]
+        case m.Logic() | m.Not() if any(
+            isinstance(part, (m.PathValue, m.ContextRef)) for part in m.parts_of(condition)
+        ):
+            # A boolean property has no object form, so what it is a part of has none.
+            return _value(condition, start)
         case m.Logic("and", left, right):
             return _all_of(_condition(left, start), _condition(right, start))
         case m.Logic("or", left, right):
@@ -212,7 +142,7 @@ def _filter(filter_: m.Filter, path: m.Path, start: str) -> _Object:
 
 def _field(field: m.Field, scope: str) -> Json:
     if isinstance(field, m.ComputedField):
-        entry: _Object = {"value": _computed_value(field.value)}
+        entry: _Object = {"value": _value(field.value, scope)}
         if field.name is not None:
             entry["customKey"] = field.name
         return entry
@@ -254,7 +184,7 @@ def _sub_select(select: m.SubSelect, scope: str) -> _Object:
 def _sort_key(key: m.SortKey, scope: str) -> Json:
     direction = "DESC" if key.descending else "ASC"
     if not isinstance(key.key, m.Path):
-        return {"value": _computed_value(key.key), "direction": direction}
+        return {"value": _value(key.key, scope), "direction": direction}
     if key.filter is None:
         return {_path(key.key, scope): direction}
     # Other than in a field, a relation with only a class counts as one of the shape it finds.
@@ -336,7 +266,7 @@ def _target(query: m.SelectQuery, *, one: bool) -> _Object:
     if query.subject:
         result["subject"] = _id(query.subject)
     if query.subjects:
-        result["subjects"] = query.subjects
+        result["subjects"] = [_known(node) for node in query.subjects]
     if one:
         result["one"] = True
     return result
@@ -369,7 +299,7 @@ def _id(node: m.NodeRef | m.ContextRef) -> Json:
 
 
 def _known(node: m.NodeRef | m.ContextRef) -> str:
-    """The IRI of a node to remove. A context is the node it has when the query is written."""
+    """The IRI of a node in a list. A context is the node it has when the query is written."""
     if isinstance(node, m.NodeRef):
         return node.iri
     known = Context(node.name).node
@@ -395,16 +325,16 @@ def _tally(query: m.TallyQuery) -> _Object:
 # --- mutations (13) -------------------------------------------------------------------------
 
 
-def _data(value: m.Value) -> Json:
+def _data(value: m.Value, scope: str) -> Json:
     match value:
         case m.Unset():
             return {"@unset": True}
         case m.ValueList(items):
-            return {"@list": [_data(item) for item in items]}
+            return {"@list": [_data(item, scope) for item in items]}
         case m.SetChange(add, remove):
             change: _Object = {}
             if add is not None:
-                change["@add"] = [_data(item) for item in add]
+                change["@add"] = [_data(item, scope) for item in add]
             if remove is not None:
                 change["@remove"] = [_known(node) for node in remove]
             return change
@@ -414,9 +344,9 @@ def _data(value: m.Value) -> Json:
                 node["__id"] = id_
             if shape is not None:
                 node["__shape"] = shape
-            return node | {prop.label: _data(inner) for prop, inner in values}
+            return node | {prop.label: _data(inner, scope) for prop, inner in values}
         case _:
-            return _computed_value(value)
+            return _value(value, scope)
 
 
 def _create(query: m.CreateQuery) -> _Object:
@@ -424,7 +354,7 @@ def _create(query: m.CreateQuery) -> _Object:
         "v": VERSION,
         "op": "create",
         "shape": query.shape,
-        "data": _data(query.data),
+        "data": _data(query.data, query.shape),
     } | _transaction(query.transaction)
 
 
@@ -447,7 +377,7 @@ def _update(query: m.UpdateQuery) -> _Object:
         "op": "upsert" if query.upsert else "update",
         "shape": query.shape,
         "mode": mode,
-        "data": _data(query.data),
+        "data": _data(query.data, query.shape),
         **where,
         **_transaction(query.transaction),
     }

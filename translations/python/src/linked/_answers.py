@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, NoReturn, TypeAlias
@@ -20,7 +20,7 @@ from .errors import AnswerError
 from .metadata import ROOT_SHAPE, PropertyInfo
 from .nodes import Node
 from .ontologies import xsd
-from .results import DeleteResult, GraphResult, LiteralTerm, Triple
+from .results import Changed, DeleteResult, GraphResult, LiteralTerm, Triple
 
 # From an answer, and where it stands in the whole, to a value.
 _Reader: TypeAlias = Callable[[Any, str], Any]
@@ -367,8 +367,8 @@ def shown(answer: Any) -> str:
 
 
 def read_written(data: m.NodeData, shape: str, answer: Any, where: str = "") -> Any:
-    """The node that was written, with the values that were given. What only the store knows,
-    because it computed or merged it, is `None`."""
+    """The node that was written, with the values that were given. What was computed is `None`,
+    since only the store knows it."""
     values: dict[str, Any] = {}
     if not isinstance(answer, dict):
         raise AnswerError(f"a write is answered with the node, not with {shown(answer)}")
@@ -378,7 +378,11 @@ def read_written(data: m.NodeData, shape: str, answer: Any, where: str = "") -> 
     values["id"] = _id(answer, where)
     if data.id is not None and not where:
         _same_node(answer, data.id)
-    return _instance(shape, values, values.keys() - {"id"})
+    node = _instance(shape, values, values.keys() - {"id"})
+    for key, value in values.items():
+        if isinstance(value, Changed):
+            node._values[key] = None  # what the relation holds now is not told
+    return node
 
 
 def _written(prop: PropertyInfo, value: m.Value, answer: Any, where: str) -> Any:
@@ -392,17 +396,37 @@ def _written(prop: PropertyInfo, value: m.Value, answer: Any, where: str) -> Any
         node = read_written(value, shape, answer, where)
         return node if prop.is_single and not prop.is_list else [node]
     if isinstance(value, m.ValueList):
-        if not isinstance(answer, list) or len(answer) != len(value.items):
-            _misfit(where, f"the {len(value.items)} values that were given", answer)
-        return [
-            read_written(item, item.shape or prop.value_shape or ROOT_SHAPE, found, where)
-            if isinstance(item, m.NodeData)
-            else _property(prop)([found], where)[0]
-            for item, found in zip(value.items, answer, strict=True)
-        ]
+        found = _written_values(prop, value.items, answer, where)
+        if prop.is_single and not prop.is_list:
+            return found[0] if found else None
+        return found
+    if isinstance(value, m.SetChange):
+        if not isinstance(answer, dict):
+            _misfit(where, "what was added and removed", answer)
+        added = _written_values(prop, value.add or (), answer.get("added"), f"{where}.added")
+        removed = _written_values(
+            prop, value.remove or (), answer.get("removed"), f"{where}.removed"
+        )
+        return Changed(tuple(added), tuple(removed))
     if isinstance(value, m.Unset) and (prop.is_list or not prop.is_single):
         return []
     return None
+
+
+def _written_values(
+    prop: PropertyInfo, given: Sequence[m.Value], answer: Any, where: str
+) -> list[Any]:
+    if not isinstance(answer, list) or len(answer) != len(given):
+        _misfit(where, f"the {len(given)} values that were given", answer)
+    if None in answer:
+        _misfit(where, "a value", None)
+    read = _one(prop)
+    return [
+        read_written(item, item.shape or prop.value_shape or ROOT_SHAPE, found, where)
+        if isinstance(item, m.NodeData)
+        else read(found, where)
+        for item, found in zip(given, answer, strict=True)
+    ]
 
 
 def read_deleted(query: m.DeleteQuery, answer: Any) -> DeleteResult:

@@ -145,11 +145,16 @@ def _field(item: object, name: str | None) -> m.Field:
         call = item._expression
         assert isinstance(call, m.Call)
         assert isinstance(call.args[0], m.PathValue)
-        return m.PathField(call.args[0].path, name, count=True)
+        return m.PathField(call.args[0].path, name, item._filter, count=True)
     if isinstance(item, (ExpressionNode, LiteralSet, ListExpr)):
         if is_property(item):
             assert isinstance(item._expression, m.PathValue)
             return m.PathField(item._expression.path, name, item._filter)
+        if isinstance(item, LiteralSet):
+            raise QueryError(
+                f"{item!r} of a context can hold several values, and a field of its own holds one; "
+                "read it with a select of that node"
+            )
         return m.ComputedField(operand(item), name)
     if isinstance(item, Quantifier):
         raise QueryError(

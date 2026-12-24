@@ -60,6 +60,11 @@ cases(
         "shapeless": lambda: Shape.exists(entity.p1),
         "shapeless-builder": lambda: Shape.exists("linked://tmp/entities/p1"),
         "shapeless-graphs": lambda: Shape.exists(entity.p1).from_(["urn:graph:a", "urn:graph:b"]),
+        "context-where": lambda: (
+            Person.select()
+            .where(lambda p: p.best_friend.equals(get_query_context("user")))
+            .exists()
+        ),
     },
 )
 refused("ask", {"no-graphs": lambda: Shape.exists(entity.p1).from_([])})
@@ -95,6 +100,9 @@ cases(
             .count()
         ),
         "aggregate-where": lambda: Metric.select().where(lambda p: p.scores.max().gt(10)).count(),
+        "context-where": lambda: (
+            Person.select().where(lambda p: p.best_friend.equals(get_query_context("user"))).count()
+        ),
     },
 )
 refused("count", {"root-shape": lambda: Shape.select().count()})
@@ -201,10 +209,21 @@ cases(
         "path": lambda: as_user(
             lambda: Person.select(lambda p: p.name).where(lambda p: p.name.equals(person().name))
         ),
-        "path-nested": lambda: as_user(
+        "path-override": lambda: as_user(
             lambda: Person.select(lambda p: p.name).where(
-                lambda p: p.name.equals(person().best_friend.name)
+                lambda p: p.name.equals(get_query_context("user", Employee).name)
             )
+        ),
+        "path-argument": lambda: as_user(
+            lambda: Article.select(lambda p: p.title).where(
+                lambda p: p.title.contains(person().name)
+            )
+        ),
+        "path-field": lambda: as_user(
+            lambda: Person.select(lambda p: {"mine": p.name, "theirs": person().name})
+        ),
+        "path-field-other-shape": lambda: as_user(
+            lambda: Article.select(lambda p: {"title": p.title, "theirs": person().name})
         ),
         "minus": lambda: Person.select(lambda p: p.name).minus(lambda p: p.id.equals(user)),
         "inline-filter": lambda: Person.select(
@@ -251,6 +270,23 @@ cases(
         ),
     },
 )
+refused(
+    "context",
+    {
+        "path-nested": lambda: as_user(
+            lambda: Person.select(lambda p: p.name).where(
+                lambda p: p.name.equals(person().best_friend.name)
+            )
+        ),
+        "quantifier": lambda: as_user(
+            lambda: Person.select(lambda p: p.name).where(
+                lambda p: person().friends.some(lambda f: f.name.equals("Moa"))
+            )
+        ),
+        "subjects-unset": lambda: Person.select(lambda p: p.name).for_all([user, entity.p1]),
+        "remove-unset": lambda: Person.update(friends=change(remove=[user])).for_(entity.p1),
+    },
+)
 
 cases(
     "transactions",
@@ -265,6 +301,8 @@ cases(
         "same-again": lambda: (
             Person.select(lambda p: p.name).in_transaction("t-1").in_transaction("t-1")
         ),
+        "step-after": lambda: Person.select(lambda p: p.name).in_transaction("t-1").limit(3),
+        "target-after": lambda: Person.update(name="Moa").in_transaction("t-1").for_(entity.p1),
     },
 )
 refused(

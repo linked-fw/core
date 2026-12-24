@@ -13,7 +13,7 @@ from .metadata import PropertyInfo, ShapeInfo
 from .metamodel import NodeShape, PathList, PathNode, PropertyShape
 from .nodes import Node
 from .ontologies import rdf
-from .paths import Path, PathOperation
+from .paths import Path, PathOperation, step_iri
 from .shape import Shape, ShapeMeta
 
 #: A shape class, or metadata that was made as data.
@@ -93,7 +93,7 @@ def _property(shape: ShapeInfo, prop: PropertyInfo) -> Any:
         default_value=prop.default_value,
         value_shape=_node(prop.value_shape),
         contains=prop.contains or None,
-        flags=prop.flags or None,
+        flags=prop.shacl_flags or None,
         language_in=None
         if language_in is None
         else rdf_list(language_in, base=f"{iri}.languageIn"),
@@ -124,7 +124,7 @@ def _shape_list(iris: Iterable[str], base: str) -> Shape | Node | None:
 
 def _path(path: Path) -> Shape | Node:
     if not isinstance(path, PathOperation):
-        return Node(str(path))
+        return Node(step_iri(path))
     if path.operator == "negatedPropertySet":
         raise ShapeError("SHACL has no form for a property path with `!`, so it cannot be written")
     if len(path.operands) == 1 and path.operator in ("seq", "alt"):
@@ -165,7 +165,7 @@ def single_owner_shapes(shape: ShapeInfo) -> Iterator[NodeShape]:
         if not prop.contains or not prop.value_shape or isinstance(prop.path, PathOperation):
             continue
         iri = f"{shape.id}.{prop.label}.singleOwner"
-        predicate = Node(str(prop.path))
+        predicate = Node(step_iri(prop.path))
         owners: Any = PropertyShape(
             id=f"{iri}.owners",
             label="owners",

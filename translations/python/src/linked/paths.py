@@ -104,6 +104,13 @@ def path_data(path: Path) -> Json:
     return {path.operator: operands if path.operator in _LISTS else operands[0]}
 
 
+def step_iri(step: str | Node) -> str:
+    """The IRI of one step: a prefixed name is written out with the prefixes that are loaded."""
+    if isinstance(step, Node):
+        return step.id
+    return Prefix.to_full(step) if _PREFIXED_NAME.fullmatch(step) else step
+
+
 def path_key(path: Path) -> object:
     """Equal for two paths that are the same once prefixes are expanded."""
     if isinstance(path, PathOperation):

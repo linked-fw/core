@@ -12,7 +12,7 @@ import pytest
 
 import contract
 import corpus
-from linked import AnswerError, DeleteResult, Node, Shape
+from linked import AnswerError, Changed, DeleteResult, Node, Shape
 from linked._answers import loads
 from stores import Stub
 
@@ -58,6 +58,8 @@ def as_data(value: Any) -> Any:
         return {"id": value.id}
     if isinstance(value, DeleteResult):
         return {"deleted": as_data(list(value.deleted)), "count": value.count}
+    if isinstance(value, Changed):
+        return {"added": as_data(list(value.added)), "removed": as_data(list(value.removed))}
     if isinstance(value, list):
         return [as_data(item) for item in value]
     if isinstance(value, dict):

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -130,14 +129,11 @@ class HalfSealed(Unsealed, target_class=field.HalfSealed):
     narrowed: Many[str] = literal_property(path=field.narrowed, max_length=9)
 
 
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore")  # three of these stay allowed
-
-    class Sealed(HalfSealed, target_class=field.Sealed):
-        stated = disallowed()
-        unlimited = disallowed()
-        listed = disallowed()
-        narrowed = disallowed()
+class Sealed(HalfSealed, target_class=field.Sealed):
+    stated = disallowed()
+    unlimited = disallowed()
+    listed = disallowed()
+    narrowed = disallowed()
 
 
 class Restated(Unsealed, target_class=field.Restated):
@@ -156,6 +152,13 @@ class Blank(Shape, target_class=field.Blank, description=""):
     defaults: Many[str] = literal_property(path=field.defaults, default_value="")
     has: Many[str] = literal_property(path=field.has, has_value="")
     texts: Many[str] = literal_property(path=field.texts, name="", description="")
+
+
+class Translated(Shape, target_class=field.Translated):
+    title: Many[str] = literal_property(
+        path=field.title, language_in=["nl", "en-GB"], unique_lang=True
+    )
+    code: Many[str] = literal_property(path=field.code, pattern="^a.b$", pattern_flags="sgmi")
 
 
 class Clash(Shape, name="Section.subsections.singleOwner", target_class=field.Clash):
@@ -217,6 +220,7 @@ ALL: dict[str, type[Shape]] = {
         *(Topic, Section, Entry, Article, PressReleaseShape, Route, Part),
         *(SubTopic, IndexCard, Trail, Specimen, Crate),
         *(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank),
+        Translated,
     )
 }
 #: The shapes that cases have one by one.

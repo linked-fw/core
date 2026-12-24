@@ -76,8 +76,6 @@ class PropertyInfo:
     qualified_min_count: int | None = None
     #: The ids of properties that the values have in turn (`sh:property`).
     properties: tuple[str, ...] = ()
-    #: Whether the declaration itself gives `max_count`, which `disallowed()` depends on.
-    states_max_count: bool = field(default=False, compare=False)
     #: The attribute of the class, and the Python type of one value. Not part of the metadata.
     attribute: str = field(default="", compare=False)
     python_type: type = field(default=object, compare=False)
@@ -100,6 +98,11 @@ class PropertyInfo:
                 in_class = char == "["
             escaped = char == "\\" and not escaped
         return "".join(text) or "(?:)"
+
+    @property
+    def shacl_flags(self) -> str:
+        """The flags SHACL has for the pattern: those stated, or those of the pattern it knows."""
+        return self.flags or "".join(flag for flag in "ims" if flag in self.pattern_flags)
 
     @property
     def is_single(self) -> bool:

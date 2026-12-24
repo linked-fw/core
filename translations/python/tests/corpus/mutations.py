@@ -2,6 +2,7 @@
 
 import math
 from datetime import UTC, date, datetime, timedelta, timezone
+from functools import reduce
 
 from fixtures import data, entity
 from fixtures.field_notes import Article, Entry, Notice, PressReleaseShape, Section, Topic, field
@@ -194,8 +195,32 @@ cases(
         ),
         # Here the nodes to write to are said once; core replaces. This is what it ends up with.
         "all-after-one": lambda: Person.update(hobby="Chess").for_all(),
-        "one-after-where": lambda: Person.update(hobby="Chess").for_(entity.p1),
+        "where-after-all": lambda: (
+            Person.update(hobby="Chess").for_all().where(lambda p: p.name.equals("Moa"))
+        ),
+        "where-twice": lambda: (
+            Person.update(hobby="Chess")
+            .where(lambda p: p.name.equals("Moa"))
+            .where(lambda p: p.hobby.equals("Go"))
+        ),
+        "where-node": lambda: Person.update(hobby="Chess").where(
+            lambda p: p.equals(entity.p1).and_(p.name.equals("Moa"))
+        ),
         "one-after-one": lambda: Person.update(hobby="Chess").for_(entity.p2),
+    },
+)
+refused(
+    "update.bulk",
+    {
+        "one-after-where": lambda: (
+            Person.update(hobby="Chess").where(lambda p: p.name.equals("Moa")).for_(entity.p1)
+        ),
+        "where-after-one": lambda: (
+            Person.update(hobby="Chess").for_(entity.p1).where(lambda p: p.name.equals("Moa"))
+        ),
+        "all-after-where": lambda: (
+            Person.update(hobby="Chess").where(lambda p: p.name.equals("Moa")).for_all()
+        ),
     },
 )
 
@@ -224,6 +249,9 @@ cases(
         ),
         "dates": lambda: Metric.update(lambda p: {"count": p.joined_on.year()}).for_(entity.m1),
         "aggregate": lambda: Metric.update(count=Expr.count()).for_(entity.m1),
+        "size": lambda: Metric.update(lambda p: {"count": p.count + p.scores.size()}).for_(
+            entity.m1
+        ),
     },
 )
 
@@ -297,13 +325,24 @@ cases(
             lambda p: p.friends.none(lambda f: f.name.is_defined())
         ),
         "builder-ids": lambda: Person.delete(*[entity.p1]),
+        "where-twice": lambda: Person.delete_where(lambda p: p.name.equals("Moa")).where(
+            lambda p: p.hobby.equals("Go")
+        ),
+        "where-after-all": lambda: Person.delete_all().where(lambda p: p.name.equals("Moa")),
     },
 )
-refused("delete", {"none": lambda: Person.delete([])})
+refused(
+    "delete",
+    {
+        "none": lambda: Person.delete([]),
+        "where-after-ids": lambda: Person.delete(entity.p1).where(lambda p: p.name.equals("Moa")),
+    },
+)
 not_expressible(
     "delete",
     {
         "no-mode": "a delete starts as delete(...), delete_where(...) or delete_all()",
+        "all-after-where": "a delete starts as delete_all(); no step makes it one",
         "into": NO_GRAPH,
     },
 )
@@ -412,6 +451,13 @@ refused(
         "in": lambda: Article.update(status="lost").for_(entity.a1),
         "in-node": lambda: Article.update(license=field.GPL).for_(entity.a1),
         "added-value": lambda: Person.update(nick_names=change(add=[entity.p1])).for_(entity.p1),
+        "deep": lambda: Person.create(
+            best_friend=reduce(
+                lambda friend, _: Person(best_friend=friend),
+                range(10),
+                Person(is_real_person="true"),  # type: ignore[arg-type]
+            )
+        ),
     },
 )
 

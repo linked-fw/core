@@ -111,11 +111,6 @@ class Transactional(Query[AnswerT_co]):
             raise QueryError(f"this query runs in transaction {current!r} already")
         return self
 
-    def _with(self, **changes: Any) -> Self:
-        self._refuse_in_transaction()
-        return super()._with(**changes)
-
     def _refuse_in_transaction(self) -> None:
-        # Core loses the transaction here without a word.
         if self._model.transaction is not None:
-            raise QueryError("in_transaction() comes last; put the other steps before it")
+            raise QueryError("this makes another query; use in_transaction() on that one, after it")

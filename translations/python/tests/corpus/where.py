@@ -25,6 +25,10 @@ def notices(condition: Callable[[type[Notice]], Predicate]) -> Select[Notice, No
     return Notice.select(lambda p: p.digits).where(condition)
 
 
+def chess_friends(person: type[Person]) -> type[Person]:
+    return person.friends.where(lambda f: f.hobby.equals("Chess"))
+
+
 cases(
     "where.compare",
     {
@@ -152,6 +156,14 @@ cases(
         "boolean-property": lambda: people(lambda p: p.is_real_person.and_(p.name.equals("Moa"))),
         "boolean-property-not": lambda: people(lambda p: p.is_real_person.not_()),
         "boolean-property-or": lambda: people(lambda p: p.is_real_person.or_(p.name.equals("Moa"))),
+        "boolean-property-nested": lambda: people(
+            lambda p: p.is_real_person.and_(p.name.equals("Semmy")).or_(
+                p.hobby.equals("Chess").and_(p.name.equals("Jinx"))
+            )
+        ),
+        "boolean-property-not-and": lambda: people(
+            lambda p: p.name.equals("Moa").and_(p.is_real_person.not_())
+        ),
     },
 )
 
@@ -210,6 +222,25 @@ cases(
         "nested": lambda: people(lambda p: p.best_friend.friends.size().gt(1)),
         "in-quantifier": lambda: people(lambda p: p.friends.some(lambda f: f.friends.size().gt(1))),
         "and": lambda: people(lambda p: p.friends.size().gt(1).and_(p.name.equals("Moa"))),
+        "second": lambda: people(lambda p: p.name.equals("Semmy").and_(p.friends.size().gt(1))),
+        "not": lambda: people(lambda p: p.friends.size().gt(1).not_()),
+        "one-of": lambda: people(lambda p: p.friends.size().one_of([1, 2])),
+        "not-one-of": lambda: people(lambda p: p.friends.size().not_one_of([1, 2])),
+        "two-sizes": lambda: people(lambda p: p.friends.size().gt(p.nick_names.size())),
+        "against-property": lambda: metrics(lambda p: p.scores.size().gt(p.count)),
+        "argument": lambda: metrics(lambda p: p.count.gt(p.scores.size())),
+        "argument-equals": lambda: metrics(lambda p: p.count.equals(p.scores.size())),
+        "in-filter": lambda: Person.select(
+            lambda p: p.friends.where(lambda f: f.friends.size().gt(1)).name
+        ),
+    },
+)
+refused(
+    "where.size",
+    {
+        "filtered": lambda: people(
+            lambda p: p.friends.where(lambda f: f.name.equals("Moa")).size().gt(1)
+        ),
     },
 )
 
@@ -248,9 +279,6 @@ cases(
         "comparison": lambda: people(
             lambda p: p.friends.some(lambda f: f.birth_date.lt(date(2000, 1, 1)))
         ),
-        "outer-path": lambda: people(
-            lambda p: p.friends.some(lambda f: f.name.equals(p.best_friend.name))
-        ),
         "two-of-the-member": lambda: people(
             lambda p: p.friends.some(lambda f: f.name.equals("Moa").and_(f.name.equals(f.hobby)))
         ),
@@ -273,11 +301,52 @@ cases(
             lambda p: p.friends.every(lambda f: f.hobby.equals("Chess").not_())
         ),
         "in-expression": lambda: people(lambda p: p.friends.some(lambda f: f.name.strlen().gt(3))),
+        "boolean-property": lambda: people(
+            lambda p: p.friends.some(lambda f: f.is_real_person.and_(f.name.equals("Moa")))
+        ),
+        "boolean-property-every": lambda: people(
+            lambda p: p.friends.none(lambda f: f.is_real_person.not_())
+        ),
+        "filtered-some": lambda: people(
+            lambda p: chess_friends(p).some(lambda f: f.name.equals("Moa"))
+        ),
+        "filtered-none": lambda: people(
+            lambda p: chess_friends(p).none(lambda f: f.name.equals("Moa"))
+        ),
+        "filtered-every": lambda: people(
+            lambda p: chess_friends(p).every(lambda f: f.name.equals("Moa"))
+        ),
+        "filtered-every-not": lambda: people(
+            lambda p: chess_friends(p).every(lambda f: f.name.equals("Moa")).not_()
+        ),
+        "filtered-equals": lambda: people(lambda p: chess_friends(p).equals(entity.p2)),
+        "filtered-nested": lambda: people(
+            lambda p: chess_friends(p).every(
+                lambda f: f.friends.some(lambda g: g.name.equals("Moa"))
+            )
+        ),
+        "filtered-cast": lambda: people(
+            lambda p: (
+                p.pets.as_(Dog)
+                .where(lambda d: d.guard_dog_level.gt(1))
+                .some(lambda d: d.best_friend.is_defined())
+            )
+        ),
     },
 )
 refused(
     "where.quantifiers",
-    {"not-a-condition": lambda: people(lambda p: p.friends.some(lambda f: f.name))},  # type: ignore[arg-type, return-value]
+    {
+        "not-a-condition": lambda: people(lambda p: p.friends.some(lambda f: f.name)),  # type: ignore[arg-type, return-value]
+        "outer-path": lambda: people(
+            lambda p: p.friends.some(lambda f: f.name.equals(p.best_friend.name))
+        ),
+        "filtered-path": lambda: people(lambda p: chess_friends(p).name.equals("Moa")),
+        "filtered-earlier": lambda: people(
+            lambda p: chess_friends(p).friends.some(lambda f: f.name.equals("Moa"))
+        ),
+        "outer-alone": lambda: people(lambda p: p.friends.every(lambda f: p.name.equals("Moa"))),
+    },
 )
 
 cases(

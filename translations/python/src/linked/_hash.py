@@ -10,7 +10,7 @@ from ._json import date_text, number, string, utf16
 from ._shape_data import AnyShape, info_of, shape_data
 from .metadata import PropertyInfo
 
-_ALGORITHM = "linked-shape-sync/5"
+_ALGORITHM = "linked-shape-sync/6"
 
 # Their nodes are always of the same shape, which the canonical text leaves out.
 _SHAPE_NOT_SAID = frozenset({"properties", "generatedShapes"})
