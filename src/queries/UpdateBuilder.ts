@@ -197,6 +197,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
    */
   where(fn: WhereClause<S>): UpdateBuilder<S, U, void> {
     this._assertNotUpsert('where()');
+    if (!fn) throw new Error('UpdateBuilder.where() requires a condition callback.');
     if (this._mode === 'for') throw targetWithFilterError('update', '.where()', '.for(id)');
     return this.clone({mode: 'where', whereFns: [...(this._whereFns ?? []), fn]}) as unknown as UpdateBuilder<S, U, void>;
   }

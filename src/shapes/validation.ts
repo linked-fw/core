@@ -743,11 +743,10 @@ export function validate(
   options: ValidateOptions = {},
 ): ValidationReport {
   const {mode = 'complete', maxDepth = Infinity} = options;
-  const results = validateNode(resolveShapeData(shape), data, {
+  const results = walk(resolveShapeData(shape), data, {
     mode,
     maxDepth,
     depth: 0,
-    ancestors: [data],
     prefix: '',
   });
   return {
@@ -862,15 +861,14 @@ export function validateByClass(
   const seen = new Set<string>();
   const results: ValidationResult[] = [];
   selected.forEach((shape, index) => {
-    for (const result of validateNode(shape, input, {
+    for (const result of walk(shape, input, {
       mode,
       maxDepth,
       depth: 0,
-      ancestors: [data],
       prefix: '',
       declaredByAny,
       reportUndeclared: index === 0,
-    })) {
+    }, data)) {
       const key = JSON.stringify(result);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -891,8 +889,10 @@ interface WalkContext {
   mode: ValidationMode;
   maxDepth: number;
   depth: number;
-  /** The descriptions the node being validated is nested in; one that contains itself is entered once. */
-  ancestors: readonly unknown[];
+  /** The shapes each description was validated against: one that several values share, or that contains itself, is entered once. */
+  entered: Map<unknown, Set<string>>;
+  /** The nested descriptions still to validate, the least deep first. */
+  pending: {shape: NodeShapeData; data: unknown; ctx: WalkContext; into: Results}[];
   /** Dot-joined label path of the node being validated (`''` at the root). */
   prefix: string;
   focusNode?: string;
@@ -905,11 +905,39 @@ interface WalkContext {
   reportUndeclared?: boolean;
 }
 
+/** Results in the order of the data; those of a nested description are an array of their own. */
+type Results = (ValidationResult | Results)[];
+
+/**
+ * Validate a node and every description nested in it, without recursion: the depth of the data is
+ * bounded by memory only. `original` is the caller's object when `data` is a copy of it.
+ */
+function walk(
+  shape: NodeShapeData,
+  data: unknown,
+  root: Omit<WalkContext, 'entered' | 'pending'>,
+  original: unknown = data,
+): ValidationResult[] {
+  const ctx: WalkContext = {...root, entered: new Map([[original, new Set([shape.id])]]), pending: []};
+  const results: Results = [];
+  ctx.pending.push({shape, data, ctx, into: results});
+  for (const next of ctx.pending) next.into.push(...validateNode(next.shape, next.data, next.ctx));
+
+  const flat: ValidationResult[] = [];
+  const left = results.reverse();
+  while (left.length > 0) {
+    const next = left.pop()!;
+    if (Array.isArray(next)) for (let i = next.length - 1; i >= 0; i--) left.push(next[i]);
+    else flat.push(next);
+  }
+  return flat;
+}
+
 function validateNode(
   shape: NodeShapeData,
   data: unknown,
   ctx: WalkContext,
-): ValidationResult[] {
+): Results {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return [
       nodeViolation(
@@ -932,7 +960,7 @@ function validateNode(
       : typeof obj.id === 'string'
         ? obj.id
         : ctx.focusNode;
-  const results: ValidationResult[] = [];
+  const results: Results = [];
 
   // A shape declaring a superclass carries only its *own* property shapes; the
   // inherited ones are resolved through the registry by id. If this shape's id
@@ -1008,7 +1036,7 @@ function validateProperty(
   value: unknown,
   propCtx: PropertyContext,
   walk: WalkContext,
-): ValidationResult[] {
+): Results {
   const ps = propCtx.propertyShape;
 
   // A deactivated property shape (`sh:deactivated true`) is declared, so its values are no
@@ -1093,13 +1121,13 @@ function runChecks(
   values: unknown[],
   propCtx: PropertyContext,
   walk: WalkContext,
-): ValidationResult[] {
-  const results: ValidationResult[] = [];
+): Results {
+  const results: Results = [];
   for (const check of checks) {
     results.push(...check(values, propCtx));
   }
 
-  const descriptions = values.filter((el) => isNodeDescription(el) && !walk.ancestors.includes(el));
+  const descriptions = values.filter(isNodeDescription);
   if (walk.depth >= walk.maxDepth) {
     if (descriptions.length > 0) {
       results.push({
@@ -1127,17 +1155,24 @@ function runChecks(
         );
         continue;
       }
-      results.push(
-        ...validateNode(nestedShape, el, {
+      const entered = walk.entered.get(el) ?? new Set();
+      if (entered.has(nestedShape.id)) continue;
+      walk.entered.set(el, entered.add(nestedShape.id));
+      const into: Results = [];
+      results.push(into);
+      walk.pending.push({
+        shape: nestedShape,
+        data: el,
+        into,
+        ctx: {
           ...walk,
           depth: walk.depth + 1,
-          ancestors: [...walk.ancestors, el],
           prefix: propCtx.property,
           focusNode: undefined,
           declaredByAny: undefined,
           reportUndeclared: undefined,
-        }),
-      );
+        },
+      });
     }
   }
 

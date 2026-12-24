@@ -880,7 +880,7 @@ const castFrom = new WeakMap<object, object>();
 const startOfPath = new WeakMap<readonly unknown[], object>();
 
 /** What a path starts at: the target its callback's proxy was made with, so one per callback. */
-function startOf(qbo: QueryBuilderObject): object {
+export function startOf(qbo: QueryBuilderObject): object {
   let root = qbo;
   while (root.subject) root = root.subject as QueryBuilderObject;
   const target = root.getOriginalValue();

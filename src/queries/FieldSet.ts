@@ -10,7 +10,7 @@ import {
   getQueryShapeClass,
 } from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
-import {toExpressionNode, type QueryBuilderObject, type WherePath} from './SelectQuery.js';
+import {startOf, toExpressionNode, type QueryBuilderObject, type WherePath} from './SelectQuery.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {isExpressionNode, ExpressionNode} from '../expressions/ExpressionNode.js';
 import {encodeValueExpr, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
@@ -500,10 +500,11 @@ export class FieldSet<R = any, Source = any> {
       typeof paths === 'function'
         ? this.orderByFromProxy(paths, direction)
         : (Array.isArray(paths) ? paths : [paths]).map((label) => {
-            const ps = walkPropertyPath(this.shape, label).terminal;
+            const {segments, terminal: ps} = walkPropertyPath(this.shape, label);
             if (!ps) {
               throw new Error(`orderBy: cannot resolve property '${label}' on shape '${this.shape.id}'`);
             }
+            if (segments.length > 1) throw new Error(`orderBy: a nested select sorts by the member's own properties, not by the path '${label}'.`);
             return {propertyShapeId: ps.id, direction};
           });
     return this.cloneWith({innerOrderBy: orderBy});
@@ -520,13 +521,20 @@ export class FieldSet<R = any, Source = any> {
         'orderBy(callback) is only available on a nested select(); pass a property-name string otherwise',
       );
     }
-    const response = fn(createProxiedPathBuilder(this.shapeType));
+    const member = createProxiedPathBuilder(this.shapeType);
+    const response = fn(member);
     const results = Array.isArray(response) ? response : [response];
     return results.map((result) => {
       const segments = FieldSet.collectPropertySegments(result as QueryBuilderObjectLike);
       const terminal = segments[segments.length - 1];
       if (!terminal) {
         throw new Error('orderBy: callback did not resolve to a property of the sub-select shape');
+      }
+      if (segments.length > 1 || startOf(result as QueryBuilderObject) !== startOf(member as QueryBuilderObject)) {
+        throw new Error(
+          `orderBy: a nested select sorts by the member's own properties, and "${segments.map((s) => s.label).join('.')}" ` +
+            "is a path of another node. Use one property of the callback's own argument.",
+        );
       }
       return {propertyShapeId: terminal.id, direction};
     });

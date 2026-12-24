@@ -21,7 +21,7 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import type {IDataset} from '../interfaces/IDataset.js';
 import {PendingQueryContext} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON} from './ContextRef.js';
+import {encodeContextRef, isContextRefJSON, resolvedId} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
@@ -161,7 +161,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
       json.subject = (subject as NodeReferenceValue).id;
     }
     if (subjects && subjects.length > 0) {
-      json.subjects = subjects.map((s) => s.id);
+      json.subjects = subjects.map(resolvedId);
     }
     // A shapeless ask carries neither — both name properties, which only a shape
     // can resolve — so `shapeClass` is present whenever these are.

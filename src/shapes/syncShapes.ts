@@ -19,6 +19,7 @@ import {serializePathToNodeData} from './serializePathToNodeData.js';
 import {buildSingleOwnerConstraints} from './singleOwnerConstraint.js';
 import {QueryBuilder} from '../queries/QueryBuilder.js';
 import {graphs} from '../ontologies/graphs.js';
+import {assertSafeIri} from '../sparql/sparqlUtils.js';
 import {sha256Hex} from '../utils/sha256.js';
 import {builtInShapeIris} from '../utils/ShapeCatalog.js';
 
@@ -242,8 +243,14 @@ function buildSyncData(
   nodeShape: NodeShapeData,
   iri: string,
 ): {data: Record<string, unknown>; hash: string} {
-  const data = buildNodeShapeData(nodeShape, iri);
-  return {data, hash: shapeSyncHash(data, iri)};
+  try {
+    const data = buildNodeShapeData(nodeShape, iri);
+    return {data, hash: shapeSyncHash(data, iri)};
+  } catch (error) {
+    // The plan covers every shape, so say which one stops it.
+    if (error instanceof Error && !error.message.includes(iri)) error.message = `The shape ${iri} cannot be stored: ${error.message}`;
+    throw error;
+  }
 }
 
 /**
@@ -296,6 +303,7 @@ function buildSyncThunk(nodeShape: NodeShapeData, iri: string, ds?: IDataset): (
  */
 async function writeShape(nodeShape: NodeShapeData, iri: string, ds?: IDataset): Promise<void> {
   const {data, hash} = buildSyncData(nodeShape, iri);
+  assertWritableIris(data, iri);
   const create = NodeShape.create({...data, shapeHash: hash} as never).withId(iri);
   // Serializing validates the data: a shape that cannot be written fails here, with the stored one intact.
   create.toJSON();
@@ -303,6 +311,20 @@ async function writeShape(nodeShape: NodeShapeData, iri: string, ds?: IDataset):
   await (create as unknown as {
     exec: (target?: IDataset) => Promise<unknown>;
   }).exec(ds);
+}
+
+/** Refuse an IRI that no store can write (one with a space), before the stored shape is deleted for it. */
+function assertWritableIris(value: unknown, iri: string): void {
+  if (!value || typeof value !== 'object') return;
+  for (const [key, member] of Object.entries(value)) {
+    if ((key === 'id' || key === '__id') && typeof member === 'string') {
+      try {
+        assertSafeIri(member);
+      } catch (error) {
+        throw new Error(`The shape ${iri} cannot be stored: ${(error as Error).message}`);
+      }
+    } else assertWritableIris(member, iri);
+  }
 }
 
 /** The generated single-owner shape IRIs a code shape writes. */

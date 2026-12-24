@@ -190,6 +190,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
    */
   where(fn: WhereClause<S>): DeleteBuilder<S, void> {
     this.refuseOnShapeless('.where()');
+    if (!fn) throw new Error('DeleteBuilder.where() requires a condition callback.');
     if (this._mode === 'ids') throw targetWithFilterError('delete', '.where()', 'ids');
     return this.clone({mode: 'where', whereFns: [...(this._whereFns ?? []), fn]}) as DeleteBuilder<S, void>;
   }

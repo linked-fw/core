@@ -490,11 +490,7 @@ export const lowerSelectQuery = (
   // Inline filter handler: when a property step has `.where()`, canonicalize
   // and lower the where predicate, then attach it to the traverse pattern.
   const inlineFilterHandler = (traverseAlias: string, where: DesugaredWhere) => {
-    const filterExpr = lowerWhere(where, ctx, {
-      rootAlias: traverseAlias,
-      resolveTraversal: pathOptions.resolveTraversal,
-    });
-    ctx.attachFilter(traverseAlias, filterExpr);
+    ctx.attachFilter(traverseAlias, memberFilter(where, traverseAlias, ctx));
   };
 
   const aliasAfterPath = (steps: DesugaredStep[]): string => {

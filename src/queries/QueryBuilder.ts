@@ -275,8 +275,9 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     return this.clone({selectFn, selectAllLabels: propertyLabels});
   }
 
-  /** Keep only the instances a condition holds for. Several calls must all hold (AND). */
-  where(fn: WhereClause<S>): SelectBuilder<S, R, Result> {
+  /** Keep only the instances a condition holds for. Several calls must all hold (AND); `undefined` adds none. */
+  where(fn: WhereClause<S> | undefined): SelectBuilder<S, R, Result> {
+    if (fn === undefined) return this;
     return this.clone({whereFns: [...(this._whereFns ?? []), fn]});
   }
 
